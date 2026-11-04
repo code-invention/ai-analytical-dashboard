@@ -9,6 +9,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
   - **claude-code-action** in GitHub Actions reviews pull requests (`.github/workflows/claude.yml`).
 - **Models:** Claude Opus, Sonnet and Haiku, as set per agent in `.claude/agents/*.md`: planning and review on Opus, building on Sonnet, documentation on Haiku.
 - No other AI coding tools, assistants or models are used on this project. Adding one requires an ADR approved by the Tech Lead and an update to this policy.
+- This policy covers the development tools only. The product's own runtime AI is a separate choice: AIAD uses OpenAI (API with EU data residency and a DPA), as stated in `docs/prd.md` and recorded in an ADR during the Architecture phase.
 - Access runs through Code-invention's Claude subscription. No personal accounts.
 - For client work, use a commercial plan (Claude Team or Enterprise), whose terms exclude training on customer content. On any other plan, the account's setting that allows chats to be used for model training must be off. Section 5 promises this.
 
