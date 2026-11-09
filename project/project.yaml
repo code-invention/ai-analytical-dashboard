@@ -56,4 +56,6 @@ commands:              # filled by the DevOps Engineer after Gate 2; empty = ski
   build: ""
 
 data_rules:
-  client_data_allowed: true   # real data in all environments (PRD section 5, Tech Lead decision 2026-11-04)
+  # Real source data in Dev, Staging and Production (PRD section 5, Tech Lead decision 2026-11-04).
+  # Never in the repo, tests, fixtures, tickets, logs or agent prompts. ADR and client consent: Gate 2.
+  client_data_allowed: true
