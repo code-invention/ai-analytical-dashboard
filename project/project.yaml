@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=project.schema.json
+# Project settings. Change one area with: /setup-project <area>
+# Validate with: node scripts/validate-project.mjs
+project:
+  name: ai-analytical-dashboard
+  client: Code Invention (internal)
+  mode: full
+  prd: docs/prd.md
+  tech_lead: "Orges Avdiu"
+  tech_lead_account: orges-ci   # must approve risk:high PRs
+
+tools:
+  tracker:
+    provider: markdown
+    project_key: AIAD
+  code_host:
+    provider: github
+    repo: code-invention/ai-analytical-dashboard
+  ci:
+    provider: github-actions
+  docs:
+    provider: markdown
+
+# PRD section 7, Hosting (IT Operations, 2026-11-09): one EU VM, Docker Compose,
+# deploys through a self-hosted GitHub Actions runner (labels self-hosted, aiad).
+environments:
+  dev:
+    host: dedicated
+    url: https://aiad-dev.code-invention.com
+    deploy: on_merge
+  staging:
+    host: dedicated
+    url: https://aiad-staging.code-invention.com
+    deploy: daily      # deployed once a day from main
+  production:
+    host: dedicated
+    url: https://aiad.code-invention.com
+    deploy: manual_gated
+
+secrets_required:      # names only; values live in GitHub secrets (repository or environment)
+  - CLAUDE_CODE_OAUTH_TOKEN   # from `claude setup-token`; repository secret for the PR reviewer
+  # App secrets live on the VM in /opt/aiad/<env>/.env (IT Operations), not in GitHub.
+  # The names come from deploy/.env.example after Gate 2.
+
+budget:
+  # Internal project: no delivery price (PRD section 9). Usage guardrail at API-equivalent prices.
+  token_cap_usd: 500
+  pause_at_percent: 80
+
+stack: {}              # filled by the Solution Architect after Gate 2
+
+commands:              # filled by the DevOps Engineer after Gate 2; empty = skipped
+  install: ""
+  lint: ""
+  test: ""
+  build: ""
+
+data_rules:
+  # Real source data in Dev, Staging and Production (PRD section 5, Tech Lead decision 2026-11-04).
+  # Never in the repo, tests, fixtures, tickets, logs or agent prompts. ADR and client consent: Gate 2.
+  client_data_allowed: true
