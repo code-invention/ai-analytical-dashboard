@@ -314,25 +314,25 @@ Each company (Code Invention, EW-Tec) connects its own accounts as a separate te
 
 Starting point from the source PRD: containers on the CI servers behind the existing nginx reverse proxy with HTTPS (confirmed by the CTO). AIAD uses its own database, separate from the CI Assistant's database. IT Operations gave AIAD its own VM and its own reverse proxy instead, so AIAD shares no server, proxy or database with other applications.
 
-- **Server and location:** AIAD runs on its own virtual machine on a Code Invention dedicated server in a German data centre (EU). The VM runs Ubuntu Server 22.04 LTS and hosts nothing but AIAD. Only HTTPS (ports 80 and 443) is open to the internet; SSH is limited to the office network. Production moves to a separate VM before the first external client onboards. IT Operations upgrades the OS to a newer LTS release before 22.04's standard support ends in April 2027.
+- **Server and location:** AIAD runs on its own virtual machine on a Code Invention dedicated server in a German data centre (EU). The VM runs Ubuntu Server 22.04 LTS and hosts nothing but AIAD. Only HTTPS (ports 80 and 443) and SSH are open to the internet. Over SSH, only the deploy user can log in from outside, with its restricted deploy key; administrators log in from the office network only, and repeated failed logins are banned. Production moves to a separate VM before the first external client onboards, and if possible before go-live. IT Operations upgrades the OS to a newer LTS release before 22.04's standard support ends in April 2027.
 
-- **Container management:** Docker Engine with Docker Compose. No Portainer. The devops-engineer adds one Compose file, `deploy/compose.yaml`, that every environment uses:
+- **Container management:** Docker Engine with Docker Compose. No Portainer. Each environment is a Compose stack in its own folder on the VM (`/opt/stacks/aiad-<env>`) with its `compose.yaml` and `.env`. IT Operations manages these files: the devops-engineer provides `deploy/compose.yaml` and `deploy/.env.example` (names only, no values) in the repository, and IT Operations copies them to the server and fills in the values. The Compose file follows these rules:
   - Services: `web` (static frontend), `api` (FastAPI), `worker` and `db` (PostgreSQL 16 + pgvector).
-  - No service publishes a port. An HTTPS reverse proxy on the VM, run by IT Operations, ends TLS with Let's Encrypt certificates and reaches `web` over the external Docker network `edge`. `web` joins `edge` with the alias `aiad-${ENVIRONMENT}-web`, listens on port 80 and passes `/api` to `api` internally.
+  - No service publishes a port. HTTPS ends at an nginx reverse proxy on the VM (nginx-proxy with automatic Let's Encrypt certificates). `web` joins the proxy's Docker network, sets `VIRTUAL_HOST` and `LETSENCRYPT_HOST` to its subdomain, listens on port 80 and passes `/api` to `api` internally.
   - `db` sits only on an internal network with no internet access. No database or admin UI is exposed.
-  - Images come from `ghcr.io`, with the tag in `${IMAGE_TAG}` (the commit SHA). Configuration and secrets come from the environment's file on the server (see Deploy access); the Compose file holds no secrets.
-  - Every service has `restart: unless-stopped` and CPU and memory limits, read from variables in the environment file, so one environment cannot starve the others.
+  - Images come from `ghcr.io/code-invention/ai-analytical-dashboard`. The Compose file holds no secrets; they come from the environment's `.env`.
+  - Every service has `restart: unless-stopped` and CPU and memory limits.
   - `GET /health` through `web` returns HTTP 200 when the app is up.
 
-- **Environments:** all three run on the same VM as separate Compose projects. Each has its own database, volumes, networks and environment file. All three hold real data (section 5), so Dev and Staging get the same hardening as Production.
+- **Environments:** Production comes first. Dev and Staging use the same setup, each with its own folder, database, environment file and deploy key, when the team needs them. All environments hold real data (section 5), so Dev and Staging get the same hardening as Production.
 
-  | Environment | Compose project | Deploys from | When | Network access |
-  | --- | --- | --- | --- | --- |
-  | Dev | `aiad-dev` | `development` | Every merge (`deploy-dev`) | Office network and company VPN only |
-  | Staging | `aiad-staging` | `main` | Daily at 05:00 UTC and on demand (`promote-staging`) | Office network and company VPN only |
-  | Production | `aiad-prod` | `main` | Manual and gated (`deploy-prod`: Tech Lead approval and Gate 4) | Public HTTPS |
+  | Environment | Compose stack | Deploys from | Network access |
+  | --- | --- | --- | --- |
+  | Production | `aiad-prod` | `main`, through `.github/workflows/deploy.yml` | Public HTTPS |
+  | Staging | `aiad-staging` | `main` (when added) | Office network and company VPN only |
+  | Dev | `aiad-dev` | `development` (when added) | Office network and company VPN only |
 
-  All three sit behind the Entra login (section 5). When webhooks (feature 4.2) ship, their paths open publicly in Staging and Production only, and they verify a signature or secret.
+  All environments sit behind the Entra login (section 5). When webhooks (feature 4.2) ship, their paths open publicly in Staging and Production only, and they verify a signature or secret.
 
 - **Subdomains:**
   - Production: `https://aiad.code-invention.com`
@@ -341,14 +341,14 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 
   The DNS records point straight at the VM, without a CDN proxy in between. The reverse proxy accepts uploads up to 25 MB and keeps streamed answers (server-sent events) open for up to 300 seconds. The API sends `X-Accel-Buffering: no` on its streams.
 
-- **Deploy access:** nothing on the internet can reach the server to deploy.
-  - **Build:** GitHub-hosted runners build the images and push them to `ghcr.io/code-invention/ai-analytical-dashboard`, tagged with the commit SHA and the environment name, using the workflow's `GITHUB_TOKEN` (`packages: write`).
-  - **Deploy:** a self-hosted GitHub Actions runner on the VM (labels `self-hosted` and `aiad`) runs the deploy job as a dedicated deploy user. The runner connects out to GitHub, so the VM needs no open port for deploys. The job logs in to `ghcr.io` with its own short-lived `GITHUB_TOKEN` (`packages: read`), runs `docker compose pull` and `docker compose up -d` for the environment's Compose project with its environment file, then runs `scripts/health-check.sh` against the environment's URL.
-  - **Secrets on the server:** each environment's secrets live only on the VM in `/opt/aiad/<env>/.env`, readable only by the deploy user. No long-lived registry token is stored on the server.
-  - **Workflow changes:** `environments.*.host` in `project/project.yaml` is `dedicated`. The devops-engineer replaces the Portainer webhook steps in `deploy-dev.yml` and `promote-staging.yml` with the deploy job above, and fills the deploy step in `deploy-prod.yml` the same way. The `PORTAINER_DEV_WEBHOOK` and `PORTAINER_STAGING_WEBHOOK` secrets are not needed.
-  - **Runner safety:** only the deploy workflows may use the self-hosted runner, and only for pushes to `development` or `main` or for runs a person starts by hand. Pull-request workflows always run on GitHub-hosted runners. Changes to `.github/workflows/` and `deploy/` are `risk:high` and also need IT Operations' review (CODEOWNERS), because the runner can control the VM.
+- **Deploy access:**
+  - **Build:** on every push to `main`, a GitHub-hosted runner builds the image and pushes it to `ghcr.io` with the tags `main` and the commit SHA, using the workflow's `GITHUB_TOKEN`. The workflow skips itself until `main` has a `Dockerfile`.
+  - **Deploy:** the workflow then connects to the VM over SSH as the deploy user, with the key in the GitHub secret `AIAD_DEPLOY_KEY` (plus `AIAD_HOST` and `AIAD_KNOWN_HOSTS`). On the server, that key can only run the deploy script for its environment: `docker compose pull` and `docker compose up -d` in that environment's folder. It cannot open a shell or run anything else, and each environment has its own key, so the Production key can only redeploy Production. The workflow finishes with `scripts/health-check.sh` against the environment's URL.
+  - **Registry:** the server pulls images with a read-only `ghcr.io` token stored for the deploy user.
+  - **Free GitHub plan:** branch protection and CODEOWNERS are not enforced on this private repository. The VM is therefore protected on the server side (restricted deploy keys, and Compose and environment files that only IT Operations changes), and write access to the repository is limited to the people who push code. Production deploys follow the Tech Lead's merge of a release into `main`. If he prefers to start them by hand, `deploy.yml` runs only on `workflow_dispatch`.
+  - The template's Portainer webhook steps (`deploy-dev.yml`, `promote-staging.yml`) and the `PORTAINER_*` secrets are not used.
 
-- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD for all three environments. Starting limits: Production 2 vCPU and 6 GB RAM, Staging 1 vCPU and 4 GB, Dev 1 vCPU and 4 GB, split across each environment's services. IT Operations reviews the sizing after the Sprint 1 backfill.
+- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD. Production starts with limits of 2 vCPU and 6 GB RAM. Dev and Staging get 1 vCPU and 4 GB each when they are added. IT Operations reviews the sizing after the Sprint 1 backfill.
 
 - **Backups:**
   - Production: a nightly encrypted dump of the database and the upload volume, copied to off-site backup storage in the EU. Retention: 14 daily and 8 weekly copies. This meets RPO 24 hours and RTO 1 business day (section 5).
@@ -356,7 +356,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   - A restore test runs before go-live and then monthly.
   - Dev and Staging have no database backups. Their data is re-synced from the sources.
 
-- **Operations:** automatic OS security updates; SSH from the office network only, with keys only before go-live; container log rotation; an uptime check on each environment's `/health`; alerts to IT Operations for disk space, container restarts and failed syncs. No on-call (section 5).
+- **Operations:** automatic OS security updates; SSH for administrators from the office network only (keys only before go-live) and for the deploy user only with its restricted key; banning of repeated failed logins; container log rotation; an uptime check on each environment's `/health`; alerts to IT Operations for disk space, container restarts and failed syncs. No on-call (section 5).
 
 ### Tech stack
 
@@ -370,7 +370,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | Event transport | Postgres-backed queue in v1 (see Appendix A) |
 | AI provider | OpenAI (final), EU data residency; provider-agnostic model layer |
 | AI observability | Built into the audit log; self-hosted Langfuse optional after v1 |
-| Hosting | Own EU VM with Docker Compose and an HTTPS reverse proxy; images on `ghcr.io`; deploys through a self-hosted GitHub Actions runner (see Hosting above) |
+| Hosting | Own EU VM with Docker Compose and an nginx reverse proxy (nginx-proxy); images on `ghcr.io`; deploys over SSH from GitHub Actions with a restricted deploy key (see Hosting above) |
 
 ### Client policies
 - AIAD never writes data back to MOCO, Jira or Notion.
