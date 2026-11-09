@@ -37,5 +37,7 @@ Spend at API-equivalent prices (`/cost` per session); the project runs on the Cl
 
 | Phase | Agent | Sessions | Spend ($) | Notes |
 | --- | --- | --- | --- | --- |
+| 1 Discovery | product-analyst (Opus) | 1 | TBD (`/cost`) | 160,411 subagent tokens, 2026-11-09 |
+| 1 Discovery | orchestrator | 1 | TBD (`/cost`) | Kickoff, open-question updates for PRD commit 5c81602, gate pack |
 
 **Total vs cap:** $X of $CAP (Y%). The Orchestrator pauses at `budget.pause_at_percent`.

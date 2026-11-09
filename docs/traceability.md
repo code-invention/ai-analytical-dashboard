@@ -1,0 +1,92 @@
+# Requirement traceability (phase 1)
+
+84 requirements, 0 with gaps. Required at this phase: nothing yet (IDs only).
+
+| REQ | Title | Design | Tasks | Tests | Status |
+| --- | --- | --- | --- | --- | --- |
+| REQ-001 | Define one connector contract for all sources | — | — | — | ok |
+| REQ-002 | Connect tenant source accounts with read-only service accounts | — | — | — | ok |
+| REQ-003 | Sync MOCO hours, budgets, invoices and planned billing | — | — | — | ok |
+| REQ-004 | Sync Jira issues and sprints for selected projects | — | — | — | ok |
+| REQ-005 | Sync TeamOS project and client page properties | — | — | — | ok |
+| REQ-006 | Sync HubSpot companies, deals and owners | — | — | — | ok |
+| REQ-007 | Backfill 24 months of history with resume | — | — | — | ok |
+| REQ-008 | Poll sources hourly for incremental updates | — | — | — | ok |
+| REQ-009 | Reconcile deleted and out-of-scope records nightly | — | — | — | ok |
+| REQ-010 | Select Jira projects and sync filters per connector | — | — | — | ok |
+| REQ-011 | Respect source rate limits per tenant and source | — | — | — | ok |
+| REQ-012 | Prioritize incremental syncs over backfills fairly across tenants | — | — | — | ok |
+| REQ-013 | Show sync status and data freshness in the app | — | — | — | ok |
+| REQ-014 | Receive verified webhooks and fetch the current record | — | — | — | ok |
+| REQ-015 | Keep polling as backup for webhook sources | — | — | — | ok |
+| REQ-016 | Store all sources in one canonical tenant-scoped model | — | — | — | ok |
+| REQ-017 | Link clients and projects across sources on a mapping screen | — | — | — | ok |
+| REQ-018 | Link people across Entra ID, MOCO and Jira | — | — | — | ok |
+| REQ-019 | Expose approved metrics as read-only curated views | — | — | — | ok |
+| REQ-020 | Record management approval of metric definitions | — | — | — | ok |
+| REQ-021 | Index TeamOS pages for semantic search | — | — | — | ok |
+| REQ-022 | Search knowledge with hybrid retrieval and filters | — | — | — | ok |
+| REQ-023 | Index Jira issue summaries and descriptions | — | — | — | ok |
+| REQ-024 | Render widgets from one validated JSON spec | — | — | — | ok |
+| REQ-025 | Sort, filter, group, page and export table widgets | — | — | — | ok |
+| REQ-026 | Arrange widgets on a drag-and-resize grid | — | — | — | ok |
+| REQ-027 | Filter dashboards by date range and client | — | — | — | ok |
+| REQ-028 | Drill down from widgets to records and Client 360 | — | — | — | ok |
+| REQ-029 | View the Management Overview dashboard | — | — | — | ok |
+| REQ-030 | View the Client 360 page | — | — | — | ok |
+| REQ-031 | View the Capacity and Delivery dashboard | — | — | — | ok |
+| REQ-032 | Flag projects at risk with configurable thresholds | — | — | — | ok |
+| REQ-033 | Create personal dashboards and share them within management | — | — | — | ok |
+| REQ-034 | Set comparison period and target per KPI widget | — | — | — | ok |
+| REQ-035 | Ask questions in a chat panel with streamed answers | — | — | — | ok |
+| REQ-036 | Show metric, freshness and query with every answer | — | — | — | ok |
+| REQ-037 | Answer number questions with metric tools and read-only SQL | — | — | — | ok |
+| REQ-038 | Answer text questions with knowledge search and entity resolution | — | — | — | ok |
+| REQ-039 | Look up live detail that AIAD does not store | — | — | — | ok |
+| REQ-040 | Keep chat sessions and pending approvals across restarts | — | — | — | ok |
+| REQ-041 | Run the AI evaluation set on every deploy | — | — | — | ok |
+| REQ-042 | Preview AI-proposed widgets in the chat | — | — | — | ok |
+| REQ-043 | Apply AI widgets only after user approval | — | — | — | ok |
+| REQ-044 | Sync Claude usage and cost data | — | — | — | ok |
+| REQ-045 | Sync GitHub repositories, pull requests and commits | — | — | — | ok |
+| REQ-046 | Upload CSV and XLSX files | — | — | — | ok |
+| REQ-047 | Confirm the AI-proposed column mapping of an upload | — | — | — | ok |
+| REQ-048 | Replace a dataset by uploading it again | — | — | — | ok |
+| REQ-049 | Use uploaded data in dashboards and AI answers | — | — | — | ok |
+| REQ-050 | Sign in with Microsoft Entra ID | — | — | — | ok |
+| REQ-051 | Set up the Code Invention and EW-Tec tenants | — | — | — | ok |
+| REQ-052 | Assign roles from Entra ID groups per tenant | — | — | — | ok |
+| REQ-053 | Restrict the Admin role to configuration only | — | — | — | ok |
+| REQ-054 | Prepare inactive roles and prove their scope with test users | — | — | — | ok |
+| REQ-055 | Record all AI activity in the audit log | — | — | — | ok |
+| REQ-056 | Review the audit log as an Admin | — | — | — | ok |
+| REQ-057 | Maintain the TeamOS excluded-pages list | — | — | — | ok |
+| REQ-058 | View the sync overview with errors per connector | — | — | — | ok |
+| REQ-059 | Track AI usage per tenant | — | — | — | ok |
+| REQ-060 | Set monthly AI token and cost caps per tenant | — | — | — | ok |
+| REQ-061 | Back up production daily and test restores | — | — | — | ok |
+| REQ-062 | Report application health at /health | — | — | — | ok |
+| REQ-063 | Alert IT Operations on disk, restart and sync failures | — | — | — | ok |
+| REQ-064 | Deploy to production after an endpoint security review | — | — | — | ok |
+| REQ-065 | Deliver technical, operations and user documentation | — | — | — | ok |
+| REQ-066 | Isolate tenants with row-level security | — | — | — | ok |
+| REQ-067 | Enforce least privilege for the AI and service accounts | — | — | — | ok |
+| REQ-068 | Protect sessions and the network endpoints | — | — | — | ok |
+| REQ-069 | Treat source and uploaded content as data, never as instructions | — | — | — | ok |
+| REQ-070 | Keep secrets out of code, logs and prompts | — | — | — | ok |
+| REQ-071 | Load prebuilt dashboards in under 2 seconds | — | — | — | ok |
+| REQ-072 | Answer AI questions typically within 15 seconds | — | — | — | ok |
+| REQ-073 | Support 50 concurrent users | — | — | — | ok |
+| REQ-074 | Meet availability, RPO and RTO targets | — | — | — | ok |
+| REQ-075 | Keep data fresh within the targets | — | — | — | ok |
+| REQ-076 | Meet WCAG 2.1 AA accessibility | — | — | — | ok |
+| REQ-077 | Minimize stored data and enforce the never-store list | — | — | — | ok |
+| REQ-078 | Control real data outside production | — | — | — | ok |
+| REQ-079 | Keep all data and AI processing in the EU | — | — | — | ok |
+| REQ-080 | Answer at least 90% of evaluation questions correctly | — | — | — | ok |
+| REQ-081 | Enforce per-tenant AI caps and fair provider share | — | — | — | ok |
+| REQ-082 | Retain the audit log for 12 months | — | — | — | ok |
+| REQ-083 | Support desktop browsers with an English interface | — | — | — | ok |
+| REQ-084 | Isolate environments on the shared VM | — | — | — | ok |
+
+No references to unknown requirements.
