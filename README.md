@@ -14,7 +14,7 @@ AIAD is an internal web app for Code Invention and EW-Tec. It syncs data from MO
 | --- | --- | --- |
 | Dev | https://aiad-dev.code-invention.com | On every merge to `development` |
 | Staging | https://aiad-staging.code-invention.com | Daily from `main` |
-| Production | https://aiad.code-invention.com | Manual, after Tech Lead approval (`deploy-prod`) |
+| Production | https://aiad.code-invention.com | Manual, after Gate 4 (including the Team Lead's go-live approval) and the Tech Lead's approval (`deploy-prod`) |
 
 Dev and Staging are reachable only from the office network and the company VPN.
 
