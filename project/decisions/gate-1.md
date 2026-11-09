@@ -14,7 +14,7 @@ Basis: `docs/prd.md` up to commit 5c81602 (IT Ops, "switch hosting to SSH deploy
 Four open questions block this gate (decisions 1–4). Hosting and repo-protection items are Gate 2 decisions and are listed for information only.
 
 ## What was produced
-- Requirements: `docs/requirements.md` (REQ-001 to REQ-084; Must 76, Should 2, Could 6)
+- Requirements: `docs/requirements.md` (REQ-001 to REQ-084; Must 77, Should 2, Could 5)
 - Open questions: `docs/open-questions.md` (OQ-01 to OQ-42, each with a proposed default and a "when")
 - Backlog: epics AIAD-1 to AIAD-12, stories AIAD-13 to AIAD-96 (AIAD-(12+n) = REQ-n), board `docs/backlog.md`
 - Traceability: `docs/traceability.md`
