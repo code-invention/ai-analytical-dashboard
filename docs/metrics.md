@@ -39,7 +39,7 @@ The team records spend as token counts per phase and per agent. The project runs
 
 | Phase | Agent | Sessions | Tokens | Notes |
 | --- | --- | --- | --- | --- |
-| 1 Discovery | product-analyst (Opus) | 1 | ≈102k (subagent) | First Discovery pass, 2026-11-09 |
+| 1 Discovery | product-analyst (Opus) | 1 | ≈102k (subagent) | First Discovery pass, 2026-11-09. An earlier record gave 160,411; the Tech Lead confirms the correct value. |
 | 1 Discovery | orchestrator | 1 | ≈102k | Kickoff, open-question updates for PRD commit 5c81602, gate pack |
 | 1 Discovery | product-analyst (Opus) | 1 | ≈170k (subagent) | Tenant update for the Tech Lead's decisions of 2026-11-10 |
 | 1 Discovery | product-analyst (Opus) | 1 | ≈201k (subagent) | Update for the Tech Lead's answers of 2026-11-10 |
