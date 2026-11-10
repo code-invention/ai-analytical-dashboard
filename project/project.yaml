@@ -47,7 +47,13 @@ budget:
   token_cap_usd: 500
   pause_at_percent: 80
 
-stack: {}              # filled by the Solution Architect after Gate 2
+stack:                 # Solution Architect, 2026-11-10 (proposed at Gate 2; ADR-001 to ADR-013)
+  frontend: "React + TypeScript, Vite (static build served by nginx), TanStack Router/Query/Table, shadcn/ui (Tailwind), ECharts, react-grid-layout; Node 22 LTS for the build only"
+  backend: "Python 3.12, FastAPI (BFF, REST + SSE), Pydantic v2, SQLAlchemy 2 async + Alembic; worker with APScheduler and a Postgres job queue + outbox"
+  database: "PostgreSQL 16 + pgvector, row-level security per tenant; schemas raw, core, curated, app (+ agent for the LangGraph checkpointer)"
+  ai: "LangGraph agent with the Postgres checkpointer; OpenAI API with EU data residency (fallback Azure OpenAI EU) behind a provider-agnostic model layer; text-embedding-3-small"
+  auth: "Microsoft Entra ID through the FastAPI BFF, httpOnly session cookie, roles from Entra groups per tenant"
+  hosting: "Own EU VM (Germany), Docker Compose per environment, nginx-proxy + Let's Encrypt, images on ghcr.io, SSH deploys with forced-command keys; separate Production VM before go-live"
 
 commands:              # filled by the DevOps Engineer after Gate 2; empty = skipped
   install: ""
