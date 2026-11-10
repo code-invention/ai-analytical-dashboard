@@ -63,7 +63,11 @@ paths:
       parameters:
         - name: returnTo
           in: query
-          schema: { type: string }
+          description: >-
+            A same-origin relative path. The server also checks it: it must start
+            with a single "/", with no scheme or host, and no "//" or "/\".
+            If the check fails, the server falls back to "/".
+          schema: { type: string, pattern: '^/(?!/)' }
       responses:
         "302": { description: Redirect to Entra ID }
   /api/auth/callback:

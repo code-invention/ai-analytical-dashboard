@@ -1087,12 +1087,12 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** OQ-01 answered: real Code Invention data in Dev and Staging is confirmed (ADR at Gate 2), and no written agreements are needed (Tech Lead decision, 2026-11-10). The ADR records the exception to CLAUDE.md "synthetic data outside production".
 
-### REQ-079: Keep all data in the EU and the AI provider switchable
+### REQ-079: Store data in the EU and keep the AI provider switchable
 
 - **Tracker:** AIAD-91 · **Priority:** Must · **PRD:** 5, 7 · **Labels:** devops, ai, risk:high
 - **Requirement:** All environments and backups are in the EU. AI calls use the standard OpenAI API with no training on AIAD data (Tech Lead decision at Gate 2, 2026-11-10, OQ-09). No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to the OpenAI EU endpoint or Azure OpenAI in an EU region by configuration.
 - **Measurable target:** 100% of hosting and backup endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
-- **Story:** As a Management user, I want all data to stay in the EU, so that we meet GDPR and client expectations.
+- **Story:** As a Management user, I want our data stored in the EU and the AI provider switchable, so that we can move AI processing to the EU later by configuration.
 
 **Acceptance criteria (verification)**
 

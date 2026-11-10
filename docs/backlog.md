@@ -115,7 +115,7 @@ _None_
 | [AIAD-88](backlog/items/AIAD-88.md) | story | REQ-076 Meet WCAG 2.1 AA accessibility | AIAD-12 | frontend |  |  |
 | [AIAD-89](backlog/items/AIAD-89.md) | story | REQ-077 Minimize stored data and enforce the never-store list | AIAD-12 | data, backend, risk:high |  |  |
 | [AIAD-90](backlog/items/AIAD-90.md) | story | REQ-078 Control real data outside production | AIAD-12 | data, devops, risk:high |  |  |
-| [AIAD-91](backlog/items/AIAD-91.md) | story | REQ-079 Keep all data in the EU and the AI provider switchable | AIAD-12 | devops, ai, risk:high |  |  |
+| [AIAD-91](backlog/items/AIAD-91.md) | story | REQ-079 Store data in the EU and keep the AI provider switchable | AIAD-12 | devops, ai, risk:high |  |  |
 | [AIAD-92](backlog/items/AIAD-92.md) | story | REQ-080 Answer at least 90% of evaluation questions correctly | AIAD-12 | ai |  |  |
 | [AIAD-93](backlog/items/AIAD-93.md) | story | REQ-081 Enforce per-tenant AI caps and fair provider share | AIAD-12 | ai, backend |  |  |
 | [AIAD-94](backlog/items/AIAD-94.md) | story | REQ-082 Retain the audit log for 12 months | AIAD-12 | backend, risk:high |  |  |

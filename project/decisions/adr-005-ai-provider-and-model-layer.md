@@ -26,3 +26,4 @@ PRD 4.6 makes OpenAI the final AI provider, with EU data residency and no traini
 - Switching the provider needs configuration only. A contract test runs the agent tools against both adapters with a fake transport.
 - Changing the embedding model or provider re-embeds the index (cheap: a few USD, see `docs/architecture.md` cost estimate).
 - The per-tenant caps and the fair share (REQ-060, REQ-081) sit in front of the provider interface, so they apply to both adapters.
+- The standard OpenAI API processes model inputs (question text, tool results with names and hours) outside the EU. This is a Tech Lead decision (Gate 2 decision 9) and an accepted exception to the CLAUDE.md EU-residency rule. The calls are stateless (`store=false`), and the API does not train on the data.

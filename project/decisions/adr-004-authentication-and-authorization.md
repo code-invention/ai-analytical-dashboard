@@ -13,6 +13,7 @@ PRD sections 4.10 and 5 require Microsoft Entra ID login handled by FastAPI as a
 - The table `app.tenant_group_map` maps group object IDs to (tenant, role). IT Operations or the Tech Lead set it with a CLI command on the server; the Admin UI cannot change it, so an Admin cannot raise their own access.
 - Server-side session in `app.web_session`. Cookie `__Host-aiad_session`: httpOnly, Secure, SameSite=Lax, opaque random ID (only its hash is stored). Lifetime 8 hours absolute, 60 minutes idle (OQ-37). Roles are evaluated at each login (REQ-052).
 - One active tenant per session. A user in several tenants picks one; the header shows it; a switch rotates the session ID (OQ-23).
+- The login checks `returnTo` on the server: only a same-origin relative path is accepted; otherwise the redirect goes to `/`.
 - CSRF: double-submit token in the `X-CSRF-Token` header for every state-changing request, plus an `Origin` check.
 - Authorization in two layers: FastAPI dependencies check the role per route (Admin routes, Management routes); row-level security enforces tenant and role in the database (ADR-003).
 

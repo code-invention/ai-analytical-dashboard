@@ -19,7 +19,7 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 - ADRs (all `status: proposed`) in `project/decisions/`:
   ADR-001 application stack; ADR-002 hosting and environment isolation; ADR-003 data store and multi-tenancy (RLS); ADR-004 Entra ID BFF and roles per tenant; ADR-005 OpenAI API behind a provider-agnostic model layer; ADR-006 LangGraph agent with read-only AI role; ADR-007 connector contract, Postgres job queue and outbox (no dlt in v1); ADR-008 real data in Dev and Staging; ADR-009 app secrets on the VM; ADR-010 manual Production deploy and protection on GitHub Free; ADR-011 environments and deploy flow; ADR-012 widget spec and charting; ADR-013 AI evaluation on deploy
 - `stack:` in `project/project.yaml` is filled (validates).
-- Task AIAD-98 (trace.mjs skips gate packs) is done on branch `chore/AIAD-98-trace-skip-gate-packs` (commit c8e7136, not pushed).
+- Task AIAD-98 (trace.mjs skips gate packs) is merged on `development` (PR #4) and merged into this branch.
 
 ## Decisions needed from the Tech Lead
 1. **Production protection on GitHub Free (OQ-30, ADR-010).** (A) An actor guard in `deploy-prod.yml`: the job runs only if the actor is `orges-ci`, the ref is `main`, the SHA is on `main` and `gate-4.md` is approved. (D) A separate Production VM (Ubuntu 24.04) before go-live. Also forced-command keys, IT Ops owns `compose.yaml`/`.env`, write access only for you and the bot, and you review workflow and deploy changes by hand. Residual risk: anyone with write access can change the guard or read the Production deploy key in a workflow; the forced command limits this to "deploy an image tag". Recommendation: approve A + D and accept the residual risk. **Tech Lead answer (2026-11-10):** A without D. Production stays on the existing shared VM with its own deploy user, key and a fixed memory reservation. IT Ops reviews memory after the first Sprint 1 backfill; if memory is tight, Production moves to its own VM before go-live. The shared-host risk is accepted (ADR-010).
@@ -34,7 +34,7 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 10. **Deliverables for IT Ops.** `deploy/compose.yaml` and `deploy/.env.example` become a Sprint 1 devops task (`risk:high`, infrastructure), built from the provisional env var list in `docs/architecture.md` §12. Recommendation: approve; send §12 to IT Ops now as a preview.
 11. **No dlt in v1 (ADR-007).** The PRD marks dlt "proposed". Its schema evolution could store never-store fields, and its tables have no `tenant_id`. Allowlisted raw writes instead. Recommendation: approve.
 12. **Defaults for the other Gate 2 open questions** (`docs/architecture.md` §13): OQ-05 audit text for Management only; OQ-10 two-part evaluation (ADR-013); OQ-14 max 50% of source quota, backfills outside 08:00–18:00; OQ-15 chat kept 12 months, live results not stored; OQ-20 performance test on the Production stack with synthetic data; OQ-23 one active tenant per session; OQ-27 email alerts to IT Ops; OQ-33 upload originals deleted after mapping or 7 days; OQ-34 rolling 24 months plus current year, leaving tenant deleted within 30 days; OQ-37 sessions 8 h absolute, 60 min idle; OQ-38 IT Ops does the endpoint security review. Recommendation: accept as working defaults; OQ-38 and OQ-27 need IT Ops' agreement.
-13. **Document updates that conflict with your decisions** (`docs/architecture.md` §14 items 1–4, 10, 11). `docs/ai-usage-policy.md` §1 still says OpenAI "with … a DPA", §2 says written consent and `client_data_allowed: false`, §3 says secrets only in GitHub/Azure. PRD §7 still has the auto-deploy `deploy.yml`, branch protection, Dev/Staging "when needed" and one deploy key; PRD §7/§9 still require a change request. The `project.yaml` comment mentions a self-hosted runner. Recommendation: authorise one docs task after Gate 2 that aligns these files with ADR-005, 008, 009, 010 and 011.
+13. **Document updates that conflict with your decisions** (`docs/architecture.md` §14 items 1–4, 10, 11). `docs/ai-usage-policy.md` §1 still says OpenAI "with … a DPA", §2 says written consent and `client_data_allowed: false`, §3 says secrets only in GitHub/Azure. PRD §7 still has the auto-deploy `deploy.yml`, branch protection, Dev/Staging "when needed" and one deploy key; PRD §7/§9 still require a change request. The `project.yaml` comment mentions a self-hosted runner. The PRD still names an EU AI provider at `docs/prd.md` lines 262, 288, 373, 400, 416 and 444 (PRD §5 and §7, the risk table and the diagram). Recommendation: authorise one docs task after Gate 2 that aligns these files with ADR-005, 008, 009, 010 and 011.
 14. **Token cap.** The cap is USD 500, which the team cannot measure. The remaining-phase estimate is 32–60M tokens (central ≈45M). Recommendation: set a token cap per phase in tokens, so the 80% pause rule becomes measurable. **Tech Lead answer (2026-11-10):** accept these caps (the upper estimate per phase):
 
    | Phase | Cap | Pause at 80% |
@@ -51,7 +51,7 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 ## Traceability (/analyze)
 - Phase checked: 2; requirements: 85; with gaps: 0 (full table: `docs/traceability.md`). No references to unknown requirement IDs.
 - Gaps: none. Design means `docs/architecture.md` or an ADR; tasks and tests follow at Gates 3 and 4.
-- How it ran: `trace.mjs` with the AIAD-98 fix (commit c8e7136 on `chore/AIAD-98-trace-skip-gate-packs`, not yet on `development`), applied to this branch locally, so gate packs (`gate-*.md`) do not count as design. The Design column therefore shows no `gate-1` or `gate-2` entries. The unfixed script also gives 0 gaps, because `docs/architecture.md` §16 maps every REQ.
+- How it ran: `trace.mjs` with the AIAD-98 fix (merged on `development` in PR #4 and merged into this branch). Gate packs (`gate-*.md`) do not count as design. The table is regenerated on this branch. The Design column therefore shows no `gate-1` or `gate-2` entries. The unfixed script also gives 0 gaps, because `docs/architecture.md` §16 maps every REQ.
 
 <!-- trace-table:start -->
 | REQ | Title | Design | Tasks | Tests | Status |
@@ -134,7 +134,7 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 | REQ-076 | Meet WCAG 2.1 AA accessibility | adr-001-application-stack, adr-012-widget-spec-and-charting, architecture | — | — | ok |
 | REQ-077 | Minimize stored data and enforce the never-store list | adr-003-data-store-and-multi-tenancy, adr-007-sync-job-queue-and-outbox, adr-008-real-data-outside-production +1 | — | — | ok |
 | REQ-078 | Control real data outside production | adr-008-real-data-outside-production, adr-013-ai-evaluation-on-deploy, architecture | — | — | ok |
-| REQ-079 | Keep all data in the EU and the AI provider switchable | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | — | — | ok |
+| REQ-079 | Store data in the EU and keep the AI provider switchable | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | — | — | ok |
 | REQ-080 | Answer at least 90% of evaluation questions correctly | adr-008-real-data-outside-production, adr-011-environments-and-deploy-flow, adr-013-ai-evaluation-on-deploy +1 | — | — | ok |
 | REQ-081 | Enforce per-tenant AI caps and fair provider share | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | — | — | ok |
 | REQ-082 | Retain the audit log for 12 months | adr-003-data-store-and-multi-tenancy, architecture | — | — | ok |
@@ -144,8 +144,8 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 <!-- trace-table:end -->
 
 ## Standards check
-- [x] Industry standards: OWASP Top 10 in the security model (§8), RLS isolation tests (§3.4), WCAG 2.1 AA approach (§7), EU hosting and a switchable AI provider (REQ-079, ADR-005)
-- [x] Code-invention internal standards: stack within the allowed list (ADR-001); SBOM and licence checks in CI (§11); exceptions to CLAUDE.md recorded as ADRs (ADR-008, ADR-009, ADR-010)
+- [x] Industry standards: OWASP Top 10 in the security model (§8), RLS isolation tests (§3.4), WCAG 2.1 AA approach (§7), data stored in the EU and a switchable AI provider (REQ-079); AI processing outside the EU is the ADR-005 exception
+- [x] Code-invention internal standards: stack within the allowed list (ADR-001); SBOM and licence checks in CI (§11); exceptions to CLAUDE.md recorded as ADRs (ADR-005, ADR-008, ADR-009, ADR-010)
 - [x] High-risk items identified: infrastructure and deploy (ADR-002, 009, 010, 011), auth (ADR-004), personal data and AI data access (ADR-003, 006, 007, 008)
 
 ## Risks and open questions
@@ -164,3 +164,4 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 - **Estimate for the remaining phases:** Planning 1.3–2.0M; build 27–51M for 3 sprints; QA and release 3.6–6.4M; total 32–60M tokens (`docs/architecture.md` §15.3).
 
 ## Tech Lead notes
+- Gate-pack PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule (Tech Lead, 2026-11-10).

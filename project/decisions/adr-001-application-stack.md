@@ -22,4 +22,4 @@ PRD section 7 fixes the stack. This ADR records it. One developer builds AIAD in
 ## Consequences
 - The OpenAPI file `docs/api/openapi.yaml` is the contract; the frontend generates its typed client from it, and CI runs contract tests.
 - shadcn/ui gives accessible Radix primitives (REQ-076). react-grid-layout has no keyboard support, so the team adds keyboard move and resize controls (REQ-026).
-- All libraries have permissive licences (MIT, Apache-2.0, BSD). The SBOM and licence check in CI confirm this.
+- The libraries have permissive licences (MIT, Apache-2.0, BSD), except psycopg 3, which is LGPL-3.0. LGPL-3.0 is allowed: AIAD links it dynamically, and the blocked list is GPL-3.0, AGPL-3.0 and SSPL. GPG is a host tool and is not shipped. The SBOM and licence check in CI confirm this.
