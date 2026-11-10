@@ -2,7 +2,7 @@
 key: AIAD-98
 type: task
 title: Make trace.mjs skip gate-*.md when counting design
-status: in_review
+status: done
 parent: AIAD-11
 labels:
   - devops
@@ -26,3 +26,4 @@ pr: https://github.com/code-invention/ai-analytical-dashboard/pull/4
 ## Log
 - 2026-11-10 (product-analyst): created
 - 2026-11-10 (devops-engineer): done -> in_review
+- 2026-11-10 (devops-engineer): in_review -> done
