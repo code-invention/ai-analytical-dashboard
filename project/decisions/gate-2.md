@@ -10,32 +10,43 @@ decided_at:
 
 ## Summary (3 lines max)
 The architecture records the stack and hosting that PRD section 7 fixes, in 13 proposed ADRs, and maps all 85 requirements to a component, API or ADR (0 design gaps).
-It proposes answers to every Gate 2 item from Gate 1: manual Production deploy with an actor guard and a separate Production VM, Dev and Staging from Sprint 1, the `.env` and real-data exceptions, and defaults for 19 open questions.
-Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Hosting cash cost: about €4–12 per month. Decisions 1–14 below need your answer.
+It proposes answers to every Gate 2 item from Gate 1: manual Production deploy with an actor guard on the shared VM, Dev and Staging from Sprint 1, the `.env` and real-data exceptions, and defaults for 19 open questions.
+Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Hosting cash cost: about €4–12 per month. The Tech Lead answered decisions 1–14 on 2026-11-10 (see each item); `/gate 2` records the approval.
 
 ## What was produced
 - Architecture: `docs/architecture.md` (diagrams, components, data model with tenants and RLS, API, connector contract and job queue, AI agent, NFR approach, security model, PII inventory, deployment and CI/CD, provisional env var names (§12), Gate 2 OQ defaults (§13), PRD inconsistencies and risks (§14, 22 items), cost (§15), requirement mapping (§16))
 - API skeleton: `docs/api/openapi.yaml` (OpenAPI 3.1)
 - ADRs (all `status: proposed`) in `project/decisions/`:
-  ADR-001 application stack; ADR-002 hosting and environment isolation; ADR-003 data store and multi-tenancy (RLS); ADR-004 Entra ID BFF and roles per tenant; ADR-005 OpenAI EU behind a model layer, Azure OpenAI EU fallback; ADR-006 LangGraph agent with read-only AI role; ADR-007 connector contract, Postgres job queue and outbox (no dlt in v1); ADR-008 real data in Dev and Staging; ADR-009 app secrets on the VM; ADR-010 manual Production deploy and protection on GitHub Free; ADR-011 environments and deploy flow; ADR-012 widget spec and charting; ADR-013 AI evaluation on deploy
+  ADR-001 application stack; ADR-002 hosting and environment isolation; ADR-003 data store and multi-tenancy (RLS); ADR-004 Entra ID BFF and roles per tenant; ADR-005 OpenAI API behind a provider-agnostic model layer; ADR-006 LangGraph agent with read-only AI role; ADR-007 connector contract, Postgres job queue and outbox (no dlt in v1); ADR-008 real data in Dev and Staging; ADR-009 app secrets on the VM; ADR-010 manual Production deploy and protection on GitHub Free; ADR-011 environments and deploy flow; ADR-012 widget spec and charting; ADR-013 AI evaluation on deploy
 - `stack:` in `project/project.yaml` is filled (validates).
 - Task AIAD-98 (trace.mjs skips gate packs) is done on branch `chore/AIAD-98-trace-skip-gate-packs` (commit c8e7136, not pushed).
 
 ## Decisions needed from the Tech Lead
-1. **Production protection on GitHub Free (OQ-30, ADR-010).** (A) An actor guard in `deploy-prod.yml`: the job runs only if the actor is `orges-ci`, the ref is `main`, the SHA is on `main` and `gate-4.md` is approved. (D) A separate Production VM (Ubuntu 24.04) before go-live. Also forced-command keys, IT Ops owns `compose.yaml`/`.env`, write access only for you and the bot, and you review workflow and deploy changes by hand. Residual risk: anyone with write access can change the guard or read the Production deploy key in a workflow; the forced command limits this to "deploy an image tag". Recommendation: approve A + D and accept the residual risk.
+1. **Production protection on GitHub Free (OQ-30, ADR-010).** (A) An actor guard in `deploy-prod.yml`: the job runs only if the actor is `orges-ci`, the ref is `main`, the SHA is on `main` and `gate-4.md` is approved. (D) A separate Production VM (Ubuntu 24.04) before go-live. Also forced-command keys, IT Ops owns `compose.yaml`/`.env`, write access only for you and the bot, and you review workflow and deploy changes by hand. Residual risk: anyone with write access can change the guard or read the Production deploy key in a workflow; the forced command limits this to "deploy an image tag". Recommendation: approve A + D and accept the residual risk. **Tech Lead answer (2026-11-10):** A without D. Production stays on the existing shared VM with its own deploy user, key and a fixed memory reservation. IT Ops reviews memory after the first Sprint 1 backfill; if memory is tight, Production moves to its own VM before go-live. The shared-host risk is accepted (ADR-010).
 2. **Production deploy trigger (OQ-40).** Manual only, `workflow_dispatch` with a SHA, after Gate 4. Pushes to `main` never deploy Production. This replaces IT Ops' `deploy.yml` auto-deploy on push to `main`. Recommendation: approve; tell IT Ops.
-3. **Dev and Staging from Sprint 1 (OQ-41, ADR-011).** Dev and Staging are ready before Sprint 1; Production is set up directly on its own VM before Gate 4. Recommendation: approve; IT Ops needs to create both stacks and deploy keys before Sprint 1.
+3. **Dev and Staging from Sprint 1 (OQ-41, ADR-011).** Dev and Staging are ready before Sprint 1; Production is set up on the shared VM before Gate 4. Recommendation: approve; IT Ops needs to create both stacks and deploy keys before Sprint 1.
 4. **SSH open to the internet for the deploy user (OQ-42).** Deploy user only, `restrict,command=` key per environment, `AllowUsers`, no password, no PTY or forwarding, fail2ban; checked in the security review. Recommendation: accept.
 5. **ADR-008: real data outside Production (OQ-01).** Exception to the CLAUDE.md rule "synthetic data outside production". Real Code Invention data in Dev and Staging; agents see real data only with your per-task permission, recorded on the task; tests, fixtures and the evaluation `eval` tenant use synthetic data only. Recommendation: approve.
 6. **ADR-009: app secrets in `/opt/stacks/aiad-<env>/.env` (OQ-02).** Exception to "secrets only in GitHub/Azure". File mode 600; source credentials AES-256-GCM encrypted in the database. GitHub Free has no environment secrets, so the deploy keys are repository secrets with per-environment names: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_DEPLOY_KEY_PROD`, plus `AIAD_HOST`, `AIAD_KNOWN_HOSTS` (the PRD names one `AIAD_DEPLOY_KEY`). Recommendation: approve; tell IT Ops about the key names.
 7. **EW-Tec and futurebrains Entra setup (OQ-11).** B2B guest accounts in the Code Invention directory, one app registration, IT Ops creates "AIAD Management/Admin – <tenant>" groups. Due before each onboarding. Recommendation: approve as default.
 8. **Staging schedule (OQ-32).** Monday to Friday 05:00 UTC from `main`, plus manual runs; skip if the SHA did not change. Recommendation: approve (PRD wording "daily" becomes "every working day").
-9. **OpenAI EU eligibility (OQ-09, ADR-005).** EU residency needs an approved new API project (`eu.api.openai.com`) and costs a 10% uplift on newer models. The architect moves the deadline earlier: confirm before the first real embedding run in Sprint 1, not before Sprint 2. Fallback: Azure OpenAI EU. Recommendation: you request the EU project now.
+9. **OpenAI EU eligibility (OQ-09, ADR-005).** EU residency needs an approved new API project (`eu.api.openai.com`) and costs a 10% uplift on newer models. The architect moves the deadline earlier: confirm before the first real embedding run in Sprint 1, not before Sprint 2. Fallback: Azure OpenAI EU. Recommendation: you request the EU project now. **Tech Lead answer (2026-11-10):** use the standard OpenAI API now, with no EU project request. The EU endpoint or Azure OpenAI EU stays a configuration change. REQ-079 and ADR-005 are updated (hosting and backups stay in the EU).
 10. **Deliverables for IT Ops.** `deploy/compose.yaml` and `deploy/.env.example` become a Sprint 1 devops task (`risk:high`, infrastructure), built from the provisional env var list in `docs/architecture.md` §12. Recommendation: approve; send §12 to IT Ops now as a preview.
 11. **No dlt in v1 (ADR-007).** The PRD marks dlt "proposed". Its schema evolution could store never-store fields, and its tables have no `tenant_id`. Allowlisted raw writes instead. Recommendation: approve.
 12. **Defaults for the other Gate 2 open questions** (`docs/architecture.md` §13): OQ-05 audit text for Management only; OQ-10 two-part evaluation (ADR-013); OQ-14 max 50% of source quota, backfills outside 08:00–18:00; OQ-15 chat kept 12 months, live results not stored; OQ-20 performance test on the Production stack with synthetic data; OQ-23 one active tenant per session; OQ-27 email alerts to IT Ops; OQ-33 upload originals deleted after mapping or 7 days; OQ-34 rolling 24 months plus current year, leaving tenant deleted within 30 days; OQ-37 sessions 8 h absolute, 60 min idle; OQ-38 IT Ops does the endpoint security review. Recommendation: accept as working defaults; OQ-38 and OQ-27 need IT Ops' agreement.
 13. **Document updates that conflict with your decisions** (`docs/architecture.md` §14 items 1–4, 10, 11). `docs/ai-usage-policy.md` §1 still says OpenAI "with … a DPA", §2 says written consent and `client_data_allowed: false`, §3 says secrets only in GitHub/Azure. PRD §7 still has the auto-deploy `deploy.yml`, branch protection, Dev/Staging "when needed" and one deploy key; PRD §7/§9 still require a change request. The `project.yaml` comment mentions a self-hosted runner. Recommendation: authorise one docs task after Gate 2 that aligns these files with ADR-005, 008, 009, 010 and 011.
-14. **Token cap.** The cap is USD 500, which the team cannot measure. The remaining-phase estimate is 32–60M tokens (central ≈45M). Recommendation: set a token cap per phase in tokens (for example, Planning 2M, each sprint 17M), so the 80% pause rule becomes measurable.
+14. **Token cap.** The cap is USD 500, which the team cannot measure. The remaining-phase estimate is 32–60M tokens (central ≈45M). Recommendation: set a token cap per phase in tokens, so the 80% pause rule becomes measurable. **Tech Lead answer (2026-11-10):** accept these caps (the upper estimate per phase):
+
+   | Phase | Cap | Pause at 80% |
+   | --- | --- | --- |
+   | 3 Planning | 2M | 1.6M |
+   | 4 Build, per sprint (3 sprints) | 17M | 13.6M |
+   | 5 QA and release | 6.5M | 5.2M |
+   | **Remaining phases** | **≈ 60M** | |
+
+   The Orchestrator reports actual tokens per phase in `docs/metrics.md` and pauses at 80% of a phase cap. `token_cap_usd` stays in `project.yaml` only because the schema requires it.
+
+Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-10).
 
 ## Traceability (/analyze)
 - Phase checked: 2; requirements: 85; with gaps: 0 (full table: `docs/traceability.md`). No references to unknown requirement IDs.
@@ -123,7 +134,7 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 | REQ-076 | Meet WCAG 2.1 AA accessibility | adr-001-application-stack, adr-012-widget-spec-and-charting, architecture | — | — | ok |
 | REQ-077 | Minimize stored data and enforce the never-store list | adr-003-data-store-and-multi-tenancy, adr-007-sync-job-queue-and-outbox, adr-008-real-data-outside-production +1 | — | — | ok |
 | REQ-078 | Control real data outside production | adr-008-real-data-outside-production, adr-013-ai-evaluation-on-deploy, architecture | — | — | ok |
-| REQ-079 | Keep all data and AI processing in the EU | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | — | — | ok |
+| REQ-079 | Keep all data in the EU and the AI provider switchable | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | — | — | ok |
 | REQ-080 | Answer at least 90% of evaluation questions correctly | adr-008-real-data-outside-production, adr-011-environments-and-deploy-flow, adr-013-ai-evaluation-on-deploy +1 | — | — | ok |
 | REQ-081 | Enforce per-tenant AI caps and fair provider share | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | — | — | ok |
 | REQ-082 | Retain the audit log for 12 months | adr-003-data-store-and-multi-tenancy, architecture | — | — | ok |
@@ -133,12 +144,12 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 <!-- trace-table:end -->
 
 ## Standards check
-- [x] Industry standards: OWASP Top 10 in the security model (§8), RLS isolation tests (§3.4), WCAG 2.1 AA approach (§7), EU residency (REQ-079, ADR-005)
+- [x] Industry standards: OWASP Top 10 in the security model (§8), RLS isolation tests (§3.4), WCAG 2.1 AA approach (§7), EU hosting and a switchable AI provider (REQ-079, ADR-005)
 - [x] Code-invention internal standards: stack within the allowed list (ADR-001); SBOM and licence checks in CI (§11); exceptions to CLAUDE.md recorded as ADRs (ADR-008, ADR-009, ADR-010)
 - [x] High-risk items identified: infrastructure and deploy (ADR-002, 009, 010, 011), auth (ADR-004), personal data and AI data access (ADR-003, 006, 007, 008)
 
 ## Risks and open questions
-- **Shared VM memory** (§14 item 7): limits add up to about 14.3 of 16 GB, with backfills and embeddings on top. The separate Production VM frees 6 GB; IT Ops reviews sizing after the Sprint 1 backfill.
+- **Shared VM memory** (§14 item 7): limits add up to about 14.3 of 16 GB, with backfills and embeddings on top. Production gets a fixed memory reservation; IT Ops reviews sizing after the first Sprint 1 backfill and moves Production to its own VM before go-live if needed.
 - **Dev and Staging are VPN-only**: GitHub-hosted runners cannot reach their URLs, so the health check and evaluation run on the VM inside the deploy script (ADR-011).
 - **Template workflows** `deploy-dev.yml` and `promote-staging.yml` use Portainer and fail for `host: dedicated`; the devops-engineer rewrites them in Sprint 1.
 - **GitHub Free Actions minutes** (2,000 per month, spending limit USD 0): workflows stop when minutes run out. Expected use 2,000–4,000 per month during build.
@@ -147,9 +158,9 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 - Before Gate 3: GitHub bot account for agent PRs (OQ-31).
 
 ## Cost
-- **Hosting (cash, per month):** Dev €0, Staging €0, Production €4–12 (EU off-site backups); €19–52 if the Production VM is rented instead of on the own server. Notional server share: €5–15 Dev/Staging, €10–30 Production. GitHub Actions overage up to about USD 15 per month.
+- **Hosting (cash, per month):** Dev €0, Staging €0, Production €4–12 (EU off-site backups); add €15–40 only if the Sprint 1 memory review moves Production to a rented VM. Notional server share: €5–15 Dev/Staging, €10–30 Production. GitHub Actions overage up to about USD 15 per month.
 - **Product runtime AI (OpenAI, per month, prices of 2026-11-10):** v1 Code Invention only: ≈USD 200 (mid-tier model) or ≈USD 65 (small model). All three tenants: ≈USD 330 or ≈USD 105. The evaluation runs are about half of this. One-time index backfill under USD 10 per tenant. Suggested starting caps: USD 150 (Code Invention), USD 100 (EW-Tec, futurebrains).
-- **Delivery-agent tokens so far:** Discovery ≈633k; Architecture ≈380k (solution-architect 212,253, devops-engineer 54,722 for AIAD-98, orchestrator ≈110k). Total ≈1.0M tokens. USD is not measured (decision 14).
+- **Delivery-agent tokens so far:** Discovery ≈633k; Architecture ≈380k (solution-architect 212,253, devops-engineer 54,722 for AIAD-98, orchestrator ≈110k). Total ≈1.0M tokens. USD is not measured; token caps per phase in decision 14.
 - **Estimate for the remaining phases:** Planning 1.3–2.0M; build 27–51M for 3 sprints; QA and release 3.6–6.4M; total 32–60M tokens (`docs/architecture.md` §15.3).
 
 ## Tech Lead notes

@@ -23,7 +23,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-06 | How metric approval is recorded; "draft" label | Sprint 1 | REQ-019, REQ-020 |
 | OQ-07 | Open details in the draft metric definitions | End of Sprint 1 | REQ-019 |
 | OQ-08 | Jira comments: indexed or fetched live | Sprint 1 | REQ-023, REQ-039 |
-| OQ-09 | OpenAI EU eligibility and fallback | Gate 2 (confirm before Sprint 2) | REQ-079 |
+| OQ-09 | OpenAI EU eligibility and fallback | **Answered 2026-11-10** (standard OpenAI API, no EU project) | REQ-079 |
 | OQ-10 | Evaluation set: owner, grading, data | Gate 2 | REQ-041, REQ-080 |
 | OQ-11 | EW-Tec and futurebrains Entra ID setup | Gate 2 | REQ-050, REQ-051, REQ-052, REQ-085 |
 | OQ-12 | Upload size limit: 20 MB vs proxy 25 MB | Sprint 1 | REQ-046 |
@@ -121,6 +121,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Why it matters:** All AI features (Sprint 2) and embeddings for the index (Sprint 1) send business data to the provider. The provider affects architecture and token cost at Gate 2.
 - **Proposed default:** Confirm eligibility before Gate 2. If it is not confirmed before Sprint 2, use Azure OpenAI in an EU region through the provider-agnostic model layer (REQ-079). Embeddings for the Sprint 1 index use the same EU provider; no non-EU embedding call.
 - **When:** Gate 2; final confirmation before Sprint 2.
+- **Answer (Tech Lead decision at Gate 2, 2026-11-10):** use the standard OpenAI API now. No EU project request.
 
 ### OQ-10: Evaluation set: owner, grading and data
 - **Question:** Who writes the ~50 questions and the expected answers (management's question set is due in Sprint 1)? Who grades "correct", and how? On which data does the set run?

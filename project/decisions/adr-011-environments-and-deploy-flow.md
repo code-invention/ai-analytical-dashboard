@@ -8,7 +8,7 @@ date: 2026-11-10
 The delivery flow deploys Dev on every merge to `development` and Staging daily from `main`; `/qa` and UAT need both. PRD section 7 adds Dev and Staging "when the team needs them" and puts Production first. `promote-staging.yml` runs Monday to Friday at 05:00 UTC; the PRD says "daily". Dev and Staging are reachable only from the office network and VPN, so GitHub-hosted runners cannot call their URLs. The template workflows use Portainer. Requirements served: REQ-041, REQ-062, REQ-064, REQ-080, REQ-084. Open questions: OQ-32, OQ-41, OQ-42.
 
 ## Decision
-- **OQ-41:** IT Operations provides Dev and Staging (folders, databases, `.env`, deploy keys, subdomains, IP allow-lists) before Sprint 1. Production is set up on its own VM before Gate 4 (ADR-010).
+- **OQ-41:** IT Operations provides Dev and Staging (folders, databases, `.env`, deploy keys, subdomains, IP allow-lists) before Sprint 1. Production is set up on the shared VM before Gate 4 (ADR-010).
 - **Images:** GitHub-hosted runners build `ghcr.io/code-invention/ai-analytical-dashboard/web` and `…/api`, tagged with the commit SHA and the environment name, using `GITHUB_TOKEN`.
 - **Dev:** `deploy-dev.yml` on push to `development` → build → `ssh deploy-dev@AIAD_HOST <sha>`.
 - **Staging (OQ-32):** `promote-staging.yml` Monday to Friday 05:00 UTC plus manual dispatch, from `main`. `main` changes only through release PRs, so weekend runs add nothing.

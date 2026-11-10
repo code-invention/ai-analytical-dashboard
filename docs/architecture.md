@@ -23,7 +23,7 @@ flowchart LR
   NOTION["TeamOS (Notion)"]
   HS["HubSpot"]
   EXT["Claude, GitHub<br/>(Could, after Sprint 1)"]
-  OAI["OpenAI API<br/>EU data residency<br/>(fallback Azure OpenAI EU)"]
+  OAI["OpenAI API<br/>(standard endpoint; EU endpoint or Azure OpenAI EU by configuration)"]
   GH["GitHub<br/>repo, Actions, ghcr.io"]
   BK["Off-site EU<br/>backup storage"]
   SMTP["Mail (EU)<br/>alerts"]
@@ -63,7 +63,7 @@ flowchart TB
   WRK --- VOL
   API -.-> EGRESS
   WRK -.-> EGRESS
-  EGRESS -.-> OAI["OpenAI EU"]
+  EGRESS -.-> OAI["OpenAI API"]
   EGRESS -.-> SRC["MOCO, Jira, Notion, HubSpot"]
   EGRESS -.-> ENTRA["Entra ID"]
 ```
@@ -241,7 +241,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | REQ-076 | WCAG 2.1 AA | shadcn/ui (Radix), ECharts `aria` + decal patterns + "show as table"; keyboard grid controls; focus styles; 200% zoom layout | axe-core in Playwright on every page (0 serious/critical); manual keyboard and zoom check before Gate 4 |
 | REQ-077 | 0 never-store fields | Allowlist per entity in the connector contract; absence type dropped; upload column warnings | Synthetic payloads with every never-store field → scan of `raw`, `core`, index, logs |
 | REQ-078 | No real data in repo/tests | ADR-008; synthetic fixtures; `eval` tenant | PR review checklist |
-| REQ-079 | All endpoints in the EU | VM in Germany; EU backup storage; `eu.api.openai.com` or Azure OpenAI EU; EU mail for alerts | Endpoint list check in the architecture review; provider switch contract test |
+| REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; standard OpenAI API (Gate 2 decision 9), EU endpoint or Azure OpenAI EU by configuration | Endpoint list check in the architecture review; provider switch contract test |
 | REQ-080 | ≥ 90% correct per tenant | ADR-013 | Evaluation run results on Staging |
 | REQ-081 | Cap never exceeded beyond in-flight; ≥ 1/n share | Guard node; fair-share limiter | Unit tests; load test with 3 tenants |
 | REQ-082 | Audit 12 months | Daily `app.purge_audit()` job | Test with back-dated rows |
@@ -290,7 +290,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
 | Audit entries (user, question text, tool calls, SQL, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |
-| Model inputs (question, tool results with names and hours) | AIAD → OpenAI EU | Not stored by AIAD beyond the audit summary; provider call with `store=false` | — | Provider abuse-monitoring retention applies unless zero data retention is granted |
+| Model inputs (question, tool results with names and hours) | AIAD → OpenAI API | Not stored by AIAD beyond the audit summary; provider call with `store=false` | — | Provider abuse-monitoring retention applies unless zero data retention is granted |
 | Application logs (user ID, request ID, status, timings) | AIAD | Docker json-file logs on the VM | IT Operations | Log rotation 7 days (5 × 20 MB per container) |
 | Backups (full Production database + uploads) | AIAD | Off-site EU backup storage, encrypted | IT Operations | 14 daily + 8 weekly copies (≈ 10 weeks) |
 | Evaluation results | AIAD | `app.eval_run` (pass/fail, latency, tokens; no answer text for the management set) | Tech Lead, Admin | 12 months |
@@ -312,7 +312,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dev | Shared VM | `aiad-dev` | https://aiad-dev.code-invention.com | Office + VPN | Every merge to `development` (`deploy-dev.yml`) | Real (ADR-008) + `eval` tenant | None (re-sync) |
 | Staging | Shared VM | `aiad-staging` | https://aiad-staging.code-invention.com | Office + VPN (webhook paths public) | Mon–Fri 05:00 UTC from `main` + manual (`promote-staging.yml`); skipped if the SHA did not change | Real + `eval` | None (re-sync) |
-| Production | Separate VM before go-live (ADR-010) | `aiad-prod` | https://aiad.code-invention.com | Public HTTPS + Entra | Manual `deploy-prod.yml` after Gate 4, actor `orges-ci` only | Real + `eval` | Nightly, EU off-site |
+| Production | Shared VM; own deploy user and reserved memory (ADR-010) | `aiad-prod` | https://aiad.code-invention.com | Public HTTPS + Entra | Manual `deploy-prod.yml` after Gate 4, actor `orges-ci` only | Real + `eval` | Nightly, EU off-site |
 
 ```mermaid
 flowchart LR
@@ -375,9 +375,9 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | Name | S | Purpose |
 | --- | --- | --- |
 | `AI_PROVIDER` | | `openai` or `azure_openai` |
-| `OPENAI_BASE_URL` | | `https://eu.api.openai.com/v1` |
-| `OPENAI_API_KEY` | S | EU project key |
-| `OPENAI_PROJECT_ID` | | EU project |
+| `OPENAI_BASE_URL` | | `https://api.openai.com/v1` (EU endpoint later by configuration only) |
+| `OPENAI_API_KEY` | S | Project key |
+| `OPENAI_PROJECT_ID` | | AIAD project |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` | | Fallback |
 | `AZURE_OPENAI_API_KEY` | S | Fallback |
 | `AI_CHAT_MODEL`, `AI_SMALL_MODEL`, `AI_EMBEDDING_MODEL` | | Model names |
@@ -408,7 +408,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | --- | --- |
 | OQ-02 | Accept the `.env` exception (ADR-009): mode 600, owner the deploy user, no secret in Compose or images; source credentials AES-256-GCM encrypted in the database with the key in `.env`; rotation at handover. |
 | OQ-05 | Admins without Management see audit metadata only (user, time, step, tool, tokens, cost, duration, status); question, SQL and result text only for Management of the same tenant. |
-| OQ-09 | The Tech Lead requests the OpenAI EU project now and confirms eligibility before the first real embedding run (Sprint 1); without confirmation, use Azure OpenAI EU for embeddings and chat (ADR-005). |
+| OQ-09 | Answered (Tech Lead decision at Gate 2, 2026-11-10): use the standard OpenAI API now, with no EU project request. The EU endpoint or Azure OpenAI EU stays available by configuration (ADR-005). |
 | OQ-10 | Two-part evaluation (ADR-013): synthetic set (≈ 50 cases, ≥ 10 injection cases) in the repository on every deploy; management set per tenant on Staging, expected answers confirmed by the COO, stored only in the Staging database. |
 | OQ-11 | EW-Tec and futurebrains users as B2B guests in the Code Invention directory; one single-tenant app registration; IT Ops creates "AIAD Management/Admin – <tenant>" groups before each onboarding. |
 | OQ-14 | AIAD uses at most 50% of the remaining quota per window (MOCO ≤ 60 requests per 2 minutes); backfills outside 08:00–18:00 Europe/Berlin when possible; reconciliation at 02:00. |
@@ -416,14 +416,14 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | OQ-20 | p95 page load (all widgets rendered) < 2 s and 50 virtual users for 15 min with < 1% errors, on the Production stack before go-live with synthetic 3 × 24-month data; AI median ≤ 15 s and max ≤ 30 s from the evaluation runs. |
 | OQ-23 | One active tenant per session, tenant switch in the header, session ID rotates on switch. |
 | OQ-27 | Email to IT Operations (EU mail service); disk ≥ 80%; every container restart; every failed sync run (max one per connector per hour); every failed backup. |
-| OQ-30 | Stay on Free with: actor guard (`orges-ci` only) in `deploy-prod.yml`, separate Production VM before go-live, forced-command keys, IT Ops-owned `compose.yaml`/`.env`, repo write access limited to the Tech Lead and the bot, manual review of workflow and deploy changes; ADR-010 records the residual risk. |
+| OQ-30 | Stay on Free with: actor guard (`orges-ci` only) in `deploy-prod.yml`, all environments on the shared VM with a separate deploy user, key and reserved memory per environment, forced-command keys, IT Ops-owned `compose.yaml`/`.env`, repo write access limited to the Tech Lead and the bot, manual review of workflow and deploy changes; ADR-010 records the residual risk. |
 | OQ-32 | Staging Mon–Fri 05:00 UTC plus manual dispatch; skip when the SHA is unchanged; change the PRD wording "daily" to "every working day". |
 | OQ-33 | Mapping step lets the user drop columns and warns on never-store name patterns (IBAN, birthday, address, salary); original file deleted after the mapping is confirmed, or after 7 days if never confirmed. |
 | OQ-34 | Keep synced data while the source keeps it, within a rolling 24 months plus the current year; delete all data of a tenant that leaves within 30 days; Dev and Staging follow the same rule. |
 | OQ-37 | 8 hours absolute, 60 minutes idle. |
 | OQ-38 | IT Operations (Eshref Shala) reviews TLS, headers, open ports, routes without auth, SSH set-up and the OWASP checklist; high or critical findings block Gate 4. |
 | OQ-40 | Manual Production deploy only (`workflow_dispatch`, after Gate 4); pushes to `main` never deploy Production. |
-| OQ-41 | Dev and Staging ready before Sprint 1; Production set up directly on its own VM before Gate 4. |
+| OQ-41 | Dev and Staging ready before Sprint 1; Production set up on the shared VM before Gate 4. |
 | OQ-42 | Accept SSH from the internet for the deploy user only: `restrict,command=` keys per environment, `AllowUsers`, no password, no forwarding or PTY, fail2ban; checked in the security review. |
 
 ## 14. PRD inconsistencies and risks
@@ -438,12 +438,12 @@ The fixed choices stay. These points need a Tech Lead decision, a document updat
 | 4 | `project/project.yaml` comment: "self-hosted GitHub Actions runner (labels self-hosted, aiad)". PRD: GitHub-hosted runner + SSH. | Confusing for the devops-engineer. | Follow the PRD (ADR-002); update the comment when `/setup-project` next edits the file. |
 | 5 | Dev and Staging are VPN-only. A GitHub-hosted runner cannot call their URLs for `scripts/health-check.sh` or for the evaluation run. | Deploy workflow fails or skips checks. | Health check and evaluation run on the VM inside the deploy script (ADR-011). |
 | 6 | Template workflows `deploy-dev.yml` and `promote-staging.yml` use Portainer webhooks and fail for `host: dedicated`; `deploy-prod.yml` has no deploy step. | No working deploy yet. | devops-engineer rewrites them in Sprint 1 (ADR-011). |
-| 7 | VM resources: limits of 6 + 4 + 4 GB plus the proxy and the OS on 16 GB; 1 vCPU for Dev and Staging while backfills and embeddings run; the monthly restore test needs room for a further database. | Memory pressure, OOM kills, slow backfills; no room for a restore stack. | Separate Production VM before go-live frees 6 GB; backfill on the low lane outside business hours; restore test on the shared VM after Production moved out; IT Ops review after the Sprint 1 backfill. |
+| 7 | VM resources: limits of 6 + 4 + 4 GB plus the proxy and the OS on 16 GB; 1 vCPU for Dev and Staging while backfills and embeddings run; the monthly restore test needs room for a further database. | Memory pressure, OOM kills, slow backfills; no room for a restore stack. | Production keeps a fixed memory reservation; backfill on the low lane outside business hours; IT Ops reviews memory after the first Sprint 1 backfill. If memory is tight, Production moves to its own VM before go-live (ADR-010). |
 | 8 | REQ-071 and REQ-073 need a Production-sized environment; Staging has half the resources. | Performance cannot be proven on Staging. | Run the performance tests on the Production stack before go-live, with synthetic data (OQ-20). |
-| 9 | Ubuntu 22.04 standard support ends April 2027, about four months after go-live. | Unplanned OS upgrade after handover. | New Production VM on 24.04; IT Ops plans the shared VM upgrade before April 2027. |
+| 9 | Ubuntu 22.04 standard support ends April 2027, about four months after go-live. | Unplanned OS upgrade after handover. | IT Ops plans the shared VM upgrade to 24.04 before April 2027. |
 | 10 | `docs/ai-usage-policy.md` §1 says OpenAI "with EU data residency and a DPA"; §2 says `client_data_allowed: false` and written consent; §3 says secrets only in GitHub or Azure. | Conflicts with the Tech Lead's decisions (no GDPR paperwork, per-task permission, `.env` on the VM). | The Tech Lead updates the policy text, referencing ADR-005, ADR-008 and ADR-009. |
 | 11 | PRD §7 Client policies and §4/§9 still require a change request for scope changes and cuts; OQ-44 says no change request for the third tenant. | Unclear process for future cuts. | Clarify in the PRD: the third tenant needs none; cuts still follow §9 unless the Tech Lead decides otherwise. |
-| 12 | OpenAI EU data residency: not automatic (approval needed), only new projects, not every API surface or model in the region, 10% price uplift for models released on or after 2026-03-05. | Sprint 1 embeddings and Sprint 2 chat depend on it. | Request now; stateless calls only; Azure OpenAI EU fallback (ADR-005, OQ-09). |
+| 12 | AI calls use the standard OpenAI API, not the EU endpoint (Tech Lead decision at Gate 2, 2026-11-10). | AI processing is not EU-only. | Stateless calls only (`store=false`); the EU endpoint or Azure OpenAI EU is a configuration change (ADR-005). |
 | 13 | REQ-041 "evaluation on every deploy" × Dev deploys on every merge. | Token cost and slower Dev deploys. | 10-case smoke subset on Dev; full set on Staging and Production (ADR-013). |
 | 14 | LangGraph checkpointer tables have no `tenant_id` (REQ-016 asks for it on every table in the four schemas). | Gap in the schema rule. | Separate schema `agent` with RLS on the `thread_id` prefix (ADR-003). |
 | 15 | PRD "curated read-only views" with RLS: Postgres materialized views do not support RLS, and plain views over large tables may miss the 2 s target. | Isolation gap or slow dashboards. | Curated views + aggregate tables with RLS, refreshed after sync (ADR-003). |
@@ -467,11 +467,11 @@ Assumptions: the VM runs on Code Invention's own dedicated server, so the cash c
 | --- | --- | --- | --- |
 | VM share on own server (cash) | €0 | €0 | €0 on the shared VM |
 | VM share (notional) | €5–15 | €5–15 | €10–30 |
-| Separate Production VM before go-live (ADR-010) | — | — | €0 cash on own server (notional €15–40), or €15–40 for a rented EU VM (4 vCPU / 8–16 GB) |
+| Separate Production VM, only if the Sprint 1 memory review needs it (ADR-010) | — | — | €0 now; €15–40 for a rented EU VM if needed |
 | Off-site EU backup storage (22 copies × 0.5–2 GB, e.g. a storage box or EU S3) | — | — | €4–12 |
 | TLS, DNS, subdomains | €0 | €0 | €0 |
 | ghcr.io images | €0 | €0 | €0 |
-| **Cash total** | **€0** | **€0** | **€4–12, or €19–52 with a rented Production VM** |
+| **Cash total** | **€0** | **€0** | **€4–12** |
 
 Shared items: GitHub Actions on Free (2,000 minutes per month included). During the build sprints, expected use is 2,000–4,000 minutes per month; overage costs about USD 0.006–0.008 per Linux minute, so up to about USD 15 per month (risk 18). The existing nightly VM-level backup is IT Ops' existing cost.
 
@@ -527,6 +527,8 @@ Calibration: Discovery used ≈ 633k tokens (product-analyst on Opus ≈ 531k in
 | **Remaining phases total** | | **≈ 32–60M (central ≈ 45M)** | About 50–95 × the Discovery spend |
 
 The build sprints take about 85% of the remaining tokens. The Orchestrator reports actual counts per phase and agent in `docs/metrics.md`; the Tech Lead applies the 80% pause rule by judgement (Gate 1 decision 8).
+
+**Token caps (Gate 2 decision 14):** Planning 2M; each build sprint 17M; QA and release 6.5M; total for the remaining phases 60M (the upper estimate). The Orchestrator pauses and asks the Tech Lead at 80% of a phase cap (Planning 1.6M, sprint 13.6M, QA and release 5.2M).
 
 ## 16. Requirement mapping
 
@@ -612,7 +614,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-076 | WCAG 2.1 AA | web (shadcn/ui, ECharts aria, keyboard grid) | — | ADR-001, ADR-012 |
 | REQ-077 | Never-store list, minimization | connector allowlists, PII inventory (§9) | — | ADR-007, ADR-003 |
 | REQ-078 | Real data outside production | process, synthetic fixtures, `eval` tenant | — | ADR-008 |
-| REQ-079 | EU processing | EU VM, EU backups, OpenAI EU / Azure OpenAI EU | Model layer | ADR-005, ADR-002 |
+| REQ-079 | EU hosting, switchable AI provider | EU VM, EU backups, OpenAI API (EU endpoint / Azure OpenAI EU by configuration) | Model layer | ADR-005, ADR-002 |
 | REQ-080 | ≥ 90% correct | evaluation sets | — | ADR-013 |
 | REQ-081 | Caps and fair share | agent guard, fair-share limiter | 429 responses | ADR-006, ADR-005 |
 | REQ-082 | Audit retention 12 months | worker purge job, `app.purge_audit()` | — | ADR-003 |
