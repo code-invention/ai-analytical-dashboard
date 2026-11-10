@@ -39,7 +39,7 @@ environments:
 
 secrets_required:      # names only; values live in GitHub secrets (repository or environment)
   - CLAUDE_CODE_OAUTH_TOKEN   # from `claude setup-token`; repository secret for the PR reviewer
-  # App secrets live on the VM in /opt/aiad/<env>/.env (IT Operations), not in GitHub.
+  # App secrets live on the VM in /opt/stacks/aiad-<env>/.env (IT Operations), not in GitHub.
   # The names come from deploy/.env.example after Gate 2.
 
 budget:
