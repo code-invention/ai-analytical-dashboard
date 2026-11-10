@@ -1,11 +1,11 @@
 # Requirement traceability (phase 1)
 
-84 requirements, 0 with gaps. Required at this phase: nothing yet (IDs only).
+85 requirements, 0 with gaps. Required at this phase: nothing yet (IDs only).
 
 | REQ | Title | Design | Tasks | Tests | Status |
 | --- | --- | --- | --- | --- | --- |
-| REQ-001 | Define one connector contract for all sources | — | — | — | ok |
-| REQ-002 | Connect tenant source accounts with read-only service accounts | — | — | — | ok |
+| REQ-001 | Define one connector contract for all sources | gate-1 | — | — | ok |
+| REQ-002 | Connect tenant source accounts with read-only service accounts | gate-1 | — | — | ok |
 | REQ-003 | Sync MOCO hours, budgets, invoices and planned billing | — | — | — | ok |
 | REQ-004 | Sync Jira issues and sprints for selected projects | — | — | — | ok |
 | REQ-005 | Sync TeamOS project and client page properties | — | — | — | ok |
@@ -17,16 +17,16 @@
 | REQ-011 | Respect source rate limits per tenant and source | — | — | — | ok |
 | REQ-012 | Prioritize incremental syncs over backfills fairly across tenants | — | — | — | ok |
 | REQ-013 | Show sync status and data freshness in the app | — | — | — | ok |
-| REQ-014 | Receive verified webhooks and fetch the current record | — | — | — | ok |
-| REQ-015 | Keep polling as backup for webhook sources | — | — | — | ok |
-| REQ-016 | Store all sources in one canonical tenant-scoped model | — | — | — | ok |
+| REQ-014 | Receive verified webhooks and fetch the current record | gate-1 | — | — | ok |
+| REQ-015 | Keep polling as backup for webhook sources | gate-1 | — | — | ok |
+| REQ-016 | Store all sources in one canonical tenant-scoped model | gate-1 | — | — | ok |
 | REQ-017 | Link clients and projects across sources on a mapping screen | — | — | — | ok |
 | REQ-018 | Link people across Entra ID, MOCO and Jira | — | — | — | ok |
 | REQ-019 | Expose approved metrics as read-only curated views | — | — | — | ok |
 | REQ-020 | Record management approval of metric definitions | — | — | — | ok |
 | REQ-021 | Index TeamOS pages for semantic search | — | — | — | ok |
 | REQ-022 | Search knowledge with hybrid retrieval and filters | — | — | — | ok |
-| REQ-023 | Index Jira issue summaries and descriptions | — | — | — | ok |
+| REQ-023 | Index Jira issue summaries and descriptions | gate-1 | — | — | ok |
 | REQ-024 | Render widgets from one validated JSON spec | — | — | — | ok |
 | REQ-025 | Sort, filter, group, page and export table widgets | — | — | — | ok |
 | REQ-026 | Arrange widgets on a drag-and-resize grid | — | — | — | ok |
@@ -45,16 +45,16 @@
 | REQ-039 | Look up live detail that AIAD does not store | — | — | — | ok |
 | REQ-040 | Keep chat sessions and pending approvals across restarts | — | — | — | ok |
 | REQ-041 | Run the AI evaluation set on every deploy | — | — | — | ok |
-| REQ-042 | Preview AI-proposed widgets in the chat | — | — | — | ok |
-| REQ-043 | Apply AI widgets only after user approval | — | — | — | ok |
-| REQ-044 | Sync Claude usage and cost data | — | — | — | ok |
-| REQ-045 | Sync GitHub repositories, pull requests and commits | — | — | — | ok |
+| REQ-042 | Preview AI-proposed widgets in the chat | gate-1 | — | — | ok |
+| REQ-043 | Apply AI widgets only after user approval | gate-1 | — | — | ok |
+| REQ-044 | Sync Claude usage and cost data | gate-1 | — | — | ok |
+| REQ-045 | Sync GitHub repositories, pull requests and commits | gate-1 | — | — | ok |
 | REQ-046 | Upload CSV and XLSX files | — | — | — | ok |
 | REQ-047 | Confirm the AI-proposed column mapping of an upload | — | — | — | ok |
 | REQ-048 | Replace a dataset by uploading it again | — | — | — | ok |
 | REQ-049 | Use uploaded data in dashboards and AI answers | — | — | — | ok |
-| REQ-050 | Sign in with Microsoft Entra ID | — | — | — | ok |
-| REQ-051 | Set up the Code Invention and EW-Tec tenants | — | — | — | ok |
+| REQ-050 | Sign in with Microsoft Entra ID | gate-1 | — | — | ok |
+| REQ-051 | Set up the Code Invention, EW-Tec and futurebrains tenants | gate-1 | — | — | ok |
 | REQ-052 | Assign roles from Entra ID groups per tenant | — | — | — | ok |
 | REQ-053 | Restrict the Admin role to configuration only | — | — | — | ok |
 | REQ-054 | Prepare inactive roles and prove their scope with test users | — | — | — | ok |
@@ -64,12 +64,12 @@
 | REQ-058 | View the sync overview with errors per connector | — | — | — | ok |
 | REQ-059 | Track AI usage per tenant | — | — | — | ok |
 | REQ-060 | Set monthly AI token and cost caps per tenant | — | — | — | ok |
-| REQ-061 | Back up production daily and test restores | — | — | — | ok |
+| REQ-061 | Back up production daily and test restores | gate-1 | — | — | ok |
 | REQ-062 | Report application health at /health | — | — | — | ok |
 | REQ-063 | Alert IT Operations on disk, restart and sync failures | — | — | — | ok |
 | REQ-064 | Deploy to production after an endpoint security review | — | — | — | ok |
 | REQ-065 | Deliver technical, operations and user documentation | — | — | — | ok |
-| REQ-066 | Isolate tenants with row-level security | — | — | — | ok |
+| REQ-066 | Isolate tenants with row-level security | gate-1 | — | — | ok |
 | REQ-067 | Enforce least privilege for the AI and service accounts | — | — | — | ok |
 | REQ-068 | Protect sessions and the network endpoints | — | — | — | ok |
 | REQ-069 | Treat source and uploaded content as data, never as instructions | — | — | — | ok |
@@ -87,6 +87,7 @@
 | REQ-081 | Enforce per-tenant AI caps and fair provider share | — | — | — | ok |
 | REQ-082 | Retain the audit log for 12 months | — | — | — | ok |
 | REQ-083 | Support desktop browsers with an English interface | — | — | — | ok |
-| REQ-084 | Isolate environments on the shared VM | — | — | — | ok |
+| REQ-084 | Isolate environments on the shared VM | gate-1 | — | — | ok |
+| REQ-085 | Onboard the EW-Tec and futurebrains tenants after Code Invention | gate-1 | — | — | ok |
 
 No references to unknown requirements.

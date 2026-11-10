@@ -1,8 +1,8 @@
 # Requirements: AI Powered Analytical Dashboard (AIAD)
 
-- **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09)
+- **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09, and the tenant change from the Tech Lead, 2026-11-10)
 - **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog.md`)
-- **Author:** product-analyst (Discovery), 2026-11-09. **Status:** for Gate 1 (Scope)
+- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10. **Status:** for Gate 1 (Scope)
 - **Open questions:** `docs/open-questions.md` (OQ-xx references below)
 
 ## How to read this document
@@ -24,12 +24,12 @@
 | G3 | Ask in plain language: sourced answers, charts and tables in seconds | REQ-035 to REQ-041, REQ-072, REQ-080 |
 | G4 | Let AI build the dashboard, with approval: nothing changes without the user's OK | REQ-042, REQ-043 |
 | G5 | Trust the numbers: management-approved metrics; the app shows the query and the data freshness | REQ-013, REQ-019, REQ-020, REQ-036 |
-| G6 | Protect data and stay product-ready: database-enforced access, audit log, a tenant per company | REQ-050 to REQ-056, REQ-066 to REQ-070, REQ-077 to REQ-079 |
+| G6 | Protect data and stay product-ready: database-enforced access, audit log, a tenant per company | REQ-050 to REQ-056, REQ-066 to REQ-070, REQ-077 to REQ-079, REQ-085 |
 
 ## Scope
 
 ### In scope (v1)
-- Two tenants: Code Invention (including futurebrains) and EW-Tec. Each tenant has its own connectors, credentials, data and users.
+- Three tenants: Code Invention, EW-Tec and futurebrains. Each tenant has its own connectors, credentials, data, users and Entra groups. Row-level security isolates each tenant (REQ-051, REQ-066).
 - Connectors for MOCO, Jira, TeamOS and HubSpot with a 24-month backfill and incremental sync (4.1). Webhooks (4.2, Could).
 - CSV/XLSX uploads for tools that AIAD cannot connect to (4.9).
 - One canonical data model, a cross-system client and project registry, and approved metric definitions (4.3).
@@ -50,7 +50,7 @@
 - Teams or other chat interfaces. The CI Assistant never accesses AIAD data.
 - AI memory across sessions. Dedicated AI tracing tools such as Langfuse (optional after v1).
 - Per-user logins to MOCO, Jira or Notion (product phase).
-- Self-service tenant onboarding and billing. The delivery team sets up both tenants manually.
+- Self-service tenant onboarding and billing. The delivery team sets up all three tenants manually (REQ-051, REQ-085).
 - Mobile layouts, pivot tables, PDF export and penetration testing.
 - CI and delivery tooling details (workflows, runners, SBOM). The engineering standards and the Architecture phase cover them.
 
@@ -59,6 +59,14 @@
 - Jira story points and cycle-time detail.
 - Which TeamOS pages the knowledge index includes (OQ-21).
 - History beyond 24 months.
+
+### Rollout order (Tech Lead decision, 2026-11-10)
+The team rolls AIAD out one tenant after the other. The order does not drop any requirement.
+
+1. **Code Invention first.** It uses only the sources where real data access is available (OQ-04). Other Code Invention sources follow when access is ready.
+2. **EW-Tec and futurebrains after Code Invention.** Each one is onboarded as a configuration step (REQ-085). Before its onboarding, each needs: a written agreement before its real data goes outside production (REQ-078, OQ-01), a named contact for UAT, metric approval and sign-off (OQ-03), the list of the sources it connects (OQ-04), its Entra groups (OQ-11) and its excluded-pages list (OQ-21).
+
+Every requirement applies to every tenant. A tenant-specific acceptance criterion is checked when that tenant is onboarded. The success criteria (PRD section 10) are true for Code Invention first, and then for EW-Tec and futurebrains. The dates for EW-Tec and futurebrains are open (OQ-44).
 
 ### Priority rule (PRD section 4)
 The team never cuts a Must requirement. If time runs short, the team cuts from the bottom of this order:
@@ -69,7 +77,7 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 
 | Persona | Entra group (per tenant) | Status in v1 | Needs and access |
 | --- | --- | --- | --- |
-| Management user | AIAD Management | Active | Sees all business data of its own company (including margin and internal cost rates) and no data of the other company. Uses the AI chat, approves AI widgets and metric definitions (the COO), builds and shares dashboards within management, uploads files. |
+| Management user | AIAD Management | Active | Sees all business data of its own company (including margin and internal cost rates) and no data of the other companies. Uses the AI chat, approves AI widgets and metric definitions (the COO), builds and shares dashboards within management, uploads files. |
 | Admin | AIAD Admin | Active | Configuration only: connectors, Jira project selection, client and project mapping, TeamOS excluded-pages list, sync status, AI usage and caps, audit log. No extra business-data access. |
 | Employee | — | Designed, not active (V2) | Will see only their own records ("My overview"). |
 | Team lead | — | Designed, not active | Own team (scope TBD when activated). |
@@ -77,14 +85,15 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 | IT Operations admin | — (stakeholder) | Active (operations) | Runs the VM, reverse proxy, backups and alerts. Receives alerts. Not an app user. |
 | Tech Lead | — (stakeholder) | Active (delivery) | Owns the PRD, gates, `risk:high` merges and the production deploy. |
 
-Initial assignment (PRD section 2): Orges Avdiu is Admin in both tenants and Management in Code Invention only.
-Management (the COO) approves metric definitions for Code Invention. The EW-Tec approver is open (OQ-03).
+Initial assignment (PRD section 2): Orges Avdiu is Admin in the Code Invention and EW-Tec tenants and Management in Code Invention only.
+The Admin and Management users of the futurebrains tenant are open (OQ-03).
+Management (the COO) approves metric definitions for Code Invention. The EW-Tec and futurebrains approvers are open (OQ-03).
 
 ## Assumptions and dependencies (PRD section 7)
 
 - Data volumes fit a single Postgres instance per environment. Up to 50 concurrent users.
-- EW-Tec data from tools that EW-Tec does not share comes in through uploads.
-- IT Operations provides the Entra groups and app registration, and the AIAD service users in MOCO, Jira and HubSpot for each company.
+- EW-Tec data from tools that EW-Tec does not share comes in through uploads. The same rule applies to futurebrains (Tech Lead decision, 2026-11-10; OQ-04).
+- IT Operations provides the Entra groups and app registration, and the AIAD service users in MOCO, Jira and HubSpot for each company (three tenants).
 - An Atlassian admin enables token login for the Rovo MCP server. A MOCO admin switches on MOCO's AI/MCP feature as read-only.
 - The OpenAI API project with EU data residency and a DPA exists before Sprint 2.
 - Management delivers the question set in Sprint 1 and approves the metrics by the end of Sprint 1.
@@ -102,11 +111,11 @@ Management (the COO) approves metric definitions for Code Invention. The EW-Tec 
 | AI-created widgets with approval | AIAD-7 | 4.7 | Should | REQ-042 to REQ-043 |
 | Extended sources: Claude and GitHub | AIAD-8 | 4.8 | Could | REQ-044 to REQ-045 |
 | File uploads | AIAD-9 | 4.9 | Must | REQ-046 to REQ-049 |
-| Access control and audit | AIAD-10 | 4.10 | Must | REQ-050 to REQ-056 |
+| Access control and audit | AIAD-10 | 4.10, 3, A.2 | Must | REQ-050 to REQ-056, REQ-085 |
 | Admin area, operations and documentation | AIAD-11 | 4.11 | Must | REQ-057 to REQ-065 |
 | Non-functional requirements | AIAD-12 | 5, 6, 7 | Must | REQ-066 to REQ-084 |
 
-Totals: 84 requirements (65 user stories, 19 non-functional). Must 77, Should 2, Could 5.
+Totals: 85 requirements (66 user stories, 19 non-functional). Must 78, Should 2, Could 5.
 
 ## Epic: Source connectors, backfill and polling (AIAD-1)
 
@@ -249,12 +258,12 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 ### REQ-012: Prioritize incremental syncs over backfills fairly across tenants
 
 - **Tracker:** AIAD-24 · **Priority:** Must · **PRD:** 4.1, A.2 · **Labels:** backend
-- **Story:** As a Management user, I want incremental syncs to run before backfills and workers to alternate between tenants, so that a large backfill of one tenant does not make the other tenant's data stale.
+- **Story:** As a Management user, I want incremental syncs to run before backfills and workers to alternate between tenants, so that a large backfill of one tenant does not make the data of the other tenants stale.
 
 **Acceptance criteria**
 
 - Given a queued backfill job and a queued incremental job, when a worker becomes free, then it takes the incremental job first.
-- Given queued jobs of the same priority for two tenants, when workers take jobs, then they alternate between the tenants.
+- Given queued jobs of the same priority for two or more tenants, when workers take jobs, then they rotate between the tenants in turn.
 - Given a running backfill for tenant A, when tenant B's hourly sync is due, then tenant B still meets the freshness target (REQ-075).
 
 ### REQ-013: Show sync status and data freshness in the app
@@ -735,18 +744,19 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 - Given a signed-in user, when the user signs out, then AIAD ends the session on the server.
 - Given Dev, Staging and Production, when someone opens them, then each requires the same Entra login.
 
-### REQ-051: Set up the Code Invention and EW-Tec tenants
+### REQ-051: Set up the Code Invention, EW-Tec and futurebrains tenants
 
 - **Tracker:** AIAD-63 · **Priority:** Must · **PRD:** 3, A.2 · **Labels:** backend, devops, risk:high
-- **Story:** As an Admin, I want Code Invention (including futurebrains) and EW-Tec as two separate tenants, so that each company has its own connectors, credentials, data and users.
+- **Story:** As an Admin, I want Code Invention, EW-Tec and futurebrains as three separate tenants, so that each company has its own connectors, credentials, data, users and Entra groups.
 
 **Acceptance criteria**
 
-- Given the tenant setup, when it is done, then AIAD has two tenants, each with its own connectors, credentials, data and users.
+- Given the tenant setup, when it is done, then AIAD has three tenants (Code Invention, EW-Tec, futurebrains), each with its own connectors, credentials, data, users and Entra groups.
 - Given a user in an Entra group of one tenant, when the user signs in, then AIAD assigns the user to that tenant only.
-- Given a user in the groups of both tenants, when the user signs in, then the user works in one tenant at a time and sees which tenant is active.
+- Given a user in the groups of two or more tenants, when the user signs in, then the user works in one tenant at a time and sees which tenant is active.
+- Given the rollout order, when Code Invention goes live, then the EW-Tec and futurebrains tenants hold no real data until their onboarding (REQ-085).
 
-**Notes:** Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec Entra setup: OQ-11.
+**Notes:** Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. Source accounts shared with Code Invention: OQ-43.
 
 ### REQ-052: Assign roles from Entra ID groups per tenant
 
@@ -914,7 +924,7 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 - Given the handover, when the documentation is reviewed, then it contains the technical documentation (architecture, data model, connectors, index), the operations runbook (deploy, backup and restore, alerts) and the user guide.
 - Given the documentation and the UAT result, when management of each tenant reviews them, then management signs off in writing.
 
-**Notes:** The UAT owner and approver for EW-Tec is open (OQ-03).
+**Notes:** Code Invention signs off first. The UAT owner and approver for EW-Tec and for futurebrains are open (OQ-03); each signs off after its onboarding.
 
 ## Non-functional requirements (AIAD-12)
 
@@ -925,11 +935,11 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - **Tracker:** AIAD-78 · **Priority:** Must · **PRD:** 5, A.2, 10 SC1 · **Labels:** backend, data, risk:high
 - **Requirement:** Postgres row-level security filters every table by `tenant_id`. Each transaction sets the user and tenant with `SET LOCAL`, so the rules apply to every query, including AI queries.
 - **Measurable target:** 0 rows of another tenant in an automated isolation test that queries every `core`, `curated` and `app` table and every data API endpoint as a user of each tenant. 0 pooled connections keep a tenant context after a transaction.
-- **Story:** As a Management user, I want every query to stay inside my company's tenant, so that the other company never sees our data.
+- **Story:** As a Management user, I want every query to stay inside my company's tenant, so that the other companies never see our data.
 
 **Acceptance criteria (verification)**
 
-- Given users of tenant A and tenant B, when the isolation test suite runs, then no query returns a row of the other tenant.
+- Given users of each tenant (Code Invention, EW-Tec, futurebrains), when the isolation test suite runs, then no query returns a row of another tenant.
 - Given a database connection that returns to the pool, when the next transaction starts without `SET LOCAL`, then row-level security returns no rows.
 
 ### REQ-067: Enforce least privilege for the AI and service accounts
@@ -983,7 +993,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - **Tracker:** AIAD-83 · **Priority:** Must · **PRD:** 5, 10 SC5 · **Labels:** frontend, backend
 - **Requirement:** The Management Overview, Client 360 and Capacity and Delivery dashboards load fully in under 2 seconds.
-- **Measurable target:** p95 full load time < 2 s per prebuilt dashboard on Production-like data (24 months, both tenants) with up to 50 concurrent users (p95 and the measurement method are proposed, OQ-20).
+- **Measurable target:** p95 full load time < 2 s per prebuilt dashboard on Production-like data (24 months, all tenants with data at the time of the test) with up to 50 concurrent users (p95 and the measurement method are proposed, OQ-20).
 - **Story:** As a Management user, I want prebuilt dashboards to open fast, so that I use them in meetings without waiting.
 
 **Acceptance criteria (verification)**
@@ -1064,14 +1074,15 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-078: Control real data outside production
 
 - **Tracker:** AIAD-90 · **Priority:** Must · **PRD:** 5 · **Labels:** data, devops, risk:high
-- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase) and, for EW-Tec data, EW-Tec's written agreement on file first. Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tickets, logs or AI agent prompts. Synthetic seed data is allowed until real API access is ready.
-- **Measurable target:** ADR approved before the first real sync into Dev; written agreement on file before the first EW-Tec sync into Dev or Staging; 0 real records in the repository and test fixtures (review checklist on every PR).
+- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). For EW-Tec data, EW-Tec's written agreement must be on file first. For futurebrains data, the written agreement of futurebrains must be on file first. Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tickets, logs or AI agent prompts. Synthetic seed data is allowed until real API access is ready.
+- **Measurable target:** ADR approved before the first real sync into Dev; written agreement on file before the first EW-Tec or futurebrains sync into Dev or Staging (one agreement per company); 0 real records in the repository and test fixtures (review checklist on every PR).
 - **Story:** As a Tech Lead, I want real data in Dev and Staging only under recorded approval and the same hardening as Production, so that we follow the data rules and the client agreements.
 
 **Acceptance criteria (verification)**
 
 - Given no approved ADR, when someone configures real credentials in Dev or Staging, then the Gate 2 checklist blocks it.
 - Given no EW-Tec written agreement on file, when the EW-Tec tenant is set up in Dev or Staging, then it uses synthetic data or no data.
+- Given no futurebrains written agreement on file, when the futurebrains tenant is set up in Dev or Staging, then it uses synthetic data or no data.
 
 **Notes:** Conflict between PRD section 5 and CLAUDE.md and the AI usage policy (OQ-01).
 
@@ -1105,14 +1116,14 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-081: Enforce per-tenant AI caps and fair provider share
 
 - **Tracker:** AIAD-93 · **Priority:** Must · **PRD:** 5, A.2 · **Labels:** ai, backend
-- **Requirement:** Monthly token and cost caps per tenant come from the audit log. When both tenants use the AI at the same time, each gets a fair share of the provider limit.
+- **Requirement:** Monthly token and cost caps per tenant come from the audit log. When two or more tenants use the AI at the same time, each gets a fair share of the provider limit.
 - **Measurable target:** Usage never exceeds a tenant cap by more than the requests already in progress. Under contention, each active tenant gets at least 1/n of the provider rate limit (n = active tenants; proposed, OQ-17).
-- **Story:** As an Admin, I want each tenant to stay inside its monthly AI cap and to get a fair share of the provider's rate limit, so that one tenant cannot use up the budget or the capacity of the other.
+- **Story:** As an Admin, I want each tenant to stay inside its monthly AI cap and to get a fair share of the provider's rate limit, so that one tenant cannot use up the budget or the capacity of the others.
 
 **Acceptance criteria (verification)**
 
 - Given a tenant at its cap, when a user asks a new question, then AIAD sends no request to the provider.
-- Given both tenants at full load, when the load test runs, then each tenant gets at least half of the provider requests.
+- Given n active tenants at full load, when the load test runs, then each tenant gets at least 1/n of the provider requests.
 
 ### REQ-082: Retain the audit log for 12 months
 
@@ -1149,13 +1160,31 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - Given the Compose configuration, when CI checks it, then no service publishes a port and every service has limits and a restart policy.
 - Given the Dev `api` container, when it tries to connect to the Staging or Production `db`, then the connection fails.
 
+## Requirements added after the first version
+
+### REQ-085: Onboard the EW-Tec and futurebrains tenants after Code Invention
+
+- **Tracker:** AIAD-97 · **Priority:** Must · **PRD:** 3, 10, A.2 · **Labels:** backend, devops, data, risk:high
+- **Epic:** Access control and audit (AIAD-10)
+- **Story:** As an Admin, I want to onboard EW-Tec and futurebrains after Code Invention through a fixed checklist and configuration only, so that each company joins safely without a code change and without risk to the tenants that are already live.
+
+**Acceptance criteria**
+
+- Given a tenant to onboard (EW-Tec or futurebrains), when the Admin starts the onboarding, then the checklist requires: the written agreement for real data outside production (REQ-078), a named contact for UAT, metric approval and sign-off (OQ-03), the list of connected sources (OQ-04), the Entra groups (OQ-11) and the excluded-pages list (REQ-057).
+- Given a checklist item that is missing, when someone tries to connect a source of that tenant with real data, then the onboarding checklist blocks the connection.
+- Given a complete checklist, when the Admin onboards the tenant, then only configuration changes are needed (connectors, credentials, Entra group mapping, excluded pages, AI caps) and no code change or new release.
+- Given a tenant that is already live, when another tenant is onboarded and its backfill runs, then the live tenant still meets the freshness target (REQ-075) and has no downtime.
+- Given the onboarded tenant, when the isolation test suite (REQ-066) runs, then it includes the new tenant and finds no row of another tenant.
+
+**Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). Dates: OQ-44. Whether the third tenant needs a change request is open (PRD section 9).
+
 ## Success criteria (PRD section 10) to requirements
 
-Each criterion must be true for both Code Invention (including futurebrains) and EW-Tec. A Should or Could criterion applies only if its feature ships.
+Each criterion must be true for all three tenants: Code Invention, EW-Tec and futurebrains. Code Invention meets them first; EW-Tec and futurebrains meet them after their onboarding (REQ-085). A Should or Could criterion applies only if its feature ships.
 
 | # | Priority | Success criterion | Requirements |
 | --- | --- | --- | --- |
-| SC1 | Must | AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other company. | REQ-064, REQ-052, REQ-066, REQ-068 |
+| SC1 | Must | AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other companies. | REQ-064, REQ-051, REQ-052, REQ-066, REQ-068, REQ-085 |
 | SC2 | Must | MOCO, Jira, TeamOS and HubSpot sync with 24 months of history within the freshness targets. | REQ-003 to REQ-008, REQ-075 |
 | SC3 | Could | Claude and GitHub data sync through the same connector contract. | REQ-044, REQ-045 |
 | SC4 | Must | Client 360 links a client's MOCO, Jira, TeamOS and HubSpot data. | REQ-017, REQ-030 |
@@ -1172,3 +1201,4 @@ Each criterion must be true for both Code Invention (including futurebrains) and
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-11-09 | First version from PRD (Discovery). | product-analyst |
+| 2026-11-10 | Tech Lead decisions: futurebrains is a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains). Updated scope, personas, REQ-012, REQ-051, REQ-065, REQ-066, REQ-071, REQ-078, REQ-081 and the success criteria. Added REQ-085 (AIAD-97). | product-analyst |

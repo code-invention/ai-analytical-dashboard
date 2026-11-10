@@ -28,16 +28,18 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 
 ## Tech Lead interventions
 
-| Date | Phase | Agent | Intervention (what the Tech Lead changed) | Reason | Tokens / $ |
+| Date | Phase | Agent | Intervention (what the Tech Lead changed) | Reason | Tokens |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-10 | 1 Discovery | product-analyst | futurebrains became a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains); legal-basis check for per-person data confirmed (OQ-22); spend recorded in tokens only | Business decisions of the Tech Lead | TBD (Orchestrator records) |
 
-## Token cost per phase and agent
+## Token usage per phase and agent
 
-Spend at API-equivalent prices (`/cost` per session); the project runs on the Claude subscription, so this is a usage guardrail, not a bill.
+The team records spend as token counts per phase and per agent. The project runs on the Claude subscription, and no cost command is available in this setup. So the USD value is not measurable, and this file shows no USD figure. The token counts are a usage guardrail, not a bill.
 
-| Phase | Agent | Sessions | Spend ($) | Notes |
+| Phase | Agent | Sessions | Tokens | Notes |
 | --- | --- | --- | --- | --- |
-| 1 Discovery | product-analyst (Opus) | 1 | TBD (`/cost`) | 160,411 subagent tokens, 2026-11-09 |
-| 1 Discovery | orchestrator | 1 | TBD (`/cost`) | Kickoff, open-question updates for PRD commit 5c81602, gate pack |
+| 1 Discovery | product-analyst (Opus) | 1 | 160,411 (subagent) | First Discovery pass, 2026-11-09 |
+| 1 Discovery | orchestrator | 1 | Not recorded | Kickoff, open-question updates for PRD commit 5c81602, gate pack |
+| 1 Discovery | product-analyst (Opus) | 1 | TBD (Orchestrator records) | Tenant update for the Tech Lead's decisions of 2026-11-10 |
 
-**Total vs cap:** $X of $CAP (Y%). The Orchestrator pauses at `budget.pause_at_percent`.
+**Total:** sum of the recorded token counts per phase. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals to the Tech Lead at each gate, and the Tech Lead decides when to pause (`budget.pause_at_percent`).

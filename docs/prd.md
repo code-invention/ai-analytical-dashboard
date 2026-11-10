@@ -2,15 +2,16 @@
 
 - **Owner:** Orges Avdiu (AI Engineer, delivery lead, Tech Lead)
 - **Source:** "AI Powered Analytical Dashboard - AIAD.pdf", translated into this template on 2026-11-04, with the Tech Lead's decisions of 2026-11-04
+- **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 10 and Appendix A.2. The change adds scope, so it may need a change request (section 9). Sections 6, 7 and 9 still name two companies and are not updated yet.
 - **Status:** Draft. This PRD changes when management makes decisions. Items marked **TBD** are open. Items marked **default** are proposed answers that the team uses until management changes them.
 
 ## 1. Problem and goals
 
 ### Problem
-The management of Code Invention (including futurebrains) and EW-Tec must collect reports from many tools: MOCO, Jira, TeamOS (Notion) and HubSpot. No single place shows live KPIs. Managers cannot ask the data questions in plain language.
+The management of Code Invention, EW-Tec and futurebrains must collect reports from many tools: MOCO, Jira, TeamOS (Notion) and HubSpot. No single place shows live KPIs. Managers cannot ask the data questions in plain language.
 
 ### Product
-AIAD is an internal web app. It syncs data from MOCO, Jira, TeamOS, HubSpot and uploaded files into one central Postgres data model. Extended sources (Claude, GitHub) can follow on the same connector contract. AIAD links the data across systems per client and project. It shows the data as dashboards. An AI chat answers questions from approved metric definitions. The AI can propose new or changed dashboard widgets. A widget appears only after the user approves the preview. Access uses Microsoft login. The database enforces access, and the system writes an audit log. Each company is a separate tenant, so the design can become a client product later.
+AIAD is an internal web app. It syncs data from MOCO, Jira, TeamOS, HubSpot and uploaded files into one central Postgres data model. Extended sources (Claude, GitHub) can follow on the same connector contract. AIAD links the data across systems per client and project. It shows the data as dashboards. An AI chat answers questions from approved metric definitions. The AI can propose new or changed dashboard widgets. A widget appears only after the user approves the preview. Access uses Microsoft login. The database enforces access, and the system writes an audit log. Each company is a separate tenant (three in v1), so the design can become a client product later.
 
 ### Goals
 - **G1. Unify company data:** one model for clients, projects, people and teams.
@@ -22,17 +23,17 @@ AIAD is an internal web app. It syncs data from MOCO, Jira, TeamOS, HubSpot and 
 
 ## 2. Users / personas
 
-A **tenant** is one company: Code Invention (including futurebrains) or EW-Tec. Each user belongs to a tenant. Roles inside a tenant come from Microsoft Entra ID groups.
+A **tenant** is one company: Code Invention, EW-Tec or futurebrains. Each user belongs to a tenant. Roles inside a tenant come from Microsoft Entra ID groups.
 
 | Persona | Entra group (per tenant) | Status in v1 | Access |
 | --- | --- | --- | --- |
-| Management user | AIAD Management | **Active** | Sees all business data of its own company (including margin and internal cost rates) and no data of the other company. Uses the AI chat, approves AI widgets, builds and shares dashboards within management, uploads files. |
+| Management user | AIAD Management | **Active** | Sees all business data of its own company (including margin and internal cost rates) and no data of the other companies. Uses the AI chat, approves AI widgets, builds and shares dashboards within management, uploads files. |
 | Admin | AIAD Admin | **Active** | Configuration only: connectors, Jira project selection, client and project mapping, the TeamOS excluded-pages list, sync status, AI usage and audit log. **No extra business-data access**: data access comes only from the Management role. |
 | Employee | — | Designed, **not active** (V2) | Will see only their own records ("My overview", V2) |
 | Team lead | — | Designed, **not active** | Own team (TBD when activated) |
 | Client | — | Designed, **not active** | Own projects (product phase) |
 
-Initial assignment: Orges Avdiu is Admin in both tenants and Management in Code Invention only. Management (the COO) approves metric definitions.
+Initial assignment: Orges Avdiu is Admin in the Code Invention and EW-Tec tenants and Management in Code Invention only. The Admin and Management users of the futurebrains tenant are **TBD**. Management (the COO) approves metric definitions.
 
 ### Stakeholders
 
@@ -47,7 +48,8 @@ Initial assignment: Orges Avdiu is Admin in both tenants and Management in Code 
 ## 3. Scope (in) and out of scope
 
 ### In scope (v1)
-- Two tenants: Code Invention (including futurebrains) and EW-Tec. Each tenant has its own connectors, credentials, data and users.
+- Three tenants: Code Invention, EW-Tec and futurebrains. Each tenant has its own connectors, credentials, data, users and Entra groups. Row-level security isolates each tenant from the others.
+- **Rollout order:** Code Invention comes first, with only the sources where real data access is available. EW-Tec and futurebrains follow after that. EW-Tec and futurebrains have the same rules: written agreement before their real data goes outside production, their own contact for UAT, metric approval and sign-off, and their own list of connected sources.
 - Connectors for MOCO, Jira, TeamOS and HubSpot with a 24-month backfill and incremental sync (feature 4.1, 4.2).
 - CSV/XLSX uploads for tools that AIAD cannot connect to (feature 4.9).
 - One canonical data model, a cross-system client and project registry, and approved metric definitions (feature 4.3).
@@ -69,7 +71,7 @@ These items are excluded unless a change request adds them:
 - Teams or other chat interfaces. The CI Assistant never accesses AIAD data.
 - AI memory across sessions. Dedicated AI tracing tools such as Langfuse (optional after v1).
 - Per-user logins to MOCO, Jira or Notion (planned for the product phase).
-- Self-service tenant onboarding and billing. The delivery team sets up Code Invention and EW-Tec manually.
+- Self-service tenant onboarding and billing. The delivery team sets up Code Invention, EW-Tec and futurebrains manually.
 - Mobile layouts, pivot tables, PDF export and penetration testing.
 
 ### Not decided yet
@@ -490,9 +492,9 @@ Changes to scope, timeline or priorities go through a change request. The change
 
 ## 10. Success metrics
 
-The project is complete when all of these are true for both Code Invention (including futurebrains) and EW-Tec. Each criterion carries the priority of its feature. **Must** criteria always apply. A **Should** or **Could** criterion applies only if its feature ships. If a change request cuts the feature, the criterion moves to "Deferred".
+The project is complete when all of these are true for all three tenants: Code Invention, EW-Tec and futurebrains. Code Invention meets them first. EW-Tec and futurebrains meet them when they follow (section 3, rollout order). Each criterion carries the priority of its feature. **Must** criteria always apply. A **Should** or **Could** criterion applies only if its feature ships. If a change request cuts the feature, the criterion moves to "Deferred".
 
-1. **[Must]** AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other company.
+1. **[Must]** AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other companies.
 2. **[Must]** MOCO, Jira, TeamOS and HubSpot sync with 24 months of history within the freshness targets in section 5.
 3. **[Could]** Claude and GitHub data sync through the same connector contract.
 4. **[Must]** Client 360 links a client's MOCO, Jira, TeamOS and HubSpot data.
@@ -521,7 +523,7 @@ Every change is recorded as a standard event. Workers react to the events.
 - **Later:** switch to a Kafka-compatible broker (for example Redpanda or a managed EU service) when the first external clients onboard, when sustained traffic exceeds about 100 events per second, or when bulk imports visibly delay other tenants. Only the transport behind the publish function changes.
 
 ### A.2 Multi-tenant setup
-- **Two tenants in v1:** Code Invention (including futurebrains) and EW-Tec, each with its own connectors, credentials, data and users. Row-level security keeps every query inside one tenant.
+- **Three tenants in v1:** Code Invention, EW-Tec and futurebrains, each with its own connectors, credentials, data, users and Entra groups. Code Invention goes first; EW-Tec and futurebrains follow. Row-level security keeps every query inside one tenant.
 - **Fair job queue:** jobs carry tenant and priority. Backfills run on a low-priority lane. Webhooks and incremental syncs run on a high-priority lane. Workers rotate between tenants.
 - **Rate-limit-aware connectors:** a request budget per tenant and source, based on the APIs' remaining-request headers.
 - **Per-tenant AI budgets:** monthly token and cost caps per tenant from the audit log, and a fair share of the AI provider's limit.

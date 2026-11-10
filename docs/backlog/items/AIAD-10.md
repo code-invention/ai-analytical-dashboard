@@ -12,7 +12,7 @@ Microsoft Entra ID login, roles per tenant, database-enforced access and a compl
 PRD reference: feature 4.10. Priority: Must.
 
 ## Stories
-Child items are listed on the board. Requirements: REQ-050 to REQ-056 in docs/requirements.md.
+Child items are listed on the board. Requirements: REQ-050 to REQ-056 and REQ-085 in docs/requirements.md.
 
 ## Log
 - 2026-11-09 (product-analyst): created

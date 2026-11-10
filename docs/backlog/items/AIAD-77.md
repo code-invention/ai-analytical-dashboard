@@ -16,10 +16,11 @@ As a Management user, I want complete technical, operations and user documentati
 ## Notes
 - Requirement: REQ-065 in docs/requirements.md (user story).
 - Priority: Must. PRD reference: 4.11, 10 SC11.
-- The UAT owner and approver for EW-Tec is open (OQ-03). Open questions: docs/open-questions.md.
+- Code Invention signs off first. The UAT owner and approver for EW-Tec and for futurebrains are open (OQ-03); each signs off after its onboarding. Open questions: docs/open-questions.md.
 
 ## Definition of done
 Tests tagged [REQ-065], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-11-09 (product-analyst): created
+- 2026-11-10 (product-analyst): updated for the Tech Lead's decisions of 2026-11-10 (three tenants, rollout order)
