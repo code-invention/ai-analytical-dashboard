@@ -83,7 +83,7 @@ const { phase, out } = args();
 const reqs = requirements();
 if (!reqs.size) fail('docs/requirements.md has no "### REQ-xxx: <title>" headings');
 
-const design = index([join(ROOT, 'docs/architecture.md'), ...markdownFiles('project/decisions')], (f) => basename(f, '.md'));
+const design = index([join(ROOT, 'docs/architecture.md'), ...markdownFiles('project/decisions').filter((f) => !/^gate-/.test(basename(f)))], (f) => basename(f, '.md'));
 const tasks = index(markdownFiles('docs/tasks'), (f) => basename(f, '.md'));
 const tests = index(testFiles(), (f) => relative(ROOT, f).replace(/\\/g, '/'));
 

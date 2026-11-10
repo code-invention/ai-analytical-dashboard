@@ -2,7 +2,7 @@
 key: AIAD-98
 type: task
 title: Make trace.mjs skip gate-*.md when counting design
-status: backlog
+status: done
 parent: AIAD-11
 labels:
   - devops
@@ -24,3 +24,4 @@ labels:
 
 ## Log
 - 2026-11-10 (product-analyst): created
+- 2026-11-10 (devops-engineer): done
