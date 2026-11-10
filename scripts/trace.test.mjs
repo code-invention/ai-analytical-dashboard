@@ -101,3 +101,13 @@ test('shortens long location lists and rejects a bad phase', () => {
   assert.match(row(run('--phase', '3').out, 'REQ-001'), /EX-1, EX-2, EX-3 \+2/);
   assert.match(run('--phase', '7').err, /--phase must be/);
 });
+
+test('phase 2 ignores gate packs in project/decisions but still counts ADRs', () => {
+  write('project/decisions/gate-1.md', 'Traceability: REQ-001 REQ-002 REQ-004\n');
+  write('project/decisions/adr-001-perf.md', 'Covers REQ-004.\n');
+  const r = run('--phase', '2');
+  assert.equal(r.code, 1);
+  assert.match(row(r.out, 'REQ-001'), /\| — \| — \| — \| gap: design/);
+  assert.match(row(r.out, 'REQ-004'), /adr-001-perf \| — \| — \| ok/);
+  assert.doesNotMatch(r.out, /gate-1/);
+});
