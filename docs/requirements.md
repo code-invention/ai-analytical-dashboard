@@ -95,7 +95,7 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 - EW-Tec data from tools that EW-Tec does not share comes in through uploads. The same rule applies to futurebrains (Tech Lead decision, 2026-11-10; OQ-04).
 - IT Operations provides the Entra groups and app registration, and the AIAD service users in MOCO, Jira and HubSpot for each company (three tenants).
 - An Atlassian admin enables token login for the Rovo MCP server. A MOCO admin switches on MOCO's AI/MCP feature as read-only.
-- The OpenAI API project with EU data residency exists before Sprint 2.
+- An OpenAI API project and key for AIAD exist before Sprint 1 (standard API, Gate 2 decision 9).
 - Management delivers the question set in Sprint 1 and approves the metrics by the end of Sprint 1.
 
 ## Epics
@@ -1087,19 +1087,19 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** OQ-01 answered: real Code Invention data in Dev and Staging is confirmed (ADR at Gate 2), and no written agreements are needed (Tech Lead decision, 2026-11-10). The ADR records the exception to CLAUDE.md "synthetic data outside production".
 
-### REQ-079: Keep all data and AI processing in the EU
+### REQ-079: Store data in the EU and keep the AI provider switchable
 
 - **Tracker:** AIAD-91 · **Priority:** Must · **PRD:** 5, 7 · **Labels:** devops, ai, risk:high
-- **Requirement:** All environments and backups are in the EU. The OpenAI API project uses EU data residency and no training on AIAD data. No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region.
-- **Measurable target:** 100% of hosting, backup and AI endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
-- **Story:** As a Management user, I want all data and AI processing to stay in the EU, so that we meet GDPR and client expectations.
+- **Requirement:** All environments and backups are in the EU. AI calls use the standard OpenAI API with no training on AIAD data (Tech Lead decision at Gate 2, 2026-11-10, OQ-09). No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to the OpenAI EU endpoint or Azure OpenAI in an EU region by configuration.
+- **Measurable target:** 100% of hosting and backup endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
+- **Story:** As a Management user, I want our data stored in the EU and the AI provider switchable, so that we can move AI processing to the EU later by configuration.
 
 **Acceptance criteria (verification)**
 
-- Given the deployed configuration, when the reviewer lists every external endpoint that receives data, then each is in the EU.
+- Given the deployed configuration, when the reviewer lists every hosting and backup endpoint, then each is in the EU.
 - Given the model layer, when the provider setting changes from OpenAI to Azure OpenAI, then the agent tools work without code changes.
 
-**Notes:** OpenAI EU eligibility is open (OQ-09).
+**Notes:** Standard OpenAI API, no EU project (OQ-09, Gate 2).
 
 ### REQ-080: Answer at least 90% of evaluation questions correctly
 

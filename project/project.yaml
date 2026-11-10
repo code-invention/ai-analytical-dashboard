@@ -22,7 +22,8 @@ tools:
     provider: markdown
 
 # PRD section 7, Hosting (IT Operations, 2026-11-09): one EU VM, Docker Compose,
-# deploys through a self-hosted GitHub Actions runner (labels self-hosted, aiad).
+# GitHub-hosted runners build the images and deploy over SSH to a forced command
+# per environment (ADR-011); no self-hosted runner.
 environments:
   dev:
     host: dedicated
@@ -31,7 +32,7 @@ environments:
   staging:
     host: dedicated
     url: https://aiad-staging.code-invention.com
-    deploy: daily      # deployed once a day from main
+    deploy: daily      # from main, Mon–Fri 05:00 UTC plus manual runs (ADR-011)
   production:
     host: dedicated
     url: https://aiad.code-invention.com
@@ -44,10 +45,18 @@ secrets_required:      # names only; values live in GitHub secrets (repository o
 
 budget:
   # Internal project: no delivery price (PRD section 9). Usage guardrail at API-equivalent prices.
+  # Spend is tracked in tokens (Gate 2 decision 14): Planning 2M, each sprint 17M,
+  # QA and release 6.5M. Pause at 80% of a phase cap. The USD value is nominal.
   token_cap_usd: 500
   pause_at_percent: 80
 
-stack: {}              # filled by the Solution Architect after Gate 2
+stack:                 # Solution Architect, 2026-11-10 (proposed at Gate 2; ADR-001 to ADR-013)
+  frontend: "React + TypeScript, Vite (static build served by nginx), TanStack Router/Query/Table, shadcn/ui (Tailwind), ECharts, react-grid-layout; Node 22 LTS for the build only"
+  backend: "Python 3.12, FastAPI (BFF, REST + SSE), Pydantic v2, SQLAlchemy 2 async + Alembic; worker with APScheduler and a Postgres job queue + outbox"
+  database: "PostgreSQL 16 + pgvector, row-level security per tenant; schemas raw, core, curated, app (+ agent for the LangGraph checkpointer)"
+  ai: "LangGraph agent with the Postgres checkpointer; standard OpenAI API (EU endpoint or Azure OpenAI EU by configuration) behind a provider-agnostic model layer; text-embedding-3-small"
+  auth: "Microsoft Entra ID through the FastAPI BFF, httpOnly session cookie, roles from Entra groups per tenant"
+  hosting: "Own EU VM (Germany), Docker Compose per environment, nginx-proxy + Let's Encrypt, images on ghcr.io, SSH deploys with forced-command keys; all three environments on the shared VM"
 
 commands:              # filled by the DevOps Engineer after Gate 2; empty = skipped
   install: ""
@@ -57,5 +66,6 @@ commands:              # filled by the DevOps Engineer after Gate 2; empty = ski
 
 data_rules:
   # Real source data in Dev, Staging and Production (PRD section 5, Tech Lead decision 2026-11-04).
-  # Never in the repo, tests, fixtures, tickets, logs or agent prompts. ADR and client consent: Gate 2.
+  # Never in the repo, tests, fixtures, tickets or logs; agent prompts only with a per-task
+  # Tech Lead permission. Rules: ADR-008.
   client_data_allowed: true
