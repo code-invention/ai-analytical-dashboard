@@ -1,10 +1,10 @@
 ---
 gate: 2
-status: pending        # pending | approved | rejected
+status: approved       # pending | approved | rejected
 prepared_by: orchestrator
 prepared_at: 2026-11-10
-decided_by:
-decided_at:
+decided_by: Orges Avdiu
+decided_at: 2026-11-10
 ---
 # Gate 2: Architecture
 
@@ -165,3 +165,4 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 
 ## Tech Lead notes
 - Gate-pack PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule (Tech Lead, 2026-11-10).
+- Approved on 2026-11-10 with decisions 1–14 as recorded above. ADR-001 to ADR-013 are accepted.
