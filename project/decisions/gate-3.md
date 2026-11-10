@@ -173,3 +173,4 @@ No references to unknown requirements.
 - Hosting cost: no change from Gate 2 (about €4–12 per month cash cost, shared VM). Runtime AI cost: about USD 65–200 per month.
 
 ## Tech Lead notes
+- Gate-pack and planning PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule and from the 400-line size target (Tech Lead, 2026-11-10; the branch and brief part dates from Gate 2).
