@@ -6,7 +6,7 @@ status: ready
 parent: AIAD-95
 labels:
   - frontend
-  - risk:low
+  - risk:high
   - sprint-1
 estimate: M
 rank: 1020

@@ -33,8 +33,8 @@ _None_
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:low, sprint-1 | M |  |
-| [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:low, sprint-1 | M |  |
+| [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M |  |
+| [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:high, sprint-1 | M |  |
 | [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S |  |
 
 ## Backlog (213)
@@ -131,9 +131,9 @@ _None_
 | [AIAD-95](backlog/items/AIAD-95.md) | story | REQ-083 Support desktop browsers with an English interface | AIAD-12 | frontend |  |  |
 | [AIAD-96](backlog/items/AIAD-96.md) | story | REQ-084 Isolate environments on the shared VM | AIAD-12 | devops, risk:high |  |  |
 | [AIAD-97](backlog/items/AIAD-97.md) | story | REQ-085 Onboard the EW-Tec and futurebrains tenants after Code Invention | AIAD-10 | backend, devops, data, risk:high |  |  |
-| [AIAD-106](backlog/items/AIAD-106.md) | task | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | AIAD-82 | devops, risk:medium, sprint-1 | M |  |
+| [AIAD-106](backlog/items/AIAD-106.md) | task | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | AIAD-82 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-108](backlog/items/AIAD-108.md) | task | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
-| [AIAD-109](backlog/items/AIAD-109.md) | task | Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks | AIAD-96 | devops, risk:medium, sprint-1 | S |  |
+| [AIAD-109](backlog/items/AIAD-109.md) | task | Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks | AIAD-96 | devops, risk:high, sprint-1 | S |  |
 | [AIAD-110](backlog/items/AIAD-110.md) | task | Write the forced-command deploy script for the VM | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-111](backlog/items/AIAD-111.md) | task | Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH forced command) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-112](backlog/items/AIAD-112.md) | task | External: fill Dev and Staging .env from deploy/.env.example and install deploy.sh | AIAD-82 | devops, risk:high, sprint-1, external | S |  |
@@ -144,7 +144,7 @@ _None_
 | [AIAD-117](backlog/items/AIAD-117.md) | task | Create core tables for clients, projects, people, teams, contracts, absences, time and finance with RLS | AIAD-28 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-118](backlog/items/AIAD-118.md) | task | Create raw.record and core tables for deals, issues, sprints, documents, chunks, datasets and links with RLS | AIAD-28 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-119](backlog/items/AIAD-119.md) | task | Build the synthetic data generator for tests and the eval tenant | AIAD-90 | qa, risk:low, sprint-1 | M |  |
-| [AIAD-120](backlog/items/AIAD-120.md) | task | Build the tenant isolation test suite (schema, isolation, pool, settings, grant and policy tests) | AIAD-78 | qa, risk:medium, sprint-1 | M |  |
+| [AIAD-120](backlog/items/AIAD-120.md) | task | Build the tenant isolation test suite (schema, isolation, pool, settings, grant and policy tests) | AIAD-78 | qa, risk:high, sprint-1 | M |  |
 | [AIAD-121](backlog/items/AIAD-121.md) | task | Add structured JSON logging with request IDs and a redaction filter | AIAD-82 | backend, risk:medium, sprint-1 | S |  |
 | [AIAD-122](backlog/items/AIAD-122.md) | task | Implement Entra login and callback with PKCE, server session and a decoded returnTo check | AIAD-62 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-123](backlog/items/AIAD-123.md) | task | Add logout, session idle and absolute expiry, and CSRF double-submit with Origin check | AIAD-80 | backend, risk:high, sprint-1 | M |  |
@@ -211,7 +211,7 @@ _None_
 | [AIAD-184](backlog/items/AIAD-184.md) | task | Ship the prebuilt Management Overview dashboard | AIAD-41 | frontend, risk:high, sprint-2 | M |  |
 | [AIAD-185](backlog/items/AIAD-185.md) | task | Ship the prebuilt Capacity and Delivery dashboard | AIAD-43 | frontend, risk:high, sprint-2 | S |  |
 | [AIAD-186](backlog/items/AIAD-186.md) | task | Add the never-store scan after a full synthetic sync and the PII inventory check | AIAD-89 | qa, risk:medium, sprint-2 | M |  |
-| [AIAD-187](backlog/items/AIAD-187.md) | task | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | AIAD-88 | qa, risk:low, sprint-2 | M |  |
+| [AIAD-187](backlog/items/AIAD-187.md) | task | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | AIAD-88 | qa, risk:high, sprint-2 | M |  |
 | [AIAD-188](backlog/items/AIAD-188.md) | task | External: Tech Lead decides after Sprint 1 whether the Claude and GitHub connectors ship | AIAD-56 | backend, risk:low, sprint-2, external | S |  |
 | [AIAD-189](backlog/items/AIAD-189.md) | task | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | AIAD-56 | backend, risk:medium, sprint-2 | M |  |
 | [AIAD-190](backlog/items/AIAD-190.md) | task | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | AIAD-57 | backend, risk:medium, sprint-2 | M |  |

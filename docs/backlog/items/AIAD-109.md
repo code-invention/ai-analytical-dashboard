@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-96
 labels:
   - devops
-  - risk:medium
+  - risk:high
   - sprint-1
 estimate: S
 rank: 1060

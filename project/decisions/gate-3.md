@@ -11,7 +11,7 @@ decided_at:
 ## Summary (3 lines max)
 The planner broke the 85 approved requirements and ADR-001 to ADR-013 into 131 items (AIAD-99 to AIAD-229): 118 agent tasks with self-contained briefs and 13 external items for the Tech Lead, IT Ops and the COO.
 The work runs in Sprint 0 (external items only) and three build sprints. Every REQ maps to a task (0 gaps). The Gate 2 follow-ups and the six PR #5 review findings are in the plan.
-Phase 3 used about 0.36M of its 2M-token cap (18%).
+Phase 3 used about 0.49M of its 2M-token cap (25%), plus main-session work that is not measured.
 
 ## What was produced
 - Plan: `docs/plan.md` (milestones M0–M4, sprint goals, lanes, critical path, Gate 2 items, PR #5 findings, external items, risks, assumptions, task order per sprint).
@@ -36,14 +36,14 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
 | Group | Agent tasks | External | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 44 | 3 | 31 | 7 | 9 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 20 | 9 | 11 |
+| Sprint 1: foundation | 44 | 3 | 36 | 4 | 7 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 21 | 9 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
-| **Total** | **118** | **13** | **71** | **26** | **34** |
+| **Total** | **118** | **13** | **77** | **23** | **31** |
 
 ## Decisions needed from the Tech Lead
 1. **Approve the plan and the sprint split.** Recommendation: approve. Every REQ has a task, and no task is larger than M.
-2. **Sprint 1 size.** Sprint 1 has 44 agent tasks, and 29 of them are risk:high. Each risk:high PR needs your approval on GitHub. Recommendation: keep the plan. If the 80% token pause triggers, move AIAD-139, AIAD-143 and AIAD-145 to Sprint 2 (`docs/plan.md` §9). Plan a daily review slot for risk:high PRs.
+2. **Sprint 1 size.** Sprint 1 has 44 agent tasks, and 34 of them are risk:high. Each risk:high PR needs your approval on GitHub. Recommendation: keep the plan. If the 80% token pause triggers, move AIAD-139, AIAD-143 and AIAD-145 to Sprint 2 (`docs/plan.md` §9). Plan a daily review slot for risk:high PRs.
 3. **Decision 3 and decision 10 together.** Decision 3 needs Dev and Staging before Sprint 1. Decision 10 builds the Compose file in Sprint 1. The plan splits the IT Ops work. IT Ops prepares the host base (AIAD-100) before Sprint 1. IT Ops fills `.env` and installs the deploy script (AIAD-112) early in Sprint 1, after AIAD-108 and AIAD-110 merge. Recommendation: approve, and tell IT Ops.
 4. **Sprint 0 items that you and IT Ops own.** These must be done before Sprint 1:
    - AIAD-99: agent credentials for PRs (you, OQ-31). You decided against a bot account (2026-11-10). The approval rule and the AIAD-99 scope follow in ADR-014, in a separate risk:high PR after Gate 3.
@@ -157,19 +157,19 @@ No references to unknown requirements.
 ## Standards check
 - [x] Industry standards (security, testing, accessibility) are planned. Examples: the RLS isolation suite (AIAD-120), security tests (AIAD-218), performance and accessibility checks in Sprint 3, and SBOM in CI (AIAD-105, AIAD-106).
 - [x] Code-invention internal standards are met. Each task has one brief, one branch and one PR of less than 400 lines. Each task has a risk label and needs at least 80% coverage on changed lines.
-- [x] High-risk items are identified. There are 71 `risk:high` items (61 agent tasks and 10 external items): auth, RLS and personal data, migrations, infrastructure, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
+- [x] High-risk items are identified. There are 77 `risk:high` items (67 agent tasks and 10 external items): auth, RLS and personal data, migrations, infrastructure, workflow and Dockerfile changes, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
 
 ## Risks and open questions
 - External items can be late (AIAD-100, AIAD-102, AIAD-112). Then the Dev deploy and the real backfill cannot run. Mitigation: the code uses synthetic fixtures and the local Compose stack until the items are done.
 - The shared VM can run out of memory during backfills (architecture §14 item 7). Mitigation: low-priority backfills outside 08:00–18:00, and the IT Ops memory review (AIAD-149).
-- The risk:high review queue is long: 61 PRs (the risk:high agent tasks) need your approval.
+- The risk:high review queue is long: 67 PRs (the risk:high agent tasks) need your approval.
 - GitHub Free has a limit on Actions minutes. Mitigation: caches, and one image build per SHA.
 - OQ-31: you decided against a bot account (2026-11-10). Until ADR-014 is accepted in its own PR, agents open PRs with your account, and GitHub does not let you approve them. Your merge stays the approval, as for PRs #1 to #5.
 
 ## Cost
-- Token spend: Phase 1 ≈ 0.63M; Phase 2 ≈ 0.66M; Phase 3 ≈ 0.36M of its 2M cap (18%; the pause is at 1.6M). The details are in `docs/metrics.md`.
+- Token spend: Phase 1 ≈ 0.63M; Phase 2 ≈ 0.66M; Phase 3 ≈ 0.49M of its 2M cap (25%; the pause is at 1.6M), including the PR #6 review round 1; main-session work is not measured. The details are in `docs/metrics.md`.
 - Next phase cap: 17M tokens per sprint, with the pause at 13.6M (Gate 2 decision 14).
 - Hosting cost: no change from Gate 2 (about €4–12 per month cash cost, shared VM). Runtime AI cost: about USD 65–200 per month.
 
 ## Tech Lead notes
-- Gate-pack and planning PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule and from the 400-line size target (Tech Lead, 2026-11-10; the branch and brief part dates from Gate 2).
+- Gate-pack and planning PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule and from the 400-line size target (Tech Lead in the session of 2026-11-10; the branch and brief part dates from Gate 2). The size part takes effect with the Gate 3 approval.

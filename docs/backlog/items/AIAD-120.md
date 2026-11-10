@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-78
 labels:
   - qa
-  - risk:medium
+  - risk:high
   - sprint-1
 estimate: M
 rank: 1170

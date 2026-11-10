@@ -1,7 +1,7 @@
 # AIAD-120: Build the tenant isolation test suite (schema, isolation, pool, settings, grant and policy tests)
 
 **Story:** AIAD-78 · **Requirement IDs:** REQ-066, REQ-067, REQ-016, REQ-085, REQ-055 · **Labels:** qa · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Changes a GitHub workflow; ADR-010 requires the Tech Lead to review workflow changes by hand (PR #6 review).
 **Depends on:** AIAD-119, AIAD-118
 **Branch:** `test/AIAD-120-tenant-isolation-suite` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)

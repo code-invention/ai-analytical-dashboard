@@ -11,10 +11,10 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 44 | 3 | 31 | 7 | 9 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 20 | 9 | 11 |
+| Sprint 1: foundation | 44 | 3 | 36 | 4 | 7 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 21 | 9 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
-| **Total** | **118** | **13** | **71** | **26** | **34** |
+| **Total** | **118** | **13** | **77** | **23** | **31** |
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 6, frontend 4, qa 2, docs 1. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
@@ -32,7 +32,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 ## 3. Sprint goals
 
-- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the GitHub bot account (OQ-31, due before Gate 3 / Sprint 1), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
+- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the agent credentials for PRs (OQ-31; no bot account, the scope follows with ADR-014), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
 - **Sprint 1: foundation.** Order inside the sprint: (1) repo, CI and SBOM set-up (AIAD-104, AIAD-105, AIAD-106); (2) Dev environment deploy (AIAD-108 to AIAD-112); (3) the walking skeleton (AIAD-113); then the database and RLS foundation, login and roles, the sync core and the MOCO, Jira and TeamOS connectors with backfill, people matching, curated views and metric approval, the TeamOS index, and the widget spec, query compiler and renderer. The docs-alignment task AIAD-107 (Gate 2 decision 13) runs in parallel from day 1.
 - **Sprint 2: AI chat and dashboards.** The LangGraph agent with metric, SQL, knowledge and live-lookup tools, the SSE chat panel with sources, the audit log, the caps guard, the evaluation harness on every deploy, AI widget proposals with approval, dashboards CRUD with the grid, filters, the Management Overview, Capacity and Delivery, and Client 360. HubSpot, reconciliation, link suggestions and the never-store scan complete the data side. The Claude and GitHub connectors (Could) run only after the Tech Lead's go decision (AIAD-188).
 - **Sprint 3: uploads, admin and release readiness.** Uploads and datasets, admin screens (connectors, sync overview, excluded pages, audit, AI usage and caps), onboarding checklist, retention, alerts, freshness report, projects at risk, KPI comparison, tables and drill-down, the management evaluation set, webhooks (Could, cut first), `deploy-prod.yml` with the actor guard and the backup script before Gate 4, performance, accessibility and security checks, and the documentation pack.
@@ -66,7 +66,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 | Manual `deploy-prod.yml` with the actor guard (ADR-010, decisions 1–2, risk:high), before Gate 4 | AIAD-214 (Sprint 3) |
 | Dev and Staging ready before Sprint 1 (IT Ops) | AIAD-100 (Sprint 0), AIAD-112 (fills `.env` once AIAD-108 is merged) |
 | Decision 9: OpenAI readiness before the first real embedding run | AIAD-103 (Sprint 0; AIAD-145 depends on it) |
-| OQ-31: GitHub bot account before Gate 3 / Sprint 1 (Tech Lead) | AIAD-99 |
+| OQ-31: agent credentials for PRs; no bot account, ADR-014 follows in its own PR (Tech Lead) | AIAD-99 |
 
 ## 7. PR #5 review findings
 
@@ -101,7 +101,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Sprint 1 is large (44 agent tasks, 29 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
+| Sprint 1 is large (44 agent tasks, 34 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
 | Many risk:high PRs need Tech Lead approval | Review queue | Batch reviews daily; risk:high briefs list the threat in the PR template (AIAD-106) |
 | External items late (AIAD-100, AIAD-102, AIAD-112) | No Dev deploy, no real backfill | Synthetic fixtures and the local Compose stack let the code proceed; the Orchestrator tracks the items daily |
 | Shared VM memory (architecture §14 item 7) | OOM during backfills | Low-lane backfill outside 08:00–18:00; AIAD-149 review |
@@ -138,12 +138,12 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 
 | # | Key | Task | Lane | Risk | Est | Depends on |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [AIAD-104](tasks/AIAD-104.md) | Scaffold the Python backend package and GET /health | backend | low | M | — |
-| 2 | [AIAD-105](tasks/AIAD-105.md) | Scaffold the React frontend with the app shell and English UI | frontend | low | M | — |
-| 3 | [AIAD-106](tasks/AIAD-106.md) | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | devops | medium | M | AIAD-104, AIAD-105 |
+| 1 | [AIAD-104](tasks/AIAD-104.md) | Scaffold the Python backend package and GET /health | backend | high | M | — |
+| 2 | [AIAD-105](tasks/AIAD-105.md) | Scaffold the React frontend with the app shell and English UI | frontend | high | M | — |
+| 3 | [AIAD-106](tasks/AIAD-106.md) | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | devops | high | M | AIAD-104, AIAD-105 |
 | 4 | [AIAD-107](tasks/AIAD-107.md) | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | docs | low | S | — |
 | 5 | [AIAD-108](tasks/AIAD-108.md) | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | devops | high | M | AIAD-104, AIAD-105 |
-| 6 | [AIAD-109](tasks/AIAD-109.md) | Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks | devops | medium | S | AIAD-108, AIAD-106 |
+| 6 | [AIAD-109](tasks/AIAD-109.md) | Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks | devops | high | S | AIAD-108, AIAD-106 |
 | 7 | [AIAD-110](tasks/AIAD-110.md) | Write the forced-command deploy script for the VM | devops | high | M | AIAD-108 |
 | 8 | [AIAD-111](tasks/AIAD-111.md) | Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH forced command) | devops | high | M | AIAD-110, AIAD-100 |
 | 9 | [AIAD-112](tasks/AIAD-112.md) | External: fill Dev and Staging .env from deploy/.env.example and install deploy.sh | external | high | S | AIAD-108, AIAD-110, AIAD-100 |
@@ -154,7 +154,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 14 | [AIAD-117](tasks/AIAD-117.md) | Create core tables for clients, projects, people, teams, contracts, absences, time and finance with RLS | backend | high | M | AIAD-115 |
 | 15 | [AIAD-118](tasks/AIAD-118.md) | Create raw.record and core tables for deals, issues, sprints, documents, chunks, datasets and links with RLS | backend | high | M | AIAD-117 |
 | 16 | [AIAD-119](tasks/AIAD-119.md) | Build the synthetic data generator for tests and the eval tenant | qa | low | M | AIAD-118, AIAD-116 |
-| 17 | [AIAD-120](tasks/AIAD-120.md) | Build the tenant isolation test suite (schema, isolation, pool, settings, grant and policy tests) | qa | medium | M | AIAD-119, AIAD-118 |
+| 17 | [AIAD-120](tasks/AIAD-120.md) | Build the tenant isolation test suite (schema, isolation, pool, settings, grant and policy tests) | qa | high | M | AIAD-119, AIAD-118 |
 | 18 | [AIAD-121](tasks/AIAD-121.md) | Add structured JSON logging with request IDs and a redaction filter | backend | medium | S | AIAD-104 |
 | 19 | [AIAD-122](tasks/AIAD-122.md) | Implement Entra login and callback with PKCE, server session and a decoded returnTo check | backend | high | M | AIAD-116, AIAD-101 |
 | 20 | [AIAD-123](tasks/AIAD-123.md) | Add logout, session idle and absolute expiry, and CSRF double-submit with Origin check | backend | high | M | AIAD-122 |
@@ -226,7 +226,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 34 | [AIAD-184](tasks/AIAD-184.md) | Ship the prebuilt Management Overview dashboard | frontend | high | M | AIAD-179, AIAD-181, AIAD-152, AIAD-141 |
 | 35 | [AIAD-185](tasks/AIAD-185.md) | Ship the prebuilt Capacity and Delivery dashboard | frontend | high | S | AIAD-184 |
 | 36 | [AIAD-186](tasks/AIAD-186.md) | Add the never-store scan after a full synthetic sync and the PII inventory check | qa | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121 |
-| 37 | [AIAD-187](tasks/AIAD-187.md) | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | qa | low | M | AIAD-170, AIAD-179 |
+| 37 | [AIAD-187](tasks/AIAD-187.md) | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | qa | high | M | AIAD-170, AIAD-179 |
 | 38 | [AIAD-188](tasks/AIAD-188.md) | External: Tech Lead decides after Sprint 1 whether the Claude and GitHub connectors ship | external | low | S | — |
 | 39 | [AIAD-189](tasks/AIAD-189.md) | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | backend | medium | M | AIAD-188, AIAD-130, AIAD-128 |
 | 40 | [AIAD-190](tasks/AIAD-190.md) | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | backend | medium | M | AIAD-188, AIAD-130, AIAD-128 |

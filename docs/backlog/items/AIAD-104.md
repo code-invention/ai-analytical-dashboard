@@ -6,7 +6,7 @@ status: ready
 parent: AIAD-74
 labels:
   - backend
-  - risk:low
+  - risk:high
   - sprint-1
 estimate: M
 rank: 1010

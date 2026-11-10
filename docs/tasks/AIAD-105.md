@@ -1,7 +1,7 @@
 # AIAD-105: Scaffold the React frontend with the app shell and English UI
 
 **Story:** AIAD-95 · **Requirement IDs:** REQ-083, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
+**Risk:** risk:high — Adds the Dockerfile for the image that runs on Production; ADR-010 requires the Tech Lead to review Dockerfile changes by hand (PR #6 review).
 **Depends on:** none
 **Branch:** `chore/AIAD-105-frontend-scaffold-shell` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)

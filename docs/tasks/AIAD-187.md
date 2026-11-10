@@ -1,7 +1,7 @@
 # AIAD-187: Run axe-core on every page and the E2E suite on Chromium and Firefox in CI
 
 **Story:** AIAD-88 · **Requirement IDs:** REQ-076, REQ-083 · **Labels:** qa · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
+**Risk:** risk:high — Changes a GitHub workflow; ADR-010 requires the Tech Lead to review workflow changes by hand (PR #6 review).
 **Depends on:** AIAD-170, AIAD-179
 **Branch:** `test/AIAD-187-axe-and-browser-matrix` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`)

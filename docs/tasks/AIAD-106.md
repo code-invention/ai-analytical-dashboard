@@ -1,7 +1,7 @@
 # AIAD-106: Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits
 
 **Story:** AIAD-82 · **Requirement IDs:** REQ-070, REQ-078, REQ-066 · **Labels:** devops · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Changes a GitHub workflow; ADR-010 requires the Tech Lead to review workflow changes by hand (PR #6 review).
 **Depends on:** AIAD-104, AIAD-105
 **Branch:** `ci/AIAD-106-ci-stack-checks` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`)

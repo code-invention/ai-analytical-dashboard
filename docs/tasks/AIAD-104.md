@@ -1,7 +1,7 @@
 # AIAD-104: Scaffold the Python backend package and GET /health
 
 **Story:** AIAD-74 · **Requirement IDs:** REQ-062 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
+**Risk:** risk:high — Adds the Dockerfile for the image that runs on Production; ADR-010 requires the Tech Lead to review Dockerfile changes by hand (PR #6 review).
 **Depends on:** none
 **Branch:** `chore/AIAD-104-backend-scaffold-health` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`)

@@ -1,7 +1,7 @@
 # AIAD-109: Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks
 
 **Story:** AIAD-96 · **Requirement IDs:** REQ-084 · **Labels:** devops · **Estimate:** S · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Changes a GitHub workflow; ADR-010 requires the Tech Lead to review workflow changes by hand (PR #6 review).
 **Depends on:** AIAD-108, AIAD-106
 **Branch:** `ci/AIAD-109-compose-config-check` off `development`
 **ADRs:** ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`)
