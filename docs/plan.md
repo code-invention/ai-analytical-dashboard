@@ -24,7 +24,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 | Milestone | Content | Exit check |
 | --- | --- | --- |
-| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (restricted agent token, Dev/Staging host base, Entra, source accounts, OpenAI key) | All `sprint-0` items `done` |
+| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (bot account, Dev/Staging host base, Entra, source accounts, OpenAI key) | All `sprint-0` items `done` |
 | M1 Walking skeleton on Dev | Repo, CI, SBOM, Compose, deploy script, deploy workflows, AIAD-113 | Browser → `web` → `api` → `db` on Dev; JSON deploy summary `"health":"ok"` |
 | M2 Data foundation | Roles, RLS, isolation suite, login and roles, MOCO/Jira/TeamOS sync with backfill, people matching, curated views, metric approval, TeamOS index, widget renderer | Isolation suite green; first real Code Invention backfill on Dev; COO approves metrics (AIAD-150) |
 | M3 AI chat | Agent with tools, SSE chat, audit log, caps, evaluation on every deploy, widget proposals, prebuilt dashboards, Client 360 | Synthetic evaluation set >= 90% on Staging (AIAD-174) |
@@ -32,7 +32,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 ## 3. Sprint goals
 
-- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the restricted agent token (OQ-31, ADR-014, due before Sprint 1), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
+- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the GitHub bot account (OQ-31, due before Gate 3 / Sprint 1), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
 - **Sprint 1: foundation.** Order inside the sprint: (1) repo, CI and SBOM set-up (AIAD-104, AIAD-105, AIAD-106); (2) Dev environment deploy (AIAD-108 to AIAD-112); (3) the walking skeleton (AIAD-113); then the database and RLS foundation, login and roles, the sync core and the MOCO, Jira and TeamOS connectors with backfill, people matching, curated views and metric approval, the TeamOS index, and the widget spec, query compiler and renderer. The docs-alignment task AIAD-107 (Gate 2 decision 13) runs in parallel from day 1.
 - **Sprint 2: AI chat and dashboards.** The LangGraph agent with metric, SQL, knowledge and live-lookup tools, the SSE chat panel with sources, the audit log, the caps guard, the evaluation harness on every deploy, AI widget proposals with approval, dashboards CRUD with the grid, filters, the Management Overview, Capacity and Delivery, and Client 360. HubSpot, reconciliation, link suggestions and the never-store scan complete the data side. The Claude and GitHub connectors (Could) run only after the Tech Lead's go decision (AIAD-188).
 - **Sprint 3: uploads, admin and release readiness.** Uploads and datasets, admin screens (connectors, sync overview, excluded pages, audit, AI usage and caps), onboarding checklist, retention, alerts, freshness report, projects at risk, KPI comparison, tables and drill-down, the management evaluation set, webhooks (Could, cut first), `deploy-prod.yml` with the actor guard and the backup script before Gate 4, performance, accessibility and security checks, and the documentation pack.
@@ -66,7 +66,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 | Manual `deploy-prod.yml` with the actor guard (ADR-010, decisions 1–2, risk:high), before Gate 4 | AIAD-214 (Sprint 3) |
 | Dev and Staging ready before Sprint 1 (IT Ops) | AIAD-100 (Sprint 0), AIAD-112 (fills `.env` once AIAD-108 is merged) |
 | Decision 9: OpenAI readiness before the first real embedding run | AIAD-103 (Sprint 0; AIAD-145 depends on it) |
-| OQ-31: restricted agent token instead of a bot account, ADR-014 (Tech Lead) | AIAD-99 |
+| OQ-31: GitHub bot account before Gate 3 / Sprint 1 (Tech Lead) | AIAD-99 |
 
 ## 7. PR #5 review findings
 
@@ -128,7 +128,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 
 | # | Key | Task | Lane | Risk | Est | Depends on |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [AIAD-99](tasks/AIAD-99.md) | External: create the restricted agent token (OQ-31, ADR-014) | external | high | S | — |
+| 1 | [AIAD-99](tasks/AIAD-99.md) | External: create the GitHub bot account for agent PRs (OQ-31) | external | high | S | — |
 | 2 | [AIAD-100](tasks/AIAD-100.md) | External: prepare Dev and Staging on the shared VM (folders, deploy users, keys, DNS, TLS, allow-list) | external | high | M | — |
 | 3 | [AIAD-101](tasks/AIAD-101.md) | External: Entra app registration and Code Invention AIAD groups | external | high | S | — |
 | 4 | [AIAD-102](tasks/AIAD-102.md) | External: read-only service accounts for MOCO, Jira and Notion (Code Invention); HubSpot when access exists | external | high | S | — |

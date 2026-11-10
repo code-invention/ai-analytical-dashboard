@@ -40,6 +40,5 @@ risk:<low|medium|high> — <why>; risk:high needs Tech Lead approval before merg
 ```
 Never merge with failing checks or without an APPROVE from the code-reviewer.
 Never merge a `risk:high` PR until the approvals include the Tech Lead's account (`project.tech_lead_account`).
-When an ADR replaces GitHub approvals (this project: ADR-014, GitHub Free), the approval is a PR comment from the Tech Lead that starts with `Tech Lead approval:`, and only the Tech Lead merges the PR. Agents never post that comment and never merge a `risk:high` PR.
 The `risk:low|medium|high` labels are created once by `/setup-project` (`gh label create risk:high --color B60205` etc.).
 Task PRs target `development`. Release PRs `development` → `main` are opened by the Orchestrator and merged only by the Tech Lead.

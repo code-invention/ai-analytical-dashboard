@@ -41,7 +41,7 @@ _None_
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-99](backlog/items/AIAD-99.md) | task | External: create the restricted agent token (OQ-31, ADR-014) | AIAD-76 | devops, risk:high, sprint-0, external | S |  |
+| [AIAD-99](backlog/items/AIAD-99.md) | task | External: create the GitHub bot account for agent PRs (OQ-31) | AIAD-76 | devops, risk:high, sprint-0, external | S |  |
 | [AIAD-13](backlog/items/AIAD-13.md) | story | REQ-001 Define one connector contract for all sources | AIAD-1 | backend, data |  |  |
 | [AIAD-14](backlog/items/AIAD-14.md) | story | REQ-002 Connect tenant source accounts with read-only service accounts | AIAD-1 | backend, risk:high |  |  |
 | [AIAD-15](backlog/items/AIAD-15.md) | story | REQ-003 Sync MOCO hours, budgets, invoices and planned billing | AIAD-1 | backend, data, risk:high |  |  |
