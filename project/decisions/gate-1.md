@@ -1,11 +1,11 @@
 ---
 gate: 1
-status: pending        # pending | approved | rejected
+status: approved       # pending | approved | rejected
 prepared_by: orchestrator
 prepared_at: 2026-11-09
 updated_at: 2026-11-10
-decided_by:
-decided_at:
+decided_by: Orges Avdiu
+decided_at: 2026-11-10
 ---
 # Gate 1: Scope
 
@@ -166,3 +166,4 @@ Before Sprint 1 (Gate 3):
 - Estimated hosting cost: Gate 2 (own VM provided by IT Ops).
 
 ## Tech Lead notes
+Approved on 2026-11-10 with decisions 1–9 as recorded above. No additional notes.
