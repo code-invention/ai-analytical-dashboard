@@ -7,6 +7,7 @@ parent: AIAD-1
 labels:
   - backend
   - data
+  - risk:high
 ---
 As a Management user, I want issues and sprints from the selected Jira projects in AIAD, so that AIAD can show delivery health per project and client.
 

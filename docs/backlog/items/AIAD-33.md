@@ -7,6 +7,7 @@ parent: AIAD-4
 labels:
   - ai
   - data
+  - risk:high
 ---
 As a Management user, I want TeamOS client, process and knowledge pages in a searchable index, so that the AI can answer questions about client context and processes.
 

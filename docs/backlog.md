@@ -40,7 +40,7 @@ _None_
 | [AIAD-13](backlog/items/AIAD-13.md) | story | REQ-001 Define one connector contract for all sources | AIAD-1 | backend, data |  |  |
 | [AIAD-14](backlog/items/AIAD-14.md) | story | REQ-002 Connect tenant source accounts with read-only service accounts | AIAD-1 | backend, risk:high |  |  |
 | [AIAD-15](backlog/items/AIAD-15.md) | story | REQ-003 Sync MOCO hours, budgets, invoices and planned billing | AIAD-1 | backend, data, risk:high |  |  |
-| [AIAD-16](backlog/items/AIAD-16.md) | story | REQ-004 Sync Jira issues and sprints for selected projects | AIAD-1 | backend, data |  |  |
+| [AIAD-16](backlog/items/AIAD-16.md) | story | REQ-004 Sync Jira issues and sprints for selected projects | AIAD-1 | backend, data, risk:high |  |  |
 | [AIAD-17](backlog/items/AIAD-17.md) | story | REQ-005 Sync TeamOS project and client page properties | AIAD-1 | backend, data, risk:high |  |  |
 | [AIAD-18](backlog/items/AIAD-18.md) | story | REQ-006 Sync HubSpot companies, deals and owners | AIAD-1 | backend, data, risk:high |  |  |
 | [AIAD-19](backlog/items/AIAD-19.md) | story | REQ-007 Backfill 24 months of history with resume | AIAD-1 | backend, data |  |  |
@@ -57,9 +57,9 @@ _None_
 | [AIAD-30](backlog/items/AIAD-30.md) | story | REQ-018 Link people across Entra ID, MOCO and Jira | AIAD-3 | data, backend, risk:high |  |  |
 | [AIAD-31](backlog/items/AIAD-31.md) | story | REQ-019 Expose approved metrics as read-only curated views | AIAD-3 | data, backend, risk:high |  |  |
 | [AIAD-32](backlog/items/AIAD-32.md) | story | REQ-020 Record management approval of metric definitions | AIAD-3 | backend, frontend |  |  |
-| [AIAD-33](backlog/items/AIAD-33.md) | story | REQ-021 Index TeamOS pages for semantic search | AIAD-4 | ai, data |  |  |
+| [AIAD-33](backlog/items/AIAD-33.md) | story | REQ-021 Index TeamOS pages for semantic search | AIAD-4 | ai, data, risk:high |  |  |
 | [AIAD-34](backlog/items/AIAD-34.md) | story | REQ-022 Search knowledge with hybrid retrieval and filters | AIAD-4 | ai, backend |  |  |
-| [AIAD-35](backlog/items/AIAD-35.md) | story | REQ-023 Index Jira issue summaries and descriptions | AIAD-4 | ai, data |  |  |
+| [AIAD-35](backlog/items/AIAD-35.md) | story | REQ-023 Index Jira issue summaries and descriptions | AIAD-4 | ai, data, risk:high |  |  |
 | [AIAD-36](backlog/items/AIAD-36.md) | story | REQ-024 Render widgets from one validated JSON spec | AIAD-5 | frontend, backend |  |  |
 | [AIAD-37](backlog/items/AIAD-37.md) | story | REQ-025 Sort, filter, group, page and export table widgets | AIAD-5 | frontend |  |  |
 | [AIAD-38](backlog/items/AIAD-38.md) | story | REQ-026 Arrange widgets on a drag-and-resize grid | AIAD-5 | frontend |  |  |
@@ -67,7 +67,7 @@ _None_
 | [AIAD-40](backlog/items/AIAD-40.md) | story | REQ-028 Drill down from widgets to records and Client 360 | AIAD-5 | frontend, backend |  |  |
 | [AIAD-41](backlog/items/AIAD-41.md) | story | REQ-029 View the Management Overview dashboard | AIAD-5 | frontend, backend |  |  |
 | [AIAD-42](backlog/items/AIAD-42.md) | story | REQ-030 View the Client 360 page | AIAD-5 | frontend, backend |  |  |
-| [AIAD-43](backlog/items/AIAD-43.md) | story | REQ-031 View the Capacity and Delivery dashboard | AIAD-5 | frontend, backend |  |  |
+| [AIAD-43](backlog/items/AIAD-43.md) | story | REQ-031 View the Capacity and Delivery dashboard | AIAD-5 | frontend, backend, risk:high |  |  |
 | [AIAD-44](backlog/items/AIAD-44.md) | story | REQ-032 Flag projects at risk with configurable thresholds | AIAD-5 | backend, frontend, data |  |  |
 | [AIAD-45](backlog/items/AIAD-45.md) | story | REQ-033 Create personal dashboards and share them within management | AIAD-5 | frontend, backend |  |  |
 | [AIAD-46](backlog/items/AIAD-46.md) | story | REQ-034 Set comparison period and target per KPI widget | AIAD-5 | frontend, backend |  |  |

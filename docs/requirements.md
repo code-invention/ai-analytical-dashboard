@@ -162,7 +162,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 ### REQ-004: Sync Jira issues and sprints for selected projects
 
-- **Tracker:** AIAD-16 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data
+- **Tracker:** AIAD-16 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
 - **Story:** As a Management user, I want issues and sprints from the selected Jira projects in AIAD, so that AIAD can show delivery health per project and client.
 
 **Acceptance criteria**
@@ -375,7 +375,7 @@ PRD feature 4.4. Priority: Must. Index TeamOS text (and Jira text as a stretch) 
 
 ### REQ-021: Index TeamOS pages for semantic search
 
-- **Tracker:** AIAD-33 · **Priority:** Must · **PRD:** 4.4 · **Labels:** ai, data
+- **Tracker:** AIAD-33 · **Priority:** Must · **PRD:** 4.4 · **Labels:** ai, data, risk:high
 - **Story:** As a Management user, I want TeamOS client, process and knowledge pages in a searchable index, so that the AI can answer questions about client context and processes.
 
 **Acceptance criteria**
@@ -401,7 +401,7 @@ PRD feature 4.4. Priority: Must. Index TeamOS text (and Jira text as a stretch) 
 
 ### REQ-023: Index Jira issue summaries and descriptions
 
-- **Tracker:** AIAD-35 · **Priority:** Could · **PRD:** 4.4, 6 · **Labels:** ai, data
+- **Tracker:** AIAD-35 · **Priority:** Could · **PRD:** 4.4, 6 · **Labels:** ai, data, risk:high
 - **Story:** As a Management user, I want Jira issue summaries and descriptions in the search index, so that the AI can answer questions about what a project works on.
 
 **Acceptance criteria**
@@ -490,7 +490,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 ### REQ-031: View the Capacity and Delivery dashboard
 
-- **Tracker:** AIAD-43 · **Priority:** Must · **PRD:** 4.5 · **Labels:** frontend, backend
+- **Tracker:** AIAD-43 · **Priority:** Must · **PRD:** 4.5 · **Labels:** frontend, backend, risk:high
 - **Story:** As a Management user, I want a prebuilt Capacity and Delivery dashboard, so that I can see capacity and delivery health per person, team and project.
 
 **Acceptance criteria**
@@ -1081,7 +1081,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Acceptance criteria (verification)**
 
-- Given no approved ADR, when someone configures real credentials in Dev or Staging, then the Gate 2 checklist blocks it.
+- Given no approved ADR, when the code reviewer checks a pull request and the Tech Lead checks the Gate 2 pack, then they confirm that no real-data credentials reach Dev or Staging (review check, no automated test).
 - Given any pull request, when the review checklist runs, then the repository, tests and fixtures contain no real record.
 - Given an AI agent prompt, ticket or log of the delivery team, when the reviewer checks it, then it contains no real source data.
 

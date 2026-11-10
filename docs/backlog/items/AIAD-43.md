@@ -7,6 +7,7 @@ parent: AIAD-5
 labels:
   - frontend
   - backend
+  - risk:high
 ---
 As a Management user, I want a prebuilt Capacity and Delivery dashboard, so that I can see capacity and delivery health per person, team and project.
 

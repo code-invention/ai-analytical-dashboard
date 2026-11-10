@@ -16,7 +16,7 @@ As a Tech Lead, I want real data in Dev and Staging only under recorded approval
 **Target:** ADR approved before the first real sync into Dev; 0 real records in the repository and test fixtures (review checklist on every PR).
 
 ## Acceptance criteria
-- Given no approved ADR, when someone configures real credentials in Dev or Staging, then the Gate 2 checklist blocks it.
+- Given no approved ADR, when the code reviewer checks a pull request and the Tech Lead checks the Gate 2 pack, then they confirm that no real-data credentials reach Dev or Staging (review check, no automated test).
 - Given any pull request, when the review checklist runs, then the repository, tests and fixtures contain no real record.
 - Given an AI agent prompt, ticket or log of the delivery team, when the reviewer checks it, then it contains no real source data.
 
@@ -26,7 +26,7 @@ As a Tech Lead, I want real data in Dev and Staging only under recorded approval
 - OQ-01 answered: real Code Invention data in Dev and Staging is confirmed (ADR at Gate 2), and no written agreements are needed (Tech Lead decision, 2026-11-10). The ADR records the exception to CLAUDE.md "synthetic data outside production". Open questions: docs/open-questions.md.
 
 ## Definition of done
-Tests tagged [REQ-078], docs, reviewed, deployed to Dev.
+ADR approved at Gate 2, review checks done on every pull request, docs, reviewed. The ADR criterion is a review check; it has no automated test.
 
 ## Log
 - 2026-11-09 (product-analyst): created

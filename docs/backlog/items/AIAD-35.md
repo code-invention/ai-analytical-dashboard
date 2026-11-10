@@ -7,6 +7,7 @@ parent: AIAD-4
 labels:
   - ai
   - data
+  - risk:high
 ---
 As a Management user, I want Jira issue summaries and descriptions in the search index, so that the AI can answer questions about what a project works on.
 
