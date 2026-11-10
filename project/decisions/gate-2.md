@@ -16,7 +16,7 @@ Runtime AI cost: about USD 65–200 per month for v1 (Code Invention only). Host
 ## What was produced
 - Architecture: `docs/architecture.md` (diagrams, components, data model with tenants and RLS, API, connector contract and job queue, AI agent, NFR approach, security model, PII inventory, deployment and CI/CD, provisional env var names (§12), Gate 2 OQ defaults (§13), PRD inconsistencies and risks (§14, 22 items), cost (§15), requirement mapping (§16))
 - API skeleton: `docs/api/openapi.yaml` (OpenAPI 3.1)
-- ADRs (all `status: proposed`) in `project/decisions/`:
+- ADRs (all `status: proposed` when this pack was prepared; accepted with the approval, see Tech Lead notes) in `project/decisions/`:
   ADR-001 application stack; ADR-002 hosting and environment isolation; ADR-003 data store and multi-tenancy (RLS); ADR-004 Entra ID BFF and roles per tenant; ADR-005 OpenAI API behind a provider-agnostic model layer; ADR-006 LangGraph agent with read-only AI role; ADR-007 connector contract, Postgres job queue and outbox (no dlt in v1); ADR-008 real data in Dev and Staging; ADR-009 app secrets on the VM; ADR-010 manual Production deploy and protection on GitHub Free; ADR-011 environments and deploy flow; ADR-012 widget spec and charting; ADR-013 AI evaluation on deploy
 - `stack:` in `project/project.yaml` is filled (validates).
 - Task AIAD-98 (trace.mjs skips gate packs) is merged on `development` (PR #4) and merged into this branch.
