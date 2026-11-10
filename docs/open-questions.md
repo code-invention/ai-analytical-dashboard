@@ -255,6 +255,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Why it matters:** GitHub does not let a PR author approve their own PR. If agents use the Tech Lead's account, the Tech Lead cannot approve `risk:high` PRs (PRD section 7).
 - **Proposed default:** The Tech Lead creates the bot account with a narrowly scoped token before Sprint 1 starts.
 - **When:** Before Sprint 1 (Gate 3).
+- **Answer (Tech Lead, 2026-11-10):** No bot account. The approval of a `risk:high` PR is a `Tech Lead approval:` comment and the Tech Lead's own merge. Agents use a restricted fine-grained token of `orges-ci` (ADR-014, AIAD-99).
 
 ### OQ-32: Staging deploy schedule
 - **Question:** PRD section 7 says Staging deploys "daily at 05:00 UTC". The current `promote-staging` workflow runs Monday to Friday (`0 5 * * 1-5`). Which is correct?

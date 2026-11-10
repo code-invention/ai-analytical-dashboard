@@ -22,7 +22,7 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
   - AIAD-107: align `docs/ai-usage-policy.md` and `docs/prd.md` with ADR-005, 008, 009, 010, 011 (decision 13).
   - AIAD-111: rewrite `deploy-dev.yml` and `promote-staging.yml` for `host: dedicated` (risk:high, Sprint 1).
   - AIAD-214: the manual Production workflow with the actor guard (ADR-010, risk:high, Sprint 3, before Gate 4).
-  - AIAD-99: GitHub bot account (OQ-31). AIAD-100: Dev and Staging host base before Sprint 1 (decision 3).
+  - AIAD-99: restricted agent token (OQ-31, ADR-014; replaces the bot account). AIAD-100: Dev and Staging host base before Sprint 1 (decision 3).
 - PR #5 review findings:
   1. `FOR ALL` worker policy: acceptance criteria on AIAD-117, 118, 128 and 129. The policy test in AIAD-120 fails on any worker policy with `cmd='ALL'`.
   2. `returnTo` decode check: acceptance criteria on AIAD-122.
@@ -45,7 +45,7 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
 2. **Sprint 1 size.** Sprint 1 has 44 agent tasks, and 25 of them are risk:high. Each risk:high PR needs your approval on GitHub. Recommendation: keep the plan. If the 80% token pause triggers, move AIAD-139, AIAD-143 and AIAD-145 to Sprint 2 (`docs/plan.md` §9). Plan a daily review slot for risk:high PRs.
 3. **Decision 3 and decision 10 together.** Decision 3 needs Dev and Staging before Sprint 1. Decision 10 builds the Compose file in Sprint 1. The plan splits the IT Ops work. IT Ops prepares the host base (AIAD-100) before Sprint 1. IT Ops fills `.env` and installs the deploy script (AIAD-112) early in Sprint 1, after AIAD-108 and AIAD-110 merge. Recommendation: approve, and tell IT Ops.
 4. **Sprint 0 items that you and IT Ops own.** These must be done before Sprint 1:
-   - AIAD-99: GitHub bot account (you, OQ-31).
+   - AIAD-99: restricted agent token (you, OQ-31, ADR-014).
    - AIAD-100: Dev and Staging host base (IT Ops).
    - AIAD-101: Entra app registration and groups (IT Ops).
    - AIAD-102: read-only source accounts (IT Ops).
@@ -55,6 +55,7 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
 5. **Repository layout.** The planner chose `backend/`, `frontend/`, `deploy/`, `eval/` and `perf/`. The architecture does not fix a layout. Recommendation: accept.
 6. **Database driver.** The ADRs name psycopg. AIAD-164 accepts psycopg or asyncpg, but only if its multi-statement test passes. Recommendation: keep psycopg, as the ADRs say. Then no ADR change is necessary.
 7. **Other defaults.** The plan uses the architecture §13 defaults (OQ-05, 14, 15, 17, 19, 26, 33, 37). HubSpot (AIAD-153) uses synthetic data until access exists. The Claude and GitHub connectors wait for your go decision (AIAD-188). If the scope is too large, the cut order is: webhooks (AIAD-200), then AIAD-189 and 190, then AI widgets (AIAD-175 to 177). Recommendation: accept.
+8. **ADR-014: approval without a bot account.** Approval of a risk:high PR is your `Tech Lead approval:` comment and your merge. Agents use a fine-grained token of `orges-ci` with no Actions write and no Workflows permission. You push workflow changes yourself. Recommendation: approve; this accepts ADR-014.
 
 ## Traceability (/analyze)
 - Phase checked: 3; requirements: 85; with gaps: 0 (full table: `docs/traceability.md`). No references to unknown requirement IDs.
@@ -127,11 +128,11 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
 | REQ-061 | Back up production daily and test restores | architecture | AIAD-215, AIAD-216, AIAD-222 | — | ok |
 | REQ-062 | Report application health at /health | adr-002-hosting-and-environment-isolation, adr-011-environments-and-deploy-flow, architecture | AIAD-104, AIAD-108, AIAD-110 +2 | — | ok |
 | REQ-063 | Alert IT Operations on disk, restart and sync failures | adr-007-sync-job-queue-and-outbox, architecture | AIAD-209, AIAD-215, AIAD-216 +1 | — | ok |
-| REQ-064 | Deploy to production after an endpoint security review | adr-002-hosting-and-environment-isolation, adr-010-production-deploy-and-protection-on-github-free, adr-011-environments-and-deploy-flow +1 | AIAD-107, AIAD-214, AIAD-216 +3 | — | ok |
+| REQ-064 | Deploy to production after an endpoint security review | adr-002-hosting-and-environment-isolation, adr-010-production-deploy-and-protection-on-github-free, adr-011-environments-and-deploy-flow +2 | AIAD-107, AIAD-214, AIAD-216 +3 | — | ok |
 | REQ-065 | Deliver technical, operations and user documentation | architecture | AIAD-221, AIAD-222, AIAD-223 +1 | — | ok |
 | REQ-066 | Isolate tenants with row-level security | adr-003-data-store-and-multi-tenancy, architecture | AIAD-106, AIAD-114, AIAD-115 +11 | — | ok |
 | REQ-067 | Enforce least privilege for the AI and service accounts | adr-003-data-store-and-multi-tenancy, adr-006-ai-agent-framework, architecture | AIAD-114, AIAD-120, AIAD-130 +2 | — | ok |
-| REQ-068 | Protect sessions and the network endpoints | adr-002-hosting-and-environment-isolation, adr-004-authentication-and-authorization, adr-010-production-deploy-and-protection-on-github-free +1 | AIAD-100, AIAD-108, AIAD-113 +5 | — | ok |
+| REQ-068 | Protect sessions and the network endpoints | adr-002-hosting-and-environment-isolation, adr-004-authentication-and-authorization, adr-010-production-deploy-and-protection-on-github-free +2 | AIAD-100, AIAD-108, AIAD-113 +5 | — | ok |
 | REQ-069 | Treat source and uploaded content as data, never as instructions | adr-006-ai-agent-framework, adr-013-ai-evaluation-on-deploy, architecture | AIAD-157, AIAD-165, AIAD-166 +4 | — | ok |
 | REQ-070 | Keep secrets out of code, logs and prompts | adr-009-app-secrets-on-the-vm, architecture | AIAD-100, AIAD-102, AIAD-106 +8 | — | ok |
 | REQ-071 | Load prebuilt dashboards in under 2 seconds | adr-001-application-stack, adr-012-widget-spec-and-charting, architecture | AIAD-117, AIAD-140, AIAD-147 +4 | — | ok |
@@ -161,9 +162,9 @@ No references to unknown requirements.
 ## Risks and open questions
 - External items can be late (AIAD-100, AIAD-102, AIAD-112). Then the Dev deploy and the real backfill cannot run. Mitigation: the code uses synthetic fixtures and the local Compose stack until the items are done.
 - The shared VM can run out of memory during backfills (architecture §14 item 7). Mitigation: low-priority backfills outside 08:00–18:00, and the IT Ops memory review (AIAD-149).
-- The risk:high review queue is long: 59 PRs need your approval on GitHub.
+- The risk:high review queue is long: 59 PRs need your approval comment and your merge (ADR-014).
 - GitHub Free has a limit on Actions minutes. Mitigation: caches, and one image build per SHA.
-- OQ-31 is open. If the bot account does not exist, the agents open PRs with your account. Then you cannot approve risk:high PRs.
+- OQ-31: you decided against a bot account (2026-11-10). ADR-014 records approval as a `Tech Lead approval:` comment and your own merge, and gives agents a restricted token. Residual risk: an agent with that token can post a forged approval comment or merge; the rules forbid it.
 
 ## Cost
 - Token spend: Phase 1 ≈ 0.63M; Phase 2 ≈ 0.66M; Phase 3 ≈ 0.36M of its 2M cap (18%; the pause is at 1.6M). The details are in `docs/metrics.md`.
