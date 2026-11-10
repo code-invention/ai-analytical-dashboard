@@ -46,5 +46,9 @@ The team records spend as token counts per phase and per agent. The project runs
 | 2 Architecture | solution-architect (Opus) | 1 | 212,253 (subagent) | Architecture, ADR-001 to ADR-013, OpenAPI skeleton, cost estimate |
 | 2 Architecture | devops-engineer (Sonnet) | 1 | 54,722 (subagent) | AIAD-98 trace.mjs fix |
 | 2 Architecture | orchestrator | 1 | ≈110k | Briefs, verification, /analyze, Gate 2 pack |
+| 2 Architecture | solution-architect (Opus) | 1 | 68,019 (subagent) | /fix-review PR #5 round 1 |
+| 2 Architecture | solution-architect (Opus) | 1 | not reported | /fix-review PR #5 round 2, first run stopped without edits |
+| 2 Architecture | solution-architect (Opus) | 1 | 50,239 (subagent) | /fix-review PR #5 round 2 |
+| 2 Architecture | orchestrator | 1 | ≈90k | /fix-review PR #5 rounds 1–2: triage, merge, trace, replies |
 
-**Total:** sum of the recorded token counts per phase. Phase 1 Discovery: ≈633k tokens (product-analyst ≈531k, orchestrator ≈102k). Phase 2 Architecture: ≈377k tokens (solution-architect 212,253, devops-engineer 54,722, orchestrator ≈110k). Total so far: ≈1.0M tokens. USD is not measured. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals per phase and pauses at 80% of a phase cap in tokens (Gate 2 decision 14).
+**Total:** sum of the recorded token counts per phase. Phase 1 Discovery: ≈633k tokens (product-analyst ≈531k, orchestrator ≈102k). Phase 2 Architecture: ≈585k tokens (solution-architect ≈331k, devops-engineer 54,722, orchestrator ≈200k). Total so far: ≈1.2M tokens. USD is not measured. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals per phase and pauses at 80% of a phase cap in tokens (Gate 2 decision 14).

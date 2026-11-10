@@ -22,7 +22,8 @@ tools:
     provider: markdown
 
 # PRD section 7, Hosting (IT Operations, 2026-11-09): one EU VM, Docker Compose,
-# deploys through a self-hosted GitHub Actions runner (labels self-hosted, aiad).
+# GitHub-hosted runners build the images and deploy over SSH to a forced command
+# per environment (ADR-011); no self-hosted runner.
 environments:
   dev:
     host: dedicated
@@ -31,7 +32,7 @@ environments:
   staging:
     host: dedicated
     url: https://aiad-staging.code-invention.com
-    deploy: daily      # deployed once a day from main
+    deploy: daily      # from main, Mon–Fri 05:00 UTC plus manual runs (ADR-011)
   production:
     host: dedicated
     url: https://aiad.code-invention.com

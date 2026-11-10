@@ -5,7 +5,9 @@ info:
   summary: Backend-for-frontend API of the AI Powered Analytical Dashboard (skeleton for Gate 2).
   description: |
     Skeleton contract. Endpoint groups and main shapes only; the build sprints add detail.
-    All `/api` paths need a valid session cookie, except `/api/auth/*`, `/api/webhooks/*` and `/health`.
+    All paths need a valid session cookie, except `GET /api/auth/login`, `GET /api/auth/callback`,
+    `GET /health` and `POST /api/webhooks/{source}/{tenantKey}` (signature check instead).
+    These operations have `security: []`. `POST /api/auth/logout` and `GET /api/auth/csrf` need a session.
     State-changing requests need the `X-CSRF-Token` header. Tenant and roles come from the session,
     never from request parameters. Errors use RFC 9457 problem details.
     See `docs/architecture.md` section 4 and ADR-004, ADR-006, ADR-012.
@@ -1024,12 +1026,35 @@ paths:
 
   /api/webhooks/{source}/{tenantKey}:
     parameters:
-      - { $ref: "#/components/parameters/Source" }
+      - name: source
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/WebhookSource" }
       - { name: tenantKey, in: path, required: true, schema: { type: string } }
     post:
       tags: [webhooks]
       summary: Verified source webhook; queues a fetch job (REQ-014, Could)
+      description: >-
+        No session. The server checks the signature header of the source instead.
+        Jira sends X-Hub-Signature. HubSpot sends X-HubSpot-Signature-v3 and
+        X-HubSpot-Request-Timestamp.
       security: []
+      parameters:
+        - name: X-Hub-Signature
+          in: header
+          required: false
+          description: Jira HMAC signature. Required when source is jira.
+          schema: { type: string }
+        - name: X-HubSpot-Signature-v3
+          in: header
+          required: false
+          description: HubSpot signature (v3). Required when source is hubspot.
+          schema: { type: string }
+        - name: X-HubSpot-Request-Timestamp
+          in: header
+          required: false
+          description: HubSpot request timestamp for the v3 signature. Required when source is hubspot.
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -1102,6 +1127,10 @@ components:
     SourceName:
       type: string
       enum: [moco, jira, teamos, hubspot, claude, github]
+    WebhookSource:
+      type: string
+      description: Sources that can send webhooks (REQ-014, REQ-015).
+      enum: [jira, hubspot]
     Role:
       type: string
       enum: [management, admin]

@@ -100,10 +100,12 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 
 ### 3.2 Row-level security
 
-- **Session settings per transaction (REQ-066):** the API and the worker start every transaction with `select set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true), set_config('app.roles', :r, true)`. This is the parameterised form of `SET LOCAL`; the values end with the transaction. A FastAPI dependency and a worker job wrapper do this; no code path opens a session without them.
+- **Session settings per transaction (REQ-066):** the API and the worker start every transaction with `select set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true), set_config('app.roles', :r, true)`. This is the parameterised form of `SET LOCAL`; the values end with the transaction. A FastAPI dependency and a worker job wrapper do this; no code path opens a session without them. The worker job wrapper sets `app.tenant_id` from the job and `app.roles = 'worker'`.
+- **Who can set the settings:** a migration revokes EXECUTE on `pg_catalog.set_config(text,text,boolean)` from PUBLIC and grants it only to `aiad_app` and `aiad_worker`. `aiad_ai` has no EXECUTE on `set_config`, so it can never change the settings.
+- **AI tool connection:** in one transaction, the `api` sets tenant, user and roles with `set_config` as `aiad_app`, then runs `SET LOCAL ROLE aiad_ai`. The model input is one SELECT only, so it cannot reach `RESET ROLE` or `SET`.
 - **Policies:** every table has `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
   - Tenant: `tenant_id = current_setting('app.tenant_id', true)`. A missing setting gives NULL, so no rows match.
-  - Business data (`core`, `curated` aggregates): also `'management' = ANY(string_to_array(current_setting('app.roles', true), ','))`. An Admin without Management sees no business rows (REQ-053).
+  - Business data (`core`, `curated` aggregates): also `'management' = ANY(string_to_array(current_setting('app.roles', true), ','))`. An Admin without Management sees no business rows (REQ-053). Exception: the write policies on the `raw`, `core` and `curated` aggregate tables apply `TO aiad_worker` with a tenant match only.
   - `core.internal_cost_rate` and margin views: Management only (REQ-019, REQ-053).
   - Inactive roles (REQ-054): policies for `employee` (`person_id = app.person_id`), `team_lead` (`team_id = ANY(app.team_ids)`) and `client` (`client_id = ANY(app.client_ids)`) exist and are tested with synthetic users; no Entra group maps to them.
   - Config tables (`connector`, `excluded_page`, `sync_run`, `ai_cap`, `link_suggestion`, people mapping): Admin or Management of the tenant.
@@ -115,9 +117,9 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | Role | Used by | Privileges |
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy) | Owns schemas and tables; DDL; BYPASSRLS for data migrations only |
-| `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema |
-| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()` |
-| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no other privilege (REQ-067) |
+| `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
+| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()`; EXECUTE `set_config` |
+| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
 The agent's widget apply path does not use `aiad_ai`; the API writes the approved widget as `aiad_app` after it checks the approval (REQ-043, ADR-006).
@@ -125,6 +127,7 @@ The agent's widget apply path does not use `aiad_ai`; the API writes the approve
 ### 3.4 How tests prove isolation
 
 - **Isolation suite (REQ-066, REQ-085):** pytest against PostgreSQL 16 in CI, with synthetic data for three tenants plus `eval`. For each tenant user it queries every `core`, `curated`, `app` and `agent` table and calls every data endpoint; the expected count of foreign rows is 0. The suite reads the table list from `information_schema`, so a new table without a policy fails it.
+- **Settings test (REQ-066, REQ-067):** as `aiad_ai`, call `set_config('app.tenant_id', …)`; the expected result is "permission denied".
 - **Pool test:** run a transaction with settings, return the connection, run a query without settings: 0 rows.
 - **Schema test (REQ-016):** every table in the four schemas has `tenant_id NOT NULL` and `relforcerowsecurity = true`.
 - **Grant test (REQ-055, REQ-067):** list privileges of `aiad_ai` and `aiad_app`; the AI role has SELECT on `curated` only; nobody but the purge function can delete audit rows.
@@ -208,7 +211,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | Tool | What it does | Data access | REQs |
 | --- | --- | --- | --- |
 | `get_metric` | Returns an approved metric for dimensions and period, with definition version and freshness | `aiad_ai`, curated views | REQ-019, REQ-036, REQ-037 |
-| `run_curated_sql` | Single SELECT on `curated`; parser check, `READ ONLY`, `statement_timeout 10s`, 5,000-row cap | `aiad_ai` | REQ-037, REQ-067 |
+| `run_curated_sql` | Single SELECT on `curated`; sqlglot check with a function allow-list (aggregate, date, string and math functions; it rejects all other functions, e.g. `set_config`, `current_setting`, `pg_*`, `dblink`, `lo_*`), `READ ONLY`, `statement_timeout 10s`, 5,000-row cap | `aiad_ai` (`SET LOCAL ROLE` after the `api` sets the settings; no EXECUTE on `set_config`) | REQ-037, REQ-067 |
 | `search_knowledge` | Hybrid search: pgvector cosine + `ts_rank` full text, merged by reciprocal rank fusion; filters client, source, date | `aiad_ai`, `v_knowledge_chunk` | REQ-021, REQ-022, REQ-023, REQ-038 |
 | `resolve_entity` | Name → AIAD client or project (trigram + embedding); asks back when ambiguous | `aiad_ai` | REQ-038 |
 | `query_dataset` | Reads a mapped upload dataset | `aiad_ai`, `v_dataset_rows` | REQ-049 |
@@ -437,7 +440,7 @@ The fixed choices stay. These points need a Tech Lead decision, a document updat
 | 1 | PRD §7 Hosting: `deploy.yml` deploys Production on every push to `main`. PRD §7 Delivery process and `CLAUDE.md`: manual, gated `deploy-prod`. | Production could change before Gate 4. | Manual only (ADR-010, OQ-40); update PRD §7. |
 | 2 | PRD §7 Delivery process assumes branch protection, required CI checks and CODEOWNERS. GitHub Free private repositories have none of these, and also no environments, environment secrets or environment reviewers. | `deploy-prod.yml`'s `environment: production` reviewer is not enforced; deploy keys must be repository secrets, readable by any workflow. | ADR-010 compensating controls; per-environment secret names (ADR-009); bot token without `workflows` scope. |
 | 3 | PRD §7 adds Dev and Staging "when the team needs them", Production first. The delivery flow needs Dev on merge and Staging daily from Sprint 1. | No place for `/qa` and UAT; first deploy would be Production. | Dev and Staging before Sprint 1 (ADR-011, OQ-41). |
-| 4 | `project/project.yaml` comment: "self-hosted GitHub Actions runner (labels self-hosted, aiad)". PRD: GitHub-hosted runner + SSH. | Confusing for the devops-engineer. | Follow the PRD (ADR-002); update the comment when `/setup-project` next edits the file. |
+| 4 | `project/project.yaml` comment: "self-hosted GitHub Actions runner (labels self-hosted, aiad)". PRD: GitHub-hosted runner + SSH. | Confusing for the devops-engineer. | Follow the PRD (ADR-002). Done: the comment now describes the ADR-011 deploy path and the Staging schedule. |
 | 5 | Dev and Staging are VPN-only. A GitHub-hosted runner cannot call their URLs for `scripts/health-check.sh` or for the evaluation run. | Deploy workflow fails or skips checks. | Health check and evaluation run on the VM inside the deploy script (ADR-011). |
 | 6 | Template workflows `deploy-dev.yml` and `promote-staging.yml` use Portainer webhooks and fail for `host: dedicated`; `deploy-prod.yml` has no deploy step. | No working deploy yet. | devops-engineer rewrites them in Sprint 1 (ADR-011). |
 | 7 | VM resources: limits of 6 + 4 + 4 GB plus the proxy and the OS on 16 GB; 1 vCPU for Dev and Staging while backfills and embeddings run; the monthly restore test needs room for a further database. | Memory pressure, OOM kills, slow backfills. | Production keeps a fixed memory reservation; backfill on the low lane outside business hours; the restore test runs at night with Dev stopped (item 19); IT Ops reviews memory after the first Sprint 1 backfill. If memory is tight, Production moves to its own VM before go-live (ADR-010). |
