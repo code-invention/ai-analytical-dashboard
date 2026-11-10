@@ -18,7 +18,7 @@ The Tech Lead answered decisions 1–4 on 2026-11-10 (OQ-01, OQ-03, OQ-04, OQ-22
 - PRD: `docs/prd.md` sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2 updated for the three tenants, Code Invention first (dated note in the header, authorised by the Tech Lead).
 - Requirements: `docs/requirements.md` (REQ-001 to REQ-085; Must 78, Should 2, Could 5), with a "Rollout order" section
 - Open questions: `docs/open-questions.md` (OQ-01 to OQ-44, each with a proposed default and a "when"; answered: OQ-01, OQ-03, OQ-04 (Code Invention), OQ-22, OQ-35, OQ-43, OQ-44)
-- Backlog: epics AIAD-1 to AIAD-12, stories AIAD-13 to AIAD-97 (AIAD-(12+n) = REQ-n), board `docs/backlog.md`
+- Backlog: epics AIAD-1 to AIAD-12, stories AIAD-13 to AIAD-97 (AIAD-(12+n) = REQ-n), task AIAD-98 (trace.mjs, before Gate 2), board `docs/backlog.md`
 - Traceability: `docs/traceability.md`
 - Should: REQ-042, REQ-043 (4.7 AI widgets). Could: REQ-014, REQ-015 (4.2 webhooks), REQ-023 (Jira text index), REQ-044, REQ-045 (4.8 Claude, GitHub)
 
