@@ -1,7 +1,7 @@
 # AIAD-178: Add dashboards and widgets CRUD with layout save, view-only sharing and copy
 
 **Story:** AIAD-45 · **Requirement IDs:** REQ-033, REQ-026, REQ-024 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Data migration (`0023_dashboards`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-146, AIAD-125
 **Branch:** `feat/AIAD-178-dashboards-crud-share` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
@@ -20,6 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Object ownership checks (OWASP A01); add endpoints to the isolation endpoint test.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
@@ -34,5 +35,5 @@
 - [ ] Given an invalid widget spec, when saved, then 422 and nothing saved (REQ-024).
 - [ ] Tests: Integration tests; names contain REQ-033. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-033")`, or `REQ-033` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/api/test_dashboards.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-178 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

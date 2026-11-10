@@ -7,13 +7,13 @@ status: backlog
 parent: AIAD-74
 labels:
   - devops
-  - risk:medium
+  - risk:high
   - sprint-1
 estimate: M
 rank: 1100
 ---
 ## Goal
-One end-to-end path works on Dev: the SPA loads from `web`, calls `/health` and a `GET /api/ping` that reads one row through the tenant context, and the page shows the result; `web` proxies `/api/*` and `/health`, passes SSE through and sets the security headers.
+One end-to-end path works on Dev: the SPA loads from `web`, calls `/health` and a `GET /api/ping` that runs `SELECT 1` without a tenant context and reads no tenant data, and the page shows the result; `web` proxies `/api/*` and `/health`, passes SSE through and sets the security headers.
 
 Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-062, REQ-068, REQ-035 · Sprint: 1 · Branch: `feat/AIAD-113-walking-skeleton-dev`
 
@@ -26,6 +26,7 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 ## Acceptance checks
 - Given the Dev URL from the office network, when the page loads, then it shows "db ok".
 - Given any response from `web`, when headers are checked, then the security headers are present.
+- Given `GET /api/ping`, when it runs, then the response is exactly `{"db":"ok"}` and the handler runs `SELECT 1` and reads no table (unit test).
 - Given the deploy-dev run of this PR, when it ends, then the JSON summary shows `"health":"ok"`.
 
 ## Dependencies
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)

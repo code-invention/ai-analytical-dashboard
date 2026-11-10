@@ -21,6 +21,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Review finding 5 (PR #5), acceptance criteria here: (a) HMAC-SHA256 over the timestamp and the raw body (HubSpot v3: method + URI + body + timestamp; Jira: the secret-based signature header), compared in constant time; (b) reject a timestamp older than 5 minutes or more than 1 minute in the future; (c) store the delivery or event ID in `app.webhook_delivery` with a unique key and reject a second delivery with 200 + no job (idempotent), entries purged after 24 hours; (d) the job dedupe key (source, entity, record ID) makes duplicates harmless even with a new delivery ID.
 - Return 401 without detail on any verification failure; never log the body.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.

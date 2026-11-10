@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-122.md](../../tasks/AIAD-122.md) · Requirements: REQ-05
 
 ## Acceptance checks
 - Given a user without a session, when the user calls any `/api/*` path except `/api/auth/*`, then AIAD returns 401 and the SPA redirects to login (REQ-050).
+- Given the code after this PR, when the routes are listed, then no `/api/ping` route exists.
 - Given a successful callback, when the response is inspected, then it sets only the session cookie and contains no access, refresh or ID token (REQ-068).
 - Given `returnTo` values `//evil.example`, `/\evil.example`, `/%2F%2Fevil.example`, `%2F%5Cevil`, `javascript:alert(1)`, when the callback redirects, then the target is `/`; given `/dashboards/1?x=2`, then the target is that path.
 

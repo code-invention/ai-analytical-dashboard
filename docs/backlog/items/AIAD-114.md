@@ -20,10 +20,12 @@ Brief: [docs/tasks/AIAD-114.md](../../tasks/AIAD-114.md) · Requirements: REQ-06
 - `backend/alembic.ini`, `backend/migrations/env.py`, `backend/migrations/versions/0001_roles_schemas.py`
 - `deploy/db-init/01-roles.sh` (creates login roles from `AIAD_*_DB_PASSWORD` at first start)
 - `backend/tests/db/test_roles.py`
+- `backend/tests/db/test_migration_heads.py` (one Alembic head; PR #6 review finding 5)
 
 ## Acceptance checks
 - Given `aiad_ai`, when it calls `set_config('app.tenant_id', 'x', true)`, then Postgres returns "permission denied" (REQ-066, REQ-067).
 - Given the roles, when a test lists `pg_roles`, then only `aiad_owner` has `rolbypassrls`.
+- Given the revisions in `backend/migrations/versions/`, when the backend tests run in CI, then a test fails if `alembic heads` shows more than one head.
 
 ## Dependencies
 - AIAD-104

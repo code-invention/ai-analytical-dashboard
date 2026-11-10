@@ -30,19 +30,20 @@ Phase 3 used about 0.36M of its 2M-token cap (18%).
   4. Owner of the checkpointer tables: own task, AIAD-159.
   5. Webhook replay protection: acceptance criteria on AIAD-200.
   6. Inactive roles: own task, AIAD-151, with the CHECK constraint in AIAD-116.
-- The Gate 2 approval record (commit 8abe635) was not part of PR #5. It is the first commit of this branch, `docs/AIAD-planning`.
+- PR #6 review, round 1: 12 tasks moved from risk:medium to risk:high (11 data migrations, among them AIAD-162 with chat history as personal data, and AIAD-113 with the Production nginx config). AIAD-214 also checks `github.triggering_actor` (ADR-010). Alembic revision numbers are placeholders with a one-head CI test (`docs/plan.md` §10 item 8).
+- The Gate 2 approval record (commit f9ef7ba) was not part of PR #5. It is the first commit of this branch, `docs/AIAD-planning`.
 
 | Group | Agent tasks | External | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 44 | 3 | 27 | 11 | 9 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 15 | 14 | 11 |
-| Sprint 3: uploads, admin, release readiness | 35 | 4 | 12 | 13 | 14 |
-| **Total** | **118** | **13** | **59** | **38** | **34** |
+| Sprint 1: foundation | 44 | 3 | 31 | 7 | 9 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 20 | 9 | 11 |
+| Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
+| **Total** | **118** | **13** | **71** | **26** | **34** |
 
 ## Decisions needed from the Tech Lead
 1. **Approve the plan and the sprint split.** Recommendation: approve. Every REQ has a task, and no task is larger than M.
-2. **Sprint 1 size.** Sprint 1 has 44 agent tasks, and 25 of them are risk:high. Each risk:high PR needs your approval on GitHub. Recommendation: keep the plan. If the 80% token pause triggers, move AIAD-139, AIAD-143 and AIAD-145 to Sprint 2 (`docs/plan.md` §9). Plan a daily review slot for risk:high PRs.
+2. **Sprint 1 size.** Sprint 1 has 44 agent tasks, and 29 of them are risk:high. Each risk:high PR needs your approval on GitHub. Recommendation: keep the plan. If the 80% token pause triggers, move AIAD-139, AIAD-143 and AIAD-145 to Sprint 2 (`docs/plan.md` §9). Plan a daily review slot for risk:high PRs.
 3. **Decision 3 and decision 10 together.** Decision 3 needs Dev and Staging before Sprint 1. Decision 10 builds the Compose file in Sprint 1. The plan splits the IT Ops work. IT Ops prepares the host base (AIAD-100) before Sprint 1. IT Ops fills `.env` and installs the deploy script (AIAD-112) early in Sprint 1, after AIAD-108 and AIAD-110 merge. Recommendation: approve, and tell IT Ops.
 4. **Sprint 0 items that you and IT Ops own.** These must be done before Sprint 1:
    - AIAD-99: restricted agent token (you, OQ-31, ADR-014).
@@ -157,12 +158,12 @@ No references to unknown requirements.
 ## Standards check
 - [x] Industry standards (security, testing, accessibility) are planned. Examples: the RLS isolation suite (AIAD-120), security tests (AIAD-218), performance and accessibility checks in Sprint 3, and SBOM in CI (AIAD-105, AIAD-106).
 - [x] Code-invention internal standards are met. Each task has one brief, one branch and one PR of less than 400 lines. Each task has a risk label and needs at least 80% coverage on changed lines.
-- [x] High-risk items are identified. There are 59 `risk:high` items: auth, RLS and personal data, migrations, infrastructure, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
+- [x] High-risk items are identified. There are 71 `risk:high` items (61 agent tasks and 10 external items): auth, RLS and personal data, migrations, infrastructure, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
 
 ## Risks and open questions
 - External items can be late (AIAD-100, AIAD-102, AIAD-112). Then the Dev deploy and the real backfill cannot run. Mitigation: the code uses synthetic fixtures and the local Compose stack until the items are done.
 - The shared VM can run out of memory during backfills (architecture §14 item 7). Mitigation: low-priority backfills outside 08:00–18:00, and the IT Ops memory review (AIAD-149).
-- The risk:high review queue is long: 59 PRs need your approval comment and your merge (ADR-014).
+- The risk:high review queue is long: 61 PRs (the risk:high agent tasks) need your approval comment and your merge (ADR-014).
 - GitHub Free has a limit on Actions minutes. Mitigation: caches, and one image build per SHA.
 - OQ-31: you decided against a bot account (2026-11-10). ADR-014 records approval as a `Tech Lead approval:` comment and your own merge, and gives agents a restricted token. Residual risk: an agent with that token can post a forged approval comment or merge; the rules forbid it.
 

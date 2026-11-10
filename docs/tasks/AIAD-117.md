@@ -23,6 +23,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - `internal_cost_rate`: Management-only read policy (REQ-053).
 - Review finding 1 (PR #5): write policies for `aiad_worker` use separate `FOR INSERT`, `FOR UPDATE` and `FOR DELETE` policies with a tenant match, plus `FOR SELECT` only where the upsert needs it; no `FOR ALL` policy.
 - No column for any never-store field (REQ-077).

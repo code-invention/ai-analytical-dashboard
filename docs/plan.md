@@ -11,10 +11,10 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 44 | 3 | 27 | 11 | 9 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 15 | 14 | 11 |
-| Sprint 3: uploads, admin, release readiness | 35 | 4 | 12 | 13 | 14 |
-| **Total** | **118** | **13** | **59** | **38** | **34** |
+| Sprint 1: foundation | 44 | 3 | 31 | 7 | 9 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 20 | 9 | 11 |
+| Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
+| **Total** | **118** | **13** | **71** | **26** | **34** |
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 6, frontend 4, qa 2, docs 1. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
@@ -101,7 +101,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Sprint 1 is large (44 agent tasks, 25 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
+| Sprint 1 is large (44 agent tasks, 29 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
 | Many risk:high PRs need Tech Lead approval | Review queue | Batch reviews daily; risk:high briefs list the threat in the PR template (AIAD-106) |
 | External items late (AIAD-100, AIAD-102, AIAD-112) | No Dev deploy, no real backfill | Synthetic fixtures and the local Compose stack let the code proceed; the Orchestrator tracks the items daily |
 | Shared VM memory (architecture §14 item 7) | OOM during backfills | Low-lane backfill outside 08:00–18:00; AIAD-149 review |
@@ -118,6 +118,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 5. OQ defaults from architecture §13 apply: OQ-05 (audit text for Management only, AIAD-204), OQ-14 (50% quota, quiet hours, AIAD-130/137), OQ-15 (sessions 12 months, live results not saved, AIAD-166/208), OQ-17 (429 at cap, AIAD-169), OQ-19 (Management sets thresholds and margin targets, AIAD-227), OQ-26 (MOCO live lookups through the API, AIAD-167), OQ-33 (originals deleted after mapping or 7 days, AIAD-196/197), OQ-37 (8 h / 60 min, AIAD-123).
 6. HubSpot (AIAD-153) is in Sprint 2 and uses synthetic fixtures; the real sync starts when access exists (OQ-04).
 7. Tasks AIAD-104, AIAD-105 and AIAD-107 are `ready` (no dependency). All other tasks are `backlog` until their dependencies are done.
+8. Alembic revision numbers in the briefs (`0001` to `0030`) are placeholders, because the dependencies do not force one merge order for all migration tasks. Each migration task sets `down_revision` to the current head on `development` at rebase and takes the next free number. A CI test from AIAD-114 fails when `alembic heads` shows more than one head (PR #6 review finding 5).
 
 ## 11. Task order per sprint
 
@@ -146,7 +147,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 7 | [AIAD-110](tasks/AIAD-110.md) | Write the forced-command deploy script for the VM | devops | high | M | AIAD-108 |
 | 8 | [AIAD-111](tasks/AIAD-111.md) | Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH forced command) | devops | high | M | AIAD-110, AIAD-100 |
 | 9 | [AIAD-112](tasks/AIAD-112.md) | External: fill Dev and Staging .env from deploy/.env.example and install deploy.sh | external | high | S | AIAD-108, AIAD-110, AIAD-100 |
-| 10 | [AIAD-113](tasks/AIAD-113.md) | Walking skeleton: browser → web → api → db on Dev, with nginx proxy rules and security headers | devops | medium | M | AIAD-111, AIAD-112, AIAD-114 |
+| 10 | [AIAD-113](tasks/AIAD-113.md) | Walking skeleton: browser → web → api → db on Dev, with nginx proxy rules and security headers | devops | high | M | AIAD-111, AIAD-112, AIAD-114 |
 | 11 | [AIAD-114](tasks/AIAD-114.md) | Create database roles, schemas and the set_config revoke with Alembic | backend | high | M | AIAD-104 |
 | 12 | [AIAD-115](tasks/AIAD-115.md) | Set tenant, user and roles per transaction in the API and the worker | backend | high | M | AIAD-114 |
 | 13 | [AIAD-116](tasks/AIAD-116.md) | Create app.tenant, tenant_group_map, user_account and web_session with RLS and seed the four tenants | backend | high | M | AIAD-115 |
@@ -162,8 +163,8 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 23 | [AIAD-126](tasks/AIAD-126.md) | Add login redirect, no-access page, tenant switch and sign-out to the frontend | frontend | high | M | AIAD-124, AIAD-105 |
 | 24 | [AIAD-127](tasks/AIAD-127.md) | Define the connector contract, the allowlisted raw writer and the sync tables | backend | high | M | AIAD-118 |
 | 25 | [AIAD-128](tasks/AIAD-128.md) | Build the Postgres job queue with fair lanes, the worker loop and the APScheduler enqueuer | backend | high | M | AIAD-127 |
-| 26 | [AIAD-129](tasks/AIAD-129.md) | Add the transactional outbox and the dispatcher | backend | medium | S | AIAD-128 |
-| 27 | [AIAD-130](tasks/AIAD-130.md) | Build the source HTTP client: GET only, rate budgets, 429 handling and a call recorder | backend | medium | M | AIAD-127 |
+| 26 | [AIAD-129](tasks/AIAD-129.md) | Add the transactional outbox and the dispatcher | backend | high | S | AIAD-128 |
+| 27 | [AIAD-130](tasks/AIAD-130.md) | Build the source HTTP client: GET only, rate budgets, 429 handling and a call recorder | backend | high | M | AIAD-127 |
 | 28 | [AIAD-131](tasks/AIAD-131.md) | Store source credentials encrypted and add the Admin credential and test-connection API | backend | high | M | AIAD-130, AIAD-125 |
 | 29 | [AIAD-132](tasks/AIAD-132.md) | Sync MOCO people, contracts, absences and time entries | backend | high | M | AIAD-130, AIAD-117, AIAD-102 |
 | 30 | [AIAD-133](tasks/AIAD-133.md) | Sync MOCO clients, projects, tasks, budgets, invoices, planned billing and internal cost rates | backend | high | M | AIAD-132 |
@@ -175,7 +176,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 36 | [AIAD-139](tasks/AIAD-139.md) | Match people across Entra ID, MOCO and Jira by email with manual overrides | backend | high | M | AIAD-132, AIAD-134, AIAD-124 |
 | 37 | [AIAD-140](tasks/AIAD-140.md) | Create curated utilization, billable ratio and budget burn with agg_hours_daily | backend | high | M | AIAD-117, AIAD-129 |
 | 38 | [AIAD-141](tasks/AIAD-141.md) | Create curated revenue, revenue forecast, project margin and unbilled hours | backend | high | M | AIAD-140, AIAD-133 |
-| 39 | [AIAD-142](tasks/AIAD-142.md) | Add versioned metric definitions with Management approval and the draft label | backend | medium | M | AIAD-140, AIAD-125 |
+| 39 | [AIAD-142](tasks/AIAD-142.md) | Add versioned metric definitions with Management approval and the draft label | backend | high | M | AIAD-140, AIAD-125 |
 | 40 | [AIAD-143](tasks/AIAD-143.md) | Build the metrics screen with definition, version, status and approve action | frontend | low | S | AIAD-142, AIAD-126 |
 | 41 | [AIAD-144](tasks/AIAD-144.md) | Build the provider-agnostic model layer for OpenAI and Azure OpenAI | backend | medium | M | AIAD-104 |
 | 42 | [AIAD-145](tasks/AIAD-145.md) | Index TeamOS pages: chunk, embed and tag, with update and delete on change | backend | high | M | AIAD-136, AIAD-144, AIAD-129, AIAD-103 |
@@ -196,27 +197,27 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 5 | [AIAD-155](tasks/AIAD-155.md) | Add the connector config API with Jira project selection and sync filters | backend | medium | S | AIAD-131, AIAD-134 |
 | 6 | [AIAD-156](tasks/AIAD-156.md) | Show sync status and data freshness: GET /api/freshness and the header indicator | frontend | low | M | AIAD-138, AIAD-126 |
 | 7 | [AIAD-157](tasks/AIAD-157.md) | Suggest client and project links across sources and add confirm and reject APIs | backend | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-144 |
-| 8 | [AIAD-158](tasks/AIAD-158.md) | Build hybrid knowledge search on v_knowledge_chunk with filters | backend | medium | M | AIAD-145 |
+| 8 | [AIAD-158](tasks/AIAD-158.md) | Build hybrid knowledge search on v_knowledge_chunk with filters | backend | high | M | AIAD-145 |
 | 9 | [AIAD-159](tasks/AIAD-159.md) | Own the LangGraph checkpointer tables in schema agent through Alembic, with RLS on the thread_id prefix | backend | high | M | AIAD-114, AIAD-115 |
 | 10 | [AIAD-160](tasks/AIAD-160.md) | Create the append-only audit log and the agent audit callback | backend | high | M | AIAD-115, AIAD-144 |
 | 11 | [AIAD-161](tasks/AIAD-161.md) | Build the LangGraph agent graph: guard, agent loop, answer, 30 s deadline | backend | medium | M | AIAD-159, AIAD-144, AIAD-160 |
-| 12 | [AIAD-162](tasks/AIAD-162.md) | Add chat session endpoints and the SSE message stream | backend | medium | M | AIAD-161, AIAD-125 |
+| 12 | [AIAD-162](tasks/AIAD-162.md) | Add chat session endpoints and the SSE message stream | backend | high | M | AIAD-161, AIAD-125 |
 | 13 | [AIAD-163](tasks/AIAD-163.md) | Add the get_metric agent tool with definition version and freshness | backend | medium | S | AIAD-161, AIAD-147 |
 | 14 | [AIAD-164](tasks/AIAD-164.md) | Add run_curated_sql: sqlglot check, aiad_ai role, read-only, timeout, row cap, single statement | backend | high | M | AIAD-161, AIAD-141 |
 | 15 | [AIAD-165](tasks/AIAD-165.md) | Add search_knowledge and resolve_entity tools with data blocks | backend | medium | M | AIAD-161, AIAD-158, AIAD-157 |
 | 16 | [AIAD-166](tasks/AIAD-166.md) | Add live lookup tools for Jira and TeamOS and drop results from saved state | backend | high | M | AIAD-161, AIAD-134, AIAD-136 |
 | 17 | [AIAD-167](tasks/AIAD-167.md) | Add live lookup tools for MOCO and HubSpot | backend | high | S | AIAD-166, AIAD-153, AIAD-133 |
 | 18 | [AIAD-168](tasks/AIAD-168.md) | Harden the agent against prompt injection from source and upload content | backend | high | S | AIAD-165, AIAD-166 |
-| 19 | [AIAD-169](tasks/AIAD-169.md) | Enforce monthly AI token and cost caps per tenant in the guard node and add the caps API | backend | medium | M | AIAD-161, AIAD-160 |
+| 19 | [AIAD-169](tasks/AIAD-169.md) | Enforce monthly AI token and cost caps per tenant in the guard node and add the caps API | backend | high | M | AIAD-161, AIAD-160 |
 | 20 | [AIAD-170](tasks/AIAD-170.md) | Build the chat panel with streamed answers, sessions and inline widgets | frontend | low | M | AIAD-162, AIAD-148 |
 | 21 | [AIAD-171](tasks/AIAD-171.md) | Show metric, definition version, freshness and queries under every answer | frontend | low | S | AIAD-170 |
-| 22 | [AIAD-172](tasks/AIAD-172.md) | Build the evaluation harness: aiad eval CLI, grading and app.eval_run | backend | medium | M | AIAD-162, AIAD-119 |
+| 22 | [AIAD-172](tasks/AIAD-172.md) | Build the evaluation harness: aiad eval CLI, grading and app.eval_run | backend | high | M | AIAD-162, AIAD-119 |
 | 23 | [AIAD-173](tasks/AIAD-173.md) | Write the synthetic evaluation set of about 50 cases with 10 or more injection cases | qa | low | M | AIAD-172, AIAD-119 |
 | 24 | [AIAD-174](tasks/AIAD-174.md) | Run the evaluation in the deploy script: 10-case smoke on Dev, full set on Staging | devops | high | S | AIAD-173, AIAD-110 |
 | 25 | [AIAD-175](tasks/AIAD-175.md) | Add the propose_widget tool with interrupt and the proposal SSE event | backend | medium | M | AIAD-161, AIAD-146 |
 | 26 | [AIAD-176](tasks/AIAD-176.md) | Add the approvals API that applies an AI widget only after a matching user approval | backend | high | M | AIAD-175, AIAD-178, AIAD-160 |
 | 27 | [AIAD-177](tasks/AIAD-177.md) | Show AI widget previews in the chat with approve and reject | frontend | low | S | AIAD-176, AIAD-170 |
-| 28 | [AIAD-178](tasks/AIAD-178.md) | Add dashboards and widgets CRUD with layout save, view-only sharing and copy | backend | medium | M | AIAD-146, AIAD-125 |
+| 28 | [AIAD-178](tasks/AIAD-178.md) | Add dashboards and widgets CRUD with layout save, view-only sharing and copy | backend | high | M | AIAD-146, AIAD-125 |
 | 29 | [AIAD-179](tasks/AIAD-179.md) | Build the dashboard grid with drag, resize and keyboard move and resize controls | frontend | low | M | AIAD-178, AIAD-148 |
 | 30 | [AIAD-180](tasks/AIAD-180.md) | Build the dashboard list, create, add-widget and share screens | frontend | low | M | AIAD-179 |
 | 31 | [AIAD-181](tasks/AIAD-181.md) | Add global date range and client filters to every dashboard | frontend | low | S | AIAD-179, AIAD-147 |
@@ -241,7 +242,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 5 | [AIAD-195](tasks/AIAD-195.md) | Add the drill-down panel and client links to Client 360 | frontend | low | S | AIAD-194, AIAD-192 |
 | 6 | [AIAD-196](tasks/AIAD-196.md) | Accept CSV and XLSX uploads up to 20 MB for Management users | backend | high | M | AIAD-125, AIAD-118 |
 | 7 | [AIAD-197](tasks/AIAD-197.md) | Propose and confirm the column mapping of an upload with never-store warnings | backend | medium | M | AIAD-196, AIAD-144 |
-| 8 | [AIAD-198](tasks/AIAD-198.md) | Replace datasets on re-upload and use them in widgets and the query_dataset tool | backend | medium | M | AIAD-197, AIAD-147, AIAD-161 |
+| 8 | [AIAD-198](tasks/AIAD-198.md) | Replace datasets on re-upload and use them in widgets and the query_dataset tool | backend | high | M | AIAD-197, AIAD-147, AIAD-161 |
 | 9 | [AIAD-199](tasks/AIAD-199.md) | Build the upload and mapping confirmation screens and the dataset widget source | frontend | low | M | AIAD-197, AIAD-180 |
 | 10 | [AIAD-200](tasks/AIAD-200.md) | Receive verified Jira and HubSpot webhooks with replay protection and fetch the current record (Could) | backend | high | M | AIAD-128, AIAD-134, AIAD-153 |
 | 11 | [AIAD-201](tasks/AIAD-201.md) | Add the sync overview API with status, last run, duration, counts and errors per connector | backend | low | S | AIAD-138 |
@@ -252,7 +253,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 16 | [AIAD-206](tasks/AIAD-206.md) | Build the Admin audit log, AI usage and AI caps screens | frontend | medium | M | AIAD-204, AIAD-205, AIAD-169 |
 | 17 | [AIAD-207](tasks/AIAD-207.md) | Add the fair-share limiter for the provider tokens-per-minute budget | backend | medium | S | AIAD-169 |
 | 18 | [AIAD-208](tasks/AIAD-208.md) | Add daily retention jobs for the audit log and chat sessions (12 months) | backend | high | S | AIAD-160, AIAD-162 |
-| 19 | [AIAD-209](tasks/AIAD-209.md) | Email IT Operations on failed sync runs, at most once per connector per hour | backend | medium | S | AIAD-138 |
+| 19 | [AIAD-209](tasks/AIAD-209.md) | Email IT Operations on failed sync runs, at most once per connector per hour | backend | high | S | AIAD-138 |
 | 20 | [AIAD-210](tasks/AIAD-210.md) | Add the weekly freshness report from app.sync_run | backend | low | S | AIAD-138, AIAD-154 |
 | 21 | [AIAD-211](tasks/AIAD-211.md) | Add the tenant onboarding checklist that blocks real connections until complete | backend | high | M | AIAD-131, AIAD-135, AIAD-169, AIAD-120 |
 | 22 | [AIAD-212](tasks/AIAD-212.md) | Build the onboarding checklist screen | frontend | medium | S | AIAD-211 |
@@ -270,6 +271,6 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 34 | [AIAD-224](tasks/AIAD-224.md) | External: Code Invention UAT and written sign-off by the COO | external | low | S | AIAD-223, AIAD-222, AIAD-221 |
 | 35 | [AIAD-225](tasks/AIAD-225.md) | External: EW-Tec and futurebrains onboarding prerequisites (contact, sources, Entra groups, excluded pages) | external | high | S | AIAD-211 |
 | 36 | [AIAD-226](tasks/AIAD-226.md) | Index Jira issue summaries and descriptions for selected projects, never TAL (Could) | backend | high | S | AIAD-145, AIAD-134 |
-| 37 | [AIAD-227](tasks/AIAD-227.md) | Flag projects at risk: v_project_risk, thresholds and margin targets API | backend | medium | M | AIAD-152, AIAD-141 |
+| 37 | [AIAD-227](tasks/AIAD-227.md) | Flag projects at risk: v_project_risk, thresholds and margin targets API | backend | high | M | AIAD-152, AIAD-141 |
 | 38 | [AIAD-228](tasks/AIAD-228.md) | Show at-risk flags with rule texts and the thresholds settings screen | frontend | low | S | AIAD-227, AIAD-184, AIAD-183 |
 | 39 | [AIAD-229](tasks/AIAD-229.md) | Show comparison period change and target gap on KPI widgets | frontend | low | S | AIAD-148, AIAD-147, AIAD-180 |

@@ -20,6 +20,7 @@ The `app` schema holds the tenant registry (`code-invention`, `ew-tec`, `futureb
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - `tenant_group_map.role` has a CHECK constraint `role IN ('management','admin')` (see the inactive-roles task).
 - Session ID stored only as a hash.
 - Only `aiad_owner` (CLI) writes `tenant_group_map`; `aiad_app` has SELECT only on it.

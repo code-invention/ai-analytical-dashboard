@@ -20,6 +20,7 @@ Review finding 4 (PR #5), own task. The `agent` schema tables (`checkpoints`, `c
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - The application never calls `AsyncPostgresSaver.setup()`; a test asserts that `aiad_app` has no CREATE on schema `agent`.
 - The library version is pinned; a test compares the table columns with the library's expected migrations and fails on drift, so an upgrade needs a new Alembic migration.
 - ENABLE + FORCE RLS on all four tables.

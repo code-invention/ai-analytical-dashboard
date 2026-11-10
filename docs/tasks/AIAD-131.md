@@ -20,6 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Error messages never contain the secret.
 - Admin role only (guards task).
 - Add data endpoint checks to `tests/isolation/test_endpoints.py`.

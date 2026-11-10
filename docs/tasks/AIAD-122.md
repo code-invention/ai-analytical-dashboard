@@ -22,6 +22,7 @@
 
 ## Constraints
 - No token reaches the browser (REQ-050, REQ-068).
+- Remove the pre-auth `GET /api/ping` (AIAD-113) from `backend/src/aiad/main.py` if it exists, and point `frontend/e2e/skeleton.spec.ts` at `/health` (PR #6 review finding 3).
 - Use a fake OIDC provider (local JWKS) in tests; no real Entra calls in CI.
 - Review finding 2 (PR #5): `returnTo` is checked on the server after full URL-decoding (repeat decode until stable, max 3 rounds). Accept only a path that starts with exactly one `/`; reject `//`, `/\`, `\`, any scheme (`javascript:`, `http:`), any host, control characters, and percent-encoded forms such as `%2F%2F`, `%2F%5C`, `/%2F`, `%5C`; otherwise redirect to `/`.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
@@ -34,6 +35,7 @@
 
 ## Done when
 - [ ] Given a user without a session, when the user calls any `/api/*` path except `/api/auth/*`, then AIAD returns 401 and the SPA redirects to login (REQ-050).
+- [ ] Given the code after this PR, when the routes are listed, then no `/api/ping` route exists.
 - [ ] Given a successful callback, when the response is inspected, then it sets only the session cookie and contains no access, refresh or ID token (REQ-068).
 - [ ] Given `returnTo` values `//evil.example`, `/\evil.example`, `/%2F%2Fevil.example`, `%2F%5Cevil`, `javascript:alert(1)`, when the callback redirects, then the target is `/`; given `/dashboards/1?x=2`, then the target is that path.
 - [ ] Tests: Unit tests for `return_to.py` with a table of hostile inputs; integration tests with a fake IdP; names contain REQ-050, REQ-068. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-050")`, or `REQ-050` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.

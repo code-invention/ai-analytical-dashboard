@@ -20,6 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - `aiad_worker` sees jobs of all tenants; `aiad_app` sees its tenant only (architecture §3.2).
 - Review finding 1 (PR #5): no `FOR ALL` policy. `aiad_worker` gets `FOR SELECT` and `FOR UPDATE` on `app.job` across tenants (dequeue and lease), `FOR INSERT` with a tenant match, `FOR DELETE` only for finished jobs older than the retention; `aiad_app` gets `FOR INSERT` and `FOR SELECT` with a tenant match.
 - The job wrapper sets the job's tenant context (tenancy task) before any data work.

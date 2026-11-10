@@ -6,7 +6,7 @@ status: backlog
 parent: AIAD-45
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: M
 rank: 2280
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-178.md](../../tasks/AIAD-178.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)

@@ -1,7 +1,7 @@
 # AIAD-130: Build the source HTTP client: GET only, rate budgets, 429 handling and a call recorder
 
 **Story:** AIAD-23 · **Requirement IDs:** REQ-011, REQ-067, REQ-002 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Data migration (`0008_source_budget`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-127
 **Branch:** `feat/AIAD-130-source-http-client-budgets` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
@@ -20,6 +20,7 @@ One `SourceClient` (httpx) that allows only GET (and the documented read-only PO
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - SSRF guard: base URL checked against the per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`, fixed Notion and HubSpot hosts), HTTPS, port 443, no IP literals or private ranges (architecture §8 A10).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
@@ -35,5 +36,5 @@ One `SourceClient` (httpx) that allows only GET (and the documented read-only PO
 - [ ] Given a base URL `https://10.0.0.1`, when saved, then it is rejected.
 - [ ] Tests: Unit tests with `respx` and a fake clock; names contain REQ-011, REQ-067. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-011")`, or `REQ-011` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/sync/test_http.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-130 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

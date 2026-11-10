@@ -20,6 +20,7 @@ Review finding 6 (PR #5), own task. Policies for `employee` (`person_id = app.pe
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - How they stay inactive: (1) the CHECK constraint on `app.tenant_group_map.role` allows only `management` and `admin`, so no Entra group can map to them; (2) the API role enum and `tenant_session()` reject these role names from any source other than the test fixture; (3) the frontend has no route or page for them.
 - Settings `app.person_id`, `app.team_ids`, `app.client_ids` are set only by the tenancy context; production code never sets them in v1.
 - The policies are permissive OR-ed with the Management policy; they must not widen Management or Admin access.

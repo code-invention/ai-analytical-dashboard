@@ -1,7 +1,7 @@
 # AIAD-142: Add versioned metric definitions with Management approval and the draft label
 
 **Story:** AIAD-32 · **Requirement IDs:** REQ-020, REQ-019 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Data migration (`0013_metric_definition`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-140, AIAD-125
 **Branch:** `feat/AIAD-142-metric-definitions-approval` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
@@ -20,6 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
@@ -33,5 +34,5 @@
 - [ ] Given a metric with no approved version, when the query API returns it, then it carries `"definition_status":"draft"` (REQ-019).
 - [ ] Tests: Integration tests; names contain REQ-020. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-020")`, or `REQ-020` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_definitions.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-142 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

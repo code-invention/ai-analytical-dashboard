@@ -137,7 +137,7 @@ _None_
 | [AIAD-110](backlog/items/AIAD-110.md) | task | Write the forced-command deploy script for the VM | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-111](backlog/items/AIAD-111.md) | task | Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH forced command) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-112](backlog/items/AIAD-112.md) | task | External: fill Dev and Staging .env from deploy/.env.example and install deploy.sh | AIAD-82 | devops, risk:high, sprint-1, external | S |  |
-| [AIAD-113](backlog/items/AIAD-113.md) | task | Walking skeleton: browser → web → api → db on Dev, with nginx proxy rules and security headers | AIAD-74 | devops, risk:medium, sprint-1 | M |  |
+| [AIAD-113](backlog/items/AIAD-113.md) | task | Walking skeleton: browser → web → api → db on Dev, with nginx proxy rules and security headers | AIAD-74 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-114](backlog/items/AIAD-114.md) | task | Create database roles, schemas and the set_config revoke with Alembic | AIAD-78 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-115](backlog/items/AIAD-115.md) | task | Set tenant, user and roles per transaction in the API and the worker | AIAD-78 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-116](backlog/items/AIAD-116.md) | task | Create app.tenant, tenant_group_map, user_account and web_session with RLS and seed the four tenants | AIAD-63 | backend, risk:high, sprint-1 | M |  |
@@ -153,8 +153,8 @@ _None_
 | [AIAD-126](backlog/items/AIAD-126.md) | task | Add login redirect, no-access page, tenant switch and sign-out to the frontend | AIAD-62 | frontend, risk:high, sprint-1 | M |  |
 | [AIAD-127](backlog/items/AIAD-127.md) | task | Define the connector contract, the allowlisted raw writer and the sync tables | AIAD-13 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-128](backlog/items/AIAD-128.md) | task | Build the Postgres job queue with fair lanes, the worker loop and the APScheduler enqueuer | AIAD-24 | backend, risk:high, sprint-1 | M |  |
-| [AIAD-129](backlog/items/AIAD-129.md) | task | Add the transactional outbox and the dispatcher | AIAD-13 | backend, risk:medium, sprint-1 | S |  |
-| [AIAD-130](backlog/items/AIAD-130.md) | task | Build the source HTTP client: GET only, rate budgets, 429 handling and a call recorder | AIAD-23 | backend, risk:medium, sprint-1 | M |  |
+| [AIAD-129](backlog/items/AIAD-129.md) | task | Add the transactional outbox and the dispatcher | AIAD-13 | backend, risk:high, sprint-1 | S |  |
+| [AIAD-130](backlog/items/AIAD-130.md) | task | Build the source HTTP client: GET only, rate budgets, 429 handling and a call recorder | AIAD-23 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-131](backlog/items/AIAD-131.md) | task | Store source credentials encrypted and add the Admin credential and test-connection API | AIAD-14 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-132](backlog/items/AIAD-132.md) | task | Sync MOCO people, contracts, absences and time entries | AIAD-15 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-133](backlog/items/AIAD-133.md) | task | Sync MOCO clients, projects, tasks, budgets, invoices, planned billing and internal cost rates | AIAD-15 | backend, risk:high, sprint-1 | M |  |
@@ -166,7 +166,7 @@ _None_
 | [AIAD-139](backlog/items/AIAD-139.md) | task | Match people across Entra ID, MOCO and Jira by email with manual overrides | AIAD-30 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-140](backlog/items/AIAD-140.md) | task | Create curated utilization, billable ratio and budget burn with agg_hours_daily | AIAD-31 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-141](backlog/items/AIAD-141.md) | task | Create curated revenue, revenue forecast, project margin and unbilled hours | AIAD-31 | backend, risk:high, sprint-1 | M |  |
-| [AIAD-142](backlog/items/AIAD-142.md) | task | Add versioned metric definitions with Management approval and the draft label | AIAD-32 | backend, risk:medium, sprint-1 | M |  |
+| [AIAD-142](backlog/items/AIAD-142.md) | task | Add versioned metric definitions with Management approval and the draft label | AIAD-32 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-143](backlog/items/AIAD-143.md) | task | Build the metrics screen with definition, version, status and approve action | AIAD-32 | frontend, risk:low, sprint-1 | S |  |
 | [AIAD-144](backlog/items/AIAD-144.md) | task | Build the provider-agnostic model layer for OpenAI and Azure OpenAI | AIAD-91 | backend, risk:medium, sprint-1 | M |  |
 | [AIAD-145](backlog/items/AIAD-145.md) | task | Index TeamOS pages: chunk, embed and tag, with update and delete on change | AIAD-33 | backend, risk:high, sprint-1 | M |  |
@@ -182,27 +182,27 @@ _None_
 | [AIAD-155](backlog/items/AIAD-155.md) | task | Add the connector config API with Jira project selection and sync filters | AIAD-22 | backend, risk:medium, sprint-2 | S |  |
 | [AIAD-156](backlog/items/AIAD-156.md) | task | Show sync status and data freshness: GET /api/freshness and the header indicator | AIAD-25 | frontend, risk:low, sprint-2 | M |  |
 | [AIAD-157](backlog/items/AIAD-157.md) | task | Suggest client and project links across sources and add confirm and reject APIs | AIAD-29 | backend, risk:medium, sprint-2 | M |  |
-| [AIAD-158](backlog/items/AIAD-158.md) | task | Build hybrid knowledge search on v_knowledge_chunk with filters | AIAD-34 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-158](backlog/items/AIAD-158.md) | task | Build hybrid knowledge search on v_knowledge_chunk with filters | AIAD-34 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-159](backlog/items/AIAD-159.md) | task | Own the LangGraph checkpointer tables in schema agent through Alembic, with RLS on the thread_id prefix | AIAD-52 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-160](backlog/items/AIAD-160.md) | task | Create the append-only audit log and the agent audit callback | AIAD-67 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-161](backlog/items/AIAD-161.md) | task | Build the LangGraph agent graph: guard, agent loop, answer, 30 s deadline | AIAD-47 | backend, risk:medium, sprint-2 | M |  |
-| [AIAD-162](backlog/items/AIAD-162.md) | task | Add chat session endpoints and the SSE message stream | AIAD-47 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-162](backlog/items/AIAD-162.md) | task | Add chat session endpoints and the SSE message stream | AIAD-47 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-163](backlog/items/AIAD-163.md) | task | Add the get_metric agent tool with definition version and freshness | AIAD-49 | backend, risk:medium, sprint-2 | S |  |
 | [AIAD-164](backlog/items/AIAD-164.md) | task | Add run_curated_sql: sqlglot check, aiad_ai role, read-only, timeout, row cap, single statement | AIAD-49 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-165](backlog/items/AIAD-165.md) | task | Add search_knowledge and resolve_entity tools with data blocks | AIAD-50 | backend, risk:medium, sprint-2 | M |  |
 | [AIAD-166](backlog/items/AIAD-166.md) | task | Add live lookup tools for Jira and TeamOS and drop results from saved state | AIAD-51 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-167](backlog/items/AIAD-167.md) | task | Add live lookup tools for MOCO and HubSpot | AIAD-51 | backend, risk:high, sprint-2 | S |  |
 | [AIAD-168](backlog/items/AIAD-168.md) | task | Harden the agent against prompt injection from source and upload content | AIAD-81 | backend, risk:high, sprint-2 | S |  |
-| [AIAD-169](backlog/items/AIAD-169.md) | task | Enforce monthly AI token and cost caps per tenant in the guard node and add the caps API | AIAD-72 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-169](backlog/items/AIAD-169.md) | task | Enforce monthly AI token and cost caps per tenant in the guard node and add the caps API | AIAD-72 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-170](backlog/items/AIAD-170.md) | task | Build the chat panel with streamed answers, sessions and inline widgets | AIAD-47 | frontend, risk:low, sprint-2 | M |  |
 | [AIAD-171](backlog/items/AIAD-171.md) | task | Show metric, definition version, freshness and queries under every answer | AIAD-48 | frontend, risk:low, sprint-2 | S |  |
-| [AIAD-172](backlog/items/AIAD-172.md) | task | Build the evaluation harness: aiad eval CLI, grading and app.eval_run | AIAD-53 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-172](backlog/items/AIAD-172.md) | task | Build the evaluation harness: aiad eval CLI, grading and app.eval_run | AIAD-53 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-173](backlog/items/AIAD-173.md) | task | Write the synthetic evaluation set of about 50 cases with 10 or more injection cases | AIAD-92 | qa, risk:low, sprint-2 | M |  |
 | [AIAD-174](backlog/items/AIAD-174.md) | task | Run the evaluation in the deploy script: 10-case smoke on Dev, full set on Staging | AIAD-53 | devops, risk:high, sprint-2 | S |  |
 | [AIAD-175](backlog/items/AIAD-175.md) | task | Add the propose_widget tool with interrupt and the proposal SSE event | AIAD-54 | backend, risk:medium, sprint-2 | M |  |
 | [AIAD-176](backlog/items/AIAD-176.md) | task | Add the approvals API that applies an AI widget only after a matching user approval | AIAD-55 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-177](backlog/items/AIAD-177.md) | task | Show AI widget previews in the chat with approve and reject | AIAD-54 | frontend, risk:low, sprint-2 | S |  |
-| [AIAD-178](backlog/items/AIAD-178.md) | task | Add dashboards and widgets CRUD with layout save, view-only sharing and copy | AIAD-45 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-178](backlog/items/AIAD-178.md) | task | Add dashboards and widgets CRUD with layout save, view-only sharing and copy | AIAD-45 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-179](backlog/items/AIAD-179.md) | task | Build the dashboard grid with drag, resize and keyboard move and resize controls | AIAD-38 | frontend, risk:low, sprint-2 | M |  |
 | [AIAD-180](backlog/items/AIAD-180.md) | task | Build the dashboard list, create, add-widget and share screens | AIAD-45 | frontend, risk:low, sprint-2 | M |  |
 | [AIAD-181](backlog/items/AIAD-181.md) | task | Add global date range and client filters to every dashboard | AIAD-39 | frontend, risk:low, sprint-2 | S |  |
@@ -222,7 +222,7 @@ _None_
 | [AIAD-195](backlog/items/AIAD-195.md) | task | Add the drill-down panel and client links to Client 360 | AIAD-40 | frontend, risk:low, sprint-3 | S |  |
 | [AIAD-196](backlog/items/AIAD-196.md) | task | Accept CSV and XLSX uploads up to 20 MB for Management users | AIAD-58 | backend, risk:high, sprint-3 | M |  |
 | [AIAD-197](backlog/items/AIAD-197.md) | task | Propose and confirm the column mapping of an upload with never-store warnings | AIAD-59 | backend, risk:medium, sprint-3 | M |  |
-| [AIAD-198](backlog/items/AIAD-198.md) | task | Replace datasets on re-upload and use them in widgets and the query_dataset tool | AIAD-60 | backend, risk:medium, sprint-3 | M |  |
+| [AIAD-198](backlog/items/AIAD-198.md) | task | Replace datasets on re-upload and use them in widgets and the query_dataset tool | AIAD-60 | backend, risk:high, sprint-3 | M |  |
 | [AIAD-199](backlog/items/AIAD-199.md) | task | Build the upload and mapping confirmation screens and the dataset widget source | AIAD-58 | frontend, risk:low, sprint-3 | M |  |
 | [AIAD-200](backlog/items/AIAD-200.md) | task | Receive verified Jira and HubSpot webhooks with replay protection and fetch the current record (Could) | AIAD-26 | backend, risk:high, sprint-3 | M |  |
 | [AIAD-201](backlog/items/AIAD-201.md) | task | Add the sync overview API with status, last run, duration, counts and errors per connector | AIAD-70 | backend, risk:low, sprint-3 | S |  |
@@ -233,7 +233,7 @@ _None_
 | [AIAD-206](backlog/items/AIAD-206.md) | task | Build the Admin audit log, AI usage and AI caps screens | AIAD-68 | frontend, risk:medium, sprint-3 | M |  |
 | [AIAD-207](backlog/items/AIAD-207.md) | task | Add the fair-share limiter for the provider tokens-per-minute budget | AIAD-93 | backend, risk:medium, sprint-3 | S |  |
 | [AIAD-208](backlog/items/AIAD-208.md) | task | Add daily retention jobs for the audit log and chat sessions (12 months) | AIAD-94 | backend, risk:high, sprint-3 | S |  |
-| [AIAD-209](backlog/items/AIAD-209.md) | task | Email IT Operations on failed sync runs, at most once per connector per hour | AIAD-75 | backend, risk:medium, sprint-3 | S |  |
+| [AIAD-209](backlog/items/AIAD-209.md) | task | Email IT Operations on failed sync runs, at most once per connector per hour | AIAD-75 | backend, risk:high, sprint-3 | S |  |
 | [AIAD-210](backlog/items/AIAD-210.md) | task | Add the weekly freshness report from app.sync_run | AIAD-87 | backend, risk:low, sprint-3 | S |  |
 | [AIAD-211](backlog/items/AIAD-211.md) | task | Add the tenant onboarding checklist that blocks real connections until complete | AIAD-97 | backend, risk:high, sprint-3 | M |  |
 | [AIAD-212](backlog/items/AIAD-212.md) | task | Build the onboarding checklist screen | AIAD-97 | frontend, risk:medium, sprint-3 | S |  |
@@ -251,7 +251,7 @@ _None_
 | [AIAD-224](backlog/items/AIAD-224.md) | task | External: Code Invention UAT and written sign-off by the COO | AIAD-77 | qa, risk:low, sprint-3, external | S |  |
 | [AIAD-225](backlog/items/AIAD-225.md) | task | External: EW-Tec and futurebrains onboarding prerequisites (contact, sources, Entra groups, excluded pages) | AIAD-97 | devops, risk:high, sprint-3, external | S |  |
 | [AIAD-226](backlog/items/AIAD-226.md) | task | Index Jira issue summaries and descriptions for selected projects, never TAL (Could) | AIAD-35 | backend, risk:high, sprint-3 | S |  |
-| [AIAD-227](backlog/items/AIAD-227.md) | task | Flag projects at risk: v_project_risk, thresholds and margin targets API | AIAD-44 | backend, risk:medium, sprint-3 | M |  |
+| [AIAD-227](backlog/items/AIAD-227.md) | task | Flag projects at risk: v_project_risk, thresholds and margin targets API | AIAD-44 | backend, risk:high, sprint-3 | M |  |
 | [AIAD-228](backlog/items/AIAD-228.md) | task | Show at-risk flags with rule texts and the thresholds settings screen | AIAD-44 | frontend, risk:low, sprint-3 | S |  |
 | [AIAD-229](backlog/items/AIAD-229.md) | task | Show comparison period change and target gap on KPI widgets | AIAD-46 | frontend, risk:low, sprint-3 | S |  |
 
