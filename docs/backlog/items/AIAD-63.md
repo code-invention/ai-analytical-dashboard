@@ -20,7 +20,7 @@ As an Admin, I want Code Invention, EW-Tec and futurebrains as three separate te
 ## Notes
 - Requirement: REQ-051 in docs/requirements.md (user story).
 - Priority: Must. PRD reference: 3, A.2.
-- Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085, AIAD-97). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. Source accounts shared with Code Invention: OQ-43. Open questions: docs/open-questions.md.
+- Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085, AIAD-97). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. futurebrains has its own source accounts, so no connector splits records between tenants (OQ-43, answered). Open questions: docs/open-questions.md.
 
 ## Definition of done
 Tests tagged [REQ-051], docs, reviewed, deployed to Dev.
@@ -28,3 +28,4 @@ Tests tagged [REQ-051], docs, reviewed, deployed to Dev.
 ## Log
 - 2026-11-09 (product-analyst): created
 - 2026-11-10 (product-analyst): updated for the Tech Lead's decisions of 2026-11-10 (three tenants, rollout order)
+- 2026-11-10 (product-analyst): updated for the Tech Lead's answers of 2026-11-10 (OQ-01, OQ-03, OQ-43, OQ-44)

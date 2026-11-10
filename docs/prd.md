@@ -2,7 +2,7 @@
 
 - **Owner:** Orges Avdiu (AI Engineer, delivery lead, Tech Lead)
 - **Source:** "AI Powered Analytical Dashboard - AIAD.pdf", translated into this template on 2026-11-04, with the Tech Lead's decisions of 2026-11-04
-- **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 10 and Appendix A.2. The change adds scope, so it may need a change request (section 9). Sections 6, 7 and 9 still name two companies and are not updated yet.
+- **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2. The Tech Lead's answers of 2026-11-10: no change request, no written agreements from EW-Tec or futurebrains, the lawful basis for per-person data is confirmed, futurebrains has its own source accounts, and Code Invention starts with MOCO, Jira and TeamOS (HubSpot later).
 - **Status:** Draft. This PRD changes when management makes decisions. Items marked **TBD** are open. Items marked **default** are proposed answers that the team uses until management changes them.
 
 ## 1. Problem and goals
@@ -49,7 +49,7 @@ Initial assignment: Orges Avdiu is Admin in the Code Invention and EW-Tec tenant
 
 ### In scope (v1)
 - Three tenants: Code Invention, EW-Tec and futurebrains. Each tenant has its own connectors, credentials, data, users and Entra groups. Row-level security isolates each tenant from the others.
-- **Rollout order:** Code Invention comes first, with only the sources where real data access is available. EW-Tec and futurebrains follow after that. EW-Tec and futurebrains have the same rules: written agreement before their real data goes outside production, their own contact for UAT, metric approval and sign-off, and their own list of connected sources.
+- **Rollout order:** Code Invention comes first, with only the sources where real data access is available. EW-Tec and futurebrains follow after that. EW-Tec and futurebrains have the same rules: their own contact for UAT and metric approval (named before their onboarding), and their own list of connected sources. They need no written agreement and no signed sign-off document (Tech Lead decision, 2026-11-10). Their onboarding has no fixed date.
 - Connectors for MOCO, Jira, TeamOS and HubSpot with a 24-month backfill and incremental sync (feature 4.1, 4.2).
 - CSV/XLSX uploads for tools that AIAD cannot connect to (feature 4.9).
 - One canonical data model, a cross-system client and project registry, and approved metric definitions (feature 4.3).
@@ -287,7 +287,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 | Microsoft Entra ID | Login, roles, people matching by company email | App registration and Entra groups from IT Operations | — | — |
 | OpenAI | AI model for the agent and embeddings | API project with EU data residency | — | — |
 
-Each company (Code Invention, EW-Tec) connects its own accounts as a separate tenant.
+Each company (Code Invention, EW-Tec, futurebrains) connects its own accounts as a separate tenant. futurebrains has its own source accounts. Code Invention connects first: MOCO, Jira and TeamOS now, HubSpot when access exists. EW-Tec and futurebrains connect their sources at their onboarding.
 
 ### Sync mechanism
 - Initial backfill (24 months, resumable), then incremental updates.
@@ -396,7 +396,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - AIAD service users in MOCO, Jira and HubSpot for each company (IT Operations).
 - An Atlassian admin enables token login for the Rovo MCP server.
 - A MOCO admin switches on MOCO's AI/MCP feature as read-only.
-- API access to MOCO, Jira, Notion and HubSpot for both companies from Sprint 1.
+- API access to MOCO, Jira, Notion and HubSpot for each company. Code Invention: MOCO, Jira and Notion from Sprint 1; HubSpot when access exists. EW-Tec and futurebrains: before their onboarding.
 - The OpenAI API project with EU data residency and a DPA, before Sprint 2.
 - The management question set in Sprint 1, and metric approval by the end of Sprint 1.
 - Accurate source data. Sprint reviews, UAT and timely decisions.
@@ -404,7 +404,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 ### Assumptions
 - Data volumes fit a single Postgres instance per environment.
 - Up to 50 concurrent users.
-- EW-Tec data from tools that EW-Tec does not share comes in through file uploads.
+- EW-Tec and futurebrains data from tools that they do not share comes in through file uploads.
 
 ### Risks and mitigations
 
@@ -477,9 +477,9 @@ Gates 1–3 (Scope, Architecture, Plan) pass before build work starts. The dates
 
 | Sprint | Goal | Content |
 | --- | --- | --- |
-| 1 | Architecture and foundation | Architecture, repository, data model and row-level security; Microsoft login and roles; MOCO, Jira, TeamOS and HubSpot connectors with backfill; tenants for Code Invention and EW-Tec; data inventory; client and project registry linking all sources, people linked across Entra ID, MOCO and Jira; curated views and the core widget renderer; knowledge index for TeamOS (Jira text as a stretch goal); draft metric definitions; UX layout |
+| 1 | Architecture and foundation | Architecture, repository, data model and row-level security; Microsoft login and roles; MOCO, Jira, TeamOS and HubSpot connectors with backfill (Code Invention: MOCO, Jira and TeamOS first, HubSpot when access exists); tenants for Code Invention, EW-Tec and futurebrains (Code Invention first); data inventory; client and project registry linking all sources, people linked across Entra ID, MOCO and Jira; curated views and the core widget renderer; knowledge index for TeamOS (Jira text as a stretch goal); draft metric definitions; UX layout |
 | 2 | AI chat | LangGraph agent and chat panel with SQL, semantic search and live lookups; widget preview and approval; audit log; prebuilt dashboards, filters, drill-down and Client 360; Claude and GitHub connectors if confirmed after Sprint 1 |
-| 3 | Extended features, UAT and handover | File uploads; webhooks; sync status and admin screens; validation with EW-Tec's data; evaluation against management's questions; bug fixing; production deployment with security review; UAT, documentation and handover |
+| 3 | Extended features, UAT and handover | File uploads; webhooks; sync status and admin screens; onboarding of EW-Tec and futurebrains when their contacts are named (no fixed date); evaluation against management's questions; bug fixing; production deployment with security review; UAT, documentation and handover |
 
 ### Change management
 Changes to scope, timeline or priorities go through a change request. The change request contains a description, the impact (scope, timeline) and the risks. The Team Lead and the lead developer approve it before work starts.

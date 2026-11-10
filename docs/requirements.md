@@ -63,10 +63,10 @@
 ### Rollout order (Tech Lead decision, 2026-11-10)
 The team rolls AIAD out one tenant after the other. The order does not drop any requirement.
 
-1. **Code Invention first.** It uses only the sources where real data access is available (OQ-04). Other Code Invention sources follow when access is ready.
-2. **EW-Tec and futurebrains after Code Invention.** Each one is onboarded as a configuration step (REQ-085). Before its onboarding, each needs: a written agreement before its real data goes outside production (REQ-078, OQ-01), a named contact for UAT, metric approval and sign-off (OQ-03), the list of the sources it connects (OQ-04), its Entra groups (OQ-11) and its excluded-pages list (OQ-21).
+1. **Code Invention first.** It uses only the sources where real data access is available: MOCO, Jira and TeamOS now. HubSpot follows when access exists (OQ-04, answered).
+2. **EW-Tec and futurebrains after Code Invention.** Each one is onboarded as a configuration step (REQ-085). Before its onboarding, each needs: a named contact for UAT and metric approval (OQ-03), the list of the sources it connects (OQ-04), its Entra groups (OQ-11) and its excluded-pages list (OQ-21). No written agreement and no signed sign-off document is needed (Tech Lead decision, 2026-11-10, OQ-01, OQ-03).
 
-Every requirement applies to every tenant. A tenant-specific acceptance criterion is checked when that tenant is onboarded. The success criteria (PRD section 10) are true for Code Invention first, and then for EW-Tec and futurebrains. The dates for EW-Tec and futurebrains are open (OQ-44).
+Every requirement applies to every tenant. A tenant-specific acceptance criterion is checked when that tenant is onboarded. The success criteria (PRD section 10) are true for Code Invention first, and then for EW-Tec and futurebrains. EW-Tec and futurebrains have no fixed onboarding date (internal project; OQ-44, answered).
 
 ### Priority rule (PRD section 4)
 The team never cuts a Must requirement. If time runs short, the team cuts from the bottom of this order:
@@ -86,8 +86,8 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 | Tech Lead | — (stakeholder) | Active (delivery) | Owns the PRD, gates, `risk:high` merges and the production deploy. |
 
 Initial assignment (PRD section 2): Orges Avdiu is Admin in the Code Invention and EW-Tec tenants and Management in Code Invention only.
-The Admin and Management users of the futurebrains tenant are open (OQ-03).
-Management (the COO) approves metric definitions for Code Invention. The EW-Tec and futurebrains approvers are open (OQ-03).
+The Admin and Management users of the futurebrains tenant are named before its onboarding (OQ-03).
+Management (the COO) approves metric definitions and does UAT for Code Invention (confirmed, OQ-03). The EW-Tec and futurebrains contacts are named before their onboarding (OQ-03).
 
 ## Assumptions and dependencies (PRD section 7)
 
@@ -756,7 +756,7 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 - Given a user in the groups of two or more tenants, when the user signs in, then the user works in one tenant at a time and sees which tenant is active.
 - Given the rollout order, when Code Invention goes live, then the EW-Tec and futurebrains tenants hold no real data until their onboarding (REQ-085).
 
-**Notes:** Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. Source accounts shared with Code Invention: OQ-43.
+**Notes:** Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. futurebrains has its own source accounts, so no connector splits records between tenants (OQ-43, answered).
 
 ### REQ-052: Assign roles from Entra ID groups per tenant
 
@@ -922,9 +922,10 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 **Acceptance criteria**
 
 - Given the handover, when the documentation is reviewed, then it contains the technical documentation (architecture, data model, connectors, index), the operations runbook (deploy, backup and restore, alerts) and the user guide.
-- Given the documentation and the UAT result, when management of each tenant reviews them, then management signs off in writing.
+- Given the documentation and the UAT result, when Code Invention management (the COO) reviews them, then the COO signs off in writing.
+- Given the onboarding of EW-Tec or futurebrains, when its named contact reviews the UAT result, then the contact confirms acceptance, and no signed sign-off document is needed.
 
-**Notes:** Code Invention signs off first. The UAT owner and approver for EW-Tec and for futurebrains are open (OQ-03); each signs off after its onboarding.
+**Notes:** Code Invention signs off first (the COO, OQ-03). EW-Tec and futurebrains need no formal signed sign-off; their contacts are named before their onboarding (Tech Lead decision, 2026-11-10).
 
 ## Non-functional requirements (AIAD-12)
 
@@ -1074,17 +1075,17 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-078: Control real data outside production
 
 - **Tracker:** AIAD-90 · **Priority:** Must · **PRD:** 5 · **Labels:** data, devops, risk:high
-- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). For EW-Tec data, EW-Tec's written agreement must be on file first. For futurebrains data, the written agreement of futurebrains must be on file first. Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tickets, logs or AI agent prompts. Synthetic seed data is allowed until real API access is ready.
-- **Measurable target:** ADR approved before the first real sync into Dev; written agreement on file before the first EW-Tec or futurebrains sync into Dev or Staging (one agreement per company); 0 real records in the repository and test fixtures (review checklist on every PR).
-- **Story:** As a Tech Lead, I want real data in Dev and Staging only under recorded approval and the same hardening as Production, so that we follow the data rules and the client agreements.
+- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). This applies to all three tenants. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD (Tech Lead decision, 2026-11-10). Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tests, tickets, logs or AI agent prompts. Agents never see real data, so the written-consent clause in `docs/ai-usage-policy.md` section 2 does not apply. Synthetic seed data is allowed until real API access is ready.
+- **Measurable target:** ADR approved before the first real sync into Dev; 0 real records in the repository and test fixtures (review checklist on every PR).
+- **Story:** As a Tech Lead, I want real data in Dev and Staging only under recorded approval and the same hardening as Production, so that we follow the data rules and the Tech Lead's decisions.
 
 **Acceptance criteria (verification)**
 
 - Given no approved ADR, when someone configures real credentials in Dev or Staging, then the Gate 2 checklist blocks it.
-- Given no EW-Tec written agreement on file, when the EW-Tec tenant is set up in Dev or Staging, then it uses synthetic data or no data.
-- Given no futurebrains written agreement on file, when the futurebrains tenant is set up in Dev or Staging, then it uses synthetic data or no data.
+- Given any pull request, when the review checklist runs, then the repository, tests and fixtures contain no real record.
+- Given an AI agent prompt, ticket or log of the delivery team, when the reviewer checks it, then it contains no real source data.
 
-**Notes:** Conflict between PRD section 5 and CLAUDE.md and the AI usage policy (OQ-01).
+**Notes:** OQ-01 answered: real Code Invention data in Dev and Staging is confirmed (ADR at Gate 2), and no written agreements are needed (Tech Lead decision, 2026-11-10). The ADR records the exception to CLAUDE.md "synthetic data outside production".
 
 ### REQ-079: Keep all data and AI processing in the EU
 
@@ -1170,13 +1171,13 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Acceptance criteria**
 
-- Given a tenant to onboard (EW-Tec or futurebrains), when the Admin starts the onboarding, then the checklist requires: the written agreement for real data outside production (REQ-078), a named contact for UAT, metric approval and sign-off (OQ-03), the list of connected sources (OQ-04), the Entra groups (OQ-11) and the excluded-pages list (REQ-057).
+- Given a tenant to onboard (EW-Tec or futurebrains), when the Admin starts the onboarding, then the checklist requires: a named contact for UAT and metric approval (OQ-03), the list of connected sources (OQ-04), the Entra groups (OQ-11) and the excluded-pages list (REQ-057).
 - Given a checklist item that is missing, when someone tries to connect a source of that tenant with real data, then the onboarding checklist blocks the connection.
 - Given a complete checklist, when the Admin onboards the tenant, then only configuration changes are needed (connectors, credentials, Entra group mapping, excluded pages, AI caps) and no code change or new release.
 - Given a tenant that is already live, when another tenant is onboarded and its backfill runs, then the live tenant still meets the freshness target (REQ-075) and has no downtime.
 - Given the onboarded tenant, when the isolation test suite (REQ-066) runs, then it includes the new tenant and finds no row of another tenant.
 
-**Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). Dates: OQ-44. Whether the third tenant needs a change request is open (PRD section 9).
+**Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). No written agreement, no signed sign-off document, no change request and no fixed date are needed (Tech Lead decision, 2026-11-10; OQ-01, OQ-03, OQ-44).
 
 ## Success criteria (PRD section 10) to requirements
 
@@ -1202,3 +1203,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | --- | --- | --- |
 | 2026-11-09 | First version from PRD (Discovery). | product-analyst |
 | 2026-11-10 | Tech Lead decisions: futurebrains is a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains). Updated scope, personas, REQ-012, REQ-051, REQ-065, REQ-066, REQ-071, REQ-078, REQ-081 and the success criteria. Added REQ-085 (AIAD-97). | product-analyst |
+| 2026-11-10 | Tech Lead answers to OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44: no written agreements (REQ-078, REQ-085), no signed sign-off for EW-Tec and futurebrains (REQ-065), Code Invention sources MOCO, Jira and TeamOS first, futurebrains has its own source accounts (REQ-051), no change request, no onboarding dates. | product-analyst |

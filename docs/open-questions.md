@@ -1,7 +1,7 @@
 # Open questions: AIAD Discovery
 
 - **Source:** `docs/prd.md`, `project/project.yaml`, `CLAUDE.md`, `docs/ai-usage-policy.md`
-- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order, OQ-22). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
+- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
 - **Requirements:** `docs/requirements.md` (REQ IDs below).
 
 Each question has: why it matters, a proposed default, and when it must be answered.
@@ -9,16 +9,16 @@ Each question has: why it matters, a proposed default, and when it must be answe
 Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a later sprint. Until an answer exists, the team uses the proposed default.
 **Before onboarding** means the answer is needed before the EW-Tec or futurebrains tenant gets real data (REQ-085), not before Gate 1.
 
-**Tech Lead decisions of 2026-11-10:** (1) futurebrains is a third tenant, separate from Code Invention, with the same rules as EW-Tec. (2) Rollout order: Code Invention first, with only the sources where real data access is available; EW-Tec and futurebrains follow. (3) The legal basis for per-person utilization and hours will be checked (OQ-22). (4) No cost command is available; spend is recorded in tokens (`docs/metrics.md`).
+**Tech Lead decisions of 2026-11-10:** (1) futurebrains is a third tenant, separate from Code Invention, with the same rules as EW-Tec. (2) Rollout order: Code Invention first, with only the sources where real data access is available; EW-Tec and futurebrains follow. (3) The lawful basis for per-person utilization and hours is confirmed (OQ-22). (4) No cost command is available; spend is recorded in tokens (`docs/metrics.md`).
 
 ## Summary
 
 | # | Topic | When | Related |
 | --- | --- | --- | --- |
-| OQ-01 | Real data outside production; EW-Tec and futurebrains written agreements | **Blocks Gate 1** (accept the rollout proposal); agreements: before onboarding; ADR at Gate 2 | REQ-078, REQ-051, REQ-085 |
+| OQ-01 | Real data outside production; EW-Tec and futurebrains written agreements | **Answered 2026-11-10** (real Code Invention data confirmed; no written agreements); ADR at Gate 2 | REQ-078, REQ-051, REQ-085 |
 | OQ-02 | App secrets in `/opt/stacks/aiad-<env>/.env` (ADR) | Gate 2 | REQ-070, REQ-002 |
-| OQ-03 | UAT owner, metric approver and first users for EW-Tec and futurebrains | **Blocks Gate 1** (accept the rollout proposal); names: before onboarding | REQ-020, REQ-065, REQ-085 |
-| OQ-04 | Which sources each tenant connects (Code Invention first) | **Blocks Gate 1** (Code Invention sources); EW-Tec and futurebrains: before onboarding | REQ-003 to REQ-006, REQ-046, REQ-085 |
+| OQ-03 | UAT owner, metric approver and first users for EW-Tec and futurebrains | **Answered 2026-11-10** (COO for Code Invention; EW-Tec and futurebrains contacts: before onboarding) | REQ-020, REQ-065, REQ-085 |
+| OQ-04 | Which sources each tenant connects (Code Invention first) | **Answered 2026-11-10** for Code Invention (MOCO, Jira, TeamOS; HubSpot later); EW-Tec and futurebrains: before onboarding | REQ-003 to REQ-006, REQ-046, REQ-085 |
 | OQ-05 | Audit log content visible to Admins without Management | Gate 2 | REQ-056, REQ-053 |
 | OQ-06 | How metric approval is recorded; "draft" label | Sprint 1 | REQ-019, REQ-020 |
 | OQ-07 | Open details in the draft metric definitions | End of Sprint 1 | REQ-019 |
@@ -36,7 +36,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-19 | Who sets risk thresholds and margin targets | Sprint 2 | REQ-032, REQ-034 |
 | OQ-20 | How to measure the performance targets | Gate 2 | REQ-071 to REQ-073 |
 | OQ-21 | TeamOS pages in the index; initial excluded list | Sprint 1 | REQ-021, REQ-057 |
-| OQ-22 | Lawful basis for per-person metrics (DPIA, employee information) | **Confirmed 2026-11-10**: check will be done; owner and date TBD; before the first real sync of personal data | REQ-029, REQ-031, REQ-077 |
+| OQ-22 | Lawful basis for per-person metrics (DPIA, employee information) | **Answered 2026-11-10** (lawful basis confirmed) | REQ-029, REQ-031, REQ-077 |
 | OQ-23 | Users in two or more tenants | Gate 2 | REQ-051 |
 | OQ-24 | Supported browsers and screen size | Sprint 1 | REQ-083 |
 | OQ-25 | Languages that the AI must support | Sprint 2 | REQ-035 |
@@ -57,20 +57,20 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-40 | Production deploy trigger: auto on push to `main` vs manual after Gate 4 | Gate 2 | REQ-064 |
 | OQ-41 | Dev and Staging environments from Sprint 1 | Gate 2 | REQ-084, REQ-062 |
 | OQ-42 | SSH open to the internet for the deploy user | Gate 2 | REQ-068, REQ-084 |
-| OQ-43 | futurebrains source accounts: own or shared with Code Invention | Gate 2 | REQ-002 to REQ-006, REQ-051, REQ-085 |
-| OQ-44 | Dates for the EW-Tec and futurebrains onboarding; change request for the third tenant | Gate 3 (change request: with Gate 1) | REQ-085 |
+| OQ-43 | futurebrains source accounts: own or shared with Code Invention | **Answered 2026-11-10** (own accounts) | REQ-002 to REQ-006, REQ-051, REQ-085 |
+| OQ-44 | Dates for the EW-Tec and futurebrains onboarding; change request for the third tenant | **Answered 2026-11-10** (no change request; no fixed dates) | REQ-085 |
 
-**Blocking Gate 1:** OQ-01, OQ-03, OQ-04, each for Code Invention only, if the Tech Lead accepts the rollout proposal below. OQ-22 is confirmed (owner and date TBD).
+**Blocking Gate 1:** none. The Tech Lead answered OQ-01, OQ-03, OQ-04 and OQ-22 on 2026-11-10.
 
-**Rollout proposal (for the Tech Lead):** Code Invention goes first. So the EW-Tec and futurebrains parts of OQ-01, OQ-03 and OQ-04 move from "Blocks Gate 1" to "before onboarding" of that tenant (REQ-085). For Gate 1, only these Code Invention items remain: confirm that real Code Invention data in Dev and Staging stays the decision of 2026-11-04 (OQ-01, ADR at Gate 2); confirm the COO as Code Invention UAT owner and metric approver (OQ-03, PRD section 2); confirm which Code Invention sources have real data access for the first rollout (OQ-04).
+**Before onboarding** of EW-Tec and of futurebrains: the named contact (OQ-03), the connected sources (OQ-04 part b), the Entra setup (OQ-11) and the excluded-pages list (OQ-21). These items do not block Gate 1.
 
 ## Questions
 
 ### OQ-01: Real data outside production and the written agreements of EW-Tec and futurebrains
-- **Question:** PRD section 5 uses real data in Dev, Staging and Production (`client_data_allowed: true`). `CLAUDE.md` says "synthetic data outside production", and `docs/ai-usage-policy.md` section 2 requires the client's written agreement before real client data is used. Do you confirm the exception for Code Invention? Are the written agreements of EW-Tec and of futurebrains on file?
-- **Why it matters:** It is a direct conflict between the PRD and the team rules. EW-Tec and futurebrains are separate companies and separate tenants. Their data would be in Dev and Staging (and processed by OpenAI).
-- **Proposed default:** Accept real Code Invention data in Dev and Staging (internal, Tech Lead decision of 2026-11-04) and record the exception in an ADR during Architecture. EW-Tec data reaches Dev or Staging only after EW-Tec's written agreement is on file. futurebrains data reaches Dev or Staging only after the written agreement of futurebrains is on file. Until then, each of these tenants uses synthetic data or no data. The "never store" rules and the ban on real data in the repository, tickets, logs and agent prompts apply in every case.
-- **When:** **Blocks Gate 1** for the Code Invention part (confirm the decision of 2026-11-04). With the rollout order, the EW-Tec and futurebrains agreements are needed **before onboarding** of each tenant (proposed). ADR at Gate 2.
+- **Question:** PRD section 5 uses real data in Dev, Staging and Production (`client_data_allowed: true`). `CLAUDE.md` says "synthetic data outside production", and `docs/ai-usage-policy.md` section 2 requires the client's written agreement before real client data is shown to agents. Do you confirm the exception for Code Invention? Are written agreements of EW-Tec and futurebrains needed?
+- **Why it matters:** It is a direct conflict between the PRD and the team rules. EW-Tec and futurebrains are separate companies and separate tenants.
+- **Answer (Tech Lead, 2026-11-10):** Confirmed. Real Code Invention data is used in Dev and Staging; an ADR records the exception at Gate 2. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD. Real data never goes into the repository, tests, tickets, logs or AI agent prompts. Agents never see real data, so the written-consent clause in `docs/ai-usage-policy.md` section 2 does not apply.
+- **When:** Answered. ADR at Gate 2 (REQ-078).
 
 ### OQ-02: App secrets in `/opt/stacks/aiad-<env>/.env` on the VM
 - **Question:** Do you approve an ADR for app secrets in `/opt/stacks/aiad-<env>/.env` on the VM, managed by IT Operations (PRD section 7, revised in commit 5c81602)?
@@ -79,16 +79,17 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **When:** Gate 2.
 
 ### OQ-03: UAT owner, metric approver and first users for EW-Tec and futurebrains
-- **Question:** Who does UAT, approves metric definitions and signs off the documentation for the EW-Tec tenant, and for the futurebrains tenant? Who are the first Management and Admin users of each? Is Orges Avdiu Admin in the futurebrains tenant?
-- **Why it matters:** Every success criterion must be true for all three tenants (PRD section 10). The COO (Mendim Mustafa) is the Code Invention approver, but tenant isolation means a Code Invention user may not see EW-Tec or futurebrains data. The PRD names no EW-Tec or futurebrains contact. The initial assignment gives Management only in Code Invention and names no futurebrains users.
-- **Proposed default:** None that the analyst can set for EW-Tec and futurebrains. The Tech Lead names one management contact per company for UAT, metric approval and sign-off. Until then, acceptance for that tenant stays open and Gate 4 cannot pass for it. For Code Invention, the COO is the contact (PRD section 2).
-- **When:** **Blocks Gate 1** only for the Code Invention part (confirm the COO). With the rollout order, the EW-Tec and futurebrains contacts are needed **before onboarding** of each tenant (proposed).
+- **Question:** Who does UAT, approves metric definitions and signs off for each tenant? Who are the first Management and Admin users of EW-Tec and futurebrains? Is Orges Avdiu Admin in the futurebrains tenant?
+- **Why it matters:** Every success criterion must be true for all three tenants (PRD section 10). Tenant isolation means a Code Invention user may not see EW-Tec or futurebrains data.
+- **Answer (Tech Lead, 2026-11-10):** The COO (Mendim Mustafa) is the UAT owner and metric approver for Code Invention. EW-Tec and futurebrains need no formal signed sign-off document. Their contacts (and their first Management and Admin users) are named before their onboarding (REQ-085).
+- **When:** Answered. Names for EW-Tec and futurebrains: before onboarding.
 
 ### OQ-04: Which sources each tenant connects
-- **Question:** (a) Code Invention goes first, with only the sources where real data access is available. Which Code Invention sources have real data access now? (b) Do EW-Tec and futurebrains each use MOCO, Jira, TeamOS and HubSpot, and will each share API access for each? Which of their tools come in only through uploads?
-- **Why it matters:** Success criterion 2 requires all four sources for all three tenants. PRD 4.9 says some EW-Tec tools are not shared; the same rule now applies to futurebrains. Sprint 3 includes "validation with EW-Tec's data". The Sprint 1 connector order and the scope of each tenant depend on the answer.
-- **Proposed default:** (a) Code Invention starts with MOCO, Jira and TeamOS, because the n8n workflows already use this data (PRD section 5). HubSpot follows when the private app token exists. (b) EW-Tec and futurebrains each connect the sources they use and share; the others come in through uploads, and success criterion 2 applies to each of them only for the connected sources (needs a change note in PRD section 10).
-- **When:** **Blocks Gate 1** for part (a). Part (b): **before onboarding** of each tenant (proposed).
+- **Question:** (a) Which Code Invention sources have real data access now? (b) Which sources do EW-Tec and futurebrains each connect, and which of their tools come in only through uploads?
+- **Why it matters:** Success criterion 2 requires all four sources for all three tenants. The Sprint 1 connector order and the scope of each tenant depend on the answer.
+- **Answer (Tech Lead, 2026-11-10):** (a) Code Invention has real data access now to MOCO, Jira and TeamOS. HubSpot follows when access exists.
+- **Proposed default for (b):** EW-Tec and futurebrains each connect the sources they use and share; the others come in through uploads, and success criterion 2 applies to each of them only for the connected sources.
+- **When:** (a) answered. (b) before onboarding of each tenant.
 
 ### OQ-05: Audit log content visible to Admins without the Management role
 - **Question:** The audit log holds questions, tool calls and queries, which can contain business data. What may an Admin without the Management role see?
@@ -194,10 +195,9 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 
 ### OQ-22: Lawful basis for per-person metrics
 - **Question:** AIAD shows utilization, billable ratio and hours per person to management. Is a data protection impact assessment (DPIA), a check by the data protection officer, or employee information (or works council involvement, if one exists) needed for Code Invention, EW-Tec and futurebrains?
-- **Why it matters:** Per-person performance data is personal data about employees and can count as employee monitoring. The n8n workflows already use the data, but AIAD is a new purpose. If the answer limits per-person views, success criterion 5 and REQ-029/REQ-031 change.
-- **Answer (Tech Lead, 2026-11-10):** The legal basis for per-person utilization and hours will be checked. The owner and the date are still open.
-- **Proposed default:** The check covers all three tenants (Code Invention, EW-Tec, futurebrains). It must be done before the first real sync of personal data (Code Invention, Sprint 1). The PII inventory (REQ-077) is the input. Until the check is done, connectors sync no real personal data. The Tech Lead records the owner and the date in the Gate 1 notes, or as soon as they are known.
-- **When:** **Confirmed** (no longer blocks Gate 1 if the Tech Lead accepts the condition above). Owner and date: TBD, before the first real sync of personal data.
+- **Why it matters:** Per-person performance data is personal data about employees and can count as employee monitoring. If the answer limits per-person views, success criterion 5 and REQ-029/REQ-031 change.
+- **Answer (Tech Lead, 2026-11-10):** Confirmed. The data may be used; the lawful basis is confirmed. No owner, date or Gate 1 condition remains open. The PII inventory (REQ-077) and the never-store rules still apply.
+- **When:** Answered.
 
 ### OQ-23: Users in two or more tenants
 - **Question:** Orges Avdiu is Admin in the Code Invention and EW-Tec tenants (and possibly futurebrains, OQ-03). How does a user who belongs to two or more tenants work?
@@ -320,13 +320,13 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **When:** Gate 2.
 
 ### OQ-43: futurebrains source accounts: own or shared with Code Invention
-- **Question:** Does futurebrains have its own MOCO, Jira, TeamOS and HubSpot accounts, or does it share accounts with Code Invention? If it shares an account, how does AIAD tell futurebrains records from Code Invention records (for example by MOCO team, client or Jira project)?
-- **Why it matters:** Each tenant has its own connectors and credentials (PRD section 3). If futurebrains shares a source account with Code Invention, one connector must split records between two tenants, and a wrong split leaks data across tenants. This changes the connector and data model design at Gate 2.
-- **Proposed default:** None that the analyst can set. If accounts are shared, the Architecture phase designs a per-record tenant rule and the isolation tests (REQ-066) cover it.
-- **When:** Gate 2.
+- **Question:** Does futurebrains have its own MOCO, Jira, TeamOS and HubSpot accounts, or does it share accounts with Code Invention?
+- **Why it matters:** A shared account would need one connector that splits records between two tenants.
+- **Answer (Tech Lead, 2026-11-10):** futurebrains has its own source accounts. No shared connector and no record splitting is needed.
+- **When:** Answered.
 
 ### OQ-44: Dates for the EW-Tec and futurebrains onboarding, and a change request
-- **Question:** When do EW-Tec and futurebrains follow Code Invention: before the December go-live, or after it? Does the third tenant need a change request under PRD section 9 (approved by the Team Lead and the lead developer)?
-- **Why it matters:** The plan has a single developer and a December go-live (OQ-36). A third tenant adds onboarding, UAT, metric approval and isolation tests. The success criteria are true only when all three tenants meet them.
-- **Proposed default:** Code Invention goes live on the current plan. EW-Tec and futurebrains are onboarded after the Code Invention go-live, one after the other, on dates that the Tech Lead sets at Gate 3. Raise a change request for the third tenant with Gate 1, so that the Team Lead (Xhelal Jashari) approves the added scope.
-- **When:** Change request: with Gate 1. Dates: Gate 3.
+- **Question:** When do EW-Tec and futurebrains follow Code Invention? Does the third tenant need a change request under PRD section 9?
+- **Why it matters:** The plan has a single developer and a December go-live (OQ-36).
+- **Answer (Tech Lead, 2026-11-10):** No change request is needed. There are no onboarding dates: AIAD is an internal project, and there is no deadline pressure for the EW-Tec and futurebrains onboarding.
+- **When:** Answered.
