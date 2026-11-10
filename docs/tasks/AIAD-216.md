@@ -1,0 +1,22 @@
+# AIAD-216: External: set up Production on the shared VM before Gate 4 (deploy user, key, memory reservation, backups, alerts)
+
+**Story:** AIAD-76 · **Requirement IDs:** REQ-064, REQ-061, REQ-063, REQ-074, REQ-084, REQ-079 · **Labels:** devops · **Estimate:** M · **Sprint:** 3
+**Risk:** risk:high — Production infrastructure.
+**Depends on:** none
+**Owner:** IT Operations (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
+**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`)
+
+## Goal
+IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own deploy user and forced-command key, fixed memory reservation, `.env`, DNS and TLS for aiad.code-invention.com, the Entra redirect URI, the nightly backup cron to EU storage, disk ≥ 80% and container-restart alerts, the uptime check, and the repository secrets `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`.
+
+## Context
+- Files to change or add:
+  - VM `/opt/stacks/aiad-prod/`; EU backup storage; IT Ops monitoring
+- Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-064`, `### REQ-061`, `### REQ-063`, `### REQ-074`, `### REQ-084`, `### REQ-079`).
+- Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
+
+## Done when
+- [ ] All items above confirmed before the Gate 4 pack.
+- [ ] The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
+- [ ] Every hosting and backup endpoint is in the EU (REQ-079).
+- [ ] Confirmation: IT Operations comment on this item.

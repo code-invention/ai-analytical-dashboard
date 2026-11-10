@@ -1,0 +1,35 @@
+---
+key: AIAD-128
+type: task
+title: Build the Postgres job queue with fair lanes, the worker loop and the
+  APScheduler enqueuer
+status: backlog
+parent: AIAD-24
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1250
+---
+## Goal
+`app.job` (tenant, lane `high|low`, kind, payload, dedupe key, run_after, attempts, lease) with dequeue by `FOR UPDATE SKIP LOCKED`: high lane first, then the tenant with the oldest `last_served_at`; `WORKER_CONCURRENCY` slots with one slot high-lane only; exponential retries; APScheduler only enqueues.
+
+Brief: [docs/tasks/AIAD-128.md](../../tasks/AIAD-128.md) · Requirements: REQ-012, REQ-008, REQ-001 · Sprint: 1 · Branch: `feat/AIAD-128-job-queue-worker-scheduler`
+
+## Areas likely touched
+- `backend/src/aiad/sync/queue.py`, `sync/worker.py`, `sync/scheduler.py`
+- `backend/migrations/versions/0006_job_queue.py`
+- `backend/tests/sync/test_queue.py`
+
+## Acceptance checks
+- Given a queued backfill and a queued incremental job, when a worker is free, then it takes the incremental first (REQ-012).
+- Given same-lane jobs of tenants A and B, when workers take jobs, then they alternate A, B, A, B.
+- Given a backfill that fills the low lane, when an incremental job is queued, then the high-only slot runs it within one poll interval.
+- Given `pg_policies` on `app.job`, when listed, then no policy uses `FOR ALL`.
+
+## Dependencies
+- AIAD-127
+
+## Log
+- 2026-11-10 (planner): created

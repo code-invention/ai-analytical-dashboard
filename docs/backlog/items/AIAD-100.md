@@ -1,0 +1,36 @@
+---
+key: AIAD-100
+type: task
+title: "External: prepare Dev and Staging on the shared VM (folders, deploy
+  users, keys, DNS, TLS, allow-list)"
+status: backlog
+parent: AIAD-96
+labels:
+  - devops
+  - risk:high
+  - sprint-0
+  - external
+estimate: M
+rank: 20
+---
+## Goal
+IT Operations prepares the host side of Dev and Staging before Sprint 1 (Gate 2 decision 3, OQ-41), so that the Sprint 1 deploy tasks can deploy.
+
+Brief: [docs/tasks/AIAD-100.md](../../tasks/AIAD-100.md) · Requirements: REQ-084, REQ-068, REQ-070 · Sprint: 0 (before Sprint 1) · Owner: IT Operations (external)
+
+## Areas likely touched
+- VM: `/opt/stacks/aiad-dev/`, `/opt/stacks/aiad-staging/` (mode 700, owner the deploy user)
+- GitHub repository secrets: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_HOST`, `AIAD_KNOWN_HOSTS`
+
+## Acceptance checks
+- Deploy users `deploy-dev` and `deploy-staging` exist with `restrict,command=` keys, `AllowUsers`, no password, no PTY or forwarding, fail2ban (OQ-42).
+- DNS and Let's Encrypt certificates for aiad-dev.code-invention.com and aiad-staging.code-invention.com work through nginx-proxy.
+- The proxy IP allow-list admits only the office network and the company VPN for Dev and Staging (REQ-068).
+- The four repository secrets exist (names from architecture §12); no value is in the repository.
+- After the compose task is merged, IT Operations fills `/opt/stacks/aiad-<env>/.env` (mode 600) from `deploy/.env.example` and installs `deploy/deploy.sh` as the forced command (see item X-ENV).
+
+## Dependencies
+- None.
+
+## Log
+- 2026-11-10 (planner): created

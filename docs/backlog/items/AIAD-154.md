@@ -1,0 +1,35 @@
+---
+key: AIAD-154
+type: task
+title: Reconcile deleted, deselected and excluded records nightly across raw,
+  core, aggregates and index
+status: backlog
+parent: AIAD-21
+labels:
+  - backend
+  - risk:high
+  - sprint-2
+estimate: M
+rank: 2040
+---
+## Goal
+At `RECONCILE_CRON` (02:00 Europe/Berlin) each connector's `reconcile()` lists source IDs; the core deletes missing records, deselected Jira projects and excluded TeamOS pages from `raw`, `core`, the curated aggregates and `core.document_chunk`, and logs counts in `app.sync_run`.
+
+Brief: [docs/tasks/AIAD-154.md](../../tasks/AIAD-154.md) · Requirements: REQ-009, REQ-075, REQ-057, REQ-010 · Sprint: 2 · Branch: `feat/AIAD-154-nightly-reconciliation`
+
+## Areas likely touched
+- `backend/src/aiad/sync/reconcile.py`, connector `reconcile()` methods
+- `backend/tests/sync/test_reconcile.py`
+
+## Acceptance checks
+- Given a record deleted in the source, when reconciliation runs, then it is gone from `raw`, `core`, aggregates and the index (REQ-009).
+- Given a deselected Jira project or an excluded page, when reconciliation runs, then all its stored and indexed data is gone (REQ-010, REQ-057).
+
+## Dependencies
+- AIAD-138
+- AIAD-145
+- AIAD-134
+- AIAD-136
+
+## Log
+- 2026-11-10 (planner): created

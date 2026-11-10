@@ -1,0 +1,31 @@
+---
+key: AIAD-144
+type: task
+title: Build the provider-agnostic model layer for OpenAI and Azure OpenAI
+status: backlog
+parent: AIAD-91
+labels:
+  - backend
+  - risk:medium
+  - sprint-1
+estimate: M
+rank: 1410
+---
+## Goal
+`aiad.ai_provider` exposes `chat()`, `chat_stream()` and `embed()` with adapters `openai` and `azure_openai` chosen by `AI_PROVIDER`; every call sends `store=false`, returns token counts, and computes cost from `AI_PRICE_TABLE`.
+
+Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-079, REQ-059 · Sprint: 1 · Branch: `feat/AIAD-144-provider-agnostic-model-layer`
+
+## Areas likely touched
+- `backend/src/aiad/ai_provider/base.py`, `ai_provider/openai.py`, `ai_provider/azure.py`, `ai_provider/pricing.py`
+- `backend/tests/ai_provider/test_contract.py`
+
+## Acceptance checks
+- Given the same contract test suite, when it runs with `AI_PROVIDER=openai` and with `azure_openai` (both mocked), then all tests pass without code changes (REQ-079).
+- Given a call, when it returns, then usage tokens and cost are present.
+
+## Dependencies
+- AIAD-104
+
+## Log
+- 2026-11-10 (planner): created

@@ -1,0 +1,35 @@
+---
+key: AIAD-157
+type: task
+title: Suggest client and project links across sources and add confirm and reject APIs
+status: backlog
+parent: AIAD-29
+labels:
+  - backend
+  - risk:medium
+  - sprint-2
+estimate: M
+rank: 2070
+---
+## Goal
+A worker job proposes links between MOCO, Jira, TeamOS and HubSpot clients and projects (trigram + embedding, small model for the reason text) into `core.link_suggestion` with confidence and reason; `GET /api/admin/link-suggestions`, `POST …/{id}/confirm|reject`; confirmed links go to `core.source_ref` (many-to-many); rejected pairs are never suggested again; queries use confirmed links only.
+
+Brief: [docs/tasks/AIAD-157.md](../../tasks/AIAD-157.md) · Requirements: REQ-017 · Sprint: 2 · Branch: `feat/AIAD-157-client-project-link-suggestions`
+
+## Areas likely touched
+- `backend/src/aiad/model/link_suggestions.py`, `backend/src/aiad/admin/links.py`
+- `backend/tests/admin/test_links.py`
+
+## Acceptance checks
+- Given unlinked records, when the job runs, then suggestions with reason and confidence exist (REQ-017).
+- Given a rejected suggestion, when the job runs again, then the pair is not suggested.
+- Given an unconfirmed suggestion, when a query uses the client, then only confirmed links count.
+
+## Dependencies
+- AIAD-133
+- AIAD-134
+- AIAD-136
+- AIAD-144
+
+## Log
+- 2026-11-10 (planner): created

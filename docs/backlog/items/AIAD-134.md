@@ -1,0 +1,34 @@
+---
+key: AIAD-134
+type: task
+title: Sync Jira issues, sprints and status changes for selected projects, never TAL
+status: backlog
+parent: AIAD-16
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1310
+---
+## Goal
+The Jira connector syncs issues (key, type, status, priority, assignee, dates, sprint, epic), sprints, status-change timestamps and user IDs for the projects selected in `app.connector`, with TAL excluded in code.
+
+Brief: [docs/tasks/AIAD-134.md](../../tasks/AIAD-134.md) · Requirements: REQ-004, REQ-010, REQ-077 · Sprint: 1 · Branch: `feat/AIAD-134-jira-connector`
+
+## Areas likely touched
+- `backend/src/aiad/connectors/jira/connector.py`, `jira/mapping.py`
+- `backend/tests/connectors/jira/test_jira.py`, fixtures (synthetic)
+
+## Acceptance checks
+- Given TAL in the selection, when the sync runs, then no TAL data is stored (REQ-004).
+- Given payloads with worklogs and comments, when the sync runs, then neither is stored.
+- Given two selected projects, when the sync runs, then only their issues are stored (REQ-010).
+
+## Dependencies
+- AIAD-130
+- AIAD-118
+- AIAD-102
+
+## Log
+- 2026-11-10 (planner): created

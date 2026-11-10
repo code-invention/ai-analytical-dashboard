@@ -1,0 +1,31 @@
+---
+key: AIAD-185
+type: task
+title: Ship the prebuilt Capacity and Delivery dashboard
+status: backlog
+parent: AIAD-43
+labels:
+  - frontend
+  - risk:high
+  - sprint-2
+estimate: S
+rank: 2350
+---
+## Goal
+A prebuilt dashboard shows utilization and billable ratio per person and per team and delivery health per project (OQ-18 default).
+
+Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-031, REQ-071 · Sprint: 2 · Branch: `feat/AIAD-185-capacity-delivery-dashboard`
+
+## Areas likely touched
+- `backend/src/aiad/dashboards/prebuilt/capacity_delivery.json`
+- `frontend/src/routes/dashboards/capacity.tsx`
+- `frontend/e2e/capacity.spec.ts`
+
+## Acceptance checks
+- Given synthetic data, when opened, then the widgets render per person, team and project (REQ-031).
+
+## Dependencies
+- AIAD-184
+
+## Log
+- 2026-11-10 (planner): created

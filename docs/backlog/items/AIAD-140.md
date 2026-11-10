@@ -1,0 +1,33 @@
+---
+key: AIAD-140
+type: task
+title: Create curated utilization, billable ratio and budget burn with agg_hours_daily
+status: backlog
+parent: AIAD-31
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1370
+---
+## Goal
+`curated.agg_hours_daily` (RLS, refreshed by the worker after each sync through an outbox event) and the views `v_utilization`, `v_billable_ratio`, `v_budget_burn` per period and per person, team, client and project, owned by `aiad_curated_owner`, SELECT-only for `aiad_app` and `aiad_ai`.
+
+Brief: [docs/tasks/AIAD-140.md](../../tasks/AIAD-140.md) · Requirements: REQ-019, REQ-066, REQ-071 · Sprint: 1 · Branch: `feat/AIAD-140-curated-utilization-burn`
+
+## Areas likely touched
+- `backend/migrations/versions/0011_curated_hours.py`
+- `backend/src/aiad/metrics/refresh.py`
+- `backend/tests/metrics/test_curated_hours.py`
+
+## Acceptance checks
+- Given synthetic data with known hours, when the views are queried, then utilization and billable ratio match hand-calculated values per person and team (REQ-019).
+- Given `aiad_app` or `aiad_ai`, when it tries INSERT, UPDATE or DELETE in `curated`, then Postgres rejects it.
+
+## Dependencies
+- AIAD-117
+- AIAD-129
+
+## Log
+- 2026-11-10 (planner): created

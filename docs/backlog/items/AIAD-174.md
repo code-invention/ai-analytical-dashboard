@@ -1,0 +1,32 @@
+---
+key: AIAD-174
+type: task
+title: "Run the evaluation in the deploy script: 10-case smoke on Dev, full set
+  on Staging"
+status: backlog
+parent: AIAD-53
+labels:
+  - devops
+  - risk:high
+  - sprint-2
+estimate: S
+rank: 2240
+---
+## Goal
+The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set, Staging also the management set per onboarded tenant) and fails the deploy on a failed run.
+
+Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-041, REQ-080, REQ-072 · Sprint: 2 · Branch: `ci/AIAD-174-eval-in-deploy-script`
+
+## Areas likely touched
+- `deploy/deploy.sh`, `deploy/tests/*`
+- `deploy/.env.example` (`EVAL_SMOKE_CASES`)
+
+## Acceptance checks
+- Given an eval exit code 1, when the deploy runs, then the JSON summary has `"eval":"failed"` and the workflow fails (REQ-041).
+
+## Dependencies
+- AIAD-173
+- AIAD-110
+
+## Log
+- 2026-11-10 (planner): created

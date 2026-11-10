@@ -1,0 +1,37 @@
+---
+key: AIAD-217
+type: task
+title: Write the Locust load test and Playwright timing for dashboards, chat and
+  fair share
+status: backlog
+parent: AIAD-83
+labels:
+  - qa
+  - risk:medium
+  - sprint-3
+estimate: M
+rank: 3270
+---
+## Goal
+A Locust (MIT) profile runs 50 users for 15 minutes (40 dashboard, 10 chat) against the Production stack before go-live with `seed-synthetic --scale perf` for 3 tenants × 24 months; Playwright measures navigation start to all widgets rendered for the three prebuilt dashboards; a contention scenario checks the 1/n fair share.
+
+Brief: [docs/tasks/AIAD-217.md](../../tasks/AIAD-217.md) · Requirements: REQ-071, REQ-073, REQ-081, REQ-072 · Sprint: 3 · Branch: `test/AIAD-217-performance-load-tests`
+
+## Areas likely touched
+- `perf/locustfile.py`, `perf/README.md`
+- `frontend/e2e/perf-timing.spec.ts`
+
+## Acceptance checks
+- Given the run, when it ends, then the report shows p95 per prebuilt dashboard < 2 s (REQ-071) and error rate < 1% (REQ-073).
+- Given 3 tenants at full chat load, when the run ends, then each got at least 1/3 of provider grants (REQ-081).
+
+## Dependencies
+- AIAD-184
+- AIAD-185
+- AIAD-183
+- AIAD-162
+- AIAD-119
+- AIAD-207
+
+## Log
+- 2026-11-10 (planner): created

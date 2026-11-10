@@ -1,0 +1,35 @@
+---
+key: AIAD-147
+type: task
+title: Compile widget queries to SQL on curated views with allowlists, batching
+  and ETag
+status: backlog
+parent: AIAD-36
+labels:
+  - backend
+  - risk:medium
+  - sprint-1
+estimate: M
+rank: 1440
+---
+## Goal
+`POST /api/query` takes a batch of widget queries, compiles each to parameterised SQL on `curated` only (allowlisted metrics, dimensions, filters, date and client filters), runs them under the user's RLS context, and returns rows plus freshness and metric definition version, with an ETag keyed by tenant, spec and last sync time.
+
+Brief: [docs/tasks/AIAD-147.md](../../tasks/AIAD-147.md) · Requirements: REQ-024, REQ-027, REQ-071, REQ-036 · Sprint: 1 · Branch: `feat/AIAD-147-query-compiler`
+
+## Areas likely touched
+- `backend/src/aiad/metrics/compiler.py`, `backend/src/aiad/api/query.py`
+- `backend/tests/metrics/test_compiler.py`
+
+## Acceptance checks
+- Given a spec with an unknown dimension or metric, when compiled, then AIAD returns 422.
+- Given a date range and client filter, when the batch runs, then each query applies them where the dimension exists and flags `filter_not_applicable` otherwise (REQ-027).
+- Given an unchanged last sync time, when the same request repeats with `If-None-Match`, then AIAD returns 304.
+
+## Dependencies
+- AIAD-146
+- AIAD-140
+- AIAD-142
+
+## Log
+- 2026-11-10 (planner): created

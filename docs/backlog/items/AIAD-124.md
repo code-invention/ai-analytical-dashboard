@@ -1,0 +1,34 @@
+---
+key: AIAD-124
+type: task
+title: Map Entra groups to tenant roles, add GET /api/me, tenant switch and the
+  group-map CLI
+status: backlog
+parent: AIAD-64
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1210
+---
+## Goal
+At each login the `groups` claim maps through `app.tenant_group_map` to (tenant, role); users with no AIAD group get "no access"; `GET /api/me` returns the user, tenants, roles and active tenant; `PUT /api/me/active-tenant` switches tenant and rotates the session ID; `aiad tenant-groups set <tenant> <role> <group-object-id>` (server CLI, owner role) maintains the map.
+
+Brief: [docs/tasks/AIAD-124.md](../../tasks/AIAD-124.md) · Requirements: REQ-052, REQ-051 · Sprint: 1 · Branch: `feat/AIAD-124-roles-from-entra-groups`
+
+## Areas likely touched
+- `backend/src/aiad/auth/roles.py`, `backend/src/aiad/api/me.py`, `backend/src/aiad/cli.py`
+- `backend/tests/auth/test_roles.py`
+
+## Acceptance checks
+- Given a member of "AIAD Management – Code Invention", when the user signs in, then `/api/me` shows Management in Code Invention only (REQ-052).
+- Given a user in no AIAD group, when the user signs in, then `/api/me` returns `{"access":"none"}` and data APIs return 403.
+- Given a user in two tenants, when the user switches tenant, then the old session ID is invalid and the new one has the new active tenant (REQ-051).
+- Given a group removed in Entra, when the user signs in again, then the role is gone.
+
+## Dependencies
+- AIAD-122
+
+## Log
+- 2026-11-10 (planner): created

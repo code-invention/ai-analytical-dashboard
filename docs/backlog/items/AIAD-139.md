@@ -1,0 +1,34 @@
+---
+key: AIAD-139
+type: task
+title: Match people across Entra ID, MOCO and Jira by email with manual overrides
+status: backlog
+parent: AIAD-30
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1360
+---
+## Goal
+After each sync a worker job links `core.person_identity` records of Entra (from `app.user_account`), MOCO and Jira with the same company email (case ignored) to one `core.person`; `GET /api/admin/people/unmatched` lists people without a match; `PUT /api/admin/people/{id}/identities` sets a manual override that later syncs keep.
+
+Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-018 · Sprint: 1 · Branch: `feat/AIAD-139-people-matching`
+
+## Areas likely touched
+- `backend/src/aiad/model/people_matching.py`, `backend/src/aiad/admin/people.py`
+- `backend/tests/admin/test_people.py`
+
+## Acceptance checks
+- Given `A.Person@x` in MOCO and `a.person@x` in Jira, when matching runs, then both link to one person (REQ-018).
+- Given a manual override, when the next sync runs, then the override stays.
+- Given a person without a match, when the Admin opens the list, then the person is in "unmatched".
+
+## Dependencies
+- AIAD-132
+- AIAD-134
+- AIAD-124
+
+## Log
+- 2026-11-10 (planner): created

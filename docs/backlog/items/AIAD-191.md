@@ -1,0 +1,33 @@
+---
+key: AIAD-191
+type: task
+title: Build the client/project mapping screen and the people mapping screen
+status: backlog
+parent: AIAD-29
+labels:
+  - frontend
+  - risk:low
+  - sprint-3
+estimate: M
+rank: 3010
+---
+## Goal
+Admins see suggestions with reason and confidence, confirm or reject them, link several records of one source to a client, and see unmatched people with a manual override form.
+
+Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-017, REQ-018 · Sprint: 3 · Branch: `feat/AIAD-191-mapping-screens`
+
+## Areas likely touched
+- `frontend/src/routes/admin/mapping.tsx`, `frontend/src/routes/admin/people.tsx`, `frontend/src/features/mapping/*`
+- tests next to the components
+
+## Acceptance checks
+- Given a suggestion, when the Admin confirms it, then it leaves the list and shows as linked (REQ-017).
+- Given an unmatched person, when the Admin sets identities, then the person leaves the unmatched list (REQ-018).
+- Keyboard only: all actions work with visible focus (REQ-076).
+
+## Dependencies
+- AIAD-157
+- AIAD-139
+
+## Log
+- 2026-11-10 (planner): created

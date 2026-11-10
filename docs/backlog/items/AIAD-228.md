@@ -1,0 +1,32 @@
+---
+key: AIAD-228
+type: task
+title: Show at-risk flags with rule texts and the thresholds settings screen
+status: backlog
+parent: AIAD-44
+labels:
+  - frontend
+  - risk:low
+  - sprint-3
+estimate: S
+rank: 3380
+---
+## Goal
+The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits thresholds and margin targets.
+
+Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-032, REQ-076 · Sprint: 3 · Branch: `feat/AIAD-228-at-risk-flags-settings`
+
+## Areas likely touched
+- `frontend/src/features/risk/*`, `frontend/src/routes/settings/risk.tsx`
+- tests next to the components
+
+## Acceptance checks
+- Given a flagged project, when shown, then the badge names the rules in text (REQ-032).
+
+## Dependencies
+- AIAD-227
+- AIAD-184
+- AIAD-183
+
+## Log
+- 2026-11-10 (planner): created

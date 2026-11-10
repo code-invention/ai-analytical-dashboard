@@ -1,0 +1,35 @@
+---
+key: AIAD-112
+type: task
+title: "External: fill Dev and Staging .env from deploy/.env.example and install
+  deploy.sh"
+status: backlog
+parent: AIAD-82
+labels:
+  - devops
+  - risk:high
+  - sprint-1
+  - external
+estimate: S
+rank: 1090
+---
+## Goal
+IT Operations copies `deploy/compose.yaml` and `deploy/deploy.sh` to `/opt/stacks/aiad-dev` and `/opt/stacks/aiad-staging`, fills `.env` (mode 600), sets the forced commands and runs the Dev `api` → Staging `db` connection test.
+
+Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-070, REQ-084 · Sprint: 1 · Owner: IT Operations (external)
+
+## Areas likely touched
+- VM `/opt/stacks/aiad-<env>/`
+
+## Acceptance checks
+- `.env` mode 600, owner the deploy user (REQ-070).
+- The Dev `api` container cannot connect to the Staging `db` (REQ-084).
+- The forced command runs `deploy.sh` only.
+
+## Dependencies
+- AIAD-108
+- AIAD-110
+- AIAD-100
+
+## Log
+- 2026-11-10 (planner): created

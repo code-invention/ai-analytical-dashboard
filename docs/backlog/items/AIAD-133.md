@@ -1,0 +1,32 @@
+---
+key: AIAD-133
+type: task
+title: Sync MOCO clients, projects, tasks, budgets, invoices, planned billing
+  and internal cost rates
+status: backlog
+parent: AIAD-15
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1300
+---
+## Goal
+The MOCO connector adds clients, projects, tasks, budgets, invoices, planned billing and internal cost rates, mapped into `core`, with backfill and incremental.
+
+Brief: [docs/tasks/AIAD-133.md](../../tasks/AIAD-133.md) · Requirements: REQ-003, REQ-053 · Sprint: 1 · Branch: `feat/AIAD-133-moco-projects-finance`
+
+## Areas likely touched
+- `backend/src/aiad/connectors/moco/connector.py`, `moco/mapping.py`
+- `backend/tests/connectors/moco/test_projects_finance.py`
+
+## Acceptance checks
+- Given synthetic MOCO data, when the sync runs, then every listed entity is in `core` with the tenant's ID.
+- Given an Admin-only context, when it reads `core.internal_cost_rate`, then 0 rows return (REQ-053).
+
+## Dependencies
+- AIAD-132
+
+## Log
+- 2026-11-10 (planner): created

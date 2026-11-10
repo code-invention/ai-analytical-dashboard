@@ -1,0 +1,34 @@
+---
+key: AIAD-172
+type: task
+title: "Build the evaluation harness: aiad eval CLI, grading and app.eval_run"
+status: backlog
+parent: AIAD-53
+labels:
+  - backend
+  - risk:medium
+  - sprint-2
+estimate: M
+rank: 2220
+---
+## Goal
+`aiad eval --set synthetic|management [--cases N]` runs cases against the `eval` tenant (or per onboarded tenant for the management set), grades numbers within the stated rounding and text by a rubric on the small model, stores case ID, pass/fail, latency, tokens and cost in `app.eval_run` (no answer text for the management set), prints score, median and max latency, and exits 1 when the score is under 90% or any injection case fails.
+
+Brief: [docs/tasks/AIAD-172.md](../../tasks/AIAD-172.md) · Requirements: REQ-041, REQ-080, REQ-072 · Sprint: 2 · Branch: `feat/AIAD-172-eval-harness-cli`
+
+## Areas likely touched
+- `backend/src/aiad/eval/runner.py`, `eval/grading.py`, `eval/cases.py`
+- `backend/migrations/versions/0021_eval_tables.py` (`app.eval_case`, `app.eval_run`)
+- `backend/tests/eval/test_runner.py`
+
+## Acceptance checks
+- Given a score of 89%, when the run ends, then the exit code is 1 (REQ-041, REQ-080).
+- Given the stored results of a management run, when read, then they contain no answer text (REQ-041).
+- Given a run, when it ends, then median and max latency are printed and stored (REQ-072).
+
+## Dependencies
+- AIAD-162
+- AIAD-119
+
+## Log
+- 2026-11-10 (planner): created

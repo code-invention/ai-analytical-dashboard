@@ -1,0 +1,34 @@
+---
+key: AIAD-218
+type: task
+title: Add browser token and CSRF E2E tests and prepare the endpoint security
+  review pack
+status: backlog
+parent: AIAD-80
+labels:
+  - qa
+  - risk:medium
+  - sprint-3
+estimate: M
+rank: 3280
+---
+## Goal
+Playwright checks that after login no access or refresh token is in cookies (except the httpOnly session), storage or responses; a test calls every state-changing route without CSRF and expects 403; `docs/security/review-pack.md` lists TLS, headers, open ports, routes without auth, SSH set-up and the OWASP Top 10 results for IT Operations (OQ-38).
+
+Brief: [docs/tasks/AIAD-218.md](../../tasks/AIAD-218.md) · Requirements: REQ-068, REQ-064, REQ-050, REQ-070 · Sprint: 3 · Branch: `test/AIAD-218-security-checks-review-pack`
+
+## Areas likely touched
+- `frontend/e2e/security.spec.ts`
+- `backend/tests/security/test_csrf_all_routes.py`
+- `docs/security/review-pack.md`
+
+## Acceptance checks
+- Given a logged-in browser (fake IdP), when storage and responses are inspected, then no token is found (REQ-068).
+- Given the pack, when IT Operations reviews it, then each OWASP item has evidence or a finding.
+
+## Dependencies
+- AIAD-123
+- AIAD-113
+
+## Log
+- 2026-11-10 (planner): created
