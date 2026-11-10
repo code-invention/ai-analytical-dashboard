@@ -753,7 +753,16 @@ paths:
             schema:
               type: object
               properties:
-                baseUrl: { type: string, format: uri }
+                baseUrl:
+                  type: string
+                  format: uri
+                  description: >-
+                    Per-account host for MOCO and Jira. The server checks it (SSRF, OWASP A10):
+                    HTTPS only; the host must match the domain allow-list of the source
+                    (MOCO *.mocoapp.com, Jira *.atlassian.net); no IP literals; no private,
+                    loopback or link-local ranges; no port other than 443. Otherwise the
+                    server returns 422. TeamOS (Notion) and HubSpot use fixed API hosts,
+                    so the server ignores baseUrl for them.
                 secret: { type: string, writeOnly: true }
                 account: { type: string }
               required: [secret]

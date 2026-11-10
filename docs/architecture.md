@@ -55,8 +55,10 @@ flowchart TB
       VOL[("uploads volume")]
     end
     EGRESS["egress network<br/>(outbound HTTPS only)"]
+    APPNET["app network (internal: true)<br/>web and api only"]
   end
-  BROWSER["Browser"] -- HTTPS --> NGX --> WEB --> API
+  BROWSER["Browser"] -- HTTPS --> NGX --> WEB
+  WEB -- "/api/*, /health" --> APPNET --> API
   API --> DB
   WRK --> DB
   API --- VOL
@@ -101,8 +103,10 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 ### 3.2 Row-level security
 
 - **Session settings per transaction (REQ-066):** the API and the worker start every transaction with `select set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true), set_config('app.roles', :r, true)`. This is the parameterised form of `SET LOCAL`; the values end with the transaction. A FastAPI dependency and a worker job wrapper do this; no code path opens a session without them. The worker job wrapper sets `app.tenant_id` from the job and `app.roles = 'worker'`.
-- **Who can set the settings:** a migration revokes EXECUTE on `pg_catalog.set_config(text,text,boolean)` from PUBLIC and grants it only to `aiad_app` and `aiad_worker`. `aiad_ai` has no EXECUTE on `set_config`, so it can never change the settings.
-- **AI tool connection:** in one transaction, the `api` sets tenant, user and roles with `set_config` as `aiad_app`, then runs `SET LOCAL ROLE aiad_ai`. The model input is one SELECT only, so it cannot reach `RESET ROLE` or `SET`.
+- **AI tool connection:** in one transaction, the `api` sets tenant, user and roles with `set_config` as `aiad_app`, then runs `SET LOCAL ROLE aiad_ai`. Three controls then protect the settings and the role:
+  - The `api` executes the model SQL as exactly one statement (psycopg extended protocol, which rejects multiple statements). This blocks a second statement after the SELECT.
+  - The sqlglot check accepts only one SELECT. It rejects `SET`, `RESET`, `SET ROLE`, all other statement types and multiple statements. This blocks `SET app.*`, `RESET ROLE` and `SET ROLE aiad_app`.
+  - A migration revokes EXECUTE on `pg_catalog.set_config(text,text,boolean)` from PUBLIC and grants it only to `aiad_app`, `aiad_worker` and `aiad_owner` (migrations and the backup script; `pg_dump` calls `set_config`). This blocks the remaining path: a `set_config` call inside a SELECT.
 - **Policies:** every table has `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
   - Tenant: `tenant_id = current_setting('app.tenant_id', true)`. A missing setting gives NULL, so no rows match.
   - Business data (`core`, `curated` aggregates): also `'management' = ANY(string_to_array(current_setting('app.roles', true), ','))`. An Admin without Management sees no business rows (REQ-053). Exception: the write policies on the `raw`, `core` and `curated` aggregate tables apply `TO aiad_worker` with a tenant match only.
@@ -116,7 +120,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 
 | Role | Used by | Privileges |
 | --- | --- | --- |
-| `aiad_owner` | Migration job (Alembic, one-off container at deploy) | Owns schemas and tables; DDL; BYPASSRLS for data migrations only |
+| `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations and backups only; EXECUTE `set_config` |
 | `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
 | `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()`; EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
@@ -128,6 +132,7 @@ The agent's widget apply path does not use `aiad_ai`; the API writes the approve
 
 - **Isolation suite (REQ-066, REQ-085):** pytest against PostgreSQL 16 in CI, with synthetic data for three tenants plus `eval`. For each tenant user it queries every `core`, `curated`, `app` and `agent` table and calls every data endpoint; the expected count of foreign rows is 0. The suite reads the table list from `information_schema`, so a new table without a policy fails it.
 - **Settings test (REQ-066, REQ-067):** as `aiad_ai`, call `set_config('app.tenant_id', …)`; the expected result is "permission denied".
+- **Parser test (REQ-067):** the sqlglot check rejects `SET app.tenant_id …`, `RESET ROLE`, `SET ROLE aiad_app` and a two-statement input; the single-statement executor rejects the two-statement input too.
 - **Pool test:** run a transaction with settings, return the connection, run a query without settings: 0 rows.
 - **Schema test (REQ-016):** every table in the four schemas has `tenant_id NOT NULL` and `relforcerowsecurity = true`.
 - **Grant test (REQ-055, REQ-067):** list privileges of `aiad_ai` and `aiad_app`; the AI role has SELECT on `curated` only; nobody but the purge function can delete audit rows.
@@ -251,7 +256,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | REQ-081 | Cap never exceeded beyond in-flight; ≥ 1/n share | Guard node; fair-share limiter | Unit tests; load test with 3 tenants |
 | REQ-082 | Audit 12 months | Daily `app.purge_audit()` job | Test with back-dated rows |
 | REQ-083 | Desktop browsers, English UI | Playwright projects for Chromium (Chrome, Edge) and Firefox; min width 1280 px (OQ-24) | E2E suite per browser |
-| REQ-084 | Environment isolation on the VM | ADR-002: separate Compose projects, networks, volumes, `.env`; limits (table below) | CI check of `deploy/compose.yaml`; Dev `api` → Staging `db` connection test by IT Ops |
+| REQ-084 | Environment isolation on the VM | ADR-002: separate Compose projects, networks, volumes, `.env`; limits (table below) | CI check of `deploy/compose.yaml` (also: only `web` and `api` share the `app` network); Dev `api` → Staging `db` connection test by IT Ops |
 
 **Resource limits per service (REQ-084, starting values; IT Ops reviews after the Sprint 1 backfill):**
 
@@ -270,7 +275,7 @@ The shared proxy needs about 0.25 CPU / 256 MB. On the shared VM the memory limi
 - **Authorization:** roles from `app.tenant_group_map` (group object ID → tenant, role), evaluated at each login (REQ-052). Users without an AIAD group get "no access" (REQ-052). One active tenant per session (OQ-23, REQ-051). Route dependencies enforce roles; Admin-only users get 403 on data APIs (REQ-053); RLS enforces tenant and role in the database.
 - **Secrets (ADR-009):** app secrets in `/opt/stacks/aiad-<env>/.env` (mode 600); source credentials AES-256-GCM encrypted in `app.connector_credential`; deploy keys as GitHub repository secrets; nothing in code, Compose file, images, logs or prompts (REQ-070).
 - **Data protection:** TLS 1.2+ at the proxy; database only on the internal network; backups encrypted (age or GPG) before they leave the VM; disk encryption is IT Ops' choice for the VM; never-store list enforced in code (REQ-077).
-- **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: outbound calls only to configured source base URLs per connector (allowlist), no user-supplied URLs.
+- **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: no free user-supplied URLs; the connector base URL is checked against a per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`; Notion and HubSpot use fixed API hosts), HTTPS and port 443 only, no IP literals, no private or link-local ranges.
 - **Upload handling (REQ-046):** 20 MB app limit, type check by content (CSV, XLSX via `openpyxl` read-only, no macros), processed as data only (REQ-069), original deleted after mapping (OQ-33).
 - **Endpoint security review (REQ-064, OQ-38):** IT Operations reviews TLS, headers, open ports and paths, authentication on every route, SSH configuration (OQ-42) and the OWASP checklist results; high or critical findings block Gate 4.
 

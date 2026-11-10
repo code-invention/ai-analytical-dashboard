@@ -9,7 +9,7 @@ PRD section 7 (IT Operations, 2026-11-09) fixes the hosting: one VM on a Code In
 
 ## Decision
 - One Compose project per environment in `/opt/stacks/aiad-<env>` (`aiad-dev`, `aiad-staging`, `aiad-prod`), each with its own database volume, upload volume, networks and `.env`. Services: `web`, `api`, `worker`, `db` (PostgreSQL 16 + pgvector).
-- Networks per environment: `internal` (`internal: true`; `db`, `api`, `worker`), `egress` (`api`, `worker`; outbound HTTPS to sources and OpenAI), and the shared `proxy` network (`web` only). No service publishes a port. No network joins two environments.
+- Networks per environment: `internal` (`internal: true`; `db`, `api`, `worker`), `app` (`internal: true`; `web` and `api` only; `web` forwards `/api/*` and `/health` to `api`), `egress` (`api`, `worker`; outbound HTTPS to sources and OpenAI), and the shared `proxy` network (`web` only). No service publishes a port. No network joins two environments.
 - CPU and memory limits and `restart: unless-stopped` on every service. Starting limits: Production 2 vCPU / 6 GB, Staging 1 vCPU / 4 GB, Dev 1 vCPU / 4 GB (split per service in `docs/architecture.md`).
 - One shared nginx-proxy + acme-companion stack (`/opt/stacks/proxy`, IT Operations). Per-host `vhost.d` files: IP allow-list (office network and VPN) for Dev and Staging; 25 MB body limit; 300 s read timeout and no buffering for `/api/chat/*`. Webhook paths are public on Staging and Production only.
 - **OQ-42:** SSH stays open to the internet for the deploy user only, with `restrict,command="/opt/deploy/deploy-<env>.sh"` keys, `AllowUsers`, no password login, no forwarding, no PTY, and fail2ban. Administrators log in from the office network only. The endpoint security review (REQ-064, OQ-38) checks this.
@@ -23,7 +23,7 @@ PRD section 7 (IT Operations, 2026-11-09) fixes the hosting: one VM on a Code In
 | Self-hosted GitHub runner on the VM (named in a `project.yaml` comment) | No inbound SSH; reaches VPN-only URLs | The runner needs Docker access (root-equivalent) on a VM with real data; any workflow change runs on the VM; GitHub-hosted + SSH needs no long-running agent |
 
 ## Consequences
-- Isolation tests in CI check the Compose config: no published port, limits and restart policy on every service, `db` only on `internal` (REQ-084).
+- Isolation tests in CI check the Compose config: no published port, limits and restart policy on every service, `db` only on `internal`, and only `web` and `api` on `app` (REQ-084).
 - GitHub-hosted runners cannot reach the VPN-only Dev and Staging URLs. The deploy script on the VM runs the health check and the evaluation run locally and returns the result over SSH (see ADR-011).
 - Resources are tight (14 GB of limits plus the proxy and the OS on 16 GB). IT Operations reviews the sizing after the Sprint 1 backfill.
 - Ubuntu 22.04 standard support ends in April 2027. The shared VM upgrades to 24.04 before April 2027.

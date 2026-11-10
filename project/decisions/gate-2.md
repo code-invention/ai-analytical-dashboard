@@ -160,7 +160,7 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 ## Cost
 - **Hosting (cash, per month):** Dev €0, Staging €0, Production €4–12 (EU off-site backups); add €15–40 only if the Sprint 1 memory review moves Production to a rented VM. Notional server share: €5–15 Dev/Staging, €10–30 Production. GitHub Actions overage up to about USD 15 per month.
 - **Product runtime AI (OpenAI, per month, prices of 2026-11-10):** v1 Code Invention only: ≈USD 200 (mid-tier model) or ≈USD 65 (small model). All three tenants: ≈USD 330 or ≈USD 105. The evaluation runs are about half of this. One-time index backfill under USD 10 per tenant. Suggested starting caps: USD 150 (Code Invention), USD 100 (EW-Tec, futurebrains).
-- **Delivery-agent tokens so far:** Discovery ≈633k; Architecture ≈380k (solution-architect 212,253, devops-engineer 54,722 for AIAD-98, orchestrator ≈110k). Total ≈1.0M tokens. USD is not measured; token caps per phase in decision 14.
+- **Delivery-agent tokens so far:** Discovery ≈633k; Architecture ≈655k (solution-architect ≈371k incl. the PR #5 review rounds, devops-engineer 54,722 for AIAD-98, orchestrator ≈230k). Total ≈1.3M tokens (`docs/metrics.md`). USD is not measured; token caps per phase in decision 14.
 - **Estimate for the remaining phases:** Planning 1.3–2.0M; build 27–51M for 3 sprints; QA and release 3.6–6.4M; total 32–60M tokens (`docs/architecture.md` §15.3).
 
 ## Tech Lead notes
