@@ -11,7 +11,7 @@ decided_at:
 
 ## Summary (3 lines max)
 Discovery turned the PRD into 85 requirements (66 stories, 19 NFRs) in 12 epics and 85 backlog stories, for three tenants: Code Invention, EW-Tec and futurebrains (Tech Lead decision, 2026-11-10).
-Rollout order: Code Invention first, with only the sources where real data access is available; EW-Tec and futurebrains follow (new REQ-085, AIAD-97). No requirement was dropped.
+Rollout order: Code Invention first, with only the sources where real data access is available; EW-Tec and futurebrains follow (new REQ-085, AIAD-97). No requirement was dropped, but the v1 acceptance scope is narrower: Gate 4 checks Code Invention with MOCO, Jira and TeamOS (decision 9).
 The Tech Lead answered decisions 1–4 on 2026-11-10 (OQ-01, OQ-03, OQ-04, OQ-22), plus OQ-43 and OQ-44. No open question blocks this gate; it waits only for the Tech Lead's approval.
 
 ## What was produced
@@ -24,10 +24,10 @@ The Tech Lead answered decisions 1–4 on 2026-11-10 (OQ-01, OQ-03, OQ-04, OQ-22
 
 ## Decisions needed from the Tech Lead
 Blocking Gate 1, all answered by the Tech Lead on 2026-11-10:
-1. **OQ-01 Real data outside production. Answered.** Real Code Invention data in Dev and Staging is confirmed; an ADR records the exception at Gate 2. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD. Real data never goes into the repository, tests, tickets, logs or AI agent prompts, so the consent clause in `docs/ai-usage-policy.md` section 2 does not apply. **Tech Lead decision (2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no further GDPR documentation (no named lawful basis, no DPIA, no DPA). The Tech Lead owns this decision.
+1. **OQ-01 Real data outside production. Answered.** Real Code Invention data in Dev and Staging is confirmed; an ADR records the exception at Gate 2. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD. Real data never goes into the repository, tests, tickets or logs. By default, agents and E2E test accounts do not access real tenant data. The Tech Lead may permit an agent to see real data for a specific task, case by case; the permission is recorded on the task. For the consent clause in `docs/ai-usage-policy.md` section 2, the Tech Lead's per-task permission is the decision on record. **Tech Lead decision (2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no GDPR paperwork of any kind, also with the AI provider: no named lawful basis, no DPIA and no DPA with any party. The Tech Lead owns this decision.
 2. **OQ-03 UAT owner and metric approver. Answered.** The COO (Mendim Mustafa) is the UAT owner and metric approver for Code Invention. EW-Tec and futurebrains need no formal signed sign-off; their contacts are named before their onboarding (no Gate 1 block).
 3. **OQ-04 Sources per tenant. Answered for Code Invention.** Code Invention has real data access now to MOCO, Jira and TeamOS. HubSpot follows when access exists. EW-Tec and futurebrains confirm their sources before their onboarding.
-4. **OQ-22 Lawful basis for per-person utilization and hours. Answered.** The data may be used; the lawful basis is confirmed. No owner, date or Gate 1 condition remains. **Tech Lead decision (2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no further GDPR documentation (no named lawful basis, no DPIA, no DPA). The Tech Lead owns this decision.
+4. **OQ-22 Lawful basis for per-person utilization and hours. Answered.** The data may be used; the lawful basis is confirmed. No owner, date or Gate 1 condition remains. **Tech Lead decision (2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no GDPR paperwork of any kind, also with the AI provider: no named lawful basis, no DPIA and no DPA with any party. The Tech Lead owns this decision.
 
 Also answered on 2026-11-10: futurebrains has its own source accounts (OQ-43); no change request and no onboarding dates for EW-Tec and futurebrains (OQ-44).
 
@@ -36,6 +36,7 @@ Accept as defaults now (answer later, at the listed time):
 6. All other OQs (OQ-05 to OQ-44 except the above) proceed on their proposed defaults until answered. Recommendation: approve.
 7. Proposed measurable targets that the PRD does not state (e.g. p95 for the 2 s dashboard load, ≥10 prompt-injection test cases, Capacity & Delivery dashboard content, OQ-18) are marked "proposed" in `docs/requirements.md`. Recommendation: accept as working targets.
 8. **Token spend.** Token spend is tracked in tokens per phase and agent, not USD, because no cost command is available. The Tech Lead applies the 80% pause rule by judgement until a measurement exists. Recommendation: accept.
+9. **v1 acceptance scope. Answered by the Tech Lead on 2026-11-10.** Gate 4 is judged on Code Invention only, with MOCO, Jira and TeamOS. The success criteria that need HubSpot (SC2, SC4) apply when HubSpot access exists. EW-Tec and futurebrains are checked at their onboarding (REQ-085). No requirement is dropped. PRD section 10 records this.
 
 For Gate 2 (no action at Gate 1):
 - **Production protection on GitHub Free (OQ-30):** no branch protection, CODEOWNERS enforcement or required reviewers on private repos. Proposed: (A) actor guard in the production deploy workflow so only `orges-ci` can start it; (D) separate production VM before go-live; plus the PRD's server-side controls (forced-command deploy keys, IT Ops owns `compose.yaml`/`.env`). CODEOWNERS for IT Ops is not enforced on Free.
@@ -160,7 +161,7 @@ Before Sprint 1 (Gate 3):
 - The PRD changed during Discovery (commit 5c81602, and the tenant change and answers of 2026-11-10); further changes may need a requirements update.
 
 ## Cost
-- Token usage so far (Discovery, `docs/metrics.md`): product-analyst (Opus) ≈102k, ≈170k and ≈201k subagent tokens in three runs; orchestrator ≈102k. Total ≈575k tokens.
+- Token usage so far (Discovery, `docs/metrics.md`): product-analyst (Opus) 160,411, ≈170k and ≈201k subagent tokens in three runs (≈531k); orchestrator ≈102k. Total ≈633k tokens. USD is not measured.
 - The USD value is not measurable in this setup (Claude subscription, no cost command). The cap in `project/project.yaml` (`token_cap_usd: 500`, pause at 80%) cannot be checked in USD; the Orchestrator reports token totals at each gate instead.
 - Estimated hosting cost: Gate 2 (own VM provided by IT Ops).
 

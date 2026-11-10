@@ -11,9 +11,9 @@ labels:
 ---
 As a Management user, I want all data and AI processing to stay in the EU, so that we meet GDPR and client expectations.
 
-**Requirement:** All environments and backups are in the EU. The OpenAI API project uses EU data residency, a DPA and no training on AIAD data. The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region.
+**Requirement:** All environments and backups are in the EU. The OpenAI API project uses EU data residency and no training on AIAD data. No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region.
 
-**Target:** 100% of hosting, backup and AI endpoints in the EU (checked in the architecture review). DPA on file before Sprint 2. Switching the provider needs configuration only, no change to the agent tools.
+**Target:** 100% of hosting, backup and AI endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
 
 ## Acceptance criteria
 - Given the deployed configuration, when the reviewer lists every external endpoint that receives data, then each is in the EU.

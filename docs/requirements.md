@@ -95,7 +95,7 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 - EW-Tec data from tools that EW-Tec does not share comes in through uploads. The same rule applies to futurebrains (Tech Lead decision, 2026-11-10; OQ-04).
 - IT Operations provides the Entra groups and app registration, and the AIAD service users in MOCO, Jira and HubSpot for each company (three tenants).
 - An Atlassian admin enables token login for the Rovo MCP server. A MOCO admin switches on MOCO's AI/MCP feature as read-only.
-- The OpenAI API project with EU data residency and a DPA exists before Sprint 2.
+- The OpenAI API project with EU data residency exists before Sprint 2.
 - Management delivers the question set in Sprint 1 and approves the metrics by the end of Sprint 1.
 
 ## Epics
@@ -1075,7 +1075,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-078: Control real data outside production
 
 - **Tracker:** AIAD-90 · **Priority:** Must · **PRD:** 5 · **Labels:** data, devops, risk:high
-- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). This applies to all three tenants. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD (Tech Lead decision, 2026-11-10). Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tests, tickets, logs or AI agent prompts. Agents never see real data, so the written-consent clause in `docs/ai-usage-policy.md` section 2 does not apply. Synthetic seed data is allowed until real API access is ready.
+- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). This applies to all three tenants. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD (Tech Lead decision, 2026-11-10). Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tests, tickets or logs. By default, agents and E2E test accounts do not access real tenant data. The Tech Lead may permit an agent to see real data for a specific task, case by case; the permission is recorded on the task. For the written-consent clause in `docs/ai-usage-policy.md` section 2, the Tech Lead's per-task permission is the decision on record. Synthetic seed data is allowed until real API access is ready.
 - **Measurable target:** ADR approved before the first real sync into Dev; 0 real records in the repository and test fixtures (review checklist on every PR).
 - **Story:** As a Tech Lead, I want real data in Dev and Staging only under recorded approval and the same hardening as Production, so that we follow the data rules and the Tech Lead's decisions.
 
@@ -1083,15 +1083,15 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - Given no approved ADR, when the code reviewer checks a pull request and the Tech Lead checks the Gate 2 pack, then they confirm that no real-data credentials reach Dev or Staging (review check, no automated test).
 - Given any pull request, when the review checklist runs, then the repository, tests and fixtures contain no real record.
-- Given an AI agent prompt, ticket or log of the delivery team, when the reviewer checks it, then it contains no real source data.
+- Given an AI agent prompt, ticket or log of the delivery team, when the reviewer checks it, then it contains no real source data, unless the task records the Tech Lead's permission for that task.
 
 **Notes:** OQ-01 answered: real Code Invention data in Dev and Staging is confirmed (ADR at Gate 2), and no written agreements are needed (Tech Lead decision, 2026-11-10). The ADR records the exception to CLAUDE.md "synthetic data outside production".
 
 ### REQ-079: Keep all data and AI processing in the EU
 
 - **Tracker:** AIAD-91 · **Priority:** Must · **PRD:** 5, 7 · **Labels:** devops, ai, risk:high
-- **Requirement:** All environments and backups are in the EU. The OpenAI API project uses EU data residency, a DPA and no training on AIAD data. The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region.
-- **Measurable target:** 100% of hosting, backup and AI endpoints in the EU (checked in the architecture review). DPA on file before Sprint 2. Switching the provider needs configuration only, no change to the agent tools.
+- **Requirement:** All environments and backups are in the EU. The OpenAI API project uses EU data residency and no training on AIAD data. No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region.
+- **Measurable target:** 100% of hosting, backup and AI endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
 - **Story:** As a Management user, I want all data and AI processing to stay in the EU, so that we meet GDPR and client expectations.
 
 **Acceptance criteria (verification)**

@@ -69,8 +69,8 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 ### OQ-01: Real data outside production and the written agreements of EW-Tec and futurebrains
 - **Question:** PRD section 5 uses real data in Dev, Staging and Production (`client_data_allowed: true`). `CLAUDE.md` says "synthetic data outside production", and `docs/ai-usage-policy.md` section 2 requires the client's written agreement before real client data is shown to agents. Do you confirm the exception for Code Invention? Are written agreements of EW-Tec and futurebrains needed?
 - **Why it matters:** It is a direct conflict between the PRD and the team rules. EW-Tec and futurebrains are separate companies and separate tenants.
-- **Answer (Tech Lead, 2026-11-10):** Confirmed. Real Code Invention data is used in Dev and Staging; an ADR records the exception at Gate 2. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD. Real data never goes into the repository, tests, tickets, logs or AI agent prompts. Agents never see real data, so the written-consent clause in `docs/ai-usage-policy.md` section 2 does not apply.
-- **Tech Lead decision (Orges Avdiu, 2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no further GDPR documentation (no named lawful basis, no DPIA, no DPA). The Tech Lead owns this decision.
+- **Answer (Tech Lead, 2026-11-10):** Confirmed. Real Code Invention data is used in Dev and Staging; an ADR records the exception at Gate 2. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD. Real data never goes into the repository, tests, tickets or logs. By default, agents and E2E test accounts do not access real tenant data. The Tech Lead may permit an agent to see real data for a specific task, case by case; the permission is recorded on the task. For the written-consent clause in `docs/ai-usage-policy.md` section 2, the Tech Lead's per-task permission is the decision on record.
+- **Tech Lead decision (Orges Avdiu, 2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no GDPR paperwork of any kind, also with the AI provider: no named lawful basis, no DPIA and no DPA with any party. The Tech Lead owns this decision.
 - **When:** Answered. ADR at Gate 2 (REQ-078).
 
 ### OQ-02: App secrets in `/opt/stacks/aiad-<env>/.env` on the VM
@@ -117,7 +117,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **When:** Sprint 1.
 
 ### OQ-09: OpenAI EU eligibility and fallback
-- **Question:** Is the Code Invention OpenAI organization eligible for EU data residency? Is the DPA signed? If not, do we switch to Azure OpenAI in an EU region?
+- **Question:** Is the Code Invention OpenAI organization eligible for EU data residency? If not, do we switch to Azure OpenAI in an EU region?
 - **Why it matters:** All AI features (Sprint 2) and embeddings for the index (Sprint 1) send business data to the provider. The provider affects architecture and token cost at Gate 2.
 - **Proposed default:** Confirm eligibility before Gate 2. If it is not confirmed before Sprint 2, use Azure OpenAI in an EU region through the provider-agnostic model layer (REQ-079). Embeddings for the Sprint 1 index use the same EU provider; no non-EU embedding call.
 - **When:** Gate 2; final confirmation before Sprint 2.
@@ -198,7 +198,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Question:** AIAD shows utilization, billable ratio and hours per person to management. Is a data protection impact assessment (DPIA), a check by the data protection officer, or employee information (or works council involvement, if one exists) needed for Code Invention, EW-Tec and futurebrains?
 - **Why it matters:** Per-person performance data is personal data about employees and can count as employee monitoring. If the answer limits per-person views, success criterion 5 and REQ-029/REQ-031 change.
 - **Answer (Tech Lead, 2026-11-10):** Confirmed. The data may be used; the lawful basis is confirmed. No owner, date or Gate 1 condition remains open. The PII inventory (REQ-077) and the never-store rules still apply.
-- **Tech Lead decision (Orges Avdiu, 2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no further GDPR documentation (no named lawful basis, no DPIA, no DPA). The Tech Lead owns this decision.
+- **Tech Lead decision (Orges Avdiu, 2026-11-10), GDPR:** Code Invention, EW-Tec and futurebrains collaborate and have permission to use the data. This project produces no GDPR paperwork of any kind, also with the AI provider: no named lawful basis, no DPIA and no DPA with any party. The Tech Lead owns this decision.
 - **When:** Answered.
 
 ### OQ-23: Users in two or more tenants

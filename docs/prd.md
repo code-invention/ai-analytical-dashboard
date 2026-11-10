@@ -2,7 +2,7 @@
 
 - **Owner:** Orges Avdiu (AI Engineer, delivery lead, Tech Lead)
 - **Source:** "AI Powered Analytical Dashboard - AIAD.pdf", translated into this template on 2026-11-04, with the Tech Lead's decisions of 2026-11-04
-- **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2. The Tech Lead's answers of 2026-11-10: no change request, no written agreements from EW-Tec or futurebrains, the lawful basis for per-person data is confirmed, futurebrains has its own source accounts, and Code Invention starts with MOCO, Jira and TeamOS (HubSpot later).
+- **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2. The Tech Lead's answers of 2026-11-10: no change request, no written agreements from EW-Tec or futurebrains, the lawful basis for per-person data is confirmed, futurebrains has its own source accounts, and Code Invention starts with MOCO, Jira and TeamOS (HubSpot later). Further answers of 2026-11-10 change sections 5, 7 and 10: no GDPR paperwork and no DPA with the AI provider, and the v1 acceptance scope (Gate 4 on Code Invention with MOCO, Jira and TeamOS).
 - **Status:** Draft. This PRD changes when management makes decisions. Items marked **TBD** are open. Items marked **default** are proposed answers that the team uses until management changes them.
 
 ## 1. Problem and goals
@@ -259,7 +259,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - Internal cost rates are visible to management only.
 - Raw source payloads are kept only for stored entities.
 - Audit log retention: 12 months.
-- **EU data residency:** all environments are hosted in the EU (section 7, Hosting). The OpenAI API project uses EU data residency, a data processing agreement (DPA), and no training on AIAD data. Before Sprint 2, confirm that the OpenAI organization is eligible for the EU region. Fallback: Azure OpenAI in an EU region.
+- **EU data residency:** all environments are hosted in the EU (section 7, Hosting). The OpenAI API project uses EU data residency and no training on AIAD data. This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). Before Sprint 2, confirm that the OpenAI organization is eligible for the EU region. Fallback: Azure OpenAI in an EU region.
 
 ### Usability and language
 - Desktop browsers only.
@@ -397,7 +397,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - An Atlassian admin enables token login for the Rovo MCP server.
 - A MOCO admin switches on MOCO's AI/MCP feature as read-only.
 - API access to MOCO, Jira, Notion and HubSpot for each company. Code Invention: MOCO, Jira and Notion from Sprint 1; HubSpot when access exists. EW-Tec and futurebrains: before their onboarding.
-- The OpenAI API project with EU data residency and a DPA, before Sprint 2.
+- The OpenAI API project with EU data residency, before Sprint 2.
 - The management question set in Sprint 1, and metric approval by the end of Sprint 1.
 - Accurate source data. Sprint reviews, UAT and timely decisions.
 
@@ -413,7 +413,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | 1 | Single developer, tight timeline | Fixed priority order with cuts from the bottom; polling before webhooks |
 | 2 | Wrong AI answers | Metric tools first, approved definitions, visible query, refusal when unsure, test set on every deploy |
 | 3 | Inconsistent data across sources | AIAD client and project registry that links all four sources, confirmed links, visible sync status |
-| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI under a DPA with EU data residency, Entra login on every environment |
+| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI with EU data residency and no training on AIAD data, Entra login on every environment |
 | 5 | Open decisions | Provider-agnostic design; defaults in Appendix B until management decides |
 | 6 | Source rate limits shared with the company's other tools (including n8n) | Rate-limit-aware connectors, backfills on a low-priority lane, freshness shown in the app |
 
@@ -493,6 +493,8 @@ Changes to scope, timeline or priorities go through a change request. The change
 ## 10. Success metrics
 
 The project is complete when all of these are true for all three tenants: Code Invention, EW-Tec and futurebrains. Code Invention meets them first. EW-Tec and futurebrains meet them when they follow (section 3, rollout order). Each criterion carries the priority of its feature. **Must** criteria always apply. A **Should** or **Could** criterion applies only if its feature ships. If a change request cuts the feature, the criterion moves to "Deferred".
+
+**v1 acceptance scope (Tech Lead decision, 2026-11-10):** Gate 4 is judged on Code Invention only, with MOCO, Jira and TeamOS. Criteria 2 and 4 need HubSpot; they apply to HubSpot when HubSpot access exists. EW-Tec and futurebrains are checked at their onboarding (REQ-085). No requirement is dropped.
 
 1. **[Must]** AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other companies.
 2. **[Must]** MOCO, Jira, TeamOS and HubSpot sync with 24 months of history within the freshness targets in section 5.
