@@ -154,7 +154,7 @@ Before Sprint 1 (Gate 3):
 
 ## Risks and open questions
 - **Third tenant: accepted by the Tech Lead, no change request (OQ-44).** futurebrains adds a tenant with its own connectors, credentials and Entra groups (REQ-051, REQ-085). Code Invention goes first; EW-Tec and futurebrains onboard later by configuration only, with no fixed date (internal project). The December plan covers Code Invention.
-- `risk:high` (39 REQs, labelled on the backlog items): source access and personal-data sync (REQ-002, 003, 004, 005, 006, 009, 014, 018, 046, 057), data model, search index and AI data access (REQ-016, 019, 021, 023, 037, 039, 043), per-person dashboard (REQ-031), login, roles, tenants and audit (REQ-050 to 056, 085), backups, alerts and production deploy (REQ-061, 063, 064), security and data NFRs (REQ-066 to 070, 077, 078, 079, 082, 084).
+- `risk:high` (41 REQs, labelled on the backlog items): source access and personal-data sync (REQ-002, 003, 004, 005, 006, 009, 014, 018, 046, 057), data model, search index and AI data access (REQ-016, 019, 021, 023, 037, 039, 043), per-person dashboards (REQ-029, 030, 031), login, roles, tenants and audit (REQ-050 to 056, 085), backups, alerts and production deploy (REQ-061, 063, 064), security and data NFRs (REQ-066 to 070, 077, 078, 079, 082, 084).
 - GitHub Free: repo rules cannot be enforced; the VM relies on server-side controls (Gate 2).
 - Single developer, December go-live (OQ-36): cut order per PRD §4 (webhooks → Claude/GitHub → AI widgets).
 - The PRD changed during Discovery (commit 5c81602, and the tenant change and answers of 2026-11-10); further changes may need a requirements update.

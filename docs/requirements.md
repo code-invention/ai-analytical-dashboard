@@ -469,7 +469,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 ### REQ-029: View the Management Overview dashboard
 
-- **Tracker:** AIAD-41 · **Priority:** Must · **PRD:** 4.5, App. B Q1 · **Labels:** frontend, backend
+- **Tracker:** AIAD-41 · **Priority:** Must · **PRD:** 4.5, App. B Q1 · **Labels:** frontend, backend, risk:high
 - **Story:** As a Management user, I want a prebuilt Management Overview with all approved KPIs, so that I can decide on staffing, losing projects, unbilled work and pipeline against capacity.
 
 **Acceptance criteria**
@@ -480,7 +480,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 ### REQ-030: View the Client 360 page
 
-- **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend
+- **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**

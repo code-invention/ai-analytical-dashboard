@@ -7,6 +7,7 @@ parent: AIAD-5
 labels:
   - frontend
   - backend
+  - risk:high
 ---
 As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 

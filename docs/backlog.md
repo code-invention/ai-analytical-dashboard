@@ -65,8 +65,8 @@ _None_
 | [AIAD-38](backlog/items/AIAD-38.md) | story | REQ-026 Arrange widgets on a drag-and-resize grid | AIAD-5 | frontend |  |  |
 | [AIAD-39](backlog/items/AIAD-39.md) | story | REQ-027 Filter dashboards by date range and client | AIAD-5 | frontend, backend |  |  |
 | [AIAD-40](backlog/items/AIAD-40.md) | story | REQ-028 Drill down from widgets to records and Client 360 | AIAD-5 | frontend, backend |  |  |
-| [AIAD-41](backlog/items/AIAD-41.md) | story | REQ-029 View the Management Overview dashboard | AIAD-5 | frontend, backend |  |  |
-| [AIAD-42](backlog/items/AIAD-42.md) | story | REQ-030 View the Client 360 page | AIAD-5 | frontend, backend |  |  |
+| [AIAD-41](backlog/items/AIAD-41.md) | story | REQ-029 View the Management Overview dashboard | AIAD-5 | frontend, backend, risk:high |  |  |
+| [AIAD-42](backlog/items/AIAD-42.md) | story | REQ-030 View the Client 360 page | AIAD-5 | frontend, backend, risk:high |  |  |
 | [AIAD-43](backlog/items/AIAD-43.md) | story | REQ-031 View the Capacity and Delivery dashboard | AIAD-5 | frontend, backend, risk:high |  |  |
 | [AIAD-44](backlog/items/AIAD-44.md) | story | REQ-032 Flag projects at risk with configurable thresholds | AIAD-5 | backend, frontend, data |  |  |
 | [AIAD-45](backlog/items/AIAD-45.md) | story | REQ-033 Create personal dashboards and share them within management | AIAD-5 | frontend, backend |  |  |

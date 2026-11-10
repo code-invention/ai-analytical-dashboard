@@ -7,6 +7,7 @@ parent: AIAD-5
 labels:
   - frontend
   - backend
+  - risk:high
 ---
 As a Management user, I want a prebuilt Management Overview with all approved KPIs, so that I can decide on staffing, losing projects, unbilled work and pipeline against capacity.
 
