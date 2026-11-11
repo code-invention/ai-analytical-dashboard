@@ -3,7 +3,7 @@ key: AIAD-100
 type: task
 title: "External: prepare Dev and Staging on the shared VM (folders, deploy
   users, keys, DNS, TLS, allow-list)"
-status: backlog
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -34,3 +34,5 @@ Brief: [docs/tasks/AIAD-100.md](../../tasks/AIAD-100.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11: IT Ops confirmed done (2026-11-11): users deploy-dev and deploy-staging with forced-command keys (restrict), folders mode 700, DNS and TLS for aiad-dev and aiad-staging via nginx-proxy, office and VPN allow-list with public /health, secrets AIAD_DEPLOY_KEY_DEV, AIAD_DEPLOY_KEY_STAGING, AIAD_HOST, AIAD_KNOWN_HOSTS set (names checked with gh secret list); old shared deploy user and keys removed
+- 2026-11-11: backlog -> done
