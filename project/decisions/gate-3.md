@@ -1,10 +1,10 @@
 ---
 gate: 3
-status: pending        # pending | approved | rejected
+status: approved       # pending | approved | rejected
 prepared_by: orchestrator
 prepared_at: 2026-11-10
-decided_by:
-decided_at:
+decided_by: Orges Avdiu
+decided_at: 2026-11-11
 ---
 # Gate 3: Plan
 
@@ -177,3 +177,4 @@ No references to unknown requirements.
 
 ## Tech Lead notes
 - Gate-pack and planning PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule and from the 400-line size target (Tech Lead in the session of 2026-11-10; the branch and brief part dates from Gate 2). The size part takes effect with the Gate 3 approval.
+- Approved on 2026-11-11 with decisions 1–8 as recorded above, including the interim approval rule (decision 8) and the size exemption. The 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) are not fixed in this pack; they become one follow-up task.
