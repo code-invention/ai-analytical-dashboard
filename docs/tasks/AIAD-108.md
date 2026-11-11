@@ -15,7 +15,7 @@ IT Operations gets one Compose file for every environment and a names-only `.env
   - `deploy/.env.example`: every name from architecture §12 (Compose level, database, api, AI provider, worker), names only, `# secret` comments on S rows
   - `deploy/README.md`: how IT Ops copies the files and sets limits per environment
 - Interfaces to use or respect:
-  - Env names exactly as in architecture §12; images `ghcr.io/code-invention/ai-analytical-dashboard/{web,api}:${AIAD_IMAGE_TAG}`.
+  - Env names exactly as in architecture §12; images `ghcr.io/code-invention/ai-analytical-dashboard/{web,api}:${IMAGE_TAG}` (`IMAGE_TAG` is set by the forced command, IT Operations contract of 2026-11-11 (AIAD-100)). `web` joins the external network `proxy`, which has `name: edge` on the VM (AIAD-100), sets `VIRTUAL_HOST` and `LETSENCRYPT_HOST` from `.env`, listens on port 80, and publishes no ports.
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-084`, `### REQ-070`, `### REQ-068`, `### REQ-062`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).

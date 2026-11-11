@@ -24,6 +24,7 @@ One pytest suite proves isolation: it reads every table of `raw`, `core`, `curat
 - Tenant list from `app.tenant`, so a newly onboarded tenant is included automatically (REQ-085).
 - Review finding 1 (PR #5): `test_policies.py` fails on any policy with `cmd = 'ALL'` for `aiad_worker` (and for `aiad_app` on business tables).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
+- Workflow handoff (ADR-014): the agent token cannot push `.github/workflows/`. Commit the change on the branch and do not push. Tell the Orchestrator; the Tech Lead pushes the branch with the full login, and the Orchestrator then opens the PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
 

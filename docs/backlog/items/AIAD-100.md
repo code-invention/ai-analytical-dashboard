@@ -3,7 +3,7 @@ key: AIAD-100
 type: task
 title: "External: prepare Dev and Staging on the shared VM (folders, deploy
   users, keys, DNS, TLS, allow-list)"
-status: backlog
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -27,10 +27,12 @@ Brief: [docs/tasks/AIAD-100.md](../../tasks/AIAD-100.md) · Requirements: REQ-08
 - DNS and Let's Encrypt certificates for aiad-dev.code-invention.com and aiad-staging.code-invention.com work through nginx-proxy.
 - The proxy IP allow-list admits only the office network and the company VPN for Dev and Staging (REQ-068).
 - The four repository secrets exist (names from architecture §12); no value is in the repository.
-- After the compose task is merged, IT Operations fills `/opt/stacks/aiad-<env>/.env` (mode 600) from `deploy/.env.example` and installs `deploy/deploy.sh` as the forced command (see AIAD-112).
+- Moved to AIAD-112 (2026-11-11): after the compose task is merged, IT Operations fills `.env` (mode 600) and installs `deploy/deploy.sh` root-owned in `/usr/local/bin` as the forced command.
 
 ## Dependencies
 - None.
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11: IT Ops confirmed done by e-mail to the Tech Lead (2026-11-11; no PR or issue link): users deploy-dev and deploy-staging with one `restrict,command=` key each, no password, no PTY or forwarding (restrict), both in AllowUsers, fail2ban on (OQ-42); the interim forced command accepts only `deploy <40-hex SHA>`; folders mode 700, DNS and TLS for aiad-dev and aiad-staging via nginx-proxy, office and VPN allow-list with public /health, secrets AIAD_DEPLOY_KEY_DEV, AIAD_DEPLOY_KEY_STAGING, AIAD_HOST, AIAD_KNOWN_HOSTS set (names checked with gh secret list); old shared deploy user and keys removed
+- 2026-11-11: backlog -> done
