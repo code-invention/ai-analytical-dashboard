@@ -7,7 +7,7 @@ project:
   mode: full
   prd: docs/prd.md
   tech_lead: "Orges Avdiu"
-  tech_lead_account: orges-ci   # must approve risk:high PRs
+  tech_lead_account: orges-ci   # merges risk:high PRs (ADR-014)
 
 tools:
   tracker:

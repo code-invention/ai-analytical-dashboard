@@ -254,7 +254,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Question:** Who creates the dedicated GitHub bot account that the agents use to open PRs, and when?
 - **Why it matters:** GitHub does not let a PR author approve their own PR. If agents use the Tech Lead's account, the Tech Lead cannot approve `risk:high` PRs (PRD section 7).
 - **Proposed default:** The Tech Lead creates the bot account with a narrowly scoped token before Sprint 1 starts.
-- **When:** Before Sprint 1 (Gate 3).
+- **When:** Answered.
 - **Answer (Tech Lead, 2026-11-10):** no bot account. Agents use a restricted fine-grained token of `orges-ci`, and the Tech Lead's merge is the approval of a `risk:high` PR (ADR-014, accepted 2026-11-11; set-up in AIAD-99).
 
 ### OQ-32: Staging deploy schedule

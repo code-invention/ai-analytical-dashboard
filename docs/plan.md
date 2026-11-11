@@ -34,7 +34,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 ## 3. Sprint goals
 
-- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the agent credentials for PRs (OQ-31; no bot account, the scope follows with ADR-014), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
+- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the agent credentials for PRs (OQ-31; no bot account, scope per ADR-014), the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9).
 - **Sprint 1: foundation.** Order inside the sprint: (1) repo, CI and SBOM set-up (AIAD-104, AIAD-105, AIAD-106); (2) Dev environment deploy (AIAD-108 to AIAD-112); (3) the walking skeleton (AIAD-113); then the database and RLS foundation, login and roles, the sync core and the MOCO, Jira and TeamOS connectors with backfill, people matching, curated views and metric approval, the TeamOS index, and the widget spec, query compiler and renderer. The docs-alignment task AIAD-107 (Gate 2 decision 13) and the PR #6 follow-up task AIAD-230 run in parallel from day 1.
 - **Sprint 2: AI chat and dashboards.** The LangGraph agent with metric, SQL, knowledge and live-lookup tools, the SSE chat panel with sources, the audit log, the caps guard, the evaluation harness on every deploy, AI widget proposals with approval, dashboards CRUD with the grid, filters, the Management Overview, Capacity and Delivery, and Client 360. HubSpot, reconciliation, link suggestions and the never-store scan complete the data side. The Claude and GitHub connectors (Could) run only after the Tech Lead's go decision (AIAD-188).
 - **Sprint 3: uploads, admin and release readiness.** Uploads and datasets, admin screens (connectors, sync overview, excluded pages, audit, AI usage and caps), onboarding checklist, retention, alerts, freshness report, projects at risk, KPI comparison, tables and drill-down, the management evaluation set, webhooks (Could, cut first), `deploy-prod.yml` with the actor guard and the backup script before Gate 4, performance, accessibility and security checks, and the documentation pack.
@@ -68,7 +68,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 | Manual `deploy-prod.yml` with the actor guard (ADR-010, decisions 1–2, risk:high), before Gate 4 | AIAD-214 (Sprint 3) |
 | Dev and Staging ready before Sprint 1 (IT Ops) | AIAD-100 (Sprint 0), AIAD-112 (fills `.env` once AIAD-108 is merged) |
 | Decision 9: OpenAI readiness before the first real embedding run | AIAD-103 (Sprint 0; AIAD-145 depends on it) |
-| OQ-31: agent credentials for PRs; no bot account, ADR-014 follows in its own PR (Tech Lead) | AIAD-99 |
+| OQ-31: agent credentials for PRs; no bot account, ADR-014 accepted 2026-11-11 (Tech Lead) | AIAD-99 |
 
 ## 7. PR #5 review findings
 

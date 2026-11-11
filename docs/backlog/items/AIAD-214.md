@@ -30,6 +30,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
 - Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the deploy record of the SHA (the newest `promote-staging` run on `main` for that SHA that uploaded `digests.json`, AIAD-111), and fails if the deploy record is missing or did not succeed (ADR-014).
+- Given a deploy record that is in progress, expired or failed, when the Production workflow starts, then it fails before any secret is used (ADR-014).
 
 ## Dependencies
 - AIAD-111
