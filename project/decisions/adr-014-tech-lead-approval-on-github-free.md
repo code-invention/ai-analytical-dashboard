@@ -1,6 +1,7 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-11
+decided_by: Orges Avdiu
 amends: ADR-010
 ---
 # ADR-014: Tech Lead approval of risk:high PRs and restricted agent credentials without a bot account (GitHub Free)
@@ -25,7 +26,7 @@ This ADR amends ADR-010. It does not supersede it.
   - Read only: Actions, Checks, Commit statuses, Metadata.
   - No access: Workflows, Administration, Secrets, Environments.
   - Expiry: 90 days or less. The token lives only in the agent environment, never in the repository.
-- **Effect on the actor guard (ADR-010).** The guard still checks for `orges-ci`. Agents cannot start `deploy-prod.yml`, because `workflow_dispatch` needs Actions write. Agents cannot push changes to `.github/workflows/`, because that needs the Workflows permission. The Tech Lead pushes workflow changes with the full login after review.
+- **Effect on the actor guard (ADR-010).** The guard still checks for `orges-ci`. Agents cannot dispatch workflows or edit workflow YAML. They cannot start `deploy-prod.yml`, because `workflow_dispatch` needs Actions write. They cannot push changes to `.github/workflows/`, because that needs the Workflows permission. The Tech Lead pushes workflow changes with the full login after review. Agents can still trigger workflows indirectly and change the repository files that workflows run (see Residual risk).
 - **Write access** to the repository stays limited to the Tech Lead (ADR-010).
 
 ## Rule edits after acceptance
@@ -41,7 +42,7 @@ These edits apply only **after** this ADR is `accepted`. Each one goes in its ow
 ## Alternatives considered
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **Merge by the Tech Lead + restricted agent token (chosen)** | No new account; matches the current practice; agents cannot start or change workflows | No GitHub approval record; the approval cannot be verified in GitHub; an agent with Contents and Pull requests write can technically merge |
+| **Merge by the Tech Lead + restricted agent token (chosen)** | No new account; matches the current practice; agents cannot dispatch workflows or edit workflow YAML | No GitHub approval record; the approval cannot be verified in GitHub; an agent with Contents and Pull requests write can technically merge |
 | A1: approval comment (`Tech Lead approval:`) + merge (earlier draft) | A visible text record on the PR | The comment comes from the same account as the agents, so it proves nothing more than the merge; it adds a step without adding assurance (PR #6 review) |
 | B1: bot (machine) account for agents (ADR-010 plan) | Real GitHub approvals; separate identities | A second account with a mailbox, 2FA and a token to manage; the Tech Lead decided against it |
 | B2: a workflow opens agent PRs as `github-actions[bot]` | The PR author is not `orges-ci`, so the Tech Lead can post a real GitHub approval; no new account | Needs the repository setting "Allow GitHub Actions to create and approve pull requests", which also lets any workflow approve PRs; PRs opened with `GITHUB_TOKEN` do not trigger CI without a workaround; the workflow itself becomes a `risk:high` change |
@@ -50,7 +51,13 @@ These edits apply only **after** this ADR is `accepted`. Each one goes in its ow
 
 ## Consequences
 - The GitHub "approvals" check in the `code-host` skill gives no result on this project. The merge by the Tech Lead replaces it, after the rule edits above.
-- **Residual risk (accepted by the Tech Lead, Gate 3 decision 8):** an agent with the restricted token can technically merge a `risk:high` PR. Contents write also lets an agent push to `development` and `main`, because GitHub Free has no branch protection. The rules forbid both. The code-reviewer and the Orchestrator check the merge account and the merge history.
+- **Residual risk (accepted by the Tech Lead, Gate 3 decision 8, and with this ADR).** The rules forbid each path below. Each path has a named control, or the ADR states that none exists.
+  - **Merge of a `risk:high` PR by an agent.** An agent with the restricted token can technically merge a `risk:high` PR. There is no detective control: every actor is `orges-ci`, so neither the merge record nor the history can tell an agent merge from a Tech Lead merge. The only control is the rule that only the Tech Lead merges `risk:high` PRs.
+  - **Direct push to `development` or `main`.** Contents write lets an agent push to both branches, because GitHub Free has no branch protection. There is no detective control for the same reason.
+  - **Push to `development` starts the Dev workflow.** `deploy-dev.yml` runs repository code from the pushed SHA: `npm ci --prefix scripts`, `scripts/project-config.mjs`, the Dockerfile builds and `scripts/health-check.sh`. Contents write lets an agent change all of them. Control: the Tech Lead reviews every change to `scripts/`, `deploy/` and the Dockerfiles by hand. These changes are `risk:high`.
+  - **`@claude` comments start the mention job.** Any PR or issue comment with `@claude` runs the mention job in `claude.yml`, which has `pull-requests`, `issues` and `id-token` write. Control: changes to `claude.yml` need the Workflows permission, which agents do not have; the job permissions stay as reviewed.
+  - **Production workflow and repository scripts.** A Production workflow that runs repository scripts from the deployed SHA would run code that agents can change. Control: the Production workflow must not run repository scripts from the deployed SHA (requirement on AIAD-214). The server-side forced command (ADR-010, ADR-011) runs only the reviewed deploy script on the VM.
+  - **Forged Gate 4 file.** An agent can push `project/decisions/gate-4.md` with `status: approved` to `main`, and that file is a precondition of the Production workflow. There is no detective control. What limits it: only the Tech Lead dispatches the Production workflow (agents have no Actions write), so a forged file alone starts nothing; and the server-side forced command limits a run to "deploy an image tag from ghcr.io" (ADR-010).
 - Agents cannot re-run failed workflows (Actions read only). The Tech Lead re-runs them.
 - Devops tasks that change `.github/workflows/` (for example AIAD-104, AIAD-106, AIAD-111 and AIAD-214) need the Tech Lead to push those commits.
 - AIAD-99 is: create the restricted agent token and set it up in the agent environment.

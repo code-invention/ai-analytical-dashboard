@@ -21,7 +21,7 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - GitHub settings and the agent environment (no repository file)
 
 ## Acceptance checks
-- ADR-014 is accepted (its own risk:high PR).
+- ADR-014 has `status: accepted`, a date and `decided_by` (set by the Tech Lead in its own risk:high PR, PR #8).
 - The agent credentials match ADR-014: no Actions write and no Workflows permission. They are not in the repository.
 - Repository write access follows ADR-010 as amended by ADR-014.
 - Confirmation: Tech Lead records "agent credentials ready" as a comment on this item.
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): Rewritten for the no-bot decision; scope per ADR-014 (PR #6 review round 3)
 - 2026-11-11 (orchestrator): ADR-014 (proposed) added on branch docs/AIAD-99-adr-014-approval-v2: no bot account, restricted fine-grained token of orges-ci, approval = Tech Lead's merge (procedural control). PR #6 review finding 5.
+- 2026-11-11 (orchestrator): ADR-014 accepted by the Tech Lead (decided_by Orges Avdiu, 2026-11-11) with the PR #8 merge; residual risks listed with named controls (PR #8 review round 1)

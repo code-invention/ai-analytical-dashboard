@@ -20,6 +20,7 @@
 ## Constraints
 - No `push` trigger; pushes to `main` never deploy Production (OQ-40).
 - The guard is the first step of every job.
+- The workflow does not run repository scripts from the deployed SHA (no `scripts/`, `deploy/` or Dockerfile step from the checkout). The server-side forced command does the work (ADR-014 residual risk).
 - Agents never run this workflow (CLAUDE.md Safety); the Tech Lead tests it.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
@@ -33,6 +34,7 @@
 - [ ] Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
 - [ ] Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014). Otherwise an agent passes the `orges-ci` guard.
 - [ ] Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
+- [ ] Given the workflow file, when the reviewer reads it, then no step runs a repository script from the deployed SHA (ADR-014).
 - [ ] Tests: `actionlint`; reviewer reads the guard logic; the Tech Lead does a dry run after Gate 4. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-064")`, or `REQ-064` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-prod.yml`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
