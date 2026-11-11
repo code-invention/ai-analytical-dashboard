@@ -16,7 +16,8 @@
   - `deploy/README.md` (install root-owned in `/usr/local/bin` as the forced command)
   - IT Operations installs the script root-owned in `/usr/local/bin` as the forced command (IT Operations contract of 2026-11-11 (AIAD-100))
 - Interfaces to use or respect:
-  - Input: `$SSH_ORIGINAL_COMMAND` = exactly `deploy <40-hex SHA>`. Output JSON: `{"env","sha","pull","migrate","up","health","eval","status"}`.
+  - Input: `$SSH_ORIGINAL_COMMAND` = exactly `deploy <40-hex SHA>`. The environment comes from the invoking user `deploy-<env>` (`dev` or `staging`); it selects `/opt/stacks/aiad-<env>` and fills `"env"`. Any other user exits 2 (Production gets its own form in AIAD-214).
+  - Output JSON: `{"env","sha","pull","migrate","up","health","eval","images","status"}`; `images` holds the digest that each running `web` and `api` container uses (for the check in AIAD-111).
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-084`, `### REQ-062`, `### REQ-041`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).

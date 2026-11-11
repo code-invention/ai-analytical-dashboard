@@ -27,6 +27,7 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy.
 - Given both workflow files, when the reviewer reads them, then every `ssh` deploy sends exactly `deploy <sha>` (IT Operations contract of 2026-11-11 (AIAD-100)), and `promote-staging.yml` builds its own images and never pulls or re-tags an image that another workflow pushed (ADR-014).
 - Given both workflow files, when the reviewer reads them, then `promote-staging.yml` reads no build cache that a `development` run can write (ADR-014).
+- Given a Staging promotion, when the deploy summary arrives, then the workflow fails if a running image digest differs from the digest in `digests.json` (ADR-014).
 - Given a Staging promotion, when it finishes, then the run artifact `digests.json` holds the SHA and the digest of each promoted image (input for AIAD-214).
 
 ## Dependencies
@@ -37,5 +38,5 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): requirements added: `persist-credentials: false` and no repository scripts in jobs with `packages: write`; Staging records image digests (ADR-014 residual risk "Registry overwrite", PR #8 review round 2)
 - 2026-11-11: both workflows deploy by digest; promote-staging builds its own images and uploads digests.json; Dockerfile builds count as repository code (ADR-014, PR #8 review round 3)
-- 2026-11-11: correction: the round 2 controls (persist-credentials: false, no repository scripts in packages: write jobs) are replaced by the deploy by digest (round 3) and the build-cache rule (AIAD-231)
+- 2026-11-11: correction: the round 2 controls (persist-credentials: false, no repository scripts in packages: write jobs) are replaced by the Production deploy by digest (Dev and Staging risk accepted) and the build-cache rule (AIAD-231)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)

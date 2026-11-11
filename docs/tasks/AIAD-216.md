@@ -17,7 +17,7 @@ IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own dep
 
 ## Done when
 - [ ] All items above confirmed before the Gate 4 pack.
-- [ ] IT Operations agrees the Production command `deploy <sha> <web-digest> <api-digest>` (Dev and Staging keep `deploy <sha>`), and the `aiad-prod` Compose file pulls `web` and `api` by digest (AIAD-214, ADR-014).
+- [ ] IT Operations agrees the Production command `deploy <sha> <web-digest> <api-digest>` (Dev and Staging keep `deploy <sha>`). The `aiad-prod` forced command accepts only that digest form, and `deploy <sha>` alone fails. The `aiad-prod` Compose project uses `deploy/compose.prod.yaml`, which pulls `web` and `api` by digest (AIAD-214, ADR-014).
 - [ ] The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
 - [ ] Every hosting and backup endpoint is in the EU (REQ-079).
 - [ ] Confirmation: IT Operations comment on this item.
