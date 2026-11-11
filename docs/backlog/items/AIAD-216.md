@@ -23,7 +23,7 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 
 ## Acceptance checks
 - All items above confirmed before the Gate 4 pack.
-- The `aiad-prod` forced command runs `deploy.sh <sha> <web-digest> <api-digest>`, and the installed `compose.yaml` pulls by digest (AIAD-110, ADR-014).
+- IT Operations agrees the Production command `deploy <sha> <web-digest> <api-digest>` (Dev and Staging keep `deploy <sha>`), and the `aiad-prod` Compose file pulls `web` and `api` by digest (AIAD-214, ADR-014).
 - The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
 - Every hosting and backup endpoint is in the EU (REQ-079).
 
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11: aiad-prod forced command takes digests; Compose pulls by digest (ADR-014, PR #8 review round 3)
+- 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)

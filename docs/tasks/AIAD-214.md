@@ -7,12 +7,13 @@
 **ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
-`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the artifact of the successful `promote-staging` run for that SHA on `main` (AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST <sha> <web-digest> <api-digest>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that Staging runs, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
+`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the artifact of the successful `promote-staging` run for that SHA on `main` (AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST "deploy <sha> <web-digest> <api-digest>"` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that Staging runs, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
 
 ## Context
 - Files to change or add:
   - `.github/workflows/deploy-prod.yml`
-  - VM side, done in other tasks: `deploy/deploy.sh` accepts the digests and Compose pulls by digest (AIAD-110); IT Operations installs them in `aiad-prod` (AIAD-216)
+  - `deploy/deploy.sh`: add the Production form `deploy <sha> <web-digest> <api-digest>` (digests `sha256:` + 64 hex), which pulls by digest; Dev and Staging keep `deploy <sha>` (AIAD-110)
+  - VM side: IT Operations agrees the Production command and installs it in `aiad-prod` (AIAD-216)
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-064`, `### REQ-084`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
