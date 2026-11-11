@@ -14,7 +14,7 @@ For each PR:
    - **Security:** OWASP Top 10, input validation, authz, secrets, dependency risk. Read the SBOM and scan output from CI: block blocked licences (GPL-3.0/AGPL-3.0/SSPL unless approved by ADR) and critical CVEs.
    - **Requirement gaps:** an acceptance criterion or REQ ID in the brief that the PR doesn't meet, or work outside the brief.
    Do not report style, naming or design preferences. Do not suggest extra abstractions or features.
-3. Risk: check the PR's risk label against the diff. If it touches auth, payments, personal data, data migrations, infrastructure or production config, it is `risk:high`: say so in the verdict, add the label with the `code-host` skill, and note that the Tech Lead must approve before merge.
+3. Risk: check the PR's risk label against the diff. If it touches auth, payments, personal data, data migrations, infrastructure or production config, it is `risk:high`: say so in the verdict, add the label with the `code-host` skill, and note that only the Tech Lead merges it; the Tech Lead's merge is the approval (ADR-014).
 4. Respond with one summary comment that starts with the heading `## Code review` (`/fix-review` finds the review by it), then: verdict APPROVE or REQUEST_CHANGES, the risk level, and a numbered list of findings (file:line, severity, fix).
 
 At release time write `docs/sbom-report.md`: components count, licences summary, open vulnerabilities and their status.
