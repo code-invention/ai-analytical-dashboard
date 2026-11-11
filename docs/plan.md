@@ -16,7 +16,7 @@
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
 | **Total** | **119** | **13** | **85** | **16** | **31** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). This table is the current state.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). This table is the current state, except for AIAD-231 and AIAD-232 (both Sprint 1, docs/devops, risk:high), which were added after the PR #8 merge and are not in the tables yet.
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 6, frontend 4, qa 2, docs 2. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 

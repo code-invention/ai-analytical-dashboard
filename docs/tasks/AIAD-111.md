@@ -28,8 +28,9 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 - `promote-staging.yml` builds its own images from the `main` checkout and never reuses a tag that another workflow pushed. It deploys Staging by digest and uploads the digests as a run artifact (`digests.json`, keyed by SHA) for the Production deploy (AIAD-214).
 - The workflow fails when the JSON summary has `"status":"failed"`.
 - No URL health check from the runner (Dev/Staging are VPN-only; architecture §14 item 5).
-- Docker layer cache (GitHub Free minutes).
+- Docker layer cache (GitHub Free minutes), with separate scopes: `promote-staging.yml` reads no cache that a `development` run can write (a cache scope that only `main` runs write, or no cache) (ADR-014 residual risk "Build cache").
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
+- Workflow handoff (ADR-014): the agent token cannot push `.github/workflows/`. Commit the change on the branch and do not push. Tell the Orchestrator; the Tech Lead pushes the branch with the full login, and the Orchestrator then opens the PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
 
@@ -40,6 +41,7 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 - [ ] Given a merge to `development`, when `deploy-dev` runs, then Dev runs the new SHA and the run shows the JSON summary.
 - [ ] Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy.
 - [ ] Given both workflow files, when the reviewer reads them, then every `ssh` deploy sends the digests from the push output, and `promote-staging.yml` builds its own images and never pulls or re-tags an image that another workflow pushed (ADR-014).
+- [ ] Given both workflow files, when the reviewer reads them, then `promote-staging.yml` reads no build cache that a `development` run can write (ADR-014).
 - [ ] Given a Staging promotion, when it finishes, then the run artifact `digests.json` holds the SHA and the digest of each promoted image (input for AIAD-214).
 - [ ] Tests: `actionlint` in CI for both files; the first real run on Dev is the end-to-end evidence (walking-skeleton task). Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-084")`, or `REQ-084` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml`
