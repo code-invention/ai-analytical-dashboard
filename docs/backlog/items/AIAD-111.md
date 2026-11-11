@@ -25,6 +25,8 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 ## Acceptance checks
 - Given a merge to `development`, when `deploy-dev` runs, then Dev runs the new SHA and the run shows the JSON summary.
 - Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy.
+- Given both workflow files, when the reviewer reads them, then every job with `packages: write` checks out with `persist-credentials: false` and runs no repository script and no local action (`uses: ./…`) (ADR-014).
+- Given a Staging promotion, when it finishes, then the run records the digest of each promoted image (input for AIAD-214).
 
 ## Dependencies
 - AIAD-110
@@ -32,3 +34,4 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): requirements added: `persist-credentials: false` and no repository scripts in jobs with `packages: write`; Staging records image digests (ADR-014 residual risk "Registry overwrite", PR #8 review round 2)

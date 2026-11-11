@@ -24,6 +24,8 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 ## Constraints
 - `StrictHostKeyChecking=yes` with `AIAD_KNOWN_HOSTS`.
 - Least `permissions:` per job.
+- Every job with `packages: write` uses `actions/checkout` with `persist-credentials: false` and runs no repository scripts and no local actions (`uses: ./…`) (ADR-014 residual risk "Registry overwrite").
+- `promote-staging.yml` records the digest of each image it promotes, for the Production deploy by digest (AIAD-214).
 - The workflow fails when the JSON summary has `"status":"failed"`.
 - No URL health check from the runner (Dev/Staging are VPN-only; architecture §14 item 5).
 - Docker layer cache (GitHub Free minutes).
@@ -37,6 +39,8 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 ## Done when
 - [ ] Given a merge to `development`, when `deploy-dev` runs, then Dev runs the new SHA and the run shows the JSON summary.
 - [ ] Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy.
+- [ ] Given both workflow files, when the reviewer reads them, then every job with `packages: write` checks out with `persist-credentials: false` and runs no repository script and no local action (`uses: ./…`) (ADR-014).
+- [ ] Given a Staging promotion, when it finishes, then the run records the digest of each promoted image (input for AIAD-214).
 - [ ] Tests: `actionlint` in CI for both files; the first real run on Dev is the end-to-end evidence (walking-skeleton task). Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-084")`, or `REQ-084` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).

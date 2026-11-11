@@ -4,10 +4,10 @@
 **Risk:** risk:high — Production protection on GitHub Free depends on what the agent credentials can do (ADR-010, ADR-014).
 **Depends on:** none
 **Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
-**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`, `accepted`)
+**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`, `proposed` until the Tech Lead merges PR #8)
 
 ## Goal
-There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot dispatch workflows or edit workflow YAML, so the ADR-010 guard separates agents from the Tech Lead. Until ADR-014 is accepted, agents open PRs with the Tech Lead's account, and the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML, so the ADR-010 guard separates agents from the Tech Lead. Until ADR-014 is accepted, agents open PRs with the Tech Lead's account, and the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
 
 ## Context
 - Files to change or add:
@@ -16,7 +16,8 @@ There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high P
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 
 ## Done when
-- [ ] ADR-014 has `status: accepted`, a date and `decided_by` (set by the Tech Lead in its own risk:high PR, PR #8).
+- [ ] The Tech Lead accepts ADR-014 by merging PR #8 (Gate 3 decision 8). The follow-up PR that applies the rule edits sets `status: accepted`.
+- [ ] The `code-invention` organisation policy allows fine-grained tokens, and an organisation owner approved the agent token if the policy requires it.
 - [ ] The agent credentials match ADR-014: no Actions write and no Workflows permission. They are not in the repository.
 - [ ] Repository write access follows ADR-010 as amended by ADR-014.
 - [ ] Confirmation: Tech Lead records "agent credentials ready" as a comment on this item.
