@@ -3,7 +3,7 @@ key: AIAD-103
 type: task
 title: "External: OpenAI API project and key ready before the first real
   embedding run (Gate 2 decision 9)"
-status: backlog
+status: done
 parent: AIAD-91
 labels:
   - devops
@@ -32,3 +32,6 @@ Brief: [docs/tasks/AIAD-103.md](../../tasks/AIAD-103.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orges-ci): OpenAI project and key ready (Tech Lead, 2026-11-11): the AIAD project exists, the key is a project key, data sharing for training is off. The store=false check is code work in the model layer (AIAD-144).
+- 2026-11-11 (orges-ci): backlog -> done
+- 2026-11-11 (orchestrator): Key location: the key is in the password manager until AIAD-112 puts it into the Dev and Staging `.env`. The store=false check is a Done-when check with a payload test on AIAD-144 (PR #7 review finding 1).

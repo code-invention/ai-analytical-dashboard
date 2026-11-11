@@ -1,7 +1,7 @@
 # AIAD-147: Compile widget queries to SQL on curated views with allowlists, batching and ETag
 
 **Story:** AIAD-36 · **Requirement IDs:** REQ-024, REQ-027, REQ-071, REQ-036 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Query API over per-person metrics, the same class as AIAD-182 and AIAD-184 (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-146, AIAD-140, AIAD-142
 **Branch:** `feat/AIAD-147-query-compiler` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
@@ -35,5 +35,5 @@
 - [ ] Given an unchanged last sync time, when the same request repeats with `If-None-Match`, then AIAD returns 304.
 - [ ] Tests: Unit tests for compilation; integration tests for RLS and ETag; names contain REQ-024, REQ-027. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-024")`, or `REQ-024` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_compiler.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-147 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

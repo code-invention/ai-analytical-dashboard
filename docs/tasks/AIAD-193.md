@@ -1,7 +1,7 @@
 # AIAD-193: Add server-side CSV export with formula escaping
 
 **Story:** AIAD-37 · **Requirement IDs:** REQ-025, REQ-053 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Exports per-person records (time entries, owners) as CSV (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-147
 **Branch:** `feat/AIAD-193-csv-export-formula-escape` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
@@ -31,5 +31,5 @@
 - [ ] Given an Admin-only user, when exporting, then AIAD returns 403 (REQ-053).
 - [ ] Tests: Unit and integration tests; names contain REQ-025. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-025")`, or `REQ-025` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_csv_export.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-193 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

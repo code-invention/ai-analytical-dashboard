@@ -6,7 +6,7 @@ status: backlog
 parent: AIAD-40
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: S
 rank: 3040
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): risk:medium -> risk:high: personal data (AIAD-230, PR #6 review)
