@@ -2,7 +2,7 @@
 key: AIAD-105
 type: task
 title: Scaffold the React frontend with the app shell and English UI
-status: ready
+status: in_progress
 parent: AIAD-95
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-105.md](../../tasks/AIAD-105.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress

@@ -1,0 +1,29 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('[REQ-076] [REQ-083] shell has no serious or critical axe violation', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to AIAD' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+});
+
+test('[REQ-076] every shell control gets a visible focus by keyboard', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('main')).toBeVisible();
+  for (const name of ['Skip to main content', 'Home']) {
+    await page.keyboard.press('Tab');
+    const control = page.getByRole('link', { name });
+    await expect(control).toBeFocused();
+    const outline = await control.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).not.toBe('none');
+  }
+});
+
+test('[REQ-083] uses the 1280 px minimum width', async ({ page }) => {
+  await page.goto('/');
+  const minWidth = await page.evaluate(() => getComputedStyle(document.documentElement).minWidth);
+  expect(minWidth).toBe('1280px');
+});
