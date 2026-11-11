@@ -7,7 +7,7 @@
 **ADRs:** ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
-A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io, and runs `ssh deploy-dev@$AIAD_HOST "deploy <sha>"`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, with its own build, records the image digests for Production, and does not build again when a `digests.json` for that SHA already exists: it reuses those digests, but it always runs `deploy <sha>` (idempotent) and uploads `digests.json` again.
+A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io, and runs `ssh deploy-dev@$AIAD_HOST "deploy <sha>"`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, with its own build, records the image digests for Production, and skips when the newest successful `promote-staging` run whose `head_branch` is `main` and whose `head_sha` is that SHA already deployed it (Gate 2 decision 8). A manual dispatch with the input `rebuild: true` builds and deploys again even for an unchanged SHA, to recover from a digest mismatch.
 
 ## Context
 - Files to change or add:
@@ -39,7 +39,8 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 
 ## Done when
 - [ ] Given a merge to `development`, when `deploy-dev` runs, then Dev runs the new SHA and the run shows the JSON summary.
-- [ ] Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the build, reuses the digests of the last `digests.json` for that SHA, runs `deploy <sha>`, uploads `digests.json` again, and fails if the deploy summary shows other digests. The forced command has no read-only status command, so the deploy summary is the only source of the running digests.
+- [ ] Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy (Gate 2 decision 8). The forced command has no read-only status command, so the digest check runs only on a deploy.
+- [ ] Given a manual dispatch with `rebuild: true`, when it runs, then it builds the images again, deploys, uploads a new `digests.json` and runs the digest check, even for an unchanged SHA.
 - [ ] Given both workflow files, when the reviewer reads them, then every `ssh` deploy sends exactly `deploy <sha>` (IT Operations contract of 2026-11-11 (AIAD-100)), and `promote-staging.yml` builds its own images and never pulls or re-tags an image that another workflow pushed (ADR-014).
 - [ ] Given both workflow files, when the reviewer reads them, then `promote-staging.yml` reads no build cache that a `development` run can write (ADR-014).
 - [ ] Given a Staging promotion, when the deploy summary arrives, then the workflow fails if a running image digest differs from the digest in `digests.json` (ADR-014).

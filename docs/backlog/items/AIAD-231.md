@@ -40,4 +40,4 @@ Brief: [docs/tasks/AIAD-231.md](../../tasks/AIAD-231.md) · Sprint: 1 · Branch:
 - 2026-11-11: PR #9 review round 1: 9 findings fixed in 7049dc3
 - 2026-11-11: PR #9 review round 2: 6 findings fixed in a9c3e50; round 3 (inline comments 13:34 UTC, no summary posted): 5 findings fixed in 521a329
 - 2026-11-11: in_review -> done
-- 2026-11-11: PR #9 merged (ddf4705) before the round 3 fixes were pushed; they follow in their own PR
+- 2026-11-11: PR #9 merged (ddf4705) before the round 3 fixes were pushed; they follow in PR #10 (branch `docs/AIAD-231-pr9-round3-fixes`). PR #10 review: c732b8b and the next commit revise the AIAD-111 Staging rule (back to Gate 2 decision 8, plus `rebuild: true`)
