@@ -21,15 +21,15 @@
 | [AIAD-11](backlog/items/AIAD-11.md) | Admin area, operations and documentation | backlog | 3/31 |
 | [AIAD-12](backlog/items/AIAD-12.md) | Non-functional requirements | backlog | 3/49 |
 
-## In progress (1)
+## In progress (0)
+
+_None_
+
+## In review (1)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S |  |
-
-## In review (0)
-
-_None_
 
 ## Ready (2)
 

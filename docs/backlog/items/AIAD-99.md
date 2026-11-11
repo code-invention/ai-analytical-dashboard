@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - 2026-11-11 (orchestrator): ADR-014 stays `proposed`; the Tech Lead accepts it by merging PR #8, and the follow-up rule-edit PR sets `status: accepted`. Registry overwrite path and organisation token policy added (PR #8 review round 2)
 - 2026-11-11: ADR-014: precondition that the restricted token is the only orges-ci credential, Claude App installation check, acceptance field (PR #8 review round 3)
 - 2026-11-11: ADR-014 accepted: the Tech Lead merged PR #8 on 2026-11-11 (status recorded in AIAD-231)
+- 2026-11-11: Tech Lead 2026-11-11: agents keep the full orges-ci login for now (Gate 3 decision 8); the restricted token waits for an organisation owner. AIAD-99 must be done before AIAD-214 merges (Sprint 3)
