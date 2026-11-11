@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1040
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/15
 ---
 ## Goal
 The policy and the PRD no longer conflict with the Tech Lead's Gate 2 decisions (architecture §14 items 1, 2, 3, 10, 11 and 12).

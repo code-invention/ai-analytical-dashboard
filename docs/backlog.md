@@ -29,7 +29,7 @@ _None_
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S |  |
+| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S | [#15](https://github.com/code-invention/ai-analytical-dashboard/pull/15) |
 
 ## Ready (2)
 
