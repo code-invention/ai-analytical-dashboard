@@ -11,12 +11,12 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 45 | 3 | 38 | 3 | 7 |
+| Sprint 1: foundation | 45 | 3 | 39 | 2 | 7 |
 | Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
-| **Total** | **119** | **13** | **84** | **17** | **31** |
+| **Total** | **119** | **13** | **85** | **16** | **31** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:medium) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). This table is the current state.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). This table is the current state.
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 6, frontend 4, qa 2, docs 2. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
@@ -91,7 +91,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 | 2 | Data-access, export and widget-SQL APIs over per-person data are risk:medium | risk:high, as for AIAD-182 and AIAD-184 | AIAD-147, AIAD-193, AIAD-194 |
 | 3 | Tech Lead answer to decision 8 in a pending pack | Skipped: Gate 3 is approved and the Tech Lead recorded decision 8 | — |
 | 4 | Size exemption in the Tech Lead notes of a pending pack | Skipped: Gate 3 is approved and the Tech Lead recorded the exemption | — |
-| 5 | AIAD-99 depends on ADR-014, which is not tracked | ADR-014 (`proposed`) on its own branch and PR, linked from AIAD-99 | AIAD-99 |
+| 5 | AIAD-99 depends on ADR-014, which is not tracked | ADR-014 on its own branch and PR; the link from AIAD-99 is pending PR #8 | AIAD-99 |
 | 6 | The model layer carries personal data to a non-EU provider | risk:high | AIAD-144 |
 | 7 | Phase 3 spend is a lower bound | Labelled as a lower bound in `docs/metrics.md` | — |
 | 8 | REQ-078 traced to 118 tasks through the "synthetic data only" constraint | Open: `scripts/trace.mjs` reads every REQ ID in a brief; a fix needs a script change (note on AIAD-230) | AIAD-230 |
@@ -118,7 +118,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Sprint 1 is large (45 agent tasks, 36 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
+| Sprint 1 is large (45 agent tasks, 37 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
 | Many risk:high PRs need Tech Lead approval | Review queue | Batch reviews daily; risk:high briefs list the threat in the PR template (AIAD-106) |
 | External items late (AIAD-100, AIAD-102, AIAD-112) | No Dev deploy, no real backfill | Synthetic fixtures and the local Compose stack let the code proceed; the Orchestrator tracks the items daily |
 | Shared VM memory (architecture §14 item 7) | OOM during backfills | Low-lane backfill outside 08:00–18:00; AIAD-149 review |
@@ -199,10 +199,10 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 42 | [AIAD-145](tasks/AIAD-145.md) | Index TeamOS pages: chunk, embed and tag, with update and delete on change | backend | high | M | AIAD-136, AIAD-144, AIAD-129, AIAD-103 |
 | 43 | [AIAD-146](tasks/AIAD-146.md) | Define the versioned widget spec, its JSON Schema and the validate endpoint | backend | low | S | AIAD-104 |
 | 44 | [AIAD-147](tasks/AIAD-147.md) | Compile widget queries to SQL on curated views with allowlists, batching and ETag | backend | high | M | AIAD-146, AIAD-140, AIAD-142 |
-| 45 | [AIAD-230](tasks/AIAD-230.md) | Fix the open PR #6 review findings: risk labels, AIAD-197 checks, plan counts, spend note | docs | medium | S | — |
-| 45 | [AIAD-148](tasks/AIAD-148.md) | Build the WidgetRenderer for KPI, line, bar and table with accessible charts | frontend | low | M | AIAD-146, AIAD-105 |
-| 46 | [AIAD-149](tasks/AIAD-149.md) | External: IT Operations memory review after the first Sprint 1 backfill (Gate 2 decision 1) | external | high | S | AIAD-137 |
-| 47 | [AIAD-150](tasks/AIAD-150.md) | External: management delivers the question set and approves the metric definitions by the end of Sprint 1 | external | low | S | — |
+| 45 | [AIAD-230](tasks/AIAD-230.md) | Fix the open PR #6 review findings: risk labels, AIAD-197 checks, plan counts, spend note | docs | high | S | — |
+| 46 | [AIAD-148](tasks/AIAD-148.md) | Build the WidgetRenderer for KPI, line, bar and table with accessible charts | frontend | low | M | AIAD-146, AIAD-105 |
+| 47 | [AIAD-149](tasks/AIAD-149.md) | External: IT Operations memory review after the first Sprint 1 backfill (Gate 2 decision 1) | external | high | S | AIAD-137 |
+| 48 | [AIAD-150](tasks/AIAD-150.md) | External: management delivers the question set and approves the metric definitions by the end of Sprint 1 | external | low | S | — |
 
 ### Sprint 2: AI chat and dashboards
 

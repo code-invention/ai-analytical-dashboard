@@ -27,7 +27,7 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - Given a never-store column name, when the proposal is requested, then the model call has no sample value of that column (REQ-077).
 - Given a changed and confirmed mapping, when it is saved, then AIAD returns the changed mapping (REQ-047).
 - Given dropped columns, when the rows load, then no value of a dropped column is stored.
-- Given a confirmed mapping, when the load completes, then the original file is deleted (OQ-33).
+- Given a confirmed mapping, when the load completes, then the original file is deleted (OQ-33; the 7-day cleanup of unconfirmed uploads is AIAD-196).
 
 ## Dependencies
 - AIAD-196

@@ -34,7 +34,7 @@
 - [ ] Given a column whose name matches a never-store pattern (IBAN, birthday, address, salary), when the proposal is requested, then the model call carries the column name but no sample value of that column; a test with a fake model asserts the sent payload (REQ-077, REQ-069).
 - [ ] Given a proposal, when the user changes a name or type and confirms with `PUT /api/uploads/{id}/mapping`, then AIAD saves the changed mapping and `GET` returns it (REQ-047).
 - [ ] Given a confirmed mapping with dropped columns, when the rows load, then `core.dataset_row` holds no value of a dropped column (REQ-077).
-- [ ] Given a confirmed mapping, when the load completes, then the original file no longer exists in upload storage; given an upload without a confirmed mapping after 7 days, then the original file is deleted too (OQ-33).
+- [ ] Given a confirmed mapping, when the load completes, then the original file no longer exists in upload storage (OQ-33; the 7-day cleanup of unconfirmed uploads is AIAD-196).
 - [ ] Tests: Integration tests with a fake model; names contain REQ-047. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-047")`, or `REQ-047` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/uploads/test_mapping.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).

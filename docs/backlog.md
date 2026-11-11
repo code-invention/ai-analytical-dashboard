@@ -21,15 +21,15 @@
 | [AIAD-11](backlog/items/AIAD-11.md) | Admin area, operations and documentation | backlog | 1/28 |
 | [AIAD-12](backlog/items/AIAD-12.md) | Non-functional requirements | backlog | 1/49 |
 
-## In progress (1)
+## In progress (0)
+
+_None_
+
+## In review (1)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-230](backlog/items/AIAD-230.md) | task | Fix the open PR #6 review findings: risk labels, AIAD-197 checks, plan counts, spend note | AIAD-91 | docs, risk:medium, sprint-1 | S |  |
-
-## In review (0)
-
-_None_
+| [AIAD-230](backlog/items/AIAD-230.md) | task | Fix the open PR #6 review findings: risk labels, AIAD-197 checks, plan counts, spend note | AIAD-91 | docs, risk:high, sprint-1 | S | [#7](https://github.com/code-invention/ai-analytical-dashboard/pull/7) |
 
 ## Ready (3)
 

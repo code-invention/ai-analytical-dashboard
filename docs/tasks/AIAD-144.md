@@ -32,6 +32,7 @@
 ## Done when
 - [ ] Given the same contract test suite, when it runs with `AI_PROVIDER=openai` and with `azure_openai` (both mocked), then all tests pass without code changes (REQ-079).
 - [ ] Given a call, when it returns, then usage tokens and cost are present.
+- [ ] Given any `chat()`, `chat_stream()` or `embed()` call with either adapter, when it is sent, then the request payload has `store=false`; a contract test with a mocked provider asserts the sent payload (REQ-079; handover from AIAD-103).
 - [ ] Tests: Contract tests with `respx` mocks; names contain REQ-079. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-079")`, or `REQ-079` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/ai_provider`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
