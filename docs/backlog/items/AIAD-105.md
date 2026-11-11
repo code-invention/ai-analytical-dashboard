@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1020
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/14
 ---
 ## Goal
 A Vite + React + TypeScript app with TanStack Router and Query, shadcn/ui (Tailwind), an accessible app shell (header, navigation, main landmark, visible focus), English strings, a min width of 1280 px, and Vitest + Playwright set up for Chromium and Firefox.
