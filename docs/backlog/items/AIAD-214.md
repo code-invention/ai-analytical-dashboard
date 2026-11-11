@@ -29,7 +29,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
 - Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
-- Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the `promote-staging` run for that SHA, and fails if that run or artifact is missing (ADR-014).
+- Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the newest successful `promote-staging` run for that SHA (every run uploads it, AIAD-111), and fails if that run or artifact is missing (ADR-014).
 
 ## Dependencies
 - AIAD-111

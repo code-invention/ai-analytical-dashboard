@@ -43,7 +43,7 @@
 - [ ] Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014). Otherwise an agent passes the `orges-ci` guard.
 - [ ] Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - [ ] Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
-- [ ] Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the `promote-staging` run for that SHA, and fails if that run or artifact is missing (ADR-014).
+- [ ] Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the newest successful `promote-staging` run for that SHA (every run uploads it, AIAD-111), and fails if that run or artifact is missing (ADR-014).
 - [ ] Tests: `actionlint`; reviewer reads the guard logic; the Tech Lead does a dry run after Gate 4. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-064")`, or `REQ-064` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-prod.yml`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
