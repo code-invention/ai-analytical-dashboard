@@ -382,7 +382,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - Changes to scope, timeline or priorities need a change request (section 9).
 
 ### Delivery process
-- The AI agents open pull requests with a dedicated GitHub bot account. The Tech Lead (Orges Avdiu) approves `risk:high` PRs and merges release PRs into `main`. GitHub does not let a PR author approve their own PR, so the agents must not use the Tech Lead's account.
+- The AI agents open pull requests with a restricted token of the Tech Lead's account `orges-ci` (no bot account, ADR-014). GitHub does not let a PR author approve their own PR, so the Tech Lead's own merge is the approval of a `risk:high` PR; agents never merge one. The Tech Lead (Orges Avdiu) merges release PRs into `main`.
 - Branch protection on `main` and `development`: pull request required, CI checks required, no force-push, no bypass for administrators.
 - Production deploys are manual and gated (`deploy-prod` workflow, Tech Lead approval).
 - Before the production deploy, Gate 4 includes the Team Lead's (Xhelal Jashari) go-live approval.
