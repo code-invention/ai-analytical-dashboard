@@ -13,7 +13,7 @@ ENV PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 RUN groupadd --system --gid 10001 aiad \
     && useradd --system --uid 10001 --gid aiad --no-create-home --shell /usr/sbin/nologin aiad
 WORKDIR /app
-COPY --from=builder --chown=aiad:aiad /app/.venv /app/.venv
+COPY --from=builder /app/.venv /app/.venv
 USER aiad
 EXPOSE 8000
 CMD ["uvicorn", "aiad.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

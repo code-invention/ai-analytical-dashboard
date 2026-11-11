@@ -5,10 +5,15 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.config import Settings, get_settings
+from aiad.health import create_probe_engine
 from aiad.health import router as health_router
 
 
-def create_app(settings: Settings | None = None, engine: AsyncEngine | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    engine: AsyncEngine | None = None,
+    probe_engine: AsyncEngine | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     engine = engine or create_async_engine(
         settings.database_url(),
@@ -16,10 +21,14 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         pool_pre_ping=True,
     )
 
+    probe_engine = probe_engine or create_probe_engine(settings.database_url())
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = engine
+        app.state.probe_engine = probe_engine
         yield
+        await probe_engine.dispose()
         await engine.dispose()
 
     app = FastAPI(title="AIAD API", lifespan=lifespan, docs_url=None, redoc_url=None)

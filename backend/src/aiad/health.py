@@ -2,16 +2,19 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.engine import URL
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 DbProbe = Callable[[], Awaitable[None]]
 
 PROBE_TIMEOUT_SECONDS = 2.0
 
 router = APIRouter(tags=["health"])
+logger = structlog.get_logger()
 
 
 class HealthStatus(BaseModel):
@@ -23,13 +26,25 @@ async def database_is_up(probe: DbProbe) -> bool:
     try:
         async with asyncio.timeout(PROBE_TIMEOUT_SECONDS):
             await probe()
-    except Exception:
+    except Exception as exc:
+        # Class name only: driver messages can carry the host or role.
+        logger.warning("health_db_probe_failed", error_type=type(exc).__name__)
         return False
     return True
 
 
+def create_probe_engine(url: URL | str) -> AsyncEngine:
+    """Dedicated one-connection engine so /health never competes with the app pool."""
+    return create_async_engine(
+        url,
+        pool_size=1,
+        max_overflow=0,
+        connect_args={"connect_timeout": int(PROBE_TIMEOUT_SECONDS)},
+    )
+
+
 def get_db_probe(request: Request) -> DbProbe:
-    engine: AsyncEngine = request.app.state.engine
+    engine: AsyncEngine = request.app.state.probe_engine
 
     async def probe() -> None:
         async with engine.connect() as conn:

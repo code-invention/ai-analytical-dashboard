@@ -4,12 +4,13 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 
 import httpx
 import pytest
+import structlog
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from aiad.config import Settings
-from aiad.health import get_db_probe, router
+from aiad.health import create_probe_engine, database_is_up, get_db_probe, router
 from aiad.main import create_app
 
 ProbeFactory = Callable[[], Callable[[], Awaitable[None]]]
@@ -91,8 +92,11 @@ def test_database_url_is_built_from_settings_without_leaking_password() -> None:
 @pytest.fixture
 async def pg_app() -> AsyncIterator[FastAPI]:
     url = os.environ["AIAD_TEST_DATABASE_URL"]
-    engine = create_async_engine(url)
-    app = create_app(Settings(), engine=engine)
+    app = create_app(
+        Settings(),
+        engine=create_async_engine(url),
+        probe_engine=create_probe_engine(url),
+    )
     async with app.router.lifespan_context(app):
         yield app
 
@@ -111,12 +115,40 @@ async def test_integration_health_is_200_against_postgres(pg_app: FastAPI) -> No
 
 @pytest.mark.req("REQ-062")
 async def test_health_is_503_when_postgres_is_unreachable() -> None:
-    engine = create_async_engine(
-        "postgresql+psycopg://u:p@127.0.0.1:1/none", connect_args={"connect_timeout": 1}
+    url = "postgresql+psycopg://u:p@127.0.0.1:1/none"
+    app = create_app(
+        Settings(),
+        engine=create_async_engine(url),
+        probe_engine=create_probe_engine(url),
     )
-    app = create_app(Settings(), engine=engine)
     async with app.router.lifespan_context(app):
         response = await _get(app)
 
     assert response.status_code == 503
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.req("REQ-062")
+async def test_probe_failure_logs_class_name_but_not_message() -> None:
+    async def down() -> None:
+        raise ConnectionError("host=secret-host role=aiad_app")
+
+    with structlog.testing.capture_logs() as logs:
+        assert await database_is_up(down) is False
+
+    assert logs == [
+        {"event": "health_db_probe_failed", "error_type": "ConnectionError", "log_level": "warning"}
+    ]
+
+
+@pytest.mark.req("REQ-062")
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_empty_db_password_is_rejected_outside_dev(env: str) -> None:
+    with pytest.raises(ValueError, match="AIAD_APP_DB_PASSWORD"):
+        Settings(aiad_env=env)
+
+
+@pytest.mark.req("REQ-062")
+def test_empty_db_password_is_allowed_in_dev_and_set_password_in_production() -> None:
+    Settings(aiad_env="dev")
+    Settings(aiad_env="production", aiad_app_db_password=SecretStr("pw"))  # noqa: S106

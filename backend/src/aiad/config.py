@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     database_name: str = "aiad"
     database_pool_size: int = 5
     aiad_app_db_password: SecretStr = SecretStr("")
+
+    @model_validator(mode="after")
+    def _require_db_password_outside_dev(self) -> "Settings":
+        if self.aiad_env != "dev" and not self.aiad_app_db_password.get_secret_value():
+            raise ValueError("AIAD_APP_DB_PASSWORD must be set when AIAD_ENV is not dev")
+        return self
 
     def database_url(self) -> URL:
         return URL.create(
