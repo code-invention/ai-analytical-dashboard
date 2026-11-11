@@ -13,7 +13,7 @@ estimate: S
 rank: 10
 ---
 ## Goal
-There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start or change workflows. Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot dispatch workflows or edit workflow YAML (see the ADR for the residual risks). Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
 
 Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../../project/decisions/adr-014-tech-lead-approval-on-github-free.md) (proposed) · Requirements: REQ-064 · Sprint: 0 (before Sprint 1) · Owner: Tech Lead (external)
 
