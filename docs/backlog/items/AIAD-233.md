@@ -3,7 +3,7 @@ key: AIAD-233
 type: task
 title: "Apply the remaining ADR-014 rule edits: CLAUDE.md, code-host skill,
   /sprint, architecture"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - docs
@@ -24,6 +24,8 @@ Brief: [docs/tasks/AIAD-233.md](../../tasks/AIAD-233.md) · Sprint: 1 · Branch:
 - `.claude/commands/sprint.md`
 - `docs/architecture.md`
 - `project/decisions/adr-014-tech-lead-approval-on-github-free.md`
+- `.claude/agents/orchestrator.md`, `.claude/agents/code-reviewer.md`, `.claude/commands/fix-review.md`, `.claude/commands/setup-project.md`
+- `project/project.yaml` (comment), `docs/prd.md` §7
 
 ## Acceptance checks
 - The four files say what the ADR-014 table says, and the table marks each row "Done in AIAD-233".
@@ -37,3 +39,5 @@ Brief: [docs/tasks/AIAD-233.md](../../tasks/AIAD-233.md) · Sprint: 1 · Branch:
 - 2026-11-11: created
 - 2026-11-11: backlog -> in_review
 - 2026-11-11: PR #11 review round 1: 7 findings fixed
+- 2026-11-11: PR #11 merged (faa8da9). Review nits fixed in a follow-up PR; the Tech Lead allowed the PRD §7 edit (2026-11-11)
+- 2026-11-11: in_review -> done
