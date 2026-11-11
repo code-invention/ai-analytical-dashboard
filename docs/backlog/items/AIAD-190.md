@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-57
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: M
 rank: 2400
@@ -24,6 +24,8 @@ Brief: [docs/tasks/AIAD-190.md](../../tasks/AIAD-190.md) · Requirements: REQ-04
 
 ## Acceptance checks
 - Given GitHub access, when the connector runs, then repositories, PRs and commits are stored and the run shows in the sync overview (REQ-045, REQ-058).
+- Every new table has `tenant_id`, RLS enabled and forced, and policies per role; the tenant isolation suite covers it (REQ-066).
+- The PII inventory in `docs/architecture.md` lists the stored PR and commit author fields.
 
 ## Dependencies
 - AIAD-188
@@ -32,3 +34,4 @@ Brief: [docs/tasks/AIAD-190.md](../../tasks/AIAD-190.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): risk:high, RLS and PII checks added (PR #6 review round 3)

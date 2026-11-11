@@ -27,7 +27,7 @@ Brief: [docs/tasks/AIAD-100.md](../../tasks/AIAD-100.md) · Requirements: REQ-08
 - DNS and Let's Encrypt certificates for aiad-dev.code-invention.com and aiad-staging.code-invention.com work through nginx-proxy.
 - The proxy IP allow-list admits only the office network and the company VPN for Dev and Staging (REQ-068).
 - The four repository secrets exist (names from architecture §12); no value is in the repository.
-- After the compose task is merged, IT Operations fills `/opt/stacks/aiad-<env>/.env` (mode 600) from `deploy/.env.example` and installs `deploy/deploy.sh` as the forced command (see item X-ENV).
+- After the compose task is merged, IT Operations fills `/opt/stacks/aiad-<env>/.env` (mode 600) from `deploy/.env.example` and installs `deploy/deploy.sh` as the forced command (see AIAD-112).
 
 ## Dependencies
 - None.

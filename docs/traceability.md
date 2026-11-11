@@ -69,7 +69,7 @@
 | REQ-063 | Alert IT Operations on disk, restart and sync failures | adr-007-sync-job-queue-and-outbox, architecture | AIAD-209, AIAD-215, AIAD-216 +1 | — | ok |
 | REQ-064 | Deploy to production after an endpoint security review | adr-002-hosting-and-environment-isolation, adr-010-production-deploy-and-protection-on-github-free, adr-011-environments-and-deploy-flow +1 | AIAD-107, AIAD-214, AIAD-216 +3 | — | ok |
 | REQ-065 | Deliver technical, operations and user documentation | architecture | AIAD-221, AIAD-222, AIAD-223 +1 | — | ok |
-| REQ-066 | Isolate tenants with row-level security | adr-003-data-store-and-multi-tenancy, architecture | AIAD-106, AIAD-114, AIAD-115 +11 | — | ok |
+| REQ-066 | Isolate tenants with row-level security | adr-003-data-store-and-multi-tenancy, architecture | AIAD-106, AIAD-114, AIAD-115 +13 | — | ok |
 | REQ-067 | Enforce least privilege for the AI and service accounts | adr-003-data-store-and-multi-tenancy, adr-006-ai-agent-framework, architecture | AIAD-114, AIAD-120, AIAD-130 +2 | — | ok |
 | REQ-068 | Protect sessions and the network endpoints | adr-002-hosting-and-environment-isolation, adr-004-authentication-and-authorization, adr-010-production-deploy-and-protection-on-github-free +1 | AIAD-100, AIAD-108, AIAD-113 +5 | — | ok |
 | REQ-069 | Treat source and uploaded content as data, never as instructions | adr-006-ai-agent-framework, adr-013-ai-evaluation-on-deploy, architecture | AIAD-157, AIAD-165, AIAD-166 +4 | — | ok |

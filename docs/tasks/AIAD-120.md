@@ -36,5 +36,5 @@ One pytest suite proves isolation: it reads every table of `raw`, `core`, `curat
 - [ ] Given `pg_policies`, when the policy test runs, then no worker policy uses `FOR ALL`.
 - [ ] Tests: This task is the test; data endpoint checks are added by each API task to `tests/isolation/test_endpoints.py`. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-066")`, or `REQ-066` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/isolation`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-120 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -37,5 +37,5 @@ A Vite + React + TypeScript app with TanStack Router and Query, shadcn/ui (Tailw
 - [ ] Given only a keyboard, when a user tabs through the shell, then every control gets a visible focus.
 - [ ] Tests: Vitest component test for the shell; Playwright `shell.spec.ts` with `@axe-core/playwright` in both browser projects. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-083")`, or `REQ-083` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npm ci && npm run lint && npm test && npx playwright test e2e/shell.spec.ts`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-105 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -32,5 +32,5 @@ CI fails when any service publishes a port, lacks CPU or memory limits or the re
 - [ ] Given the real `deploy/compose.yaml`, when the check runs, then it exits 0.
 - [ ] Tests: node:test cases for each rule with small fixture files; test names contain REQ-084. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-084")`, or `REQ-084` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `npm test --prefix scripts && docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --format json | node scripts/check-compose.mjs`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-109 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

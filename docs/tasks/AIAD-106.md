@@ -38,5 +38,5 @@
 - [ ] `node scripts/validate-project.mjs` passes with the filled `commands:`.
 - [ ] Tests: CI run on the PR is the evidence; add a small `scripts`-side or pytest test only if a helper script is added. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-070")`, or `REQ-070` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `node scripts/validate-project.mjs && gh workflow view ci (CI green on the PR)`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-106 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

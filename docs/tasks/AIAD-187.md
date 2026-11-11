@@ -31,5 +31,5 @@ CI runs the Playwright suite against a local Compose stack with synthetic data i
 - [ ] Given both browsers, when the suite runs, then all tests pass (REQ-083).
 - [ ] Tests: This task is the test; names contain REQ-076, REQ-083. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-076")`, or `REQ-076` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npx playwright test --project=chromium --project=firefox`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-187 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

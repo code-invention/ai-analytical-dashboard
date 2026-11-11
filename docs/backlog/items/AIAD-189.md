@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-56
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: M
 rank: 2390
@@ -24,6 +24,7 @@ Brief: [docs/tasks/AIAD-189.md](../../tasks/AIAD-189.md) · Requirements: REQ-04
 
 ## Acceptance checks
 - Given Claude access, when the connector runs, then usage and cost rows exist and a sync run row shows the result (REQ-044, REQ-058).
+- Every new table has `tenant_id`, RLS enabled and forced, and policies per role; the tenant isolation suite covers it (REQ-066).
 
 ## Dependencies
 - AIAD-188
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-189.md](../../tasks/AIAD-189.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): risk:high, RLS and PII checks added (PR #6 review round 3)

@@ -19,7 +19,7 @@ An outbox-driven job fetches in-scope page text, chunks it, embeds it with `AI_E
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- The first real embedding run waits for the OpenAI readiness item (X-OAI).
+- The first real embedding run waits for the OpenAI readiness item (AIAD-103).
 - Re-embed runs on the low lane.
 - Page text never goes to logs.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.

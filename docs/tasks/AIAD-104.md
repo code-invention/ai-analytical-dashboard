@@ -38,5 +38,5 @@ The repository has a runnable FastAPI app in the package `aiad` with `GET /healt
 - [ ] Given the database is down or slower than 2 s, when `GET /health` is called, then it returns 503 with the same minimal body.
 - [ ] Tests: Unit tests with a fake DB probe for 200 and 503; integration test against Postgres 16. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-062")`, or `REQ-062` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run ruff check . && uv run mypy src && uv run pytest -q tests/test_health.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-104 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

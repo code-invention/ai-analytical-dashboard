@@ -31,15 +31,17 @@ Phase 3 used about 0.49M of its 2M-token cap (25%), plus main-session work that 
   5. Webhook replay protection: acceptance criteria on AIAD-200.
   6. Inactive roles: own task, AIAD-151, with the CHECK constraint in AIAD-116.
 - PR #6 review, round 1: 12 tasks moved from risk:medium to risk:high (11 data migrations, among them AIAD-162 with chat history as personal data, and AIAD-113 with the Production nginx config). AIAD-214 also checks `github.triggering_actor` (ADR-010). Alembic revision numbers are placeholders with a one-head CI test (`docs/plan.md` §10 item 8).
+- PR #6 review, round 2: ADR-014 moved to its own PR. AIAD-104, 105, 106, 109, 120 and 187 moved to risk:high (workflow and Dockerfile changes, ADR-010).
+- PR #6 review, round 3: AIAD-189 and AIAD-190 moved to risk:high (data migrations; AIAD-190 stores PR and commit authors), with RLS and PII checks. AIAD-99 describes agent credentials per ADR-014. AIAD-214 depends on AIAD-99. Every risk:high brief requires Tech Lead approval.
 - The Gate 2 approval record (commit f9ef7ba) was not part of PR #5. It is the first commit of this branch, `docs/AIAD-planning`.
 
 | Group | Agent tasks | External | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
 | Sprint 1: foundation | 44 | 3 | 36 | 4 | 7 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 21 | 9 | 10 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
-| **Total** | **118** | **13** | **77** | **23** | **31** |
+| **Total** | **118** | **13** | **79** | **21** | **31** |
 
 ## Decisions needed from the Tech Lead
 1. **Approve the plan and the sprint split.** Recommendation: approve. Every REQ has a task, and no task is larger than M.
@@ -56,6 +58,7 @@ Phase 3 used about 0.49M of its 2M-token cap (25%), plus main-session work that 
 5. **Repository layout.** The planner chose `backend/`, `frontend/`, `deploy/`, `eval/` and `perf/`. The architecture does not fix a layout. Recommendation: accept.
 6. **Database driver.** The ADRs name psycopg. AIAD-164 accepts psycopg or asyncpg, but only if its multi-statement test passes. Recommendation: keep psycopg, as the ADRs say. Then no ADR change is necessary.
 7. **Other defaults.** The plan uses the architecture §13 defaults (OQ-05, 14, 15, 17, 19, 26, 33, 37). HubSpot (AIAD-153) uses synthetic data until access exists. The Claude and GitHub connectors wait for your go decision (AIAD-188). If the scope is too large, the cut order is: webhooks (AIAD-200), then AIAD-189 and 190, then AI widgets (AIAD-175 to 177). Recommendation: accept.
+8. **Interim approval rule until ADR-014 (OQ-31).** Agents open PRs with your account, so GitHub cannot record your approval. Until ADR-014 is accepted, your merge of a risk:high PR is the approval, as for PRs #1 to #5. The brief clause "Tech Lead approval on the code host (risk:high)" means your merge until then. CLAUDE.md does not change. **Tech Lead answer (2026-11-11):** accept; you merge what is needed and accept the risk.
 
 ## Traceability (/analyze)
 - Phase checked: 3; requirements: 85; with gaps: 0 (full table: `docs/traceability.md`). No references to unknown requirement IDs.
@@ -130,7 +133,7 @@ Phase 3 used about 0.49M of its 2M-token cap (25%), plus main-session work that 
 | REQ-063 | Alert IT Operations on disk, restart and sync failures | adr-007-sync-job-queue-and-outbox, architecture | AIAD-209, AIAD-215, AIAD-216 +1 | — | ok |
 | REQ-064 | Deploy to production after an endpoint security review | adr-002-hosting-and-environment-isolation, adr-010-production-deploy-and-protection-on-github-free, adr-011-environments-and-deploy-flow +1 | AIAD-107, AIAD-214, AIAD-216 +3 | — | ok |
 | REQ-065 | Deliver technical, operations and user documentation | architecture | AIAD-221, AIAD-222, AIAD-223 +1 | — | ok |
-| REQ-066 | Isolate tenants with row-level security | adr-003-data-store-and-multi-tenancy, architecture | AIAD-106, AIAD-114, AIAD-115 +11 | — | ok |
+| REQ-066 | Isolate tenants with row-level security | adr-003-data-store-and-multi-tenancy, architecture | AIAD-106, AIAD-114, AIAD-115 +13 | — | ok |
 | REQ-067 | Enforce least privilege for the AI and service accounts | adr-003-data-store-and-multi-tenancy, adr-006-ai-agent-framework, architecture | AIAD-114, AIAD-120, AIAD-130 +2 | — | ok |
 | REQ-068 | Protect sessions and the network endpoints | adr-002-hosting-and-environment-isolation, adr-004-authentication-and-authorization, adr-010-production-deploy-and-protection-on-github-free +1 | AIAD-100, AIAD-108, AIAD-113 +5 | — | ok |
 | REQ-069 | Treat source and uploaded content as data, never as instructions | adr-006-ai-agent-framework, adr-013-ai-evaluation-on-deploy, architecture | AIAD-157, AIAD-165, AIAD-166 +4 | — | ok |
@@ -157,14 +160,15 @@ No references to unknown requirements.
 ## Standards check
 - [x] Industry standards (security, testing, accessibility) are planned. Examples: the RLS isolation suite (AIAD-120), security tests (AIAD-218), performance and accessibility checks in Sprint 3, and SBOM in CI (AIAD-105, AIAD-106).
 - [x] Code-invention internal standards are met. Each task has one brief, one branch and one PR of less than 400 lines. Each task has a risk label and needs at least 80% coverage on changed lines.
-- [x] High-risk items are identified. There are 77 `risk:high` items (67 agent tasks and 10 external items): auth, RLS and personal data, migrations, infrastructure, workflow and Dockerfile changes, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
+- [x] High-risk items are identified. There are 79 `risk:high` items (69 agent tasks and 10 external items): auth, RLS and personal data, migrations, infrastructure, workflow and Dockerfile changes, deploy workflows and Production config. Filter `docs/backlog.md` by the `risk:high` label to see the full list.
 
 ## Risks and open questions
 - External items can be late (AIAD-100, AIAD-102, AIAD-112). Then the Dev deploy and the real backfill cannot run. Mitigation: the code uses synthetic fixtures and the local Compose stack until the items are done.
 - The shared VM can run out of memory during backfills (architecture §14 item 7). Mitigation: low-priority backfills outside 08:00–18:00, and the IT Ops memory review (AIAD-149).
-- The risk:high review queue is long: 67 PRs (the risk:high agent tasks) need your approval.
+- The risk:high review queue is long: 69 PRs (the risk:high agent tasks) need your approval (decision 8).
 - GitHub Free has a limit on Actions minutes. Mitigation: caches, and one image build per SHA.
-- OQ-31: you decided against a bot account (2026-11-10). Until ADR-014 is accepted in its own PR, agents open PRs with your account, and GitHub does not let you approve them. Your merge stays the approval, as for PRs #1 to #5.
+- OQ-31: you decided against a bot account (2026-11-10). Until ADR-014 is accepted in its own PR, agents open PRs with your account, and GitHub does not let you approve them (decision 8).
+- Until AIAD-99 is done, the ADR-010 actor guard does not separate agents from you, because both act as `orges-ci`. AIAD-214 (the Production workflow) therefore depends on AIAD-99. Residual risk until then: an agent could approve or merge a risk:high PR as you; the rules forbid it.
 
 ## Cost
 - Token spend: Phase 1 ≈ 0.63M; Phase 2 ≈ 0.66M; Phase 3 ≈ 0.49M of its 2M cap (25%; the pause is at 1.6M), including the PR #6 review round 1; main-session work is not measured. The details are in `docs/metrics.md`.

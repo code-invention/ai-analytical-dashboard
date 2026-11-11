@@ -41,7 +41,7 @@ _None_
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-99](backlog/items/AIAD-99.md) | task | External: create the GitHub bot account for agent PRs (OQ-31) | AIAD-76 | devops, risk:high, sprint-0, external | S |  |
+| [AIAD-99](backlog/items/AIAD-99.md) | task | External: set up agent credentials for PRs (OQ-31, scope per ADR-014) | AIAD-76 | devops, risk:high, sprint-0, external | S |  |
 | [AIAD-13](backlog/items/AIAD-13.md) | story | REQ-001 Define one connector contract for all sources | AIAD-1 | backend, data |  |  |
 | [AIAD-14](backlog/items/AIAD-14.md) | story | REQ-002 Connect tenant source accounts with read-only service accounts | AIAD-1 | backend, risk:high |  |  |
 | [AIAD-15](backlog/items/AIAD-15.md) | story | REQ-003 Sync MOCO hours, budgets, invoices and planned billing | AIAD-1 | backend, data, risk:high |  |  |
@@ -213,8 +213,8 @@ _None_
 | [AIAD-186](backlog/items/AIAD-186.md) | task | Add the never-store scan after a full synthetic sync and the PII inventory check | AIAD-89 | qa, risk:medium, sprint-2 | M |  |
 | [AIAD-187](backlog/items/AIAD-187.md) | task | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | AIAD-88 | qa, risk:high, sprint-2 | M |  |
 | [AIAD-188](backlog/items/AIAD-188.md) | task | External: Tech Lead decides after Sprint 1 whether the Claude and GitHub connectors ship | AIAD-56 | backend, risk:low, sprint-2, external | S |  |
-| [AIAD-189](backlog/items/AIAD-189.md) | task | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | AIAD-56 | backend, risk:medium, sprint-2 | M |  |
-| [AIAD-190](backlog/items/AIAD-190.md) | task | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | AIAD-57 | backend, risk:medium, sprint-2 | M |  |
+| [AIAD-189](backlog/items/AIAD-189.md) | task | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | AIAD-56 | backend, risk:high, sprint-2 | M |  |
+| [AIAD-190](backlog/items/AIAD-190.md) | task | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | AIAD-57 | backend, risk:high, sprint-2 | M |  |
 | [AIAD-191](backlog/items/AIAD-191.md) | task | Build the client/project mapping screen and the people mapping screen | AIAD-29 | frontend, risk:low, sprint-3 | M |  |
 | [AIAD-192](backlog/items/AIAD-192.md) | task | Add sort, filter, group and paging to table widgets with TanStack Table | AIAD-37 | frontend, risk:low, sprint-3 | M |  |
 | [AIAD-193](backlog/items/AIAD-193.md) | task | Add server-side CSV export with formula escaping | AIAD-37 | backend, risk:medium, sprint-3 | S |  |

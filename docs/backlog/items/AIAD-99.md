@@ -1,7 +1,7 @@
 ---
 key: AIAD-99
 type: task
-title: "External: create the GitHub bot account for agent PRs (OQ-31)"
+title: "External: set up agent credentials for PRs (OQ-31, scope per ADR-014)"
 status: backlog
 parent: AIAD-76
 labels:
@@ -13,20 +13,22 @@ estimate: S
 rank: 10
 ---
 ## Goal
-A dedicated GitHub bot account opens the agent PRs, so that the Tech Lead (`orges-ci`) can approve `risk:high` PRs. Due before Gate 3 / Sprint 1.
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start or change workflows. Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
 
 Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · Requirements: REQ-064 · Sprint: 0 (before Sprint 1) · Owner: Tech Lead (external)
 
 ## Areas likely touched
-- GitHub organisation `code-invention` settings (no repository file)
+- GitHub settings and the agent environment (no repository file)
 
 ## Acceptance checks
-- The bot account exists, has write access to `code-invention/ai-analytical-dashboard` only, and has a token without the `workflows` scope (ADR-010).
-- Agents open PRs as the bot; the Tech Lead can approve them.
-- Repository write access is limited to the Tech Lead and the bot (Gate 2 decision 1).
+- ADR-014 is accepted (its own risk:high PR).
+- The agent credentials match ADR-014: no Actions write and no Workflows permission. They are not in the repository.
+- Repository write access follows ADR-010 as amended by ADR-014.
+- Confirmation: Tech Lead records "agent credentials ready" as a comment on this item.
 
 ## Dependencies
 - None.
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): Rewritten for the no-bot decision; scope per ADR-014 (PR #6 review round 3)

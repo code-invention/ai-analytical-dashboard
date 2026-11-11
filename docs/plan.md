@@ -12,9 +12,9 @@
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
 | Sprint 1: foundation | 44 | 3 | 36 | 4 | 7 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 21 | 9 | 10 |
+| Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 15 | 10 | 14 |
-| **Total** | **118** | **13** | **77** | **23** | **31** |
+| **Total** | **118** | **13** | **79** | **21** | **31** |
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 6, frontend 4, qa 2, docs 1. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
@@ -24,7 +24,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 | Milestone | Content | Exit check |
 | --- | --- | --- |
-| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (bot account, Dev/Staging host base, Entra, source accounts, OpenAI key) | All `sprint-0` items `done` |
+| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (agent credentials per ADR-014, Dev/Staging host base, Entra, source accounts, OpenAI key) | All `sprint-0` items `done` |
 | M1 Walking skeleton on Dev | Repo, CI, SBOM, Compose, deploy script, deploy workflows, AIAD-113 | Browser → `web` → `api` → `db` on Dev; JSON deploy summary `"health":"ok"` |
 | M2 Data foundation | Roles, RLS, isolation suite, login and roles, MOCO/Jira/TeamOS sync with backfill, people matching, curated views, metric approval, TeamOS index, widget renderer | Isolation suite green; first real Code Invention backfill on Dev; COO approves metrics (AIAD-150) |
 | M3 AI chat | Agent with tools, SSE chat, audit log, caps, evaluation on every deploy, widget proposals, prebuilt dashboards, Client 360 | Synthetic evaluation set >= 90% on Staging (AIAD-174) |
@@ -128,7 +128,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 
 | # | Key | Task | Lane | Risk | Est | Depends on |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [AIAD-99](tasks/AIAD-99.md) | External: create the GitHub bot account for agent PRs (OQ-31) | external | high | S | — |
+| 1 | [AIAD-99](tasks/AIAD-99.md) | External: set up agent credentials for PRs (OQ-31, scope per ADR-014) | external | high | S | — |
 | 2 | [AIAD-100](tasks/AIAD-100.md) | External: prepare Dev and Staging on the shared VM (folders, deploy users, keys, DNS, TLS, allow-list) | external | high | M | — |
 | 3 | [AIAD-101](tasks/AIAD-101.md) | External: Entra app registration and Code Invention AIAD groups | external | high | S | — |
 | 4 | [AIAD-102](tasks/AIAD-102.md) | External: read-only service accounts for MOCO, Jira and Notion (Code Invention); HubSpot when access exists | external | high | S | — |
@@ -228,8 +228,8 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 36 | [AIAD-186](tasks/AIAD-186.md) | Add the never-store scan after a full synthetic sync and the PII inventory check | qa | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121 |
 | 37 | [AIAD-187](tasks/AIAD-187.md) | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | qa | high | M | AIAD-170, AIAD-179 |
 | 38 | [AIAD-188](tasks/AIAD-188.md) | External: Tech Lead decides after Sprint 1 whether the Claude and GitHub connectors ship | external | low | S | — |
-| 39 | [AIAD-189](tasks/AIAD-189.md) | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | backend | medium | M | AIAD-188, AIAD-130, AIAD-128 |
-| 40 | [AIAD-190](tasks/AIAD-190.md) | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | backend | medium | M | AIAD-188, AIAD-130, AIAD-128 |
+| 39 | [AIAD-189](tasks/AIAD-189.md) | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | backend | high | M | AIAD-188, AIAD-130, AIAD-128 |
+| 40 | [AIAD-190](tasks/AIAD-190.md) | Sync GitHub repositories, pull requests and commits through the connector contract (Could, if confirmed) | backend | high | M | AIAD-188, AIAD-130, AIAD-128 |
 
 ### Sprint 3: uploads, admin and release readiness
 

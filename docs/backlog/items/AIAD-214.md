@@ -21,6 +21,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - `.github/workflows/deploy-prod.yml`
 
 ## Acceptance checks
+- Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014).
 - Given a run by another actor, when it starts, then it fails before any secret is used.
 - Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
 - Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
@@ -31,3 +32,4 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): depends on AIAD-99 (PR #6 review round 3)

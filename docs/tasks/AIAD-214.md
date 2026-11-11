@@ -2,7 +2,7 @@
 
 **Story:** AIAD-76 · **Requirement IDs:** REQ-064, REQ-084 · **Labels:** devops · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:high — Production configuration and deploy. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-111, AIAD-216
+**Depends on:** AIAD-111, AIAD-216, AIAD-99
 **Branch:** `ci/AIAD-214-deploy-prod-actor-guard` off `development`
 **ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`)
 
@@ -31,6 +31,7 @@
 ## Done when
 - [ ] Given a run by another actor, when it starts, then it fails before any secret is used.
 - [ ] Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
+- [ ] Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014). Otherwise an agent passes the `orges-ci` guard.
 - [ ] Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - [ ] Tests: `actionlint`; reviewer reads the guard logic; the Tech Lead does a dry run after Gate 4. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-064")`, or `REQ-064` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-prod.yml`
