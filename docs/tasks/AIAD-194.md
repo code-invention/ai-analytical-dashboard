@@ -1,7 +1,7 @@
 # AIAD-194: Add the drill-down API that returns the records behind a widget value
 
 **Story:** AIAD-40 · **Requirement IDs:** REQ-028 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Returns per-person records (time entries, issues, deals) behind a widget value (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-147, AIAD-141
 **Branch:** `feat/AIAD-194-drilldown-api` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
@@ -30,5 +30,5 @@
 - [ ] Given a KPI value, when drilled down, then the returned records sum to the value with the same filters (REQ-028).
 - [ ] Tests: Integration tests; names contain REQ-028. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-028")`, or `REQ-028` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_drilldown.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-194 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

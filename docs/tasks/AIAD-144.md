@@ -1,7 +1,7 @@
 # AIAD-144: Build the provider-agnostic model layer for OpenAI and Azure OpenAI
 
 **Story:** AIAD-91 · **Requirement IDs:** REQ-079, REQ-059 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
-**Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
+**Risk:** risk:high — Carries tenant personal data in prompts to the AI provider outside the EU (standard OpenAI API, Gate 2 decision 9; PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-104
 **Branch:** `feat/AIAD-144-provider-agnostic-model-layer` off `development`
 **ADRs:** ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)
@@ -34,5 +34,5 @@
 - [ ] Given a call, when it returns, then usage tokens and cost are present.
 - [ ] Tests: Contract tests with `respx` mocks; names contain REQ-079. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-079")`, or `REQ-079` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/ai_provider`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-144 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

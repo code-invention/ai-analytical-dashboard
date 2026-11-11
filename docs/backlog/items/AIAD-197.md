@@ -6,7 +6,7 @@ status: backlog
 parent: AIAD-59
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: M
 rank: 3070
@@ -24,6 +24,10 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - Given an upload, when the proposal is requested, then each column has a name and type (REQ-047).
 - Given a column named "IBAN", when the proposal returns, then it carries a never-store warning (REQ-077).
 - Given an upload without a confirmed mapping, when the query API or the AI looks for datasets, then it is not listed.
+- Given a never-store column name, when the proposal is requested, then the model call has no sample value of that column (REQ-077).
+- Given a changed and confirmed mapping, when it is saved, then AIAD returns the changed mapping (REQ-047).
+- Given dropped columns, when the rows load, then no value of a dropped column is stored.
+- Given a confirmed mapping, when the load completes, then the original file is deleted (OQ-33).
 
 ## Dependencies
 - AIAD-196
@@ -31,3 +35,4 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): risk:medium -> risk:high; masking, confirm/save, dropped-column and file-deletion checks added (AIAD-230, PR #6 review finding 1)
