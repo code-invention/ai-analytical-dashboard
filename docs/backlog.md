@@ -29,7 +29,7 @@ _None_
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M |  |
+| [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M | [#13](https://github.com/code-invention/ai-analytical-dashboard/pull/13) |
 
 ## Ready (2)
 

@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1010
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/13
 ---
 ## Goal
 The repository has a runnable FastAPI app in the package `aiad` with `GET /health` (200 when `SELECT 1` succeeds within 2 s, else 503, body `{"status":"ok"}` only), plus lint, type check and tests.
