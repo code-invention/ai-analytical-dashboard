@@ -13,7 +13,7 @@ estimate: M
 rank: 3240
 ---
 ## Goal
-`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it runs `ssh deploy-prod@$AIAD_PROD_HOST <sha>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with `scripts/health-check.sh`.
+`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the artifact of the successful `promote-staging` run for that SHA on `main` (AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST <sha> <web-digest> <api-digest>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that Staging runs, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
 
 Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-064, REQ-084 · Sprint: 3 · Branch: `ci/AIAD-214-deploy-prod-actor-guard`
 
@@ -25,6 +25,8 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - Given a run by another actor, when it starts, then it fails before any secret is used.
 - Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
 - Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
+- Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
+- Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the `promote-staging` run for that SHA, and fails if that run or artifact is missing (ADR-014).
 
 ## Dependencies
 - AIAD-111
@@ -33,3 +35,6 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): depends on AIAD-99 (PR #6 review round 3)
+- 2026-11-11 (orchestrator): requirement added: no repository scripts from the deployed SHA (ADR-014 residual risk, PR #8 review round 1)
+- 2026-11-11 (orchestrator): inline health check in the Goal; no local actions; deploy by digest from a separate Production package (ADR-014 residual risk, PR #8 review round 2)
+- 2026-11-11: Production sends the digests from the promote-staging run artifact; no separate Production package (ADR-014, PR #8 review round 3)

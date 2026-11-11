@@ -4,10 +4,10 @@
 **Risk:** risk:high — Deploy pipeline and deploy keys (infrastructure). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-110, AIAD-100
 **Branch:** `ci/AIAD-111-deploy-dev-staging-dedicated` off `development`
-**ADRs:** ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`)
+**ADRs:** ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
-A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io and runs `ssh deploy-dev@$AIAD_HOST <sha>`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, and skips when Staging already runs the SHA.
+A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io, takes each digest from the push output and runs `ssh deploy-dev@$AIAD_HOST <sha> <web-digest> <api-digest>`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, with its own build, and skips when Staging already runs the SHA.
 
 ## Context
 - Files to change or add:
@@ -24,6 +24,8 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 ## Constraints
 - `StrictHostKeyChecking=yes` with `AIAD_KNOWN_HOSTS`.
 - Least `permissions:` per job.
+- Dockerfile builds count as repository code. A job with `packages: write` that runs `development` code can overwrite any tag, so no environment after Dev trusts a tag (ADR-014 residual risk "Registry overwrite").
+- `promote-staging.yml` builds its own images from the `main` checkout and never reuses a tag that another workflow pushed. It deploys Staging by digest and uploads the digests as a run artifact (`digests.json`, keyed by SHA) for the Production deploy (AIAD-214).
 - The workflow fails when the JSON summary has `"status":"failed"`.
 - No URL health check from the runner (Dev/Staging are VPN-only; architecture §14 item 5).
 - Docker layer cache (GitHub Free minutes).
@@ -37,6 +39,8 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 ## Done when
 - [ ] Given a merge to `development`, when `deploy-dev` runs, then Dev runs the new SHA and the run shows the JSON summary.
 - [ ] Given an unchanged SHA on `main`, when the 05:00 UTC schedule fires, then `promote-staging` skips the deploy.
+- [ ] Given both workflow files, when the reviewer reads them, then every `ssh` deploy sends the digests from the push output, and `promote-staging.yml` builds its own images and never pulls or re-tags an image that another workflow pushed (ADR-014).
+- [ ] Given a Staging promotion, when it finishes, then the run artifact `digests.json` holds the SHA and the digest of each promoted image (input for AIAD-214).
 - [ ] Tests: `actionlint` in CI for both files; the first real run on Dev is the end-to-end evidence (walking-skeleton task). Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-084")`, or `REQ-084` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
