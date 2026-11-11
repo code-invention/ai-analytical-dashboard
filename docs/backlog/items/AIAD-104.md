@@ -2,7 +2,7 @@
 key: AIAD-104
 type: task
 title: Scaffold the Python backend package and GET /health
-status: ready
+status: in_progress
 parent: AIAD-74
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-104.md](../../tasks/AIAD-104.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress
