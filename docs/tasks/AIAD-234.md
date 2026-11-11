@@ -1,0 +1,16 @@
+# AIAD-234: Tech Lead: settle the policy section 5 contract clause and the PRD Production VM line
+
+**Story:** AIAD-91 · **Requirement IDs:** none · **Labels:** docs · **Estimate:** S · **Sprint:** 1
+**Risk:** risk:low — Documentation decisions; no code, configuration or data.
+**Depends on:** AIAD-107
+**Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
+**ADRs:** ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`)
+
+## Goal
+AIAD-107 found two conflicts and left them for the Tech Lead:
+1. `docs/ai-usage-policy.md` §5 (contract clause template) asks for written client consent and a DPA before AI tools are used. ADR-008 and REQ-078 say no written agreement is needed. The text is a legal template, so it may need a legal check.
+2. `docs/prd.md` §7 Hosting says Production moves to its own VM before the first external client. ADR-010 and Gate 2 decision 1 keep Production on the shared VM unless the memory review shows it is tight (architecture §14 item 7).
+
+## Done when
+- [ ] The Tech Lead decides each point and records it as a comment on this item.
+- [ ] A docs PR applies the decisions.

@@ -11,12 +11,12 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 48 | 3 | 42 | 2 | 7 |
+| Sprint 1: foundation | 48 | 4 | 42 | 2 | 8 |
 | Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
-| **Total** | **122** | **13** | **88** | **16** | **31** |
+| **Total** | **122** | **14** | **88** | **16** | **32** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. This table is the current state.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:low) was added by the AIAD-107 review. This table is the current state.
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 7, frontend 4, qa 2, docs 4. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
