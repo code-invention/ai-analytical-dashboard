@@ -12,6 +12,7 @@ Apply the rows of the ADR-014 "Rule edits after acceptance" table that AIAD-231 
 - `.claude/skills/code-host/SKILL.md`: the approvals check gives no result; only the Tech Lead merges a `risk:high` PR.
 - `.claude/commands/sprint.md`: a `risk:high` PR waits for the Tech Lead's merge; a task that changes `.github/workflows/` ends with a local commit and the Tech Lead pushes it.
 - `docs/architecture.md`: the OQ-30 row and risk 2 name the restricted agent token, not a bot.
+- For consistency (PR #11 review): `.claude/agents/orchestrator.md`, `.claude/agents/code-reviewer.md`, `.claude/commands/fix-review.md`, `.claude/commands/setup-project.md`, `project/project.yaml` (comment) and `docs/prd.md` §7 (Tech Lead allowed the edit, 2026-11-11).
 
 Also in this PR: notes on AIAD-111 and AIAD-214 for the findings that the last PR #10 review left open (concurrency group, artifact retention), and two AIAD-214 text fixes.
 
