@@ -3,7 +3,7 @@ key: AIAD-231
 type: task
 title: "Accept ADR-014 and fix the open PR #8 review findings (cache, workflow
   handoff, ADR-010 wording)"
-status: backlog
+status: in_review
 parent: AIAD-76
 labels:
   - docs
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1446
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/9
 ---
 ## Goal
 Record the acceptance of ADR-014 (PR #8 merged 2026-11-11), fix the four open PR #8 review findings and apply the ADR-010 rule edit.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-231.md](../../tasks/AIAD-231.md) · Sprint: 1 · Branch:
 
 ## Log
 - 2026-11-11: created
+- 2026-11-11: backlog -> in_review
