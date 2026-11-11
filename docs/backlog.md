@@ -21,21 +21,22 @@
 | [AIAD-11](backlog/items/AIAD-11.md) | Admin area, operations and documentation | backlog | 3/31 |
 | [AIAD-12](backlog/items/AIAD-12.md) | Non-functional requirements | backlog | 3/49 |
 
-## In progress (0)
+## In progress (1)
 
-_None_
+| Key | Type | Title | Parent | Labels | Est | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S |  |
 
 ## In review (0)
 
 _None_
 
-## Ready (3)
+## Ready (2)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:high, sprint-1 | M |  |
-| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S |  |
 
 ## Backlog (212)
 

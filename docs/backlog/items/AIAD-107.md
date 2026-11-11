@@ -3,7 +3,7 @@ key: AIAD-107
 type: task
 title: Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011
   (Gate 2 decision 13)
-status: ready
+status: in_progress
 parent: AIAD-91
 labels:
   - docs
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-107.md](../../tasks/AIAD-107.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress
+- 2026-11-11: Policy section 4 also aligned with ADR-014 and ADR-010. Left for the Tech Lead: policy section 5 contract clause (legal template); PRD section 7 says Production moves to its own VM before the first external client, ADR-010 keeps it on the shared VM unless memory is tight
