@@ -18,7 +18,7 @@ The Tech Lead merged PR #8 on 2026-11-11 with four open review findings (review 
 | – | Open question: does the `review` job run hooks from the PR checkout? | New item AIAD-232 |
 | – | IT Operations confirmed AIAD-100 (e-mail, 2026-11-11) | AIAD-100 to `done`; its `.env`/`deploy.sh` check moves to AIAD-112; the `--help` check is replaced by the written confirmation |
 
-Tech Lead decision (2026-11-11): keep the IT Operations contract for Dev and Staging (`deploy <sha>`, `IMAGE_TAG`, AIAD-100). Only Production deploys by digest; the command is agreed with IT Operations in AIAD-216. ADR-014, ADR-010 and AIAD-108, 110, 111, 112, 214 and 216 follow this.
+Tech Lead decision (2026-11-11): keep the IT Operations contract for Dev and Staging (`deploy <sha>`, `IMAGE_TAG`, AIAD-100). Only Production deploys by digest; the command is agreed with IT Operations in AIAD-216. ADR-014, ADR-010, AIAD-108, 110, 111, 112, 214 and 216, and the env-var table in `docs/architecture.md` §12 (`IMAGE_TAG`, `AIAD_WEB_DIGEST`, `AIAD_API_DIGEST`) follow this. The other architecture rows of ADR-014 stay for their own PR.
 
 Rule edit applied here: ADR-010 (OQ-30 A, server-side controls, process controls, residual risk). The other rows of the ADR-014 table follow in their own PRs.
 
