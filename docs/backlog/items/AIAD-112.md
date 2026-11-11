@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-07
 - `.env` mode 600, owner the deploy user (REQ-070).
 - The Dev `api` container cannot connect to the Staging `db` (REQ-084).
 - The forced command runs `deploy.sh` only.
+- The installed `compose.yaml` and `deploy.sh` are the repository versions that pull by digest (AIAD-110, ADR-014).
 
 ## Dependencies
 - AIAD-108
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-11: installed compose.yaml and deploy.sh pull by digest (ADR-014, PR #8 review round 3)

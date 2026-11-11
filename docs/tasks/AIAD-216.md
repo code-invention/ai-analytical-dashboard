@@ -4,7 +4,7 @@
 **Risk:** risk:high — Production infrastructure.
 **Depends on:** none
 **Owner:** IT Operations (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
-**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`)
+**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
 IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own deploy user and forced-command key, fixed memory reservation, `.env`, DNS and TLS for aiad.code-invention.com, the Entra redirect URI, the nightly backup cron to EU storage, disk ≥ 80% and container-restart alerts, the uptime check, and the repository secrets `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`.
@@ -17,6 +17,7 @@ IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own dep
 
 ## Done when
 - [ ] All items above confirmed before the Gate 4 pack.
+- [ ] The `aiad-prod` forced command runs `deploy.sh <sha> <web-digest> <api-digest>`, and the installed `compose.yaml` pulls by digest (AIAD-110, ADR-014).
 - [ ] The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
 - [ ] Every hosting and backup endpoint is in the EU (REQ-079).
 - [ ] Confirmation: IT Operations comment on this item.

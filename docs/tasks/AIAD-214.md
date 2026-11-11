@@ -4,14 +4,15 @@
 **Risk:** risk:high — Production configuration and deploy. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-111, AIAD-216, AIAD-99
 **Branch:** `ci/AIAD-214-deploy-prod-actor-guard` off `development`
-**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`)
+**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
-`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it runs `ssh deploy-prod@$AIAD_PROD_HOST <sha>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the image by the digest recorded at Staging promotion, from a separate Production package or repository that Dev and Staging jobs cannot write to (ADR-014 residual risk "Registry overwrite").
+`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the artifact of the successful `promote-staging` run for that SHA on `main` (AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST <sha> <web-digest> <api-digest>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that Staging runs, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
 
 ## Context
 - Files to change or add:
   - `.github/workflows/deploy-prod.yml`
+  - VM side, done in other tasks: `deploy/deploy.sh` accepts the digests and Compose pulls by digest (AIAD-110); IT Operations installs them in `aiad-prod` (AIAD-216)
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-064`, `### REQ-084`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
@@ -21,7 +22,7 @@
 - No `push` trigger; pushes to `main` never deploy Production (OQ-40).
 - The guard is the first step of every job.
 - The workflow does not run repository scripts or local actions from the deployed SHA (no `scripts/`, `deploy/` or Dockerfile step and no `uses: ./…` from the checkout). The health check is inline in the workflow YAML. The server-side forced command does the work (ADR-014 residual risk).
-- Production pulls the image by digest, never by tag, from a separate Production package or repository that Dev and Staging jobs cannot write to (ADR-014 residual risk "Registry overwrite").
+- Production pulls the images by the digests from the `promote-staging` run for that SHA, never by tag (ADR-014 residual risk "Registry overwrite").
 - Agents never run this workflow (CLAUDE.md Safety); the Tech Lead tests it.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
@@ -36,7 +37,7 @@
 - [ ] Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014). Otherwise an agent passes the `orges-ci` guard.
 - [ ] Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - [ ] Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
-- [ ] Given a run, when it starts the Production deploy, then Production runs the image by the digest recorded at Staging promotion, from a separate Production package or repository that Dev and Staging jobs cannot write to (ADR-014).
+- [ ] Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the `promote-staging` run for that SHA, and fails if that run or artifact is missing (ADR-014).
 - [ ] Tests: `actionlint`; reviewer reads the guard logic; the Tech Lead does a dry run after Gate 4. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-064")`, or `REQ-064` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `actionlint .github/workflows/deploy-prod.yml`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).

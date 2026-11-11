@@ -19,4 +19,5 @@ IT Operations copies `deploy/compose.yaml` and `deploy/deploy.sh` to `/opt/stack
 - [ ] `.env` mode 600, owner the deploy user (REQ-070).
 - [ ] The Dev `api` container cannot connect to the Staging `db` (REQ-084).
 - [ ] The forced command runs `deploy.sh` only.
+- [ ] The installed `compose.yaml` and `deploy.sh` are the repository versions that pull by digest (AIAD-110, ADR-014).
 - [ ] Confirmation: IT Operations confirms with a comment; the next `deploy-dev` run prints a JSON summary.

@@ -4,7 +4,7 @@
 **Risk:** risk:high — Production protection on GitHub Free depends on what the agent credentials can do (ADR-010, ADR-014).
 **Depends on:** none
 **Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
-**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`, `proposed` until the Tech Lead merges PR #8)
+**ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`, in force from the Tech Lead's merge of PR #8)
 
 ## Goal
 There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML, so the ADR-010 guard separates agents from the Tech Lead. Until ADR-014 is accepted, agents open PRs with the Tech Lead's account, and the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
@@ -20,4 +20,6 @@ There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high P
 - [ ] The `code-invention` organisation policy allows fine-grained tokens, and an organisation owner approved the agent token if the policy requires it.
 - [ ] The agent credentials match ADR-014: no Actions write and no Workflows permission. They are not in the repository.
 - [ ] Repository write access follows ADR-010 as amended by ADR-014.
+- [ ] On every host and dev container where agents run, the restricted token is the only `orges-ci` credential: `gh auth status`, `git config --get credential.helper` and `ssh-add -l` show no other `orges-ci` credential, and VS Code git-credential and SSH-agent forwarding are off (ADR-014 precondition).
+- [ ] The Claude GitHub App installation on the repository has no Workflows, no Actions write and no Administration permission (ADR-014, `claude.yml` jobs).
 - [ ] Confirmation: Tech Lead records "agent credentials ready" as a comment on this item.
