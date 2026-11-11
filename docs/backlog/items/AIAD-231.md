@@ -3,7 +3,7 @@ key: AIAD-231
 type: task
 title: "Accept ADR-014 and fix the open PR #8 review findings (cache, workflow
   handoff, ADR-010 wording)"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - docs
@@ -39,3 +39,5 @@ Brief: [docs/tasks/AIAD-231.md](../../tasks/AIAD-231.md) · Sprint: 1 · Branch:
 - 2026-11-11: backlog -> in_review
 - 2026-11-11: PR #9 review round 1: 9 findings fixed in 7049dc3
 - 2026-11-11: PR #9 review round 2: 6 findings fixed in a9c3e50; round 3 (inline comments 13:34 UTC, no summary posted): 5 findings fixed
+- 2026-11-11: in_review -> done
+- 2026-11-11: PR #9 merged (ddf4705) before the round 3 fixes were pushed; they follow in their own PR
