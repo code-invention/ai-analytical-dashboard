@@ -1,0 +1,34 @@
+---
+key: AIAD-117
+type: task
+title: Create core tables for clients, projects, people, teams, contracts,
+  absences, time and finance with RLS
+status: backlog
+parent: AIAD-28
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: M
+rank: 1140
+---
+## Goal
+`core.client`, `project`, `task`, `person`, `person_identity`, `team`, `team_member`, `employment_contract`, `absence` (dates + "absent" only), `time_entry`, `budget`, `invoice`, `planned_billing`, `internal_cost_rate` exist with `tenant_id NOT NULL`, ENABLE + FORCE RLS, the tenant + Management read policy and the `aiad_worker` write policies.
+
+Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-016, REQ-066, REQ-053, REQ-077 · Sprint: 1 · Branch: `feat/AIAD-117-core-tables-people-time`
+
+## Areas likely touched
+- `backend/migrations/versions/0003_core_people_time.py`
+- `backend/src/aiad/model/core.py`
+- `backend/src/aiad/model/policies.py` (helpers that emit the standard policies)
+- `backend/tests/db/test_core_policies.py`
+
+## Acceptance checks
+- Given an Admin-only context (`app.roles = 'admin'`), when it selects from any of these tables, then 0 rows return (REQ-053).
+- Given `pg_policies` for these tables, when a test lists them, then no policy has `cmd = 'ALL'`.
+
+## Dependencies
+- AIAD-115
+
+## Log
+- 2026-11-10 (planner): created

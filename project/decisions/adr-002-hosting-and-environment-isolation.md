@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-002: Hosting on an own EU VM with Docker Compose, and environment isolation

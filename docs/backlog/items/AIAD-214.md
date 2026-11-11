@@ -1,0 +1,35 @@
+---
+key: AIAD-214
+type: task
+title: Write the manual deploy-prod.yml with the actor guard (ADR-010, Gate 2
+  decisions 1 and 2)
+status: backlog
+parent: AIAD-76
+labels:
+  - devops
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 3240
+---
+## Goal
+`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it runs `ssh deploy-prod@$AIAD_PROD_HOST <sha>` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with `scripts/health-check.sh`.
+
+Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-064, REQ-084 · Sprint: 3 · Branch: `ci/AIAD-214-deploy-prod-actor-guard`
+
+## Areas likely touched
+- `.github/workflows/deploy-prod.yml`
+
+## Acceptance checks
+- Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014).
+- Given a run by another actor, when it starts, then it fails before any secret is used.
+- Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
+- Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
+
+## Dependencies
+- AIAD-111
+- AIAD-216
+
+## Log
+- 2026-11-10 (planner): created
+- 2026-11-11 (orchestrator): depends on AIAD-99 (PR #6 review round 3)

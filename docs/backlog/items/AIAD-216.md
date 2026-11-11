@@ -1,0 +1,33 @@
+---
+key: AIAD-216
+type: task
+title: "External: set up Production on the shared VM before Gate 4 (deploy user,
+  key, memory reservation, backups, alerts)"
+status: backlog
+parent: AIAD-76
+labels:
+  - devops
+  - risk:high
+  - sprint-3
+  - external
+estimate: M
+rank: 3260
+---
+## Goal
+IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own deploy user and forced-command key, fixed memory reservation, `.env`, DNS and TLS for aiad.code-invention.com, the Entra redirect URI, the nightly backup cron to EU storage, disk ≥ 80% and container-restart alerts, the uptime check, and the repository secrets `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`.
+
+Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-064, REQ-061, REQ-063, REQ-074, REQ-084, REQ-079 · Sprint: 3 · Owner: IT Operations (external)
+
+## Areas likely touched
+- VM `/opt/stacks/aiad-prod/`; EU backup storage; IT Ops monitoring
+
+## Acceptance checks
+- All items above confirmed before the Gate 4 pack.
+- The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
+- Every hosting and backup endpoint is in the EU (REQ-079).
+
+## Dependencies
+- None.
+
+## Log
+- 2026-11-10 (planner): created

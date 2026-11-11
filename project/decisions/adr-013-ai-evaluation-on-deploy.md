@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-013: AI evaluation in two parts: synthetic set on every deploy, management set on Staging

@@ -1,0 +1,34 @@
+---
+key: AIAD-160
+type: task
+title: Create the append-only audit log and the agent audit callback
+status: backlog
+parent: AIAD-67
+labels:
+  - backend
+  - risk:high
+  - sprint-2
+estimate: M
+rank: 2100
+---
+## Goal
+`app.audit_event` (user, tenant, time, request ID, step type question|model_call|tool_call|sql|approval, tool name, input summary, tokens in/out, cost, duration, status) with INSERT and SELECT only for `aiad_app`; a LangGraph callback writes one row per question, model call, tool call and SQL query, including failed and stopped answers.
+
+Brief: [docs/tasks/AIAD-160.md](../../tasks/AIAD-160.md) · Requirements: REQ-055, REQ-082 · Sprint: 2 · Branch: `feat/AIAD-160-audit-event-callback`
+
+## Areas likely touched
+- `backend/migrations/versions/0018_audit_event.py`
+- `backend/src/aiad/audit/writer.py`, `audit/callback.py`
+- `backend/tests/audit/test_audit.py`
+
+## Acceptance checks
+- Given an answered question with two tool calls and one SQL query, when it ends, then four or more rows exist with tokens, cost and duration (REQ-055).
+- Given a stopped answer, when it ends, then a row with status `stopped` exists.
+- Given `aiad_app` or `aiad_ai`, when it runs UPDATE or DELETE on `app.audit_event`, then Postgres rejects it.
+
+## Dependencies
+- AIAD-115
+- AIAD-144
+
+## Log
+- 2026-11-10 (planner): created

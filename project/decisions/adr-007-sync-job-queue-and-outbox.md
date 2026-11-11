@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-007: Connector contract, Postgres job queue with fair lanes, and the outbox

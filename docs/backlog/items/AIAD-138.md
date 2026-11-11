@@ -1,0 +1,31 @@
+---
+key: AIAD-138
+type: task
+title: Schedule hourly incremental syncs from the last successful cursor
+status: backlog
+parent: AIAD-20
+labels:
+  - backend
+  - risk:low
+  - sprint-1
+estimate: S
+rank: 1350
+---
+## Goal
+The scheduler queues one high-lane incremental job per enabled connector every `SYNC_POLL_INTERVAL_MINUTES` after its backfill finished; a failed run keeps the last successful cursor and records the failure.
+
+Brief: [docs/tasks/AIAD-138.md](../../tasks/AIAD-138.md) · Requirements: REQ-008, REQ-075, REQ-015 · Sprint: 1 · Branch: `feat/AIAD-138-hourly-incremental`
+
+## Areas likely touched
+- `backend/src/aiad/sync/scheduler.py`, `sync/incremental.py`
+- `backend/tests/sync/test_incremental.py`
+
+## Acceptance checks
+- Given a finished backfill, when 60 minutes pass, then an incremental job runs from the saved cursor (REQ-008).
+- Given a failed incremental run, when the next run starts, then it starts from the last successful cursor and the sync status shows the failure.
+
+## Dependencies
+- AIAD-137
+
+## Log
+- 2026-11-10 (planner): created

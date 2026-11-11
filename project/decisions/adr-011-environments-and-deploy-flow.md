@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-011: Dev and Staging from Sprint 1, deploy flow over SSH with on-VM checks

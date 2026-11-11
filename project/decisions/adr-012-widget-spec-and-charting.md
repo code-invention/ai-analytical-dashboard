@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-012: One validated widget spec, server-side query execution, ECharts renderer

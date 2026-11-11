@@ -1,0 +1,37 @@
+# AIAD-189: Sync Claude usage and cost data through the connector contract (Could, if confirmed)
+
+**Story:** AIAD-56 · **Requirement IDs:** REQ-044, REQ-058 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Risk:** risk:high — Adds tables through a data migration (PR #6 review).
+**Depends on:** AIAD-188, AIAD-130, AIAD-128
+**Branch:** `feat/AIAD-189-claude-usage-connector` off `development`
+**ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
+
+## Goal
+A `connectors/claude` module implements the contract for usage and cost at the grain decided in OQ-29 and shows its runs in `app.sync_run`.
+
+## Context
+- Files to change or add:
+  - `backend/src/aiad/connectors/claude/*`
+  - migration for the usage table
+  - `backend/tests/connectors/claude/test_claude.py`
+- Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-044`, `### REQ-058`).
+- Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
+- Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
+
+## Constraints
+- Starts only after the go decision (AIAD-188).
+- Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
+- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
+- Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+
+## Out of scope
+- Anything not named in the Goal; note it as a comment on the item instead.
+
+## Done when
+- [ ] Given Claude access, when the connector runs, then usage and cost rows exist and a sync run row shows the result (REQ-044, REQ-058).
+- [ ] Every new table has `tenant_id`, RLS enabled and forced, and policies per role; the tenant isolation suite (AIAD-120) covers it (REQ-066).
+- [ ] Tests: Integration tests with synthetic fixtures; names contain REQ-044. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-044")`, or `REQ-044` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/claude`
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Item AIAD-189 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

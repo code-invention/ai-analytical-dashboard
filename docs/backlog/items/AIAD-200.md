@@ -1,0 +1,39 @@
+---
+key: AIAD-200
+type: task
+title: Receive verified Jira and HubSpot webhooks with replay protection and
+  fetch the current record (Could)
+status: backlog
+parent: AIAD-26
+labels:
+  - backend
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 3100
+---
+## Goal
+`POST /api/webhooks/{source}/{tenantKey}` verifies the source signature with the per-tenant secret (encrypted in the database), rejects replays, enqueues a high-lane fetch job keyed by source and record ID, and never trusts the payload; hourly polling stays as backup; `WEBHOOKS_ENABLED=false` in Dev.
+
+Brief: [docs/tasks/AIAD-200.md](../../tasks/AIAD-200.md) · Requirements: REQ-014, REQ-015, REQ-075 · Sprint: 3 · Branch: `feat/AIAD-200-verified-webhooks-replay`
+
+## Areas likely touched
+- `backend/src/aiad/api/webhooks.py`, `backend/src/aiad/sync/webhook_verify.py`
+- `backend/migrations/versions/0026_webhook_delivery.py` (`app.webhook_delivery`: tenant, source, delivery ID, received_at; unique)
+- `backend/tests/api/test_webhooks.py`
+- `deploy/README.md` (Staging `vhost.d` per-path allow, architecture §14 item 22)
+
+## Acceptance checks
+- Given a wrong or missing signature, when received, then 401 and no job (REQ-014).
+- Given a valid request replayed after 6 minutes, when received, then it is rejected and no job is created.
+- Given the same delivery ID twice within 5 minutes, when received, then one job exists and stored data equals one delivery.
+- Given a lost webhook, when the next hourly poll runs, then the change is stored (REQ-015).
+- Given Dev, when the path is called, then 404.
+
+## Dependencies
+- AIAD-128
+- AIAD-134
+- AIAD-153
+
+## Log
+- 2026-11-10 (planner): created

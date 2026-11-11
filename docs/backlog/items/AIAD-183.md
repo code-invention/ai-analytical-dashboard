@@ -1,0 +1,32 @@
+---
+key: AIAD-183
+type: task
+title: Build the Client 360 page
+status: backlog
+parent: AIAD-42
+labels:
+  - frontend
+  - risk:low
+  - sprint-2
+estimate: M
+rank: 2330
+---
+## Goal
+The page `/clients/{id}` shows all Client 360 sections with the `WidgetRenderer`, "no linked record" notes and links to the source records.
+
+Brief: [docs/tasks/AIAD-183.md](../../tasks/AIAD-183.md) · Requirements: REQ-030, REQ-071, REQ-076 · Sprint: 2 · Branch: `feat/AIAD-183-client-360-page`
+
+## Areas likely touched
+- `frontend/src/routes/clients/$id.tsx`, `frontend/src/features/client360/*`
+- tests next to the components
+
+## Acceptance checks
+- Given a client, when opened, then every section renders or says "no linked record" (REQ-030).
+- Given the page, when axe-core runs, then no serious or critical violation.
+
+## Dependencies
+- AIAD-182
+- AIAD-148
+
+## Log
+- 2026-11-10 (planner): created

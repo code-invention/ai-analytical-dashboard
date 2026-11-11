@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-009: App secrets in `/opt/stacks/aiad-<env>/.env` on the VM (exception to "secrets only in GitHub/Azure")

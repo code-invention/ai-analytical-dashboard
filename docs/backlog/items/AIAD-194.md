@@ -1,0 +1,31 @@
+---
+key: AIAD-194
+type: task
+title: Add the drill-down API that returns the records behind a widget value
+status: backlog
+parent: AIAD-40
+labels:
+  - backend
+  - risk:medium
+  - sprint-3
+estimate: S
+rank: 3040
+---
+## Goal
+`POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, invoices, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
+
+Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-028 · Sprint: 3 · Branch: `feat/AIAD-194-drilldown-api`
+
+## Areas likely touched
+- `backend/src/aiad/metrics/drilldown.py`, `backend/src/aiad/api/query.py`
+- `backend/tests/metrics/test_drilldown.py`
+
+## Acceptance checks
+- Given a KPI value, when drilled down, then the returned records sum to the value with the same filters (REQ-028).
+
+## Dependencies
+- AIAD-147
+- AIAD-141
+
+## Log
+- 2026-11-10 (planner): created

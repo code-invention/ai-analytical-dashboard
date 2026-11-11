@@ -1,0 +1,32 @@
+---
+key: AIAD-222
+type: task
+title: "Write the operations runbook: deploy, rollback, backup and restore,
+  alerts, onboarding"
+status: backlog
+parent: AIAD-77
+labels:
+  - docs
+  - risk:low
+  - sprint-3
+estimate: M
+rank: 3320
+---
+## Goal
+`docs/runbook/` covers deploy per environment, rollback by previous SHA, migrations, backup and monthly restore test (with RTO timing), alerts and their response, uptime report, secret rotation at handover, and tenant onboarding.
+
+Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-065, REQ-074, REQ-061, REQ-063, REQ-085 · Sprint: 3 · Branch: `docs/AIAD-222-operations-runbook`
+
+## Areas likely touched
+- `docs/runbook/README.md`, `deploy.md`, `backup-restore.md`, `alerts.md`, `onboarding.md`
+
+## Acceptance checks
+- Given the runbook, when IT Operations walks through a restore with it, then it succeeds without other sources (REQ-074).
+
+## Dependencies
+- AIAD-215
+- AIAD-209
+- AIAD-211
+
+## Log
+- 2026-11-10 (planner): created

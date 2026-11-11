@@ -1,0 +1,32 @@
+---
+key: AIAD-155
+type: task
+title: Add the connector config API with Jira project selection and sync filters
+status: backlog
+parent: AIAD-22
+labels:
+  - backend
+  - risk:medium
+  - sprint-2
+estimate: S
+rank: 2050
+---
+## Goal
+`PUT /api/admin/connectors/{source}` saves enable flag and filters; `GET /api/admin/connectors/jira/projects` lists projects with TAL marked not selectable; saving changed filters queues a reconciliation for the removed scope.
+
+Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-010, REQ-001 · Sprint: 2 · Branch: `feat/AIAD-155-connector-config-jira-projects`
+
+## Areas likely touched
+- `backend/src/aiad/admin/connectors.py`
+- `backend/tests/admin/test_connector_config.py`
+
+## Acceptance checks
+- Given TAL in a save request, when it is saved, then AIAD returns 422 (REQ-010).
+- Given changed filters, when saved, then the next sync applies them and a reconcile job exists.
+
+## Dependencies
+- AIAD-131
+- AIAD-134
+
+## Log
+- 2026-11-10 (planner): created

@@ -51,5 +51,9 @@ The team records spend as token counts per phase and per agent. The project runs
 | 2 Architecture | solution-architect (Opus) | 1 | 50,239 (subagent) | /fix-review PR #5 round 2 |
 | 2 Architecture | orchestrator | 1 | ≈120k | /fix-review PR #5 rounds 1–3: triage, merge, trace, replies |
 | 2 Architecture | solution-architect (Opus) | 1 | ≈40k (subagent, estimate) | /fix-review PR #5 round 3 |
+| 3 Planning | planner (Opus) | 1 | 296,682 (subagent) | 131 items AIAD-99 to AIAD-229, briefs, docs/plan.md |
+| 3 Planning | orchestrator | 1 | ≈60k (estimate) | Branch set-up, planner brief, verification, /analyze, Gate 3 pack |
+| 3 Planning | orchestrator | 1 | 135,303 (subagent) | /fix-review PR #6 round 1 (findings 1–7) |
+| 3 Planning | main session | 1 | not measured | Gate 2 record, PR #6, ADR-014 draft (moved to its own PR), PR #6 review round 2 fixes |
 
-**Total:** sum of the recorded token counts per phase. Phase 1 Discovery: ≈633k tokens (product-analyst ≈531k, orchestrator ≈102k). Phase 2 Architecture: ≈655k tokens (solution-architect ≈371k, devops-engineer 54,722, orchestrator ≈230k). Total so far: ≈1.3M tokens. USD is not measured. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals per phase and pauses at 80% of a phase cap in tokens (Gate 2 decision 14).
+**Total:** sum of the recorded token counts per phase. Phase 1 Discovery: ≈633k tokens (product-analyst ≈531k, orchestrator ≈102k). Phase 2 Architecture: ≈655k tokens (solution-architect ≈371k, devops-engineer 54,722, orchestrator ≈230k). Phase 3 Planning: ≈492k tokens (planner 296,682, orchestrator ≈195k) of the 2M cap (25%), plus main-session work that is not measured. Total so far: ≈1.78M tokens. USD is not measured. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals per phase and pauses at 80% of a phase cap in tokens (Gate 2 decision 14).

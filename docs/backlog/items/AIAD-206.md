@@ -1,0 +1,34 @@
+---
+key: AIAD-206
+type: task
+title: Build the Admin audit log, AI usage and AI caps screens
+status: backlog
+parent: AIAD-68
+labels:
+  - frontend
+  - risk:medium
+  - sprint-3
+estimate: M
+rank: 3160
+---
+## Goal
+Admins filter the audit log by user, date and tool, open an entry (content per role), see tokens and cost per day and month with the share of the cap and the 80% warning, and save token and cost caps.
+
+Brief: [docs/tasks/AIAD-206.md](../../tasks/AIAD-206.md) · Requirements: REQ-056, REQ-059, REQ-060 · Sprint: 3 · Branch: `feat/AIAD-206-admin-audit-usage-caps-screens`
+
+## Areas likely touched
+- `frontend/src/routes/admin/audit.tsx`, `admin/ai-usage.tsx`, `frontend/src/features/admin/ai/*`
+- tests next to the components
+
+## Acceptance checks
+- Given filters, when applied, then the list updates (REQ-056).
+- Given usage at 85%, when shown, then a text warning appears (REQ-059, REQ-060).
+- Given new caps, when saved, then the screen shows them (REQ-060).
+
+## Dependencies
+- AIAD-204
+- AIAD-205
+- AIAD-169
+
+## Log
+- 2026-11-10 (planner): created

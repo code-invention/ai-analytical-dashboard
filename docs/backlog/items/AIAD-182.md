@@ -1,0 +1,34 @@
+---
+key: AIAD-182
+type: task
+title: Add GET /api/clients and GET /api/clients/{id}/360
+status: backlog
+parent: AIAD-42
+labels:
+  - backend
+  - risk:high
+  - sprint-2
+estimate: M
+rank: 2320
+---
+## Goal
+The Client 360 API returns revenue and forecast, margin (Management only), budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary and source links, using confirmed links only; a source without a link returns `{"status":"no_linked_record"}`.
+
+Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-030, REQ-017, REQ-053 · Sprint: 2 · Branch: `feat/AIAD-182-client-360-api`
+
+## Areas likely touched
+- `backend/src/aiad/api/clients.py`, `backend/src/aiad/dashboards/client360.py`, `curated.v_client_360_*` views migration
+- `backend/tests/api/test_client360.py`
+
+## Acceptance checks
+- Given a client with no HubSpot link, when loaded, then the deals section says "no linked record" (REQ-030).
+- Given an unconfirmed suggestion, when loaded, then its records are not included (REQ-017).
+
+## Dependencies
+- AIAD-152
+- AIAD-141
+- AIAD-157
+- AIAD-158
+
+## Log
+- 2026-11-10 (planner): created

@@ -1,5 +1,5 @@
 ---
-status: proposed   # proposed | accepted | superseded
+status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
 ---
 # ADR-004: Entra ID login through a FastAPI backend-for-frontend, roles from Entra groups per tenant

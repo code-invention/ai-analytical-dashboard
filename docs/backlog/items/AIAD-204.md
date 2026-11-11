@@ -1,0 +1,32 @@
+---
+key: AIAD-204
+type: task
+title: Add the audit log review API with OQ-05 content rules
+status: backlog
+parent: AIAD-68
+labels:
+  - backend
+  - risk:high
+  - sprint-3
+estimate: S
+rank: 3140
+---
+## Goal
+`GET /api/admin/audit?user=&from=&to=&tool=` returns the tenant's entries; Admins without Management get metadata only (user, time, step, tool, tokens, cost, duration, status); Management of the same tenant also gets question, SQL and result summary (OQ-05 default).
+
+Brief: [docs/tasks/AIAD-204.md](../../tasks/AIAD-204.md) · Requirements: REQ-056, REQ-055 · Sprint: 3 · Branch: `feat/AIAD-204-audit-review-api`
+
+## Areas likely touched
+- `backend/src/aiad/admin/audit.py`
+- `backend/tests/admin/test_audit_review.py`
+
+## Acceptance checks
+- Given filters, when queried, then only matching entries of my tenant return (REQ-056).
+- Given an Admin without Management, when an entry is opened, then question and SQL text are absent.
+
+## Dependencies
+- AIAD-160
+- AIAD-125
+
+## Log
+- 2026-11-10 (planner): created
