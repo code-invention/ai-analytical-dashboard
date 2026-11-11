@@ -13,7 +13,7 @@
 - Files to change or add:
   - `.github/workflows/deploy-prod.yml`
   - `deploy/deploy.sh`: for the user `deploy-prod`, accept only `deploy <sha> <web-digest> <api-digest>` (digests `sha256:` + 64 hex) and export them as `AIAD_WEB_DIGEST` and `AIAD_API_DIGEST`; Dev and Staging keep `deploy <sha>` (AIAD-110)
-  - `deploy/compose.prod.yaml`: a Compose override for `aiad-prod` that sets `image: ghcr.io/code-invention/ai-analytical-dashboard/web@${AIAD_WEB_DIGEST}` and the same for `api`, `worker` and `migrate`
+  - `deploy/compose.prod.yaml`: a Compose override for `aiad-prod` that sets `image: ghcr.io/code-invention/ai-analytical-dashboard/web@${AIAD_WEB_DIGEST}` and `image: ghcr.io/code-invention/ai-analytical-dashboard/api@${AIAD_API_DIGEST}` for `api`, `worker` and `migrate` (they share the `api` image; two digest variables only)
   - VM side: IT Operations agrees the Production command and installs it in `aiad-prod` (AIAD-216)
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-064`, `### REQ-084`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.

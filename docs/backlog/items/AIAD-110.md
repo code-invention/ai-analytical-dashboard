@@ -25,6 +25,8 @@ Brief: [docs/tasks/AIAD-110.md](../../tasks/AIAD-110.md) · Requirements: REQ-08
 ## Acceptance checks
 - Given input `deploy abc; rm -rf /` or a bare SHA without `deploy`, when the script runs, then it exits 2 and runs no docker command.
 - Given `deploy <valid SHA>`, when the script runs, then it sets `IMAGE_TAG` to that SHA and Compose pulls and starts that tag.
+- Given a successful deploy, when the script prints the JSON summary, then `images` holds the digest of each running `web` and `api` container (input for the AIAD-111 check).
+- Given an invoking user other than `deploy-dev` or `deploy-staging`, when the script runs, then it exits 2 and runs no docker command.
 - Given a failing health check, when the script runs, then the summary has `"status":"failed"` and the exit code is non-zero.
 
 ## Dependencies

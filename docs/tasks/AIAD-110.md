@@ -37,6 +37,8 @@
 ## Done when
 - [ ] Given input `deploy abc; rm -rf /` or a bare SHA without `deploy`, when the script runs, then it exits 2 and runs no docker command.
 - [ ] Given `deploy <valid SHA>`, when the script runs, then it sets `IMAGE_TAG` to that SHA and Compose pulls and starts that tag.
+- [ ] Given a successful deploy, when the script prints the JSON summary, then `images` holds the digest of each running `web` and `api` container (input for the AIAD-111 check).
+- [ ] Given an invoking user other than `deploy-dev` or `deploy-staging`, when the script runs, then it exits 2 and runs no docker command.
 - [ ] Given a failing health check, when the script runs, then the summary has `"status":"failed"` and the exit code is non-zero.
 - [ ] Tests: Script tests with a stub `docker` binary that records calls; test names contain REQ-084 and REQ-062. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-084")`, or `REQ-084` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `bats deploy/tests || (cd deploy && python -m pytest -q tests)`

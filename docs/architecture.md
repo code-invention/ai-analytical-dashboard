@@ -350,7 +350,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | --- | --- | --- | --- |
 | `COMPOSE_PROJECT_NAME` | all | | `aiad-dev`, `aiad-staging`, `aiad-prod` |
 | `IMAGE_TAG` | web, api, worker | | Commit SHA set by the deploy script (IT Operations contract, AIAD-100) |
-| `AIAD_WEB_DIGEST`, `AIAD_API_DIGEST` | web, api, worker (Production only) | | Image digests set by the deploy script from the Production command; used by `deploy/compose.prod.yaml` (ADR-014, AIAD-214) |
+| `AIAD_WEB_DIGEST`, `AIAD_API_DIGEST` | web, api, worker, migrate (Production only) | | Image digests set by the deploy script from the Production command; used by `deploy/compose.prod.yaml` (ADR-014, AIAD-214) |
 | `AIAD_ENV` | api, worker | | `dev`, `staging`, `production` |
 | `AIAD_PUBLIC_URL` | api | | Base URL of the environment |
 | `VIRTUAL_HOST`, `LETSENCRYPT_HOST`, `VIRTUAL_PORT` | web | | nginx-proxy routing and certificate |

@@ -24,7 +24,7 @@ A merge to `development` builds the `web` and `api` images once per SHA, pushes 
 ## Constraints
 - `StrictHostKeyChecking=yes` with `AIAD_KNOWN_HOSTS`.
 - Least `permissions:` per job.
-- Dockerfile builds count as repository code. A job with `packages: write` that runs `development` code can overwrite any tag, so no environment after Dev trusts a tag (ADR-014 residual risk "Registry overwrite").
+- Dockerfile builds count as repository code. A job with `packages: write` that runs `development` code can overwrite any tag. Staging deploys by tag (`deploy <sha>`; risk accepted, ADR-014). Production deploys only by the digests in `digests.json` (ADR-014 residual risk "Registry overwrite").
 - `promote-staging.yml` builds its own images from the `main` checkout and never reuses a tag that another workflow pushed. It deploys Staging with `deploy <sha>` and uploads the digests as a run artifact (`digests.json`, keyed by SHA) for the Production deploy (AIAD-214).
 - The workflow fails when the JSON summary has `"status":"failed"`.
 - No URL health check from the runner (Dev/Staging are VPN-only; architecture §14 item 5).
