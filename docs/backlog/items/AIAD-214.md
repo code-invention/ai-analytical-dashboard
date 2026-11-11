@@ -13,7 +13,7 @@ estimate: M
 rank: 3240
 ---
 ## Goal
-`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs, and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the deploy record of the SHA (the newest `promote-staging` run on `main` for that SHA that uploaded `digests.json`, AIAD-111) (AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST "deploy <sha> <web-digest> <api-digest>"` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that `promote-staging` built for that SHA, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
+`deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs (the `head_sha` of the newest successful deploy record of `promote-staging` on `main`, across all SHAs; there is no status command), and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the deploy record of the SHA (the newest `promote-staging` run on `main` for that SHA that uploaded `digests.json`, AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST "deploy <sha> <web-digest> <api-digest>"` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that `promote-staging` built for that SHA, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
 
 Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-064, REQ-084 · Sprint: 3 · Branch: `ci/AIAD-214-deploy-prod-actor-guard`
 
@@ -30,6 +30,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
 - Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the deploy record of the SHA (the newest `promote-staging` run on `main` for that SHA that uploaded `digests.json`, AIAD-111), and fails if the deploy record is missing or did not succeed (ADR-014).
+- Given a deploy record that is in progress, expired or failed, when the Production workflow starts, then it fails before any secret is used (ADR-014).
 
 ## Dependencies
 - AIAD-111
@@ -42,3 +43,4 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-11-11 (orchestrator): inline health check in the Goal; no local actions; deploy by digest from a separate Production package (ADR-014 residual risk, PR #8 review round 2)
 - 2026-11-11: Production sends the digests from the promote-staging run artifact; no separate Production package (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
+- 2026-11-11: Open from the last PR #10 review (14:44 UTC): an expired or in-progress deploy record fails the Production deploy; the SHA Staging runs = head_sha of the newest successful deploy record on main (text fixed).

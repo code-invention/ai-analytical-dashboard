@@ -45,7 +45,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-28 | Time zone, currency and calendar for metrics | Sprint 1 | REQ-019 |
 | OQ-29 | Claude and GitHub data detail | After Sprint 1 | REQ-044, REQ-045 |
 | OQ-30 | Production protection on GitHub Free | Gate 2 | REQ-064 |
-| OQ-31 | Dedicated GitHub bot account for agent PRs | Before Sprint 1 (Gate 3) | — |
+| OQ-31 | Dedicated GitHub bot account for agent PRs | **Answered 2026-11-10** (no bot account; restricted agent token and the Tech Lead's merge as the approval, ADR-014) | — |
 | OQ-32 | Staging deploy schedule | Gate 2 | — |
 | OQ-33 | Personal data in uploads; upload retention | Gate 2 | REQ-046, REQ-077 |
 | OQ-34 | Retention and deletion of synced data | Gate 2 | REQ-077, REQ-009 |
@@ -254,7 +254,8 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Question:** Who creates the dedicated GitHub bot account that the agents use to open PRs, and when?
 - **Why it matters:** GitHub does not let a PR author approve their own PR. If agents use the Tech Lead's account, the Tech Lead cannot approve `risk:high` PRs (PRD section 7).
 - **Proposed default:** The Tech Lead creates the bot account with a narrowly scoped token before Sprint 1 starts.
-- **When:** Before Sprint 1 (Gate 3).
+- **When:** Answered.
+- **Answer (Tech Lead, 2026-11-10):** no bot account. Agents use a restricted fine-grained token of `orges-ci`, and the Tech Lead's merge is the approval of a `risk:high` PR (ADR-014, accepted 2026-11-11; set-up in AIAD-99).
 
 ### OQ-32: Staging deploy schedule
 - **Question:** PRD section 7 says Staging deploys "daily at 05:00 UTC". The current `promote-staging` workflow runs Monday to Friday (`0 5 * * 1-5`). Which is correct?

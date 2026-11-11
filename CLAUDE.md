@@ -39,6 +39,7 @@ Never start a phase whose gate is not approved. Every gate pack includes the `/a
 ## Risk
 - Every task carries `risk:low|medium|high`. High = auth, payments, personal data, data migrations, infrastructure, production config.
 - A `risk:high` PR merges only after the Tech Lead approves it on the code host, in addition to the gate.
+  On GitHub Free (ADR-014) the approval is the Tech Lead's own merge; agents never merge a `risk:high` PR.
 
 ## Safety
 - Never deploy to production. Only the `deploy-prod` workflow does that, after Tech Lead approval.

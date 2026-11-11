@@ -29,6 +29,7 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - Given both workflow files, when the reviewer reads them, then every `ssh` deploy sends exactly `deploy <sha>` (IT Operations contract of 2026-11-11 (AIAD-100)), and `promote-staging.yml` builds its own images and never pulls or re-tags an image that another workflow pushed (ADR-014).
 - Given both workflow files, when the reviewer reads them, then `promote-staging.yml` reads no build cache that a `development` run can write (ADR-014).
 - Given a Staging promotion, when the deploy summary arrives, then the workflow fails if a running image digest differs from the digest in `digests.json` (ADR-014).
+- Given `promote-staging.yml`, when the reviewer reads it, then it has a `concurrency:` group with `cancel-in-progress: false` and uploads `digests.json` with an explicit `retention-days` (PR #10 review).
 - Given a Staging promotion, when it finishes, then the run artifact `digests.json` holds the SHA and the digest of each promoted image (input for AIAD-214).
 
 ## Dependencies
@@ -42,3 +43,4 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - 2026-11-11: correction: the round 2 controls (persist-credentials: false, no repository scripts in packages: write jobs) are replaced by the Production deploy by digest (Dev and Staging risk accepted) and the build-cache rule (AIAD-231)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-11: promote-staging skips an unchanged SHA when its deploy record succeeded (Gate 2 decision 8); a manual dispatch with rebuild: true rebuilds and deploys; every deploying run uploads digests.json (PR #10 review)
+- 2026-11-11: Open from the last PR #10 review (14:44 UTC), settle in this task's PR: (1) a concurrency group for promote-staging with cancel-in-progress: false; newest = highest run_number; an in-progress deploy record means wait or fail. (2) set retention-days for digests.json; an expired record counts as missing, so the next run deploys again (or use rebuild: true). The rebuild: true input stays (Tech Lead merged PR #10, 2026-11-11).
