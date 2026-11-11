@@ -34,16 +34,16 @@ This ADR amends ADR-010. It does not supersede it.
 - **Write access** to the repository is limited to the Tech Lead's account `orges-ci` (ADR-010). Agents use that write access through the restricted token above; see Residual risk.
 
 ## Rule edits after acceptance
-These edits apply only **after** the Tech Lead merges PR #8. Each one goes in its own PR. The first of these PRs (AIAD-231) sets `status: accepted` and edits ADR-010. Until each edit lands, the file it names stays as it is, and Gate 3 decision 8 applies.
+These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `status: accepted` and edited ADR-010. AIAD-233 applies the other rows in one PR (Tech Lead, 2026-11-11: fewer PRs). Until each edit lands, the file it names stays as it is, and Gate 3 decision 8 applies.
 
 | File | Edit |
 | --- | --- |
-| `CLAUDE.md`, section Risk | A `risk:high` PR merges only after the Tech Lead approves it on the code host. On GitHub Free (ADR-014), the approval is the Tech Lead's own merge; agents never merge a `risk:high` PR. |
-| `.claude/skills/code-host/SKILL.md` | The "approvals" check does not apply under ADR-014. The merge rule for `risk:high` is: only the Tech Lead merges. |
-| `.claude/commands/sprint.md` | A `risk:high` PR waits for the Tech Lead's merge. The Orchestrator does not merge it and does not mark it approved. A task that changes `.github/workflows/` ends with a local commit: the Orchestrator asks the Tech Lead to push the branch, then opens the PR. |
+| `CLAUDE.md`, section Risk | Done in AIAD-233: a `risk:high` PR merges only after the Tech Lead approves it on the code host. On GitHub Free (ADR-014), the approval is the Tech Lead's own merge; agents never merge a `risk:high` PR. |
+| `.claude/skills/code-host/SKILL.md` | Done in AIAD-233: the "approvals" check does not apply under ADR-014. The merge rule for `risk:high` is: only the Tech Lead merges. |
+| `.claude/commands/sprint.md` | Done in AIAD-233: a `risk:high` PR waits for the Tech Lead's merge. The Orchestrator does not merge it and does not mark it approved. A task that changes `.github/workflows/` ends with a local commit: the Orchestrator asks the Tech Lead to push the branch, then opens the PR. |
 | ADR-010, OQ-30 A, process controls and residual risk | Done in AIAD-231: replace "a dedicated GitHub bot account for agents" with "restricted agent credentials per ADR-014". Replace "write access only for the Tech Lead and the bot account" with "write access is limited to the Tech Lead's account `orges-ci`; agents use that write access through the restricted token of ADR-014 (see its residual risk)". Replace "the bot token" with "the restricted agent token". |
 | ADR-010, server-side controls | Done in AIAD-231: Dev and Staging keys run only the reviewed deploy script with `deploy <sha>` (IT Operations contract of 2026-11-11 (AIAD-100)); Production pulls by digest (AIAD-216). |
-| `docs/architecture.md`, OQ-30 row and risk table | Replace "the Tech Lead and the bot" with "the Tech Lead's account `orges-ci`; agents use the restricted token of ADR-014". Replace "bot token without `workflows` scope" with "restricted agent token without the Workflows permission (ADR-014)". |
+| `docs/architecture.md`, OQ-30 row and risk table | Done in AIAD-233: replace "the Tech Lead and the bot" with "the Tech Lead's account `orges-ci`; agents use the restricted token of ADR-014". Replace "bot token without `workflows` scope" with "restricted agent token without the Workflows permission (ADR-014)". |
 
 ## Alternatives considered
 | Option | Pros | Cons |
