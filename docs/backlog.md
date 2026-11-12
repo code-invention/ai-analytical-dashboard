@@ -21,18 +21,17 @@
 | [AIAD-11](backlog/items/AIAD-11.md) | Admin area, operations and documentation | backlog | 3/31 |
 | [AIAD-12](backlog/items/AIAD-12.md) | Non-functional requirements | backlog | 3/49 |
 
-## In progress (1)
+## In progress (0)
 
-| Key | Type | Title | Parent | Labels | Est | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| [AIAD-108](backlog/items/AIAD-108.md) | task | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
+_None_
 
-## In review (2)
+## In review (3)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M | [#13](https://github.com/code-invention/ai-analytical-dashboard/pull/13) |
 | [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:high, sprint-1 | M | [#14](https://github.com/code-invention/ai-analytical-dashboard/pull/14) |
+| [AIAD-108](backlog/items/AIAD-108.md) | task | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 
 ## Ready (1)
 

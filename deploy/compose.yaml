@@ -161,6 +161,7 @@ services:
   migrate:
     <<: [*service, *api-image]
     profiles: [migrate]
+    restart: "no"
     command: ["alembic", "upgrade", "head"]
     environment:
       <<: *database
