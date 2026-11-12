@@ -5,7 +5,7 @@ date: 2026-11-10
 # ADR-008: Real source data in Dev and Staging (exception to "synthetic data outside production")
 
 ## Context
-`CLAUDE.md` says "synthetic data outside production". `docs/ai-usage-policy.md` section 2 asked for written client consent before agents see real data (removed by AIAD-107 and AIAD-234). The Tech Lead decided on 2026-11-04 and 2026-11-10 (OQ-01, Gate 1): AIAD uses real data in Dev, Staging and Production for all three tenants (Code Invention first); EW-Tec and futurebrains need no written agreement; the project produces no GDPR paperwork of any kind. `project/project.yaml` already sets `client_data_allowed: true`. Requirements served: REQ-041, REQ-051, REQ-077, REQ-078, REQ-080, REQ-085.
+`CLAUDE.md` says "synthetic data outside production". `docs/ai-usage-policy.md` section 2 asked for written client consent before agents see real data (removed by AIAD-107 and AIAD-234). The Tech Lead decided on 2026-11-04 and 2026-11-10 (OQ-01, Gate 1): AIAD uses real data in Dev, Staging and Production for all three tenants (Code Invention first); EW-Tec and futurebrains need no written agreement; the project produces no GDPR paperwork of any kind. `project/project.yaml` already sets `client_data_allowed: true`. Requirements served: REQ-041, REQ-051, REQ-077, REQ-078, REQ-079 (amendment of 2026-11-12), REQ-080, REQ-085.
 
 ## Decision
 - Dev and Staging sync real source data with the tenants' read-only service accounts, under the same never-store rules, hardening and Entra login as Production.

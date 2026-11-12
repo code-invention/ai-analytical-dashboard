@@ -1,7 +1,7 @@
 # Requirements: AI Powered Analytical Dashboard (AIAD)
 
 - **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09, and the tenant change from the Tech Lead, 2026-11-10)
-- **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog.md`)
+- **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog/items/`)
 - **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10. **Status:** for Gate 1 (Scope)
 - **Open questions:** `docs/open-questions.md` (OQ-xx references below)
 
@@ -1205,4 +1205,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-09 | First version from PRD (Discovery). | product-analyst |
 | 2026-11-10 | Tech Lead decisions: futurebrains is a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains). Updated scope, personas, REQ-012, REQ-051, REQ-065, REQ-066, REQ-071, REQ-078, REQ-081 and the success criteria. Added REQ-085 (AIAD-97). | product-analyst |
 | 2026-11-10 | Tech Lead answers to OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44: no written agreements (REQ-078, REQ-085), no signed sign-off for EW-Tec and futurebrains (REQ-065), Code Invention sources MOCO, Jira and TeamOS first, futurebrains has its own source accounts (REQ-051), no change request, no onboarding dates. | product-analyst |
-| 2026-11-12 | Tech Lead decisions on AIAD-234: REQ-076 gets the WCAG 1.4.10 Reflow exception (ADR-015, choice delegated by the Tech Lead); REQ-078 no longer refers to a written-consent clause. | orchestrator |
+| 2026-11-12 | Tech Lead decisions on AIAD-234: REQ-076 gets the WCAG 1.4.10 Reflow exception (ADR-015, choice delegated by the Tech Lead); REQ-078 no longer refers to a written-consent clause; REQ-079 names Anthropic (Claude Code) as a second processor outside the EU (ADR-008 amendment). | orchestrator |

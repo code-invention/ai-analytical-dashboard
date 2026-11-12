@@ -11,7 +11,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
 - No other AI coding tools, assistants or models are used on this project. Adding one requires an ADR approved by the Tech Lead and an update to this policy.
 - This policy covers the development tools only. The product's own runtime AI is a separate choice. AIAD uses the standard OpenAI API with stateless calls (`store=false`). The API does not train on AIAD data. The Tech Lead decided on 2026-11-10 that no DPA is made with the AI provider. Model inputs are processed outside the EU. The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005; `docs/prd.md` section 7).
 - Access runs through Code-invention's Claude subscription. No personal accounts.
-- For client work, use a commercial plan (Claude Team or Enterprise), whose terms exclude training on customer content. On any other plan, the account's setting that allows chats to be used for model training must be off. Section 5 promises this.
+- For client work, use a commercial plan (Claude Team or Enterprise), whose terms exclude training on customer content. Code Invention uses the Claude Team plan (Tech Lead, 2026-11-12; AIAD-234 decision 5). On any other plan, the account's setting that allows chats to be used for model training must be off. Section 5 promises this.
 
 ## 2. Client data
 - Tests, test fixtures, the CI evaluation set and E2E tests use **synthetic test data** only (ADR-008, REQ-078).

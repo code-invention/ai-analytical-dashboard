@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-128.md](../../tasks/AIAD-128.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-12 (orchestrator): From the PR #17 review: deploy/compose.yaml runs the worker as python -m aiad.worker. This task plans aiad.sync.worker. Either provide an aiad.worker entry point or change the compose command in this PR, so the worker does not crash-loop on Dev.

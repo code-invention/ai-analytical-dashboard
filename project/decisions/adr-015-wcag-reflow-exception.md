@@ -1,6 +1,7 @@
 ---
 status: accepted   # proposed | accepted | superseded
 date: 2026-11-12
+decided_by: orchestrator (choice delegated by the Tech Lead, 2026-11-12); accepted by the Tech Lead's merge of PR #18
 ---
 # ADR-015: Minimum width 1280 px; WCAG 1.4.10 Reflow is out of scope
 
@@ -10,7 +11,7 @@ REQ-076 asks for WCAG 2.1 AA. OQ-24 sets a minimum supported width of 1280 px fo
 ## Decision
 - AIAD supports a minimum width of 1280 px. WCAG 1.4.10 Reflow is a known, documented exception.
 - All other WCAG 2.1 AA criteria stay in force, including 1.4.4 Resize text: the layout stays usable at 200% text size (REQ-076), with horizontal scrolling allowed.
-- The Gate 4 accessibility report lists this exception.
+- The Gate 4 pack lists this exception; AIAD-220 records it with its manual accessibility check.
 
 ## Alternatives considered
 | Option | Pros | Cons |

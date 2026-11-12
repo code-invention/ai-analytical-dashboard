@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
@@ -150,9 +150,9 @@ describe('check', () => {
     ok('new', 'story', 'Story', '--parent', 'EX-1');
   });
 
-  test('fails when the board was edited by hand', () => {
-    appendFileSync(join(root, 'docs/backlog.md'), 'manual edit\n');
-    assert.match(run('check').err, /out of date/);
+  test('passes without a board file, because the board is generated and not committed', () => {
+    rmSync(join(root, 'docs/backlog.md'), { force: true });
+    assert.match(ok('check'), /ok: 2 backlog items/);
   });
 
   test('fails on an invalid status in a ticket file', () => {

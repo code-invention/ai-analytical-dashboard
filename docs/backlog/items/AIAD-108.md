@@ -3,7 +3,7 @@ key: AIAD-108
 type: task
 title: Create deploy/compose.yaml and deploy/.env.example from architecture §12
   (Gate 2 decision 10)
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-108.md](../../tasks/AIAD-108.md) · Requirements: REQ-08
 - 2026-11-12 (DevOps Engineer): backlog -> in_progress
 - 2026-11-12 (orchestrator): in_progress -> in_review
 - 2026-11-12 (orchestrator): PR #17: https://github.com/code-invention/ai-analytical-dashboard/pull/17. The CI step for docker compose config moves to AIAD-109 (its brief adds the compose check to CI).
+- 2026-11-12 (orchestrator): in_review -> done
