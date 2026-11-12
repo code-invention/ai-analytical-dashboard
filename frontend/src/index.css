@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    /* Desktop only: no mobile layout (REQ-083). */
+    min-width: 1280px;
+  }
+  body {
+    @apply bg-white text-slate-900 antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+}

@@ -2,7 +2,7 @@
 key: AIAD-105
 type: task
 title: Scaffold the React frontend with the app shell and English UI
-status: ready
+status: in_review
 parent: AIAD-95
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1020
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/14
 ---
 ## Goal
 A Vite + React + TypeScript app with TanStack Router and Query, shadcn/ui (Tailwind), an accessible app shell (header, navigation, main landmark, visible focus), English strings, a min width of 1280 px, and Vitest + Playwright set up for Chromium and Firefox.
@@ -32,3 +33,5 @@ Brief: [docs/tasks/AIAD-105.md](../../tasks/AIAD-105.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress
+- 2026-11-11: in_progress -> in_review
