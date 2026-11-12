@@ -2,7 +2,7 @@
 
 - **Author:** planner, 2026-11-10. **Status:** proposed, for Gate 3 (Plan).
 - **Inputs:** `docs/requirements.md` (REQ-001 to REQ-085), `docs/architecture.md`, ADR-001 to ADR-013 (accepted), `project/decisions/gate-2.md` (decisions 1–14).
-- **Work items:** tasks AIAD-99 to AIAD-230 in `docs/backlog/items/` (board: `docs/backlog.md`). Each task has a brief in `docs/tasks/<KEY>.md`.
+- **Work items:** tasks AIAD-99 to AIAD-230 in `docs/backlog/items/` (board: `node scripts/backlog.mjs render`, or the CI job summary; AIAD-235). Each task has a brief in `docs/tasks/<KEY>.md`.
 - **Sprint field:** the markdown tracker has no sprint field. Each task has the label `sprint-0`, `sprint-1`, `sprint-2` or `sprint-3`, and a `rank` of `<sprint> × 1000 + order`. Query a sprint with `node scripts/backlog.mjs list --label sprint-1`.
 - **External items:** label `external`. They are actions of the Tech Lead, IT Operations or management, not agent work. They stay in `backlog` until the owner confirms. Then the Orchestrator moves them to `done`.
 
@@ -11,12 +11,12 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 48 | 4 | 44 | 2 | 6 |
+| Sprint 1: foundation | 49 | 4 | 45 | 2 | 6 |
 | Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
-| **Total** | **122** | **14** | **90** | **16** | **30** |
+| **Total** | **123** | **14** | **91** | **16** | **30** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). This table is the current state.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). AIAD-235 (devops, risk:high) was added after PR #16 (Tech Lead, 2026-11-12). This table is the current state.
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 7, frontend 4, qa 2, docs 4. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 

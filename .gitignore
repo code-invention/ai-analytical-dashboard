@@ -82,3 +82,6 @@ logs/
 Thumbs.db
 desktop.ini
 .claude/verify.log
+
+# Generated work-item board (AIAD-235): render with node scripts/backlog.mjs render
+docs/backlog.md

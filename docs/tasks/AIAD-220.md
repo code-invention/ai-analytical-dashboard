@@ -27,6 +27,7 @@ A tester uses every function with the keyboard only (chat, approvals, grid layou
 
 ## Done when
 - [ ] Every page passes or has a filed bug with severity (REQ-076).
+- [ ] The checklist records the WCAG 1.4.10 Reflow exception (ADR-015), so the Gate 4 pack lists it.
 - [ ] Tests: Manual check recorded in the checklist; axe suite stays green. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-076")`, or `REQ-076` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.

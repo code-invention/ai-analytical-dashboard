@@ -37,9 +37,13 @@ jobs:
       - name: Validate project.yaml
         if: hashFiles('project/project.yaml') != ''
         run: node scripts/validate-project.mjs project/project.yaml
-      - name: Check backlog items and board
+      - name: Check backlog items
         if: hashFiles('docs/backlog/items/*.md') != ''
         run: node scripts/backlog.mjs check
+      # The board is generated and not committed (AIAD-235); show it in the job summary instead.
+      - name: Board in the job summary
+        if: hashFiles('docs/backlog/items/*.md') != ''
+        run: node scripts/backlog.mjs render && cat docs/backlog.md >> "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: backend

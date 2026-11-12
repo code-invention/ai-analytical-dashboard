@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-114.md](../../tasks/AIAD-114.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-12 (orchestrator): From the PR #17 review: backend/Dockerfile copies only .venv into the runtime stage, so the migrate service has no alembic.ini or migrations/. COPY them into the runtime stage here (or in AIAD-110) and check that docker compose run --rm migrate works.

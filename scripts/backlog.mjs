@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Markdown work tracker: one file per item in docs/backlog/items/, board rendered to docs/backlog.md.
+// The board is generated and git-ignored (AIAD-235): render it locally; CI writes it to the job summary.
 //   new <epic|story|task|bug> "<title>" [--parent KEY] [--labels a,b] [--estimate S|M|L] [--rank N] [--by name]
 //   move <KEY> <backlog|ready|in_progress|in_review|done> [--by name]
 //   set <KEY> <title|parent|labels|estimate|rank|pr> <value>
@@ -312,8 +313,6 @@ switch (cmd) {
   case 'check': {
     const errors = validate(items);
     if (errors.length) fail(errors.join('\n'));
-    const board = existsSync(BOARD) ? readFileSync(BOARD, 'utf8').replace(/\r\n/g, '\n') : null;
-    if (items.length && board !== renderBoard(items)) fail('docs/backlog.md is out of date: run node scripts/backlog.mjs render');
     console.log(`ok: ${items.length} backlog items`);
     break;
   }
