@@ -1,13 +1,13 @@
 ---
 key: AIAD-234
 type: task
-title: "Tech Lead: settle the policy section 5 contract clause and the PRD
-  Production VM line"
+title: "Tech Lead: settle the policy section 5 contract clause, the PRD Production
+  VM line and the Claude Code data exception"
 status: backlog
 parent: AIAD-91
 labels:
   - docs
-  - risk:low
+  - risk:high
   - sprint-1
   - external
 estimate: S
@@ -21,6 +21,7 @@ Brief: [docs/tasks/AIAD-234.md](../../tasks/AIAD-234.md) · Sprint: 1 · Owner: 
 ## Areas likely touched
 - `docs/ai-usage-policy.md` §5
 - `docs/prd.md` §7 Hosting
+- `docs/ai-usage-policy.md` §2
 
 ## Acceptance checks
 - The Tech Lead decides each point and records it as a comment on this item.

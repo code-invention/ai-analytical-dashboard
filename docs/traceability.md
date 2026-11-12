@@ -65,7 +65,7 @@
 | REQ-059 | Track AI usage per tenant | adr-005-ai-provider-and-model-layer, architecture | AIAD-144, AIAD-205, AIAD-206 | — | ok |
 | REQ-060 | Set monthly AI token and cost caps per tenant | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | AIAD-169, AIAD-205, AIAD-206 | — | ok |
 | REQ-061 | Back up production daily and test restores | architecture | AIAD-215, AIAD-216, AIAD-222 | — | ok |
-| REQ-062 | Report application health at /health | adr-002-hosting-and-environment-isolation, adr-011-environments-and-deploy-flow, architecture | AIAD-104, AIAD-108, AIAD-110 +2 | — | ok |
+| REQ-062 | Report application health at /health | adr-002-hosting-and-environment-isolation, adr-011-environments-and-deploy-flow, architecture | AIAD-104, AIAD-108, AIAD-110 +2 | backend/tests/test_health.py | ok |
 | REQ-063 | Alert IT Operations on disk, restart and sync failures | adr-007-sync-job-queue-and-outbox, architecture | AIAD-209, AIAD-215, AIAD-216 +1 | — | ok |
 | REQ-064 | Deploy to production after an endpoint security review | adr-002-hosting-and-environment-isolation, adr-010-production-deploy-and-protection-on-github-free, adr-011-environments-and-deploy-flow +2 | AIAD-107, AIAD-214, AIAD-216 +3 | — | ok |
 | REQ-065 | Deliver technical, operations and user documentation | architecture | AIAD-221, AIAD-222, AIAD-223 +1 | — | ok |

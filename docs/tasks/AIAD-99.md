@@ -1,6 +1,6 @@
 # AIAD-99: External: set up agent credentials for PRs (OQ-31, scope per ADR-014)
 
-**Story:** AIAD-76 · **Requirement IDs:** REQ-064 · **Labels:** devops · **Estimate:** S · **Sprint:** 0 (before Sprint 1)
+**Story:** AIAD-76 · **Requirement IDs:** REQ-064 · **Labels:** devops · **Estimate:** S · **Sprint:** 0 (started; due before AIAD-214 merges, Tech Lead 2026-11-11)
 **Risk:** risk:high — Production protection on GitHub Free depends on what the agent credentials can do (ADR-010, ADR-014).
 **Depends on:** none
 **Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)

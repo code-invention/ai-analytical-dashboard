@@ -387,7 +387,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   - Write access is limited to the Tech Lead's account `orges-ci`. Agents use a restricted token without Actions write or the Workflows, Administration, Secrets or Environments permission (target, ADR-014; set-up in AIAD-99).
   - Only the Tech Lead merges `risk:high` PRs and release PRs into `main`. Agents never do.
   - CI runs on every pull request. GitHub does not block a merge on it, so the Tech Lead checks CI before each merge.
-  - The Tech Lead reviews each change to `.github/workflows/`, `deploy/` and the `Dockerfile` by hand. The Tech Lead pushes workflow changes (ADR-010, ADR-014).
+  - The Tech Lead reviews each change to `.github/workflows/`, `scripts/`, `deploy/` and the Dockerfiles by hand (`risk:high`). The Tech Lead pushes workflow changes (ADR-010, ADR-014).
 - Production deploys are manual. The Tech Lead starts `deploy-prod.yml` by hand (`workflow_dispatch`) after Gate 4. The workflow runs an actor guard that checks the actor, the ref, the Gate 4 file and the SHA. GitHub does not enforce environment reviewers on Free (ADR-010). The guard separates the Tech Lead from agents only after the restricted agent token is in place (ADR-010, AIAD-99).
 - Before the production deploy, Gate 4 includes the Team Lead's (Xhelal Jashari) go-live approval.
 

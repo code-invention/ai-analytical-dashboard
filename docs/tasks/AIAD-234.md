@@ -1,7 +1,7 @@
 # AIAD-234: Tech Lead: settle the policy section 5 contract clause, the PRD Production VM line and the Claude Code data exception
 
 **Story:** AIAD-91 · **Requirement IDs:** none · **Labels:** docs · **Estimate:** S · **Sprint:** 1
-**Risk:** risk:low — Documentation decisions; no code, configuration or data.
+**Risk:** risk:high — Point 3 decides whether personal data may go to a processor outside the EU.
 **Depends on:** AIAD-107
 **Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
 **ADRs:** ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`)

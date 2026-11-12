@@ -7,7 +7,7 @@ status: in_review
 parent: AIAD-91
 labels:
   - docs
-  - risk:low
+  - risk:high
   - sprint-1
 estimate: S
 rank: 1040

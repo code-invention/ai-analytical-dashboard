@@ -30,7 +30,7 @@ _None_
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M | [#13](https://github.com/code-invention/ai-analytical-dashboard/pull/13) |
-| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:low, sprint-1 | S | [#15](https://github.com/code-invention/ai-analytical-dashboard/pull/15) |
+| [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:high, sprint-1 | S | [#15](https://github.com/code-invention/ai-analytical-dashboard/pull/15) |
 
 ## Ready (1)
 
@@ -172,7 +172,7 @@ _None_
 | [AIAD-146](backlog/items/AIAD-146.md) | task | Define the versioned widget spec, its JSON Schema and the validate endpoint | AIAD-36 | backend, risk:low, sprint-1 | S |  |
 | [AIAD-147](backlog/items/AIAD-147.md) | task | Compile widget queries to SQL on curated views with allowlists, batching and ETag | AIAD-36 | backend, risk:high, sprint-1 | M |  |
 | [AIAD-232](backlog/items/AIAD-232.md) | task | Check whether the claude.yml review job runs hooks from the PR checkout | AIAD-76 | devops, risk:high, sprint-1 | S |  |
-| [AIAD-234](backlog/items/AIAD-234.md) | task | Tech Lead: settle the policy section 5 contract clause and the PRD Production VM line | AIAD-91 | docs, risk:low, sprint-1, external | S |  |
+| [AIAD-234](backlog/items/AIAD-234.md) | task | Tech Lead: settle the policy section 5 contract clause, the PRD Production VM line and the Claude Code data exception | AIAD-91 | docs, risk:high, sprint-1, external | S |  |
 | [AIAD-148](backlog/items/AIAD-148.md) | task | Build the WidgetRenderer for KPI, line, bar and table with accessible charts | AIAD-36 | frontend, risk:low, sprint-1 | M |  |
 | [AIAD-149](backlog/items/AIAD-149.md) | task | External: IT Operations memory review after the first Sprint 1 backfill (Gate 2 decision 1) | AIAD-96 | devops, risk:high, sprint-1, external | S |  |
 | [AIAD-150](backlog/items/AIAD-150.md) | task | External: management delivers the question set and approves the metric definitions by the end of Sprint 1 | AIAD-32 | qa, risk:low, sprint-1, external | S |  |
