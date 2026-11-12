@@ -14,6 +14,7 @@ CI fails when any service publishes a port, lacks CPU or memory limits or the re
   - `scripts/check-compose.mjs` (reads `docker compose config --format json` output)
   - `scripts/check-compose.test.mjs`
   - `.github/workflows/ci.yml` (new step in `validate-project`)
+  - Also run the deploy script checks in CI (AIAD-110, PR #28 review): `cd deploy && python -m pytest -q tests` and `shellcheck deploy/deploy.sh`. Add the pytest command to `commands.test` in `project/project.yaml`, so the verification hook runs it too.
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-084`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).

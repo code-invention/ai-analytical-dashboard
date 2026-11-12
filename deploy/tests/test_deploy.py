@@ -166,7 +166,14 @@ def test_req_084_a_failed_step_stops_later_steps(env, failing, key):
 
 @pytest.mark.req("REQ-041")
 @pytest.mark.parametrize(
-    "line", ["EVAL_SMOKE_CASES=10", "EVAL_SMOKE_CASES=10   # Dev and Staging: 10 cases"]
+    "line",
+    [
+        "EVAL_SMOKE_CASES=10",
+        "EVAL_SMOKE_CASES=10   # Dev and Staging: 10 cases",
+        'EVAL_SMOKE_CASES="10"',
+        "EVAL_SMOKE_CASES='10'  ",
+        "EVAL_SMOKE_CASES=10\r",
+    ],
 )
 def test_req_041_eval_runs_with_cases_from_env_file_when_cli_exists(env, line):
     _, stack, _ = env
@@ -176,6 +183,29 @@ def test_req_041_eval_runs_with_cases_from_env_file_when_cli_exists(env, line):
     assert proc.returncode == 0 and out["eval"] == "ok"
     assert "compose exec -T api aiad eval --cases 10" in calls
     assert "synthetic-value" not in proc.stdout + proc.stderr
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.parametrize("content", [None, "SOME_SECRET=synthetic-value\n"])
+def test_req_041_no_cases_line_runs_the_full_set(env, content):
+    _, stack, _ = env
+    if content is not None:
+        (stack / ".env").write_text(content)
+    proc, calls = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1")
+    assert proc.returncode == 0 and json.loads(proc.stdout)["eval"] == "ok"
+    assert "compose exec -T api aiad eval --cases 0" in calls
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.parametrize("value", ["ten", "10x", '"10'])
+def test_req_041_malformed_cases_line_fails_without_eval(env, value):
+    _, stack, _ = env
+    (stack / ".env").write_text(f"EVAL_SMOKE_CASES={value}\n")
+    proc, calls = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["eval"] == "failed" and out["status"] == "failed"
+    assert not any("--cases" in c for c in calls)
+    assert value not in proc.stderr
 
 
 @pytest.mark.req("REQ-041")

@@ -38,7 +38,7 @@ step() { # name, command...
 health_check() {
   local i
   for ((i = 1; i <= HEALTH_TRIES; i++)); do
-    docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/health && return 0
+    docker compose exec -T web wget -q -T 5 -O /dev/null http://127.0.0.1:8080/health && return 0
     sleep "$HEALTH_DELAY"
   done
   return 1
@@ -60,12 +60,17 @@ collect_images() {
   images=$(printf '{"web":"%s","api":"%s"}' "$web" "$api")
 }
 
-# EVAL_SMOKE_CASES is read from .env without printing it; empty or 0 = full set.
+# EVAL_SMOKE_CASES is read from .env without printing it; no line or 0 = full set.
+# Accept the forms Compose accepts: quotes, trailing spaces, a comment, CRLF.
+# A line that is present but malformed fails the step, so a typo cannot start the full set.
+EVAL_CASES_RE="^EVAL_SMOKE_CASES=(\"[0-9]+\"|'[0-9]+'|[0-9]+)[[:space:]]*(#.*)?$"
 run_eval() {
   local n=0 line
-  # Accept a trailing comment, as in .env.example; Compose strips it the same way.
-  line=$(grep -E '^EVAL_SMOKE_CASES=[0-9]+([[:space:]]+#.*)?$' .env 2>/dev/null | tail -n1) || true
-  [[ "$line" =~ ^EVAL_SMOKE_CASES=([0-9]+) ]] && n=${BASH_REMATCH[1]}
+  line=$(grep -E '^EVAL_SMOKE_CASES=' .env 2>/dev/null | tail -n1 | tr -d '\r') || true
+  if [[ -n "$line" ]]; then
+    [[ "$line" =~ $EVAL_CASES_RE ]] || { echo "deploy: EVAL_SMOKE_CASES in .env is not a number" >&2; return 1; }
+    n=${BASH_REMATCH[1]//[\"\']/}
+  fi
   docker compose exec -T api aiad eval --cases "$n"
 }
 
