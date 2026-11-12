@@ -5,6 +5,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       npm-minor-patch: { update-types: [minor, patch] }
+    ignore:
+      # Types follow the Node runtime (22 LTS); move them together with the image, by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /scripts
     schedule: { interval: weekly }
@@ -21,9 +25,19 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ["*"] }
+  # Runtime versions are stack decisions (Python 3.12, Node 22 LTS, nginx stable 1.28): Dependabot
+  # keeps the digest and patch versions current; a runtime upgrade is a reviewed task (AIAD-236).
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: nginxinc/nginx-unprivileged
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

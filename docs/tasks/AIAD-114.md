@@ -35,6 +35,7 @@ Alembic runs as `aiad_owner` and creates schemas `raw`, `core`, `curated`, `app`
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] The backend runtime image contains `alembic.ini` and `migrations/`, and `docker compose --env-file deploy/.env.example -f deploy/compose.yaml run --rm migrate` reaches the database (PR #17 review).
 - [ ] Given `aiad_ai`, when it calls `set_config('app.tenant_id', 'x', true)`, then Postgres returns "permission denied" (REQ-066, REQ-067).
 - [ ] Given the roles, when a test lists `pg_roles`, then only `aiad_owner` has `rolbypassrls`.
 - [ ] Given the revisions in `backend/migrations/versions/`, when the backend tests run in CI, then a test fails if `alembic heads` shows more than one head.
