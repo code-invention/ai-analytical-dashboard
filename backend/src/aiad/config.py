@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(extra="ignore")
 
-    aiad_env: str = "dev"
+    aiad_env: Literal["dev", "staging", "production"]
     log_level: str = "INFO"
     database_host: str = "db"
     database_port: int = 5432

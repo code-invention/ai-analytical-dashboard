@@ -8,6 +8,7 @@ import structlog
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from aiad.config import Settings
 from aiad.health import create_probe_engine, database_is_up, get_db_probe, router
@@ -17,7 +18,7 @@ ProbeFactory = Callable[[], Callable[[], Awaitable[None]]]
 
 
 def _app_with_probe(probe: Callable[[], Awaitable[None]]) -> FastAPI:
-    app = create_app(Settings())
+    app = create_app(Settings(aiad_env="dev"))
     app.dependency_overrides[get_db_probe] = lambda: probe
     return app
 
@@ -74,6 +75,7 @@ def test_health_route_is_registered_once() -> None:
 @pytest.mark.req("REQ-062")
 def test_database_url_is_built_from_settings_without_leaking_password() -> None:
     settings = Settings(
+        aiad_env="dev",
         database_host="h",
         database_port=5433,
         database_name="n",
@@ -93,7 +95,7 @@ def test_database_url_is_built_from_settings_without_leaking_password() -> None:
 async def pg_app() -> AsyncIterator[FastAPI]:
     url = os.environ["AIAD_TEST_DATABASE_URL"]
     app = create_app(
-        Settings(),
+        Settings(aiad_env="dev"),
         engine=create_async_engine(url),
         probe_engine=create_probe_engine(url),
     )
@@ -117,7 +119,7 @@ async def test_integration_health_is_200_against_postgres(pg_app: FastAPI) -> No
 async def test_health_is_503_when_postgres_is_unreachable() -> None:
     url = "postgresql+psycopg://u:p@127.0.0.1:1/none"
     app = create_app(
-        Settings(),
+        Settings(aiad_env="dev"),
         engine=create_async_engine(url),
         probe_engine=create_probe_engine(url),
     )
@@ -145,10 +147,40 @@ async def test_probe_failure_logs_class_name_but_not_message() -> None:
 @pytest.mark.parametrize("env", ["staging", "production"])
 def test_empty_db_password_is_rejected_outside_dev(env: str) -> None:
     with pytest.raises(ValueError, match="AIAD_APP_DB_PASSWORD"):
-        Settings(aiad_env=env)
+        Settings.model_validate({"aiad_env": env})
 
 
 @pytest.mark.req("REQ-062")
 def test_empty_db_password_is_allowed_in_dev_and_set_password_in_production() -> None:
     Settings(aiad_env="dev")
     Settings(aiad_env="production", aiad_app_db_password=SecretStr("pw"))  # noqa: S106
+
+
+@pytest.mark.req("REQ-062")
+def test_unknown_or_missing_aiad_env_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AIAD_ENV", raising=False)
+    with pytest.raises(ValueError, match="aiad_env"):
+        Settings.model_validate({"aiad_env": "qa"})
+    with pytest.raises(ValueError, match="aiad_env"):
+        Settings.model_validate({})
+
+
+@pytest.mark.req("REQ-062")
+async def test_probe_recovers_after_a_failed_probe() -> None:
+    calls = 0
+
+    async def flaky() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ConnectionError("restart")
+
+    assert await database_is_up(flaky) is False
+    assert await database_is_up(flaky) is True
+
+
+@pytest.mark.req("REQ-062")
+def test_probe_engine_does_not_pool_connections() -> None:
+    engine = create_probe_engine("postgresql+psycopg://u:p@127.0.0.1:1/none")
+
+    assert isinstance(engine.pool, NullPool)

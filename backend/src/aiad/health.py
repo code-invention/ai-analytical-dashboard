@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 DbProbe = Callable[[], Awaitable[None]]
 
@@ -34,11 +35,10 @@ async def database_is_up(probe: DbProbe) -> bool:
 
 
 def create_probe_engine(url: URL | str) -> AsyncEngine:
-    """Dedicated one-connection engine so /health never competes with the app pool."""
+    """Pool-less engine: each probe opens a fresh connection, so none is reused after a restart."""
     return create_async_engine(
         url,
-        pool_size=1,
-        max_overflow=0,
+        poolclass=NullPool,
         connect_args={"connect_timeout": int(PROBE_TIMEOUT_SECONDS)},
     )
 
