@@ -57,3 +57,11 @@ markers = [
     "req(id): requirement ID the test covers, for node scripts/trace.mjs",
     "integration: needs a running PostgreSQL 16 (AIAD_TEST_DATABASE_URL)",
 ]
+
+[tool.coverage.run]
+source = ["aiad"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

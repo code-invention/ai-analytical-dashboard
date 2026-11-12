@@ -1,0 +1,12 @@
+# Gitleaks (MIT) config. Extends the default ruleset; CI runs it on the full history.
+title = "AIAD secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Lockfiles hold integrity hashes, not secrets"
+paths = [
+  '''package-lock\.json$''',
+  '''uv\.lock$''',
+]

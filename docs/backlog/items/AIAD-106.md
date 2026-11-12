@@ -3,7 +3,7 @@ key: AIAD-106
 type: task
 title: Replace the CI placeholder with stack lint, tests, coverage gate, secret
   scan and audits
-status: backlog
+status: in_progress
 parent: AIAD-82
 labels:
   - devops
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-106.md](../../tasks/AIAD-106.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-12: backlog -> in_progress
