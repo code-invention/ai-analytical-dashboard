@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1030
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/16
 ---
 ## Goal
 `ci.yml` runs on every PR: backend ruff + mypy + pytest with a PostgreSQL 16 + pgvector service, frontend lint + typecheck + Vitest, coverage >= 80% on changed lines, secret scan, `pip-audit` and `npm audit` (critical fails), the existing SBOM job over both lockfiles, plus a PR template with the review checklist.

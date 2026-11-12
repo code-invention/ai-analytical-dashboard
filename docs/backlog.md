@@ -31,7 +31,7 @@ _None_
 | --- | --- | --- | --- | --- | --- | --- |
 | [AIAD-104](backlog/items/AIAD-104.md) | task | Scaffold the Python backend package and GET /health | AIAD-74 | backend, risk:high, sprint-1 | M | [#13](https://github.com/code-invention/ai-analytical-dashboard/pull/13) |
 | [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:high, sprint-1 | M | [#14](https://github.com/code-invention/ai-analytical-dashboard/pull/14) |
-| [AIAD-106](backlog/items/AIAD-106.md) | task | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | AIAD-82 | devops, risk:high, sprint-1 | M |  |
+| [AIAD-106](backlog/items/AIAD-106.md) | task | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | AIAD-82 | devops, risk:high, sprint-1 | M | [#16](https://github.com/code-invention/ai-analytical-dashboard/pull/16) |
 | [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:high, sprint-1 | S | [#15](https://github.com/code-invention/ai-analytical-dashboard/pull/15) |
 
 ## Ready (0)
