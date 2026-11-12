@@ -259,7 +259,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - Internal cost rates are visible to management only.
 - Raw source payloads are kept only for stored entities.
 - Audit log retention: 12 months.
-- **EU data residency:** all environments are hosted in the EU (section 7, Hosting). The OpenAI API project uses EU data residency and no training on AIAD data. This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). Before Sprint 2, confirm that the OpenAI organization is eligible for the EU region. Fallback: Azure OpenAI in an EU region.
+- **EU data residency:** all environments and backups are hosted in the EU (section 7, Hosting). AI calls use the standard OpenAI API, not an EU endpoint. Calls are stateless (`store=false`), and the API does not train on AIAD data. Model inputs are processed outside the EU (ADR-005; Tech Lead decision at Gate 2, 2026-11-10). This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005).
 
 ### Usability and language
 - Desktop browsers only.
@@ -285,7 +285,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 | Claude (if confirmed after Sprint 1) | Usage and cost | Same connector contract; access by Sprint 2 | — | — |
 | GitHub (if confirmed after Sprint 1) | Repositories, pull requests, commits | Same connector contract; access by Sprint 2 | — | Installable GitHub App |
 | Microsoft Entra ID | Login, roles, people matching by company email | App registration and Entra groups from IT Operations | — | — |
-| OpenAI | AI model for the agent and embeddings | API project with EU data residency | — | — |
+| OpenAI | AI model for the agent and embeddings | Standard API, stateless calls (`store=false`), no EU project (ADR-005) | — | — |
 
 Each company (Code Invention, EW-Tec, futurebrains) connects its own accounts as a separate tenant. futurebrains has its own source accounts. Code Invention connects first: MOCO, Jira and TeamOS now, HubSpot when access exists. EW-Tec and futurebrains connect their sources at their onboarding.
 
@@ -326,13 +326,13 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   - Every service has `restart: unless-stopped` and CPU and memory limits.
   - `GET /health` through `web` returns HTTP 200 when the app is up.
 
-- **Environments:** Production comes first. Dev and Staging use the same setup, each with its own folder, database, environment file and deploy key, when the team needs them. All environments hold real data (section 5), so Dev and Staging get the same hardening as Production.
+- **Environments:** Dev and Staging are ready before Sprint 1. Production is set up on the shared VM before Gate 4 (ADR-011, ADR-010). All three use the same setup, each with its own folder, database, environment file and deploy key. All environments hold real data (section 5), so Dev and Staging get the same hardening as Production.
 
   | Environment | Compose stack | Deploys from | Network access |
   | --- | --- | --- | --- |
-  | Production | `aiad-prod` | `main`, through `.github/workflows/deploy.yml` | Public HTTPS |
-  | Staging | `aiad-staging` | `main` (when added) | Office network and company VPN only |
-  | Dev | `aiad-dev` | `development` (when added) | Office network and company VPN only |
+  | Production | `aiad-prod` | Manual run of `deploy-prod.yml` (`workflow_dispatch`) by the Tech Lead, after Gate 4 (ADR-010) | Public HTTPS |
+  | Staging | `aiad-staging` | `main`, every working day at 05:00 UTC, plus manual runs (`promote-staging.yml`, ADR-011) | Office network and company VPN only |
+  | Dev | `aiad-dev` | `development`, on every merge (`deploy-dev.yml`, ADR-011) | Office network and company VPN only |
 
   All environments sit behind the Entra login (section 5). When webhooks (feature 4.2) ship, their paths open publicly in Staging and Production only, and they verify a signature or secret.
 
@@ -344,13 +344,13 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   The DNS records point straight at the VM, without a CDN proxy in between. The reverse proxy accepts uploads up to 25 MB and keeps streamed answers (server-sent events) open for up to 300 seconds. The API sends `X-Accel-Buffering: no` on its streams.
 
 - **Deploy access:**
-  - **Build:** on every push to `main`, a GitHub-hosted runner builds the image and pushes it to `ghcr.io` with the tags `main` and the commit SHA, using the workflow's `GITHUB_TOKEN`. The workflow skips itself until `main` has a `Dockerfile`.
-  - **Deploy:** the workflow then connects to the VM over SSH as the deploy user, with the key in the GitHub secret `AIAD_DEPLOY_KEY` (plus `AIAD_HOST` and `AIAD_KNOWN_HOSTS`). On the server, that key can only run the deploy script for its environment: `docker compose pull` and `docker compose up -d` in that environment's folder. It cannot open a shell or run anything else, and each environment has its own key, so the Production key can only redeploy Production. The workflow finishes with `scripts/health-check.sh` against the environment's URL.
+  - **Build:** GitHub-hosted runners build the images and push them to `ghcr.io` with the workflow's `GITHUB_TOKEN`. Each image is tagged with the commit SHA and the environment name. `deploy-dev.yml` builds on each push to `development`. `promote-staging.yml` builds from `main` and records the digest of each image (ADR-011, ADR-014).
+  - **Deploy:** the workflow connects to the VM over SSH as the deploy user. Each environment has its own key in a GitHub repository secret: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING` or `AIAD_DEPLOY_KEY_PROD`. `AIAD_HOST` and `AIAD_KNOWN_HOSTS` hold the host and its host key (ADR-009). On the server, each key runs only the reviewed deploy script for its environment (ADR-010). The Dev and Staging command is `deploy <sha>`, and the script pulls that image tag. The Production command is `deploy <sha> <web-digest> <api-digest>`, and the script pulls by image digest. The script runs the health check and the evaluation on the VM, because Dev and Staging are not reachable from GitHub-hosted runners (ADR-011). The Production workflow checks the public URL with an inline health check (ADR-014). A key cannot open a shell or run anything else. The Production key can only redeploy Production.
   - **Registry:** the server pulls images with a read-only `ghcr.io` token stored for the deploy user.
-  - **Free GitHub plan:** branch protection and CODEOWNERS are not enforced on this private repository. The VM is therefore protected on the server side (restricted deploy keys, and Compose and environment files that only IT Operations changes), and write access to the repository is limited to the people who push code. Production deploys follow the Tech Lead's merge of a release into `main`. If he prefers to start them by hand, `deploy.yml` runs only on `workflow_dispatch`.
+  - **Free GitHub plan:** branch protection and CODEOWNERS are not enforced on this private repository. The VM is therefore protected on the server side (restricted deploy keys, and Compose and environment files that only IT Operations changes), and write access to the repository is limited to the Tech Lead's account `orges-ci`, with agents on a restricted token (target, ADR-014; set-up in AIAD-99). Production deploys run by hand only, through `deploy-prod.yml` (`workflow_dispatch`). Pushes to `main` never deploy Production (ADR-010).
   - The template's Portainer webhook steps (`deploy-dev.yml`, `promote-staging.yml`) and the `PORTAINER_*` secrets are not used.
 
-- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD. Production starts with limits of 2 vCPU and 6 GB RAM. Dev and Staging get 1 vCPU and 4 GB each when they are added. IT Operations reviews the sizing after the Sprint 1 backfill.
+- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD. Production starts with limits of 2 vCPU and 6 GB RAM. Dev and Staging get 1 vCPU and 4 GB each (ADR-011). IT Operations reviews the sizing after the Sprint 1 backfill.
 
 - **Backups:**
   - Production: a nightly encrypted dump of the database and the upload volume, copied to off-site backup storage in the EU. Retention: 14 daily and 8 weekly copies. This meets RPO 24 hours and RTO 1 business day (section 5).
@@ -370,7 +370,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | Sync | Worker container with APScheduler; webhook jobs in a Postgres table; dlt for the raw layer (proposed) |
 | Database | PostgreSQL 16 + pgvector with row-level security; schemas `raw`, `core`, `curated`, `app` |
 | Event transport | Postgres-backed queue in v1 (see Appendix A) |
-| AI provider | OpenAI (final), EU data residency; provider-agnostic model layer |
+| AI provider | OpenAI (final), standard API with `store=false`; EU endpoint or Azure OpenAI EU by configuration (ADR-005); provider-agnostic model layer |
 | AI observability | Built into the audit log; self-hosted Langfuse optional after v1 |
 | Hosting | Own EU VM with Docker Compose and an nginx reverse proxy (nginx-proxy); images on `ghcr.io`; deploys over SSH from GitHub Actions with a restricted deploy key (see Hosting above) |
 
@@ -379,12 +379,16 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - Connectors use dedicated read-only service accounts, not existing admin keys.
 - The CI Assistant never accesses AIAD data.
 - The development team uses only Claude (see `docs/ai-usage-policy.md`). The product itself uses OpenAI at runtime. These are separate.
-- Changes to scope, timeline or priorities need a change request (section 9).
+- Changes to scope, timeline or priorities need a change request (section 9). Adding the EW-Tec or futurebrains tenant needs no change request (Tech Lead decision, 2026-11-10). Cuts still follow section 9 unless the Tech Lead decides otherwise.
 
 ### Delivery process
-- The AI agents open pull requests with a restricted token of the Tech Lead's account `orges-ci` (no bot account, ADR-014). GitHub does not let a PR author approve their own PR, so the Tech Lead's own merge is the approval of a `risk:high` PR; agents never merge one. The Tech Lead (Orges Avdiu) merges release PRs into `main`.
-- Branch protection on `main` and `development`: pull request required, CI checks required, no force-push, no bypass for administrators.
-- Production deploys are manual and gated (`deploy-prod` workflow, Tech Lead approval).
+- The AI agents open pull requests with a restricted token of the Tech Lead's account `orges-ci` (target, ADR-014; set-up in AIAD-99; no bot account). GitHub does not let a PR author approve their own PR, so the Tech Lead's own merge is the approval of a `risk:high` PR; agents never merge one. The Tech Lead (Orges Avdiu) merges release PRs into `main`.
+- GitHub Free does not enforce branch protection, required CI checks or CODEOWNERS on this private repository. These compensating controls apply instead (ADR-010, ADR-014):
+  - Write access is limited to the Tech Lead's account `orges-ci`. Agents use a restricted token without Actions write or the Workflows, Administration, Secrets or Environments permission (target, ADR-014; set-up in AIAD-99).
+  - Only the Tech Lead merges `risk:high` PRs and release PRs into `main`. Agents never do.
+  - CI runs on every pull request. GitHub does not block a merge on it, so the Tech Lead checks CI before each merge.
+  - The Tech Lead reviews each change to `.github/workflows/`, `scripts/`, `deploy/` and the Dockerfiles by hand (`risk:high`). The Tech Lead pushes workflow changes (ADR-010, ADR-014).
+- Production deploys are manual. The Tech Lead starts `deploy-prod.yml` by hand (`workflow_dispatch`) after Gate 4. The workflow runs an actor guard that checks the actor, the ref, the Gate 4 file and the SHA. GitHub does not enforce environment reviewers on Free (ADR-010). The guard separates the Tech Lead from agents only after the restricted agent token is in place (ADR-010, AIAD-99).
 - Before the production deploy, Gate 4 includes the Team Lead's (Xhelal Jashari) go-live approval.
 
 ### Deadlines
@@ -397,7 +401,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - An Atlassian admin enables token login for the Rovo MCP server.
 - A MOCO admin switches on MOCO's AI/MCP feature as read-only.
 - API access to MOCO, Jira, Notion and HubSpot for each company. Code Invention: MOCO, Jira and Notion from Sprint 1; HubSpot when access exists. EW-Tec and futurebrains: before their onboarding.
-- The OpenAI API project with EU data residency, before Sprint 2.
+- An OpenAI API project for the standard API, before Sprint 1, because embeddings start in Sprint 1. No EU project is needed (ADR-005).
 - The management question set in Sprint 1, and metric approval by the end of Sprint 1.
 - Accurate source data. Sprint reviews, UAT and timely decisions.
 
@@ -413,7 +417,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | 1 | Single developer, tight timeline | Fixed priority order with cuts from the bottom; polling before webhooks |
 | 2 | Wrong AI answers | Metric tools first, approved definitions, visible query, refusal when unsure, test set on every deploy |
 | 3 | Inconsistent data across sources | AIAD client and project registry that links all four sources, confirmed links, visible sync status |
-| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI with EU data residency and no training on AIAD data, Entra login on every environment |
+| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI standard API with `store=false` and no training on AIAD data (ADR-005), Entra login on every environment |
 | 5 | Open decisions | Provider-agnostic design; defaults in Appendix B until management decides |
 | 6 | Source rate limits shared with the company's other tools (including n8n) | Rate-limit-aware connectors, backfills on a low-priority lane, freshness shown in the app |
 
@@ -441,7 +445,7 @@ flowchart TB
     WAPI["Dashboard & widget API<br/>specs, approvals, audit log"]
     AGENT["LangGraph agent<br/>metrics, SQL, search, live lookups"]
   end
-  AIP["OpenAI<br/>EU data residency"]
+  AIP["OpenAI<br/>standard API, store=false"]
   WEB["Web app (React + TypeScript, Vite)<br/>dashboards + chat with preview → approve"]
   ENTRA["Microsoft Entra ID<br/>company accounts, roles"]
 
@@ -482,7 +486,7 @@ Gates 1–3 (Scope, Architecture, Plan) pass before build work starts. The dates
 | 3 | Extended features, UAT and handover | File uploads; webhooks; sync status and admin screens; onboarding of EW-Tec and futurebrains when their contacts are named (no fixed date); evaluation against management's questions; bug fixing; production deployment with security review; UAT, documentation and handover |
 
 ### Change management
-Changes to scope, timeline or priorities go through a change request. The change request contains a description, the impact (scope, timeline) and the risks. The Team Lead and the lead developer approve it before work starts.
+Changes to scope, timeline or priorities go through a change request. The change request contains a description, the impact (scope, timeline) and the risks. The Team Lead and the lead developer approve it before work starts. Adding the EW-Tec or futurebrains tenant needs no change request (Tech Lead decision, 2026-11-10). Cuts still follow this section (section 4, priority rule), unless the Tech Lead decides otherwise.
 
 ### Governance and communication
 - Two-week sprints with daily stand-ups.
