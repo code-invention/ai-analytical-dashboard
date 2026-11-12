@@ -42,7 +42,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
 
 > **Use of AI-assisted development.** Code-invention may use AI-assisted software development tools, limited to Anthropic Claude (Claude Code and its GitHub integration), to analyse requirements, write code, tests and documentation, and review changes. All AI-generated work is reviewed under Code-invention's quality process and approved by a named Code-invention Technical Lead, who remains accountable for the deliverables. Client confidential information and personal data are provided to AI tools only when the Code-invention Technical Lead permits it for one specific task, only to the extent necessary, and the permission is recorded. Anthropic provides these tools and may process such data outside the EU. Code-invention will not use Client data to train AI models. On request, Code-invention will provide a record of which deliverables were produced with AI assistance and who approved them.
 
-Project note (AIAD): no prior written client consent is needed for AI tools (Tech Lead, 2026-11-12; ADR-008, REQ-078).
+Project note (AIAD): no client consent of any kind is needed for AI tools (Tech Lead, 2026-11-12; ADR-008, REQ-078).
 
 ## 6. Review
 The Tech Lead reviews this policy at project start and at handover; Code-invention reviews the template version yearly.

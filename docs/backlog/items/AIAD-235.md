@@ -3,7 +3,7 @@ key: AIAD-235
 type: task
 title: "Stop committing the generated board; show it in the CI job summary;
   bookkeeping after PRs #16 to #18"
-status: in_progress
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1450
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/26
 ---
 ## Goal
 The generated board `docs/backlog.md` conflicted on every PR (PRs #13 to #18). Stop committing it: `.gitignore` it, drop the board comparison from `backlog.mjs check`, and render the board into the CI job summary. Also the bookkeeping after PRs #16 to #18 (Tech Lead, 2026-11-12).
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-235.md](../../tasks/AIAD-235.md) · Sprint: 1 · Branch:
 ## Log
 - 2026-11-12 (orchestrator): created
 - 2026-11-12 (orchestrator): backlog -> in_progress
+- 2026-11-12 (orchestrator): in_progress -> done

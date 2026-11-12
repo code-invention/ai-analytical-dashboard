@@ -32,6 +32,7 @@
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] `deploy/compose.yaml` and the code agree on the worker entry point: either `python -m aiad.worker` runs the worker, or this PR changes the compose `worker` command to the module it builds (PR #17 review).
 - [ ] Given a queued backfill and a queued incremental job, when a worker is free, then it takes the incremental first (REQ-012).
 - [ ] Given same-lane jobs of tenants A and B, when workers take jobs, then they alternate A, B, A, B.
 - [ ] Given a backfill that fills the low lane, when an incremental job is queued, then the high-only slot runs it within one poll interval.
