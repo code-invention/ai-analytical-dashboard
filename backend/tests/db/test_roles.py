@@ -1,0 +1,96 @@
+import pytest
+from alembic import command
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import ProgrammingError
+
+from .conftest import alembic_config
+
+pytestmark = pytest.mark.integration
+
+SET_CONFIG = "SELECT set_config('app.tenant_id', 'x', true)"
+PRIVILEGE_CHECK = "SELECT has_table_privilege(:role, :tbl, :priv)"
+
+
+def _as(conn: Connection, role: str) -> None:
+    conn.execute(text(f"SET LOCAL ROLE {role}"))
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.req("REQ-067")
+def test_req066_req067_aiad_ai_cannot_call_set_config(conn: Connection) -> None:
+    _as(conn, "aiad_ai")
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        conn.execute(text(SET_CONFIG))
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.parametrize("role", ["aiad_app", "aiad_worker", "aiad_owner"])
+def test_req066_set_config_allowed_roles(conn: Connection, role: str) -> None:
+    _as(conn, role)
+    conn.execute(text(SET_CONFIG))
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_set_config_not_executable_by_public(conn: Connection) -> None:
+    sql = """SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a
+             WHERE p.oid = 'pg_catalog.set_config(text, text, boolean)'::regprocedure
+               AND a.grantee = 0"""
+    assert conn.execute(text(sql)).scalar_one() == 0
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_only_owner_bypasses_rls_and_none_is_superuser(conn: Connection) -> None:
+    rows = conn.execute(
+        text(
+            "SELECT rolname, rolbypassrls, rolsuper FROM pg_roles "
+            "WHERE rolname IN ('aiad_owner', 'aiad_app', 'aiad_worker', 'aiad_ai', "
+            "'aiad_curated_owner') ORDER BY rolname"
+        )
+    ).all()
+    assert [r.rolname for r in rows] == [
+        "aiad_ai",
+        "aiad_app",
+        "aiad_curated_owner",
+        "aiad_owner",
+        "aiad_worker",
+    ]
+    assert [r.rolname for r in rows if r.rolbypassrls] == ["aiad_owner"]
+    assert not any(r.rolsuper for r in rows)
+
+
+@pytest.mark.req("REQ-016")
+def test_req016_schemas_exist(conn: Connection) -> None:
+    names = conn.execute(text("SELECT nspname FROM pg_namespace")).scalars().all()
+    assert {"raw", "core", "curated", "app", "agent"} <= set(names)
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_aiad_ai_reaches_curated_only(conn: Connection) -> None:
+    usage = {
+        schema: conn.execute(
+            text("SELECT has_schema_privilege('aiad_ai', :s, 'USAGE')"), {"s": schema}
+        ).scalar_one()
+        for schema in ("raw", "core", "curated", "app", "agent")
+    }
+    assert usage == {"raw": False, "core": False, "curated": True, "app": False, "agent": False}
+    assert conn.execute(text("SELECT pg_has_role('aiad_app', 'aiad_ai', 'MEMBER')")).scalar_one()
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_new_curated_table_is_select_only_for_aiad_ai(conn: Connection) -> None:
+    _as(conn, "aiad_owner")
+    conn.execute(text("CREATE TABLE curated.t_probe (tenant_id uuid NOT NULL)"))
+    granted = {
+        priv: conn.execute(
+            text(PRIVILEGE_CHECK), {"role": "aiad_ai", "tbl": "curated.t_probe", "priv": priv}
+        ).scalar_one()
+        for priv in ("SELECT", "INSERT", "UPDATE", "DELETE")
+    }
+    assert granted == {"SELECT": True, "INSERT": False, "UPDATE": False, "DELETE": False}
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_migration_downgrades_and_upgrades_again(migrated_url: str) -> None:
+    config = alembic_config(migrated_url)
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")

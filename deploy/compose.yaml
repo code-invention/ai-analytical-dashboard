@@ -154,7 +154,9 @@ services:
         limits:
           cpus: ${DB_CPUS:-0.30}
           memory: ${DB_MEMORY:-1638m}
-    volumes: [db-data:/var/lib/postgresql/data]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
     networks: [internal]
 
   # One-off, run by the deploy script: docker compose run --rm migrate
