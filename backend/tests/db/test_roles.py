@@ -43,10 +43,9 @@ def test_req066_set_config_allowed_roles(conn: Connection, role: str) -> None:
 
 @pytest.mark.req("REQ-066")
 def test_req066_set_config_not_executable_by_public(conn: Connection) -> None:
-    sql = """SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a
-             WHERE p.oid = 'pg_catalog.set_config(text, text, boolean)'::regprocedure
-               AND a.grantee = 0"""
-    assert conn.execute(text(sql)).scalar_one() == 0
+    sql = "SELECT has_function_privilege('public', :fn, 'EXECUTE')"
+    fn = "pg_catalog.set_config(text,text,boolean)"
+    assert conn.execute(text(sql), {"fn": fn}).scalar_one() is False
 
 
 @pytest.mark.req("REQ-066")
@@ -73,6 +72,19 @@ def test_req067_new_function_is_not_executable_by_ai_or_app(
             {"role": role, "fn": f"{schema}.f_probe()"},
         ).scalar_one()
         assert allowed is False
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_new_curated_view_is_select_only_for_aiad_ai(conn: Connection) -> None:
+    _as(conn, "aiad_curated_owner")
+    conn.execute(text("CREATE VIEW curated.v_probe AS SELECT 1 AS x"))
+    granted = {
+        priv: conn.execute(
+            text(PRIVILEGE_CHECK), {"role": "aiad_ai", "tbl": "curated.v_probe", "priv": priv}
+        ).scalar_one()
+        for priv in ("SELECT", "INSERT", "UPDATE", "DELETE")
+    }
+    assert granted == {"SELECT": True, "INSERT": False, "UPDATE": False, "DELETE": False}
 
 
 @pytest.mark.req("REQ-067")
@@ -133,7 +145,7 @@ def test_req067_new_curated_table_is_select_only_for_aiad_ai(conn: Connection) -
 
 
 @pytest.mark.req("REQ-066")
-def test_req066_migration_downgrades_and_upgrades_again(migrated_url: str) -> None:
-    config = alembic_config(migrated_url)
+def test_req066_migration_downgrades_and_upgrades_again(owner_url: str) -> None:
+    config = alembic_config(owner_url)
     command.downgrade(config, "base")
     command.upgrade(config, "head")

@@ -60,16 +60,11 @@ END $$;
 
 # PUBLIC gets TEMPORARY on every database by default; aiad_ai must not create temp tables.
 # The DB owner (aiad_owner) or a superuser can run this. deploy/db-init/01-roles.sh does the same.
+# The downgrade does not re-grant it: the database-level hardening belongs to db-init.
 _REVOKE_TEMPORARY = """
 DO $$
 BEGIN
   EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
-END $$;
-"""
-_GRANT_TEMPORARY = """
-DO $$
-BEGIN
-  EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database());
 END $$;
 """
 _FUNCTION_OWNERS = ("aiad_owner", "aiad_curated_owner")
@@ -121,11 +116,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(_GRANT_TEMPORARY)
     for owner in _FUNCTION_OWNERS:
         op.execute(
             f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} GRANT EXECUTE ON FUNCTIONS TO PUBLIC"
         )
-    op.execute(f"GRANT EXECUTE ON FUNCTION {SET_CONFIG} TO PUBLIC")
     for schema in SCHEMAS:
         op.execute(f"DROP SCHEMA IF EXISTS {schema} RESTRICT")

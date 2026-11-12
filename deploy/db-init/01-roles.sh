@@ -9,9 +9,12 @@ set -eu
 : "${AIAD_OWNER_DB_PASSWORD:?}" "${AIAD_APP_DB_PASSWORD:?}"
 : "${AIAD_WORKER_DB_PASSWORD:?}" "${AIAD_AI_DB_PASSWORD:?}"
 
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-  -v owner_pw="$AIAD_OWNER_DB_PASSWORD" -v app_pw="$AIAD_APP_DB_PASSWORD" \
-  -v worker_pw="$AIAD_WORKER_DB_PASSWORD" -v ai_pw="$AIAD_AI_DB_PASSWORD" <<'SQL'
+# \getenv (psql 15+) keeps the passwords out of the process list.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+\getenv owner_pw AIAD_OWNER_DB_PASSWORD
+\getenv app_pw AIAD_APP_DB_PASSWORD
+\getenv worker_pw AIAD_WORKER_DB_PASSWORD
+\getenv ai_pw AIAD_AI_DB_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN BYPASSRLS PASSWORD %L', 'aiad_owner', :'owner_pw')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_owner') \gexec
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_app', :'app_pw')
