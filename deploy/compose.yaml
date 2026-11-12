@@ -1,0 +1,189 @@
+# One Compose file for Dev and Staging (Production adds deploy/compose.prod.yaml, AIAD-214).
+# Each environment is its own Compose project (COMPOSE_PROJECT_NAME) with its own .env.
+# Limit defaults are the Dev/Staging starting values of architecture section 7.
+# No service publishes a port; nginx-proxy reaches `web` over the `proxy` network.
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: "5"
+
+x-api-image: &api-image
+  image: ghcr.io/code-invention/ai-analytical-dashboard/api:${IMAGE_TAG:?IMAGE_TAG is set by the deploy script (40-hex commit SHA)}
+
+x-database: &database
+  AIAD_ENV: ${AIAD_ENV}
+  LOG_LEVEL: ${LOG_LEVEL}
+  DATABASE_HOST: ${DATABASE_HOST}
+  DATABASE_PORT: ${DATABASE_PORT}
+  DATABASE_NAME: ${DATABASE_NAME}
+  DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE}
+
+x-ai: &ai
+  AI_PROVIDER: ${AI_PROVIDER}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+  OPENAI_API_KEY: ${OPENAI_API_KEY}
+  OPENAI_PROJECT_ID: ${OPENAI_PROJECT_ID}
+  AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT}
+  AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION}
+  AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY}
+  AI_CHAT_MODEL: ${AI_CHAT_MODEL}
+  AI_SMALL_MODEL: ${AI_SMALL_MODEL}
+  AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL}
+  AI_PRICE_TABLE: ${AI_PRICE_TABLE}
+
+services:
+  web:
+    <<: *service
+    image: ghcr.io/code-invention/ai-analytical-dashboard/web:${IMAGE_TAG:?IMAGE_TAG is set by the deploy script (40-hex commit SHA)}
+    environment:
+      VIRTUAL_HOST: ${VIRTUAL_HOST}
+      LETSENCRYPT_HOST: ${LETSENCRYPT_HOST}
+      VIRTUAL_PORT: ${VIRTUAL_PORT:-8080}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: ${WEB_CPUS:-0.10}
+          memory: ${WEB_MEMORY:-128m}
+    networks: [proxy, app]
+
+  api:
+    <<: [*service, *api-image]
+    environment:
+      <<: [*database, *ai]
+      AIAD_PUBLIC_URL: ${AIAD_PUBLIC_URL}
+      AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}
+      AIAD_AI_DB_PASSWORD: ${AIAD_AI_DB_PASSWORD}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID}
+      ENTRA_REDIRECT_URI: ${ENTRA_REDIRECT_URI}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      SESSION_ABSOLUTE_HOURS: ${SESSION_ABSOLUTE_HOURS}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+      UPLOAD_DIR: ${UPLOAD_DIR}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES}
+      AI_ANSWER_TIMEOUT_SECONDS: ${AI_ANSWER_TIMEOUT_SECONDS}
+      AI_SQL_TIMEOUT_MS: ${AI_SQL_TIMEOUT_MS}
+      AI_SQL_ROW_CAP: ${AI_SQL_ROW_CAP}
+      AI_MAX_TOOL_CALLS: ${AI_MAX_TOOL_CALLS}
+      AI_PROVIDER_TPM_LIMIT: ${AI_PROVIDER_TPM_LIMIT}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED}
+      WEBHOOK_SECRET_JIRA: ${WEBHOOK_SECRET_JIRA}
+      WEBHOOK_SECRET_HUBSPOT: ${WEBHOOK_SECRET_HUBSPOT}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      db: {condition: service_healthy}
+    deploy:
+      resources:
+        limits:
+          cpus: ${API_CPUS:-0.35}
+          memory: ${API_MEMORY:-1280m}
+    volumes: [uploads:/var/lib/aiad/uploads]
+    networks: [app, internal, egress]
+
+  worker:
+    <<: [*service, *api-image]
+    # Same image as api, another command. `aiad.worker` is created by the worker task.
+    command: ["python", "-m", "aiad.worker"]
+    environment:
+      <<: [*database, *ai]
+      AIAD_WORKER_DB_PASSWORD: ${AIAD_WORKER_DB_PASSWORD}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+      UPLOAD_DIR: ${UPLOAD_DIR}
+      SCHEDULER_TIMEZONE: ${SCHEDULER_TIMEZONE}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY}
+      SYNC_POLL_INTERVAL_MINUTES: ${SYNC_POLL_INTERVAL_MINUTES}
+      RECONCILE_CRON: ${RECONCILE_CRON}
+      BACKFILL_QUIET_HOURS: ${BACKFILL_QUIET_HOURS}
+      SOURCE_QUOTA_SHARE: ${SOURCE_QUOTA_SHARE}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS}
+      CHAT_RETENTION_DAYS: ${CHAT_RETENTION_DAYS}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      EVAL_SMOKE_CASES: ${EVAL_SMOKE_CASES}
+    depends_on:
+      db: {condition: service_healthy}
+    deploy:
+      resources:
+        limits:
+          cpus: ${WORKER_CPUS:-0.25}
+          memory: ${WORKER_MEMORY:-1g}
+    volumes: [uploads:/var/lib/aiad/uploads]
+    networks: [internal, egress]
+
+  db:
+    <<: *service
+    # pgvector/pgvector:pg16 (PostgreSQL licence), index digest of 2026-11-12.
+    image: pgvector/pgvector:pg16@sha256:0dd3149a06e4579a0d70d8fef9945636cd514005e7237deb27f9b67886f8dc4f
+    command: ["postgres", "-c", "shared_buffers=${DB_SHARED_BUFFERS:-384MB}"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AIAD_OWNER_DB_PASSWORD: ${AIAD_OWNER_DB_PASSWORD}
+      AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}
+      AIAD_WORKER_DB_PASSWORD: ${AIAD_WORKER_DB_PASSWORD}
+      AIAD_AI_DB_PASSWORD: ${AIAD_AI_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: ${DB_CPUS:-0.30}
+          memory: ${DB_MEMORY:-1638m}
+    volumes: [db-data:/var/lib/postgresql/data]
+    networks: [internal]
+
+  # One-off, run by the deploy script: docker compose run --rm migrate
+  migrate:
+    <<: [*service, *api-image]
+    profiles: [migrate]
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *database
+      AIAD_OWNER_DB_PASSWORD: ${AIAD_OWNER_DB_PASSWORD}
+    depends_on:
+      db: {condition: service_healthy}
+    deploy:
+      resources:
+        limits:
+          cpus: ${API_CPUS:-0.35}
+          memory: ${API_MEMORY:-1280m}
+    networks: [internal]
+
+networks:
+  proxy:
+    name: edge
+    external: true
+  app:
+    internal: true
+  internal:
+    internal: true
+  egress: {}
+
+volumes:
+  db-data:
+  uploads:
