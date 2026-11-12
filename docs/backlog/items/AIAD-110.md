@@ -2,7 +2,7 @@
 key: AIAD-110
 type: task
 title: Write the forced-command deploy script for the VM
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - devops
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1070
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/28
 ---
 ## Goal
 `deploy/deploy.sh` runs as the SSH forced command per environment and accepts only `deploy <40-hex SHA>`: validate it, set `IMAGE_TAG` to the SHA, `docker compose pull`, run migrations with the one-off `migrate` service, `up -d`, a local health check against `web` on the proxy network, the evaluation run when the `aiad eval` CLI exists, and a JSON summary on stdout; any failed step exits non-zero.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-110.md](../../tasks/AIAD-110.md) · Requirements: REQ-08
 - 2026-11-11: deploy.sh takes <sha> <web-digest> <api-digest>; Compose pulls by digest (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-12 (orchestrator): backlog -> in_progress
+- 2026-11-12: in_progress -> in_review

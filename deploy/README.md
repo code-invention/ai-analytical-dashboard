@@ -31,7 +31,7 @@ IT Operations installs it root-owned (`root:root`, mode `755`) as `/usr/local/bi
 - Steps: `docker compose pull`, `docker compose run --rm migrate`, `docker compose up -d`, a health check of `GET /health` inside `web` (30 tries, 2 s apart), the evaluation run, the image digests.
 - The evaluation run starts only when `aiad eval` exists in the `api` image. It reads `EVAL_SMOKE_CASES` from `.env` (`0` or unset means the full set). Otherwise the summary has `"eval":"skipped"`.
 - Stdout is one JSON line: `{"env","sha","pull","migrate","up","health","eval","images","status"}`. Docker output goes to stderr. The script never prints `.env` values.
-- Exit codes: `0` ok, `1` a step failed (`"status":"failed"`, later steps `skipped`), `2` rejected input or user.
+- Exit codes: `0` ok, `1` a step failed (`"status":"failed"`, later steps `skipped`), `2` rejected input or user, or a missing stack folder (no JSON line).
 - `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY` exist for the tests. Do not set them for the SSH user.
 - Do not add `AIAD_*` to `AcceptEnv` in `sshd_config`, and keep `PermitUserEnvironment no`. Then an SSH client cannot set these variables.
 - The `web` image gets its `/health` route in AIAD-113. Until then the health check fails and the summary has `"health":"failed"`.

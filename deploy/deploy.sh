@@ -60,8 +60,9 @@ collect_images() {
 # EVAL_SMOKE_CASES is read from .env without printing it; empty or 0 = full set.
 run_eval() {
   local n=0 line
-  line=$(grep -E '^EVAL_SMOKE_CASES=[0-9]+$' .env 2>/dev/null | tail -n1) || true
-  [[ -n "$line" ]] && n=${line#*=}
+  # Accept a trailing comment, as in .env.example; Compose strips it the same way.
+  line=$(grep -E '^EVAL_SMOKE_CASES=[0-9]+([[:space:]]+#.*)?$' .env 2>/dev/null | tail -n1) || true
+  [[ "$line" =~ ^EVAL_SMOKE_CASES=([0-9]+) ]] && n=${BASH_REMATCH[1]}
   docker compose exec -T api aiad eval --cases "$n"
 }
 
@@ -69,7 +70,7 @@ run_eval() {
 [[ $status == ok ]] && step migrate docker compose run --rm migrate
 [[ $status == ok ]] && step up docker compose up -d
 [[ $status == ok ]] && step health health_check
-[[ $status == ok ]] && { collect_images || status=failed; }
+[[ $status == ok ]] && { collect_images || { echo "deploy: image digests not found" >&2; status=failed; }; }
 # The eval CLI lands in a later task; skip until `aiad eval` exists in the api image.
 if [[ $status == ok ]] && docker compose exec -T api aiad eval --help >/dev/null 2>&1; then
   step eval run_eval

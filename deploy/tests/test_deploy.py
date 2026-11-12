@@ -160,9 +160,12 @@ def test_req_084_a_failed_step_stops_later_steps(env, failing, key):
 
 
 @pytest.mark.req("REQ-041")
-def test_req_041_eval_runs_with_cases_from_env_file_when_cli_exists(env):
+@pytest.mark.parametrize(
+    "line", ["EVAL_SMOKE_CASES=10", "EVAL_SMOKE_CASES=10   # Dev and Staging: 10 cases"]
+)
+def test_req_041_eval_runs_with_cases_from_env_file_when_cli_exists(env, line):
     _, stack, _ = env
-    (stack / ".env").write_text("EVAL_SMOKE_CASES=10\nSOME_SECRET=synthetic-value\n")
+    (stack / ".env").write_text(f"{line}\nSOME_SECRET=synthetic-value\n")
     proc, calls = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1")
     out = json.loads(proc.stdout)
     assert proc.returncode == 0 and out["eval"] == "ok"
@@ -175,3 +178,11 @@ def test_req_041_failed_eval_fails_the_deploy(env):
     proc, _ = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1", STUB_FAIL="eval --cases")
     out = json.loads(proc.stdout)
     assert proc.returncode == 1 and out["eval"] == "failed" and out["status"] == "failed"
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_missing_image_digest_fails_the_deploy(env):
+    proc, _ = run(env, f"deploy {SHA}", STUB_FAIL="image inspect")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["status"] == "failed" and out["images"] == {}
+    assert "image digests not found" in proc.stderr
