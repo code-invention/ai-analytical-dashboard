@@ -2,7 +2,7 @@
 key: AIAD-114
 type: task
 title: Create database roles, schemas and the set_config revoke with Alembic
-status: in_progress
+status: in_review
 parent: AIAD-78
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1110
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/29
 ---
 ## Goal
 Alembic runs as `aiad_owner` and creates schemas `raw`, `core`, `curated`, `app`, `agent`, the roles `aiad_app`, `aiad_worker`, `aiad_ai`, `aiad_curated_owner` with the grants of architecture §3.3, and revokes EXECUTE on `pg_catalog.set_config(text,text,boolean)` from PUBLIC (grant to `aiad_app`, `aiad_worker`, `aiad_owner` only).
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-114.md](../../tasks/AIAD-114.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #17 review: backend/Dockerfile copies only .venv into the runtime stage, so the migrate service has no alembic.ini or migrations/. COPY them into the runtime stage here (or in AIAD-110) and check that docker compose run --rm migrate works.
 - 2026-11-12 (orchestrator): backlog -> in_progress
+- 2026-11-12: in_progress -> in_review
