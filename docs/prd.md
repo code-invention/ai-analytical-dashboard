@@ -350,7 +350,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   - **Free GitHub plan:** branch protection and CODEOWNERS are not enforced on this private repository. The VM is therefore protected on the server side (restricted deploy keys, and Compose and environment files that only IT Operations changes), and write access to the repository is limited to the Tech Lead's account `orges-ci`, with agents on a restricted token (target, ADR-014; set-up in AIAD-99). Production deploys run by hand only, through `deploy-prod.yml` (`workflow_dispatch`). Pushes to `main` never deploy Production (ADR-010).
   - The template's Portainer webhook steps (`deploy-dev.yml`, `promote-staging.yml`) and the `PORTAINER_*` secrets are not used.
 
-- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD. Production starts with limits of 2 vCPU and 6 GB RAM. Dev and Staging get 1 vCPU and 4 GB each. IT Operations reviews the sizing after the Sprint 1 backfill.
+- **Resources:** the VM has 4 vCPU, 16 GB RAM and a 150 GB SSD. Production starts with limits of 2 vCPU and 6 GB RAM. Dev and Staging get 1 vCPU and 4 GB each (ADR-011). IT Operations reviews the sizing after the Sprint 1 backfill.
 
 - **Backups:**
   - Production: a nightly encrypted dump of the database and the upload volume, copied to off-site backup storage in the EU. Retention: 14 daily and 8 weekly copies. This meets RPO 24 hours and RTO 1 business day (section 5).
@@ -388,7 +388,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
   - Only the Tech Lead merges `risk:high` PRs and release PRs into `main`. Agents never do.
   - CI runs on every pull request. GitHub does not block a merge on it, so the Tech Lead checks CI before each merge.
   - The Tech Lead reviews each change to `.github/workflows/`, `deploy/` and the `Dockerfile` by hand. The Tech Lead pushes workflow changes (ADR-010, ADR-014).
-- Production deploys are manual. The Tech Lead starts `deploy-prod.yml` by hand (`workflow_dispatch`) after Gate 4. The workflow runs an actor guard that checks the actor, the ref, the Gate 4 file and the SHA. GitHub does not enforce environment reviewers on Free (ADR-010).
+- Production deploys are manual. The Tech Lead starts `deploy-prod.yml` by hand (`workflow_dispatch`) after Gate 4. The workflow runs an actor guard that checks the actor, the ref, the Gate 4 file and the SHA. GitHub does not enforce environment reviewers on Free (ADR-010). The guard separates the Tech Lead from agents only after the restricted agent token is in place (ADR-010, AIAD-99).
 - Before the production deploy, Gate 4 includes the Team Lead's (Xhelal Jashari) go-live approval.
 
 ### Deadlines
