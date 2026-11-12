@@ -246,7 +246,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - Freshness: 5 minutes or less for sources with webhooks. 1 hour or less for sources on polling. Nightly reconciliation for deleted records.
 
 ### Accessibility
-- WCAG 2.1 AA: text contrast of at least 4.5:1, information never shown by color alone (chart series also use labels or patterns), every function usable by keyboard with a visible focus, accessible names for inputs, buttons and charts, and a usable layout at 200% text size.
+- WCAG 2.1 AA: text contrast of at least 4.5:1, information never shown by color alone (chart series also use labels or patterns), every function usable by keyboard with a visible focus, accessible names for inputs, buttons and charts, and a usable layout at 200% text size. WCAG 1.4.10 Reflow is an exception; the minimum width is 1280 px (ADR-015).
 
 ### Data / GDPR
 - **Real data from the start** (Tech Lead decision, 2026-11-04). AIAD uses the same MOCO, Jira and TeamOS data that the existing n8n workflows already use. This applies in Dev, Staging and Production. `data_rules.client_data_allowed: true`. The Architecture phase records this decision as an ADR.
@@ -259,7 +259,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - Internal cost rates are visible to management only.
 - Raw source payloads are kept only for stored entities.
 - Audit log retention: 12 months.
-- **EU data residency:** all environments and backups are hosted in the EU (section 7, Hosting). AI calls use the standard OpenAI API, not an EU endpoint. Calls are stateless (`store=false`), and the API does not train on AIAD data. Model inputs are processed outside the EU (ADR-005; Tech Lead decision at Gate 2, 2026-11-10). This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005).
+- **EU data residency:** all environments and backups are hosted in the EU (section 7, Hosting). AI calls use the standard OpenAI API, not an EU endpoint. Calls are stateless (`store=false`), and the API does not train on AIAD data. Model inputs are processed outside the EU (ADR-005; Tech Lead decision at Gate 2, 2026-11-10). This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005). Real data that a delivery agent sees under the Tech Lead's per-task permission goes to Anthropic through Claude Code, also outside the EU (ADR-008 amendment; Tech Lead decision, 2026-11-12).
 
 ### Usability and language
 - Desktop browsers only.
@@ -316,7 +316,7 @@ Each company (Code Invention, EW-Tec, futurebrains) connects its own accounts as
 
 Starting point from the source PRD: containers on the CI servers behind the existing nginx reverse proxy with HTTPS (confirmed by the CTO). AIAD uses its own database, separate from the CI Assistant's database. IT Operations gave AIAD its own VM and its own reverse proxy instead, so AIAD shares no server, proxy or database with other applications.
 
-- **Server and location:** AIAD runs on its own virtual machine on a Code Invention dedicated server in a German data centre (EU). The VM runs Ubuntu Server 22.04 LTS and hosts nothing but AIAD. Only HTTPS (ports 80 and 443) and SSH are open to the internet. Over SSH, only the deploy user can log in from outside, with its restricted deploy key; administrators log in from the office network only, and repeated failed logins are banned. Production stays on this VM with Dev and Staging. It moves to its own VM only if the IT Operations memory review shows that the VM is tight (ADR-010; Tech Lead, 2026-11-12). IT Operations upgrades the OS to a newer LTS release before 22.04's standard support ends in April 2027.
+- **Server and location:** AIAD runs on its own virtual machine on a Code Invention dedicated server in a German data centre (EU). The VM runs Ubuntu Server 22.04 LTS and hosts nothing but AIAD. Only HTTPS (ports 80 and 443) and SSH are open to the internet. Over SSH, only the deploy user can log in from outside, with its restricted deploy key; administrators log in from the office network only, and repeated failed logins are banned. Production stays on this VM with Dev and Staging. It moves to its own VM before go-live only if the IT Operations memory review shows that the VM is tight (ADR-010; Tech Lead, 2026-11-12). IT Operations upgrades the OS to a newer LTS release before 22.04's standard support ends in April 2027.
 
 - **Container management:** Docker Engine with Docker Compose. No Portainer. Each environment is a Compose stack in its own folder on the VM (`/opt/stacks/aiad-<env>`) with its `compose.yaml` and `.env`. IT Operations manages these files: the devops-engineer provides `deploy/compose.yaml` and `deploy/.env.example` (names only, no values) in the repository, and IT Operations copies them to the server and fills in the values. The Compose file follows these rules:
   - Services: `web` (static frontend), `api` (FastAPI), `worker` and `db` (PostgreSQL 16 + pgvector).

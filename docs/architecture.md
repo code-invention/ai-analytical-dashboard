@@ -301,6 +301,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
 | Audit entries (user, question text, tool calls, SQL, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |
 | Model inputs (question text, tool results with names, hours and utilisation) | AIAD → OpenAI API, outside the EU (ADR-005 exception) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
+| Real data that a delivery agent sees under the per-task permission (only the fields in the permission's scope) | Delivery agent → Anthropic through Claude Code, outside the EU (ADR-008 amendment) | Not stored by AIAD; the task brief records the permission | Anthropic only | Per the data retention terms of the Claude plan |
 | Application logs (user ID, request ID, status, timings) | AIAD | Docker json-file logs on the VM | IT Operations | Log rotation 7 days (5 × 20 MB per container) |
 | Backups (full Production database + uploads) | AIAD | Off-site EU backup storage, encrypted | IT Operations | 14 daily + 8 weekly copies (≈ 10 weeks) |
 | Evaluation results | AIAD | `app.eval_run` (pass/fail, latency, tokens; no answer text for the management set) | Tech Lead, Admin | 12 months |
