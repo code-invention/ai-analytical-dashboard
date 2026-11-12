@@ -24,7 +24,7 @@ BEGIN
     ('aiad_owner', 'LOGIN BYPASSRLS'),
     ('aiad_app', 'LOGIN'),
     ('aiad_worker', 'LOGIN'),
-    ('aiad_ai', 'LOGIN'),
+    ('aiad_ai', 'NOLOGIN'),
     ('aiad_curated_owner', 'NOLOGIN')) AS v(name, opts)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r.name) THEN
@@ -72,18 +72,17 @@ _FUNCTION_OWNERS = ("aiad_owner", "aiad_curated_owner")
 
 def _default_privileges() -> list[str]:
     grants = []
-    for owner in ("aiad_owner", "aiad_curated_owner"):
+    for owner in _FUNCTION_OWNERS:
         dp = f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner}"
-        # New curated objects: SELECT only for aiad_ai (REQ-067); the worker maintains aggregates.
-        grants += [
-            f"{dp} IN SCHEMA curated GRANT SELECT ON TABLES TO aiad_ai, aiad_app",
-            f"{dp} IN SCHEMA curated GRANT {RW} ON TABLES TO aiad_worker",
-        ]
+        # New curated objects: SELECT only for aiad_ai (REQ-067).
+        grants.append(f"{dp} IN SCHEMA curated GRANT SELECT ON TABLES TO aiad_ai, aiad_app")
     dp = "ALTER DEFAULT PRIVILEGES FOR ROLE aiad_owner"
     grants += [
         f"{dp} IN SCHEMA raw GRANT {RW} ON TABLES TO aiad_worker",
         f"{dp} IN SCHEMA core GRANT {RW} ON TABLES TO aiad_worker",
-        f"{dp} IN SCHEMA raw, core, app GRANT SELECT ON TABLES TO aiad_curated_owner",
+        # The worker maintains the aggregate tables; curated views read them as aiad_curated_owner.
+        f"{dp} IN SCHEMA curated GRANT {RW} ON TABLES TO aiad_worker",
+        f"{dp} IN SCHEMA raw, core, curated, app GRANT SELECT ON TABLES TO aiad_curated_owner",
         f"{dp} IN SCHEMA app GRANT {RW} ON TABLES TO aiad_app",
         f"{dp} IN SCHEMA agent GRANT {RW} ON TABLES TO aiad_app",
         f"{dp} IN SCHEMA raw, core, curated, app, agent "
@@ -102,6 +101,8 @@ def upgrade() -> None:
     for schema in SCHEMAS:
         op.execute(f"CREATE SCHEMA IF NOT EXISTS {schema} AUTHORIZATION aiad_owner")
         op.execute(f"REVOKE ALL ON SCHEMA {schema} FROM PUBLIC")
+    # PG15+ still gives PUBLIC USAGE on public. Grant it back where needed (pgvector types, later).
+    op.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
     op.execute("GRANT USAGE ON SCHEMA curated TO aiad_ai")
     op.execute("GRANT USAGE ON SCHEMA app, core, curated, agent TO aiad_app")
     op.execute("GRANT USAGE ON SCHEMA raw, core, curated, app TO aiad_worker")

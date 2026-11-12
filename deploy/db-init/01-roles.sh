@@ -7,22 +7,26 @@
 set -eu
 
 : "${AIAD_OWNER_DB_PASSWORD:?}" "${AIAD_APP_DB_PASSWORD:?}"
-: "${AIAD_WORKER_DB_PASSWORD:?}" "${AIAD_AI_DB_PASSWORD:?}"
+: "${AIAD_WORKER_DB_PASSWORD:?}"
 
 # \getenv (psql 15+) keeps the passwords out of the process list.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+-- A failing CREATE ROLE ... PASSWORD must not write the password to the server log.
+SET log_min_error_statement = panic;
+SET log_statement = 'none';
 \getenv owner_pw AIAD_OWNER_DB_PASSWORD
 \getenv app_pw AIAD_APP_DB_PASSWORD
 \getenv worker_pw AIAD_WORKER_DB_PASSWORD
-\getenv ai_pw AIAD_AI_DB_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN BYPASSRLS PASSWORD %L', 'aiad_owner', :'owner_pw')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_owner') \gexec
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_app', :'app_pw')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_app') \gexec
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_worker', :'worker_pw')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_worker') \gexec
-SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_ai', :'ai_pw')
+-- aiad_ai has no login and no password: only aiad_app reaches it through SET ROLE.
+SELECT 'CREATE ROLE aiad_ai NOLOGIN'
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_ai') \gexec
+ALTER ROLE aiad_ai NOLOGIN PASSWORD NULL;
 SELECT 'CREATE ROLE aiad_curated_owner NOLOGIN'
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_curated_owner') \gexec
 GRANT aiad_ai TO aiad_app;

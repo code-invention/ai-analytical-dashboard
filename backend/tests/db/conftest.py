@@ -24,8 +24,7 @@ def alembic_config(url: str | None = None) -> Config:
 INIT_SCRIPT = BACKEND.parent / "deploy" / "db-init" / "01-roles.sh"
 # Synthetic passwords for the test roles; the real ones live in the deploy environment.
 ROLE_PASSWORD_ENV = {
-    f"AIAD_{name}_DB_PASSWORD": f"test-only-{name.lower()}"
-    for name in ("OWNER", "APP", "WORKER", "AI")
+    f"AIAD_{name}_DB_PASSWORD": f"test-only-{name.lower()}" for name in ("OWNER", "APP", "WORKER")
 }
 
 
@@ -43,13 +42,19 @@ def _run_init_script(admin: URL) -> None:
         "PGPASSWORD": str(admin.password),
     }
     cmd = ["sh", str(INIT_SCRIPT)]  # fixed repo script, no user input
-    subprocess.run(cmd, env=env, check=True, capture_output=True, text=True)  # noqa: S603, S607
+    try:
+        subprocess.run(cmd, env=env, check=True, capture_output=True, text=True)  # noqa: S603, S607
+    except subprocess.CalledProcessError as error:
+        # psql prints no passwords: they come from the environment, not from the command line.
+        pytest.fail(f"01-roles.sh failed ({error.returncode}): {error.stderr}")
 
 
 @pytest.fixture(scope="module")
 def owner_url() -> Iterator[str]:
     """Production path: db-init as the superuser, then Alembic as the non-superuser aiad_owner."""
     raw = os.environ.get("AIAD_TEST_DATABASE_URL")
+    if not raw and os.environ.get("CI"):
+        pytest.fail("AIAD_TEST_DATABASE_URL must be set in CI")
     if not raw:
         pytest.skip("AIAD_TEST_DATABASE_URL is not set")
     admin = make_url(raw)

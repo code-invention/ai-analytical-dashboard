@@ -3,6 +3,7 @@ import importlib.util
 import pytest
 from alembic import command
 from sqlalchemy import Connection, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 from .conftest import BACKEND, alembic_config
@@ -88,6 +89,22 @@ def test_req067_new_curated_view_is_select_only_for_aiad_ai(conn: Connection) ->
 
 
 @pytest.mark.req("REQ-067")
+def test_req067_curated_view_over_owner_table_is_readable_by_aiad_ai(conn: Connection) -> None:
+    _as(conn, "aiad_owner")
+    conn.execute(text("CREATE TABLE curated.agg_probe (tenant_id uuid NOT NULL)"))
+    _as(conn, "aiad_curated_owner")
+    conn.execute(text("CREATE VIEW curated.v_agg_probe AS SELECT tenant_id FROM curated.agg_probe"))
+    _as(conn, "aiad_ai")
+    conn.execute(text("SELECT * FROM curated.v_agg_probe"))
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_aiad_ai_cannot_log_in(conn: Connection) -> None:
+    sql = "SELECT rolcanlogin FROM pg_roles WHERE rolname = 'aiad_ai'"
+    assert conn.execute(text(sql)).scalar_one() is False
+
+
+@pytest.mark.req("REQ-067")
 def test_req067_aiad_ai_has_no_temporary_on_database(conn: Connection) -> None:
     sql = "SELECT has_database_privilege('aiad_ai', current_database(), 'TEMPORARY')"
     assert conn.execute(text(sql)).scalar_one() is False
@@ -125,9 +142,16 @@ def test_req067_aiad_ai_reaches_curated_only(conn: Connection) -> None:
         schema: conn.execute(
             text("SELECT has_schema_privilege('aiad_ai', :s, 'USAGE')"), {"s": schema}
         ).scalar_one()
-        for schema in ("raw", "core", "curated", "app", "agent")
+        for schema in ("raw", "core", "curated", "app", "agent", "public")
     }
-    assert usage == {"raw": False, "core": False, "curated": True, "app": False, "agent": False}
+    assert usage == {
+        "raw": False,
+        "core": False,
+        "curated": True,
+        "app": False,
+        "agent": False,
+        "public": False,
+    }
     assert conn.execute(text("SELECT pg_has_role('aiad_app', 'aiad_ai', 'MEMBER')")).scalar_one()
 
 
@@ -149,3 +173,15 @@ def test_req066_migration_downgrades_and_upgrades_again(owner_url: str) -> None:
     config = alembic_config(owner_url)
     command.downgrade(config, "base")
     command.upgrade(config, "head")
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_migrate_job_builds_the_aiad_owner_url_from_the_environment(
+    owner_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = make_url(owner_url)
+    monkeypatch.setenv("AIAD_OWNER_DB_PASSWORD", str(url.password))
+    monkeypatch.setenv("DATABASE_HOST", str(url.host))
+    monkeypatch.setenv("DATABASE_PORT", str(url.port))
+    monkeypatch.setenv("DATABASE_NAME", str(url.database))
+    command.upgrade(alembic_config(), "head")

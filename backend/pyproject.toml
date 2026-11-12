@@ -59,7 +59,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["aiad"]
+source = ["aiad", "migrations"]
 branch = true
 
 [tool.coverage.report]
