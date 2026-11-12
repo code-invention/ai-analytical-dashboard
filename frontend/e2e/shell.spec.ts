@@ -17,8 +17,12 @@ test('[REQ-076] every shell control gets a visible focus by keyboard', async ({ 
     await page.keyboard.press('Tab');
     const control = page.getByRole('link', { name });
     await expect(control).toBeFocused();
-    const outline = await control.evaluate((el) => getComputedStyle(el).outlineStyle);
-    expect(outline).not.toBe('none');
+    const { outlineStyle, outlineWidth } = await control.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
+    });
+    expect(outlineStyle).not.toBe('none');
+    expect(outlineWidth).toBe('3px');
   }
 });
 
