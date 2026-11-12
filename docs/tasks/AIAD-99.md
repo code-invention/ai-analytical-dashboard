@@ -1,13 +1,13 @@
 # AIAD-99: External: set up agent credentials for PRs (OQ-31, scope per ADR-014)
 
-**Story:** AIAD-76 · **Requirement IDs:** REQ-064 · **Labels:** devops · **Estimate:** S · **Sprint:** 0 (before Sprint 1)
+**Story:** AIAD-76 · **Requirement IDs:** REQ-064 · **Labels:** devops · **Estimate:** S · **Sprint:** 0 (started; due before AIAD-214 merges, Tech Lead 2026-11-11)
 **Risk:** risk:high — Production protection on GitHub Free depends on what the agent credentials can do (ADR-010, ADR-014).
 **Depends on:** none
 **Owner:** Tech Lead (external item, not agent work; it stays in `backlog` until the owner confirms, then moves to `done`)
 **ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`, in force from the Tech Lead's merge of PR #8)
 
 ## Goal
-There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML, so the ADR-010 guard separates agents from the Tech Lead. Until ADR-014 is accepted, agents open PRs with the Tech Lead's account, and the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML, so the ADR-010 guard separates agents from the Tech Lead. Until ADR-014 is accepted, agents open PRs with the Tech Lead's account, and the Tech Lead's merge is the approval (Gate 3 decision 8). Due before AIAD-214 merges (Tech Lead, 2026-11-11: an organisation owner must allow and approve the token; until then agents use the full `orges-ci` login).
 
 ## Context
 - Files to change or add:

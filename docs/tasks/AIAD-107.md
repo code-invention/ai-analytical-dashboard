@@ -1,7 +1,7 @@
 # AIAD-107: Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13)
 
 **Story:** AIAD-91 · **Requirement IDs:** REQ-079, REQ-078, REQ-070, REQ-064 · **Labels:** docs · **Estimate:** S · **Sprint:** 1
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
+**Risk:** risk:high — Rewrites the policy on personal data (real data in Dev, Staging and prompts; model inputs outside the EU), the Production deploy and approval controls, and the AIAD-99 deadline (PR #15 review). The Tech Lead merges it (ADR-014).
 **Depends on:** none
 **Branch:** `docs/AIAD-107-align-policy-prd-adrs` off `development`
 **ADRs:** ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`), ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`), ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`)

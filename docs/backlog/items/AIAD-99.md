@@ -13,9 +13,9 @@ estimate: S
 rank: 10
 ---
 ## Goal
-There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML (see the ADR for the residual risks). Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before Sprint 1.
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML (see the ADR for the residual risks). Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before AIAD-214 merges (Tech Lead, 2026-11-11: an organisation owner must allow and approve the token; until then agents use the full `orges-ci` login).
 
-Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../../project/decisions/adr-014-tech-lead-approval-on-github-free.md) (in force from the Tech Lead's merge of PR #8) · Requirements: REQ-064 · Sprint: 0 (before Sprint 1) · Owner: Tech Lead (external)
+Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../../project/decisions/adr-014-tech-lead-approval-on-github-free.md) (in force from the Tech Lead's merge of PR #8) · Requirements: REQ-064 · Sprint: 0 (started; due before AIAD-214 merges, Tech Lead 2026-11-11) · Owner: Tech Lead (external)
 
 ## Areas likely touched
 - GitHub settings and the agent environment (no repository file)
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - 2026-11-11 (orchestrator): ADR-014 stays `proposed`; the Tech Lead accepts it by merging PR #8, and the follow-up rule-edit PR sets `status: accepted`. Registry overwrite path and organisation token policy added (PR #8 review round 2)
 - 2026-11-11: ADR-014: precondition that the restricted token is the only orges-ci credential, Claude App installation check, acceptance field (PR #8 review round 3)
 - 2026-11-11: ADR-014 accepted: the Tech Lead merged PR #8 on 2026-11-11 (status recorded in AIAD-231)
+- 2026-11-11: Tech Lead 2026-11-11: agents keep the full orges-ci login for now (Gate 3 decision 8); the restricted token waits for an organisation owner. AIAD-99 must be done before AIAD-214 merges (Sprint 3)

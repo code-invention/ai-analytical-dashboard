@@ -11,12 +11,12 @@
 | Group | Agent tasks | External items | risk:high | risk:medium | risk:low |
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
-| Sprint 1: foundation | 48 | 3 | 42 | 2 | 7 |
+| Sprint 1: foundation | 48 | 4 | 44 | 2 | 6 |
 | Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
-| **Total** | **122** | **13** | **88** | **16** | **31** |
+| **Total** | **122** | **14** | **90** | **16** | **30** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. This table is the current state.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). This table is the current state.
 
 Lanes (agent tasks): Sprint 1 backend 31, devops 7, frontend 4, qa 2, docs 4. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
@@ -100,7 +100,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 
 | Key | Owner | Due | Blocks |
 | --- | --- | --- | --- |
-| AIAD-99 | Tech Lead | Before Gate 3 / Sprint 1 | Agent PRs that the Tech Lead must approve |
+| AIAD-99 | Tech Lead | Before AIAD-214 merges (Sprint 3; Tech Lead 2026-11-11) | Agent PRs that the Tech Lead must approve |
 | AIAD-100 | IT Operations | Before Sprint 1 | AIAD-111, AIAD-112 |
 | AIAD-101 | IT Operations | Before Sprint 1 | AIAD-122 |
 | AIAD-102 | IT Operations | Before Sprint 1 (HubSpot when access exists) | AIAD-132, AIAD-134, AIAD-136 (real sync; code uses synthetic fixtures) |
