@@ -13,13 +13,17 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
+# The pgvector service image and the gitleaks image are pinned by digest; bump them by hand.
 jobs:
   validate-project:
     name: validate-project
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -37,33 +41,151 @@ jobs:
         if: hashFiles('docs/backlog/items/*.md') != ''
         run: node scripts/backlog.mjs check
 
-  build-test:
-    name: build-test
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        # PostgreSQL 16 + pgvector (ADR-003), pinned by digest. CI-only throwaway credentials.
+        image: pgvector/pgvector@sha256:0dd3149a06e4579a0d70d8fef9945636cd514005e7237deb27f9b67886f8dc4f # pg16
+        env:
+          POSTGRES_USER: aiad_ci
+          POSTGRES_PASSWORD: aiad_ci_only
+          POSTGRES_DB: aiad_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aiad_ci -d aiad_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AIAD_TEST_DATABASE_URL: postgresql+psycopg://aiad_ci:aiad_ci_only@localhost:5432/aiad_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # diff-cover compares with the base branch
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint (ruff)
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Type check (mypy)
+        run: uv run mypy src tests
+      - name: Tests with coverage gate (>= 80%)
+        run: uv run coverage run -m pytest && uv run coverage report
+      # CLAUDE.md: coverage >= 80% on changed lines. diff-cover (Apache-2.0) checks the PR diff.
+      - name: Changed-lines coverage gate (>= 80%)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          uv run coverage xml -o coverage.xml
+          uvx --from diff-cover==11.0.1 diff-cover coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # diff-cover compares with the base branch
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Lint and type check
+        run: npm run lint
+      - name: Unit tests with coverage gate (>= 80%)
+        run: npm test
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        if: github.event_name == 'pull_request'
+      - name: Changed-lines coverage gate (>= 80%)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: uvx --from diff-cover==11.0.1 diff-cover coverage/cobertura-coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox
+      - name: End-to-end tests (Chromium and Firefox)
+        run: npm run e2e
+
+  audit:
+    name: audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      # TODO(devops-engineer): replace after Gate 2 with the stack's lint, type check, unit,
-      # integration and contract tests, coverage gate (>= 80% on changed lines) and build.
-      - name: Placeholder until the stack is chosen
-        run: echo "::notice::No stack configured yet; build-test is a placeholder (see CLAUDE.md > Testing)."
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # npm audit reads the lockfile only; no install needed.
+      - name: npm audit frontend (fails on high or critical)
+        run: npm audit --audit-level=high --prefix frontend
+      - name: npm audit scripts (fails on high or critical)
+        run: npm audit --audit-level=high --prefix scripts
+      - name: pip-audit backend
+        run: |
+          uv export --project backend --frozen --no-emit-project --no-hashes -o "$RUNNER_TEMP/backend-requirements.txt"
+          uvx --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --no-deps --disable-pip
+
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Gitleaks v8.30.1 (MIT) binary image, not gitleaks-action (it needs a licence key for organisations).
+      - name: Scan git history
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose
 
   sbom:
     name: sbom
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # Scans the repo, so it finds frontend/package-lock.json, scripts/package-lock.json and backend/uv.lock.
       - name: Generate SBOM (CycloneDX)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           path: .
           format: cyclonedx-json
           output-file: sbom.cdx.json
           artifact-name: sbom.cdx.json
+      - name: Check the SBOM covers the npm and Python lockfiles
+        run: >-
+          jq -e '[.components[].purl // ""] | (any(startswith("pkg:npm/")) and any(startswith("pkg:pypi/")))'
+          sbom.cdx.json
       - name: Scan for vulnerabilities
-        uses: anchore/scan-action@v6
+        uses: anchore/scan-action@1638637db639e0ade3258b51db49a9a137574c3e # v6.5.1
         with:
           sbom: sbom.cdx.json
           fail-build: true

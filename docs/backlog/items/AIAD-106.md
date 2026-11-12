@@ -3,7 +3,7 @@ key: AIAD-106
 type: task
 title: Replace the CI placeholder with stack lint, tests, coverage gate, secret
   scan and audits
-status: backlog
+status: in_review
 parent: AIAD-82
 labels:
   - devops
@@ -11,9 +11,10 @@ labels:
   - sprint-1
 estimate: M
 rank: 1030
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/16
 ---
 ## Goal
-`ci.yml` runs on every PR: backend ruff + mypy + pytest with a PostgreSQL 16 + pgvector service, frontend lint + typecheck + Vitest, coverage >= 80% on changed lines, secret scan, `pip-audit` and `npm audit` (critical fails), the existing SBOM job over both lockfiles, plus a PR template with the review checklist.
+`ci.yml` runs on every PR: backend ruff + mypy + pytest with a PostgreSQL 16 + pgvector service, frontend lint + typecheck + Vitest, coverage >= 80% on changed lines, secret scan, `pip-audit` and `npm audit` (high and critical fail; changed from critical by the PR #16 review, Tech Lead merge confirms), the existing SBOM job over both lockfiles, plus a PR template with the review checklist.
 
 Brief: [docs/tasks/AIAD-106.md](../../tasks/AIAD-106.md) · Requirements: REQ-070, REQ-078, REQ-066 · Sprint: 1 · Branch: `ci/AIAD-106-ci-stack-checks`
 
@@ -34,3 +35,6 @@ Brief: [docs/tasks/AIAD-106.md](../../tasks/AIAD-106.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-12: backlog -> in_progress
+- 2026-11-12 (orchestrator): in_progress -> in_review
+- 2026-11-12 (orchestrator): PR #16: https://github.com/code-invention/ai-analytical-dashboard/pull/16

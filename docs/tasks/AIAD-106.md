@@ -7,7 +7,7 @@
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`)
 
 ## Goal
-`ci.yml` runs on every PR: backend ruff + mypy + pytest with a PostgreSQL 16 + pgvector service, frontend lint + typecheck + Vitest, coverage >= 80% on changed lines, secret scan, `pip-audit` and `npm audit` (critical fails), the existing SBOM job over both lockfiles, plus a PR template with the review checklist.
+`ci.yml` runs on every PR: backend ruff + mypy + pytest with a PostgreSQL 16 + pgvector service, frontend lint + typecheck + Vitest, coverage >= 80% on changed lines, secret scan, `pip-audit` and `npm audit` (high and critical fail; changed from critical by the PR #16 review, Tech Lead merge confirms), the existing SBOM job over both lockfiles, plus a PR template with the review checklist.
 
 ## Context
 - Files to change or add:

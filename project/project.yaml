@@ -59,10 +59,10 @@ stack:                 # Solution Architect, 2026-11-10 (proposed at Gate 2; ADR
   hosting: "Own EU VM (Germany), Docker Compose per environment, nginx-proxy + Let's Encrypt, images on ghcr.io, SSH deploys with forced-command keys; all three environments on the shared VM"
 
 commands:              # filled by the DevOps Engineer after Gate 2; empty = skipped
-  install: ""
-  lint: ""
-  test: ""
-  build: ""
+  install: "(cd backend && uv sync --frozen) && npm ci --prefix frontend --ignore-scripts && npm ci --prefix scripts"
+  lint: "(cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy src tests) && npm run lint --prefix frontend"
+  test: "(cd backend && uv run coverage run -m pytest && uv run coverage report) && npm test --prefix frontend && npm test --prefix scripts"
+  build: "npm run build --prefix frontend"
 
 data_rules:
   # Real source data in Dev, Staging and Production (PRD section 5, Tech Lead decision 2026-11-04).

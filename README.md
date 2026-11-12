@@ -18,6 +18,29 @@ AIAD is an internal web app for Code Invention and EW-Tec. It syncs data from MO
 
 Dev and Staging are reachable only from the office network and the company VPN.
 
+## Frontend
+
+`frontend/` is a Vite + React + TypeScript app (Node 22). Run these in `frontend/`:
+
+| Command | Use |
+| --- | --- |
+| `npm ci` | Install the locked dependencies. |
+| `npm run dev` | Start the dev server. |
+| `npm run lint` | ESLint and `tsc --noEmit`. |
+| `npm test` | Vitest with the 80% coverage gate. |
+| `npx playwright install chromium firefox` | Install the browsers once. |
+| `npm run e2e` | Playwright tests on Chromium and Firefox, with axe checks. |
+
+## Backend tests
+
+`backend/` uses uv. Run `uv sync`, then `uv run pytest` in `backend/`. The integration tests need PostgreSQL 16 in `AIAD_TEST_DATABASE_URL`; they skip without it.
+
+The psycopg async integration tests do not run on native Windows, because psycopg async needs the selector event loop and Windows uses `ProactorEventLoop`. Run them in Docker or on Linux (WSL2).
+
+## CI
+
+`.github/workflows/ci.yml` runs on every PR: `validate-project`, `backend` (ruff, mypy, pytest with PostgreSQL 16 + pgvector, coverage >= 80%), `frontend` (lint, Vitest, Playwright), `audit` (`npm audit` and `pip-audit`), `secret-scan` (gitleaks) and `sbom`.
+
 ## Commands
 
 | Command | Use |

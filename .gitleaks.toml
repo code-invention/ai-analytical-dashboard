@@ -1,0 +1,5 @@
+# Gitleaks (MIT) config. Extends the default ruleset; CI runs it on the full history.
+title = "AIAD secret scan"
+
+[extend]
+useDefault = true
