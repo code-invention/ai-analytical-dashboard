@@ -19,6 +19,7 @@ The deploy script runs `aiad eval` inside the environment after the health check
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Remove the `aiad eval --help` check from `deploy/deploy.sh` (AIAD-110, PR #28 review). The evaluation always runs after the health check, and any failure, including a failed `exec`, fails the deploy.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.

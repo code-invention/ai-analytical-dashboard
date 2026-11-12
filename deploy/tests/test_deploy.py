@@ -31,6 +31,8 @@ esac
 exit 0
 """
 
+WEB_DIGEST_CASE = '"image inspect --format {{index .RepoDigests 0}} img-web")'
+
 BAD_INPUTS = [
     "deploy abc; rm -rf /",
     SHA,
@@ -78,6 +80,7 @@ def run(env, command, **extra):
         env={**base, "SSH_ORIGINAL_COMMAND": command, **extra},
         capture_output=True,
         text=True,
+        check=False,
     )
     calls = [x for x in log.read_text().splitlines() if x]
     return proc, calls
@@ -120,6 +123,8 @@ def test_req_084_image_tag_is_the_sha(env):
     )
     _, calls = run(env, f"deploy {SHA}")
     assert f"compose pull|{SHA}" in calls
+    assert f"compose run --rm migrate|{SHA}" in calls
+    assert f"compose up -d|{SHA}" in calls
 
 
 @pytest.mark.req("REQ-084")
@@ -186,3 +191,39 @@ def test_req_084_missing_image_digest_fails_the_deploy(env):
     out = json.loads(proc.stdout)
     assert proc.returncode == 1 and out["status"] == "failed" and out["images"] == {}
     assert "image digests not found" in proc.stderr
+
+
+@pytest.mark.req("REQ-084")
+@pytest.mark.parametrize(
+    "case,stub",
+    [
+        ("empty ps", '"compose ps -q web") ;;'),
+        ("no digest", WEB_DIGEST_CASE + ' echo "" ;;'),
+        ("bad digest", WEB_DIGEST_CASE + ' echo "x@sha256:zz" ;;'),
+    ],
+)
+def test_req_084_invalid_image_digest_fails_the_deploy(env, case, stub):
+    _, stack, _ = env
+    # The first matching case wins, so the override goes in front of the default stub cases.
+    write_stub(
+        stack.parents[1] / "bin" / "docker",
+        DOCKER_STUB.replace('case "$*" in\n', f'case "$*" in\n  {stub}\n', 1),
+    )
+    proc, _ = run(env, f"deploy {SHA}")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["status"] == "failed" and out["images"] == {}, case
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_missing_stack_folder_exits_2_without_docker(env):
+    _, stack, _ = env
+    stack.rmdir()
+    proc, calls = run(env, f"deploy {SHA}")
+    assert proc.returncode == 2 and proc.stdout == "" and calls == []
+
+
+@pytest.mark.req("REQ-084")
+@pytest.mark.parametrize("name", ["AIAD_HEALTH_TRIES", "AIAD_HEALTH_DELAY"])
+def test_req_084_rejects_non_numeric_health_settings(env, name):
+    proc, calls = run(env, f"deploy {SHA}", **{name: "a[$(id)]"})
+    assert proc.returncode == 2 and calls == []

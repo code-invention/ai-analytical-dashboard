@@ -9,6 +9,9 @@ HEALTH_DELAY="${AIAD_HEALTH_DELAY:-2}"
 
 die() { echo "deploy: $*" >&2; exit 2; }
 
+# (( )) evaluates its operand as arithmetic, so accept digits only.
+[[ $HEALTH_TRIES =~ ^[0-9]+$ && $HEALTH_DELAY =~ ^[0-9]+$ ]] || die "invalid health settings"
+
 # Validate everything before the first docker command.
 [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ([0-9a-f]{40})$ ]] || die "accepted input: deploy <40-hex SHA>"
 sha="${BASH_REMATCH[1]}"
