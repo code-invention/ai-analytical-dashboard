@@ -33,7 +33,7 @@ PR body template:
 ## Evidence
 <lint and test commands and their results, from .claude/verify.log; the brief's "Done when" check and its output>
 ## Risk
-risk:<low|medium|high> — <why>; risk:high needs Tech Lead approval before merge
+risk:<low|medium|high> — <why>; risk:high: only the Tech Lead merges it (ADR-014)
 ## Screenshots (UI)
 ## Checklist
 - [ ] Tests added  - [ ] Docs updated  - [ ] No secrets  - [ ] SBOM/licence check green

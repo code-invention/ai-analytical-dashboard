@@ -79,14 +79,14 @@
 | REQ-073 | Support 50 concurrent users | architecture | AIAD-149, AIAD-217 | — | ok |
 | REQ-074 | Meet availability, RPO and RTO targets | adr-002-hosting-and-environment-isolation, architecture | AIAD-215, AIAD-216, AIAD-222 | — | ok |
 | REQ-075 | Keep data fresh within the targets | adr-007-sync-job-queue-and-outbox, architecture | AIAD-138, AIAD-154, AIAD-156 +2 | — | ok |
-| REQ-076 | Meet WCAG 2.1 AA accessibility | adr-001-application-stack, adr-012-widget-spec-and-charting, architecture | AIAD-105, AIAD-143, AIAD-148 +10 | — | ok |
+| REQ-076 | Meet WCAG 2.1 AA accessibility | adr-001-application-stack, adr-012-widget-spec-and-charting, adr-015-wcag-reflow-exception +1 | AIAD-105, AIAD-143, AIAD-148 +10 | frontend/e2e/shell.spec.ts, frontend/src/routes/shell.test.tsx | ok |
 | REQ-077 | Minimize stored data and enforce the never-store list | adr-003-data-store-and-multi-tenancy, adr-007-sync-job-queue-and-outbox, adr-008-real-data-outside-production +1 | AIAD-117, AIAD-118, AIAD-119 +10 | — | ok |
 | REQ-078 | Control real data outside production | adr-008-real-data-outside-production, adr-013-ai-evaluation-on-deploy, architecture | AIAD-104, AIAD-105, AIAD-106 +116 | — | ok |
 | REQ-079 | Store data in the EU and keep the AI provider switchable | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | AIAD-103, AIAD-107, AIAD-144 +3 | — | ok |
 | REQ-080 | Answer at least 90% of evaluation questions correctly | adr-008-real-data-outside-production, adr-011-environments-and-deploy-flow, adr-013-ai-evaluation-on-deploy +1 | AIAD-150, AIAD-172, AIAD-173 +2 | — | ok |
 | REQ-081 | Enforce per-tenant AI caps and fair provider share | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | AIAD-169, AIAD-207, AIAD-217 | — | ok |
 | REQ-082 | Retain the audit log for 12 months | adr-003-data-store-and-multi-tenancy, architecture | AIAD-160, AIAD-208 | — | ok |
-| REQ-083 | Support desktop browsers with an English interface | adr-001-application-stack, architecture | AIAD-105, AIAD-187, AIAD-220 | — | ok |
+| REQ-083 | Support desktop browsers with an English interface | adr-001-application-stack, adr-015-wcag-reflow-exception, architecture | AIAD-105, AIAD-187, AIAD-220 | frontend/e2e/shell.spec.ts, frontend/src/routes/shell.test.tsx | ok |
 | REQ-084 | Isolate environments on the shared VM | adr-002-hosting-and-environment-isolation, adr-009-app-secrets-on-the-vm, adr-010-production-deploy-and-protection-on-github-free +2 | AIAD-100, AIAD-108, AIAD-109 +6 | — | ok |
 | REQ-085 | Onboard the EW-Tec and futurebrains tenants after Code Invention | adr-003-data-store-and-multi-tenancy, adr-004-authentication-and-authorization, adr-007-sync-job-queue-and-outbox +2 | AIAD-116, AIAD-120, AIAD-211 +3 | — | ok |
 

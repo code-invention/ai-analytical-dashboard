@@ -1053,6 +1053,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - **Tracker:** AIAD-88 · **Priority:** Must · **PRD:** 5 · **Labels:** frontend
 - **Requirement:** WCAG 2.1 AA: text contrast at least 4.5:1; information never by color alone (chart series also use labels or patterns); every function usable by keyboard with a visible focus; accessible names for inputs, buttons and charts; usable layout at 200% text size.
 - **Measurable target:** 0 serious or critical axe-core violations on every page; manual keyboard and 200% zoom check passes on every page before Gate 4.
+- **Exception:** WCAG 1.4.10 Reflow (content at 320 CSS px without horizontal scrolling) is out of scope. The minimum supported width is 1280 px (ADR-015).
 - **Story:** As a Management user, I want AIAD to be usable with a keyboard, screen reader and large text, so that every colleague can use it.
 
 **Acceptance criteria (verification)**

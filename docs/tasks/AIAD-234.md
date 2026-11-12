@@ -13,5 +13,5 @@ AIAD-107 found three points and left them for the Tech Lead:
 3. Real data that an agent may see under the per-task permission (ADR-008) also goes to Anthropic through Claude Code. No ADR names this as an exception to EU residency; `docs/ai-usage-policy.md` §2 names only the OpenAI API (PR #15 review).
 
 ## Done when
-- [ ] The Tech Lead decides each point and records it as a comment on this item.
-- [ ] A docs PR applies the decisions.
+- [x] The Tech Lead decides each point and records it as a comment on this item.
+- [x] A docs PR applies the decisions.

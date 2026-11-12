@@ -248,7 +248,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | REQ-073 | 50 users, < 1% errors | Async FastAPI (I/O-bound chat); DB pool 20 for `api`; agent concurrency limit per tenant | Locust (MIT): 50 users for 15 min (40 dashboard users, 10 chat users) on the Production stack before go-live |
 | REQ-074 | 99% business hours; RPO 24 h; RTO 1 business day | `restart: unless-stopped`; nightly encrypted dump + upload volume to EU off-site storage (14 daily, 8 weekly); restore runbook | IT Ops uptime check on `/health` (business-hour report); monthly restore test by IT Ops, at night on the shared VM, into a temporary `aiad-restore` Compose project with a memory limit while Dev is stopped; time recorded |
 | REQ-075 | ≤ 60 min polling; ≤ 5 min webhooks; deletes ≤ 24 h | Hourly jobs on the high lane; fair rotation; nightly reconcile | Weekly freshness report from `app.sync_run` (share of hours with a successful sync < 60 min old) |
-| REQ-076 | WCAG 2.1 AA | shadcn/ui (Radix), ECharts `aria` + decal patterns + "show as table"; keyboard grid controls; focus styles; 200% zoom layout | axe-core in Playwright on every page (0 serious/critical); manual keyboard and zoom check before Gate 4 |
+| REQ-076 | WCAG 2.1 AA | shadcn/ui (Radix), ECharts `aria` + decal patterns + "show as table"; keyboard grid controls; focus styles; 200% zoom layout; WCAG 1.4.10 Reflow out of scope, min width 1280 px (ADR-015) | axe-core in Playwright on every page (0 serious/critical); manual keyboard and zoom check before Gate 4 |
 | REQ-077 | 0 never-store fields | Allowlist per entity in the connector contract; absence type dropped; upload column warnings | Synthetic payloads with every never-store field → scan of `raw`, `core`, index, logs |
 | REQ-078 | No real data in repo/tests | ADR-008; synthetic fixtures; `eval` tenant | PR review checklist |
 | REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; standard OpenAI API (Gate 2 decision 9), EU endpoint or Azure OpenAI EU by configuration | Endpoint list check in the architecture review; provider switch contract test |
@@ -622,7 +622,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-073 | 50 concurrent users | async api, pool sizing, limits | — | ADR-001, ADR-002 |
 | REQ-074 | Availability, RPO, RTO | restart policies, backups, restore runbook | `GET /health` | ADR-002 |
 | REQ-075 | Freshness targets | worker scheduler, fair lanes | `GET /api/freshness` | ADR-007 |
-| REQ-076 | WCAG 2.1 AA | web (shadcn/ui, ECharts aria, keyboard grid) | — | ADR-001, ADR-012 |
+| REQ-076 | WCAG 2.1 AA | web (shadcn/ui, ECharts aria, keyboard grid) | — | ADR-001, ADR-012, ADR-015 |
 | REQ-077 | Never-store list, minimization | connector allowlists, PII inventory (§9) | — | ADR-007, ADR-003 |
 | REQ-078 | Real data outside production | process, synthetic fixtures, `eval` tenant | — | ADR-008 |
 | REQ-079 | EU hosting, switchable AI provider | EU VM, EU backups, OpenAI API (EU endpoint / Azure OpenAI EU by configuration) | Model layer | ADR-005, ADR-002 |
