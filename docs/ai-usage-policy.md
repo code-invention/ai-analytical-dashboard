@@ -9,28 +9,31 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
   - **claude-code-action** in GitHub Actions reviews pull requests (`.github/workflows/claude.yml`).
 - **Models:** Claude Opus, Sonnet and Haiku, as set per agent in `.claude/agents/*.md`: planning and review on Opus, building on Sonnet, documentation on Haiku.
 - No other AI coding tools, assistants or models are used on this project. Adding one requires an ADR approved by the Tech Lead and an update to this policy.
-- This policy covers the development tools only. The product's own runtime AI is a separate choice: AIAD uses OpenAI (API with EU data residency and a DPA), as stated in `docs/prd.md` and recorded in an ADR during the Architecture phase.
+- This policy covers the development tools only. The product's own runtime AI is a separate choice. AIAD uses the standard OpenAI API with stateless calls (`store=false`). The API does not train on AIAD data. The Tech Lead decided on 2026-11-10 that no DPA is made with the AI provider. Model inputs are processed outside the EU. The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005; `docs/prd.md` section 7).
 - Access runs through Code-invention's Claude subscription. No personal accounts.
 - For client work, use a commercial plan (Claude Team or Enterprise), whose terms exclude training on customer content. On any other plan, the account's setting that allows chats to be used for model training must be off. Section 5 promises this.
 
 ## 2. Client data
-- By default agents work only with the PRD, the code and **synthetic test data** (`data_rules.client_data_allowed: false`).
-- Real client data (production data, personal data, client documents beyond the PRD) is shown to agents only if the client agreed in writing and the Tech Lead set `client_data_allowed: true`. Even then:
+- Tests, test fixtures, the CI evaluation set and E2E tests use **synthetic test data** only (ADR-008, REQ-078).
+- Real source data (MOCO, Jira, TeamOS and HubSpot) is synced into Dev, Staging and Production. Code Invention data comes first; EW-Tec and futurebrains data only after their onboarding (REQ-085). The Tech Lead decided this on 2026-11-04. `data_rules.client_data_allowed: true` in `project/project.yaml` records it (ADR-008). No written client agreement is needed (Tech Lead decision, 2026-11-10; REQ-078).
+- Delivery agents see real data only when the Tech Lead permits it for one task. The task brief in `docs/tasks/<KEY>.md` records the permission: date, scope and data (ADR-008). Even then:
   - use the minimum needed, masked or pseudonymised where possible
-  - never copy it into the repo, prompts, logs, tickets or test fixtures
-  - personal data stays in the EU by default (see CLAUDE.md > Security and data)
+  - never copy it into the repo, logs, tickets or test fixtures; into prompts only within the per-task permission (ADR-008)
+  - personal data stays in the EU by default (see CLAUDE.md > Engineering standards), except model inputs sent to the OpenAI API (ADR-005)
 - Agents never access production systems. Production deploys run only through the gated `deploy-prod` workflow.
 
 ## 3. Secrets
-- Secrets live only in GitHub or Azure environment secrets, never in code, prompts, logs, tickets or chat.
+- App secrets live only in `/opt/stacks/aiad-<env>/.env` on the VM. IT Operations manages the file, with mode `600`. Each environment has its own values. Source credentials that Admins enter are stored encrypted in the database (ADR-009, REQ-070).
+- Target set after the deploy workflow rewrite (ADR-011, AIAD-111; until then the Dev and Staging workflows use the Portainer webhook secrets): deploy keys live in GitHub repository secrets, one per environment: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING` and `AIAD_DEPLOY_KEY_PROD`. GitHub Free has no environment secrets for private repositories (ADR-009, ADR-010). The other repository secrets are `AIAD_HOST` and `AIAD_KNOWN_HOSTS` (later `AIAD_PROD_HOST` and `AIAD_PROD_KNOWN_HOSTS`, ADR-009) and `CLAUDE_CODE_OAUTH_TOKEN` for the AI code review. Names appear in the repository; values never do.
+- Secrets never appear in code, prompts, logs, tickets or chat.
 - Tokens are per project and narrowly scoped (read-only where possible), and rotated at handover.
 - Guard hooks block committing anything that looks like a secret. A secret pasted into a chat is treated as leaked and revoked.
 
 ## 4. Human accountability
 - The **Tech Lead** named in `project/project.yaml` is accountable for everything delivered. They:
   - approve every gate (scope, architecture, plan, release) in `project/decisions/`
-  - approve every `risk:high` pull request (auth, payments, personal data, data migrations, infrastructure, production config) before it merges
-  - approve every production deploy in GitHub
+  - approve every `risk:high` pull request (auth, payments, personal data, data migrations, infrastructure, production config) by merging it themselves; on GitHub Free the merge is the approval, and agents never merge one (ADR-014)
+  - start every production deploy by hand with the `deploy-prod` workflow after Gate 4 (ADR-010)
 - AI agents propose and implement. They never approve their own gates, merge high-risk changes, or deploy to production.
 - Every change is traceable: requirement (`REQ-xxx`) → task brief → pull request → review → tests (`docs/traceability.md`).
 

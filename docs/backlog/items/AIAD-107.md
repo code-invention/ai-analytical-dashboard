@@ -3,14 +3,15 @@ key: AIAD-107
 type: task
 title: Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011
   (Gate 2 decision 13)
-status: ready
+status: in_review
 parent: AIAD-91
 labels:
   - docs
-  - risk:low
+  - risk:high
   - sprint-1
 estimate: S
 rank: 1040
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/15
 ---
 ## Goal
 The policy and the PRD no longer conflict with the Tech Lead's Gate 2 decisions (architecture §14 items 1, 2, 3, 10, 11 and 12).
@@ -31,3 +32,6 @@ Brief: [docs/tasks/AIAD-107.md](../../tasks/AIAD-107.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress
+- 2026-11-11: Policy section 4 also aligned with ADR-014 and ADR-010. Left for the Tech Lead: policy section 5 contract clause (legal template); PRD section 7 says Production moves to its own VM before the first external client, ADR-010 keeps it on the shared VM unless memory is tight
+- 2026-11-11: in_progress -> in_review
