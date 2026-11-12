@@ -1,14 +1,25 @@
+import importlib.util
+
 import pytest
 from alembic import command
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError, ProgrammingError
 
-from .conftest import alembic_config
+from .conftest import BACKEND, alembic_config
 
 pytestmark = pytest.mark.integration
 
 SET_CONFIG = "SELECT set_config('app.tenant_id', 'x', true)"
 PRIVILEGE_CHECK = "SELECT has_table_privilege(:role, :tbl, :priv)"
+
+
+def _migration_sql(name: str) -> str:
+    path = BACKEND / "migrations" / "versions" / "0001_roles_schemas.py"
+    spec = importlib.util.spec_from_file_location("migration_0001", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return str(getattr(module, name))
 
 
 def _as(conn: Connection, role: str) -> None:
@@ -36,6 +47,38 @@ def test_req066_set_config_not_executable_by_public(conn: Connection) -> None:
              WHERE p.oid = 'pg_catalog.set_config(text, text, boolean)'::regprocedure
                AND a.grantee = 0"""
     assert conn.execute(text(sql)).scalar_one() == 0
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_revoke_check_fails_when_public_can_execute_set_config(conn: Connection) -> None:
+    grant = "GRANT EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) TO PUBLIC"
+    conn.execute(text(grant))
+    with pytest.raises(DBAPIError, match="set_config is still executable by PUBLIC"):
+        conn.execute(text(_migration_sql("_ASSERT_REVOKED")))
+
+
+@pytest.mark.req("REQ-067")
+@pytest.mark.parametrize(
+    ("owner", "schema"),
+    [("aiad_owner", "app"), ("aiad_owner", "curated"), ("aiad_curated_owner", "curated")],
+)
+def test_req067_new_function_is_not_executable_by_ai_or_app(
+    conn: Connection, owner: str, schema: str
+) -> None:
+    _as(conn, owner)
+    conn.execute(text(f"CREATE FUNCTION {schema}.f_probe() RETURNS int LANGUAGE sql AS 'SELECT 1'"))
+    for role in ("aiad_ai", "aiad_app"):
+        allowed = conn.execute(
+            text("SELECT has_function_privilege(:role, :fn, 'EXECUTE')"),
+            {"role": role, "fn": f"{schema}.f_probe()"},
+        ).scalar_one()
+        assert allowed is False
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_aiad_ai_has_no_temporary_on_database(conn: Connection) -> None:
+    sql = "SELECT has_database_privilege('aiad_ai', current_database(), 'TEMPORARY')"
+    assert conn.execute(text(sql)).scalar_one() is False
 
 
 @pytest.mark.req("REQ-066")

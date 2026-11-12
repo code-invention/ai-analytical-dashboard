@@ -1,8 +1,9 @@
 #!/bin/sh
-# Runs once, at the first start of an empty data volume, as the PostgreSQL superuser.
+# Runs at the first start of an empty data volume, as the PostgreSQL superuser. It is safe to
+# run again (IT Operations runs it once on a database from before AIAD-114).
 # Creates the login roles with passwords from the environment. Alembic (0001) creates
 # the schemas and grants. The set_config revoke is repeated here because only a superuser
-# can change privileges on a pg_catalog function.
+# can change privileges on a pg_catalog function. It also revokes TEMPORARY from PUBLIC.
 set -eu
 
 : "${AIAD_OWNER_DB_PASSWORD:?}" "${AIAD_APP_DB_PASSWORD:?}"
@@ -11,15 +12,21 @@ set -eu
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v owner_pw="$AIAD_OWNER_DB_PASSWORD" -v app_pw="$AIAD_APP_DB_PASSWORD" \
   -v worker_pw="$AIAD_WORKER_DB_PASSWORD" -v ai_pw="$AIAD_AI_DB_PASSWORD" <<'SQL'
-CREATE ROLE aiad_owner LOGIN BYPASSRLS PASSWORD :'owner_pw';
-CREATE ROLE aiad_app LOGIN PASSWORD :'app_pw';
-CREATE ROLE aiad_worker LOGIN PASSWORD :'worker_pw';
-CREATE ROLE aiad_ai LOGIN PASSWORD :'ai_pw';
-CREATE ROLE aiad_curated_owner NOLOGIN;
+SELECT format('CREATE ROLE %I LOGIN BYPASSRLS PASSWORD %L', 'aiad_owner', :'owner_pw')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_owner') \gexec
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_app', :'app_pw')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_app') \gexec
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_worker', :'worker_pw')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_worker') \gexec
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'aiad_ai', :'ai_pw')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_ai') \gexec
+SELECT 'CREATE ROLE aiad_curated_owner NOLOGIN'
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiad_curated_owner') \gexec
 GRANT aiad_ai TO aiad_app;
 -- Lets the migration set default privileges for the curated view owner.
 GRANT aiad_curated_owner TO aiad_owner;
 SELECT format('ALTER DATABASE %I OWNER TO aiad_owner', current_database()) \gexec
+SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()) \gexec
 REVOKE EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean)
   TO aiad_app, aiad_worker, aiad_owner;

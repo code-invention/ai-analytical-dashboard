@@ -58,6 +58,23 @@ END $$;
 """
 
 
+# PUBLIC gets TEMPORARY on every database by default; aiad_ai must not create temp tables.
+# The DB owner (aiad_owner) or a superuser can run this. deploy/db-init/01-roles.sh does the same.
+_REVOKE_TEMPORARY = """
+DO $$
+BEGIN
+  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+END $$;
+"""
+_GRANT_TEMPORARY = """
+DO $$
+BEGIN
+  EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database());
+END $$;
+"""
+_FUNCTION_OWNERS = ("aiad_owner", "aiad_curated_owner")
+
+
 def _default_privileges() -> list[str]:
     grants = []
     for owner in ("aiad_owner", "aiad_curated_owner"):
@@ -77,6 +94,11 @@ def _default_privileges() -> list[str]:
         f"{dp} IN SCHEMA raw, core, curated, app, agent "
         "GRANT USAGE, SELECT ON SEQUENCES TO aiad_app, aiad_worker",
     ]
+    # PUBLIC gets EXECUTE on new functions by default; remove it so aiad_ai cannot call them.
+    grants += [
+        f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC"
+        for owner in _FUNCTION_OWNERS
+    ]
     return grants
 
 
@@ -94,10 +116,16 @@ def upgrade() -> None:
         op.execute(statement)
     op.execute(f"REVOKE EXECUTE ON FUNCTION {SET_CONFIG} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {SET_CONFIG} TO aiad_app, aiad_worker, aiad_owner")
+    op.execute(_REVOKE_TEMPORARY)
     op.execute(_ASSERT_REVOKED)
 
 
 def downgrade() -> None:
+    op.execute(_GRANT_TEMPORARY)
+    for owner in _FUNCTION_OWNERS:
+        op.execute(
+            f"ALTER DEFAULT PRIVILEGES FOR ROLE {owner} GRANT EXECUTE ON FUNCTIONS TO PUBLIC"
+        )
     op.execute(f"GRANT EXECUTE ON FUNCTION {SET_CONFIG} TO PUBLIC")
     for schema in SCHEMAS:
         op.execute(f"DROP SCHEMA IF EXISTS {schema} RESTRICT")
