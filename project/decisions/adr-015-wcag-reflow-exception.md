@@ -16,8 +16,10 @@ REQ-076 asks for WCAG 2.1 AA. OQ-24 sets a minimum supported width of 1280 px fo
 | Option | Pros | Cons |
 | --- | --- | --- |
 | **1280 px minimum, Reflow as an exception (chosen)** | Matches REQ-083 and the internal desktop users; no second layout for every page | A documented deviation from AA |
+| Reflow for everything except two-dimensional content (WCAG already exempts the grid, tables and charts) | Smaller deviation: only the shell, filters, chat panel and admin forms must reflow | Still a second, single-column layout for every non-chart screen; dashboards place filters and chat beside the grid, so a 320 px layout means a different page structure; little value for an internal desktop tool with no current user who needs it |
 | Full Reflow support | Full WCAG 2.1 AA | A mobile-style layout for every dashboard, table and chart; more frontend work in every sprint; dense dashboards lose most of their value at 320 px |
 
 ## Consequences
 - Frontend tasks build desktop layouts only. E2E tests check 1280 px, not 320 px. The 200% text-size check is manual, before Gate 4 (AIAD-220).
+- WCAG exempts two-dimensional content from 1.4.10 anyway, so the exception affects only the non-chart parts of the UI. If a user needs Reflow, the next step is the middle option above, not a full redesign.
 - If an external client requires full AA conformance, a change request adds Reflow support and supersedes this ADR.

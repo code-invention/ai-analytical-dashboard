@@ -24,7 +24,7 @@ date: 2026-11-10
 ## Consequences
 - The PR review checklist checks for real records in code, fixtures and logs (REQ-078).
 - The first real sync into Dev waits for the approval of this ADR at Gate 2.
-- `docs/ai-usage-policy.md` sections 1 and 2 still describe the old default; the Tech Lead updates them (see `docs/architecture.md`, PRD inconsistencies).
+- `docs/ai-usage-policy.md` sections 1 and 2 follow this ADR (AIAD-107, PR #15; AIAD-234).
 
 ## Amendment (Tech Lead, 2026-11-12)
 - Claude Code sends what an agent reads to Anthropic, outside the EU. Real data that an agent sees under the per-task permission therefore leaves the EU. The Tech Lead accepts this as the second exception to EU residency, next to the OpenAI API (ADR-005). `docs/ai-usage-policy.md` §2 names both exceptions (AIAD-234).
