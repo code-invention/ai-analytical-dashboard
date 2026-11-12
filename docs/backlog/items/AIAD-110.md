@@ -2,7 +2,7 @@
 key: AIAD-110
 type: task
 title: Write the forced-command deploy script for the VM
-status: backlog
+status: in_progress
 parent: AIAD-96
 labels:
   - devops
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-110.md](../../tasks/AIAD-110.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-11-11: deploy.sh takes <sha> <web-digest> <api-digest>; Compose pulls by digest (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
+- 2026-11-12 (orchestrator): backlog -> in_progress

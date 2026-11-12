@@ -10,7 +10,7 @@ date: 2026-11-10
 ## Decision
 - Dev and Staging sync real source data with the tenants' read-only service accounts, under the same never-store rules, hardening and Entra login as Production.
 - Real data never goes into the repository, tests, fixtures, tickets or logs. It goes into agent prompts only where the Tech Lead permits it for one task (next bullet). Automated tests, fixtures, the CI evaluation set and E2E tests use synthetic data only (an `eval` tenant with synthetic data exists in every environment).
-- By default, delivery agents and E2E test accounts have no access to real tenant data. The Tech Lead may permit an agent to see real data for one specific task. The task brief (`docs/tasks/<KEY>.md`) records the permission (date, scope, data). No client consent is needed (amendment of 2026-11-12).
+- By default, delivery agents and E2E test accounts have no access to real tenant data. The Tech Lead may permit an agent to see real data for one specific task. The task brief (`docs/tasks/<KEY>.md`) records the permission (date, scope, data). No client consent of any kind is needed (amendment of 2026-11-12).
 - EW-Tec and futurebrains tenants hold no real data until their onboarding checklist is complete (REQ-085).
 - Synthetic seed data is allowed until real API access is ready.
 
