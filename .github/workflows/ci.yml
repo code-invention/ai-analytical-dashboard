@@ -63,6 +63,8 @@ jobs:
       AIAD_TEST_DATABASE_URL: postgresql+psycopg://aiad_ci:aiad_ci_only@localhost:5432/aiad_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # diff-cover compares with the base branch
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           enable-cache: true
@@ -75,6 +77,14 @@ jobs:
         run: uv run mypy src tests
       - name: Tests with coverage gate (>= 80%)
         run: uv run coverage run -m pytest && uv run coverage report
+      # CLAUDE.md: coverage >= 80% on changed lines. diff-cover (Apache-2.0) checks the PR diff.
+      - name: Changed-lines coverage gate (>= 80%)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          uv run coverage xml -o coverage.xml
+          uvx --from diff-cover==11.0.1 diff-cover coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
 
   frontend:
     name: frontend
@@ -84,6 +94,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # diff-cover compares with the base branch
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -94,6 +106,13 @@ jobs:
         run: npm run lint
       - name: Unit tests with coverage gate (>= 80%)
         run: npm test
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        if: github.event_name == 'pull_request'
+      - name: Changed-lines coverage gate (>= 80%)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: uvx --from diff-cover==11.0.1 diff-cover coverage/cobertura-coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium firefox
       - name: End-to-end tests (Chromium and Firefox)

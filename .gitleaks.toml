@@ -3,10 +3,3 @@ title = "AIAD secret scan"
 
 [extend]
 useDefault = true
-
-[allowlist]
-description = "Lockfiles hold integrity hashes, not secrets"
-paths = [
-  '''package-lock\.json$''',
-  '''uv\.lock$''',
-]
