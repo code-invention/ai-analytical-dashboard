@@ -1053,6 +1053,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - **Tracker:** AIAD-88 · **Priority:** Must · **PRD:** 5 · **Labels:** frontend
 - **Requirement:** WCAG 2.1 AA: text contrast at least 4.5:1; information never by color alone (chart series also use labels or patterns); every function usable by keyboard with a visible focus; accessible names for inputs, buttons and charts; usable layout at 200% text size.
 - **Measurable target:** 0 serious or critical axe-core violations on every page; manual keyboard and 200% zoom check passes on every page before Gate 4.
+- **Exception:** WCAG 1.4.10 Reflow (content at 320 CSS px without horizontal scrolling) is out of scope. The minimum supported width is 1280 px (ADR-015).
 - **Story:** As a Management user, I want AIAD to be usable with a keyboard, screen reader and large text, so that every colleague can use it.
 
 **Acceptance criteria (verification)**
@@ -1075,7 +1076,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-078: Control real data outside production
 
 - **Tracker:** AIAD-90 · **Priority:** Must · **PRD:** 5 · **Labels:** data, devops, risk:high
-- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). This applies to all three tenants. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD (Tech Lead decision, 2026-11-10). Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tests, tickets or logs. By default, agents and E2E test accounts do not access real tenant data. The Tech Lead may permit an agent to see real data for a specific task, case by case; the permission is recorded on the task. For the written-consent clause in `docs/ai-usage-policy.md` section 2, the Tech Lead's per-task permission is the decision on record. Synthetic seed data is allowed until real API access is ready.
+- **Requirement:** Real source data in Dev and Staging needs an ADR (Architecture phase). This applies to all three tenants. EW-Tec and futurebrains need no written agreement: Code Invention already works with both companies, and they know about AIAD (Tech Lead decision, 2026-11-10). Automated tests and fixtures use synthetic data only. Real data never goes into the repository, tests, tickets or logs. By default, agents and E2E test accounts do not access real tenant data. The Tech Lead may permit an agent to see real data for a specific task, case by case; the permission is recorded on the task. No written client consent is needed (Tech Lead decision, 2026-11-12; ADR-008). Synthetic seed data is allowed until real API access is ready.
 - **Measurable target:** ADR approved before the first real sync into Dev; 0 real records in the repository and test fixtures (review checklist on every PR).
 - **Story:** As a Tech Lead, I want real data in Dev and Staging only under recorded approval and the same hardening as Production, so that we follow the data rules and the Tech Lead's decisions.
 
@@ -1090,7 +1091,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-079: Store data in the EU and keep the AI provider switchable
 
 - **Tracker:** AIAD-91 · **Priority:** Must · **PRD:** 5, 7 · **Labels:** devops, ai, risk:high
-- **Requirement:** All environments and backups are in the EU. AI calls use the standard OpenAI API with no training on AIAD data (Tech Lead decision at Gate 2, 2026-11-10, OQ-09). No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). The model layer is provider-agnostic, so AIAD can switch to the OpenAI EU endpoint or Azure OpenAI in an EU region by configuration.
+- **Requirement:** All environments and backups are in the EU. AI calls use the standard OpenAI API with no training on AIAD data (Tech Lead decision at Gate 2, 2026-11-10, OQ-09). No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). Real data that a delivery agent sees under the per-task permission goes to Anthropic through Claude Code, outside the EU (Tech Lead decision, 2026-11-12; ADR-008). The model layer is provider-agnostic, so AIAD can switch to the OpenAI EU endpoint or Azure OpenAI in an EU region by configuration.
 - **Measurable target:** 100% of hosting and backup endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
 - **Story:** As a Management user, I want our data stored in the EU and the AI provider switchable, so that we can move AI processing to the EU later by configuration.
 
@@ -1204,3 +1205,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-09 | First version from PRD (Discovery). | product-analyst |
 | 2026-11-10 | Tech Lead decisions: futurebrains is a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains). Updated scope, personas, REQ-012, REQ-051, REQ-065, REQ-066, REQ-071, REQ-078, REQ-081 and the success criteria. Added REQ-085 (AIAD-97). | product-analyst |
 | 2026-11-10 | Tech Lead answers to OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44: no written agreements (REQ-078, REQ-085), no signed sign-off for EW-Tec and futurebrains (REQ-065), Code Invention sources MOCO, Jira and TeamOS first, futurebrains has its own source accounts (REQ-051), no change request, no onboarding dates. | product-analyst |
+| 2026-11-12 | Tech Lead decisions on AIAD-234: REQ-076 gets the WCAG 1.4.10 Reflow exception (ADR-015, choice delegated by the Tech Lead); REQ-078 no longer refers to a written-consent clause. | orchestrator |
