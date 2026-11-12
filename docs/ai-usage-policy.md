@@ -18,13 +18,13 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
 - Real source data (MOCO, Jira, TeamOS and HubSpot) is synced into Dev, Staging and Production. Code Invention data comes first; EW-Tec and futurebrains data only after their onboarding (REQ-085). The Tech Lead decided this on 2026-11-04. `data_rules.client_data_allowed: true` in `project/project.yaml` records it (ADR-008). No written client agreement is needed (Tech Lead decision, 2026-11-10; REQ-078).
 - Delivery agents see real data only when the Tech Lead permits it for one task. The task brief in `docs/tasks/<KEY>.md` records the permission: date, scope and data (ADR-008). Even then:
   - use the minimum needed, masked or pseudonymised where possible
-  - never copy it into the repo, prompts, logs, tickets or test fixtures
+  - never copy it into the repo, logs, tickets or test fixtures; into prompts only within the per-task permission (ADR-008)
   - personal data stays in the EU by default (see CLAUDE.md > Engineering standards), except model inputs sent to the OpenAI API (ADR-005)
 - Agents never access production systems. Production deploys run only through the gated `deploy-prod` workflow.
 
 ## 3. Secrets
 - App secrets live only in `/opt/stacks/aiad-<env>/.env` on the VM. IT Operations manages the file, with mode `600`. Each environment has its own values. Source credentials that Admins enter are stored encrypted in the database (ADR-009, REQ-070).
-- Deploy keys live in GitHub repository secrets, one per environment: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING` and `AIAD_DEPLOY_KEY_PROD`. GitHub Free has no environment secrets for private repositories (ADR-009, ADR-010). The other repository secrets are `AIAD_HOST` and `AIAD_KNOWN_HOSTS` (later `AIAD_PROD_HOST` and `AIAD_PROD_KNOWN_HOSTS`, ADR-009) and `CLAUDE_CODE_OAUTH_TOKEN` for the AI code review. Names appear in the repository; values never do.
+- Target set after the deploy workflow rewrite (ADR-011, AIAD-111; until then the Dev and Staging workflows use the Portainer webhook secrets): deploy keys live in GitHub repository secrets, one per environment: `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING` and `AIAD_DEPLOY_KEY_PROD`. GitHub Free has no environment secrets for private repositories (ADR-009, ADR-010). The other repository secrets are `AIAD_HOST` and `AIAD_KNOWN_HOSTS` (later `AIAD_PROD_HOST` and `AIAD_PROD_KNOWN_HOSTS`, ADR-009) and `CLAUDE_CODE_OAUTH_TOKEN` for the AI code review. Names appear in the repository; values never do.
 - Secrets never appear in code, prompts, logs, tickets or chat.
 - Tokens are per project and narrowly scoped (read-only where possible), and rotated at handover.
 - Guard hooks block committing anything that looks like a secret. A secret pasted into a chat is treated as leaked and revoked.

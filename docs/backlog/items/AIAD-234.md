@@ -14,7 +14,7 @@ estimate: S
 rank: 1449
 ---
 ## Goal
-Two conflicts that AIAD-107 found and left for the Tech Lead: (1) `docs/ai-usage-policy.md` §5, the contract clause template, still asks for written client consent and a DPA before AI tools are used, while ADR-008 and REQ-078 say none is needed; it is a legal template. (2) `docs/prd.md` §7 Hosting says Production moves to its own VM before the first external client, while ADR-010 and Gate 2 decision 1 keep it on the shared VM unless memory is tight (architecture §14 item 7).
+Two conflicts that AIAD-107 found and left for the Tech Lead: (1) `docs/ai-usage-policy.md` §5, the contract clause template, still asks for written client consent and a DPA before AI tools are used, while ADR-008 and REQ-078 say none is needed; it is a legal template. (2) `docs/prd.md` §7 Hosting says Production moves to its own VM before the first external client, while ADR-010 and Gate 2 decision 1 keep it on the shared VM unless memory is tight (architecture §14 item 7). (3) Real data that an agent may see under the per-task permission also goes to Anthropic through Claude Code; no ADR names this EU-residency exception (PR #15 review).
 
 Brief: [docs/tasks/AIAD-234.md](../../tasks/AIAD-234.md) · Sprint: 1 · Owner: Tech Lead (external)
 
