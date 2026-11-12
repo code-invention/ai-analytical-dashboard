@@ -25,7 +25,7 @@
 
 _None_
 
-## In review (4)
+## In review (5)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -33,12 +33,13 @@ _None_
 | [AIAD-105](backlog/items/AIAD-105.md) | task | Scaffold the React frontend with the app shell and English UI | AIAD-95 | frontend, risk:high, sprint-1 | M | [#14](https://github.com/code-invention/ai-analytical-dashboard/pull/14) |
 | [AIAD-106](backlog/items/AIAD-106.md) | task | Replace the CI placeholder with stack lint, tests, coverage gate, secret scan and audits | AIAD-82 | devops, risk:high, sprint-1 | M | [#16](https://github.com/code-invention/ai-analytical-dashboard/pull/16) |
 | [AIAD-107](backlog/items/AIAD-107.md) | task | Align ai-usage-policy.md and prd.md with ADR-005, 008, 009, 010 and 011 (Gate 2 decision 13) | AIAD-91 | docs, risk:high, sprint-1 | S | [#15](https://github.com/code-invention/ai-analytical-dashboard/pull/15) |
+| [AIAD-108](backlog/items/AIAD-108.md) | task | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 
 ## Ready (0)
 
 _None_
 
-## Backlog (212)
+## Backlog (211)
 
 | Key | Type | Title | Parent | Labels | Est | PR |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -130,7 +131,6 @@ _None_
 | [AIAD-95](backlog/items/AIAD-95.md) | story | REQ-083 Support desktop browsers with an English interface | AIAD-12 | frontend |  |  |
 | [AIAD-96](backlog/items/AIAD-96.md) | story | REQ-084 Isolate environments on the shared VM | AIAD-12 | devops, risk:high |  |  |
 | [AIAD-97](backlog/items/AIAD-97.md) | story | REQ-085 Onboard the EW-Tec and futurebrains tenants after Code Invention | AIAD-10 | backend, devops, data, risk:high |  |  |
-| [AIAD-108](backlog/items/AIAD-108.md) | task | Create deploy/compose.yaml and deploy/.env.example from architecture §12 (Gate 2 decision 10) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-109](backlog/items/AIAD-109.md) | task | Add a CI check of deploy/compose.yaml for ports, limits, restart policy and networks | AIAD-96 | devops, risk:high, sprint-1 | S |  |
 | [AIAD-110](backlog/items/AIAD-110.md) | task | Write the forced-command deploy script for the VM | AIAD-96 | devops, risk:high, sprint-1 | M |  |
 | [AIAD-111](backlog/items/AIAD-111.md) | task | Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH forced command) | AIAD-96 | devops, risk:high, sprint-1 | M |  |
