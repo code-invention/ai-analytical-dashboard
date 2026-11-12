@@ -2,7 +2,7 @@
 key: AIAD-104
 type: task
 title: Scaffold the Python backend package and GET /health
-status: ready
+status: in_review
 parent: AIAD-74
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1010
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/13
 ---
 ## Goal
 The repository has a runnable FastAPI app in the package `aiad` with `GET /health` (200 when `SELECT 1` succeeds within 2 s, else 503, body `{"status":"ok"}` only), plus lint, type check and tests.
@@ -32,3 +33,5 @@ Brief: [docs/tasks/AIAD-104.md](../../tasks/AIAD-104.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (planner): backlog -> ready
+- 2026-11-11: ready -> in_progress
+- 2026-11-11: in_progress -> in_review
