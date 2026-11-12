@@ -1,0 +1,177 @@
+"""Script tests for deploy/deploy.sh with a stub `docker` (and `id`) on PATH."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "deploy.sh"
+SHA = "0123456789abcdef0123456789abcdef01234567"
+DIGEST_WEB = "sha256:" + "a" * 64
+DIGEST_API = "sha256:" + "b" * 64
+BASH = shutil.which("bash")
+
+pytestmark = pytest.mark.skipif(BASH is None, reason="bash needed")
+
+DOCKER_STUB = """#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+[[ -n "${STUB_FAIL:-}" && "$*" == *"$STUB_FAIL"* ]] && exit 1
+case "$*" in
+  "compose ps -q web") echo cid-web ;;
+  "compose ps -q api") echo cid-api ;;
+  "inspect --format {{.Image}} cid-web") echo img-web ;;
+  "inspect --format {{.Image}} cid-api") echo img-api ;;
+  "image inspect --format {{index .RepoDigests 0}} img-web") echo "ghcr.io/x/web@$DIGEST_WEB" ;;
+  "image inspect --format {{index .RepoDigests 0}} img-api") echo "ghcr.io/x/api@$DIGEST_API" ;;
+  *"aiad eval"*) [[ "${STUB_EVAL_CLI:-0}" == 1 ]] || exit 1 ;;
+esac
+exit 0
+"""
+
+BAD_INPUTS = [
+    "deploy abc; rm -rf /",
+    SHA,
+    f"deploy {SHA} extra",
+    f"deploy {SHA.upper()}",
+    "deploy abc",
+    f"deploy {SHA}\nid",
+    "",
+]
+
+
+def write_stub(path, text):
+    path.write_text(text, newline="\n")
+    path.chmod(0o755)
+
+
+@pytest.fixture
+def env(tmp_path):
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    write_stub(stubs / "docker", DOCKER_STUB)
+    write_stub(stubs / "id", '#!/usr/bin/env bash\necho "$STUB_USER"\n')
+    stack = tmp_path / "stacks" / "aiad-dev"
+    stack.mkdir(parents=True)
+    log = tmp_path / "docker.log"
+    log.write_text("")
+    base = {
+        **os.environ,
+        "PATH": f"{stubs.as_posix()}{os.pathsep}{os.environ['PATH']}",
+        "AIAD_STACKS_ROOT": (tmp_path / "stacks").as_posix(),
+        "AIAD_HEALTH_TRIES": "2",
+        "AIAD_HEALTH_DELAY": "0",
+        "STUB_LOG": log.as_posix(),
+        "STUB_USER": "deploy-dev",
+        "DIGEST_WEB": DIGEST_WEB,
+        "DIGEST_API": DIGEST_API,
+    }
+    return base, stack, log
+
+
+def run(env, command, **extra):
+    base, _, log = env
+    proc = subprocess.run(
+        [BASH, str(SCRIPT)],
+        env={**base, "SSH_ORIGINAL_COMMAND": command, **extra},
+        capture_output=True,
+        text=True,
+    )
+    calls = [x for x in log.read_text().splitlines() if x]
+    return proc, calls
+
+
+@pytest.mark.req("REQ-084")
+@pytest.mark.parametrize("command", BAD_INPUTS)
+def test_req_084_rejects_other_input_without_docker(env, command):
+    proc, calls = run(env, command)
+    assert proc.returncode == 2
+    assert calls == []
+
+
+@pytest.mark.req("REQ-084")
+@pytest.mark.parametrize("user", ["root", "deploy-prod", "deploy-dev2", "deploy"])
+def test_req_084_rejects_other_users_without_docker(env, user):
+    proc, calls = run(env, f"deploy {SHA}", STUB_USER=user)
+    assert proc.returncode == 2
+    assert calls == []
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_deploy_pulls_and_starts_the_sha_tag(env):
+    proc, calls = run(env, f"deploy {SHA}")
+    assert proc.returncode == 0, proc.stderr
+    order = ["compose pull", "compose run --rm migrate", "compose up -d"]
+    assert [c for c in calls if c in order] == order
+    out = json.loads(proc.stdout)
+    assert out["env"] == "dev" and out["sha"] == SHA and out["status"] == "ok"
+    assert (out["pull"], out["migrate"], out["up"], out["health"]) == ("ok",) * 4
+    assert out["eval"] == "skipped"
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_image_tag_is_the_sha(env):
+    _, stack, _ = env
+    write_stub(
+        stack.parents[1] / "bin" / "docker",
+        '#!/usr/bin/env bash\necho "$*|$IMAGE_TAG" >> "$STUB_LOG"\n',
+    )
+    _, calls = run(env, f"deploy {SHA}")
+    assert f"compose pull|{SHA}" in calls
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_summary_holds_image_digests(env):
+    proc, _ = run(env, f"deploy {SHA}")
+    assert json.loads(proc.stdout)["images"] == {"web": DIGEST_WEB, "api": DIGEST_API}
+
+
+@pytest.mark.req("REQ-084")
+def test_req_084_staging_user_selects_staging_stack(env):
+    _, stack, _ = env
+    (stack.parent / "aiad-staging").mkdir()
+    proc, _ = run(env, f"deploy {SHA}", STUB_USER="deploy-staging")
+    assert proc.returncode == 0
+    assert json.loads(proc.stdout)["env"] == "staging"
+
+
+@pytest.mark.req("REQ-062")
+def test_req_062_failing_health_check_fails_the_deploy(env):
+    proc, calls = run(env, f"deploy {SHA}", STUB_FAIL="wget")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1
+    assert out["status"] == "failed" and out["health"] == "failed"
+    assert out["eval"] == "skipped" and out["images"] == {}
+    assert sum("wget" in c for c in calls) == 2
+
+
+@pytest.mark.req("REQ-084")
+@pytest.mark.parametrize(
+    "failing,key", [("compose pull", "pull"), ("run --rm migrate", "migrate"), ("up -d", "up")]
+)
+def test_req_084_a_failed_step_stops_later_steps(env, failing, key):
+    proc, calls = run(env, f"deploy {SHA}", STUB_FAIL=failing)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["status"] == "failed" and out[key] == "failed"
+    later = {"pull": "migrate", "migrate": "up -d", "up": "wget"}[key]
+    assert not any(later in c for c in calls)
+
+
+@pytest.mark.req("REQ-041")
+def test_req_041_eval_runs_with_cases_from_env_file_when_cli_exists(env):
+    _, stack, _ = env
+    (stack / ".env").write_text("EVAL_SMOKE_CASES=10\nSOME_SECRET=synthetic-value\n")
+    proc, calls = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 0 and out["eval"] == "ok"
+    assert "compose exec -T api aiad eval --cases 10" in calls
+    assert "synthetic-value" not in proc.stdout + proc.stderr
+
+
+@pytest.mark.req("REQ-041")
+def test_req_041_failed_eval_fails_the_deploy(env):
+    proc, _ = run(env, f"deploy {SHA}", STUB_EVAL_CLI="1", STUB_FAIL="eval --cases")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["eval"] == "failed" and out["status"] == "failed"

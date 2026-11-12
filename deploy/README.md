@@ -21,3 +21,17 @@ docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
 
 Networks: `app` (web, api) and `internal` (api, worker, db, migrate) are `internal: true`. `egress` is for api and worker. No service publishes a port.
 Run migrations once per deploy: `docker compose run --rm migrate`.
+
+## Deploy script (`deploy.sh`)
+
+IT Operations installs it root-owned (`root:root`, mode `755`) as `/usr/local/bin/aiad-deploy`. It is the forced command of the `deploy-dev` and `deploy-staging` SSH keys (`command="/usr/local/bin/aiad-deploy",restrict`).
+
+- Input: `deploy <40-hex SHA>` in `$SSH_ORIGINAL_COMMAND`. Any other input, or any other user, exits 2 before the first docker command.
+- The user name selects the environment and the stack folder `/opt/stacks/aiad-<env>`.
+- Steps: `docker compose pull`, `docker compose run --rm migrate`, `docker compose up -d`, a health check of `GET /health` inside `web` (30 tries, 2 s apart), the evaluation run, the image digests.
+- The evaluation run starts only when `aiad eval` exists in the `api` image. It reads `EVAL_SMOKE_CASES` from `.env` (`0` or unset means the full set). Otherwise the summary has `"eval":"skipped"`.
+- Stdout is one JSON line: `{"env","sha","pull","migrate","up","health","eval","images","status"}`. Docker output goes to stderr. The script never prints `.env` values.
+- Exit codes: `0` ok, `1` a step failed (`"status":"failed"`, later steps `skipped`), `2` rejected input or user.
+- `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY` exist for the tests. Do not set them for the SSH user.
+
+Tests (stub `docker`): `cd deploy && python -m pytest -q tests`
