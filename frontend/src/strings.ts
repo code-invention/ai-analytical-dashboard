@@ -1,0 +1,9 @@
+// All UI text is English (REQ-083). One place keeps the copy easy to review.
+export const strings = {
+  appName: 'AIAD',
+  skipToContent: 'Skip to main content',
+  navLabel: 'Main',
+  navHome: 'Home',
+  homeTitle: 'Welcome to AIAD',
+  homeIntro: 'Your analytical dashboards will appear here.',
+};
