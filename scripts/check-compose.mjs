@@ -1,0 +1,58 @@
+// Checks the output of `docker compose config --format json` against REQ-084.
+// Usage: docker compose -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const APP_SERVICES = ['web', 'api'];
+const LONG_RUNNING_RESTART = ['unless-stopped', 'always'];
+
+const isSet = (v) => v !== undefined && v !== null && v !== '' && Number(v) !== 0;
+const networkNames = (service) =>
+  Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {});
+
+export function checkCompose(config) {
+  const problems = [];
+  const networks = config.networks ?? {};
+  for (const [name, service] of Object.entries(config.services ?? {})) {
+    const fail = (msg) => problems.push(`${name}: ${msg}`);
+    if ((service.ports ?? []).length > 0) fail('publishes a port (use the proxy network instead)');
+    const limits = service.deploy?.resources?.limits ?? {};
+    if (!isSet(limits.cpus)) fail('has no CPU limit (deploy.resources.limits.cpus)');
+    if (!isSet(limits.memory)) fail('has no memory limit (deploy.resources.limits.memory)');
+    // A one-off service (with profiles) may use restart "no"; a long-running one may not.
+    const oneOff = (service.profiles ?? []).length > 0;
+    const allowed = oneOff ? [...LONG_RUNNING_RESTART, 'no'] : LONG_RUNNING_RESTART;
+    if (!allowed.includes(service.restart)) {
+      fail(`restart policy is ${JSON.stringify(service.restart)}, expected one of ${allowed.join(', ')}`);
+    }
+    const joined = networkNames(service);
+    if (joined.includes('app') && !APP_SERVICES.includes(name)) {
+      fail(`joins network "app"; only ${APP_SERVICES.join(' and ')} may`);
+    }
+    if (name === 'db') {
+      for (const net of joined) {
+        if (networks[net]?.internal !== true) fail(`joins network "${net}", which is not internal`);
+      }
+      if (joined.length === 0) fail('joins no network, so it would use the non-internal default');
+    }
+  }
+  return problems;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  let config;
+  try {
+    config = JSON.parse(readFileSync(0, 'utf8'));
+  } catch (err) {
+    console.error(`check-compose: input is not JSON (${err.message})`);
+    process.exit(2);
+  }
+  if (!config.services || Object.keys(config.services).length === 0) {
+    console.error('check-compose: no services in the input');
+    process.exit(2);
+  }
+  const problems = checkCompose(config);
+  for (const p of problems) console.error(`check-compose: ${p}`);
+  if (problems.length > 0) process.exit(1);
+  console.log(`check-compose: ${Object.keys(config.services).length} services OK`);
+}
