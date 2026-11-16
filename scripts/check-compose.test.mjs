@@ -32,6 +32,18 @@ test('[REQ-084] a published port fails and names the service', () => {
   assert.match(r.stderr, /web: publishes a port/);
 });
 
+test('[REQ-084] network_mode fails: host opens all ports, service: joins another network', () => {
+  const c = good();
+  c.services.api.network_mode = 'host';
+  delete c.services.api.networks;
+  c.services.migrate.network_mode = 'service:web';
+  delete c.services.migrate.networks;
+  assert.deepEqual(checkCompose(c), [
+    'api: uses network_mode "host"; use networks instead',
+    'migrate: uses network_mode "service:web"; use networks instead',
+  ]);
+});
+
 test('[REQ-084] a missing CPU or memory limit fails', () => {
   const c = good();
   delete c.services.api.deploy.resources.limits.cpus;

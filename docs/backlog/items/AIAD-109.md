@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-109.md](../../tasks/AIAD-109.md) · Requirements: REQ-08
 - 2026-11-12 (orchestrator): From the PR #17 review: add docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q to CI here; AIAD-108 left it out of ci.yml to avoid a conflict with AIAD-106.
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
+- 2026-11-16: Tests use one inline fixture in the shape of docker compose config JSON, not separate fixture files; each rule has its own test (PR #31 review, low).

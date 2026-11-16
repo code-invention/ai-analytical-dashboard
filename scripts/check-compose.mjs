@@ -16,6 +16,9 @@ export function checkCompose(config) {
   for (const [name, service] of Object.entries(config.services ?? {})) {
     const fail = (msg) => problems.push(`${name}: ${msg}`);
     if ((service.ports ?? []).length > 0) fail('publishes a port (use the proxy network instead)');
+    // host mode opens every listening port on the VM; service:/container: modes join another
+    // service's networks (for example "app") without a networks key, so no rule below sees them.
+    if (service.network_mode !== undefined) fail(`uses network_mode "${service.network_mode}"; use networks instead`);
     const limits = service.deploy?.resources?.limits ?? {};
     if (!isSet(limits.cpus)) fail('has no CPU limit (deploy.resources.limits.cpus)');
     if (!isSet(limits.memory)) fail('has no memory limit (deploy.resources.limits.memory)');
