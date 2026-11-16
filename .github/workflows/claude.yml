@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # held: claude-code-action issue 1721 (checkout v6+ credential file), PR 34
+      - uses: actions/checkout@v7 # held: claude-code-action issue 1721 (checkout v6+ credential file), PR 34
         with:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@v1
@@ -49,7 +49,7 @@ jobs:
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude'))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # held: claude-code-action issue 1721 (checkout v6+ credential file), PR 34
+      - uses: actions/checkout@v7 # held: claude-code-action issue 1721 (checkout v6+ credential file), PR 34
         with:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@v1
