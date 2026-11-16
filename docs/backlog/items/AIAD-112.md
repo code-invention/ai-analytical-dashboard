@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-07
 - 2026-11-11: installed compose.yaml and deploy.sh pull by digest (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-16: IT Operations reported Dev and Staging ready (stack folders, .env mode 600, aiad-deploy forced command, ghcr login, edge network); open: OpenAI values from the Tech Lead, the Dev api to Staging db check and the confirmation PR. Key format given to IT Operations: CREDENTIALS_ENCRYPTION_KEY is 32 random bytes, base64 with padding (ADR-009 amendment).
+- 2026-11-16: IT Operations (2026-11-16): OpenAI projects 'AIAD Dev' and 'AIAD Staging' with EU data residency, one key and a monthly budget each; OPENAI_BASE_URL is the EU endpoint in both .env files. EU eligibility of models and endpoints is a constraint in the AIAD-144 brief.

@@ -19,6 +19,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- EU projects (IT Operations, 2026-11-16): Dev and Staging use the OpenAI projects "AIAD Dev" and "AIAD Staging" with EU data residency. The adapter reads `OPENAI_BASE_URL` (on these projects `https://eu.api.openai.com/v1`) and never hard-codes the host. Use only endpoints and models that OpenAI lists as eligible for EU data residency; check the current list when you pick the defaults, and record the result in the PR. The Sprint 2 evaluation picks the chat model from that list only.
 - No provider SDK type leaks out of the package.
 - API keys only from settings; never logged (REQ-070).
 - Use the official `openai` Python SDK (MIT) for both adapters.
