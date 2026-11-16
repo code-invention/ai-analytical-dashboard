@@ -17,8 +17,8 @@ IT Operations creates the single-tenant app registration (one redirect URI per e
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 
 ## Done when
-- [ ] Redirect URIs `https://aiad-dev.code-invention.com/api/auth/callback` and the Staging URI exist; Production follows before Gate 4.
-- [ ] The ID token emits only groups assigned to the app (no group overage).
-- [ ] The group object IDs reach the Tech Lead for `aiad tenant-groups set` (task "roles from Entra groups").
-- [ ] Orges Avdiu is in the Code Invention Management and Admin groups (requirements, Personas).
-- [ ] Confirmation: IT Operations confirms with a comment on this item.
+- [x] Redirect URIs `https://aiad-dev.code-invention.com/api/auth/callback` and the Staging URI exist. Production gets its own app registration before Gate 4 (tracked in AIAD-216).
+- [x] The ID token emits only groups assigned to the app (no group overage).
+- [x] The group object IDs reach the Tech Lead for `aiad tenant-groups set` (task "roles from Entra groups").
+- [x] Orges Avdiu is in the Code Invention Management and Admin groups (requirements, Personas).
+- [x] Confirmation: IT Operations confirmed by e-mail to the Tech Lead on 2026-11-16; the Orchestrator recorded it in the item log.
