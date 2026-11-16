@@ -2,7 +2,7 @@
 key: AIAD-114
 type: task
 title: Create database roles, schemas and the set_config revoke with Alembic
-status: in_review
+status: done
 parent: AIAD-78
 labels:
   - backend
@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-114.md](../../tasks/AIAD-114.md) · Requirements: REQ-06
 - 2026-11-12 (orchestrator): From the PR #17 review: backend/Dockerfile copies only .venv into the runtime stage, so the migrate service has no alembic.ini or migrations/. COPY them into the runtime stage here (or in AIAD-110) and check that docker compose run --rm migrate works.
 - 2026-11-12 (orchestrator): backlog -> in_progress
 - 2026-11-12: in_progress -> in_review
+- 2026-11-16: PR #29 is about 505 changed lines, over the 400-line goal. About 280 lines are tests and fixtures that the three review rounds asked for. Not split, because the roles and their tests belong together (orchestrator, 2026-11-16).
+- 2026-11-16: in_review -> done

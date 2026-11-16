@@ -123,7 +123,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations and backups only; EXECUTE `set_config` |
 | `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
 | `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()`; EXECUTE `set_config` |
-| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
+| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
 The agent's widget apply path does not use `aiad_ai`; the API writes the approved widget as `aiad_app` after it checks the approval (REQ-043, ADR-006).
@@ -362,7 +362,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | --- | --- | --- |
 | `POSTGRES_DB`, `POSTGRES_USER` | db | |
 | `POSTGRES_PASSWORD` | db | S |
-| `AIAD_OWNER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, `AIAD_WORKER_DB_PASSWORD`, `AIAD_AI_DB_PASSWORD` | db (init), api, worker | S |
+| `AIAD_OWNER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, `AIAD_WORKER_DB_PASSWORD` | db (init), api, worker | S |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME` | api, worker | |
 | `DATABASE_POOL_SIZE` | api, worker | |
 
