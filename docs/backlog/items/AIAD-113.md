@@ -3,7 +3,7 @@ key: AIAD-113
 type: task
 title: "Walking skeleton: browser → web → api → db on Dev, with nginx proxy
   rules and security headers"
-status: in_progress
+status: in_review
 parent: AIAD-74
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1100
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/40
 ---
 ## Goal
 One end-to-end path works on Dev: the SPA loads from `web`, calls `/health` and a `GET /api/ping` that runs `SELECT 1` without a tenant context and reads no tenant data, and the page shows the result; `web` proxies `/api/*` and `/health`, passes SSE through and sets the security headers.
@@ -38,3 +39,5 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-16: backlog -> in_progress
+- 2026-11-16: in_progress -> in_review
+- 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/40. Follow-up from the PR #40 review: a CI job that starts Compose and runs skeleton.spec.ts (workflow change); the item is created after PR #41 merges, to avoid a key clash.

@@ -21,6 +21,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Must merge before Gate 4: it removes the unauthenticated `GET /api/ping` from AIAD-113 (`ping.py`, `skeleton.ts` and the page check). The Gate 4 release pack lists it as a precondition (PR #40 review).
 - No token reaches the browser (REQ-050, REQ-068).
 - Remove the pre-auth `GET /api/ping` (AIAD-113) from `backend/src/aiad/main.py` if it exists, and point `frontend/e2e/skeleton.spec.ts` at `/health` (PR #6 review finding 3).
 - Use a fake OIDC provider (local JWKS) in tests; no real Entra calls in CI.
