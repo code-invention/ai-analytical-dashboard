@@ -1,10 +1,11 @@
 // Checks the output of `docker compose config --format json` against REQ-084.
-// Usage: docker compose -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs
+// Usage: docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const APP_SERVICES = ['web', 'api'];
 const LONG_RUNNING_RESTART = ['unless-stopped']; // REQ-084 names this policy only.
+const ONE_OFF_SERVICES = ['migrate']; // may use restart "no", and only behind a profile
 
 const isSet = (v) => v !== undefined && v !== null && v !== '' && Number(v) !== 0;
 const networkNames = (service) =>
@@ -22,8 +23,8 @@ export function checkCompose(config) {
     const limits = service.deploy?.resources?.limits ?? {};
     if (!isSet(limits.cpus)) fail('has no CPU limit (deploy.resources.limits.cpus)');
     if (!isSet(limits.memory)) fail('has no memory limit (deploy.resources.limits.memory)');
-    // A one-off service (with profiles) may use restart "no"; a long-running one may not.
-    const oneOff = (service.profiles ?? []).length > 0;
+    // A listed one-off service behind a profile may use restart "no"; any other service may not.
+    const oneOff = ONE_OFF_SERVICES.includes(name) && (service.profiles ?? []).length > 0;
     const allowed = oneOff ? [...LONG_RUNNING_RESTART, 'no'] : LONG_RUNNING_RESTART;
     if (!allowed.includes(service.restart)) {
       fail(`restart policy is ${JSON.stringify(service.restart)}, expected one of ${allowed.join(', ')}`);
@@ -34,7 +35,9 @@ export function checkCompose(config) {
     }
     if (name === 'db') {
       for (const net of joined) {
-        if (networks[net]?.internal !== true) fail(`joins network "${net}", which is not internal`);
+        // Compose never creates an external network, so its "internal" flag has no effect.
+        const n = networks[net];
+        if (n?.internal !== true || n?.external) fail(`joins network "${net}", which is not internal`);
       }
       if (joined.length === 0) fail('joins no network, so it would use the non-internal default');
     }

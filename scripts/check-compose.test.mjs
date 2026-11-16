@@ -66,6 +66,15 @@ test('[REQ-084] a missing restart policy fails; "no" only passes for a one-off p
   assert.ok(!p.some((m) => m.startsWith('migrate:')));
 });
 
+test('[REQ-084] restart "no" passes only for a listed one-off service behind a profile', () => {
+  const c = good();
+  c.services.debug = { ...c.services.migrate, profiles: ['debug'] };
+  delete c.services.migrate.profiles;
+  const p = checkCompose(c);
+  assert.ok(p.some((m) => m.startsWith('debug: restart policy')));
+  assert.ok(p.some((m) => m.startsWith('migrate: restart policy')));
+});
+
 test('[REQ-084] a service other than web or api on "app" fails', () => {
   const c = good();
   c.services.worker = { ...c.services.db, networks: ['internal', 'app'] };
@@ -78,6 +87,13 @@ test('[REQ-084] db on a non-internal network, or on none, fails', () => {
   assert.deepEqual(checkCompose(c), ['db: joins network "egress", which is not internal']);
   delete c.services.db.networks;
   assert.match(checkCompose(c)[0], /^db: joins no network/);
+});
+
+test('[REQ-084] db on an external network fails even when it is marked internal', () => {
+  const c = good();
+  c.networks.edge = { name: 'edge', external: true, internal: true };
+  c.services.db.networks = { internal: null, edge: null };
+  assert.deepEqual(checkCompose(c), ['db: joins network "edge", which is not internal']);
 });
 
 test('[REQ-084] the CLI exits 0 for a good config and 2 for bad input', () => {
