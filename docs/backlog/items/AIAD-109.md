@@ -3,7 +3,7 @@ key: AIAD-109
 type: task
 title: Add a CI check of deploy/compose.yaml for ports, limits, restart policy
   and networks
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1060
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/31
 ---
 ## Goal
 CI fails when any service publishes a port, lacks CPU or memory limits or the restart policy, when a service other than `web`/`api` joins `app`, or when `db` joins a non-internal network.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-109.md](../../tasks/AIAD-109.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #17 review: add docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q to CI here; AIAD-108 left it out of ci.yml to avoid a conflict with AIAD-106.
 - 2026-11-16: backlog -> in_progress
+- 2026-11-16: in_progress -> in_review
