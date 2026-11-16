@@ -182,6 +182,6 @@ def test_req066_migrate_job_builds_the_aiad_owner_url_from_the_environment(
     url = make_url(owner_url)
     monkeypatch.setenv("AIAD_OWNER_DB_PASSWORD", str(url.password))
     monkeypatch.setenv("DATABASE_HOST", str(url.host))
-    monkeypatch.setenv("DATABASE_PORT", str(url.port))
+    monkeypatch.setenv("DATABASE_PORT", str(url.port or 5432))
     monkeypatch.setenv("DATABASE_NAME", str(url.database))
     command.upgrade(alembic_config(), "head")
