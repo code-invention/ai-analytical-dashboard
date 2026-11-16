@@ -58,9 +58,11 @@ test('[REQ-084] a missing restart policy fails; "no" only passes for a one-off p
   const c = good();
   delete c.services.web.restart;
   c.services.api.restart = 'no';
+  c.services.db.restart = 'always';
   const p = checkCompose(c);
   assert.ok(p.some((m) => m.startsWith('web: restart policy')));
   assert.ok(p.some((m) => m.startsWith('api: restart policy')));
+  assert.ok(p.some((m) => m.startsWith('db: restart policy')));
   assert.ok(!p.some((m) => m.startsWith('migrate:')));
 });
 

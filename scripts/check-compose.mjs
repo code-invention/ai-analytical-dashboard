@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const APP_SERVICES = ['web', 'api'];
-const LONG_RUNNING_RESTART = ['unless-stopped', 'always'];
+const LONG_RUNNING_RESTART = ['unless-stopped']; // REQ-084 names this policy only.
 
 const isSet = (v) => v !== undefined && v !== null && v !== '' && Number(v) !== 0;
 const networkNames = (service) =>
