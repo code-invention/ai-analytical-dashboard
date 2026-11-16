@@ -2,7 +2,7 @@
 key: AIAD-101
 type: task
 title: "External: Entra app registration and Code Invention AIAD groups"
-status: backlog
+status: done
 parent: AIAD-62
 labels:
   - devops
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-101.md](../../tasks/AIAD-101.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-16: IT Operations confirmed (2026-11-16): single-tenant app registration 'AIAD (Dev + Staging)' with the Dev and Staging callback URIs; the ID token carries only the groups assigned to the app (group IDs); 'AIAD Management - Code Invention' and 'AIAD Admin - Code Invention' exist and only their members can sign in; the Tech Lead is in both. Tenant ID, client ID and secret are only in the Dev and Staging .env. Production gets its own registration before go-live. The group object IDs are with the Tech Lead for 'aiad tenant-groups set' (AIAD-124).
+- 2026-11-16: backlog -> done
