@@ -26,7 +26,7 @@ jobs:
         run: |
           echo "::error::deploy-prod must be started from main (got ${{ github.ref }})."
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Gate 4 approved
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.version }}
       # TODO(devops-engineer): add the deploy for environments.production.host
