@@ -16,6 +16,8 @@ concurrency:
 jobs:
   build:
     name: build
+    # A manual run from another branch would build unreviewed code and move the :dev tags.
+    if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     permissions:
       contents: read
