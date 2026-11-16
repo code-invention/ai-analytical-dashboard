@@ -251,7 +251,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | REQ-076 | WCAG 2.1 AA | shadcn/ui (Radix), ECharts `aria` + decal patterns + "show as table"; keyboard grid controls; focus styles; 200% zoom layout; WCAG 1.4.10 Reflow out of scope, min width 1280 px (ADR-015) | axe-core in Playwright on every page (0 serious/critical); manual keyboard and zoom check before Gate 4 |
 | REQ-077 | 0 never-store fields | Allowlist per entity in the connector contract; absence type dropped; upload column warnings | Synthetic payloads with every never-store field → scan of `raw`, `core`, index, logs |
 | REQ-078 | No real data in repo/tests | ADR-008; synthetic fixtures; `eval` tenant | PR review checklist |
-| REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; standard OpenAI API (Gate 2 decision 9), EU endpoint or Azure OpenAI EU by configuration; delivery agents (Claude Code, Anthropic) outside the EU under the per-task permission (ADR-008 amendment) | Endpoint list check in the architecture review; provider switch contract test |
+| REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; OpenAI EU projects with the EU endpoint (ADR-005 amendment, 2026-11-16), Azure OpenAI EU as fallback by configuration; delivery agents (Claude Code, Anthropic) outside the EU under the per-task permission (ADR-008 amendment) | Endpoint list check in the architecture review; provider switch contract test |
 | REQ-080 | ≥ 90% correct per tenant | ADR-013 | Evaluation run results on Staging |
 | REQ-081 | Cap never exceeded beyond in-flight; ≥ 1/n share | Guard node; fair-share limiter | Unit tests; load test with 3 tenants |
 | REQ-082 | Audit 12 months | Daily `app.purge_audit()` job | Test with back-dated rows |
@@ -300,7 +300,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
 | Audit entries (user, question text, tool calls, SQL, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |
-| Model inputs (question text, tool results with names, hours and utilisation) | AIAD → OpenAI API, outside the EU (ADR-005 exception) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
+| Model inputs (question text, tool results with names, hours and utilisation) | AIAD → OpenAI EU project, EU data and inference residency (ADR-005 amendment, 2026-11-16; until then OpenAI API outside the EU) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
 | Real data that a delivery agent sees under the per-task permission (only the fields in the permission's scope) | Delivery agent → Anthropic through Claude Code, outside the EU (ADR-008 amendment) | Not stored by AIAD; the task brief records the permission | Anthropic only | Claude Team plan (Tech Lead, 2026-11-12; AIAD-234 decision 5): commercial terms, no training on inputs; retention per Anthropic's commercial terms, not controlled by AIAD |
 | Application logs (user ID, request ID, status, timings) | AIAD | Docker json-file logs on the VM | IT Operations | Log rotation 7 days (5 × 20 MB per container) |
 | Backups (full Production database + uploads) | AIAD | Off-site EU backup storage, encrypted | IT Operations | 14 daily + 8 weekly copies (≈ 10 weeks) |
@@ -387,13 +387,13 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | Name | S | Purpose |
 | --- | --- | --- |
 | `AI_PROVIDER` | | `openai` or `azure_openai` |
-| `OPENAI_BASE_URL` | | `https://api.openai.com/v1` (EU endpoint later by configuration only) |
+| `OPENAI_BASE_URL` | | Required, no default: `https://eu.api.openai.com/v1` in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). The app fails fast at start-up if it is missing (ADR-005 amendment, 2026-11-16) |
 | `OPENAI_API_KEY` | S | Project key |
-| `OPENAI_PROJECT_ID` | | AIAD project |
+| `OPENAI_PROJECT_ID` | | The environment's own OpenAI EU project |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` | | Fallback |
 | `AZURE_OPENAI_API_KEY` | S | Fallback |
 | `AI_CHAT_MODEL`, `AI_SMALL_MODEL`, `AI_EMBEDDING_MODEL` | | Model names |
-| `AI_PRICE_TABLE` | | Path or JSON for cost per model (incl. regional uplift) |
+| `AI_PRICE_TABLE` | | Path or JSON for cost per model (incl. the 1.1 times EU uplift for models released on or after 2026-03-05) |
 
 **worker**
 
@@ -420,7 +420,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | --- | --- |
 | OQ-02 | Accept the `.env` exception (ADR-009): mode 600, owner the deploy user, no secret in Compose or images; source credentials AES-256-GCM encrypted in the database with the key in `.env`; rotation at handover. |
 | OQ-05 | Admins without Management see audit metadata only (user, time, step, tool, tokens, cost, duration, status); question, SQL and result text only for Management of the same tenant. |
-| OQ-09 | Answered (Tech Lead decision at Gate 2, 2026-11-10): use the standard OpenAI API now, with no EU project request. The EU endpoint or Azure OpenAI EU stays available by configuration (ADR-005). |
+| OQ-09 | Answered (Tech Lead decision at Gate 2, 2026-11-10): use the standard OpenAI API now, with no EU project request. **Changed 2026-11-16 (Tech Lead, ADR-005 amendment):** OpenAI EU projects with `https://eu.api.openai.com/v1` in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). EU-eligible models and endpoints only; 1.1 times the global rate for models released on or after 2026-03-05. |
 | OQ-10 | Two-part evaluation (ADR-013): synthetic set (≈ 50 cases, ≥ 10 injection cases) in the repository on every deploy; management set per tenant on Staging, expected answers confirmed by the COO, stored only in the Staging database. |
 | OQ-11 | EW-Tec and futurebrains users as B2B guests in the Code Invention directory; one single-tenant app registration; IT Ops creates "AIAD Management/Admin – <tenant>" groups before each onboarding. |
 | OQ-14 | AIAD uses at most 50% of the remaining quota per window (MOCO ≤ 60 requests per 2 minutes); backfills outside 08:00–18:00 Europe/Berlin when possible; reconciliation at 02:00. |
@@ -455,7 +455,7 @@ The fixed choices stay. These points need a Tech Lead decision, a document updat
 | 9 | Ubuntu 22.04 standard support ends April 2027, about four months after go-live. | Unplanned OS upgrade after handover. | IT Ops plans the shared VM upgrade to 24.04 before April 2027. |
 | 10 | `docs/ai-usage-policy.md` §1 says OpenAI "with EU data residency and a DPA"; §2 says `client_data_allowed: false` and written consent; §3 says secrets only in GitHub or Azure. | Conflicts with the Tech Lead's decisions (no GDPR paperwork, per-task permission, `.env` on the VM). | Resolved: AIAD-107 (PR #15) and AIAD-234 updated the policy text, referencing ADR-005, ADR-008 and ADR-009. |
 | 11 | PRD §7 Client policies and §4/§9 still require a change request for scope changes and cuts; OQ-44 says no change request for the third tenant. | Unclear process for future cuts. | Clarify in the PRD: the third tenant needs none; cuts still follow §9 unless the Tech Lead decides otherwise. |
-| 12 | AI calls use the standard OpenAI API, not the EU endpoint (Tech Lead decision at Gate 2, 2026-11-10). | AI processing is not EU-only. | Stateless calls only (`store=false`); the EU endpoint or Azure OpenAI EU is a configuration change (ADR-005). The docs-alignment task (Gate 2 decision 13) also covers the PRD: it still names an EU AI provider at `docs/prd.md` lines 262, 288, 373, 400, 416 and 444 (PRD §5 and §7, the risk table and the diagram). |
+| 12 | AI calls use the standard OpenAI API, not the EU endpoint (Tech Lead decision at Gate 2, 2026-11-10). **Resolved 2026-11-16:** OpenAI EU projects (ADR-005 amendment). | AI processing is not EU-only (until 2026-11-16). | Resolved: OpenAI EU projects in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216) (ADR-005 amendment). Only EU-eligible models and endpoints are used; AIAD-144 records the check. Stateless calls only (`store=false`). Azure OpenAI EU stays the fallback by configuration. The PRD (§5, §7, the risk table and the diagram) and REQ-079 now state the EU projects (2026-11-16). |
 | 13 | REQ-041 "evaluation on every deploy" × Dev deploys on every merge. | Token cost and slower Dev deploys. | 10-case smoke subset on Dev; full set on Staging and Production (ADR-013). |
 | 14 | LangGraph checkpointer tables have no `tenant_id` (REQ-016 asks for it on every table in the four schemas). | Gap in the schema rule. | Separate schema `agent` with RLS on the `thread_id` prefix (ADR-003). |
 | 15 | PRD "curated read-only views" with RLS: Postgres materialized views do not support RLS, and plain views over large tables may miss the 2 s target. | Isolation gap or slow dashboards. | Curated views + aggregate tables with RLS, refreshed after sync (ADR-003). |
@@ -464,7 +464,7 @@ The fixed choices stay. These points need a Tech Lead decision, a document updat
 | 18 | GitHub Free: 2,000 Actions minutes per month for private repositories; default spending limit USD 0. Two image builds per deploy, CI and PR reviews during the build sprints can use more. ghcr.io is free today, with one month's notice of change. | Workflows stop when minutes run out. | Cache Docker layers and dependencies; build images once per SHA; watch usage; set a small spending limit if needed. |
 | 19 | REQ-061 asks to restore "to a separate environment"; the PRD names no host for it. | Restore test has no target. | Production stays on the shared VM (Gate 2 decision 1). IT Ops runs the monthly restore test at night on the shared VM, in a temporary `aiad-restore` Compose project with a memory limit. Dev is stopped for the duration of the test. The project is deleted after the test. |
 | 20 | REQ-080 is "per tenant on every Staging deploy", but EW-Tec and futurebrains have no data until onboarding. | Unmeasurable for them in v1. | Applies per tenant from its onboarding (REQ-085), consistent with the v1 acceptance scope. |
-| 21 | REQ-079 "our data stored in the EU and the AI provider switchable": Entra ID, GitHub, the alert mail service and the OpenAI API receive data. OpenAI is a non-EU recipient (ADR-005 exception), and so is Anthropic for real data that a delivery agent sees under the per-task permission (ADR-008 amendment); Entra ID and GitHub are global services. | Review finding. | GitHub and ghcr.io receive code and images only; Entra receives login data only; alert mails carry no record content and use an EU mail service; OpenAI receives model inputs only, with `store=false` (§9); Anthropic receives only the data in the scope of a recorded per-task permission. |
+| 21 | REQ-079 "our data stored in the EU and the AI provider switchable": Entra ID, GitHub, the alert mail service and the OpenAI API receive data. OpenAI processes model inputs in its EU projects (ADR-005 amendment, 2026-11-16; before that date OpenAI was a non-EU recipient under an ADR-005 exception). Anthropic is a non-EU recipient for real data that a delivery agent sees under the per-task permission (ADR-008 amendment); Entra ID and GitHub are global services. | Review finding. | GitHub and ghcr.io receive code and images only; Entra receives login data only; alert mails carry no record content and use an EU mail service; OpenAI receives model inputs only, in the EU projects, with `store=false` (§9); Anthropic receives only the data in the scope of a recorded per-task permission. |
 | 22 | PRD §7 says the webhook paths are public on Staging, which is otherwise VPN-only. | Proxy configuration exception. | Per-path allow in the Staging `vhost.d` file, only if webhooks ship (REQ-014, Could). |
 
 ## 15. Cost estimate
@@ -490,7 +490,8 @@ Shared items: GitHub Actions on Free (2,000 minutes per month included). During 
 ### 15.2 Product runtime AI (OpenAI), per month
 
 Assumptions:
-- Prices per 1M tokens (2026-11-10, standard tier): mid-tier chat model USD 2.50 input / 0.25 cached / 15.00 output (gpt-5.4 list price); small model USD 0.75 / 0.075 / 4.50 (gpt-5.4-mini); `text-embedding-3-small` USD 0.02. EU data residency adds 10% for models released on or after 2026-03-05 (applied to chat, not to the 2024 embedding model). The final chat model comes from the Sprint 2 evaluation.
+- Prices per 1M tokens (2026-11-10, standard tier): mid-tier chat model USD 2.50 input / 0.25 cached / 15.00 output (gpt-5.4 list price); small model USD 0.75 / 0.075 / 4.50 (gpt-5.4-mini); `text-embedding-3-small` USD 0.02. EU data residency adds 10% for models released on or after 2026-03-05 (applied to chat, not to the 2024 embedding model). The table below uses the standard-tier prices. The final chat model comes from the Sprint 2 evaluation, from the EU-eligible models only.
+- EU projects (Tech Lead decision, 2026-11-16, ADR-005 amendment): AIAD uses OpenAI EU projects in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). The 10% uplift therefore applies to all chat and evaluation calls on models released on or after 2026-03-05 (both example models). With the uplift: total ≈ USD 360 per month on the mid-tier model and ≈ USD 115 on the small model; v1 ≈ USD 220 and ≈ USD 70.
 - Users and use: Code Invention 8 active Management users, EW-Tec 5, futurebrains 4; 5 questions per user per working day; 21 working days.
 - Per question: 4 model calls (tool loop), 32k input tokens in total (half cached: system prompt, tool schemas, history), 2.5k output tokens. Cost per question: ≈ USD 0.090 (mid-tier) or ≈ USD 0.027 (small).
 - Evaluation: Dev 60 deploys × 10 cases; Staging 8 release deploys × 50 synthetic cases; Production 2 × 50; management set 30 questions × 8 Staging deploys per onboarded tenant. Grading calls use the small model (negligible).
@@ -626,7 +627,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-076 | WCAG 2.1 AA | web (shadcn/ui, ECharts aria, keyboard grid) | — | ADR-001, ADR-012, ADR-015 |
 | REQ-077 | Never-store list, minimization | connector allowlists, PII inventory (§9) | — | ADR-007, ADR-003 |
 | REQ-078 | Real data outside production | process, synthetic fixtures, `eval` tenant | — | ADR-008 |
-| REQ-079 | EU hosting, switchable AI provider | EU VM, EU backups, OpenAI API (EU endpoint / Azure OpenAI EU by configuration) | Model layer | ADR-005, ADR-002 |
+| REQ-079 | EU hosting, switchable AI provider | EU VM, EU backups, OpenAI EU projects with the EU endpoint (ADR-005 amendment, 2026-11-16); Azure OpenAI EU as fallback by configuration | Model layer | ADR-005, ADR-002 |
 | REQ-080 | ≥ 90% correct | evaluation sets | — | ADR-013 |
 | REQ-081 | Caps and fair share | agent guard, fair-share limiter | 429 responses | ADR-006, ADR-005 |
 | REQ-082 | Audit retention 12 months | worker purge job, `app.purge_audit()` | — | ADR-003 |

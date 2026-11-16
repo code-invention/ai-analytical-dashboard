@@ -27,5 +27,5 @@ date: 2026-11-10
 - `docs/ai-usage-policy.md` sections 1 and 2 follow this ADR (AIAD-107, PR #15; AIAD-234).
 
 ## Amendment (Tech Lead, 2026-11-12)
-- Claude Code sends what an agent reads to Anthropic, outside the EU. Real data that an agent sees under the per-task permission therefore leaves the EU. The Tech Lead accepts this as the second exception to EU residency, next to the OpenAI API (ADR-005). `docs/ai-usage-policy.md` §2 names both exceptions (AIAD-234).
+- Claude Code sends what an agent reads to Anthropic, outside the EU. Real data that an agent sees under the per-task permission therefore leaves the EU. The Tech Lead accepts this as the second exception to EU residency, next to the OpenAI API (ADR-005). `docs/ai-usage-policy.md` §2 names both exceptions (AIAD-234). **Changed 2026-11-16:** the OpenAI exception is closed, because AIAD uses OpenAI EU projects (ADR-005 amendment). This Anthropic exception is now the only exception to EU residency, and `docs/ai-usage-policy.md` §2 names only this one.
 - No client consent of any kind is needed for AI tools (Tech Lead, confirmed 2026-11-12). The contract clause template in `docs/ai-usage-policy.md` §5 follows this decision (AIAD-234).

@@ -95,7 +95,7 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 - EW-Tec data from tools that EW-Tec does not share comes in through uploads. The same rule applies to futurebrains (Tech Lead decision, 2026-11-10; OQ-04).
 - IT Operations provides the Entra groups and app registration, and the AIAD service users in MOCO, Jira and HubSpot for each company (three tenants).
 - An Atlassian admin enables token login for the Rovo MCP server. A MOCO admin switches on MOCO's AI/MCP feature as read-only.
-- An OpenAI API project and key for AIAD exist before Sprint 1 (standard API, Gate 2 decision 9).
+- An OpenAI API project and key for AIAD exist before Sprint 1 (standard API, Gate 2 decision 9). **Changed 2026-11-16 (Tech Lead, ADR-005 amendment):** each environment has its own OpenAI EU project and key; Dev and Staging now, Production before Gate 4 (AIAD-216).
 - Management delivers the question set in Sprint 1 and approves the metrics by the end of Sprint 1.
 
 ## Epics
@@ -1091,16 +1091,16 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 ### REQ-079: Store data in the EU and keep the AI provider switchable
 
 - **Tracker:** AIAD-91 · **Priority:** Must · **PRD:** 5, 7 · **Labels:** devops, ai, risk:high
-- **Requirement:** All environments and backups are in the EU. AI calls use the standard OpenAI API with no training on AIAD data (Tech Lead decision at Gate 2, 2026-11-10, OQ-09). No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). Real data that a delivery agent sees under the per-task permission goes to Anthropic through Claude Code, outside the EU (Tech Lead decision, 2026-11-12; ADR-008). The model layer is provider-agnostic, so AIAD can switch to the OpenAI EU endpoint or Azure OpenAI in an EU region by configuration.
-- **Measurable target:** 100% of hosting and backup endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
-- **Story:** As a Management user, I want our data stored in the EU and the AI provider switchable, so that we can move AI processing to the EU later by configuration.
+- **Requirement:** All environments and backups are in the EU. AI calls use OpenAI EU projects (data and inference residency Europe) through the EU endpoint, with no training on AIAD data. This applies to every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). (Tech Lead decision, 2026-11-16, ADR-005 amendment; it replaces the Gate 2 decision of 2026-11-10, OQ-09, for the standard OpenAI API.) Only models and endpoints that OpenAI lists as eligible for EU residency are used. No DPA is produced (Tech Lead decision, 2026-11-10, OQ-22). Real data that a delivery agent sees under the per-task permission goes to Anthropic through Claude Code, outside the EU (Tech Lead decision, 2026-11-12; ADR-008). The model layer is provider-agnostic, so AIAD can switch to Azure OpenAI in an EU region (the fallback) by configuration.
+- **Measurable target:** 100% of hosting, backup and AI provider endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
+- **Story:** As a Management user, I want our data stored in the EU and the AI provider switchable, so that AI processing stays in the EU and we can change the provider by configuration.
 
 **Acceptance criteria (verification)**
 
-- Given the deployed configuration, when the reviewer lists every hosting and backup endpoint, then each is in the EU.
+- Given the deployed configuration, when the reviewer lists every hosting, backup and AI provider endpoint, then each is in the EU (with `AI_PROVIDER=openai`, `OPENAI_BASE_URL` is `https://eu.api.openai.com/v1`; with `AI_PROVIDER=azure_openai`, `AZURE_OPENAI_ENDPOINT` is in an EU region).
 - Given the model layer, when the provider setting changes from OpenAI to Azure OpenAI, then the agent tools work without code changes.
 
-**Notes:** Standard OpenAI API, no EU project (OQ-09, Gate 2).
+**Notes:** Gate 2 (2026-11-10): standard OpenAI API, no EU project (OQ-09). **Changed 2026-11-16 (Tech Lead):** OpenAI EU projects in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). EU projects cost 1.1 times the global rate for models released on or after 2026-03-05 (ADR-005 amendment).
 
 ### REQ-080: Answer at least 90% of evaluation questions correctly
 
@@ -1207,3 +1207,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-10 | Tech Lead answers to OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44: no written agreements (REQ-078, REQ-085), no signed sign-off for EW-Tec and futurebrains (REQ-065), Code Invention sources MOCO, Jira and TeamOS first, futurebrains has its own source accounts (REQ-051), no change request, no onboarding dates. | product-analyst |
 | 2026-11-12 | Tech Lead decisions on AIAD-234: REQ-076 gets the WCAG 1.4.10 Reflow exception (ADR-015, choice delegated by the Tech Lead); REQ-078 no longer refers to a written-consent clause; REQ-079 names Anthropic (Claude Code) as a second processor outside the EU (ADR-008 amendment). | orchestrator |
 | 2026-11-12 | PR #27 review: REQ-078 states that the project needs no client consent of any kind. ADR-008 uses the same wording. | orchestrator |
+| 2026-11-16 | Tech Lead decision (ADR-005 amendment, changes Gate 2 decision 9): REQ-079 uses OpenAI EU projects with the EU endpoint in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). AI provider endpoints join the EU endpoint check. The PRD section 7 assumption on the OpenAI project follows. | orchestrator |

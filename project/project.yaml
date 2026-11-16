@@ -54,7 +54,7 @@ stack:                 # Solution Architect, 2026-11-10 (proposed at Gate 2; ADR
   frontend: "React + TypeScript, Vite (static build served by nginx), TanStack Router/Query/Table, shadcn/ui (Tailwind), ECharts, react-grid-layout; Node 22 LTS for the build only"
   backend: "Python 3.12, FastAPI (BFF, REST + SSE), Pydantic v2, SQLAlchemy 2 async + Alembic; worker with APScheduler and a Postgres job queue + outbox"
   database: "PostgreSQL 16 + pgvector, row-level security per tenant; schemas raw, core, curated, app (+ agent for the LangGraph checkpointer)"
-  ai: "LangGraph agent with the Postgres checkpointer; standard OpenAI API (EU endpoint or Azure OpenAI EU by configuration) behind a provider-agnostic model layer; text-embedding-3-small"
+  ai: "LangGraph agent with the Postgres checkpointer; OpenAI EU projects with the EU endpoint in every environment (ADR-005 amendment, 2026-11-16; Azure OpenAI EU as fallback by configuration) behind a provider-agnostic model layer; text-embedding-3-small"
   auth: "Microsoft Entra ID through the FastAPI BFF, httpOnly session cookie, roles from Entra groups per tenant"
   hosting: "Own EU VM (Germany), Docker Compose per environment, nginx-proxy + Let's Encrypt, images on ghcr.io, SSH deploys with forced-command keys; all three environments on the shared VM"
 
