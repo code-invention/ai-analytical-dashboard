@@ -3,7 +3,7 @@ key: AIAD-109
 type: task
 title: Add a CI check of deploy/compose.yaml for ports, limits, restart policy
   and networks
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-109.md](../../tasks/AIAD-109.md) · Requirements: REQ-08
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: Tests use one inline fixture in the shape of docker compose config JSON, not separate fixture files; each rule has its own test (PR #31 review, low).
+- 2026-11-16: in_review -> done
+- 2026-11-16: PR #31 merged at 4840f6c

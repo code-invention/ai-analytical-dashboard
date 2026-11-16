@@ -3,7 +3,7 @@ key: AIAD-111
 type: task
 title: "Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH
   forced command)"
-status: backlog
+status: in_review
 parent: AIAD-96
 labels:
   - devops
@@ -13,7 +13,7 @@ estimate: M
 rank: 1080
 ---
 ## Goal
-A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io, and runs `ssh deploy-dev@$AIAD_HOST "deploy <sha>"`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, with its own build, records the image digests for Production, and skips when the deploy record of the SHA exists and succeeded (Gate 2 decision 8). The deploy record is the newest `promote-staging` run whose `head_branch` is `main`, whose `head_sha` is that SHA, and that uploaded `digests.json`. Every run that deploys uploads `digests.json` right after the push, before the deploy and the digest check, so a failed run is still the deploy record; a skip run uploads nothing. A manual dispatch with the input `rebuild: true` builds and deploys again even for an unchanged SHA, to recover from a digest mismatch.
+A merge to `development` builds the `web` and `api` images once per SHA, pushes them to ghcr.io, and runs `ssh deploy-dev@$AIAD_HOST "deploy <sha>"`; `promote-staging.yml` does the same from `main` Monday to Friday 05:00 UTC plus manual dispatch, with its own build, records the image digests for Production, and skips when the deploy record of the SHA exists and succeeded (Gate 2 decision 8). The deploy record of a `main` SHA is the newest (highest `run_number`) run of `promote-staging.yml` that uploaded the artifact `digests-<sha>`, whose `head_branch` is `development` (the default branch, where schedules run) and whose event is `schedule` or `workflow_dispatch`. The SHA comes from `.sha` in `digests.json`, never from the run's `head_sha` (a scheduled run has the `development` SHA there). Every run that deploys uploads `digests.json` right after the push, before the deploy and the digest check, so a failed run is still the deploy record; a skip run uploads nothing. A manual dispatch with the input `rebuild: true` builds and deploys again even for an unchanged SHA, to recover from a digest mismatch.
 
 Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-084, REQ-041, REQ-062 · Sprint: 1 · Branch: `ci/AIAD-111-deploy-dev-staging-dedicated`
 
@@ -44,3 +44,7 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-11: promote-staging skips an unchanged SHA when its deploy record succeeded (Gate 2 decision 8); a manual dispatch with rebuild: true rebuilds and deploys; every deploying run uploads digests.json (PR #10 review)
 - 2026-11-11: Open from the last PR #10 review (14:44 UTC), settle in this task's PR: (1) a concurrency group for promote-staging with cancel-in-progress: false; newest = highest run_number; an in-progress deploy record means wait or fail. (2) set retention-days for digests.json; an expired record counts as missing, so the next run deploys again (or use rebuild: true). The rebuild: true input stays (Tech Lead merged PR #10, 2026-11-11).
+- 2026-11-16: backlog -> in_progress
+- 2026-11-16: in_progress -> in_review
+- 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/32
+- 2026-11-16: Tech Lead decision (PR #32): the deploy record is found by the artifact digests-<sha> from schedule or dispatch runs of promote-staging.yml on development; the SHA comes from digests.json .sha.
