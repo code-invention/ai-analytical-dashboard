@@ -16,6 +16,8 @@ RUN groupadd --system --gid 10001 aiad \
     && chown aiad:aiad /var/lib/aiad/uploads
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+COPY alembic.ini ./
+COPY migrations ./migrations
 USER aiad
 EXPOSE 8000
 CMD ["uvicorn", "aiad.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
