@@ -52,7 +52,7 @@ Phase 3 used about 0.49M of its 2M-token cap (25%), plus main-session work that 
    - AIAD-100: Dev and Staging host base (IT Ops).
    - AIAD-101: Entra app registration and groups (IT Ops).
    - AIAD-102: read-only source accounts (IT Ops).
-   - AIAD-103: OpenAI project and key (you). It uses the standard OpenAI API, as your decision 9 answer says. It does not request an EU project.
+   - AIAD-103: OpenAI project and key (you). It uses the standard OpenAI API, as your decision 9 answer says. It does not request an EU project. **Changed by the Tech Lead on 2026-11-16:** OpenAI EU projects; see the ADR-005 amendment (recorded by the Orchestrator).
 
    Recommendation: confirm the owners and the dates.
 5. **Repository layout.** The planner chose `backend/`, `frontend/`, `deploy/`, `eval/` and `perf/`. The architecture does not fix a layout. Recommendation: accept.

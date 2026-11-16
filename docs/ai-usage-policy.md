@@ -9,7 +9,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
   - **claude-code-action** in GitHub Actions reviews pull requests (`.github/workflows/claude.yml`).
 - **Models:** Claude Opus, Sonnet and Haiku, as set per agent in `.claude/agents/*.md`: planning and review on Opus, building on Sonnet, documentation on Haiku.
 - No other AI coding tools, assistants or models are used on this project. Adding one requires an ADR approved by the Tech Lead and an update to this policy.
-- This policy covers the development tools only. The product's own runtime AI is a separate choice. AIAD uses the standard OpenAI API with stateless calls (`store=false`). The API does not train on AIAD data. The Tech Lead decided on 2026-11-10 that no DPA is made with the AI provider. Model inputs are processed outside the EU. The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005; `docs/prd.md` section 7).
+- This policy covers the development tools only. The product's own runtime AI is a separate choice. AIAD uses OpenAI EU projects (data and inference residency Europe) through the EU endpoint, with stateless calls (`store=false`). This applies to every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). The API does not train on AIAD data. The Tech Lead decided on 2026-11-10 that no DPA is made with the AI provider. Model inputs are processed in the EU (Tech Lead decision, 2026-11-16; ADR-005 amendment). Until 2026-11-16 the standard OpenAI API outside the EU was the decision. Azure OpenAI in an EU region is the fallback by configuration (ADR-005; `docs/prd.md` section 7).
 - Access runs through Code-invention's Claude subscription. No personal accounts.
 - For client work, use a commercial plan (Claude Team or Enterprise), whose terms exclude training on customer content. Code Invention uses the Claude Team plan (Tech Lead, 2026-11-12; AIAD-234 decision 5). On any other plan, the account's setting that allows chats to be used for model training must be off. Section 5 promises this.
 
@@ -19,7 +19,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
 - Delivery agents see real data only when the Tech Lead permits it for one task. The task brief in `docs/tasks/<KEY>.md` records the permission: date, scope and data (ADR-008). Even then:
   - use the minimum needed, masked or pseudonymised where possible
   - never copy it into the repo, logs, tickets or test fixtures; into prompts only within the per-task permission (ADR-008)
-  - personal data stays in the EU by default (see CLAUDE.md > Engineering standards), with two exceptions: model inputs sent to the OpenAI API (ADR-005), and real data that an agent sees under the per-task permission, which goes to Anthropic through Claude Code (Tech Lead, 2026-11-12; ADR-008)
+  - personal data stays in the EU by default (see CLAUDE.md > Engineering standards), with one exception: real data that an agent sees under the per-task permission goes to Anthropic through Claude Code (Tech Lead, 2026-11-12; ADR-008). The former exception for model inputs sent to the OpenAI API (ADR-005) is closed: AIAD uses OpenAI EU projects (Tech Lead, 2026-11-16; ADR-005 amendment)
 - Agents never access production systems. Production deploys run only through the gated `deploy-prod` workflow.
 
 ## 3. Secrets

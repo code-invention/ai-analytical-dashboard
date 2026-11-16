@@ -14,7 +14,7 @@ estimate: M
 rank: 3260
 ---
 ## Goal
-IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own deploy user and forced-command key, fixed memory reservation, `.env`, DNS and TLS for aiad.code-invention.com, the Entra redirect URI, the nightly backup cron to EU storage, disk ≥ 80% and container-restart alerts, the uptime check, and the repository secrets `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`.
+IT Operations prepares `aiad-prod` on the shared VM (Gate 2 decision 1): own deploy user and forced-command key, fixed memory reservation, `.env`, DNS and TLS for aiad.code-invention.com, its own OpenAI EU project and key (ADR-005 amendment), its own Entra app registration with the Production redirect URI (AIAD-101), the nightly backup cron to EU storage, disk ≥ 80% and container-restart alerts, the uptime check, and the repository secrets `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`.
 
 Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-064, REQ-061, REQ-063, REQ-074, REQ-084, REQ-079 · Sprint: 3 · Owner: IT Operations (external)
 
@@ -26,6 +26,7 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 - IT Operations agrees the Production command `deploy <sha> <web-digest> <api-digest>` (Dev and Staging keep `deploy <sha>`). The `aiad-prod` forced command accepts only that digest form, and `deploy <sha>` alone fails. The `aiad-prod` Compose project uses `deploy/compose.prod.yaml`, which pulls `web` and `api` by digest (AIAD-214, ADR-014).
 - The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
 - Every hosting and backup endpoint is in the EU (REQ-079).
+- Production has its own OpenAI EU project and service-account key; `OPENAI_BASE_URL` is the EU endpoint (ADR-005 amendment, REQ-079).
 
 ## Dependencies
 - None.

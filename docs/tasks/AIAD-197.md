@@ -1,7 +1,7 @@
 # AIAD-197: Propose and confirm the column mapping of an upload with never-store warnings
 
 **Story:** AIAD-59 · **Requirement IDs:** REQ-047, REQ-069, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:high — Sends sample rows of user uploads, which may hold personal data, to the AI provider outside the EU (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Sends sample rows of user uploads, which may hold personal data, to the AI provider (PR #6 review). Since 2026-11-16 the provider is an OpenAI EU project (ADR-005 amendment); before that date the data went outside the EU. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-196, AIAD-144
 **Branch:** `feat/AIAD-197-upload-column-mapping` off `development`
 **ADRs:** ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)

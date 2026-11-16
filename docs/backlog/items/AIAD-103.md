@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-103.md](../../tasks/AIAD-103.md) · Requirements: REQ-07
 - 2026-11-11 (orges-ci): OpenAI project and key ready (Tech Lead, 2026-11-11): the AIAD project exists, the key is a project key, data sharing for training is off. The store=false check is code work in the model layer (AIAD-144).
 - 2026-11-11 (orges-ci): backlog -> done
 - 2026-11-11 (orchestrator): Key location: the key is in the password manager until AIAD-112 puts it into the Dev and Staging `.env`. The store=false check is a Done-when check with a payload test on AIAD-144 (PR #7 review finding 1).
+- 2026-11-16: Superseded by the Tech Lead on 2026-11-16: OpenAI EU projects instead of the standard API (ADR-005 amendment). Dev and Staging EU projects exist (AIAD-112 log); Production follows in AIAD-216; AIAD-144 checks EU eligibility. The Done-when text above is kept as history.

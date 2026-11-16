@@ -3,6 +3,7 @@
 - **Owner:** Orges Avdiu (AI Engineer, delivery lead, Tech Lead)
 - **Source:** "AI Powered Analytical Dashboard - AIAD.pdf", translated into this template on 2026-11-04, with the Tech Lead's decisions of 2026-11-04
 - **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2. The Tech Lead's answers of 2026-11-10: no change request, no written agreements from EW-Tec or futurebrains, the lawful basis for per-person data is confirmed, futurebrains has its own source accounts, and Code Invention starts with MOCO, Jira and TeamOS (HubSpot later). Further answers of 2026-11-10 change sections 5, 7 and 10: no GDPR paperwork and no DPA with the AI provider, and the v1 acceptance scope (Gate 4 on Code Invention with MOCO, Jira and TeamOS).
+- **AI provider change (2026-11-16):** The Tech Lead decided on 2026-11-16 to use OpenAI EU projects (data and inference residency Europe) instead of the standard OpenAI API. This applies to every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). It changes sections 5 and 7 and the risk table (ADR-005 amendment).
 - **Status:** Draft. This PRD changes when management makes decisions. Items marked **TBD** are open. Items marked **default** are proposed answers that the team uses until management changes them.
 
 ## 1. Problem and goals
@@ -259,7 +260,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - Internal cost rates are visible to management only.
 - Raw source payloads are kept only for stored entities.
 - Audit log retention: 12 months.
-- **EU data residency:** all environments and backups are hosted in the EU (section 7, Hosting). AI calls use the standard OpenAI API, not an EU endpoint. Calls are stateless (`store=false`), and the API does not train on AIAD data. Model inputs are processed outside the EU (ADR-005; Tech Lead decision at Gate 2, 2026-11-10). This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). The EU endpoint or Azure OpenAI in an EU region is a configuration change (ADR-005). Real data that a delivery agent sees under the Tech Lead's per-task permission goes to Anthropic through Claude Code, also outside the EU (ADR-008 amendment; Tech Lead decision, 2026-11-12).
+- **EU data residency:** all environments and backups are hosted in the EU (section 7, Hosting). AI calls use OpenAI EU projects through the EU endpoint (Tech Lead decision, 2026-11-16; ADR-005 amendment; it replaces the Gate 2 decision of 2026-11-10 for the standard OpenAI API). Calls are stateless (`store=false`), and the API does not train on AIAD data. Model inputs are processed in the EU. This project produces no DPA with the AI provider (Tech Lead decision, 2026-11-10). Azure OpenAI in an EU region is the fallback by configuration (ADR-005). Real data that a delivery agent sees under the Tech Lead's per-task permission goes to Anthropic through Claude Code, also outside the EU (ADR-008 amendment; Tech Lead decision, 2026-11-12).
 
 ### Usability and language
 - Desktop browsers only.
@@ -285,7 +286,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 | Claude (if confirmed after Sprint 1) | Usage and cost | Same connector contract; access by Sprint 2 | — | — |
 | GitHub (if confirmed after Sprint 1) | Repositories, pull requests, commits | Same connector contract; access by Sprint 2 | — | Installable GitHub App |
 | Microsoft Entra ID | Login, roles, people matching by company email | App registration and Entra groups from IT Operations | — | — |
-| OpenAI | AI model for the agent and embeddings | Standard API, stateless calls (`store=false`), no EU project (ADR-005) | — | — |
+| OpenAI | AI model for the agent and embeddings | EU project per environment, EU endpoint, stateless calls (`store=false`) (ADR-005 amendment, 2026-11-16) | — | — |
 
 Each company (Code Invention, EW-Tec, futurebrains) connects its own accounts as a separate tenant. futurebrains has its own source accounts. Code Invention connects first: MOCO, Jira and TeamOS now, HubSpot when access exists. EW-Tec and futurebrains connect their sources at their onboarding.
 
@@ -370,7 +371,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | Sync | Worker container with APScheduler; webhook jobs in a Postgres table; dlt for the raw layer (proposed) |
 | Database | PostgreSQL 16 + pgvector with row-level security; schemas `raw`, `core`, `curated`, `app` |
 | Event transport | Postgres-backed queue in v1 (see Appendix A) |
-| AI provider | OpenAI (final), standard API with `store=false`; EU endpoint or Azure OpenAI EU by configuration (ADR-005); provider-agnostic model layer |
+| AI provider | OpenAI (final), EU projects with the EU endpoint and `store=false` (ADR-005 amendment, 2026-11-16); Azure OpenAI EU as fallback by configuration (ADR-005); provider-agnostic model layer |
 | AI observability | Built into the audit log; self-hosted Langfuse optional after v1 |
 | Hosting | Own EU VM with Docker Compose and an nginx reverse proxy (nginx-proxy); images on `ghcr.io`; deploys over SSH from GitHub Actions with a restricted deploy key (see Hosting above) |
 
@@ -401,7 +402,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - An Atlassian admin enables token login for the Rovo MCP server.
 - A MOCO admin switches on MOCO's AI/MCP feature as read-only.
 - API access to MOCO, Jira, Notion and HubSpot for each company. Code Invention: MOCO, Jira and Notion from Sprint 1; HubSpot when access exists. EW-Tec and futurebrains: before their onboarding.
-- An OpenAI API project for the standard API, before Sprint 1, because embeddings start in Sprint 1. No EU project is needed (ADR-005).
+- An OpenAI EU project and key for each environment: Dev and Staging before Sprint 1, because embeddings start in Sprint 1; Production before Gate 4 (AIAD-216). (Changed 2026-11-16 from the standard API; ADR-005 amendment.)
 - The management question set in Sprint 1, and metric approval by the end of Sprint 1.
 - Accurate source data. Sprint reviews, UAT and timely decisions.
 
@@ -417,7 +418,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 | 1 | Single developer, tight timeline | Fixed priority order with cuts from the bottom; polling before webhooks |
 | 2 | Wrong AI answers | Metric tools first, approved definitions, visible query, refusal when unsure, test set on every deploy |
 | 3 | Inconsistent data across sources | AIAD client and project registry that links all four sources, confirmed links, visible sync status |
-| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI standard API with `store=false` and no training on AIAD data (ADR-005), Entra login on every environment |
+| 4 | Sensitive data exposure | Row-level security, read-only AI role, excluded fields, audit log, endpoint review, OpenAI EU projects with `store=false` and no training on AIAD data (ADR-005 amendment, 2026-11-16), Entra login on every environment |
 | 5 | Open decisions | Provider-agnostic design; defaults in Appendix B until management decides |
 | 6 | Source rate limits shared with the company's other tools (including n8n) | Rate-limit-aware connectors, backfills on a low-priority lane, freshness shown in the app |
 
@@ -445,7 +446,7 @@ flowchart TB
     WAPI["Dashboard & widget API<br/>specs, approvals, audit log"]
     AGENT["LangGraph agent<br/>metrics, SQL, search, live lookups"]
   end
-  AIP["OpenAI<br/>standard API, store=false"]
+  AIP["OpenAI<br/>EU project, store=false"]
   WEB["Web app (React + TypeScript, Vite)<br/>dashboards + chat with preview → approve"]
   ENTRA["Microsoft Entra ID<br/>company accounts, roles"]
 
