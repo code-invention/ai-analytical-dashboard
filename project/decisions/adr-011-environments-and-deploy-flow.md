@@ -15,6 +15,7 @@ The delivery flow deploys Dev on every merge to `development` and Staging daily 
 - **Production:** `deploy-prod.yml`, manual, guarded (ADR-010); it deploys the SHA that Staging already runs.
 - **Deploy script on the VM** (forced command, one per environment): validate the SHA → `docker compose pull` → run migrations as a one-off `api` container with the owner role → `docker compose up -d` → local health check against `web` on the proxy network → evaluation run inside the environment (Dev: 10-question smoke subset; Staging and Production: full synthetic set; Staging also the management set per onboarded tenant) → print a JSON summary. The workflow fails if any step fails. This replaces the URL-based `scripts/health-check.sh` call for Dev and Staging.
 - **OQ-42:** SSH from the internet for the deploy user only (details in ADR-002).
+- **Amendment 2026-11-12 (Tech Lead, AIAD-110):** the local health check runs inside the `web` container (`docker compose exec web wget /health`), not on the proxy network. Reason: a check on the shared proxy network needs one more container on that network for each deploy.
 
 ## Alternatives considered
 | Option | Pros | Cons |
