@@ -13,6 +13,10 @@ Close the low findings of the last PR #32 review (round 3), which the Tech Lead 
 - ADR-014, residual risk "Push to `development` starts the Dev workflow", describes the risk that remains after AIAD-111.
 - `docs/architecture.md` §14 item 6 is marked resolved for Dev and Staging.
 
+## Also in this PR (Orchestrator bookkeeping, 2026-11-16)
+- AIAD-111 moves to `done` (PR #32 merged at 543091b).
+- The `CREDENTIALS_ENCRYPTION_KEY` format that the Orchestrator gave IT Operations for AIAD-112 on 2026-11-16: ADR-009 amendment, AIAD-112 log line and a constraint in the AIAD-131 brief.
+
 ## Constraints
 - Workflow handoff (ADR-014): commit on the branch and do not push; the Tech Lead pushes.
 
