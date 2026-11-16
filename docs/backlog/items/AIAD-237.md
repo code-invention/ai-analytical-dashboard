@@ -2,7 +2,7 @@
 key: AIAD-237
 type: task
 title: "Dependabot triage: hold ESLint 10 until eslint-plugin-jsx-a11y supports it"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-237.md](../../tasks/AIAD-237.md) · Sprint: 1 · Branch:
 - 2026-11-16: Created by the Orchestrator after the Tech Lead asked about #22 to #24 (2026-11-16); the Tech Lead accepted the recommendation: hold ESLint 10, handle #22 after PR #32.
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
+- 2026-11-16: PR #33 merged; #23 and #24 closed.
+- 2026-11-16: in_review -> done

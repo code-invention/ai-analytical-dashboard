@@ -3,7 +3,7 @@ key: AIAD-238
 type: task
 title: "Deploy workflows: SSH and job timeouts, branch guard on promote-staging,
   ADR-014 text"
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-238.md](../../tasks/AIAD-238.md) · Sprint: 1 · Branch:
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/35
+- 2026-11-16: PR #35 merged at 52e820c. Branch guard verified: run 43883727591 (workflow_dispatch from test/AIAD-238-guard) skipped plan, build and deploy.
+- 2026-11-16: in_review -> done

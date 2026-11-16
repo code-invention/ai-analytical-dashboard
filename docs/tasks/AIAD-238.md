@@ -21,6 +21,7 @@ Close the low findings of the last PR #32 review (round 3), which the Tech Lead 
 - Workflow handoff (ADR-014): commit on the branch and do not push; the Tech Lead pushes.
 
 ## Done when
-- [ ] `actionlint` is clean on `deploy-dev.yml`, `promote-staging.yml` and `ci.yml`.
-- [ ] `backlog.mjs check` and `validate-project.mjs` pass.
-- [ ] The four PR #32 review threads are answered and resolved.
+- [x] `actionlint` is clean on `deploy-dev.yml`, `promote-staging.yml` and `ci.yml`.
+- [x] `backlog.mjs check` and `validate-project.mjs` pass.
+- [x] The four PR #32 review threads are answered and resolved.
+- [x] Branch guard verified after the merge: run 43883727591 (`workflow_dispatch` from `test/AIAD-238-guard`) skipped `plan`, `build` and `deploy`.
