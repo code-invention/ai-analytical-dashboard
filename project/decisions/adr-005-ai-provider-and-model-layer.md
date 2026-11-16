@@ -27,3 +27,11 @@ PRD 4.6 makes OpenAI the final AI provider, with EU data residency and no traini
 - Changing the embedding model or provider re-embeds the index (cheap: a few USD, see `docs/architecture.md` cost estimate).
 - The per-tenant caps and the fair share (REQ-060, REQ-081) sit in front of the provider interface, so they apply to both adapters.
 - The standard OpenAI API processes model inputs (question text, tool results with names and hours) outside the EU. This is a Tech Lead decision (Gate 2 decision 9) and an accepted exception to the CLAUDE.md EU-residency rule. The calls are stateless (`store=false`), and the API does not train on the data.
+
+## Amendment (2026-11-16): OpenAI EU projects
+**Tech Lead decision (2026-11-16), changes Gate 2 decision 9.** IT Operations set up two OpenAI projects with Europe as the data and inference residency region: "AIAD Dev" and "AIAD Staging". Each has its own service-account key and a monthly budget; the keys and `OPENAI_PROJECT_ID` are only in the environment's `.env` (ADR-009). The Tech Lead keeps the EU set-up instead of the standard API.
+- `OPENAI_BASE_URL` is `https://eu.api.openai.com/v1` in every environment; EU projects must call the EU endpoint. The adapter reads the URL from configuration and never hard-codes a host.
+- Only endpoints and models that OpenAI lists as eligible for EU residency may be used. The model-layer task (AIAD-144) checks the current list, and the Sprint 2 evaluation picks the chat model from that list only. If a needed model is not eligible, the fallback stays Azure OpenAI in an EU region (configuration change).
+- EU projects are billed at 1.1 times the global rate for models released on or after 2026-03-05. `AI_PRICE_TABLE` includes the uplift, so the cost per step and the caps (REQ-055, REQ-059, REQ-060) stay correct.
+- Production gets its own EU project before Gate 4 (AIAD-216).
+- The consequence "processes model inputs outside the EU" above no longer applies: AI processing stays in the EU region, and the exception to the CLAUDE.md EU-residency rule is closed.

@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:medium -> risk:high: personal data (AIAD-230, PR #6 review)
 - 2026-11-11 (orchestrator): store=false payload check added to the acceptance checks (handover from AIAD-103; PR #7 review finding 1)
+- 2026-11-16: Tech Lead decision 2026-11-16: OpenAI EU projects (ADR-005 amendment); EU constraint added to the brief.

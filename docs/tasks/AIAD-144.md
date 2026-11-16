@@ -19,6 +19,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- OpenAI EU projects (ADR-005 amendment, 2026-11-16): the `openai` adapter reads `OPENAI_BASE_URL` (`https://eu.api.openai.com/v1` on Dev and Staging) and never hard-codes the host. Use only endpoints and models that OpenAI lists as eligible for EU residency; check the current list when you pick the defaults and record the result in the PR. `AI_PRICE_TABLE` includes the 1.1 times EU rate for models released on or after 2026-03-05.
 - No provider SDK type leaks out of the package.
 - API keys only from settings; never logged (REQ-070).
 - Use the official `openai` Python SDK (MIT) for both adapters.
