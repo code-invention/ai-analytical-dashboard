@@ -3,7 +3,7 @@ key: AIAD-111
 type: task
 title: "Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH
   forced command)"
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -48,3 +48,5 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/32
 - 2026-11-16: Tech Lead decision (PR #32): the deploy record is found by the artifact digests-<sha> from schedule or dispatch runs of promote-staging.yml on development; the SHA comes from digests.json .sha.
+- 2026-11-16: in_review -> done
+- 2026-11-16: PR #32 merged at 543091b; round-3 low findings moved to AIAD-238.

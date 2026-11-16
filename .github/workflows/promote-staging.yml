@@ -23,6 +23,8 @@ concurrency:
 jobs:
   plan:
     name: plan
+    # Only runs from development count as a deploy record, so only they may deploy Staging; build and deploy need plan.
+    if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -146,6 +148,8 @@ jobs:
     name: deploy
     needs: [plan, build]
     runs-on: ubuntu-latest
+    # A hung VPN or VM must not hold the concurrency group for GitHub's 6-hour default.
+    timeout-minutes: 45
     environment: staging
     permissions: {}
     steps:
@@ -166,6 +170,7 @@ jobs:
           printf '%s\n' "$AIAD_DEPLOY_KEY" > ~/.ssh/deploy_key
           rc=0
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
             -o StrictHostKeyChecking=yes "deploy-staging@$AIAD_HOST" "deploy $SHA" > summary.json || rc=$?
           cat summary.json
           if ! jq -e . summary.json > /dev/null 2>&1; then
