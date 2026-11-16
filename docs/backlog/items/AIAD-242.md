@@ -1,0 +1,28 @@
+---
+key: AIAD-242
+type: task
+title: "CI: run skeleton.spec.ts against a Compose stack (headers, proxy, db ok)"
+status: backlog
+parent: AIAD-74
+labels:
+  - devops
+  - risk:high
+  - sprint-1
+estimate: S
+---
+## Goal
+`frontend/e2e/skeleton.spec.ts` checks the security headers, the nginx proxy and the "db ok" page, but it skips when `E2E_BASE_URL` is not set, and CI's E2E job uses `vite preview` (no nginx, no backend). Add a CI job that builds the `web` and `api` images, starts the Compose stack with `--env-file deploy/.env.example` and a CI-only override that publishes `web`, and runs the spec with `E2E_BASE_URL`. Then a `location` block that drops the inherited headers, or a broken proxy rule, fails CI.
+
+## Areas likely touched
+- `.github/workflows/ci.yml` (workflow change: the Tech Lead pushes it, ADR-014)
+- a CI-only Compose override (not `deploy/compose.yaml`)
+
+## Acceptance checks
+- The CI job runs `skeleton.spec.ts` against the Compose stack and fails when a security header is missing.
+- `deploy/compose.yaml` keeps its rules (`scripts/check-compose.mjs` passes).
+
+## Dependencies
+- AIAD-113
+
+## Log
+- 2026-11-16 (orchestrator): created

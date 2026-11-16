@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+
+// Runs against the real stack (web + api + db). vite preview has no backend and no nginx headers.
+test.skip(!process.env.E2E_BASE_URL, 'set E2E_BASE_URL to the web service of a running stack');
+
+const sameHeaders = (headers: Record<string, string>) => {
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).toContain("script-src 'self'");
+  expect(headers['content-security-policy']).not.toContain('unsafe-inline');
+  expect(headers['strict-transport-security']).toMatch(/max-age=\d+/);
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(headers['server']).not.toMatch(/\d/);
+};
+
+test('[REQ-062] the page shows "db ok" through web, api and db, with no CSP violation', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  await page.goto('/');
+  await expect(page.getByText('db ok')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('[REQ-062] GET /health through web returns 200 and a body without data', async ({ request }) => {
+  const response = await request.get('/health');
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ status: 'ok' });
+});
+
+test('[REQ-062] GET /api/ping returns exactly {"db":"ok"}', async ({ request }) => {
+  const response = await request.get('/api/ping');
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toBe('{"db":"ok"}');
+});
+
+test('[REQ-068] security headers are on the page, an API response, a 404 and an asset', async ({ request }) => {
+  for (const path of ['/', '/api/ping', '/health', '/api/does-not-exist', '/assets/missing.js']) {
+    sameHeaders((await request.get(path)).headers());
+  }
+});
+
+test('[REQ-068] an unknown SPA route falls back to index.html', async ({ request }) => {
+  const response = await request.get('/some/client/route');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/html');
+  sameHeaders(response.headers());
+});
