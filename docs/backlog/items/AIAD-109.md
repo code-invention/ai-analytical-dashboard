@@ -3,7 +3,7 @@ key: AIAD-109
 type: task
 title: Add a CI check of deploy/compose.yaml for ports, limits, restart policy
   and networks
-status: backlog
+status: in_progress
 parent: AIAD-96
 labels:
   - devops
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-109.md](../../tasks/AIAD-109.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #17 review: add docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q to CI here; AIAD-108 left it out of ci.yml to avoid a conflict with AIAD-106.
+- 2026-11-16: backlog -> in_progress
