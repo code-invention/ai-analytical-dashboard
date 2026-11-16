@@ -4,69 +4,177 @@ on:
   schedule:
     - cron: "0 5 * * 1-5"   # 05:00 UTC, Monday to Friday
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build and deploy again, even when this SHA has a successful deploy record
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
+# One group for all runs: two runs never deploy at the same time, and a waiting run reads the record after the first ends.
 concurrency:
   group: promote-staging
   cancel-in-progress: false
 
+# Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
+# This workflow builds its own images from main and reads no build cache: a development run can write
+# every cache scope (a schedule runs on the default branch), so any cache could carry Dev code (ADR-014).
 jobs:
-  deploy:
+  plan:
+    name: plan
     runs-on: ubuntu-latest
-    environment: staging
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      deploy: ${{ steps.record.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci --prefix scripts
-
-      - name: Check readiness
-        id: ready
+          persist-credentials: false
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Deploy record: the newest promote-staging run that uploaded digests-<sha>. Skip only when it succeeded.
+      # Artifacts are looked up by name, because a schedule run has the default branch SHA as its head_sha.
+      - id: record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          REBUILD: ${{ inputs.rebuild }}
         run: |
-          host=$(node scripts/project-config.mjs environments.staging.host)
-          if [ ! -f Dockerfile ] || [ -z "$host" ]; then
-            echo "::notice::No Dockerfile or project.yaml on main yet; skipping Staging deploy."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          if [ "$REBUILD" = true ]; then
+            echo "Manual rebuild requested."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$host" != "portainer" ]; then
-            echo "::error::Staging host '$host' has no deploy step yet; the devops-engineer must add one."
-            exit 1
+          arts=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=digests-$SHA&per_page=100")
+          newest=$(for id in $(echo "$arts" | jq -r '[.artifacts[].workflow_run.id] | unique | .[]'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.run_number, .conclusion, .path, .id] | @tsv'
+          done | grep -F '.github/workflows/promote-staging.yml' | sort -rn | head -n1 || true)
+          if [ -z "$newest" ]; then
+            echo "No deploy record for $SHA."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          {
-            echo "url=$(node scripts/project-config.mjs environments.staging.url)"
-            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}"
-            echo "sha=$(git rev-parse HEAD)"
-          } >> "$GITHUB_OUTPUT"
+          conclusion=$(echo "$newest" | cut -f2)
+          run_id=$(echo "$newest" | cut -f4)
+          expired=$(echo "$arts" | jq -r --argjson id "$run_id" '[.artifacts[] | select(.workflow_run.id == $id) | .expired] | any')
+          if [ "$conclusion" = success ] && [ "$expired" = false ]; then
+            echo "Run $run_id deployed $SHA and succeeded; skipping."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Run $run_id (conclusion $conclusion, expired $expired) is not a usable record; deploying."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - if: steps.ready.outputs.skip != 'true'
-        uses: docker/login-action@v3
+  build:
+    name: build
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - id: names
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - if: steps.ready.outputs.skip != 'true'
-        uses: docker/build-push-action@v6
+      - id: web
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: .
+          context: frontend
           push: true
+          provenance: false
           tags: |
-            ${{ steps.ready.outputs.image }}:staging
-            ${{ steps.ready.outputs.image }}:${{ steps.ready.outputs.sha }}
-
-      - name: Trigger Portainer stack webhook
-        if: steps.ready.outputs.skip != 'true'
+            ${{ steps.names.outputs.prefix }}/web:${{ needs.plan.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/web:staging
+      - id: api
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: backend
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.names.outputs.prefix }}/api:${{ needs.plan.outputs.sha }}
+            ${{ steps.names.outputs.prefix }}/api:staging
+      # Upload right after the push and before the deploy: a failed run is still the deploy record (AIAD-214 input).
+      - name: Write digests.json
         env:
-          WEBHOOK: ${{ secrets.PORTAINER_STAGING_WEBHOOK }}
-        run: curl -fsS -X POST "$WEBHOOK"
+          SHA: ${{ needs.plan.outputs.sha }}
+          WEB: ${{ steps.web.outputs.digest }}
+          API: ${{ steps.api.outputs.digest }}
+        run: |
+          jq -n --arg sha "$SHA" --arg web "$WEB" --arg api "$API" \
+            '{sha: $sha, images: {web: $web, api: $api}}' | tee digests.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digests-${{ needs.plan.outputs.sha }}
+          path: digests.json
+          if-no-files-found: error
+          retention-days: 90
 
-      - name: Health check
-        if: steps.ready.outputs.skip != 'true'
-        run: bash scripts/health-check.sh "${{ steps.ready.outputs.url }}"
+  deploy:
+    name: deploy
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: digests-${{ needs.plan.outputs.sha }}
+      # The forced command accepts only "deploy <40-hex SHA>" (AIAD-100, ADR-011) and prints one JSON line.
+      - name: Deploy over SSH
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+          AIAD_HOST: ${{ secrets.AIAD_HOST }}
+          AIAD_KNOWN_HOSTS: ${{ secrets.AIAD_KNOWN_HOSTS }}
+          AIAD_DEPLOY_KEY: ${{ secrets.AIAD_DEPLOY_KEY_STAGING }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AIAD_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$AIAD_DEPLOY_KEY" > ~/.ssh/deploy_key
+          rc=0
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes "deploy-staging@$AIAD_HOST" "deploy $SHA" > summary.json || rc=$?
+          cat summary.json
+          if ! jq -e . summary.json > /dev/null 2>&1; then
+            echo "::error::The deploy command (exit $rc) returned no JSON summary."
+            exit 1
+          fi
+          {
+            echo '### Staging deploy'
+            echo '```json'
+            jq . summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" = failed ]; then
+            echo "::error::Staging deploy failed (exit $rc)."
+            exit 1
+          fi
+      # ADR-014: a running digest that differs from the pushed digest means the tag was overwritten.
+      - name: Check running digests against digests.json
+        run: |
+          for image in web api; do
+            want=$(jq -r --arg i "$image" '.images[$i]' digests.json)
+            got=$(jq -r --arg i "$image" '.images[$i] // empty' summary.json)
+            if [ -z "$want" ] || [ "$want" != "$got" ]; then
+              echo "::error::Digest mismatch for $image: pushed '$want', running '$got'. Check the tag, then run again with rebuild: true."
+              exit 1
+            fi
+          done
+          echo "Running digests match digests.json."

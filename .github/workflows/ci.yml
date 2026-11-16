@@ -52,6 +52,12 @@ jobs:
         run: uvx --from pytest==8.4.2 pytest -q tests
       - name: Lint deploy scripts (shellcheck)
         run: shellcheck deploy/deploy.sh
+      # AIAD-111: actionlint v1.7.7 (MIT) binary image, pinned by digest; bump by hand.
+      - name: Lint deploy workflows (actionlint)
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" -w /repo
+          rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
+          -color .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml
       # The board is generated and not committed (AIAD-235); show it in the job summary instead.
       - name: Board in the job summary
         if: hashFiles('docs/backlog/items/*.md') != ''

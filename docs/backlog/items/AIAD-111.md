@@ -3,7 +3,7 @@ key: AIAD-111
 type: task
 title: "Rewrite deploy-dev.yml and promote-staging.yml for host: dedicated (SSH
   forced command)"
-status: backlog
+status: in_progress
 parent: AIAD-96
 labels:
   - devops
@@ -44,3 +44,4 @@ Brief: [docs/tasks/AIAD-111.md](../../tasks/AIAD-111.md) · Requirements: REQ-08
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-11: promote-staging skips an unchanged SHA when its deploy record succeeded (Gate 2 decision 8); a manual dispatch with rebuild: true rebuilds and deploys; every deploying run uploads digests.json (PR #10 review)
 - 2026-11-11: Open from the last PR #10 review (14:44 UTC), settle in this task's PR: (1) a concurrency group for promote-staging with cancel-in-progress: false; newest = highest run_number; an in-progress deploy record means wait or fail. (2) set retention-days for digests.json; an expired record counts as missing, so the next run deploys again (or use rebuild: true). The rebuild: true input stays (Tech Lead merged PR #10, 2026-11-11).
+- 2026-11-16: backlog -> in_progress
