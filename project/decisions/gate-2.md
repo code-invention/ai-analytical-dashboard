@@ -145,7 +145,7 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 
 ## Standards check
 - [x] Industry standards: OWASP Top 10 in the security model (§8), RLS isolation tests (§3.4), WCAG 2.1 AA approach (§7), data stored in the EU and a switchable AI provider (REQ-079); AI processing outside the EU is the ADR-005 exception. **Changed by the Tech Lead on 2026-11-16:** OpenAI EU projects; see the ADR-005 amendment (recorded by the Orchestrator). AI processing now stays in the EU, and the exception is closed.
-- [x] Code-invention internal standards: stack within the allowed list (ADR-001); SBOM and licence checks in CI (§11); exceptions to CLAUDE.md recorded as ADRs (ADR-005, ADR-008, ADR-009, ADR-010)
+- [x] Code-invention internal standards: stack within the allowed list (ADR-001); SBOM and licence checks in CI (§11); exceptions to CLAUDE.md recorded as ADRs (ADR-005, ADR-008, ADR-009, ADR-010; the ADR-005 exception is closed on 2026-11-16 by the ADR-005 amendment)
 - [x] High-risk items identified: infrastructure and deploy (ADR-002, 009, 010, 011), auth (ADR-004), personal data and AI data access (ADR-003, 006, 007, 008)
 
 ## Risks and open questions
@@ -167,3 +167,4 @@ Decisions 2–8 and 10–13: the Tech Lead accepts the recommendations (2026-11-
 - Gate-pack PRs are exempt from the `<type>/<KEY>-<slug>` branch and brief rule (Tech Lead, 2026-11-10).
 - Approved on 2026-11-10 with decisions 1–14 as recorded above. ADR-001 to ADR-013 are accepted.
 - 2026-11-10 note (after approval): line 19 describes the ADRs as they were when this pack was prepared. ADR-001 to ADR-013 are accepted with this approval.
+- 2026-11-16: decision 9 changed to OpenAI EU projects (data and inference residency Europe) for every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). See the ADR-005 amendment. Approved by the Tech Lead's merge of PR #43 (ADR-014).

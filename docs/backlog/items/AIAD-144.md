@@ -24,9 +24,9 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - Given the same contract test suite, when it runs with `AI_PROVIDER=openai` and with `azure_openai` (both mocked), then all tests pass without code changes (REQ-079).
 - Given a call, when it returns, then usage tokens and cost are present.
 - Given any `chat()`, `chat_stream()` or `embed()` call with either adapter, when it is sent, then the request payload has `store=false`; a contract test with a mocked provider asserts the sent payload (REQ-079; handover from AIAD-103).
-Given the chosen chat, small and embedding models and the endpoints the adapter calls, when the PR is opened, then the PR records the EU-eligibility check for each of them against OpenAI's current EU residency list, with the date of the check (ADR-005 amendment, REQ-079).
-Given `AI_PRICE_TABLE`, when it computes the cost for a model released on or after 2026-03-05, then the cost is 1.1 times the global rate; for an older model (for example `text-embedding-3-small`) it is the global rate. A unit test asserts both cases (REQ-059).
-Given the settings, when `OPENAI_BASE_URL` is missing with `AI_PROVIDER=openai`, then the app fails fast at start-up with a clear error; no host is hard-coded in the package (a test asserts both) (ADR-005 amendment, REQ-079).
+- Given the chosen chat, small and embedding models and the endpoints the adapter calls, when the PR is opened, then the PR records the EU-eligibility check for each of them against OpenAI's current EU residency list, with the date of the check (ADR-005 amendment, REQ-079).
+- Given `AI_PRICE_TABLE`, when it computes the cost for a model released on or after 2026-03-05, then the cost is 1.1 times the global rate; for an older model (for example `text-embedding-3-small`) it is the global rate. A unit test asserts both cases (REQ-059).
+- Given the settings, when `OPENAI_BASE_URL` is missing with `AI_PROVIDER=openai`, then the app fails fast at start-up with a clear error; no host is hard-coded in the package (a test asserts both) (ADR-005 amendment, REQ-079).
 
 ## Dependencies
 - AIAD-104

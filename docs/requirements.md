@@ -1097,7 +1097,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Acceptance criteria (verification)**
 
-- Given the deployed configuration, when the reviewer lists every hosting, backup and AI provider endpoint, then each is in the EU (`OPENAI_BASE_URL` is `https://eu.api.openai.com/v1`).
+- Given the deployed configuration, when the reviewer lists every hosting, backup and AI provider endpoint, then each is in the EU (with `AI_PROVIDER=openai`, `OPENAI_BASE_URL` is `https://eu.api.openai.com/v1`; with `AI_PROVIDER=azure_openai`, `AZURE_OPENAI_ENDPOINT` is in an EU region).
 - Given the model layer, when the provider setting changes from OpenAI to Azure OpenAI, then the agent tools work without code changes.
 
 **Notes:** Gate 2 (2026-11-10): standard OpenAI API, no EU project (OQ-09). **Changed 2026-11-16 (Tech Lead):** OpenAI EU projects in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). EU projects cost 1.1 times the global rate for models released on or after 2026-03-05 (ADR-005 amendment).

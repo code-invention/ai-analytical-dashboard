@@ -16,7 +16,7 @@ As a Management user, I want our data stored in the EU and the AI provider switc
 **Target:** 100% of hosting, backup and AI provider endpoints in the EU (checked in the architecture review). Switching the provider needs configuration only, no change to the agent tools.
 
 ## Acceptance criteria
-- Given the deployed configuration, when the reviewer lists every hosting, backup and AI provider endpoint, then each is in the EU (`OPENAI_BASE_URL` is `https://eu.api.openai.com/v1`).
+- Given the deployed configuration, when the reviewer lists every hosting, backup and AI provider endpoint, then each is in the EU (with `AI_PROVIDER=openai`, `OPENAI_BASE_URL` is `https://eu.api.openai.com/v1`; with `AI_PROVIDER=azure_openai`, `AZURE_OPENAI_ENDPOINT` is in an EU region).
 - Given the model layer, when the provider setting changes from OpenAI to Azure OpenAI, then the agent tools work without code changes.
 
 ## Notes
