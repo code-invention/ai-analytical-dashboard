@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/40. Follow-up from the PR #40 review: a CI job that starts Compose and runs skeleton.spec.ts (workflow change); the item is created after PR #41 merges, to avoid a key clash.
+- 2026-11-16: Follow-up from the PR #40 review: AIAD-242 (CI job that runs skeleton.spec.ts against a Compose stack).
