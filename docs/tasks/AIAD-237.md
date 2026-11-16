@@ -14,7 +14,8 @@ Dependabot PRs #23 (`@eslint/js` 9 to 10) and #24 (`eslint` 9 to 10) fail CI. `n
 - The actions group (#22) stays open. It is handled after PR #32 (AIAD-111) merges, because both change the deploy workflows.
 
 ## Done when
-- [ ] `.github/dependabot.yml` has the two ignore rules with a comment that names the plugin, and it parses as YAML.
-- [ ] `backlog.mjs check`, `validate-project.mjs` and the script tests pass.
-- [ ] #23 and #24 are closed with a comment that links this item.
-- [ ] Remove the rules when a release of `eslint-plugin-jsx-a11y` accepts `eslint` 10; then ESLint 10 is a reviewed task with its own PR.
+- [x] `.github/dependabot.yml` has the two ignore rules with a comment that names the plugin, and it parses as YAML.
+- [x] `backlog.mjs check`, `validate-project.mjs` and the script tests pass.
+- [x] #23 and #24 are closed with a comment that links this item.
+
+Follow-up (not part of this task): remove the rules when a release of `eslint-plugin-jsx-a11y` accepts `eslint` 10; then ESLint 10 is a reviewed task with its own PR.
