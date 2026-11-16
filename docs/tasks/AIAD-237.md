@@ -18,4 +18,4 @@ Dependabot PRs #23 (`@eslint/js` 9 to 10) and #24 (`eslint` 9 to 10) fail CI. `n
 - [x] `backlog.mjs check`, `validate-project.mjs` and the script tests pass.
 - [x] #23 and #24 are closed with a comment that links this item.
 
-Follow-up (not part of this task): remove the rules when a release of `eslint-plugin-jsx-a11y` accepts `eslint` 10; then ESLint 10 is a reviewed task with its own PR.
+Follow-up (not part of this task, tracked as AIAD-240, created in PR #41): remove the rules when a release of `eslint-plugin-jsx-a11y` accepts `eslint` 10; then ESLint 10 is a reviewed task with its own PR.

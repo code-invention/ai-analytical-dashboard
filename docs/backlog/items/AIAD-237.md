@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-237.md](../../tasks/AIAD-237.md) · Sprint: 1 · Branch:
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR #33 merged; #23 and #24 closed.
 - 2026-11-16: in_review -> done
+- 2026-11-16: Follow-up: AIAD-240 (upgrade to ESLint 10 and remove the hold), created in PR #41 (PR #39 review).
