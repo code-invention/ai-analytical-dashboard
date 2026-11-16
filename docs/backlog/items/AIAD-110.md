@@ -2,7 +2,7 @@
 key: AIAD-110
 type: task
 title: Write the forced-command deploy script for the VM
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-110.md](../../tasks/AIAD-110.md) · Requirements: REQ-08
 - 2026-11-12 (orchestrator): backlog -> in_progress
 - 2026-11-12: in_progress -> in_review
 - 2026-11-12: Tech Lead 2026-11-12: the health check runs inside the web container (docker compose exec web wget /health), not on the shared edge proxy network as ADR-011 line 16 says. Reason: no extra container on the shared network per deploy. Until AIAD-113 adds /health, Dev deploys report health failed.
+- 2026-11-16: in_review -> done
