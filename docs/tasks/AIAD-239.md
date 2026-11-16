@@ -17,4 +17,4 @@ Dependabot PR #38 (`typescript` 5.9 to 7.0) fails CI. `npm ci` stops with `ERESO
 - [ ] `backlog.mjs check`, `validate-project.mjs` and the script tests pass.
 - [ ] #38 is closed with a comment that links this item.
 
-Follow-up (not part of this task): when `typescript-eslint` supports TypeScript 7, plan the upgrade as a reviewed task with its own PR, and remove the rule.
+Follow-up (not part of this task, tracked as AIAD-241): when `typescript-eslint` supports TypeScript 7, plan the upgrade as a reviewed task with its own PR, and remove the rule.
