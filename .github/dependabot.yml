@@ -9,6 +9,11 @@ updates:
       # Types follow the Node runtime (22 LTS); move them together with the image, by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # eslint-plugin-jsx-a11y 6.10.2 accepts eslint up to ^9 only; ESLint 10 waits for it (AIAD-237).
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /scripts
     schedule: { interval: weekly }
