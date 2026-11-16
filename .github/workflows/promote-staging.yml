@@ -45,23 +45,39 @@ jobs:
           SHA: ${{ steps.sha.outputs.sha }}
           REBUILD: ${{ inputs.rebuild }}
         run: |
+          set -euo pipefail
+          # Until the first release, main has no Dockerfiles: skip quietly instead of failing every weekday.
+          if [ ! -f frontend/Dockerfile ] || [ ! -f backend/Dockerfile ]; then
+            echo "::notice::main has no frontend/Dockerfile or backend/Dockerfile yet; nothing to promote."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$REBUILD" = true ]; then
             echo "Manual rebuild requested."
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # A failed API call must fail the step: a dropped run could make an older success look newest.
+          # Only schedule or dispatch runs of this file from the default branch count as a deploy record.
           arts=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=digests-$SHA&per_page=100")
-          newest=$(for id in $(echo "$arts" | jq -r '[.artifacts[].workflow_run.id] | unique | .[]'); do
+          rows=""
+          for id in $(jq -r '[.artifacts[].workflow_run.id] | unique | .[]' <<< "$arts"); do
             [ "$id" = "$GITHUB_RUN_ID" ] && continue
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.run_number, .conclusion, .path, .id] | @tsv'
-          done | grep -F '.github/workflows/promote-staging.yml' | sort -rn | head -n1 || true)
+            row=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '
+              select((.path | startswith(".github/workflows/promote-staging.yml"))
+                and .head_branch == "development"
+                and (.event == "schedule" or .event == "workflow_dispatch"))
+              | [.run_number, .conclusion, .id] | @tsv')
+            [ -n "$row" ] && rows+="$row"$'\n'
+          done
+          newest=$(printf '%s' "$rows" | sort -rn | head -n1)
           if [ -z "$newest" ]; then
             echo "No deploy record for $SHA."
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          conclusion=$(echo "$newest" | cut -f2)
-          run_id=$(echo "$newest" | cut -f4)
+          conclusion=$(cut -f2 <<< "$newest")
+          run_id=$(cut -f3 <<< "$newest")
           expired=$(echo "$arts" | jq -r --argjson id "$run_id" '[.artifacts[] | select(.workflow_run.id == $id) | .expired] | any')
           if [ "$conclusion" = success ] && [ "$expired" = false ]; then
             echo "Run $run_id deployed $SHA and succeeded; skipping."
@@ -162,7 +178,7 @@ jobs:
             jq . summary.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" = failed ]; then
+          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" != ok ]; then
             echo "::error::Staging deploy failed (exit $rc)."
             exit 1
           fi

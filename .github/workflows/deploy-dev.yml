@@ -87,7 +87,7 @@ jobs:
             jq . summary.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" = failed ]; then
+          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" != ok ]; then
             echo "::error::Dev deploy failed (exit $rc)."
             exit 1
           fi
