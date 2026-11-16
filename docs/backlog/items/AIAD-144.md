@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - 2026-11-11 (orchestrator): store=false payload check added to the acceptance checks (handover from AIAD-103; PR #7 review finding 1)
 - 2026-11-16: Tech Lead decision 2026-11-16: OpenAI EU projects (ADR-005 amendment); EU constraint added to the brief.
 - 2026-11-16: Decision PR #43 prepares the brief before the build branch (Orchestrator, 2026-11-16).
+- 2026-11-16: Decision PR #43 merged at 1fdf13c (OpenAI EU projects, ADR-005 amendment); the build branch is still to come.

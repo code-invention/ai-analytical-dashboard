@@ -3,7 +3,7 @@ key: AIAD-113
 type: task
 title: "Walking skeleton: browser → web → api → db on Dev, with nginx proxy
   rules and security headers"
-status: in_review
+status: done
 parent: AIAD-74
 labels:
   - devops
@@ -42,3 +42,5 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/40. Follow-up from the PR #40 review: a CI job that starts Compose and runs skeleton.spec.ts (workflow change); the item is created after PR #41 merges, to avoid a key clash.
 - 2026-11-16: Follow-up from the PR #40 review: AIAD-242 (CI job that runs skeleton.spec.ts against a Compose stack).
+- 2026-11-16: PR #40 merged at 33fea64. Dev deploy run 43894836977: pull, migrate, up and health ok, status ok. Tech Lead saw 'db ok' on the Dev URL from the office network (2026-11-16).
+- 2026-11-16: in_review -> done
