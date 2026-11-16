@@ -19,6 +19,7 @@ estimate: S
 
 ## Acceptance checks
 - The CI job runs `skeleton.spec.ts` against the Compose stack and fails when a security header is missing.
+- A burst of 40 requests to `/health` from outside `web` gets some 429 responses, and every 429 still has the CSP, HSTS, `nosniff` and `Referrer-Policy` headers (REQ-068).
 - `deploy/compose.yaml` keeps its rules (`scripts/check-compose.mjs` passes).
 
 ## Dependencies

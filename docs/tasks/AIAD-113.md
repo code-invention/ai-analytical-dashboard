@@ -30,11 +30,11 @@ One end-to-end path works on Dev: the SPA loads from `web`, calls `/health` and 
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given the Dev URL from the office network, when the page loads, then it shows "db ok".
-- [ ] Given any response from `web`, when headers are checked, then the security headers are present.
-- [ ] Given `GET /api/ping`, when it runs, then the response is exactly `{"db":"ok"}` and the handler runs `SELECT 1` and reads no table (unit test).
-- [ ] Given the deploy-dev run of this PR, when it ends, then the JSON summary shows `"health":"ok"`.
-- [ ] Tests: Playwright `skeleton.spec.ts` against the local Compose stack; header assertions; test names contain REQ-062 and REQ-068. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-062")`, or `REQ-062` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
-- [ ] End-to-end check: `docker compose -f deploy/compose.yaml --env-file deploy/.env.example up -d && cd frontend && npx playwright test e2e/skeleton.spec.ts`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
-- [ ] Item AIAD-113 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
+- [x] Given the Dev URL from the office network, when the page loads, then it shows "db ok". (Tech Lead, 2026-11-16)
+- [x] Given any response from `web`, when headers are checked, then the security headers are present.
+- [x] Given `GET /api/ping`, when it runs, then the response is exactly `{"db":"ok"}` and the handler runs `SELECT 1` and reads no table (unit test).
+- [x] Given the deploy-dev run of this PR, when it ends, then the JSON summary shows `"health":"ok"`. (Run 43894836977 at 33fea64: all steps ok, `"status":"ok"`.)
+- [x] Tests: Playwright `skeleton.spec.ts` against the local Compose stack; header assertions; test names contain REQ-062 and REQ-068. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-062")`, or `REQ-062` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
+- [x] End-to-end check (with a local override that publishes `web`; CI job: AIAD-242): `docker compose -f deploy/compose.yaml --env-file deploy/.env.example up -d && cd frontend && npx playwright test e2e/skeleton.spec.ts`
+- [x] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [x] Item AIAD-113 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

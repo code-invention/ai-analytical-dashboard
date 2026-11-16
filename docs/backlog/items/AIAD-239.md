@@ -2,7 +2,7 @@
 key: AIAD-239
 type: task
 title: "Dependabot triage: hold TypeScript 7 until typescript-eslint supports it"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-239.md](../../tasks/AIAD-239.md) · Sprint: 1 · Branch:
 - 2026-11-16: backlog -> in_progress
 - 2026-11-16: in_progress -> in_review
 - 2026-11-16: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/41; follow-up upgrade item AIAD-241 (PR #41 review)
+- 2026-11-16: PR #41 merged at 5d597cd; #38 closed.
+- 2026-11-16: in_review -> done
