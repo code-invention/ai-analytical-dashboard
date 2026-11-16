@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
@@ -7,10 +8,43 @@ import { Button } from '@/components/ui/button';
 
 async function renderApp() {
   const router = makeRouter(createMemoryHistory({ initialEntries: ['/'] }));
-  const view = render(<RouterProvider router={router} />);
+  const view = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   await screen.findByRole('heading', { level: 1 });
   return view;
 }
+
+function stubFetch(responses: Record<string, number>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => ({ ok: (responses[path] ?? 404) < 400, status: responses[path] ?? 404 })),
+  );
+}
+
+beforeEach(() => stubFetch({ '/health': 200, '/api/ping': 200 }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe('walking skeleton', () => {
+  it('[REQ-062] shows "db ok" after /health and /api/ping answer 200', async () => {
+    await renderApp();
+    expect(await screen.findByText('db ok')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith('/health');
+    expect(fetch).toHaveBeenCalledWith('/api/ping');
+  });
+
+  it.each([
+    ['/health', { '/health': 503, '/api/ping': 200 }],
+    ['/api/ping', { '/health': 200, '/api/ping': 503 }],
+  ])('[REQ-062] shows "db down" when %s fails', async (_path, responses) => {
+    stubFetch(responses);
+    await renderApp();
+    expect(await screen.findByText('db down')).toBeInTheDocument();
+    expect(screen.queryByText('db ok')).not.toBeInTheDocument();
+  });
+});
 
 describe('app shell', () => {
   it('[REQ-083] shows English text in header, navigation and main landmark', async () => {

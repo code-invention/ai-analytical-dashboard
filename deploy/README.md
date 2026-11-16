@@ -36,6 +36,6 @@ IT Operations installs it root-owned (`root:root`, mode `755`) as `/usr/local/bi
 - Exit codes: `0` ok, `1` a step failed (`"status":"failed"`, later steps `skipped`), `2` rejected input or user, or a missing stack folder (no JSON line).
 - `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY` exist for the tests. Do not set them for the SSH user.
 - Do not add `AIAD_*` to `AcceptEnv` in `sshd_config`, and keep `PermitUserEnvironment no`. Then an SSH client cannot set these variables.
-- The `web` image gets its `/health` route in AIAD-113. Until then the health check fails and the summary has `"health":"failed"`.
+- The `web` image proxies `/health` and `/api/` to `api` (AIAD-113), so the health check passes once `api` and the database are up.
 
 Tests (stub `docker`): `cd deploy && python -m pytest -q tests`

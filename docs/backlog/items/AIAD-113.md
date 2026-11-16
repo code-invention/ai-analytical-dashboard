@@ -3,7 +3,7 @@ key: AIAD-113
 type: task
 title: "Walking skeleton: browser → web → api → db on Dev, with nginx proxy
   rules and security headers"
-status: backlog
+status: in_progress
 parent: AIAD-74
 labels:
   - devops
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-113.md](../../tasks/AIAD-113.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-11-16: backlog -> in_progress

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
 from aiad.health import router as health_router
+from aiad.ping import router as ping_router
 
 
 def create_app(
@@ -33,4 +34,5 @@ def create_app(
 
     app = FastAPI(title="AIAD API", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.include_router(health_router)
+    app.include_router(ping_router)
     return app
