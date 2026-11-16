@@ -20,6 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Add the key format to the `CREDENTIALS_ENCRYPTION_KEY` comment in `deploy/.env.example` (PR #35 review; `deploy/` is `risk:high`).
 - Key format (agreed with IT Operations in AIAD-112, 2026-11-16): `CREDENTIALS_ENCRYPTION_KEY` is 32 random bytes, standard base64 with padding (44 characters, for example from `openssl rand -base64 32`). The app decodes it at start-up and refuses to start when it is not exactly 32 bytes.
 - Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Error messages never contain the secret.

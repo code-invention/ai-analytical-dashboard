@@ -19,6 +19,7 @@ The deploy script runs `aiad eval` inside the environment after the health check
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- The deploy jobs stop after 45 minutes (AIAD-238), and `deploy.sh` has no trap, so a timeout can stop a remote step half-way. Measure the eval run time on Dev; if the full set comes near the limit, set `EVAL_SMOKE_CASES` on Dev and Staging (PR #35 review).
 - Remove the `aiad eval --help` check from `deploy/deploy.sh` (AIAD-110, PR #28 review). The evaluation always runs after the health check, and any failure, including a failed `exec`, fails the deploy.
 - CLI contract used by `deploy/deploy.sh`: `aiad eval --cases <n>`. `n=0` runs the full synthetic set; `n>0` runs the first `n` cases. The command exits non-zero when the score is below the ADR-013 threshold. Never read `0` as "zero cases".
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
