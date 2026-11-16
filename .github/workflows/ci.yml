@@ -40,6 +40,18 @@ jobs:
       - name: Check backlog items
         if: hashFiles('docs/backlog/items/*.md') != ''
         run: node scripts/backlog.mjs check
+      # REQ-084: no published port, CPU and memory limits, restart policy, network rules.
+      # The env file holds placeholders only; --profile '*' also checks the one-off migrate service.
+      - name: Check deploy/compose.yaml
+        run: |
+          docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
+          docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Test deploy scripts (pytest)
+        working-directory: deploy
+        run: uvx --from pytest==8.4.2 pytest -q tests
+      - name: Lint deploy scripts (shellcheck)
+        run: shellcheck deploy/deploy.sh
       # The board is generated and not committed (AIAD-235); show it in the job summary instead.
       - name: Board in the job summary
         if: hashFiles('docs/backlog/items/*.md') != ''
