@@ -95,6 +95,7 @@ def test_exception_traceback_is_not_logged(capsys: pytest.CaptureFixture[str]) -
     assert "Traceback" not in raw
 
 
+@pytest.mark.req("REQ-070")
 def test_log_level_filters_lower_levels(capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging("warning")
     log = structlog.get_logger()
@@ -216,7 +217,7 @@ def test_positional_args_and_fstring_events_are_replaced(
 
 
 @pytest.mark.req("REQ-070")
-def test_non_scalar_and_long_values_under_allowed_keys_are_dropped_or_capped(
+def test_non_scalar_and_overlong_values_under_allowed_keys_are_dropped(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     configure_logging()
@@ -226,10 +227,60 @@ def test_non_scalar_and_long_values_under_allowed_keys_are_dropped_or_capped(
 
     (entry,) = _lines(capsys)
     assert "user_id" not in entry
-    assert len(entry["tenant_id"]) == 128
+    assert "tenant_id" not in entry
     assert entry["status"] == 200
 
 
+@pytest.mark.req("REQ-070")
+def test_email_and_free_text_under_allowed_keys_are_dropped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    structlog.get_logger().info("step", status=FAKE_EMAIL, tenant_id=FAKE_TEXT, user_id=FAKE_EMAIL)
+    structlog.get_logger().info("step", error_type="Jane Doe", request_id="a b", tenant_id="t-1")
+
+    raw = capsys.readouterr().out
+    assert FAKE_EMAIL not in raw
+    assert FAKE_NAME not in raw
+    first, second = (json.loads(line) for line in raw.splitlines())
+    assert not {"status", "tenant_id", "user_id"} & set(first)
+    assert "error_type" not in second
+    assert "request_id" not in second
+    assert second["tenant_id"] == "t-1"
+
+
+@pytest.mark.req("REQ-070")
+def test_non_numeric_or_bool_status_and_duration_are_dropped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    log = structlog.get_logger()
+    log.info("step", status="200", duration_ms=True)
+    log.info("step", status=404, duration_ms=2.5)
+
+    first, second = _lines(capsys)
+    assert "status" not in first
+    assert "duration_ms" not in first
+    assert (second["status"], second["duration_ms"]) == (404, 2.5)
+
+
+@pytest.mark.req("REQ-070")
+def test_legitimate_token_values_still_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging()
+    uid = "123e4567-e89b-12d3-a456-426614174000"
+    structlog.get_logger().info(
+        "step", tenant_id=uid, user_id=uid, request_id="abc.DEF_1-2", error_type="OperationalError"
+    )
+
+    (entry,) = _lines(capsys)
+    assert entry["tenant_id"] == uid
+    assert entry["request_id"] == "abc.DEF_1-2"
+    assert entry["error_type"] == "OperationalError"
+    assert entry["level"] == "info"
+    assert entry["timestamp"].endswith("Z")
+
+
+@pytest.mark.req("REQ-070")
 def test_invalid_log_level_raises_value_error_naming_the_setting() -> None:
     with pytest.raises(ValueError, match="LOG_LEVEL"):
         configure_logging("chatty")

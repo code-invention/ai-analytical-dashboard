@@ -37,7 +37,11 @@ ALLOWED_FIELDS = frozenset(
 # Event names are fixed identifiers; anything else (f-strings, "%s" args) may hold PII.
 _SAFE_EVENT = re.compile(r"[a-z][a-z0-9_.]{0,63}")
 REDACTED_EVENT = "redacted_event"
-MAX_VALUE_LENGTH = 128
+
+# A string under an allowed key must be one short token (UUID, class name, request ID, ISO
+# time); free text, emails and names fail this and are dropped, not truncated (REQ-070).
+_SAFE_TOKEN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+NUMERIC_FIELDS = frozenset({"status", "duration_ms"})
 
 # Callers may send any header: accept a short, safe token only (blocks log injection).
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -45,14 +49,22 @@ _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 logger = structlog.get_logger()
 
 
+def _is_safe_value(key: str, value: object) -> bool:
+    if value is None:
+        return True
+    if key in NUMERIC_FIELDS:
+        return isinstance(value, int | float) and not isinstance(value, bool)
+    return isinstance(value, str) and _SAFE_TOKEN.fullmatch(value) is not None
+
+
 def redact_to_allow_list(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
     cleaned: EventDict = {}
     for key, value in event_dict.items():
         if key not in ALLOWED_FIELDS:
             continue
-        if value is not None and not isinstance(value, str | int | float | bool):
+        if not _is_safe_value(key, value):
             continue
-        cleaned[key] = value[:MAX_VALUE_LENGTH] if isinstance(value, str) else value
+        cleaned[key] = value
     event = cleaned.get("event")
     if not isinstance(event, str) or not _SAFE_EVENT.fullmatch(event):
         cleaned["event"] = REDACTED_EVENT
@@ -65,7 +77,7 @@ _stdlib_handler: logging.Handler | None = None
 def configure_logging(level: str = "INFO") -> None:
     """Send JSON lines to stdout, for structlog and stdlib loggers alike (uvicorn, SQLAlchemy).
 
-    The worker entrypoint calls this too.
+    The future worker entrypoint must call this too, and bind the request ID stored on each job.
     """
     global _stdlib_handler
     min_level = logging.getLevelNamesMapping().get(level.upper())
