@@ -31,7 +31,7 @@ Brief: [docs/tasks/AIAD-115.md](../../tasks/AIAD-115.md) · Requirements: REQ-06
 - AIAD-114
 
 ## Notes
-- Follow-up for the planner (review finding, out of scope here): after a local `set_config` ends, `current_setting('app.tenant_id', true)` returns `''`, not NULL, on a reused connection. Isolation then relies on no row having `tenant_id = ''`. Proposed: `CHECK (tenant_id <> '')` on tenant tables, or `NULLIF(current_setting('app.tenant_id', true), '')` in the policies. Correct `docs/architecture.md` section 3.2 line 111 ("A missing setting gives NULL") in the same change.
+- Review finding (PR #45): after a local `set_config` ends, `current_setting('app.tenant_id', true)` returns `''`, not NULL, on a reused connection. `docs/architecture.md` section 3.2 now says this. AIAD-116 owns the fix: its brief has a "Done when" check for `NULLIF(..., '')` in the policies and `CHECK (tenant_id <> '')` on tenant tables.
 
 ## Log
 - 2026-11-10 (planner): created

@@ -34,6 +34,7 @@ The `app` schema holds the tenant registry (`code-invention`, `ew-tec`, `futureb
 ## Done when
 - [ ] Given the migration, when it runs, then four tenants exist and EW-Tec and futurebrains have status `onboarding` (REQ-051, REQ-085).
 - [ ] Given `aiad_app`, when it tries to INSERT into `tenant_group_map`, then Postgres rejects it.
+- [ ] Given a pooled connection after a transaction with tenant settings ends (`current_setting('app.tenant_id', true)` gives `''`), when it queries a tenant table, then 0 rows return. Every tenant policy uses `NULLIF(current_setting('app.tenant_id', true), '')`, and every tenant table has `CHECK (tenant_id <> '')` (REQ-066; review of PR #45, AIAD-115; `docs/architecture.md` section 3.2).
 - [ ] Tests: Integration tests; names contain REQ-051, REQ-066. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-051")`, or `REQ-051` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run alembic upgrade head && uv run pytest -q tests/db/test_app_tables.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
