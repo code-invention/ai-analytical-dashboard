@@ -3,7 +3,7 @@ key: AIAD-112
 type: task
 title: "External: fill Dev and Staging .env from deploy/.env.example and install
   deploy.sh"
-status: ready
+status: in_progress
 parent: AIAD-82
 labels:
   - devops
@@ -39,3 +39,5 @@ Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-07
 - 2026-11-16: IT Operations reported Dev and Staging ready (stack folders, .env mode 600, aiad-deploy forced command, ghcr login, edge network); open: OpenAI values from the Tech Lead, the Dev api to Staging db check and the confirmation PR. Key format given to IT Operations: CREDENTIALS_ENCRYPTION_KEY is 32 random bytes, base64 with padding (ADR-009 amendment).
 - 2026-11-16: IT Operations (2026-11-16): OpenAI EU projects 'AIAD Dev' and 'AIAD Staging' (data and inference residency Europe), own service-account key and monthly budget each; OPENAI_PROJECT_ID set; OPENAI_BASE_URL is the EU endpoint. Model rows stay empty until AIAD-144. Tech Lead keeps EU (ADR-005 amendment).
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
+- 2026-11-17 (claude-code): ready -> in_progress
+- 2026-11-17 (claude-code): IT Operations (2026-11-17): AI_PROVIDER=openai, the three model values and AI_PRICE_TABLE are in the Dev and Staging .env; docker compose config shows valid JSON; store=false embeddings test on Dev returned 200. Open: Dev api to Staging db check and the confirmation PR.
