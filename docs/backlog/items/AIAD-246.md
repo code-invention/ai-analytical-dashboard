@@ -3,7 +3,7 @@ key: AIAD-246
 type: task
 title: Promote unblocked tasks to ready; close risk:high items on merge;
   sprint-review hint only at sprint end
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-246.md](../../tasks/AIAD-246.md) · Sprint: 1 · Branch:
 - 2026-11-17 (claude-code): created
 - 2026-11-17 (claude-code): backlog -> in_progress
 - 2026-11-17 (claude-code): in_progress -> in_review
+- 2026-11-17 (claude-code): in_review -> done
