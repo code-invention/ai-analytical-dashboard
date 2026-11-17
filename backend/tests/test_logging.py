@@ -7,6 +7,7 @@ import httpx
 import pytest
 import structlog
 from fastapi import FastAPI
+from sqlalchemy import create_engine, text
 
 from aiad.config import Settings
 from aiad.health import create_probe_engine
@@ -194,68 +195,6 @@ def test_stdlib_logger_with_traceback_is_json_and_redacted(
 
 
 @pytest.mark.req("REQ-070")
-def test_positional_args_and_fstring_events_are_replaced(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    configure_logging()
-    log = structlog.get_logger()
-    log.info("login %s", FAKE_EMAIL)
-    log.info(f"login {FAKE_EMAIL}")
-
-    raw = capsys.readouterr().out
-    assert FAKE_EMAIL not in raw
-    assert [json.loads(line)["event"] for line in raw.splitlines()] == ["redacted_event"] * 2
-
-
-@pytest.mark.req("REQ-070")
-def test_non_scalar_and_overlong_values_under_allowed_keys_are_dropped(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    configure_logging()
-    structlog.get_logger().info(
-        "step", user_id={"email": FAKE_EMAIL}, tenant_id="t" * 500, status=200
-    )
-
-    (entry,) = _lines(capsys)
-    assert "user_id" not in entry
-    assert "tenant_id" not in entry
-    assert entry["status"] == 200
-
-
-@pytest.mark.req("REQ-070")
-def test_email_and_free_text_under_allowed_keys_are_dropped(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    configure_logging()
-    structlog.get_logger().info("step", status=FAKE_EMAIL, tenant_id=FAKE_TEXT, user_id=FAKE_EMAIL)
-    structlog.get_logger().info("step", error_type="Jane Doe", request_id="a b", tenant_id="t-1")
-
-    raw = capsys.readouterr().out
-    assert FAKE_EMAIL not in raw
-    assert FAKE_NAME not in raw
-    first, second = (json.loads(line) for line in raw.splitlines())
-    assert not {"status", "tenant_id", "user_id"} & set(first)
-    assert "error_type" not in second
-    assert "request_id" not in second
-    assert second["tenant_id"] == "t-1"
-
-
-@pytest.mark.req("REQ-070")
-def test_non_numeric_or_bool_status_and_duration_are_dropped(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    configure_logging()
-    log = structlog.get_logger()
-    log.info("step", status="200", duration_ms=True)
-    log.info("step", status=404, duration_ms=2.5)
-
-    first, second = _lines(capsys)
-    assert "status" not in first
-    assert "duration_ms" not in first
-    assert (second["status"], second["duration_ms"]) == (404, 2.5)
-
-
-@pytest.mark.req("REQ-070")
 def test_legitimate_token_values_still_pass(capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging()
     uid = "123e4567-e89b-12d3-a456-426614174000"
@@ -275,23 +214,6 @@ def test_legitimate_token_values_still_pass(capsys: pytest.CaptureFixture[str]) 
 def test_invalid_log_level_raises_value_error_naming_the_setting() -> None:
     with pytest.raises(ValueError, match="LOG_LEVEL"):
         configure_logging("chatty")
-
-
-@pytest.mark.req("REQ-070")
-def test_user_id_must_be_a_uuid_and_tenant_id_may_be_a_key(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    configure_logging()
-    log = structlog.get_logger()
-    log.info("step", user_id="jane.doe")
-    log.info("step", user_id="Jane_Doe")
-    log.info("step", user_id=USER_UUID, tenant_id="code-invention")
-
-    first, second, third = _lines(capsys)
-    assert "user_id" not in first
-    assert "user_id" not in second
-    assert third["user_id"] == USER_UUID
-    assert third["tenant_id"] == "code-invention"
 
 
 @pytest.mark.req("REQ-070")
@@ -352,3 +274,122 @@ async def test_client_disconnect_is_logged_as_499_and_reraised(
 
     completed = [e for e in _lines(capsys) if e["event"] == "request_completed"]
     assert completed[0]["status"] == 499
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize(
+    "message", ["jane.doe", "9f86d081884c7d659a2feaa0c55ad015", FAKE_EMAIL, "login 1"]
+)
+def test_positional_args_and_fstring_events_are_replaced(
+    capsys: pytest.CaptureFixture[str], message: str
+) -> None:
+    configure_logging()
+    log = structlog.get_logger()
+    log.info("%s", message)
+    log.info("login %s", message)
+    log.warning("%s", message)
+    log.log(logging.INFO, "%s", message)
+    log.info(f"login {message}")
+
+    raw = capsys.readouterr().out
+    assert message not in raw
+    assert [e["event"] for e in _lines_from(raw)] == ["redacted_event"] * 5
+
+
+@pytest.mark.req("REQ-070")
+async def test_async_positional_args_are_replaced(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging()
+    await structlog.get_logger().ainfo("%s", "jane.doe")
+
+    raw = capsys.readouterr().out
+    assert "jane.doe" not in raw
+    assert _lines_from(raw)[0]["event"] == "redacted_event"
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize("message", ["jane.doe", "9f86d081884c7d659a2feaa0c55ad015"])
+def test_stdlib_single_token_message_is_replaced(
+    capsys: pytest.CaptureFixture[str], message: str
+) -> None:
+    configure_logging()
+    logging.getLogger("x").info("%s", message)
+    logging.getLogger("x").info(message)
+
+    raw = capsys.readouterr().out
+    assert message not in raw
+    assert [e["event"] for e in _lines_from(raw)] == ["stdlib_log"] * 2
+
+
+IBAN = "DE89370400440532013000"
+PAT = "pat-eu1-123e4567-e89b-12d3-a456-426614174000"
+FAILING = [
+    ("user_id", "jane.doe"),
+    ("user_id", "Jane_Doe"),
+    ("user_id", FAKE_EMAIL),
+    ("user_id", {"email": FAKE_EMAIL}),
+    ("tenant_id", "Jane_Doe"),
+    ("tenant_id", IBAN),
+    ("tenant_id", IBAN.lower()),
+    ("tenant_id", "t" * 500),
+    ("tenant_id", FAKE_TEXT),
+    ("error_type", PAT),
+    ("error_type", "Jane Doe"),
+    ("error_type", "1Error"),
+    ("request_id", "a b"),
+    ("request_id", FAKE_EMAIL),
+    ("status", "200"),
+    ("status", FAKE_EMAIL),
+    ("status", True),
+    ("status", float("nan")),
+    ("duration_ms", float("inf")),
+    ("duration_ms", True),
+]
+PASSING = [
+    ("user_id", USER_UUID),
+    ("tenant_id", "code-invention"),
+    ("tenant_id", "ew-tec"),
+    ("tenant_id", "t-1"),
+    ("tenant_id", USER_UUID.lower()),
+    ("error_type", "OperationalError"),
+    ("error_type", "psycopg.errors.UndefinedTable"),
+    ("request_id", "abc.DEF_1-2"),
+    ("status", 404),
+    ("duration_ms", 2.5),
+]
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize(("key", "value"), FAILING)
+def test_value_with_the_wrong_shape_for_its_field_is_dropped(
+    capsys: pytest.CaptureFixture[str], key: str, value: object
+) -> None:
+    configure_logging()
+    structlog.get_logger().info("step", **{key: value})
+
+    (entry,) = _lines(capsys)
+    assert key not in entry
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize(("key", "value"), PASSING)
+def test_value_with_the_right_shape_for_its_field_passes(
+    capsys: pytest.CaptureFixture[str], key: str, value: object
+) -> None:
+    configure_logging()
+    structlog.get_logger().info("step", **{key: value})
+
+    (entry,) = _lines(capsys)
+    assert entry[key] == value
+
+
+@pytest.mark.req("REQ-070")
+def test_sqlalchemy_echo_does_not_print_raw_parameters(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    engine = create_engine("sqlite://", echo=True)
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :email"), {"email": FAKE_EMAIL})
+
+    raw = capsys.readouterr()
+    assert FAKE_EMAIL not in raw.out + raw.err

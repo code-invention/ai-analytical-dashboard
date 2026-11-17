@@ -6,7 +6,7 @@ import structlog
 
 import aiad.logging as aiad_logging
 
-_LOGGERS = ("", "uvicorn", "uvicorn.error", "uvicorn.access")
+_LOGGERS = ("", "uvicorn", "uvicorn.error", "uvicorn.access", "sqlalchemy.engine.Engine")
 
 
 @pytest.fixture(autouse=True)
