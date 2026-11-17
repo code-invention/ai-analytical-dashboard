@@ -3,7 +3,7 @@ key: AIAD-117
 type: task
 title: Create core tables for clients, projects, people, teams, contracts,
   absences, time and finance with RLS
-status: in_progress
+status: in_review
 parent: AIAD-28
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1140
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/51
 ---
 ## Goal
 `core.client`, `project`, `task`, `person`, `person_identity`, `team`, `team_member`, `employment_contract`, `absence` (dates + "absent" only), `time_entry`, `budget`, `invoice`, `planned_billing`, `internal_cost_rate` exist with `tenant_id NOT NULL`, ENABLE + FORCE RLS, the tenant + Management read policy and the `aiad_worker` write policies.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
 - 2026-11-17 (backend-engineer): ready -> in_progress
+- 2026-11-17 (backend-engineer): in_progress -> in_review
