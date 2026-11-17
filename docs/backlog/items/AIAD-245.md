@@ -1,0 +1,33 @@
+---
+key: AIAD-245
+type: task
+title: "Close the remaining log redaction gaps from the PR #46 review"
+status: backlog
+parent: AIAD-82
+labels:
+  - backend
+  - risk:high
+  - sprint-1
+estimate: S
+---
+## Goal
+The log filter in `backend/src/aiad/logging.py` drops all personal data, also in edge cases. The fourth review of PR #46 (AIAD-121) found four minor gaps. The Tech Lead merged PR #46 and moved the gaps to this item (REQ-070, REQ-077).
+
+## Areas likely touched
+- `backend/src/aiad/logging.py`
+- `backend/tests/test_logging.py`
+- `backend/README.md` (Logging section)
+
+## Acceptance checks
+- Given an engine with `echo=True` and `logging_name="probe"`, or a pool type that the code does not list (for example `StaticPool`), when it runs a query with an email parameter, then the email is not on stdout or stderr. Possible fix: make `sqlalchemy.log._add_default_handler` a no-op, or set `hide_parameters=True`.
+- Given `status=2**70`, when it is logged, then the value is dropped. `status` accepts only an `int` from 100 to 599. `duration_ms` accepts only a number from 0 to a stated maximum.
+- Given `error_type="jane.doe"`, when it is logged, then the value is dropped. `error_type` accepts only the shape of a class name, for example `([a-z_][a-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*`.
+- The README states the remaining limits: a slug-shaped name (for example `tenant_id="jane-doe"`) passes until the code checks against the list of known tenant keys; the client request ID is fixed by AIAD-243.
+- The README states that the middleware sends the plain 500 itself. If someone adds `@app.exception_handler(Exception)`, the 500 must move into that handler, or the handler's response is dropped.
+- Tests: every new test carries `@pytest.mark.req("REQ-070")` or `REQ-077`. Coverage >= 80% on changed lines.
+
+## Dependencies
+- AIAD-121
+
+## Log
+- 2026-11-17 (orchestrator): created
