@@ -3,7 +3,7 @@ key: AIAD-122
 type: task
 title: Implement Entra login and callback with PKCE, server session and a
   decoded returnTo check
-status: backlog
+status: ready
 parent: AIAD-62
 labels:
   - backend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-122.md](../../tasks/AIAD-122.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17 (orchestrator): Tech Lead decision 2026-11-17 (PR #47): look up the session by token hash before a tenant is set through a narrow SECURITY DEFINER function. It returns only the minimum columns, uses a fixed search_path, and grants EXECUTE only to the app role. Keep every tenant RLS policy strict; add no pre-login policy.
+- 2026-11-17 (claude-code): backlog -> ready (dependencies done)
