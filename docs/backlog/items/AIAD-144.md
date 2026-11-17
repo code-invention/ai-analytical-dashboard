@@ -2,7 +2,7 @@
 key: AIAD-144
 type: task
 title: Build the provider-agnostic model layer for OpenAI and Azure OpenAI
-status: in_review
+status: done
 parent: AIAD-91
 labels:
   - backend
@@ -41,3 +41,5 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - 2026-11-16: Decision PR #43 merged at 1fdf13c (OpenAI EU projects, ADR-005 amendment); the build branch is still to come.
 - 2026-11-17 (backend-engineer): backlog -> in_progress
 - 2026-11-17 (orchestrator): in_progress -> in_review
+- 2026-11-17 (claude-code): Dev and Staging models (EU list checked 2026-11-17): chat gpt-5.4-2026-03-05, small gpt-5.4-mini-2026-03-17, embedding text-embedding-3-small; store=false on embeddings returns 200 on the EU endpoint (IT Operations, Dev).
+- 2026-11-17 (claude-code): in_review -> done
