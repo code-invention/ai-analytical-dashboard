@@ -13,6 +13,8 @@ estimate: S
 ## Goal
 The `web` container sets the request ID. Nginx replaces any client-supplied `X-Request-ID` header with its own `$request_id`. The API then logs an ID that the client cannot choose. Follow-up of AIAD-121 (REQ-070).
 
+Brief: [docs/tasks/AIAD-243.md](../../tasks/AIAD-243.md) · Requirements: REQ-070 · Sprint: 1 · Branch: `fix/AIAD-243-nginx-request-id`
+
 ## Areas likely touched
 - `frontend/nginx.conf`
 

@@ -13,6 +13,8 @@ estimate: S
 ## Goal
 The log filter in `backend/src/aiad/logging.py` drops all personal data, also in edge cases. The fourth review of PR #46 (AIAD-121) found four minor gaps. The Tech Lead merged PR #46 and moved the gaps to this item (REQ-070, REQ-077).
 
+Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-070, REQ-077 · Sprint: 1 · Branch: `fix/AIAD-245-log-redaction-gaps`
+
 ## Areas likely touched
 - `backend/src/aiad/logging.py`
 - `backend/tests/test_logging.py`
