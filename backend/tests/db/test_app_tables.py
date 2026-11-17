@@ -198,7 +198,7 @@ def test_req051_session_tenant_must_match_the_user_tenant(owner_conn: Connection
 @pytest.mark.req("REQ-016")
 def test_req016_models_match_the_migrated_columns(owner_conn: Connection) -> None:
     inspector = inspect(owner_conn)
-    for table in Base.metadata.sorted_tables:
+    for table in (t for t in Base.metadata.sorted_tables if t.schema == "app"):
         db_columns = {c["name"] for c in inspector.get_columns(table.name, schema="app")}
         assert {c.name for c in table.columns} == db_columns
         for column in inspector.get_columns(table.name, schema="app"):
