@@ -2,7 +2,7 @@
 key: AIAD-121
 type: task
 title: Add structured JSON logging with request IDs and a redaction filter
-status: backlog
+status: in_progress
 parent: AIAD-82
 labels:
   - backend
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-121.md](../../tasks/AIAD-121.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17: backlog -> in_progress
