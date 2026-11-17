@@ -17,8 +17,20 @@ TYPES_PATH = REPO_ROOT / "frontend" / "src" / "generated" / "widget-spec.ts"
 _HEADER = "// Generated from backend/src/aiad/dashboards/spec.py. Do not edit.\n"
 
 
+def _close_pattern_objects(node: Any) -> Any:
+    """Pydantic omits additionalProperties:false next to patternProperties; keys must match."""
+    if isinstance(node, dict):
+        out = {k: _close_pattern_objects(v) for k, v in node.items()}
+        if "patternProperties" in out and "additionalProperties" not in out:
+            out["additionalProperties"] = False
+        return out
+    if isinstance(node, list):
+        return [_close_pattern_objects(v) for v in node]
+    return node
+
+
 def render_schema() -> str:
-    schema = WidgetSpec.model_json_schema()
+    schema = _close_pattern_objects(WidgetSpec.model_json_schema())
     return json.dumps(schema, indent=2, sort_keys=True) + "\n"
 
 

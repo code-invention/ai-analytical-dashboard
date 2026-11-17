@@ -1,4 +1,5 @@
 import copy
+import json
 from typing import Any
 
 import httpx
@@ -64,6 +65,9 @@ def test_every_widget_type_is_accepted(kind: str) -> None:
         _with(query={"metric": "m", "dataset": "123e4567-e89b-12d3-a456-426614174000"}),
         _with(layout={"w": 13}),
         _with(layout={"h": 0}),
+        _with(layout={"h": 10**30}),
+        _with(query={"metric": "m", "filters": {"a": float("nan")}}),
+        _with(options={"a": float("inf")}),
         _with(type="bar", query={"metric": "m", "target": 5}),
         _with(type="line", query={"metric": "m", "compare_to": "previous_period"}),
     ],
@@ -114,3 +118,23 @@ def test_generated_files_are_not_stale() -> None:
     # Fix: cd backend && uv run python -m aiad.dashboards.generate
     assert SCHEMA_PATH.read_text(encoding="utf-8") == render_schema()
     assert TYPES_PATH.read_text(encoding="utf-8") == render_types()
+
+
+@pytest.mark.req("REQ-024")
+async def test_validate_endpoint_returns_422_for_a_raw_nan_target() -> None:
+    app = create_app(Settings(aiad_env="dev"))
+    transport = httpx.ASGITransport(app=app)
+    raw = b'{"spec_version":1,"type":"kpi","title":"t","query":{"metric":"m","target":NaN}}'
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/widgets/validate", content=raw, headers={"content-type": "application/json"}
+        )
+    assert response.status_code == 422
+
+
+@pytest.mark.req("REQ-024")
+def test_schema_closes_pattern_property_objects() -> None:
+    schema = json.loads(render_schema())
+    filters = schema["$defs"]["WidgetQuery"]["properties"]["filters"]
+    for node in (filters, schema["properties"]["options"]):
+        assert node["additionalProperties"] is False

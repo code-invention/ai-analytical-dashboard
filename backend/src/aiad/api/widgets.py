@@ -27,7 +27,7 @@ async def problem_details_handler(request: Request, exc: Exception) -> JSONRespo
         media_type="application/problem+json",
         content={
             "type": "about:blank",
-            "title": "Invalid widget spec",
+            "title": "Request validation failed",
             "status": 422,
             "detail": "The request body failed validation.",
             "instance": request.url.path,

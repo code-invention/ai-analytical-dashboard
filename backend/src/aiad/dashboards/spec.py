@@ -14,7 +14,7 @@ Scalar = str | int | float | bool | None
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class WidgetQuery(_Strict):
@@ -39,7 +39,7 @@ class WidgetQuery(_Strict):
 
 class WidgetLayout(_Strict):
     w: int = Field(default=4, ge=1, le=12)
-    h: int = Field(default=3, ge=1)
+    h: int = Field(default=3, ge=1, le=24)
 
 
 class WidgetSpec(_Strict):
