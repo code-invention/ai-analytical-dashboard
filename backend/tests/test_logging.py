@@ -22,6 +22,7 @@ FAKE_EMAIL = "jane.doe@example.test"
 FAKE_NAME = "Jane Doe"
 FAKE_PASSWORD = "synthetic-password-1"  # noqa: S105
 FAKE_KEY = "synthetic-api-key-1"  # gitleaks:allow
+USER_UUID = "123E4567-e89b-12d3-a456-426614174000"
 FAKE_TEXT = "How many hours did Jane Doe book last month?"
 
 
@@ -53,7 +54,7 @@ def test_secret_and_pii_fields_never_reach_the_output(capsys: pytest.CaptureFixt
         name=FAKE_NAME,
         text=FAKE_TEXT,
         record={"client": FAKE_NAME},
-        user_id="u-1",
+        user_id=USER_UUID,
     )
 
     raw = capsys.readouterr().out
@@ -61,7 +62,7 @@ def test_secret_and_pii_fields_never_reach_the_output(capsys: pytest.CaptureFixt
         assert value not in raw
     entry = json.loads(raw)
     assert entry["event"] == "login"
-    assert entry["user_id"] == "u-1"
+    assert entry["user_id"] == USER_UUID
     assert set(entry) <= ALLOWED_FIELDS
 
 
@@ -284,3 +285,20 @@ def test_legitimate_token_values_still_pass(capsys: pytest.CaptureFixture[str]) 
 def test_invalid_log_level_raises_value_error_naming_the_setting() -> None:
     with pytest.raises(ValueError, match="LOG_LEVEL"):
         configure_logging("chatty")
+
+
+@pytest.mark.req("REQ-070")
+def test_user_id_must_be_a_uuid_and_tenant_id_may_be_a_key(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    log = structlog.get_logger()
+    log.info("step", user_id="jane.doe")
+    log.info("step", user_id="Jane_Doe")
+    log.info("step", user_id=USER_UUID, tenant_id="code-invention")
+
+    first, second, third = _lines(capsys)
+    assert "user_id" not in first
+    assert "user_id" not in second
+    assert third["user_id"] == USER_UUID
+    assert third["tenant_id"] == "code-invention"

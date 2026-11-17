@@ -42,6 +42,9 @@ REDACTED_EVENT = "redacted_event"
 # time); free text, emails and names fail this and are dropped, not truncated (REQ-070).
 _SAFE_TOKEN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 NUMERIC_FIELDS = frozenset({"status", "duration_ms"})
+# User IDs are Entra object IDs (GUIDs); a name-like value such as "jane.doe" is dropped.
+_UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+UUID_FIELDS = frozenset({"user_id"})
 
 # Callers may send any header: accept a short, safe token only (blocks log injection).
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -54,6 +57,8 @@ def _is_safe_value(key: str, value: object) -> bool:
         return True
     if key in NUMERIC_FIELDS:
         return isinstance(value, int | float) and not isinstance(value, bool)
+    if key in UUID_FIELDS:
+        return isinstance(value, str) and _UUID.fullmatch(value) is not None
     return isinstance(value, str) and _SAFE_TOKEN.fullmatch(value) is not None
 
 
