@@ -6,7 +6,7 @@ status: in_progress
 parent: AIAD-82
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-1
 estimate: S
 rank: 1180
@@ -30,3 +30,6 @@ Brief: [docs/tasks/AIAD-121.md](../../tasks/AIAD-121.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17: backlog -> in_progress
+
+## Notes
+- Out of scope, follow-up proposed (risk:high, nginx): `frontend/nginx.conf` passes a client-supplied `X-Request-ID` through. Add `proxy_set_header X-Request-ID $request_id;` on the API locations. The API accepts only `[A-Za-z0-9._-]{1,64}` meanwhile.

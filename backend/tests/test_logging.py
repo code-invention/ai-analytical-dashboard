@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Iterator
 from typing import Any
 
@@ -32,6 +33,10 @@ def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
 @pytest.fixture(autouse=True)
 def _reset() -> Iterator[None]:
     yield
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler.formatter, structlog.stdlib.ProcessorFormatter):
+            root.removeHandler(handler)
     structlog.reset_defaults()
     structlog.contextvars.clear_contextvars()
 
@@ -90,7 +95,6 @@ def test_exception_traceback_is_not_logged(capsys: pytest.CaptureFixture[str]) -
     assert "Traceback" not in raw
 
 
-@pytest.mark.req("REQ-070")
 def test_log_level_filters_lower_levels(capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging("warning")
     log = structlog.get_logger()
@@ -148,7 +152,8 @@ async def test_unsafe_or_missing_request_id_is_replaced(capsys: pytest.CaptureFi
     for response in (missing, unsafe):
         assert len(response.headers["X-Request-ID"]) == 32
     assert missing.headers["X-Request-ID"] != unsafe.headers["X-Request-ID"]
-    capsys.readouterr()
+    assert "bad id" not in unsafe.headers["X-Request-ID"]
+    assert "bad id" not in capsys.readouterr().out
 
 
 @pytest.mark.req("REQ-070")
@@ -166,8 +171,65 @@ async def test_unhandled_error_is_logged_with_class_only(
         response = await client.get("/boom")
 
     assert response.status_code == 500
+    assert len(response.headers["X-Request-ID"]) == 32
+    assert FAKE_EMAIL not in response.text
     raw = capsys.readouterr().out
     assert FAKE_EMAIL not in raw
     failed = [json.loads(x) for x in raw.splitlines() if "request_failed" in x]
     assert failed[0]["error_type"] == "RuntimeError"
     assert failed[0]["request_id"]
+
+
+@pytest.mark.req("REQ-070")
+def test_stdlib_logger_with_traceback_is_json_and_redacted(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    try:
+        raise RuntimeError(FAKE_EMAIL)
+    except RuntimeError:
+        logging.getLogger("uvicorn.error").error(
+            "Exception in ASGI application %s", FAKE_EMAIL, exc_info=True
+        )
+    logging.getLogger("uvicorn.access").info("GET /x?email=%s", FAKE_EMAIL)
+
+    raw = capsys.readouterr().out
+    (entry,) = [json.loads(line) for line in raw.splitlines()]
+    assert entry["event"] == "redacted_event"
+    assert entry["level"] == "error"
+    assert FAKE_EMAIL not in raw
+    assert "Traceback" not in raw
+
+
+@pytest.mark.req("REQ-070")
+def test_positional_args_and_fstring_events_are_replaced(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    log = structlog.get_logger()
+    log.info("login %s", FAKE_EMAIL)
+    log.info(f"login {FAKE_EMAIL}")
+
+    raw = capsys.readouterr().out
+    assert FAKE_EMAIL not in raw
+    assert [json.loads(line)["event"] for line in raw.splitlines()] == ["redacted_event"] * 2
+
+
+@pytest.mark.req("REQ-070")
+def test_non_scalar_and_long_values_under_allowed_keys_are_dropped_or_capped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    structlog.get_logger().info(
+        "step", user_id={"email": FAKE_EMAIL}, tenant_id="t" * 500, status=200
+    )
+
+    (entry,) = _lines(capsys)
+    assert "user_id" not in entry
+    assert len(entry["tenant_id"]) == 128
+    assert entry["status"] == 200
+
+
+def test_invalid_log_level_raises_value_error_naming_the_setting() -> None:
+    with pytest.raises(ValueError, match="LOG_LEVEL"):
+        configure_logging("chatty")

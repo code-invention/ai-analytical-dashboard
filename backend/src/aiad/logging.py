@@ -11,7 +11,8 @@ import time
 import uuid
 
 import structlog
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from structlog.contextvars import bind_contextvars, clear_contextvars, get_contextvars
 from structlog.types import EventDict, Processor, WrappedLogger
@@ -33,6 +34,11 @@ ALLOWED_FIELDS = frozenset(
     }
 )
 
+# Event names are fixed identifiers; anything else (f-strings, "%s" args) may hold PII.
+_SAFE_EVENT = re.compile(r"[a-z][a-z0-9_.]{0,63}")
+REDACTED_EVENT = "redacted_event"
+MAX_VALUE_LENGTH = 128
+
 # Callers may send any header: accept a short, safe token only (blocks log injection).
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
@@ -40,25 +46,66 @@ logger = structlog.get_logger()
 
 
 def redact_to_allow_list(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
-    return {key: value for key, value in event_dict.items() if key in ALLOWED_FIELDS}
+    cleaned: EventDict = {}
+    for key, value in event_dict.items():
+        if key not in ALLOWED_FIELDS:
+            continue
+        if value is not None and not isinstance(value, str | int | float | bool):
+            continue
+        cleaned[key] = value[:MAX_VALUE_LENGTH] if isinstance(value, str) else value
+    event = cleaned.get("event")
+    if not isinstance(event, str) or not _SAFE_EVENT.fullmatch(event):
+        cleaned["event"] = REDACTED_EVENT
+    return cleaned
+
+
+_stdlib_handler: logging.Handler | None = None
 
 
 def configure_logging(level: str = "INFO") -> None:
-    """Send JSON lines to stdout. The worker entrypoint calls this too."""
-    processors: list[Processor] = [
+    """Send JSON lines to stdout, for structlog and stdlib loggers alike (uvicorn, SQLAlchemy).
+
+    The worker entrypoint calls this too.
+    """
+    global _stdlib_handler
+    min_level = logging.getLevelNamesMapping().get(level.upper())
+    if min_level is None:
+        raise ValueError(f"LOG_LEVEL is not a valid level name: {level!r}")
+
+    shared: list[Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         redact_to_allow_list,
-        structlog.processors.JSONRenderer(),
     ]
-    min_level = logging.getLevelNamesMapping()[level.upper()]
     structlog.configure(
-        processors=processors,
+        processors=[*shared, structlog.processors.JSONRenderer()],
         wrapper_class=structlog.make_filtering_bound_logger(min_level),
         logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
         cache_logger_on_first_use=False,
     )
+
+    # Stdlib records use the same redaction; exc_info is not allow-listed, so it is dropped.
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(
+        structlog.stdlib.ProcessorFormatter(
+            foreign_pre_chain=shared,
+            # The allow-list already drops structlog's `_record` meta keys.
+            processors=[structlog.processors.JSONRenderer()],
+        )
+    )
+    root = logging.getLogger()
+    if _stdlib_handler is not None:
+        root.removeHandler(_stdlib_handler)
+    root.addHandler(handler)
+    root.setLevel(min_level)
+    _stdlib_handler = handler
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True
+    # The middleware logs request_completed; the access log would add raw paths and queries.
+    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 
 def get_request_id() -> str | None:
@@ -83,16 +130,18 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send)
             return
 
-        incoming = MutableHeaders(scope=scope).get(REQUEST_ID_HEADER, "")
+        incoming = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
         request_id = incoming if _SAFE_REQUEST_ID.fullmatch(incoming) else uuid.uuid4().hex
         clear_contextvars()
         bind_request_id(request_id)
         started = time.perf_counter()
         status_code = 500
+        response_started = False
 
         async def send_with_id(message: Message) -> None:
-            nonlocal status_code
+            nonlocal status_code, response_started
             if message["type"] == "http.response.start":
+                response_started = True
                 status_code = message["status"]
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
             await send(message)
@@ -101,6 +150,10 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id)
         except Exception as exc:
             logger.error("request_failed", error_type=type(exc).__name__)
+            if not response_started:
+                # ServerErrorMiddleware sits outside this one, so add the ID here; no detail.
+                plain_500 = Response("Internal Server Error", status_code=500)
+                await plain_500(scope, receive, send_with_id)
             raise
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000, 1)
