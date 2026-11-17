@@ -2,7 +2,7 @@
 key: AIAD-232
 type: task
 title: Check whether the claude.yml review job runs hooks from the PR checkout
-status: in_progress
+status: in_review
 parent: AIAD-76
 labels:
   - devops
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1447
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/52
 ---
 ## Goal
 Find out whether `claude-code-action` in the `review` job runs `.claude/settings.json` hooks from the PR checkout, and propose a fix if it does.
@@ -34,3 +35,4 @@ No workflow change is needed. Claude Code reads hooks from `.claude/settings.jso
 - 2026-11-11: created
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
 - 2026-11-17 (devops-engineer): ready -> in_progress
+- 2026-11-17 (devops-engineer): in_progress -> in_review
