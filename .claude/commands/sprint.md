@@ -23,4 +23,5 @@ A sprint spans many `/sprint` runs, often in different sessions. The **current s
 5. Print a sprint status: done, in review, waiting for the Tech Lead (high risk), blocked, open external tasks, token spend vs cap. Then end with one of these lines (external tasks do not count):
    - Every task of sprint <n> is `done`: "Sprint <n> is complete. Run `/sprint-review <n>` to write the sprint review for the Tech Lead."
    - No candidates are left, but tasks are still `in_progress` or `in_review`: "Sprint <n> has no tasks left to start. It waits for: <keys and PRs>. Run `/sprint-review <n>` when they are merged."
-   - Otherwise: "Run `/sprint` again to continue sprint <n> (<count> tasks left to start)."
+   - No candidates are left, nothing is in progress or in review, but tasks are still `backlog`: they are blocked (by an `external` task, a missing brief or an unknown dependency). Name each blocked task and its blocker, and ask the Tech Lead to unblock them or to close the sprint. Do not tell the Tech Lead to run `/sprint` again.
+   - Otherwise: "Run `/sprint` again to continue sprint <n> (<count> tasks left to start)." Also name the blocked tasks, if there are any.
