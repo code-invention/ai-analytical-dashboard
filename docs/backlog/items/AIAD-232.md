@@ -2,7 +2,7 @@
 key: AIAD-232
 type: task
 title: Check whether the claude.yml review job runs hooks from the PR checkout
-status: backlog
+status: ready
 parent: AIAD-76
 labels:
   - devops
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-232.md](../../tasks/AIAD-232.md) · Sprint: 1 · Branch:
 
 ## Log
 - 2026-11-11: created
+- 2026-11-17 (claude-code): backlog -> ready (dependencies done)

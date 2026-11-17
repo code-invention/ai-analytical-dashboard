@@ -3,7 +3,7 @@ key: AIAD-150
 type: task
 title: "External: management delivers the question set and approves the metric
   definitions by the end of Sprint 1"
-status: backlog
+status: ready
 parent: AIAD-32
 labels:
   - qa
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-150.md](../../tasks/AIAD-150.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17 (claude-code): backlog -> ready (dependencies done)

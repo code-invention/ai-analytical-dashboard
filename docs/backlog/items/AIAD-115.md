@@ -2,7 +2,7 @@
 key: AIAD-115
 type: task
 title: Set tenant, user and roles per transaction in the API and the worker
-status: in_review
+status: done
 parent: AIAD-78
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-115.md](../../tasks/AIAD-115.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-11-17: backlog -> in_progress
 - 2026-11-17 (orchestrator): in_progress -> in_review
+- 2026-11-17 (claude-code): in_review -> done
