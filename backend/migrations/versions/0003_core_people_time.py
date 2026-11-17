@@ -149,9 +149,10 @@ def _policies(table: str) -> list[str]:
     return [
         f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
         f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
-        # aiad_curated_owner owns the curated views; they read these tables as that role.
+        # Only the curated views read these tables (architecture 3.2/3.3); aiad_app has no
+        # grant. Grants for aiad_worker and aiad_curated_owner come from the 0001 defaults.
         f"CREATE POLICY tenant_management_read ON {table} FOR SELECT "
-        f"TO aiad_app, aiad_curated_owner USING ({TENANT_MATCH} AND {MANAGEMENT})",
+        f"TO aiad_curated_owner USING ({TENANT_MATCH} AND {MANAGEMENT})",
         worker("SELECT", f"USING ({TENANT_MATCH})"),
         worker("INSERT", f"WITH CHECK ({TENANT_MATCH})"),
         worker("UPDATE", f"USING ({TENANT_MATCH}) WITH CHECK ({TENANT_MATCH})"),
@@ -165,8 +166,6 @@ def upgrade() -> None:
         qualified = f"core.{table}"
         for statement in _policies(qualified):
             op.execute(statement)
-        # aiad_app reads through the Management policy; the worker grants come from 0001.
-        op.execute(f"GRANT SELECT ON {qualified} TO aiad_app")
 
 
 def downgrade() -> None:

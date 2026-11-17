@@ -90,6 +90,13 @@ def _as(conn: Connection, role: str, tenant: str | None, roles: str = "") -> Non
         conn.execute(text(SET_CONTEXT), {"t": tenant, "r": roles})
 
 
+def _as_owner(conn: Connection, tenant: str, roles: str) -> None:
+    # The owner cannot call set_config; the session settings come from the API connection.
+    conn.execute(text("RESET ROLE"))
+    conn.execute(text(SET_CONTEXT), {"t": tenant, "r": roles})
+    conn.execute(text("SET LOCAL ROLE aiad_curated_owner"))
+
+
 def _count(conn: Connection, table: str) -> int:
     count: int = conn.execute(text(f"SELECT count(*) FROM core.{table}")).scalar_one()  # noqa: S608
     return count
@@ -138,41 +145,49 @@ def test_req016_models_match_the_migrated_columns(conn: Connection) -> None:
 
 @pytest.mark.req("REQ-016")
 def test_req016_period_indexes_lead_with_tenant_id(conn: Connection) -> None:
+    expected = {
+        ("time_entry", "time_entry_date_person_idx"): ["tenant_id", "entry_date", "person_id"],
+        ("absence", "absence_period_idx"): ["tenant_id", "starts_on", "person_id"],
+        ("invoice", "invoice_date_idx"): ["tenant_id", "invoice_date"],
+        ("planned_billing", "planned_billing_period_idx"): ["tenant_id", "period_month"],
+        ("employment_contract", "employment_contract_period_idx"): [
+            "tenant_id",
+            "valid_from",
+            "person_id",
+        ],
+    }
     inspector = inspect(conn)
-    for table in ("time_entry", "absence", "invoice", "planned_billing", "employment_contract"):
-        assert any(
-            index["column_names"][0] == "tenant_id"
-            for index in inspector.get_indexes(table, schema="core")
-        )
+    for (table, name), columns in expected.items():
+        found = {i["name"]: i["column_names"] for i in inspector.get_indexes(table, schema="core")}
+        assert found.get(name) == columns
 
 
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize("table", TABLES)
 def test_req053_admin_only_context_reads_zero_rows(conn: Connection, table: str) -> None:
-    _as(conn, "aiad_app", "code-invention", "admin")
+    _as_owner(conn, "code-invention", "admin")
     assert _count(conn, table) == 0
 
 
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize("table", TABLES)
 def test_req053_missing_roles_setting_reads_zero_rows(conn: Connection, table: str) -> None:
-    _as(conn, "aiad_app", "code-invention", "")
+    _as_owner(conn, "code-invention", "")
     assert _count(conn, table) == 0
 
 
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize("table", TABLES)
 def test_req053_management_reads_its_own_tenant_rows(conn: Connection, table: str) -> None:
-    _as(conn, "aiad_app", "code-invention", "admin,management")
+    _as_owner(conn, "code-invention", "admin,management")
     assert _count(conn, table) >= 1
 
 
 @pytest.mark.req("REQ-053")
 def test_req053_internal_cost_rate_is_hidden_from_non_management(conn: Connection) -> None:
-    _as(conn, "aiad_app", "code-invention", "employee")
+    _as_owner(conn, "code-invention", "employee")
     assert _count(conn, "internal_cost_rate") == 0
-    conn.execute(text("RESET ROLE"))
-    _as(conn, "aiad_app", "code-invention", "management")
+    _as_owner(conn, "code-invention", "management")
     rate = conn.execute(text("SELECT hourly_cost FROM core.internal_cost_rate")).scalar_one()
     assert rate == 60
 
@@ -180,7 +195,7 @@ def test_req053_internal_cost_rate_is_hidden_from_non_management(conn: Connectio
 @pytest.mark.req("REQ-066")
 @pytest.mark.parametrize("table", TABLES)
 def test_req066_management_sees_no_foreign_tenant_rows(conn: Connection, table: str) -> None:
-    _as(conn, "aiad_app", "code-invention", "management")
+    _as_owner(conn, "code-invention", "management")
     foreign = conn.execute(
         text(f"SELECT count(*) FROM core.{table} WHERE tenant_id <> 'code-invention'")  # noqa: S608
     ).scalar_one()
@@ -188,7 +203,7 @@ def test_req066_management_sees_no_foreign_tenant_rows(conn: Connection, table: 
 
 
 @pytest.mark.req("REQ-066")
-@pytest.mark.parametrize("role", ["aiad_worker", "aiad_app"])
+@pytest.mark.parametrize("role", ["aiad_worker", "aiad_curated_owner"])
 @pytest.mark.parametrize("table", TABLES)
 def test_req066_no_tenant_set_reads_zero_rows(conn: Connection, role: str, table: str) -> None:
     _as(conn, role, None)
@@ -198,16 +213,29 @@ def test_req066_no_tenant_set_reads_zero_rows(conn: Connection, role: str, table
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize("table", TABLES)
 def test_req053_curated_owner_reads_management_rows_only(conn: Connection, table: str) -> None:
-    # The owner cannot call set_config; the session settings come from the API connection.
     for roles, expected_rows in (("admin", False), ("management", True)):
-        conn.execute(text("RESET ROLE"))
-        conn.execute(text(SET_CONTEXT), {"t": "code-invention", "r": roles})
-        conn.execute(text("SET LOCAL ROLE aiad_curated_owner"))
+        _as_owner(conn, "code-invention", roles)
         assert (_count(conn, table) >= 1) is expected_rows
     foreign = conn.execute(
         text(f"SELECT count(*) FROM core.{table} WHERE tenant_id <> 'code-invention'")  # noqa: S608
     ).scalar_one()
     assert foreign == 0
+
+
+@pytest.mark.req("REQ-053")
+@pytest.mark.parametrize("table", TABLES)
+def test_req053_app_role_has_no_direct_read_on_core(conn: Connection, table: str) -> None:
+    # Business data reaches aiad_app only through curated views (architecture 3.2/3.3).
+    _as(conn, "aiad_app", "code-invention", "management")
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        _count(conn, table)
+
+
+@pytest.mark.req("REQ-053")
+def test_req053_app_role_is_denied_on_internal_cost_rate(conn: Connection) -> None:
+    _as(conn, "aiad_app", "code-invention", "management")
+    with pytest.raises(ProgrammingError, match="permission denied for table internal_cost_rate"):
+        conn.execute(text("SELECT hourly_cost FROM core.internal_cost_rate"))
 
 
 @pytest.mark.req("REQ-066")
