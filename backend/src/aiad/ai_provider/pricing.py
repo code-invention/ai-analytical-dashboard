@@ -44,6 +44,11 @@ class PriceTable:
             }
         )
 
+    def require(self, *models: str) -> None:
+        missing = [m for m in models if m and m not in self._prices]
+        if missing:
+            raise ValueError(f"AI_PRICE_TABLE has no entry for: {', '.join(missing)}")
+
     def cost_usd(self, model: str, input_tokens: int, output_tokens: int) -> Decimal:
         price = self._prices.get(model)
         if price is None:

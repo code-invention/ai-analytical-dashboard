@@ -8,7 +8,7 @@ import pytest
 import respx
 from pydantic import SecretStr, ValidationError
 
-from aiad.ai_provider import ModelProvider, PriceTable, build_provider
+from aiad.ai_provider import ModelProvider, ModelProviderError, PriceTable, build_provider
 from aiad.config import Settings
 
 PRICES = json.dumps(
@@ -32,6 +32,7 @@ def _settings(provider: str) -> Settings:
         azure_openai_api_version="2024-10-21",
         azure_openai_api_key=SecretStr("test-key"),
         ai_chat_model="chat-new",
+        ai_small_model="chat-new",
         ai_embedding_model="embed-old",
         ai_price_table=PRICES,
     )
@@ -206,3 +207,145 @@ def test_req079_no_host_is_hard_coded_in_the_package() -> None:
 def test_req079_unset_provider_is_rejected() -> None:
     with pytest.raises(ValueError, match="AI_PROVIDER"):
         build_provider(Settings(aiad_env="dev"))
+
+
+def _sse(*chunks: dict[str, Any]) -> httpx.Response:
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
+
+
+def _chunk(delta: dict[str, Any] | None, usage: dict[str, int] | None = None) -> dict[str, Any]:
+    return {
+        "id": "c1",
+        "object": "chat.completion.chunk",
+        "created": 0,
+        "model": "chat-new",
+        "choices": [{"index": 0, "delta": delta, "finish_reason": None}] if delta else [],
+        "usage": usage,
+    }
+
+
+_USAGE = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
+
+
+@pytest.mark.req("REQ-079")
+async def test_req079_chat_stream_assembles_streamed_tool_calls(
+    adapter: tuple[ModelProvider, str],
+) -> None:
+    provider, prefix = adapter
+
+    def frag(index: int, **fn: str) -> dict[str, Any]:
+        call: dict[str, Any] = {"index": index, "function": fn}
+        if "name" in fn:
+            call["id"] = f"t{index}"
+            call["type"] = "function"
+        return {"tool_calls": [call]}
+
+    response = _sse(
+        _chunk(frag(0, name="get_metric", arguments='{"a"')),
+        _chunk(frag(0, arguments=": 1}")),
+        _chunk(frag(1, name="other", arguments="{}")),
+        _chunk(None, _USAGE),
+    )
+    with respx.mock() as router:
+        _route(router, prefix, "chat/completions", "chat-new").mock(return_value=response)
+        chunks = [c async for c in provider.chat_stream(MSGS)]
+    calls = [tc for c in chunks for tc in c.tool_calls]
+    assert [(c.id, c.name, c.arguments) for c in calls] == [
+        ("t0", "get_metric", '{"a": 1}'),
+        ("t1", "other", "{}"),
+    ]
+    assert chunks[-1].usage is not None
+
+
+@pytest.mark.req("REQ-079")
+async def test_req079_provider_errors_do_not_leak_sdk_types(
+    adapter: tuple[ModelProvider, str],
+) -> None:
+    provider, prefix = adapter
+    limited = httpx.Response(
+        429, json={"error": {"message": "slow down"}}, headers={"retry-after": "0"}
+    )
+    with respx.mock() as router:
+        _route(router, prefix, "chat/completions", "chat-new").mock(return_value=limited)
+        _route(router, prefix, "embeddings", "embed-old").mock(return_value=limited)
+        with pytest.raises(ModelProviderError) as chat_err:
+            await provider.chat(MSGS)
+        with pytest.raises(ModelProviderError):
+            [c async for c in provider.chat_stream(MSGS)]
+        with pytest.raises(ModelProviderError):
+            await provider.embed(["x"])
+    assert chat_err.value.status_code == 429
+    assert "slow down" not in str(chat_err.value)
+
+
+@pytest.mark.req("REQ-059")
+async def test_req059_missing_usage_is_an_error(adapter: tuple[ModelProvider, str]) -> None:
+    provider, prefix = adapter
+    body = _chat_body()
+    del body["usage"]
+    with respx.mock() as router:
+        _route(router, prefix, "chat/completions", "chat-new").mock(
+            side_effect=[
+                httpx.Response(200, json=body),
+                _sse(_chunk({"content": "hi"})),
+                _sse(_chunk({"content": "hi"})),
+            ]
+        )
+        with pytest.raises(ModelProviderError, match="no usage"):
+            await provider.chat(MSGS)
+        with pytest.raises(ModelProviderError, match="no usage"):
+            [c async for c in provider.chat_stream(MSGS)]
+
+
+@pytest.mark.req("REQ-059")
+async def test_req059_embed_without_usage_is_an_error(adapter: tuple[ModelProvider, str]) -> None:
+    provider, prefix = adapter
+    body = {
+        "object": "list",
+        "model": "embed-old",
+        "data": [{"object": "embedding", "index": 0, "embedding": [0.1]}],
+    }
+    with respx.mock() as router:
+        _route(router, prefix, "embeddings", "embed-old").mock(
+            return_value=httpx.Response(200, json=body)
+        )
+        with pytest.raises(ModelProviderError, match="no usage"):
+            await provider.embed(["x"])
+
+
+@pytest.mark.req("REQ-059")
+def test_req059_model_missing_from_price_table_fails_at_build() -> None:
+    for field in ("ai_chat_model", "ai_small_model", "ai_embedding_model"):
+        settings = _settings("openai").model_copy(update={field: "unpriced"})
+        with pytest.raises(ValueError, match="unpriced"):
+            build_provider(settings)
+
+
+@pytest.mark.req("REQ-079")
+@pytest.mark.parametrize(
+    ("provider", "missing"),
+    [
+        ("openai", "openai_api_key"),
+        ("openai", "ai_chat_model"),
+        ("openai", "ai_embedding_model"),
+        ("azure_openai", "azure_openai_api_key"),
+        ("azure_openai", "azure_openai_api_version"),
+        ("azure_openai", "ai_chat_model"),
+    ],
+)
+def test_req079_empty_required_settings_fail_fast(provider: str, missing: str) -> None:
+    values = _settings(provider).model_dump()
+    values[missing] = ""
+    with pytest.raises(ValidationError, match=missing.upper()):
+        Settings.model_validate({**values, "openai_api_key": values["openai_api_key"] or ""})
+
+
+@pytest.mark.req("REQ-079")
+def test_req079_endpoints_must_use_https() -> None:
+    with pytest.raises(ValidationError, match="https://"):
+        Settings.model_validate({**_settings("openai").model_dump(), "openai_base_url": "http://x"})
+    with pytest.raises(ValidationError, match="https://"):
+        Settings.model_validate(
+            {**_settings("azure_openai").model_dump(), "azure_openai_endpoint": "http://x"}
+        )
