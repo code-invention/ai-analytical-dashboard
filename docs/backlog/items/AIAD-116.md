@@ -3,7 +3,7 @@ key: AIAD-116
 type: task
 title: Create app.tenant, tenant_group_map, user_account and web_session with
   RLS and seed the four tenants
-status: in_progress
+status: in_review
 parent: AIAD-63
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1130
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/47
 ---
 ## Goal
 The `app` schema holds the tenant registry (`code-invention`, `ew-tec`, `futurebrains` with status `onboarding`/`live`, and `eval` with `is_eval`), the group map, user accounts and hashed web sessions, each with `tenant_id NOT NULL`, ENABLE + FORCE RLS and policies.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-116.md](../../tasks/AIAD-116.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17 (backend-engineer): backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
