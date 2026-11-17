@@ -3,7 +3,7 @@ key: AIAD-117
 type: task
 title: Create core tables for clients, projects, people, teams, contracts,
   absences, time and finance with RLS
-status: ready
+status: in_progress
 parent: AIAD-28
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
+- 2026-11-17 (backend-engineer): ready -> in_progress
