@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1180
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/46
 ---
 ## Goal
 API and worker log JSON to stdout with structlog, carry `X-Request-ID` from `web` into jobs and audit entries, and a redaction processor drops secrets, tokens, names, emails, question text and record content.
