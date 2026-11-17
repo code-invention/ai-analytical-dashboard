@@ -1,0 +1,216 @@
+{
+  "$defs": {
+    "WidgetLayout": {
+      "additionalProperties": false,
+      "properties": {
+        "h": {
+          "default": 3,
+          "minimum": 1,
+          "title": "H",
+          "type": "integer"
+        },
+        "w": {
+          "default": 4,
+          "maximum": 12,
+          "minimum": 1,
+          "title": "W",
+          "type": "integer"
+        }
+      },
+      "title": "WidgetLayout",
+      "type": "object"
+    },
+    "WidgetQuery": {
+      "additionalProperties": false,
+      "description": "Metric or dataset plus allowlisted dimensions and filters. Never SQL.",
+      "properties": {
+        "compare_to": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_:/.\\-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compare To"
+        },
+        "dataset": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-fA-F-]{36}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dataset UUID",
+          "title": "Dataset"
+        },
+        "dimensions": {
+          "items": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Dimensions",
+          "type": "array"
+        },
+        "filters": {
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Filters",
+          "type": "object"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "time_range": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_:/.\\-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Range"
+        }
+      },
+      "title": "WidgetQuery",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "layout": {
+      "$ref": "#/$defs/WidgetLayout"
+    },
+    "options": {
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Options",
+      "type": "object"
+    },
+    "query": {
+      "$ref": "#/$defs/WidgetQuery"
+    },
+    "spec_version": {
+      "const": 1,
+      "title": "Spec Version",
+      "type": "integer"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "kpi",
+        "line",
+        "bar",
+        "table"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "spec_version",
+    "type",
+    "title",
+    "query"
+  ],
+  "title": "WidgetSpec",
+  "type": "object"
+}

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run --coverage",
+    "generate:spec": "cd ../backend && uv run python -m aiad.dashboards.generate",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -2,7 +2,7 @@
 key: AIAD-146
 type: task
 title: Define the versioned widget spec, its JSON Schema and the validate endpoint
-status: ready
+status: in_progress
 parent: AIAD-36
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-146.md](../../tasks/AIAD-146.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
+- 2026-11-17 (backend-engineer): ready -> in_progress

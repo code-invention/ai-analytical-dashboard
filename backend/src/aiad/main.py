@@ -2,8 +2,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.api.widgets import problem_details_handler
+from aiad.api.widgets import router as widgets_router
 from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
 from aiad.health import router as health_router
@@ -38,4 +41,6 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
     app.include_router(ping_router)
+    app.include_router(widgets_router)
+    app.add_exception_handler(RequestValidationError, problem_details_handler)
     return app
