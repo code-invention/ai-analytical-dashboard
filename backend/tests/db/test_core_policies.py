@@ -188,6 +188,29 @@ def test_req066_management_sees_no_foreign_tenant_rows(conn: Connection, table: 
 
 
 @pytest.mark.req("REQ-066")
+@pytest.mark.parametrize("role", ["aiad_worker", "aiad_app"])
+@pytest.mark.parametrize("table", TABLES)
+def test_req066_no_tenant_set_reads_zero_rows(conn: Connection, role: str, table: str) -> None:
+    _as(conn, role, None)
+    assert _count(conn, table) == 0
+
+
+@pytest.mark.req("REQ-053")
+@pytest.mark.parametrize("table", TABLES)
+def test_req053_curated_owner_reads_management_rows_only(conn: Connection, table: str) -> None:
+    # The owner cannot call set_config; the session settings come from the API connection.
+    for roles, expected_rows in (("admin", False), ("management", True)):
+        conn.execute(text("RESET ROLE"))
+        conn.execute(text(SET_CONTEXT), {"t": "code-invention", "r": roles})
+        conn.execute(text("SET LOCAL ROLE aiad_curated_owner"))
+        assert (_count(conn, table) >= 1) is expected_rows
+    foreign = conn.execute(
+        text(f"SELECT count(*) FROM core.{table} WHERE tenant_id <> 'code-invention'")  # noqa: S608
+    ).scalar_one()
+    assert foreign == 0
+
+
+@pytest.mark.req("REQ-066")
 def test_req066_app_role_cannot_write_core_tables(conn: Connection) -> None:
     _as(conn, "aiad_app", "code-invention", "management")
     with pytest.raises(ProgrammingError, match="permission denied"):

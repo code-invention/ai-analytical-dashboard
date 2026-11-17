@@ -6,8 +6,6 @@ Revises: 0002
 
 from alembic import op
 
-from aiad.model.policies import standard_policies
-
 revision = "0003"
 down_revision = "0002"
 branch_labels = None
@@ -31,6 +29,11 @@ TABLES = (
     "planned_billing",
     "internal_cost_rate",
 )
+
+# Policy SQL is inline on purpose: a later code change must not alter what 0003 does.
+TENANT_MATCH = "tenant_id = NULLIF(current_setting('app.tenant_id', true), '')"
+# A missing or empty app.roles gives no match, so Admin-only contexts see nothing (REQ-053).
+MANAGEMENT = "'management' = ANY(string_to_array(current_setting('app.roles', true), ','))"
 
 _TENANT = "tenant_id text NOT NULL CHECK (tenant_id <> '') REFERENCES app.tenant (tenant_id)"
 _SRC = "source text NOT NULL, source_id text NOT NULL"
@@ -138,11 +141,29 @@ CREATE TABLE core.internal_cost_rate (
 """
 
 
+def _policies(table: str) -> list[str]:
+    def worker(command: str, clause: str) -> str:
+        name = command.lower()
+        return f"CREATE POLICY worker_{name} ON {table} FOR {command} TO aiad_worker {clause}"
+
+    return [
+        f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
+        # aiad_curated_owner owns the curated views; they read these tables as that role.
+        f"CREATE POLICY tenant_management_read ON {table} FOR SELECT "
+        f"TO aiad_app, aiad_curated_owner USING ({TENANT_MATCH} AND {MANAGEMENT})",
+        worker("SELECT", f"USING ({TENANT_MATCH})"),
+        worker("INSERT", f"WITH CHECK ({TENANT_MATCH})"),
+        worker("UPDATE", f"USING ({TENANT_MATCH}) WITH CHECK ({TENANT_MATCH})"),
+        worker("DELETE", f"USING ({TENANT_MATCH})"),
+    ]
+
+
 def upgrade() -> None:
     op.execute(_TABLES_SQL)
     for table in TABLES:
         qualified = f"core.{table}"
-        for statement in standard_policies(qualified):
+        for statement in _policies(qualified):
             op.execute(statement)
         # aiad_app reads through the Management policy; the worker grants come from 0001.
         op.execute(f"GRANT SELECT ON {qualified} TO aiad_app")
