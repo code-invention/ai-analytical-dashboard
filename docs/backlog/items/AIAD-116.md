@@ -3,7 +3,7 @@ key: AIAD-116
 type: task
 title: Create app.tenant, tenant_group_map, user_account and web_session with
   RLS and seed the four tenants
-status: backlog
+status: in_progress
 parent: AIAD-63
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-116.md](../../tasks/AIAD-116.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17 (backend-engineer): backlog -> in_progress
