@@ -21,7 +21,7 @@ from aiad.main import create_app
 FAKE_EMAIL = "jane.doe@example.test"
 FAKE_NAME = "Jane Doe"
 FAKE_PASSWORD = "synthetic-password-1"  # noqa: S105
-FAKE_KEY = "synthetic-api-key-1"
+FAKE_KEY = "synthetic-api-key-1"  # gitleaks:allow
 FAKE_TEXT = "How many hours did Jane Doe book last month?"
 
 
