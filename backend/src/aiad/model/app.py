@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     ARRAY,
+    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     LargeBinary,
@@ -15,6 +16,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+TZ = DateTime(timezone=True)
 
 
 class Base(DeclarativeBase):
@@ -29,7 +32,7 @@ class Tenant(Base):
     display_name: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)  # onboarding | live
     is_eval: Mapped[bool] = mapped_column(server_default=text("false"))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
 
 
 class TenantGroupMap(Base):
@@ -57,8 +60,8 @@ class UserAccount(Base):
     display_name: Mapped[str] = mapped_column(Text)
     email: Mapped[str] = mapped_column(Text)
     roles: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    last_login_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    last_login_at: Mapped[datetime | None] = mapped_column(TZ)
 
 
 class WebSession(Base):
@@ -75,6 +78,6 @@ class WebSession(Base):
     session_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)  # SHA-256
     tenant_id: Mapped[str] = mapped_column(Text)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(TZ)

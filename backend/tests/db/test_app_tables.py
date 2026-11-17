@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Connection, create_engine, inspect, text
+from sqlalchemy import Connection, DateTime, create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from aiad.model.app import Base
@@ -147,17 +147,22 @@ def test_req016_req066_tables_have_not_null_tenant_check_and_forced_rls(
             "SELECT c.relrowsecurity, c.relforcerowsecurity,"
             " (SELECT a.attnotnull FROM pg_attribute a"
             "   WHERE a.attrelid = c.oid AND a.attname = 'tenant_id'),"
-            " (SELECT string_agg(pg_get_expr(p.polqual, p.polrelid), ' ')"
-            "   FROM pg_policy p WHERE p.polrelid = c.oid),"
+            " (SELECT array_agg(ARRAY[pg_get_expr(p.polqual, p.polrelid),"
+            "   pg_get_expr(p.polwithcheck, p.polrelid)]) FROM pg_policy p"
+            "   WHERE p.polrelid = c.oid),"
             " (SELECT string_agg(pg_get_constraintdef(k.oid), ' ')"
             "   FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'c')"
             " FROM pg_class c WHERE c.oid = to_regclass(:t)"
         ),
         {"t": f"app.{table}"},
     ).one()
-    enabled, forced, not_null, policy, checks = info
+    enabled, forced, not_null, policies, checks = info
     assert (enabled, forced, not_null) == (True, True, True)
-    assert "NULLIF(current_setting('app.tenant_id'::text, true), ''::text)" in policy
+    assert policies
+    nullif = "NULLIF(current_setting('app.tenant_id'::text, true), ''::text)"
+    for using, with_check in policies:
+        assert nullif in using
+        assert with_check is None or nullif in with_check
     assert "tenant_id <> ''::text" in checks
 
 
@@ -196,3 +201,7 @@ def test_req016_models_match_the_migrated_columns(owner_conn: Connection) -> Non
     for table in Base.metadata.sorted_tables:
         db_columns = {c["name"] for c in inspector.get_columns(table.name, schema="app")}
         assert {c.name for c in table.columns} == db_columns
+        for column in inspector.get_columns(table.name, schema="app"):
+            model_type = table.columns[column["name"]].type
+            if isinstance(column["type"], DateTime):
+                assert getattr(model_type, "timezone", False) is column["type"].timezone
