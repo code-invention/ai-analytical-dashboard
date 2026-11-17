@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-121.md](../../tasks/AIAD-121.md) · Requirements: REQ-07
 ## Notes
 - Follow-up, nginx request ID: [AIAD-243](AIAD-243.md).
 - Follow-up, worker, jobs and audit request ID: [AIAD-244](AIAD-244.md).
+- 2026-11-17 (orchestrator): Tech Lead accepts the scope split (worker, jobs and audit request ID move to AIAD-244) and the PR size over 400 lines (PR #46 review).
