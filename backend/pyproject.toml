@@ -53,6 +53,7 @@ plugins = ["pydantic.mypy"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["tests"]
 markers = [
     "req(id): requirement ID the test covers, for node scripts/trace.mjs",
     "integration: needs a running PostgreSQL 16 (AIAD_TEST_DATABASE_URL)",

@@ -2,7 +2,7 @@
 key: AIAD-115
 type: task
 title: Set tenant, user and roles per transaction in the API and the worker
-status: backlog
+status: in_progress
 parent: AIAD-78
 labels:
   - backend
@@ -29,5 +29,9 @@ Brief: [docs/tasks/AIAD-115.md](../../tasks/AIAD-115.md) · Requirements: REQ-06
 ## Dependencies
 - AIAD-114
 
+## Notes
+- Follow-up for the planner (review finding, out of scope here): after a local `set_config` ends, `current_setting('app.tenant_id', true)` returns `''`, not NULL, on a reused connection. Isolation then relies on no row having `tenant_id = ''`. Proposed: `CHECK (tenant_id <> '')` on tenant tables, or `NULLIF(current_setting('app.tenant_id', true), '')` in the policies. Correct `docs/architecture.md` section 3.2 line 111 ("A missing setting gives NULL") in the same change.
+
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17: backlog -> in_progress
