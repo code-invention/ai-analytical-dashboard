@@ -3,7 +3,7 @@ key: AIAD-216
 type: task
 title: "External: set up Production on the shared VM before Gate 4 (deploy user,
   key, memory reservation, backups, alerts)"
-status: ready
+status: backlog
 parent: AIAD-76
 labels:
   - devops
@@ -36,4 +36,3 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 - 2026-11-11: aiad-prod forced command takes digests; Compose pulls by digest (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-16: Production also needs its own OpenAI EU project and key before Gate 4 (ADR-005 amendment, 2026-11-16).
-- 2026-11-17 (claude-code): backlog -> ready (dependencies done)

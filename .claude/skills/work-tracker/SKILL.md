@@ -21,7 +21,7 @@ description: Tool-agnostic work item operations (create, update, transition, lin
 | link | key, other key or PR URL | ok |
 | query | canonical state(s), labels? | list of key, title, state |
 | comment | key, text | ok |
-| promote | dry run? | keys moved from `backlog` to `ready`: tasks whose dependencies are all `done`, that have a brief `docs/tasks/<KEY>.md` and no branch yet |
+| promote | dry run?, label? | keys moved from `backlog` to `ready`: tasks whose dependencies are all `done`, that have a brief `docs/tasks/<KEY>.md` and no branch yet |
 
 External adapters have no `promote` command: query the `backlog` tasks, keep those whose blocking links are all `done` and that have a brief and no branch, then transition them to `ready` (a dry run only lists them).
 

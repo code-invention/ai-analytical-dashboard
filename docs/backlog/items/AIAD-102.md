@@ -3,7 +3,7 @@ key: AIAD-102
 type: task
 title: "External: read-only service accounts for MOCO, Jira and Notion (Code
   Invention); HubSpot when access exists"
-status: ready
+status: backlog
 parent: AIAD-14
 labels:
   - devops
@@ -33,4 +33,3 @@ Brief: [docs/tasks/AIAD-102.md](../../tasks/AIAD-102.md) · Requirements: REQ-00
 
 ## Log
 - 2026-11-10 (planner): created
-- 2026-11-17 (claude-code): backlog -> ready (dependencies done)

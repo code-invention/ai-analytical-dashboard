@@ -2,7 +2,7 @@
 key: AIAD-99
 type: task
 title: "External: set up agent credentials for PRs (OQ-31, scope per ADR-014)"
-status: ready
+status: backlog
 parent: AIAD-76
 labels:
   - devops
@@ -42,4 +42,3 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - 2026-11-11: ADR-014 accepted: the Tech Lead merged PR #8 on 2026-11-11 (status recorded in AIAD-231)
 - 2026-11-11: Tech Lead 2026-11-11: agents keep the full orges-ci login for now (Gate 3 decision 8); the restricted token waits for an organisation owner. AIAD-99 must be done before AIAD-214 merges (Sprint 3)
 - 2026-11-12 (orchestrator): Deadline note added to gate-3.md decision 4 (PR #15 review round 6). The whole item is deferred, including the Claude GitHub App permission check. Interim residual risk: agents use the full orges-ci login with Workflows, Actions write and Administration access; procedural controls only (no agent merge of risk:high PRs, a Tech Lead approval for each push, agents never start the Production workflow).
-- 2026-11-17 (claude-code): backlog -> ready (dependencies done)

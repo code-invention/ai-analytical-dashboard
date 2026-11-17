@@ -240,10 +240,22 @@ describe('promote', () => {
     assert.equal(status('EX-2'), 'backlog');
   });
 
-  test('treats an unknown dependency as not done', () => {
+  test('skips a task with an unknown dependency and says so', () => {
     ok('move', 'EX-1', 'done');
     setDeps('EX-2', 'EX-99');
-    assert.equal(ok('promote'), '');
+    const r = run('promote');
+    assert.equal(r.out, '');
+    assert.match(r.err, /EX-2: skipped, unknown dependency EX-99/);
+  });
+
+  test('--label promotes only the tasks with that label', () => {
+    ok('move', 'EX-1', 'done');
+    ok('new', 'task', 'Later sprint', '--labels', 'sprint-2'); // EX-4
+    setDeps('EX-4', 'EX-1');
+    brief('EX-4');
+    ok('set', 'EX-2', 'labels', 'sprint-1');
+    assert.equal(ok('promote', '--label', 'sprint-2'), 'EX-4\tLater sprint');
+    assert.equal(status('EX-2'), 'backlog');
   });
 
   test('skips a task that already has a branch on origin', () => {

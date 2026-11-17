@@ -8,7 +8,7 @@
 //   list [--status a,b] [--type t] [--label l]
 //   delete <KEY>            (refuses while the item has children)
 //   rekey <KEY>             (moves an item to the next free key, e.g. after two branches created the same key)
-//   promote [--dry-run] [--by name]
+//   promote [--dry-run] [--label l] [--by name]
 //                           (moves backlog tasks to ready when all their dependencies are done, their brief
 //                            docs/tasks/<KEY>.md exists and no origin branch for the key exists yet; prints key<TAB>title)
 //   render | check
@@ -327,12 +327,20 @@ switch (cmd) {
     break;
   }
   case 'promote': {
+    const known = new Set(items.map((i) => i.meta.key));
     const done = new Set(items.filter((i) => i.meta.status === 'done').map((i) => i.meta.key));
     const branches = remoteBranches();
     const promoted = [];
     for (const item of sortItems(items)) {
-      const { key, type, status, title } = item.meta;
-      if (type !== 'task' || status !== 'backlog' || !dependencies(item).every((d) => done.has(d))) continue;
+      const { key, type, status } = item.meta;
+      if (type !== 'task' || status !== 'backlog' || (opts.label && !(item.meta.labels ?? []).includes(opts.label))) continue;
+      const deps = dependencies(item);
+      const unknown = deps.filter((d) => !known.has(d));
+      if (unknown.length) {
+        console.error(`${key}: skipped, unknown dependency ${unknown.join(', ')}`);
+        continue;
+      }
+      if (!deps.every((d) => done.has(d))) continue;
       const branch = branches.find((b) => b.includes(`/${key}-`));
       if (branch) console.error(`${key}: skipped, branch ${branch} exists`);
       else if (!existsSync(join(ROOT, 'docs/tasks', `${key}.md`))) console.error(`${key}: skipped, no brief docs/tasks/${key}.md`);

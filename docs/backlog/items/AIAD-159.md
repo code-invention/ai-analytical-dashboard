@@ -3,7 +3,7 @@ key: AIAD-159
 type: task
 title: Own the LangGraph checkpointer tables in schema agent through Alembic,
   with RLS on the thread_id prefix
-status: ready
+status: backlog
 parent: AIAD-52
 labels:
   - backend
@@ -33,4 +33,3 @@ Brief: [docs/tasks/AIAD-159.md](../../tasks/AIAD-159.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
-- 2026-11-17 (claude-code): backlog -> ready (dependencies done)
