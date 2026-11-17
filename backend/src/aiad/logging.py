@@ -4,6 +4,7 @@ API and worker call `configure_logging` once at start-up. Only allow-listed keys
 secrets, tokens, names, emails, question text and record content are dropped by construction.
 """
 
+import asyncio
 import logging
 import re
 import sys
@@ -37,6 +38,7 @@ ALLOWED_FIELDS = frozenset(
 # Event names are fixed identifiers; anything else (f-strings, "%s" args) may hold PII.
 _SAFE_EVENT = re.compile(r"[a-z][a-z0-9_.]{0,63}")
 REDACTED_EVENT = "redacted_event"
+STDLIB_EVENT = "stdlib_log"
 
 # A string under an allowed key must be one short token (UUID, class name, request ID, ISO
 # time); free text, emails and names fail this and are dropped, not truncated (REQ-070).
@@ -106,7 +108,7 @@ def configure_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(
         structlog.stdlib.ProcessorFormatter(
-            foreign_pre_chain=shared,
+            foreign_pre_chain=[_fixed_stdlib_event, *shared],
             # The allow-list already drops structlog's `_record` meta keys.
             processors=[structlog.processors.JSONRenderer()],
         )
@@ -123,6 +125,12 @@ def configure_logging(level: str = "INFO") -> None:
         uvicorn_logger.propagate = True
     # The middleware logs request_completed; the access log would add raw paths and queries.
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+
+
+def _fixed_stdlib_event(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+    # A stdlib message is free text, even if it is one lowercase word; never use it as a name.
+    event_dict["event"] = STDLIB_EVENT
+    return event_dict
 
 
 def get_request_id() -> str | None:
@@ -165,7 +173,13 @@ class RequestIdMiddleware:
 
         try:
             await self.app(scope, receive, send_with_id)
+        except asyncio.CancelledError:
+            # Client disconnect: nginx-style 499 shows that no response was sent, unlike a 500.
+            status_code = 499
+            raise
         except Exception as exc:
+            # Log a failure even when the response had started and its status was already sent.
+            status_code = 500
             logger.error("request_failed", error_type=type(exc).__name__)
             if not response_started:
                 # ServerErrorMiddleware sits outside this one, so add the ID here; no detail.

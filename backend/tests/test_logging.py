@@ -1,6 +1,6 @@
+import asyncio
 import json
 import logging
-from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -12,6 +12,7 @@ from aiad.config import Settings
 from aiad.health import create_probe_engine
 from aiad.logging import (
     ALLOWED_FIELDS,
+    RequestIdMiddleware,
     bind_request_id,
     configure_logging,
     get_request_id,
@@ -29,17 +30,6 @@ FAKE_TEXT = "How many hours did Jane Doe book last month?"
 def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
     out = capsys.readouterr().out
     return [json.loads(line) for line in out.splitlines() if line.strip()]
-
-
-@pytest.fixture(autouse=True)
-def _reset() -> Iterator[None]:
-    yield
-    root = logging.getLogger()
-    for handler in list(root.handlers):
-        if isinstance(handler.formatter, structlog.stdlib.ProcessorFormatter):
-            root.removeHandler(handler)
-    structlog.reset_defaults()
-    structlog.contextvars.clear_contextvars()
 
 
 @pytest.mark.req("REQ-070")
@@ -197,7 +187,7 @@ def test_stdlib_logger_with_traceback_is_json_and_redacted(
 
     raw = capsys.readouterr().out
     (entry,) = [json.loads(line) for line in raw.splitlines()]
-    assert entry["event"] == "redacted_event"
+    assert entry["event"] == "stdlib_log"
     assert entry["level"] == "error"
     assert FAKE_EMAIL not in raw
     assert "Traceback" not in raw
@@ -302,3 +292,63 @@ def test_user_id_must_be_a_uuid_and_tenant_id_may_be_a_key(
     assert "user_id" not in second
     assert third["user_id"] == USER_UUID
     assert third["tenant_id"] == "code-invention"
+
+
+@pytest.mark.req("REQ-070")
+def test_stdlib_message_never_becomes_the_event_name(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    logging.getLogger("thirdparty").warning("jane.doe")
+    logging.getLogger("thirdparty").warning("jane")
+
+    raw = capsys.readouterr().out
+    assert "jane" not in raw
+    assert [e["event"] for e in _lines_from(raw)] == ["stdlib_log"] * 2
+
+
+def _lines_from(raw: str) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+async def _drive(app: Any) -> None:
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(_message: Any) -> None:
+        return None
+
+    await RequestIdMiddleware(app)({"type": "http", "headers": [], "path": "/x"}, receive, send)
+
+
+@pytest.mark.req("REQ-070")
+async def test_error_after_response_start_is_logged_as_500(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def app(_scope: Any, _receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise RuntimeError(FAKE_EMAIL)
+
+    configure_logging()
+    with pytest.raises(RuntimeError):
+        await _drive(app)
+
+    raw = capsys.readouterr().out
+    assert FAKE_EMAIL not in raw
+    completed = [e for e in _lines_from(raw) if e["event"] == "request_completed"]
+    assert completed[0]["status"] == 500
+
+
+@pytest.mark.req("REQ-070")
+async def test_client_disconnect_is_logged_as_499_and_reraised(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def app(_scope: Any, _receive: Any, _send: Any) -> None:
+        raise asyncio.CancelledError
+
+    configure_logging()
+    with pytest.raises(asyncio.CancelledError):
+        await _drive(app)
+
+    completed = [e for e in _lines(capsys) if e["event"] == "request_completed"]
+    assert completed[0]["status"] == 499
