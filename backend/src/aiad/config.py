@@ -22,6 +22,25 @@ class Settings(BaseSettings):
     database_pool_size: int = 5
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
+    ai_provider: Literal["openai", "azure_openai"] | None = None
+    openai_base_url: str = ""  # required with AI_PROVIDER=openai; no default host (ADR-005)
+    openai_api_key: SecretStr = SecretStr("")
+    openai_project_id: str = ""
+    azure_openai_endpoint: str = ""
+    azure_openai_api_version: str = ""
+    azure_openai_api_key: SecretStr = SecretStr("")
+    ai_chat_model: str = ""
+    ai_small_model: str = ""
+    ai_embedding_model: str = ""
+    ai_price_table: str = "{}"
+
+    @model_validator(mode="after")
+    def _require_provider_endpoint(self) -> "Settings":
+        if self.ai_provider == "openai" and not self.openai_base_url:
+            raise ValueError("OPENAI_BASE_URL must be set when AI_PROVIDER is openai")
+        if self.ai_provider == "azure_openai" and not self.azure_openai_endpoint:
+            raise ValueError("AZURE_OPENAI_ENDPOINT must be set when AI_PROVIDER is azure_openai")
+        return self
 
     @model_validator(mode="after")
     def _require_db_password_outside_dev(self) -> "Settings":

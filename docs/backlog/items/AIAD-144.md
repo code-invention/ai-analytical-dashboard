@@ -2,7 +2,7 @@
 key: AIAD-144
 type: task
 title: Build the provider-agnostic model layer for OpenAI and Azure OpenAI
-status: backlog
+status: in_progress
 parent: AIAD-91
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - 2026-11-16: Tech Lead decision 2026-11-16: OpenAI EU projects (ADR-005 amendment); EU constraint added to the brief.
 - 2026-11-16: Decision PR #43 prepares the brief before the build branch (Orchestrator, 2026-11-16).
 - 2026-11-16: Decision PR #43 merged at 1fdf13c (OpenAI EU projects, ADR-005 amendment); the build branch is still to come.
+- 2026-11-17 (backend-engineer): backlog -> in_progress
