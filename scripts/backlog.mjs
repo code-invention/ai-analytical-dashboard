@@ -8,6 +8,9 @@
 //   list [--status a,b] [--type t] [--label l]
 //   delete <KEY>            (refuses while the item has children)
 //   rekey <KEY>             (moves an item to the next free key, e.g. after two branches created the same key)
+//   promote [--dry-run] [--by name]
+//                           (moves backlog tasks to ready when all their dependencies are done, their brief
+//                            docs/tasks/<KEY>.md exists and no origin branch for the key exists yet; prints key<TAB>title)
 //   render | check
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -40,7 +43,8 @@ function parseArgs(argv) {
   const pos = [];
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) opts[argv[i].slice(2)] = argv[++i] ?? '';
+    // A flag followed by another flag (or by nothing) is a boolean, e.g. --dry-run.
+    if (argv[i].startsWith('--')) opts[argv[i].slice(2)] = argv[i + 1]?.startsWith('--') ? '' : (argv[++i] ?? '');
     else pos.push(argv[i]);
   }
   return { pos, opts };
@@ -189,6 +193,22 @@ function keysOnDevelopment() {
   }
 }
 
+// Remote branch names, so promote skips a task whose work already started on another branch.
+function remoteBranches() {
+  try {
+    const out = execFileSync('git', ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+// Keys listed in the item's "## Dependencies" section ("- None." lists none).
+function dependencies(item) {
+  const section = `\n${item.body}`.split(/\n## Dependencies\n/)[1]?.split(/\n## /)[0] ?? '';
+  return section.match(/\b[A-Z][A-Z0-9]*-\d+\b/g) ?? [];
+}
+
 // Also counts keys already on origin/development, so parallel branches rarely pick the same key.
 function nextKey(items) {
   const numbers = [...items.map((i) => i.meta.key), ...keysOnDevelopment()].map(keyNumber);
@@ -306,6 +326,29 @@ switch (cmd) {
     for (const { meta } of rows) console.log([meta.key, meta.status, meta.type, (meta.labels ?? []).join(','), meta.title].join('\t'));
     break;
   }
+  case 'promote': {
+    const done = new Set(items.filter((i) => i.meta.status === 'done').map((i) => i.meta.key));
+    const branches = remoteBranches();
+    const promoted = [];
+    for (const item of sortItems(items)) {
+      const { key, type, status, title } = item.meta;
+      if (type !== 'task' || status !== 'backlog' || !dependencies(item).every((d) => done.has(d))) continue;
+      const branch = branches.find((b) => b.includes(`/${key}-`));
+      if (branch) console.error(`${key}: skipped, branch ${branch} exists`);
+      else if (!existsSync(join(ROOT, 'docs/tasks', `${key}.md`))) console.error(`${key}: skipped, no brief docs/tasks/${key}.md`);
+      else promoted.push(item);
+    }
+    if (!('dry-run' in opts) && promoted.length) {
+      for (const item of promoted) {
+        item.meta.status = 'ready';
+        appendLog(item, 'backlog -> ready (dependencies done)', opts.by);
+      }
+      render(items);
+      promoted.forEach(writeItem);
+    }
+    for (const { meta } of promoted) console.log(`${meta.key}\t${meta.title}`);
+    break;
+  }
   case 'render':
     render(items);
     console.log(`rendered ${BOARD} (${items.length} items)`);
@@ -317,5 +360,5 @@ switch (cmd) {
     break;
   }
   default:
-    fail('usage: backlog.mjs <new|move|set|comment|list|delete|rekey|render|check> ... (see the header of this file)');
+    fail('usage: backlog.mjs <new|move|set|comment|list|delete|rekey|promote|render|check> ... (see the header of this file)');
 }

@@ -186,3 +186,74 @@ test('new skips keys that already exist on origin/development', () => {
   ok('render');
   assert.equal(ok('new', 'task', 'Parallel work'), 'EX-4');
 });
+
+describe('promote', () => {
+  const setDeps = (key, ...keys) => {
+    const file = join(root, 'docs/backlog/items', `${key}.md`);
+    writeFileSync(file, item(key).replace('## Dependencies\n', `## Dependencies\n${keys.map((k) => `- ${k}`).join('\n')}\n`));
+  };
+  const brief = (key) => {
+    mkdirSync(join(root, 'docs/tasks'), { recursive: true });
+    writeFileSync(join(root, 'docs/tasks', `${key}.md`), `# ${key}\n`);
+  };
+  const status = (key) => item(key).match(/status: (\w+)/)[1];
+
+  beforeEach(() => {
+    ok('new', 'task', 'Base'); // EX-1, no dependencies
+    ok('new', 'task', 'Needs base'); // EX-2
+    ok('new', 'task', 'Needs both'); // EX-3
+    setDeps('EX-2', 'EX-1');
+    setDeps('EX-3', 'EX-1', 'EX-2');
+    for (const k of ['EX-1', 'EX-2', 'EX-3']) brief(k);
+  });
+
+  test('moves a backlog task to ready when every dependency is done, and logs why', () => {
+    ok('move', 'EX-1', 'done');
+    assert.equal(ok('promote', '--by', 'orchestrator'), 'EX-2\tNeeds base');
+    assert.equal(status('EX-2'), 'ready');
+    assert.match(item('EX-2'), /\(orchestrator\): backlog -> ready \(dependencies done\)/);
+    assert.equal(status('EX-3'), 'backlog');
+    assert.match(board(), /## Ready \(1\)/);
+  });
+
+  test('promotes a task without dependencies, but not stories or items past backlog', () => {
+    ok('new', 'story', 'A story'); // EX-4, no dependencies
+    assert.equal(ok('promote'), 'EX-1\tBase');
+    assert.equal(status('EX-4'), 'backlog');
+    assert.equal(ok('promote'), '');
+  });
+
+  test('--dry-run lists the tasks and writes nothing', () => {
+    ok('move', 'EX-1', 'done');
+    assert.equal(ok('promote', '--dry-run'), 'EX-2\tNeeds base');
+    assert.equal(ok('promote', '--dry-run', '--by', 'orchestrator'), 'EX-2\tNeeds base');
+    assert.equal(status('EX-2'), 'backlog');
+  });
+
+  test('skips a task without a brief and says so', () => {
+    ok('move', 'EX-1', 'done');
+    rmSync(join(root, 'docs/tasks/EX-2.md'));
+    const r = run('promote');
+    assert.equal(r.code, 0);
+    assert.equal(r.out, '');
+    assert.match(r.err, /EX-2: skipped, no brief docs\/tasks\/EX-2\.md/);
+    assert.equal(status('EX-2'), 'backlog');
+  });
+
+  test('treats an unknown dependency as not done', () => {
+    ok('move', 'EX-1', 'done');
+    setDeps('EX-2', 'EX-99');
+    assert.equal(ok('promote'), '');
+  });
+
+  test('skips a task that already has a branch on origin', () => {
+    const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
+    git('init', '-q');
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+    git('update-ref', 'refs/remotes/origin/feat/EX-1-base', 'HEAD');
+    const r = run('promote');
+    assert.equal(r.out, '');
+    assert.match(r.err, /EX-1: skipped, branch origin\/feat\/EX-1-base exists/);
+  });
+});

@@ -10,7 +10,7 @@ Inputs: `docs/requirements.md`, `docs/architecture.md`, ADRs.
 Steps:
 1. Split each story into tasks that fit one PR (about one day of human work, < 400 changed lines). Tag each task `backend`, `frontend`, `devops`, `qa` or `docs`.
 2. Give every task a risk label: `risk:low`, `risk:medium` or `risk:high`. High risk = touches auth, payments, personal data, data migrations, infrastructure or production config; only the Tech Lead merges those PRs, and the merge is the approval (ADR-014).
-3. Create tasks with the `work-tracker` skill (state `backlog`; move to `ready` when unblocked), with both labels (e.g. `--labels backend,risk:high`), linked to their story.
+3. Create tasks with the `work-tracker` skill (state `backlog`; a task without dependencies goes to `ready` once its brief exists; `/sprint` promotes the others with the `promote` operation when their dependencies are `done`), with both labels (e.g. `--labels backend,risk:high`), linked to their story.
 4. Write a brief for each task in `docs/tasks/<KEY>.md` from `templates/task-brief.md`: goal, context (exact files and interfaces), constraints, out of scope, "Done when" (one command that proves it end to end), requirement IDs, risk, dependencies, estimate.
    The engineer starts from this file alone in a fresh context, so it must be self-contained. Link it from the backlog item body.
 5. First sprint always starts with: repo/CI/SBOM setup, dev environment deploy, walking skeleton (one end-to-end path).
