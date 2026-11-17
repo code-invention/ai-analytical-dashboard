@@ -24,6 +24,9 @@ Brief: [docs/tasks/AIAD-232.md](../../tasks/AIAD-232.md) · Sprint: 1 · Branch:
 - The answer is recorded on this item, with the source.
 - If the hooks run: a proposal to the Tech Lead and an updated ADR-014 entry.
 
+## Finding
+No workflow change is needed. Claude Code reads hooks from `.claude/settings.json`, but on pull requests `claude-code-action` restores `.claude/`, `.mcp.json` and `.claude.json` from the PR base branch before it starts Claude and keeps the PR copies under `.claude-pr/` for reference only. A PR cannot change the hooks that the `review` job runs. Source: https://github.com/anthropics/claude-code-action/blob/main/docs/security.md (restore of configuration paths). Caveats: documentation only, not tested in a live run; a base-branch hook that calls a repo-relative script runs the PR's version of it (current hooks call only `.claude/hooks/*.sh`, so this does not apply today); `CLAUDE.md` is not in the restore list. ADR-014 residual risk is updated.
+
 ## Dependencies
 - None.
 
