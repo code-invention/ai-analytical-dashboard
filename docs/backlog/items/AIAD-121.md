@@ -31,8 +31,8 @@ Brief: [docs/tasks/AIAD-121.md](../../tasks/AIAD-121.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17: backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
 
 ## Notes
-- Out of scope, follow-up proposed (risk:high, nginx): `frontend/nginx.conf` passes a client-supplied `X-Request-ID` through. Add `proxy_set_header X-Request-ID $request_id;` on the API locations. The API accepts only `[A-Za-z0-9._-]{1,64}` meanwhile.
-- Worker task (follow-up): the worker entrypoint must call `configure_logging` and `bind_request_id`; job and audit tasks must store the request ID (`get_request_id`) and re-bind it when they run.
-- 2026-11-17 (orchestrator): in_progress -> in_review
+- Follow-up, nginx request ID: [AIAD-243](AIAD-243.md).
+- Follow-up, worker, jobs and audit request ID: [AIAD-244](AIAD-244.md).
