@@ -108,7 +108,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
   - The sqlglot check accepts only one SELECT. It rejects `SET`, `RESET`, `SET ROLE`, all other statement types and multiple statements. This blocks `SET app.*`, `RESET ROLE` and `SET ROLE aiad_app`.
   - A migration revokes EXECUTE on `pg_catalog.set_config(text,text,boolean)` from PUBLIC and grants it only to `aiad_app`, `aiad_worker` and `aiad_owner` (migrations and the backup script; `pg_dump` calls `set_config`). This blocks the remaining path: a `set_config` call inside a SELECT.
 - **Policies:** every table has `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
-  - Tenant: `tenant_id = current_setting('app.tenant_id', true)`. A missing setting gives NULL, so no rows match.
+  - Tenant: `tenant_id = NULLIF(current_setting('app.tenant_id', true), '')`. A missing setting gives NULL on a new connection, but `''` on a pooled connection after a transaction with settings ends. `NULLIF` turns both into NULL, so no rows match. Tenant tables also have `CHECK (tenant_id <> '')`.
   - Business data (`core`, `curated` aggregates): also `'management' = ANY(string_to_array(current_setting('app.roles', true), ','))`. An Admin without Management sees no business rows (REQ-053). Exception: the write policies on the `raw`, `core` and `curated` aggregate tables apply `TO aiad_worker` with a tenant match only.
   - `core.internal_cost_rate` and margin views: Management only (REQ-019, REQ-053).
   - Inactive roles (REQ-054): policies for `employee` (`person_id = app.person_id`), `team_lead` (`team_id = ANY(app.team_ids)`) and `client` (`client_id = ANY(app.client_ids)`) exist and are tested with synthetic users; no Entra group maps to them.

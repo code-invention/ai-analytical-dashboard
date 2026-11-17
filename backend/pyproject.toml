@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "AI Analytical Dashboard backend (FastAPI BFF)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.121",
     "uvicorn>=0.32",
     "uvloop>=0.21; sys_platform != 'win32'",
     "httptools>=0.6",
@@ -53,6 +53,7 @@ plugins = ["pydantic.mypy"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["tests"]
 markers = [
     "req(id): requirement ID the test covers, for node scripts/trace.mjs",
     "integration: needs a running PostgreSQL 16 (AIAD_TEST_DATABASE_URL)",

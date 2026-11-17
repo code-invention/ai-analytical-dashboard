@@ -2,7 +2,7 @@
 key: AIAD-115
 type: task
 title: Set tenant, user and roles per transaction in the API and the worker
-status: backlog
+status: in_review
 parent: AIAD-78
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1120
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/45
 ---
 ## Goal
 Every database transaction of the API (FastAPI dependency) and the worker (job wrapper) starts with `set_config('app.tenant_id'|'app.user_id'|'app.roles', :v, true)`; no code path opens a session without it.
@@ -29,5 +30,10 @@ Brief: [docs/tasks/AIAD-115.md](../../tasks/AIAD-115.md) · Requirements: REQ-06
 ## Dependencies
 - AIAD-114
 
+## Notes
+- Review finding (PR #45): after a local `set_config` ends, `current_setting('app.tenant_id', true)` returns `''`, not NULL, on a reused connection. `docs/architecture.md` section 3.2 now says this. AIAD-116 owns the fix: its brief has a "Done when" check for `NULLIF(..., '')` in the policies and `CHECK (tenant_id <> '')` on tenant tables.
+
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17: backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
