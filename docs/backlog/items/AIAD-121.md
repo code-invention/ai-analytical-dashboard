@@ -2,14 +2,15 @@
 key: AIAD-121
 type: task
 title: Add structured JSON logging with request IDs and a redaction filter
-status: backlog
+status: in_review
 parent: AIAD-82
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-1
 estimate: S
 rank: 1180
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/46
 ---
 ## Goal
 API and worker log JSON to stdout with structlog, carry `X-Request-ID` from `web` into jobs and audit entries, and a redaction processor drops secrets, tokens, names, emails, question text and record content.
@@ -29,3 +30,10 @@ Brief: [docs/tasks/AIAD-121.md](../../tasks/AIAD-121.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-17: backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
+
+## Notes
+- Follow-up, nginx request ID: [AIAD-243](AIAD-243.md).
+- Follow-up, worker, jobs and audit request ID: [AIAD-244](AIAD-244.md).
+- 2026-11-17 (orchestrator): Tech Lead accepts the scope split (worker, jobs and audit request ID move to AIAD-244) and the PR size over 400 lines (PR #46 review).
