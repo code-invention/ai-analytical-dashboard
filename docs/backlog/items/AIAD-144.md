@@ -2,7 +2,7 @@
 key: AIAD-144
 type: task
 title: Build the provider-agnostic model layer for OpenAI and Azure OpenAI
-status: backlog
+status: done
 parent: AIAD-91
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1410
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/48
 ---
 ## Goal
 `aiad.ai_provider` exposes `chat()`, `chat_stream()` and `embed()` with adapters `openai` and `azure_openai` chosen by `AI_PROVIDER`; every call sends `store=false`, returns token counts, and computes cost from `AI_PRICE_TABLE`.
@@ -38,3 +39,7 @@ Brief: [docs/tasks/AIAD-144.md](../../tasks/AIAD-144.md) · Requirements: REQ-07
 - 2026-11-16: Tech Lead decision 2026-11-16: OpenAI EU projects (ADR-005 amendment); EU constraint added to the brief.
 - 2026-11-16: Decision PR #43 prepares the brief before the build branch (Orchestrator, 2026-11-16).
 - 2026-11-16: Decision PR #43 merged at 1fdf13c (OpenAI EU projects, ADR-005 amendment); the build branch is still to come.
+- 2026-11-17 (backend-engineer): backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
+- 2026-11-17 (claude-code): Dev and Staging models (EU list checked 2026-11-17): chat gpt-5.4-2026-03-05, small gpt-5.4-mini-2026-03-17, embedding text-embedding-3-small; store=false on embeddings returns 200 on the EU endpoint (IT Operations, Dev).
+- 2026-11-17 (claude-code): in_review -> done
