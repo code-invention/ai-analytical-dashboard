@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1120
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/45
 ---
 ## Goal
 Every database transaction of the API (FastAPI dependency) and the worker (job wrapper) starts with `set_config('app.tenant_id'|'app.user_id'|'app.roles', :v, true)`; no code path opens a session without it.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-115.md](../../tasks/AIAD-115.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17: backlog -> in_progress
+- 2026-11-17 (orchestrator): in_progress -> in_review
