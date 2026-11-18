@@ -10,3 +10,15 @@ export const strings = {
   dbOk: 'db ok',
   dbDown: 'db down',
 };
+
+export const widgetStrings = {
+  showAsTable: 'Show as table',
+  showAsChart: 'Show as chart',
+  loadingChart: 'Loading chart',
+  noData: 'No data',
+  target: 'Target',
+  aboveTarget: 'Above target',
+  belowTarget: 'Below target',
+  atTarget: 'On target',
+  chartLabel: (type: string, title: string) => `${type === 'line' ? 'Line' : 'Bar'} chart: ${title}`,
+};
