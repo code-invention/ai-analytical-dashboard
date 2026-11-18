@@ -348,6 +348,7 @@ FAILING = [
     ("duration_ms", -1),
     ("duration_ms", MAX_DURATION_MS + 1),
     ("duration_ms", 2**70),
+    ("duration_ms", 10**400),
     ("request_id", "a b"),
     ("request_id", FAKE_EMAIL),
     ("status", "200"),
@@ -446,6 +447,10 @@ def test_sqlalchemy_echo_pool_lines_are_json_from_the_filter(
 
 
 @pytest.mark.req("REQ-070")
-def test_sqlalchemy_default_handler_hook_still_exists() -> None:
-    # configure_logging replaces this private function; fail loudly if an upgrade removes it.
-    assert callable(getattr(sqlalchemy_log, "_add_default_handler", None))
+def test_configure_logging_raises_when_the_sqlalchemy_hook_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Fail loudly if an upgrade removes the private function that configure_logging replaces.
+    monkeypatch.delattr(sqlalchemy_log, "_add_default_handler")
+    with pytest.raises(RuntimeError, match="_add_default_handler"):
+        configure_logging()

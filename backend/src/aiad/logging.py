@@ -6,7 +6,6 @@ secrets, tokens, names, emails, question text and record content are dropped by 
 
 import asyncio
 import logging
-import math
 import re
 import sys
 import time
@@ -74,11 +73,10 @@ def _is_safe_value(key: str, value: object) -> bool:
     if key == "status":
         return isinstance(value, int) and not isinstance(value, bool) and value in HTTP_STATUS_RANGE
     if key == "duration_ms":
-        # nan and inf are not valid JSON; the bounds also drop huge integers.
+        # The bounds drop nan, inf (not valid JSON) and huge ints (10**400).
         return (
             isinstance(value, int | float)
             and not isinstance(value, bool)
-            and math.isfinite(value)
             and 0 <= value <= MAX_DURATION_MS
         )
     pattern = _STRING_FIELDS.get(key)
@@ -206,6 +204,8 @@ def configure_logging(level: str = "INFO") -> None:
     # SQLAlchemy adds its own plain stdout handler when echo or echo_pool is on, for any logger
     # name (named engines, any pool class). No-op that function so every record reaches the root
     # handler. The test suite fails if a SQLAlchemy upgrade renames it.
+    if not hasattr(sqlalchemy_log, "_add_default_handler"):
+        raise RuntimeError("SQLAlchemy no longer has log._add_default_handler; update aiad.logging")
     sqlalchemy_log._add_default_handler = _no_default_handler  # type: ignore[assignment]
     # The middleware logs request_completed; the access log would add raw paths and queries.
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)

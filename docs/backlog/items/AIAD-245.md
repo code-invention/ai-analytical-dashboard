@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-18 (backend-engineer): ready -> in_progress
 - 2026-11-18 (backend-engineer): in_progress -> in_review
+- 2026-11-18 (backend-engineer): Out of scope, not done: check tenant_id against the list of known tenant keys. It needs the tenant table at start-up. A slug-shaped name such as jane-doe still passes; the README states this limit.
