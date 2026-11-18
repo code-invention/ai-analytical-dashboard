@@ -2,7 +2,7 @@
 key: AIAD-245
 type: task
 title: "Close the remaining log redaction gaps from the PR #46 review"
-status: in_review
+status: done
 parent: AIAD-82
 labels:
   - backend
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 - 2026-11-18 (backend-engineer): ready -> in_progress
 - 2026-11-18 (backend-engineer): in_progress -> in_review
 - 2026-11-18 (backend-engineer): Out of scope, not done: check tenant_id against the list of known tenant keys. It needs the tenant table at start-up. A slug-shaped name such as jane-doe still passes; the README states this limit.
+- 2026-11-18 (orchestrator): in_review -> done
