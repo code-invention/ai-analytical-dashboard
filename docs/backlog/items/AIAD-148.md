@@ -2,7 +2,7 @@
 key: AIAD-148
 type: task
 title: Build the WidgetRenderer for KPI, line, bar and table with accessible charts
-status: in_review
+status: done
 parent: AIAD-36
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-148.md](../../tasks/AIAD-148.md) · Requirements: REQ-02
 - 2026-11-18 (frontend-engineer): ready -> in_progress
 - 2026-11-18 (frontend-engineer): in_progress -> in_review
 - 2026-11-18 (frontend-engineer): Review finding 4 (fixed 560x320 chart size) left as is: the dashboard-grid task handles resizing.
+- 2026-11-18 (orchestrator): in_review -> done
