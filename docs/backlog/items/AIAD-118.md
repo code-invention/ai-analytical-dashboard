@@ -3,7 +3,7 @@ key: AIAD-118
 type: task
 title: Create raw.record and core tables for deals, issues, sprints, documents,
   chunks, datasets and links with RLS
-status: backlog
+status: ready
 parent: AIAD-28
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-118.md](../../tasks/AIAD-118.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
