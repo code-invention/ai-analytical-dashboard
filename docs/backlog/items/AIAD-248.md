@@ -3,7 +3,7 @@ key: AIAD-248
 type: task
 title: "Fix the red CI audit job: update frontend dev dependencies for the
   picomatch and minimatch advisories"
-status: backlog
+status: in_progress
 parent: AIAD-76
 labels:
   - devops
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-248.md](../../tasks/AIAD-248.md) · Sprint: 1 · Branch:
 - 2026-11-18 (orchestrator): created (Tech Lead decision 2026-11-18, option a)
 - 2026-11-18: re-keyed from AIAD-247 (AIAD-247 is taken on PR #53)
 - 2026-11-18 (orchestrator): picomatch has no fix; Tech Lead chose option (c) plus the minimatch fix; removal follow-up AIAD-249
+- 2026-11-18 (devops-engineer): moved to in_progress
