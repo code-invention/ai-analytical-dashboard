@@ -33,7 +33,7 @@ export function WidgetRenderer({ spec, data }: { spec: WidgetSpec; data: QueryRe
       {spec.type === 'kpi' && <KpiTile data={data} target={spec.query.target} />}
       {spec.type === 'table' && <BasicTable data={data} caption={spec.title} />}
       {chartType &&
-        (asTable ? (
+        (asTable || data.rows.length === 0 ? (
           <BasicTable data={data} caption={spec.title} />
         ) : (
           <Suspense fallback={<p role="status">{s.loadingChart}</p>}>

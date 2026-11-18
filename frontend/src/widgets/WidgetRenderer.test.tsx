@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { WidgetSpec } from '@/generated/widget-spec';
-import { buildOption } from './EChart';
+import { buildOption, SERIES_COLORS } from './EChart';
 import { WidgetRenderer } from './WidgetRenderer';
 import type { QueryResult } from './types';
 
@@ -93,7 +93,7 @@ describe('WidgetRenderer', () => {
 
   it('[REQ-076] gives the chart an accessible name', async () => {
     render(<WidgetRenderer spec={spec('line')} data={data} />);
-    expect(await screen.findByRole('img', { name: 'Line chart: Sample metric' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /Line chart: Sample metric/ })).toBeInTheDocument();
   });
 
   it('[REQ-076] toggles a chart to a table and back with a pressed button', async () => {
@@ -115,6 +115,32 @@ describe('WidgetRenderer', () => {
     expect(option.aria.enabled).toBe(true);
     expect(option.aria.decal.show).toBe(true);
     expect(new Set(option.series.map((x) => x.symbol)).size).toBe(2);
+  });
+
+  it('[REQ-076] puts the chart name and the data in the aria-label', async () => {
+    render(<WidgetRenderer spec={spec('line')} data={data} />);
+    const chart = await screen.findByRole('img');
+    const label = chart.getAttribute('aria-label') ?? '';
+    expect(label).toContain('Line chart: Sample metric');
+    expect(label).toContain('Jan');
+    expect(label).toContain('Revenue');
+  });
+
+  it('[REQ-076] uses series colours with at least 3:1 contrast on white', () => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const color of SERIES_COLORS) expect(1.05 / (lum(color) + 0.05)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('[REQ-024] shows "No data" instead of empty axes for an empty chart', () => {
+    render(<WidgetRenderer spec={spec('bar')} data={{ columns: ['Month', 'Revenue'], rows: [] }} />);
+    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   it.each(['kpi', 'table', 'line', 'bar'] as const)('[REQ-076] has no axe violations for a %s', async (type) => {

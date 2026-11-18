@@ -8,18 +8,19 @@ import type { QueryResult } from './types';
 echarts.use([LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, AriaComponent, SVGRenderer]);
 
 const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow'];
+// Each colour has at least 3:1 contrast on white (WCAG 1.4.11).
+export const SERIES_COLORS = ['#0b5cad', '#b45309', '#047857', '#7c3aed', '#be123c', '#475569'];
 const SIZE = { width: 560, height: 320 };
 
 export function buildOption(type: 'line' | 'bar', data: QueryResult, label: string): echarts.EChartsCoreOption {
   const series = data.columns.slice(1);
   return {
     animation: false,
-    // Decal patterns and the generated description keep series apart without colour (REQ-076).
-    aria: {
-      enabled: true,
-      decal: { show: true },
-      label: { description: label },
-    },
+    // The title feeds the generated aria summary ("... chart about <title> ... data is ..."), which lists the data.
+    // Decal patterns keep series apart without colour (REQ-076).
+    title: { text: label, show: false },
+    color: SERIES_COLORS,
+    aria: { enabled: true, decal: { show: true } },
     tooltip: { trigger: 'axis' },
     legend: { show: series.length > 1 },
     xAxis: {
