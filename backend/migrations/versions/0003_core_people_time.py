@@ -140,6 +140,7 @@ CREATE TABLE core.planned_billing (
   amount numeric(14, 2) NOT NULL, currency text NOT NULL DEFAULT 'EUR',
   UNIQUE (tenant_id, source, source_id), {_fk("project_id", "project")}
 );
+CREATE INDEX planned_billing_project_idx ON core.planned_billing (tenant_id, project_id);
 CREATE INDEX planned_billing_period_idx ON core.planned_billing (tenant_id, period_month);
 -- Internal hourly cost for margin views, not a salary. Management-only read (REQ-053).
 CREATE TABLE core.internal_cost_rate (

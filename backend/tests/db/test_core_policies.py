@@ -195,6 +195,7 @@ def test_req016_composite_fk_columns_are_indexed_with_tenant_id_first(conn: Conn
         ("time_entry", "time_entry_task_idx"): ["tenant_id", "task_id"],
         ("invoice", "invoice_client_idx"): ["tenant_id", "client_id"],
         ("invoice", "invoice_project_idx"): ["tenant_id", "project_id"],
+        ("planned_billing", "planned_billing_project_idx"): ["tenant_id", "project_id"],
     }
     inspector = inspect(conn)
     for (table, name), columns in expected.items():
