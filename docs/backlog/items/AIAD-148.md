@@ -2,7 +2,7 @@
 key: AIAD-148
 type: task
 title: Build the WidgetRenderer for KPI, line, bar and table with accessible charts
-status: in_progress
+status: in_review
 parent: AIAD-36
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1450
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/55
 ---
 ## Goal
 One React `WidgetRenderer` takes a spec and query result and renders a KPI tile, an ECharts line or bar chart (`aria` option, decal patterns, accessible name) or a basic table, each with a "show as table" alternative; the same component serves dashboards and the chat.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-148.md](../../tasks/AIAD-148.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-18 (frontend-engineer): ready -> in_progress
+- 2026-11-18 (frontend-engineer): in_progress -> in_review
