@@ -21,7 +21,8 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 - `backend/README.md` (Logging section)
 
 ## Acceptance checks
-- Given an engine with `echo=True` and `logging_name="probe"`, or a pool type that the code does not list (for example `StaticPool`), when it runs a query with an email parameter, then the email is not on stdout or stderr. Possible fix: make `sqlalchemy.log._add_default_handler` a no-op, or set `hide_parameters=True`.
+- Given an engine with `echo=True` and `logging_name="probe"`, when it runs a query with an email parameter, then the email is not on stdout or stderr. Possible fix: make `sqlalchemy.log._add_default_handler` a no-op, or set `hide_parameters=True`.
+- Given an engine with `echo_pool="debug"` and `poolclass=StaticPool`, when it runs a query, then every stdout line is JSON from the filter. (Pool loggers carry no bound parameters, but they print plain non-JSON lines that bypass the filter.)
 - Given `status=2**70`, when it is logged, then the value is dropped. `status` accepts only an `int` from 100 to 599. `duration_ms` accepts only a number from 0 to a stated maximum.
 - Given `error_type="jane.doe"`, when it is logged, then the value is dropped. `error_type` accepts only the shape of a class name, for example `([a-z_][a-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*`.
 - The README states the remaining limits: a slug-shaped name (for example `tenant_id="jane-doe"`) passes until the code checks against the list of known tenant keys; the client request ID is fixed by AIAD-243.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-17 (orchestrator): created
+- 2026-11-18 (planner): PR #53 review, finding 4: the StaticPool case is now echo_pool="debug" with poolclass=StaticPool (every stdout line is JSON from the filter). Pool loggers carry no bound parameters; they print plain non-JSON lines. The logging_name="probe" case stays.

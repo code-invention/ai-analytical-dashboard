@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-242.md](../../tasks/AIAD-242.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-16 (orchestrator): created
+- 2026-11-18 (planner): PR #53 review (Not verified): brief now allows CI-only placeholder values for AIAD_*_DB_PASSWORD (deploy/db-init/01-roles.sh uses :?) and for AI_PROVIDER and its settings. Compose passes an unset AI_PROVIDER as an empty string, which Settings rejects, so the job must set a valid provider with placeholders.
