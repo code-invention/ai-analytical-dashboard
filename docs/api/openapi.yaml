@@ -1221,32 +1221,54 @@ components:
         clientIds: { type: array, items: { type: string, format: uuid } }
     WidgetQuery:
       type: object
-      description: No SQL. Metric or dataset plus allowlisted dimensions and filters.
+      description: >
+        No SQL. Metric or dataset plus allowlisted dimensions and filters.
+        Generated schema: docs/api/widget-spec.schema.json.
+      additionalProperties: false
       properties:
-        metric: { type: string }
-        dataset: { type: string, format: uuid }
-        dimensions: { type: array, items: { type: string } }
-        filters: { type: object, additionalProperties: true }
-        time_range: { type: string }
-        compare_to: { type: string }
-        target: { type: number }
+        metric: { type: [string, "null"], pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+        dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F-]{36}$", description: Dataset UUID }
+        dimensions:
+          type: array
+          maxItems: 8
+          items: { type: string, pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+        filters:
+          type: object
+          propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+          additionalProperties:
+            oneOf:
+              - { $ref: "#/components/schemas/WidgetScalar" }
+              - type: array
+                items: { $ref: "#/components/schemas/WidgetScalar" }
+        time_range: { type: [string, "null"], pattern: "^[A-Za-z0-9_:/.-]{1,64}$" }
+        compare_to: { type: [string, "null"], pattern: "^[A-Za-z0-9_:/.-]{1,64}$", description: KPI only }
+        target: { type: [number, "null"], description: KPI only }
       oneOf:
         - required: [metric]
+          properties: { metric: { type: string } }
         - required: [dataset]
+          properties: { dataset: { type: string } }
+    WidgetScalar:
+      type: [string, number, boolean, "null"]
     WidgetSpec:
       type: object
       description: One validated JSON spec for prebuilt and AI-made widgets (ADR-012).
+      additionalProperties: false
       properties:
         spec_version: { type: integer, const: 1 }
         type: { type: string, enum: [kpi, line, bar, table] }
-        title: { type: string, maxLength: 200 }
+        title: { type: string, minLength: 1, maxLength: 200 }
         query: { $ref: "#/components/schemas/WidgetQuery" }
-        options: { type: object, additionalProperties: true }
+        options:
+          type: object
+          propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+          additionalProperties: { $ref: "#/components/schemas/WidgetScalar" }
         layout:
           type: object
+          additionalProperties: false
           properties:
-            w: { type: integer, minimum: 1, maximum: 12 }
-            h: { type: integer, minimum: 1 }
+            w: { type: integer, minimum: 1, maximum: 12, default: 4 }
+            h: { type: integer, minimum: 1, maximum: 24, default: 3 }
       required: [spec_version, type, title, query]
     Widget:
       type: object
