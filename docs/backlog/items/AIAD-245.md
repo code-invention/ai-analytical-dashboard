@@ -2,7 +2,7 @@
 key: AIAD-245
 type: task
 title: "Close the remaining log redaction gaps from the PR #46 review"
-status: backlog
+status: ready
 parent: AIAD-82
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 ## Log
 - 2026-11-17 (orchestrator): created
 - 2026-11-18 (planner): PR #53 review, finding 4: the StaticPool case is now echo_pool="debug" with poolclass=StaticPool (every stdout line is JSON from the filter). Pool loggers carry no bound parameters; they print plain non-JSON lines. The logging_name="probe" case stays.
+- 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
