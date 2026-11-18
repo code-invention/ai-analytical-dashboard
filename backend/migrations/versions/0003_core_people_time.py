@@ -61,6 +61,8 @@ CREATE TABLE core.task (
   project_id uuid NOT NULL, name text NOT NULL, billable boolean NOT NULL DEFAULT true,
   UNIQUE (tenant_id, id), UNIQUE (tenant_id, source, source_id), {_fk("project_id", "project")}
 );
+CREATE INDEX project_client_idx ON core.project (tenant_id, client_id);
+CREATE INDEX task_project_idx ON core.task (tenant_id, project_id);
 CREATE TABLE core.person (
   {_ID}, {_TENANT},
   name text NOT NULL, email text, active boolean NOT NULL DEFAULT true,
@@ -72,6 +74,7 @@ CREATE TABLE core.person_identity (
   manual_override boolean NOT NULL DEFAULT false,
   UNIQUE (tenant_id, source, external_id), {_fk("person_id", "person")}
 );
+CREATE INDEX person_identity_person_idx ON core.person_identity (tenant_id, person_id);
 CREATE TABLE core.team (
   {_ID}, {_TENANT}, name text NOT NULL,
   UNIQUE (tenant_id, id), UNIQUE (tenant_id, name)
@@ -81,12 +84,15 @@ CREATE TABLE core.team_member (
   PRIMARY KEY (tenant_id, team_id, person_id),
   {_fk("team_id", "team")}, {_fk("person_id", "person")}
 );
+CREATE INDEX team_member_person_idx ON core.team_member (tenant_id, person_id);
 CREATE TABLE core.employment_contract (
   {_ID}, {_TENANT}, {_SRC},
   person_id uuid NOT NULL, valid_from date NOT NULL, valid_to date,
   weekly_target_hours numeric(5, 2) NOT NULL CHECK (weekly_target_hours >= 0),
+  CHECK (valid_to IS NULL OR valid_to >= valid_from),
   UNIQUE (tenant_id, source, source_id), {_fk("person_id", "person")}
 );
+CREATE INDEX employment_contract_person_idx ON core.employment_contract (tenant_id, person_id);
 CREATE INDEX employment_contract_period_idx
   ON core.employment_contract (tenant_id, valid_from, person_id);
 -- Dates only: no absence type is stored (REQ-077).
@@ -96,6 +102,7 @@ CREATE TABLE core.absence (
   CHECK (ends_on >= starts_on),
   UNIQUE (tenant_id, source, source_id), {_fk("person_id", "person")}
 );
+CREATE INDEX absence_person_idx ON core.absence (tenant_id, person_id);
 CREATE INDEX absence_period_idx ON core.absence (tenant_id, starts_on, person_id);
 -- No description column: descriptions are fetched live (REQ-077).
 CREATE TABLE core.time_entry (
@@ -106,6 +113,8 @@ CREATE TABLE core.time_entry (
   UNIQUE (tenant_id, source, source_id),
   {_fk("person_id", "person")}, {_fk("project_id", "project")}, {_fk("task_id", "task")}
 );
+CREATE INDEX time_entry_person_idx ON core.time_entry (tenant_id, person_id);
+CREATE INDEX time_entry_task_idx ON core.time_entry (tenant_id, task_id);
 CREATE INDEX time_entry_date_person_idx ON core.time_entry (tenant_id, entry_date, person_id);
 CREATE INDEX time_entry_project_date_idx ON core.time_entry (tenant_id, project_id, entry_date);
 CREATE TABLE core.budget (
@@ -122,6 +131,8 @@ CREATE TABLE core.invoice (
   UNIQUE (tenant_id, source, source_id), {_fk("client_id", "client")},
   {_fk("project_id", "project")}
 );
+CREATE INDEX invoice_client_idx ON core.invoice (tenant_id, client_id);
+CREATE INDEX invoice_project_idx ON core.invoice (tenant_id, project_id);
 CREATE INDEX invoice_date_idx ON core.invoice (tenant_id, invoice_date);
 CREATE TABLE core.planned_billing (
   {_ID}, {_TENANT}, {_SRC},
@@ -136,6 +147,7 @@ CREATE TABLE core.internal_cost_rate (
   person_id uuid NOT NULL, valid_from date NOT NULL, valid_to date,
   hourly_cost numeric(10, 2) NOT NULL CHECK (hourly_cost >= 0),
   currency text NOT NULL DEFAULT 'EUR',
+  CHECK (valid_to IS NULL OR valid_to >= valid_from),
   UNIQUE (tenant_id, person_id, valid_from), {_fk("person_id", "person")}
 );
 """

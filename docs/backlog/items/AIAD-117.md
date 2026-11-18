@@ -16,7 +16,7 @@ pr: https://github.com/code-invention/ai-analytical-dashboard/pull/51
 ## Goal
 `core.client`, `project`, `task`, `person`, `person_identity`, `team`, `team_member`, `employment_contract`, `absence` (dates + "absent" only), `time_entry`, `budget`, `invoice`, `planned_billing`, `internal_cost_rate` exist with `tenant_id NOT NULL`, ENABLE + FORCE RLS, the tenant + Management read policy and the `aiad_worker` write policies.
 
-Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-016, REQ-066, REQ-053, REQ-077 · Sprint: 1 · Branch: `feat/AIAD-117-core-tables-people-time`
+Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-016, REQ-066, REQ-053, REQ-077 · Sprint: 1 · Branch: `feat/AIAD-117-core-people-time-finance-tables`
 
 ## Areas likely touched
 - `backend/migrations/versions/0003_core_people_time.py`
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-117.md](../../tasks/AIAD-117.md) · Requirements: REQ-01
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
 - 2026-11-17 (backend-engineer): ready -> in_progress
 - 2026-11-17 (backend-engineer): in_progress -> in_review
+- 2026-11-18 (backend-engineer): Review round 2 note: the policy SQL is inline in migration 0003 and does not use aiad/model/policies.py. Migrations must not change when shared code changes. Later briefs: do not ask for the helper in 0003 again.
