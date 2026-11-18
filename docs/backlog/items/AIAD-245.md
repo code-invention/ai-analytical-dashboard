@@ -2,13 +2,14 @@
 key: AIAD-245
 type: task
 title: "Close the remaining log redaction gaps from the PR #46 review"
-status: in_progress
+status: in_review
 parent: AIAD-82
 labels:
   - backend
   - risk:high
   - sprint-1
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/56
 ---
 ## Goal
 The log filter in `backend/src/aiad/logging.py` drops all personal data, also in edge cases. The fourth review of PR #46 (AIAD-121) found four minor gaps. The Tech Lead merged PR #46 and moved the gaps to this item (REQ-070, REQ-077).
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-245.md](../../tasks/AIAD-245.md) · Requirements: REQ-07
 - 2026-11-18 (planner): PR #53 review, finding 4: the StaticPool case is now echo_pool="debug" with poolclass=StaticPool (every stdout line is JSON from the filter). Pool loggers carry no bound parameters; they print plain non-JSON lines. The logging_name="probe" case stays.
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-18 (backend-engineer): ready -> in_progress
+- 2026-11-18 (backend-engineer): in_progress -> in_review
