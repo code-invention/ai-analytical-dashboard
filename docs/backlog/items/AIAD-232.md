@@ -2,7 +2,7 @@
 key: AIAD-232
 type: task
 title: Check whether the claude.yml review job runs hooks from the PR checkout
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -36,3 +36,4 @@ No workflow change is needed. Claude Code reads hooks from `.claude/settings.jso
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
 - 2026-11-17 (devops-engineer): ready -> in_progress
 - 2026-11-17 (devops-engineer): in_progress -> in_review
+- 2026-11-18 (orchestrator): in_review -> done
