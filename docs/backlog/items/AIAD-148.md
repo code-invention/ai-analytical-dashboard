@@ -2,7 +2,7 @@
 key: AIAD-148
 type: task
 title: Build the WidgetRenderer for KPI, line, bar and table with accessible charts
-status: backlog
+status: ready
 parent: AIAD-36
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-148.md](../../tasks/AIAD-148.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
