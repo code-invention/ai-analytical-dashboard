@@ -14,6 +14,7 @@ import uuid
 from typing import Any
 
 import structlog
+from sqlalchemy import log as sqlalchemy_log
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -54,12 +55,15 @@ _STRING_FIELDS: dict[str, re.Pattern[str]] = {
     # Tenant key such as "code-invention", or a UUID. No run of 4 digits: an IBAN or account
     # number in lowercase must fail too. Keep new tenant keys free of long digit runs.
     "tenant_id": re.compile(rf"(?!.*[0-9]{{4}})[a-z][a-z0-9-]{{0,62}}|{_UUID_PATTERN}"),
-    # Exception class names; "-" is excluded, so "pat-eu1-..." style tokens fail.
-    "error_type": re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,63}"),
+    # Dotted lowercase module path plus a CapWords class name, at most 64 characters; "jane.doe"
+    # and "pat-eu1-..." style tokens fail.
+    "error_type": re.compile(r"(?!.{65})([a-z_][a-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*"),
     "level": re.compile(r"debug|info|warning|error|critical"),
     "timestamp": re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z"),
 }
-NUMERIC_FIELDS = frozenset({"status", "duration_ms"})
+HTTP_STATUS_RANGE = range(100, 600)
+# 24 hours: longer than any request or job.
+MAX_DURATION_MS = 86_400_000
 
 logger = structlog.get_logger()
 
@@ -67,10 +71,15 @@ logger = structlog.get_logger()
 def _is_safe_value(key: str, value: object) -> bool:
     if value is None:
         return True
-    if key in NUMERIC_FIELDS:
-        # nan and inf are not valid JSON.
+    if key == "status":
+        return isinstance(value, int) and not isinstance(value, bool) and value in HTTP_STATUS_RANGE
+    if key == "duration_ms":
+        # nan and inf are not valid JSON; the bounds also drop huge integers.
         return (
-            isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+            isinstance(value, int | float)
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and 0 <= value <= MAX_DURATION_MS
         )
     pattern = _STRING_FIELDS.get(key)
     return isinstance(value, str) and pattern is not None and pattern.fullmatch(value) is not None
@@ -149,12 +158,6 @@ def _async_wrapper(method: Any, *, has_level: bool) -> Any:
     return plain
 
 
-_SQLALCHEMY_LOGGERS = (
-    "sqlalchemy.engine.Engine",
-    "sqlalchemy.pool.impl.QueuePool",
-    "sqlalchemy.pool.impl.NullPool",
-    "sqlalchemy.pool.impl.AsyncAdaptedQueuePool",
-)
 _stdlib_handler: logging.Handler | None = None
 
 
@@ -200,14 +203,16 @@ def configure_logging(level: str = "INFO") -> None:
         uvicorn_logger = logging.getLogger(name)
         uvicorn_logger.handlers.clear()
         uvicorn_logger.propagate = True
-    # SQLAlchemy adds its own plain stdout handler when echo is on and the logger has none;
-    # a placeholder handler stops that, so bound parameters never print raw.
-    for name in _SQLALCHEMY_LOGGERS:
-        sa_logger = logging.getLogger(name)
-        if not sa_logger.handlers:
-            sa_logger.addHandler(logging.NullHandler())
+    # SQLAlchemy adds its own plain stdout handler when echo or echo_pool is on, for any logger
+    # name (named engines, any pool class). No-op that function so every record reaches the root
+    # handler. The test suite fails if a SQLAlchemy upgrade renames it.
+    sqlalchemy_log._add_default_handler = _no_default_handler  # type: ignore[assignment]
     # The middleware logs request_completed; the access log would add raw paths and queries.
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+
+
+def _no_default_handler(_logger: logging.Logger) -> None:
+    return None
 
 
 def _fixed_stdlib_event(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:

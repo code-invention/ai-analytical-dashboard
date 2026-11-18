@@ -8,11 +8,14 @@ import pytest
 import structlog
 from fastapi import FastAPI
 from sqlalchemy import create_engine, text
+from sqlalchemy import log as sqlalchemy_log
+from sqlalchemy.pool import StaticPool
 
 from aiad.config import Settings
 from aiad.health import create_probe_engine
 from aiad.logging import (
     ALLOWED_FIELDS,
+    MAX_DURATION_MS,
     RequestIdMiddleware,
     bind_request_id,
     configure_logging,
@@ -335,6 +338,16 @@ FAILING = [
     ("error_type", PAT),
     ("error_type", "Jane Doe"),
     ("error_type", "1Error"),
+    ("error_type", "jane.doe"),
+    ("error_type", "valueerror"),
+    ("error_type", "a.b." + "C" * 64),
+    ("status", 2**70),
+    ("status", 99),
+    ("status", 600),
+    ("status", 200.0),
+    ("duration_ms", -1),
+    ("duration_ms", MAX_DURATION_MS + 1),
+    ("duration_ms", 2**70),
     ("request_id", "a b"),
     ("request_id", FAKE_EMAIL),
     ("status", "200"),
@@ -352,6 +365,14 @@ PASSING = [
     ("tenant_id", USER_UUID.lower()),
     ("error_type", "OperationalError"),
     ("error_type", "psycopg.errors.UndefinedTable"),
+    ("error_type", "ValueError"),
+    ("error_type", "sqlalchemy.exc.OperationalError"),
+    ("status", 200),
+    ("status", 499),
+    ("status", 100),
+    ("status", 599),
+    ("duration_ms", 0),
+    ("duration_ms", MAX_DURATION_MS),
     ("request_id", "abc.DEF_1-2"),
     ("status", 404),
     ("duration_ms", 2.5),
@@ -393,3 +414,38 @@ def test_sqlalchemy_echo_does_not_print_raw_parameters(
 
     raw = capsys.readouterr()
     assert FAKE_EMAIL not in raw.out + raw.err
+
+
+@pytest.mark.req("REQ-070")
+def test_sqlalchemy_named_engine_echo_does_not_print_raw_parameters(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    engine = create_engine("sqlite://", echo=True, logging_name="probe")
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :email"), {"email": FAKE_EMAIL})
+
+    raw = capsys.readouterr()
+    assert FAKE_EMAIL not in raw.out + raw.err
+
+
+@pytest.mark.req("REQ-070")
+def test_sqlalchemy_echo_pool_lines_are_json_from_the_filter(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    engine = create_engine("sqlite://", poolclass=StaticPool, echo_pool="debug")
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+
+    raw = capsys.readouterr()
+    assert raw.err == ""
+    lines = raw.out.splitlines()
+    assert lines
+    assert all(json.loads(line)["event"] == "stdlib_log" for line in lines)
+
+
+@pytest.mark.req("REQ-070")
+def test_sqlalchemy_default_handler_hook_still_exists() -> None:
+    # configure_logging replaces this private function; fail loudly if an upgrade removes it.
+    assert callable(getattr(sqlalchemy_log, "_add_default_handler", None))
