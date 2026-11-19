@@ -24,7 +24,8 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 
 ## Acceptance checks
 - actionlint is clean on `ci.yml` and `claude.yml`.
-- A docs-only PR shows `backend` and `frontend` as skipped, and `gh pr checks` exits 0.
+- A docs-only PR shows `backend` and `frontend` as skipped, and `gh pr checks` exits 0. Every `push` event runs every job.
+- Adding a label other than `claude-review` does not cancel a running review.
 - A change to `docs/api/**` or to any code path runs every job.
 - A push to an open PR does not start the `review` job; the `claude-review` label does.
 - Two quick pushes cancel the first CI run.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): created
 - 2026-11-19 (planner): Brief written (docs/tasks/AIAD-250.md). Tech Lead approval 2026-11-19. Ranked first among open Sprint 1 agent tasks (rank 1095): CI minutes block every merge.
 - 2026-11-19 (planner): backlog -> ready
+- 2026-11-19 (planner): PR #60 review round 1: the gate applies to pull_request only (every push runs everything); three-dot diff; claude-review label only after headRefOid equals the fix commit on handoff branches, createdAt compared with the label time; check that other labels do not cancel a running review.

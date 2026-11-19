@@ -35,14 +35,13 @@ The `code-invention` organisation reached its GitHub Actions minutes and spendin
 ### 1. Changed-paths gate in `ci.yml`
 - Add a job `changes` (name `changes`) with `permissions: contents: read`, a checkout with `persist-credentials: false` and `fetch-depth: 0`, and one output, `code` (`true` or `false`).
 - Write the logic as an inline shell step in `ci.yml`, not as a file under `scripts/`. Reason: agents cannot change workflow files (ADR-014), so a PR cannot weaken the gate without the Tech Lead's push. Do not add a third-party paths-filter action; `git diff --name-only` is enough, and it adds no dependency to the SBOM.
-- Changed files:
-  - `pull_request`: `git diff --name-only "$BASE_SHA" "$HEAD_SHA"` with `github.event.pull_request.base.sha` and `head.sha` passed through `env:` (never interpolate `${{ }}` into the script).
-  - `push` to `development`: `git diff --name-only "$BEFORE" "$GITHUB_SHA"` with `github.event.before`.
+- The gate applies to `pull_request` events only. Every `push` event (to `development` or `main`) sets `code=true` and runs everything. Reason: the `ci` concurrency group cancels an older push run on `development`. Example: merge A (code) and merge B (docs only) land a few minutes apart. The run for A is cancelled. If B's run used `before..GITHUB_SHA`, it would set `code=false`, and no `backend` or `frontend` run would test the `development` tip that contains A, while `deploy-dev.yml` still deploys it. Today B's run tests the full tree. A gate on push needs a different safe base (for example, the last commit with a successful full run) and a Tech Lead decision; it is out of scope.
+- Changed files on `pull_request`: `git diff --name-only "$BASE_SHA...$HEAD_SHA"` (three dots: the diff from the merge base, so commits that `development` got after the branch point do not count) with `github.event.pull_request.base.sha` and `head.sha` passed through `env:` (never interpolate `${{ }}` into the script). If no merge base exists, `git diff` fails and the gate sets `code=true`.
 - `code=false` only when **every** changed file matches the docs-only list. Allow-list, deny by default:
   - `docs/**`, except `docs/api/**`
   - `project/decisions/**`
   - `*.md` in any directory, except under `backend/` and `frontend/`
-- `code=true` (run everything) in every other case, and also when: the event is a `push` to `main`; `before` is all zeros or missing; `git diff` fails; the list of changed files is empty. The gate fails closed: it never skips a job because it could not decide. Do not let the `changes` job fail for these cases; print the reason and set `code=true`.
+- `code=true` (run everything) in every other case, and also when: the event is any `push`; `git diff` fails; the list of changed files is empty. The gate fails closed: it never skips a job because it could not decide. Do not let the `changes` job fail for these cases; print the reason and set `code=true`.
 - Print the changed files and the decision in the job log and in `$GITHUB_STEP_SUMMARY`.
 - On `backend` and `frontend`: add `needs: changes` and `if: needs.changes.outputs.code == 'true'`. A job that `if:` skips shows as "Skipped", which GitHub treats as a pass and `gh pr checks` reports as `skipping` (not pending, not failed). Do not use a workflow-level `paths` or `paths-ignore` filter: it starts no run at all, so a required check would wait forever.
 - Leave `validate-project`, `audit`, `secret-scan` and `sbom` ungated. They run on every change (the backlog check, the secret scan of docs, and the dated audit exception in `scripts/audit-gate.mjs` need them).
@@ -51,6 +50,7 @@ The `code-invention` organisation reached its GitHub Actions minutes and spendin
 ### 2. Cancel stale runs
 - `ci.yml`: keep the existing `concurrency` block as it is.
 - `claude.yml`: add a **job-level** `concurrency` to `review` only: `group: claude-review-${{ github.event.pull_request.number }}`, `cancel-in-progress: true`. Do not put it at workflow level: `issue_comment` events have no `pull_request` number, and a `mention` run must not cancel a review or another mention.
+- Every label change now starts a `claude` run, and the reviewer and `/fix-review` step 6 add `risk:high` while a review can run. Such a run skips `review` through its `if:`, but it must not cancel the running review in the same group. Test this (see Done when). If it does cancel the review, give non-review label events a unique group, for example `claude-review-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && github.run_id || github.event.pull_request.number }}`.
 - No `concurrency` change on `mention` and on any deploy workflow.
 
 ### 3. Run the Claude review less often
@@ -58,7 +58,9 @@ The `code-invention` organisation reached its GitHub Actions minutes and spendin
 - `review` job `if:` stays as today and adds: the event is not `labeled`, or the label name is `claude-review`. Example: `github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'claude-review')`. A PR opened with `--label risk:high` must start exactly one review (from `opened`), not two.
 - Create the repository label `claude-review` once (`gh label create claude-review --description "Ask the Claude reviewer for a new review"`). The agent token has Issues and Pull requests write (ADR-014), so the agent can create it. If the call fails, tell the Orchestrator; the Tech Lead creates it.
 - `.claude/skills/code-host/SKILL.md`: add the operation "request a new review": `gh pr edit <n> --remove-label claude-review` (ignore "label not found"), then `gh pr edit <n> --add-label claude-review`. Azure Repos column: "not used (no Claude review workflow)".
-- `.claude/commands/fix-review.md`, step 7: after the fix push, run "request a new review" (code-host), then wait for the checks and the new review as today. A push alone no longer starts a review. Keep the 30-minute timeout and the `createdAt` check.
+- `.claude/commands/fix-review.md`, step 7: after the fix push, run "request a new review" (code-host), then wait for the checks and the new review as today. A push alone no longer starts a review. Keep the 30-minute timeout.
+- **Handoff branches (ADR-014)** in the same step 7 text and in the code-host operation: on a branch that changes `.github/workflows/`, the engineer does not push and the Tech Lead pushes later. The Orchestrator adds the `claude-review` label only after it confirms that the PR `headRefOid` (code-host "view PR") equals the fix commit. Otherwise the review runs on the old head.
+- Step 7 compares the review's `createdAt` with the time when the `claude-review` label was added, not with the push time. Note the label time when the label is added. A review created before the label time is not accepted.
 - Events made with the agent token (a PAT) start workflows; only `GITHUB_TOKEN` events do not. So the label added by `/fix-review` starts the review.
 
 ## Constraints
@@ -84,11 +86,15 @@ The `code-invention` organisation reached its GitHub Actions minutes and spendin
   - `docs/plan.md` + `backend/src/aiad/config.py` → `code=true`
   - `frontend/README.md` → `code=true`
   - `.github/workflows/ci.yml` → `code=true`
-  - empty list, or a failed `git diff` → `code=true`
+  - empty list, or a failed `git diff` (for example, no merge base) → `code=true`
+  - any `push` event, also with docs-only files → `code=true`
+  - a docs-only PR branch that is behind `development` (`development` got code commits after the branch point) → `code=false` (three-dot diff)
 - [ ] Parity check: `git diff origin/development -- .github/workflows/ci.yml` removes no line from `validate-project`, `backend`, `frontend`, `audit`, `secret-scan` or `sbom`; it only adds `needs:` and `if:` lines and the `changes` job.
 - [ ] On this PR (it changes `.github/`): `changes` reports `code=true`, and all CI jobs run and pass.
 - [ ] On this PR: a later push (by the Tech Lead) does not start the `review` job. Adding the label `claude-review` starts one review. Removing and adding the label twice within one minute leaves the first review run as "cancelled".
 - [ ] After the merge, on the first docs-only PR (for example the next planning PR): `backend` and `frontend` show as skipped, `gh pr checks <n>` exits 0, and the CI run takes less time than before. Record the PR number and the run durations on this item with a `comment`.
+- [ ] Add `risk:high` (or any label other than `claude-review`) to a PR while its `review` run is in progress: that review is not cancelled and posts its `## Code review` comment. Record the run IDs on this item.
+- [ ] After the merge: merge A (code) and then merge B (docs only) to `development` within a few minutes. The push run for B still runs `backend` and `frontend` (`changes` reports `code=true` for `push`). Record the run IDs on this item.
 - [ ] Two pushes within one minute to the same PR (any PR, after the merge) leave the first `ci` run as "cancelled".
 - [ ] `node scripts/backlog.mjs check` passes. Lint and tests green; CI green; reviewer APPROVE; Tech Lead merge on the code host (risk:high, ADR-014).
 - [ ] Item AIAD-250 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
