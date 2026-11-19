@@ -3,7 +3,7 @@ key: AIAD-118
 type: task
 title: Create raw.record and core tables for deals, issues, sprints, documents,
   chunks, datasets and links with RLS
-status: in_progress
+status: in_review
 parent: AIAD-28
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1150
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/59
 ---
 ## Goal
 `raw.record` (source, entity, source_id, payload JSONB, payload_hash, synced_at; unique (tenant, source, entity, source_id)) and `core.company`, `deal`, `issue`, `sprint`, `issue_status_change`, `document`, `document_chunk` (`vector(1536)`, `tsvector`, client/project/source/date tags, HNSW + GIN indexes), `dataset`, `dataset_row`, `source_ref`, `link_suggestion` exist with the standard policies.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-118.md](../../tasks/AIAD-118.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-19 (backend-engineer): ready -> in_progress
+- 2026-11-19 (orchestrator): in_progress -> in_review
