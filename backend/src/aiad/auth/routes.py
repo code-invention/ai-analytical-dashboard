@@ -20,6 +20,7 @@ from aiad.auth.session import (
 )
 from aiad.config import Settings
 
+_MAX_RETURN_TO = 1024  # the value is stored in a cookie
 router = APIRouter(tags=["auth"])
 log = structlog.get_logger()
 
@@ -36,6 +37,10 @@ def _configured(settings: Settings) -> bool:
     )
 
 
+def _checked_return_to(value: str | None) -> str:
+    return safe_return_to(value) if value is None or len(value) <= _MAX_RETURN_TO else "/"
+
+
 @router.get("/api/auth/login")
 async def login(request: Request, returnTo: str | None = None) -> Response:  # noqa: N803
     settings: Settings = request.app.state.settings
@@ -49,7 +54,7 @@ async def login(request: Request, returnTo: str | None = None) -> Response:  # n
         return problem(503, "Login unavailable", "Login cannot start.", request.url.path)
     response = RedirectResponse(auth_uri, status_code=302)
     secret = settings.session_secret.get_secret_value()
-    state = {"flow": flow, "return_to": safe_return_to(returnTo)}
+    state = {"flow": flow, "return_to": _checked_return_to(returnTo)}
     response.set_cookie(
         LOGIN_COOKIE,
         sign_login_state(secret, state),

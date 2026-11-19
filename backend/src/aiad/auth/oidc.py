@@ -4,18 +4,28 @@ Only the claims AIAD needs leave this module. Access, refresh and ID tokens are 
 """
 
 import asyncio
+import hashlib
 import hmac
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
 import jwt
 import msal
+import requests
 from jwt import PyJWKClient
 
 from aiad.auth.session import Identity
 from aiad.config import Settings
 
 AUTHORITY = "https://login.microsoftonline.com"
+CLOCK_LEEWAY_SECONDS = 60
+
+
+class _NoTokenCache(msal.TokenCache):  # type: ignore[misc]
+    """Keeps no Entra token in memory: access and refresh tokens are never stored (REQ-068)."""
+
+    def add(self, event: Any, now: Any = None) -> None:
+        return None
 
 
 class LoginError(Exception):
@@ -33,7 +43,11 @@ class OidcProvider(Protocol):
 def validate_id_token(
     token: str, key: Any, *, issuer: str, audience: str, nonce: str
 ) -> dict[str, Any]:
-    """Check signature, issuer, audience, expiry and nonce. Raise LoginError otherwise."""
+    """Check signature, issuer, audience, expiry and nonce. Raise LoginError otherwise.
+
+    `nonce` is the raw value from the flow. MSAL sends its SHA-256 hex digest to Entra, and
+    Entra puts that digest in the ID token, so the claim is compared with the digest.
+    """
     try:
         claims: dict[str, Any] = jwt.decode(
             token,
@@ -41,11 +55,13 @@ def validate_id_token(
             algorithms=["RS256"],
             audience=audience,
             issuer=issuer,
+            leeway=CLOCK_LEEWAY_SECONDS,
             options={"require": ["exp", "iat", "iss", "aud", "nonce", "oid"]},
         )
     except jwt.PyJWTError as error:
         raise LoginError(f"ID token rejected: {type(error).__name__}") from error
-    if not hmac.compare_digest(str(claims["nonce"]), nonce):
+    expected = hashlib.sha256(nonce.encode("ascii")).hexdigest()
+    if not hmac.compare_digest(str(claims["nonce"]), expected):
         raise LoginError("ID token rejected: nonce mismatch")
     return claims
 
@@ -63,9 +79,13 @@ def identity_from_claims(claims: Mapping[str, Any]) -> Identity:
 
 class EntraOidc:
     def __init__(
-        self, settings: Settings, key_resolver: Callable[[str], Any] | None = None
+        self,
+        settings: Settings,
+        key_resolver: Callable[[str], Any] | None = None,
+        http_client: Any = None,
     ) -> None:
         self._settings = settings
+        self._http_client = http_client
         self._app: msal.ConfidentialClientApplication | None = None
         jwks = PyJWKClient(f"{AUTHORITY}/{settings.entra_tenant_id}/discovery/v2.0/keys")
         self._resolve_key = key_resolver or (lambda t: jwks.get_signing_key_from_jwt(t).key)
@@ -78,13 +98,18 @@ class EntraOidc:
                 s.entra_client_id,
                 client_credential=s.entra_client_secret.get_secret_value(),
                 authority=f"{AUTHORITY}/{s.entra_tenant_id}",
+                token_cache=_NoTokenCache(),
+                http_client=self._http_client,
             )
         return self._app
 
     def start(self) -> tuple[str, dict[str, Any]]:
-        flow: dict[str, Any] = self._msal().initiate_auth_code_flow(
-            [], redirect_uri=self._settings.entra_redirect_uri
-        )
+        try:
+            flow: dict[str, Any] = self._msal().initiate_auth_code_flow(
+                [], redirect_uri=self._settings.entra_redirect_uri
+            )
+        except (ValueError, requests.RequestException) as error:  # authority discovery failed
+            raise LoginError(f"Entra metadata unavailable: {type(error).__name__}") from error
         if "auth_uri" not in flow:
             raise LoginError("Entra did not return an authorization URL")
         return str(flow["auth_uri"]), flow
@@ -94,12 +119,20 @@ class EntraOidc:
             result = await asyncio.to_thread(
                 self._msal().acquire_token_by_auth_code_flow, flow, dict(params)
             )
-        except ValueError as error:  # MSAL: state mismatch
-            raise LoginError("authorization response does not match the login") from error
+        except (ValueError, RuntimeError, requests.RequestException) as error:
+            # ValueError: state mismatch; RuntimeError: MSAL nonce mismatch; RequestException: down
+            raise LoginError(f"token request failed: {type(error).__name__}") from error
         id_token = result.get("id_token")
         if "error" in result or not id_token:
             raise LoginError(f"Entra returned an error: {result.get('error', 'no ID token')}")
-        key = await asyncio.to_thread(self._resolve_key, id_token)
+        try:
+            key = await asyncio.to_thread(self._resolve_key, id_token)
+        except (
+            jwt.PyJWTError,
+            OSError,
+            ValueError,
+        ) as error:  # fetch error, unknown kid, bad header
+            raise LoginError(f"signing key lookup failed: {type(error).__name__}") from error
         claims = validate_id_token(
             id_token,
             key,

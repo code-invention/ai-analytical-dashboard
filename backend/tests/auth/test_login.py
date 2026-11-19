@@ -1,14 +1,20 @@
+import asyncio
+import hashlib
+import json
 import os
 import time
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, cast
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import jwt
 import pytest
+import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
+from jwt import PyJWKClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -20,7 +26,7 @@ from aiad.auth.oidc import (
     identity_from_claims,
     validate_id_token,
 )
-from aiad.auth.session import LOGIN_COOKIE, SESSION_COOKIE, Identity
+from aiad.auth.session import LOGIN_COOKIE, SESSION_COOKIE, Identity, read_login_state
 from aiad.config import Settings
 from aiad.main import create_app
 
@@ -31,6 +37,10 @@ KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
+def _nonce_hash(nonce: str) -> str:
+    return hashlib.sha256(nonce.encode("ascii")).hexdigest()
+
+
 def _token(key: Any = KEY, **overrides: Any) -> str:
     now = int(time.time())
     claims = {
@@ -38,7 +48,7 @@ def _token(key: Any = KEY, **overrides: Any) -> str:
         "aud": CLIENT,
         "iat": now,
         "exp": now + 300,
-        "nonce": "n-1",
+        "nonce": _nonce_hash("n-1"),  # the claim holds the digest MSAL sent to Entra
         "oid": "oid-1",
         "name": "Test User",
         "preferred_username": "test.user@example.invalid",
@@ -85,7 +95,9 @@ class FakeMsal:
         self.result = result
 
     def initiate_auth_code_flow(self, scopes: list[str], redirect_uri: str) -> dict[str, Any]:
-        return {"auth_uri": f"{AUTHORITY}/{TENANT}/authorize?x=1", "nonce": "n-1", "state": "s"}
+        # Like MSAL: the flow keeps the raw nonce; only its SHA-256 digest goes to Entra.
+        uri = f"{AUTHORITY}/{TENANT}/authorize?nonce={_nonce_hash('n-1')}"
+        return {"auth_uri": uri, "nonce": "n-1", "state": "s"}
 
     def acquire_token_by_auth_code_flow(
         self, flow: dict[str, Any], params: dict[str, str]
@@ -311,3 +323,177 @@ async def test_req052_user_without_aiad_group_gets_403_and_no_session(
             r = await client.get("/api/auth/callback?code=c&state=s")
     assert r.status_code == 403
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+
+
+# --- review findings on PR #64 -------------------------------------------------------------
+
+
+class StubResponse:
+    def __init__(self, payload: dict[str, Any], status: int = 200) -> None:
+        self.status_code = status
+        self.text = json.dumps(payload)
+        self.headers: dict[str, str] = {}
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code))
+
+
+class StubHttp:
+    """The http_client MSAL uses; answers like Entra from memory and records every call."""
+
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.calls: list[tuple[str, str]] = []
+        self.id_token = ""
+        self.fail = fail
+
+    def _answer(self, method: str, url: str) -> StubResponse:
+        self.calls.append((method, url))
+        if self.fail:
+            raise self.fail
+        base = f"{AUTHORITY}/{TENANT}"
+        if "discovery/instance" in url:
+            endpoint = f"{base}/v2.0/.well-known/openid-configuration"
+            return StubResponse({"tenant_discovery_endpoint": endpoint})
+        if "openid-configuration" in url:
+            return StubResponse(
+                {
+                    "authorization_endpoint": f"{base}/oauth2/v2.0/authorize",
+                    "token_endpoint": f"{base}/oauth2/v2.0/token",
+                    "issuer": ISSUER,
+                }
+            )
+        return StubResponse(
+            {
+                "token_type": "Bearer",
+                "expires_in": 3600,
+                "access_token": "synthetic-access",
+                "refresh_token": "synthetic-refresh",
+                "id_token": self.id_token,
+                "client_info": "e30",
+            }
+        )
+
+    def get(self, url: str, *args: Any, **kwargs: Any) -> StubResponse:
+        return self._answer("GET", url)
+
+    def post(self, url: str, *args: Any, **kwargs: Any) -> StubResponse:
+        return self._answer("POST", url)
+
+    def close(self) -> None:
+        return None
+
+
+def _real_msal_oidc(http: StubHttp) -> EntraOidc:
+    return EntraOidc(_settings(), key_resolver=lambda _t: KEY.public_key(), http_client=http)
+
+
+def _nonce_sent_to_entra(auth_uri: str) -> str:
+    return parse_qs(urlparse(auth_uri).query)["nonce"][0]
+
+
+@pytest.mark.req("REQ-050")
+@pytest.mark.req("REQ-068")
+async def test_req050_req068_real_msal_flow_accepts_the_nonce_digest_and_keeps_no_token() -> None:
+    http = StubHttp()
+    oidc = _real_msal_oidc(http)
+    uri, flow = await asyncio.to_thread(oidc.start)
+    sent = _nonce_sent_to_entra(uri)
+    assert sent == _nonce_hash(flow["nonce"]) and sent != flow["nonce"]
+    http.id_token = _token(nonce=sent)  # what Entra returns
+    identity = await oidc.complete(flow, {"code": "c", "state": flow["state"]})
+    assert identity.object_id == "oid-1"
+    assert oidc._msal().token_cache._cache == {}  # no access, refresh or ID token in memory
+    assert all(url.startswith(AUTHORITY) for _, url in http.calls)  # nothing left the stub
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_real_msal_flow_rejects_a_token_with_the_raw_nonce() -> None:
+    http = StubHttp()
+    oidc = _real_msal_oidc(http)
+    uri, flow = await asyncio.to_thread(oidc.start)
+    http.id_token = _token(nonce=flow["nonce"])
+    with pytest.raises(LoginError):
+        await oidc.complete(flow, {"code": "c", "state": flow["state"]})
+
+
+@pytest.mark.req("REQ-050")
+def test_req050_id_token_within_clock_leeway_passes_and_beyond_it_fails() -> None:
+    now = int(time.time())
+    assert _validate(_token(exp=now - 30))["oid"] == "oid-1"
+    assert _validate(_token(iat=now + 30, nbf=now + 30))["oid"] == "oid-1"
+    with pytest.raises(LoginError):
+        _validate(_token(exp=now - 120))
+
+
+@pytest.mark.req("REQ-050")
+@pytest.mark.parametrize(
+    "fail",
+    [requests.ConnectionError("down"), requests.Timeout("slow"), ValueError("bad authority")],
+    ids=["connection", "timeout", "authority"],
+)
+async def test_req050_msal_network_errors_become_login_errors(fail: Exception) -> None:
+    oidc = _real_msal_oidc(StubHttp(fail=fail))
+    with pytest.raises(LoginError):
+        await asyncio.to_thread(oidc.start)
+    ok = StubHttp()
+    oidc = _real_msal_oidc(ok)
+    uri, flow = await asyncio.to_thread(oidc.start)
+    ok.id_token = _token(nonce=_nonce_sent_to_entra(uri))
+    ok.fail = fail  # the token call fails
+    with pytest.raises(LoginError):
+        await oidc.complete(flow, {"code": "c", "state": flow["state"]})
+
+
+def _unknown_kid(self: Any) -> dict[str, Any]:
+    return {"keys": []}
+
+
+def _fetch_error(self: Any) -> dict[str, Any]:
+    raise OSError("JWKS endpoint down")
+
+
+@pytest.mark.req("REQ-050")
+@pytest.mark.parametrize(
+    ("fetch", "id_token"),
+    [
+        (_fetch_error, _token()),
+        (_unknown_kid, jwt.encode({"a": 1}, KEY, algorithm="RS256", headers={"kid": "nope"})),
+        (_unknown_kid, "not-a-jwt"),
+    ],
+    ids=["fetch-error", "unknown-kid", "malformed-header"],
+)
+async def test_req050_jwks_lookup_failures_become_login_errors(
+    monkeypatch: pytest.MonkeyPatch, fetch: Any, id_token: str
+) -> None:
+    monkeypatch.setattr(PyJWKClient, "fetch_data", fetch)
+    oidc = EntraOidc(_settings())
+    oidc._app = cast(Any, FakeMsal({"id_token": id_token}))
+    _, flow = oidc.start()
+    with pytest.raises(LoginError):
+        await oidc.complete(flow, {"code": "c", "state": "s"})
+
+
+class BrokenOidc(FakeOidc):
+    def start(self) -> tuple[str, dict[str, Any]]:
+        raise LoginError("metadata unavailable")
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_login_returns_503_when_entra_metadata_is_unavailable() -> None:
+    app = create_app(_settings(), oidc=BrokenOidc())
+    async with _client(app) as client:
+        r = await client.get("/api/auth/login")
+    assert r.status_code == 503
+    assert LOGIN_COOKIE not in r.headers.get("set-cookie", "")
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_overlong_return_to_is_stored_as_root() -> None:
+    app = create_app(_settings(), oidc=FakeOidc())
+    async with _client(app) as client:
+        for target, expected in (("/" + "a" * 1023, "/" + "a" * 1023), ("/" + "a" * 1024, "/")):
+            r = await client.get("/api/auth/login", params={"returnTo": target})
+            cookie = r.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+            saved = read_login_state(SECRET, cookie)
+            assert saved is not None and saved["return_to"] == expected
