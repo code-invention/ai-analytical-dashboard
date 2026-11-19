@@ -1,8 +1,8 @@
 # AIAD-249: Remove the CI audit exception for picomatch GHSA-fc5q-39xc-vjpf when a fix ships, or by 2026-12-18
 
-**Story:** AIAD-76 · **Requirement IDs:** none (CI maintenance; `CLAUDE.md`: no critical CVEs, audit in CI) · **Labels:** devops · **Estimate:** S · **Sprint:** 2
-**Risk:** risk:high. Changes `.github/workflows/ci.yml` (infrastructure; workflow handoff, ADR-014), the frontend lockfile and the CI audit gate. The item was created as risk:medium; the planner raised it on 2026-11-19 because the task changes a workflow, as AIAD-242 and AIAD-250 do. Only the Tech Lead merges the PR.
-**Depends on:** AIAD-248 (done). Start condition: picomatch ships a fixed version (see Step 1). Deadline: 2026-12-18.
+**Story:** AIAD-76 · **Requirement IDs:** none (CI maintenance; `CLAUDE.md`: no critical CVEs, audit in CI) · **Labels:** devops · **Estimate:** S · **Sprint:** 1 (ranked last; moved from Sprint 2 by the Tech Lead on 2026-11-19)
+**Risk:** risk:high (confirmed by the Tech Lead, 2026-11-19). Changes `.github/workflows/ci.yml` (infrastructure; workflow handoff, ADR-014), the frontend lockfile and the CI audit gate. Only the Tech Lead merges the PR.
+**Depends on:** AIAD-248 (done). Start condition: picomatch ships a fixed version (see Step 1). Hard stop: the exception expires after 2026-12-18, so the CI `audit` job fails again from 2026-12-19.
 **Branch:** `ci/AIAD-249-remove-picomatch-audit-exception` off `development`
 **ADRs:** ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
