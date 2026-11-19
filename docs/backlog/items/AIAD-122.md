@@ -3,7 +3,7 @@ key: AIAD-122
 type: task
 title: Implement Entra login and callback with PKCE, server session and a
   decoded returnTo check
-status: in_progress
+status: in_review
 parent: AIAD-62
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1190
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/63
 ---
 ## Goal
 `GET /api/auth/login` starts the code flow with PKCE, state and nonce (MSAL for Python, confidential client); `GET /api/auth/callback` validates the ID token (issuer, audience, nonce, signature), discards all Entra tokens, creates `app.web_session` and sets `__Host-aiad_session` (httpOnly, Secure, SameSite=Lax, opaque ID, hash stored); unauthenticated API calls return 401.
@@ -41,3 +42,4 @@ Brief: [docs/tasks/AIAD-122.md](../../tasks/AIAD-122.md) · Requirements: REQ-05
 - 2026-11-19 (tech-lead): accepted as a temporary rule that a user in several tenants gets the alphabetically first tenant until the tenant switch (AIAD-124).
 - 2026-11-19 (tech-lead): accepted the signed, 10-minute __Host-aiad_login cookie for the PKCE verifier.
 - 2026-11-19 (tech-lead): accepted that only /api/auth/login and /api/auth/callback are public (ADR-004 wins over the brief's "/api/auth/*").
+- 2026-11-19: in_progress -> in_review
