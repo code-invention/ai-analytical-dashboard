@@ -33,7 +33,7 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ["*"] }
-  # Runtime versions are stack decisions (Python 3.12, Node 22 LTS, nginx stable 1.30): Dependabot
+  # Runtime versions are stack decisions (Python 3.12, Node 22 LTS, nginx mainline 1.31): Dependabot
   # keeps the digest and patch versions current; a runtime upgrade is a reviewed task (AIAD-236).
   - package-ecosystem: docker
     directory: /backend
