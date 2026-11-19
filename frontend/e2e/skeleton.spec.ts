@@ -27,14 +27,13 @@ test('[REQ-062] GET /health through web returns 200 and a body without data', as
   expect(await response.json()).toEqual({ status: 'ok' });
 });
 
-test('[REQ-062] GET /api/ping returns exactly {"db":"ok"}', async ({ request }) => {
-  const response = await request.get('/api/ping');
-  expect(response.status()).toBe(200);
-  expect(await response.text()).toBe('{"db":"ok"}');
+test('[REQ-050] GET /api/ping is gone and an API path without a session returns 401', async ({ request }) => {
+  expect((await request.get('/api/ping')).status()).toBe(401);
+  expect((await request.get('/api/widgets/validate')).status()).toBe(401);
 });
 
 test('[REQ-068] security headers are on the page, an API response, a 404 and an asset', async ({ request }) => {
-  for (const path of ['/', '/api/ping', '/health', '/api/does-not-exist', '/assets/missing.js']) {
+  for (const path of ['/', '/api/auth/login', '/health', '/api/does-not-exist', '/assets/missing.js']) {
     sameHeaders((await request.get(path)).headers());
   }
 });

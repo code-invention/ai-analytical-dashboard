@@ -6,6 +6,8 @@
 **Branch:** `feat/AIAD-122-entra-login-callback-session` off `development`
 **ADRs:** ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`)
 
+> Split on 2026-11-19 (Tech Lead): this task covers the session foundation. The MSAL login and callback routes moved to AIAD-253 (stacked PR).
+
 ## Goal
 `GET /api/auth/login` starts the code flow with PKCE, state and nonce (MSAL for Python, confidential client); `GET /api/auth/callback` validates the ID token (issuer, audience, nonce, signature), discards all Entra tokens, creates `app.web_session` and sets `__Host-aiad_session` (httpOnly, Secure, SameSite=Lax, opaque ID, hash stored); unauthenticated API calls return 401.
 
@@ -35,11 +37,10 @@
 - Group-to-role mapping (roles task).
 
 ## Done when
-- [ ] Given a user without a session, when the user calls any `/api/*` path except `/api/auth/*`, then AIAD returns 401 and the SPA redirects to login (REQ-050).
+- [ ] Given a user without a session, when the user calls any `/api/*` path except `/api/auth/login` and `/api/auth/callback`, then AIAD returns 401 and the SPA redirects to login (REQ-050).
 - [ ] Given the code after this PR, when the routes are listed, then no `/api/ping` route exists.
-- [ ] Given a successful callback, when the response is inspected, then it sets only the session cookie and contains no access, refresh or ID token (REQ-068).
-- [ ] Given `returnTo` values `//evil.example`, `/\evil.example`, `/%2F%2Fevil.example`, `%2F%5Cevil`, `javascript:alert(1)`, when the callback redirects, then the target is `/`; given `/dashboards/1?x=2`, then the target is that path.
-- [ ] Tests: Unit tests for `return_to.py` with a table of hostile inputs; integration tests with a fake IdP; names contain REQ-050, REQ-068. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-050")`, or `REQ-050` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/auth/test_login.py tests/auth/test_return_to.py`
+- [ ] Given `returnTo` values `//evil.example`, `/\evil.example`, `/%2F%2Fevil.example`, `%2F%5Cevil`, `javascript:alert(1)`, when `safe_return_to` checks them, then the result is `/`; given `/dashboards/1?x=2`, then the result is that path.
+- [ ] Migration 0005 adds `app.session_lookup` and `app.login_create_session` (SECURITY DEFINER, fixed search_path, EXECUTE only for `aiad_app`); tenant RLS policies stay strict.
+- [ ] Tests carry REQ IDs. Coverage >= 80% on changed lines. End-to-end check: `cd backend && uv run pytest -q tests/auth tests/db/test_session_functions.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
-- [ ] Item AIAD-122 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
+- [ ] Item AIAD-122 moved through `in_progress` -> `in_review` (with PR link) -> `done` with `node scripts/backlog.mjs`.

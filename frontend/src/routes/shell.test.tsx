@@ -24,22 +24,18 @@ function stubFetch(responses: Record<string, number>) {
   );
 }
 
-beforeEach(() => stubFetch({ '/health': 200, '/api/ping': 200 }));
+beforeEach(() => stubFetch({ '/health': 200 }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('walking skeleton', () => {
-  it('[REQ-062] shows "db ok" after /health and /api/ping answer 200', async () => {
+  it('[REQ-062] shows "db ok" after /health answers 200', async () => {
     await renderApp();
     expect(await screen.findByText('db ok')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/health');
-    expect(fetch).toHaveBeenCalledWith('/api/ping');
   });
 
-  it.each([
-    ['/health', { '/health': 503, '/api/ping': 200 }],
-    ['/api/ping', { '/health': 200, '/api/ping': 503 }],
-  ])('[REQ-062] shows "db down" when %s fails', async (_path, responses) => {
-    stubFetch(responses);
+  it('[REQ-062] shows "db down" when /health fails', async () => {
+    stubFetch({ '/health': 503 });
     await renderApp();
     expect(await screen.findByText('db down')).toBeInTheDocument();
     expect(screen.queryByText('db ok')).not.toBeInTheDocument();
