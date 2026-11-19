@@ -10,7 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1490
-pr: PR_URL
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/62
 ---
 ## Goal
 IT Operations asked for a newer nginx for CVE reasons. The pinned `nginx-unprivileged:1.28-alpine` is 1.28.2, the last build of the 1.28 line; that line gets no more updates, so a digest bump does not fix CVEs. Move the frontend runtime image to the stable line 1.30 (`1.30-alpine`, 1.30.6). Tech Lead approval: 2026-11-19, "just update to the latest version, continue with everything".
