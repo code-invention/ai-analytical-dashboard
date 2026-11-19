@@ -45,3 +45,11 @@ test('[REQ-068] an unknown SPA route falls back to index.html', async ({ request
   expect(response.headers()['content-type']).toContain('text/html');
   sameHeaders(response.headers());
 });
+
+// Keep this test last: it empties the shared probe bucket, so later tests would get a 429.
+test('[REQ-068] a rate-limited response (429) keeps the security headers', async ({ request }) => {
+  const responses = await Promise.all(Array.from({ length: 40 }, () => request.get('/health')));
+  const limited = responses.filter((r) => r.status() === 429);
+  expect(limited.length).toBeGreaterThan(0);
+  for (const r of limited) sameHeaders(r.headers());
+});
