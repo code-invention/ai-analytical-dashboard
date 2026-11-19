@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import time
 from collections.abc import AsyncIterator
 
 import httpx
@@ -8,8 +11,10 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.auth.session import (
+    LOGIN_FLOW_SECONDS,
     SESSION_COOKIE,
     Identity,
+    _b64,
     create_login_session,
     hash_session_id,
     lookup_session,
@@ -63,6 +68,27 @@ def test_req050_login_state_cookie_is_signed_and_expires() -> None:
     assert read_login_state(SECRET, "garbage") is None
     assert read_login_state(SECRET, None) is None
     assert read_login_state(SECRET, f"{value.partition('.')[0]}.") is None
+
+
+@pytest.mark.req("REQ-050")
+def test_req050_login_state_cookie_is_rejected_after_its_lifetime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = time.time()
+    value = sign_login_state(SECRET, {"return_to": "/x"})
+    monkeypatch.setattr(time, "time", lambda: now + LOGIN_FLOW_SECONDS - 1)
+    assert read_login_state(SECRET, value) is not None
+    monkeypatch.setattr(time, "time", lambda: now + LOGIN_FLOW_SECONDS + 1)
+    assert read_login_state(SECRET, value) is None
+
+
+@pytest.mark.req("REQ-050")
+def test_req050_login_state_cookie_with_bad_base64_or_json_is_rejected() -> None:
+    assert read_login_state(SECRET, "a.b") is None  # incorrect padding
+    assert read_login_state(SECRET, "!!!.@@@") is None
+    body = b"not json"
+    mac = _b64(hmac.new(SECRET.encode(), body, hashlib.sha256).digest())
+    assert read_login_state(SECRET, f"{_b64(body)}.{mac}") is None  # valid MAC, bad JSON
 
 
 @pytest.fixture

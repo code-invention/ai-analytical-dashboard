@@ -25,8 +25,11 @@ def safe_return_to(value: str | None) -> str:
     else:
         if unquote(decoded) != decoded:
             return _DEFAULT
-    if not decoded.startswith("/") or decoded.startswith("//"):
+    # The raw value must be a path too: `%252Fevil` decodes to `/evil` but is not one.
+    if not value.startswith("/") or value.startswith("//"):
         return _DEFAULT
+    if not decoded.startswith("/") or "//" in decoded.split("?", 1)[0].split("#", 1)[0]:
+        return _DEFAULT  # also rejects `/.//evil`, which browsers normalise to `//evil`
     if "\\" in decoded or any(ord(c) < 0x20 or ord(c) == 0x7F for c in decoded):
         return _DEFAULT
     return value
