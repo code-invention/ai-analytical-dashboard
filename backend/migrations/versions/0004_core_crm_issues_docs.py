@@ -56,9 +56,10 @@ CREATE TABLE core.company (
 );
 CREATE TABLE core.deal (
   {_ID}, {_TENANT}, {_SRC},
-  company_id uuid, name text NOT NULL, stage text, status text,
+  company_id uuid, owner_id uuid, name text NOT NULL, pipeline text, stage text, status text,
   amount numeric(14, 2), currency text NOT NULL DEFAULT 'EUR', close_date date,
-  UNIQUE (tenant_id, source, source_id), {_fk("company_id", "company")}
+  UNIQUE (tenant_id, source, source_id), {_fk("company_id", "company")},
+  {_fk("owner_id", "person")}
 );
 CREATE TABLE core.sprint (
   {_ID}, {_TENANT}, {_SRC},
@@ -123,6 +124,7 @@ CREATE TABLE core.link_suggestion (
 );
 CREATE INDEX company_client_idx ON core.company (tenant_id, client_id);
 CREATE INDEX deal_company_idx ON core.deal (tenant_id, company_id);
+CREATE INDEX deal_owner_idx ON core.deal (tenant_id, owner_id);
 CREATE INDEX sprint_project_idx ON core.sprint (tenant_id, project_id);
 CREATE INDEX issue_project_idx ON core.issue (tenant_id, project_id);
 CREATE INDEX issue_sprint_idx ON core.issue (tenant_id, sprint_id);

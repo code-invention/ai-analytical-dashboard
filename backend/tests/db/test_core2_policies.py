@@ -37,8 +37,11 @@ INSERT INTO raw.record (tenant_id, source, source_id, entity, payload, payload_h
   VALUES (:t, 'jira', 'r1', 'issue', '{"k": "SYN-1"}', 'hash1');
 INSERT INTO core.company (id, tenant_id, source, source_id, name)
   VALUES ('PFX-0000-0000-0000-00000000f001', :t, 'hubspot', 'co1', 'Synthetic Company');
-INSERT INTO core.deal (tenant_id, source, source_id, company_id, name)
-  VALUES (:t, 'hubspot', 'd1', 'PFX-0000-0000-0000-00000000f001', 'Synthetic Deal');
+INSERT INTO core.person (id, tenant_id, name)
+  VALUES ('PFX-0000-0000-0000-00000000d001', :t, 'Test Owner');
+INSERT INTO core.deal (tenant_id, source, source_id, company_id, owner_id, name, pipeline)
+  VALUES (:t, 'hubspot', 'd1', 'PFX-0000-0000-0000-00000000f001',
+          'PFX-0000-0000-0000-00000000d001', 'Synthetic Deal', 'sales');
 INSERT INTO core.sprint (id, tenant_id, source, source_id, project_id, name)
   VALUES ('PFX-0000-0000-0000-00000000a001', :t, 'jira', 's1',
           'PFX-0000-0000-0000-00000000b001', 'Sprint 1');
@@ -287,6 +290,8 @@ def test_req066_worker_update_and_delete_skip_foreign_rows(conn: Connection, tab
         " '00000002-0000-0000-0000-00000000b001', 'SYN-9', 'Open', now())",
         "INSERT INTO core.deal (tenant_id, source, source_id, company_id, name) VALUES"
         " ('code-invention', 'hubspot', 'x', '00000002-0000-0000-0000-00000000f001', 'x')",
+        "INSERT INTO core.deal (tenant_id, source, source_id, owner_id, name) VALUES"
+        " ('code-invention', 'hubspot', 'y', '00000002-0000-0000-0000-00000000d001', 'x')",
         "INSERT INTO core.dataset_row (tenant_id, dataset_id, row_number, data) VALUES"
         " ('code-invention', '00000002-0000-0000-0000-00000000a301', 2, '{}')",
     ],

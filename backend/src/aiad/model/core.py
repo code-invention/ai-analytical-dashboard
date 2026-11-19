@@ -301,12 +301,19 @@ class Company(Base, _SourceRow):
 
 class Deal(Base, _SourceRow):
     __tablename__ = "deal"
-    __table_args__ = (_source_key(), _fk("company_id", "company"), SCHEMA)
+    __table_args__ = (
+        _source_key(),
+        _fk("company_id", "company"),
+        _fk("owner_id", "person"),
+        SCHEMA,
+    )
 
     id: Mapped[uuid.UUID] = _id()
     tenant_id: Mapped[str] = _tenant()
     company_id: Mapped[uuid.UUID | None] = _uuid(True)
+    owner_id: Mapped[uuid.UUID | None] = _uuid(True)
     name: Mapped[str] = mapped_column(Text)
+    pipeline: Mapped[str | None] = mapped_column(Text)
     stage: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str | None] = mapped_column(Text)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
