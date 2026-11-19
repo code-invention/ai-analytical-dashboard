@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): backlog -> ready
 - 2026-11-19 (planner): PR #60 review round 1: the gate applies to pull_request only (every push runs everything); three-dot diff; claude-review label only after headRefOid equals the fix commit on handoff branches, createdAt compared with the label time; check that other labels do not cancel a running review.
 - 2026-11-19 (planner): Tech Lead 2026-11-19: CI and review cancel only PR runs, every merge to development gets its full CI run (ci.yml concurrency changes); no path gate on deploy-dev.yml and no separate task; the claude-review label exists.
+- 2026-11-19 (planner): PR #60 review round 2: the CI review job skips on this PR by workflow validation (run 43884847301, PR #34); APPROVE comes from a local code-reviewer run that the Orchestrator posts; label checks moved to after the merge.

@@ -40,7 +40,7 @@ The CI `audit` job checks the frontend with plain `npm audit --audit-level=high 
   ```
   The comment "npm audit reads the lockfile only; no install needed." stays. Do not change the `scripts` audit step, the `pip-audit` step or any other job.
 - Delete `scripts/audit-gate.mjs` and `scripts/audit-gate.test.mjs` (YAGNI: no other exception uses them).
-- Check that no other file calls `audit-gate`: `git grep -n "audit-gate|GHSA-fc5q-39xc-vjpf" -- .github scripts frontend` prints nothing. (Without the pathspec, the command also lists docs and backlog files that only record the history.)
+- Check that no other file calls `audit-gate`: `git grep -n "audit-gate\|GHSA-fc5q-39xc-vjpf" -- .github scripts frontend` prints nothing (the same command as in Done when). (Without the pathspec, the command also lists docs and backlog files that only record the history.)
 
 ## Constraints
 - **Workflow handoff (ADR-014):** this task changes `.github/workflows/`. Commit on the branch and do not push. Tell the Orchestrator. The Tech Lead pushes the branch with the full login; then the Orchestrator opens the PR. Every review fix on this branch follows the same rule.
