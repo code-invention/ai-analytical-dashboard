@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-118.md](../../tasks/AIAD-118.md) · Requirements: REQ-01
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-19 (backend-engineer): ready -> in_progress
 - 2026-11-19 (orchestrator): in_progress -> in_review
+- 2026-11-19 (orchestrator): Tech Lead decision 2026-11-19: a superuser creates the pgvector extension (deploy/db-init/01-roles.sh), not aiad_owner. The Tech Lead runs CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public; as superuser on Dev and Staging before the merge (deploy/README.md step 8).
