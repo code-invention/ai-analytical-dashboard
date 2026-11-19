@@ -150,6 +150,7 @@ jobs:
   e2e-stack:
     name: e2e-stack
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       IMAGE_TAG: ${{ github.sha }}
       AIAD_OWNER_DB_PASSWORD: ci-only-not-a-secret
@@ -182,7 +183,7 @@ jobs:
           docker network create edge
           $COMPOSE build web api
           $COMPOSE run --rm migrate
-          $COMPOSE up -d --wait web api db
+          $COMPOSE up -d --wait --wait-timeout 180 web api db
       # One worker and one project: the rate-limit test shares the probe bucket with the others.
       - name: End-to-end tests against the stack
         working-directory: frontend
