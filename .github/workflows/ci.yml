@@ -105,7 +105,7 @@ jobs:
           if [ "$EVENT_NAME" != "pull_request" ]; then
             decide true "event $EVENT_NAME runs everything"
           fi
-          if ! files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA"); then
+          if ! files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA"); then
             files=""
             decide true "git diff failed"
           fi

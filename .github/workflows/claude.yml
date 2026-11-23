@@ -26,9 +26,10 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (github.event.action != 'labeled' || github.event.label.name == 'claude-review')
     # AIAD-250: a push starts no review; the claude-review label does. A new label cancels the older
-    # review of the same PR. Other labels get a unique group, so they cannot cancel a running review.
+    # review of the same PR. Every run that skips the review (other labels, comment events) gets a
+    # unique group, so it cannot cancel a running review.
     concurrency:
-      group: claude-review-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && github.run_id || github.event.pull_request.number }}
+      group: claude-review-${{ (github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'claude-review')) && github.event.pull_request.number || github.run_id }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
