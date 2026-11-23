@@ -19,7 +19,11 @@ permissions:
 
 jobs:
   review:
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    # Skip Dependabot PRs: the action rejects bot actors, and Dependabot runs get no repository secrets.
+    # The ci workflow (audit, sbom, tests) still checks every dependency update.
+    if: >-
+      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4 # held: claude-code-action issue 1721 (checkout v6+ credential file), PR 34
