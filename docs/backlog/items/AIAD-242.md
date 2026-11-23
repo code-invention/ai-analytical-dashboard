@@ -2,7 +2,7 @@
 key: AIAD-242
 type: task
 title: "CI: run skeleton.spec.ts against a Compose stack (headers, proxy, db ok)"
-status: in_review
+status: done
 parent: AIAD-74
 labels:
   - devops
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-242.md](../../tasks/AIAD-242.md) · Requirements: REQ-06
 - 2026-11-18 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-19 (devops-engineer): ready -> in_progress
 - 2026-11-19 (orchestrator): in_progress -> in_review
+- 2026-11-23 (orchestrator): in_review -> done
