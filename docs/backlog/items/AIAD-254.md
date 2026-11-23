@@ -2,7 +2,7 @@
 key: AIAD-254
 type: task
 title: "Fix the two Alembic heads: chain 0005 after 0004"
-status: backlog
+status: in_review
 parent: AIAD-62
 labels:
   - backend
