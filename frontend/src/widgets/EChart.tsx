@@ -1,0 +1,61 @@
+import { useEffect, useRef } from 'react';
+import { BarChart, LineChart } from 'echarts/charts';
+import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import * as echarts from 'echarts/core';
+import { SVGRenderer } from 'echarts/renderers';
+import type { QueryResult } from './types';
+
+echarts.use([LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, AriaComponent, SVGRenderer]);
+
+const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow'];
+// Each colour has at least 3:1 contrast on white (WCAG 1.4.11).
+export const SERIES_COLORS = ['#0b5cad', '#b45309', '#047857', '#7c3aed', '#be123c', '#475569'];
+const MAX_DESCRIBED_POINTS = 20;
+const SIZE = { width: 560, height: 320 };
+
+// ECharts' generated text also reads out the category index ("is 0, 100"), so we write the description ourselves.
+function describe(label: string, data: QueryResult): string {
+  const shown = data.rows.slice(0, MAX_DESCRIBED_POINTS);
+  const more = data.rows.length - shown.length;
+  const parts = data.columns.slice(1).map((name, i) => {
+    const points = shown.map((r) => `${r[0] ?? ''} ${r[i + 1] ?? ''}`.trim()).join(', ');
+    return `${name}: ${points}${more > 0 ? `, and ${more} more` : ''}`;
+  });
+  return [label, ...parts].join('. ');
+}
+
+export function buildOption(type: 'line' | 'bar', data: QueryResult, label: string): echarts.EChartsCoreOption {
+  const series = data.columns.slice(1);
+  return {
+    animation: false,
+    // Decal patterns keep series apart without colour (REQ-076).
+        color: SERIES_COLORS,
+    aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
+    tooltip: { trigger: 'axis' },
+    legend: { show: series.length > 1 },
+    xAxis: {
+      type: 'category',
+      data: data.rows.map((r) => String(r[0] ?? '')),
+      name: data.columns[0],
+    },
+    yAxis: { type: 'value' },
+    series: series.map((name, i) => ({
+      name,
+      type,
+      symbol: SYMBOLS[i % SYMBOLS.length],
+      data: data.rows.map((r) => r[i + 1]),
+    })),
+  };
+}
+
+export default function EChart({ type, data, label }: { type: 'line' | 'bar'; data: QueryResult; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const chart = echarts.init(el, undefined, { renderer: 'svg', ...SIZE });
+    chart.setOption(buildOption(type, data, label));
+    return () => chart.dispose();
+  }, [type, data, label]);
+  return <div ref={ref} role="img" aria-label={label} style={SIZE} />;
+}
