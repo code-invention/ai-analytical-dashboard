@@ -38,6 +38,6 @@ IT Operations installs it root-owned (`root:root`, mode `755`) as `/usr/local/bi
 - `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY` exist for the tests. Do not set them for the SSH user.
 - Do not add `AIAD_*` to `AcceptEnv` in `sshd_config`, and keep `PermitUserEnvironment no`. Then an SSH client cannot set these variables.
 - The `web` image proxies `/health` and `/api/` to `api` (AIAD-113), so the health check passes once `api` and the database are up.
-- `web` limits `/health` and `/api/ping` for outside traffic to 10 requests per second (burst 20) in one shared bucket, because each probe opens a database connection. Checks from inside `web` (127.0.0.1) are not limited. An outside uptime check can get 429 while someone floods the probes: 429 means throttled, not down. Do not alert on a single 429.
+- `web` limits `/health` for outside traffic to 10 requests per second (burst 20) in one shared bucket, because each probe opens a database connection. Checks from inside `web` (127.0.0.1) are not limited. An outside uptime check can get 429 while someone floods the probes: 429 means throttled, not down. Do not alert on a single 429.
 
 Tests (stub `docker`): `cd deploy && python -m pytest -q tests`

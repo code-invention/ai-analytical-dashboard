@@ -4,8 +4,10 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from pydantic import ValidationError
 
+from aiad.auth.session import SESSION_COOKIE, SessionInfo
 from aiad.config import Settings
 from aiad.dashboards.generate import SCHEMA_PATH, TYPES_PATH, render_schema, render_types
 from aiad.dashboards.spec import WidgetSpec
@@ -83,10 +85,23 @@ def test_kpi_keeps_comparison_period_and_target() -> None:
     assert (query.compare_to, query.target) == ("previous_period", 1200.5)
 
 
+async def _signed_in(_hash: bytes) -> SessionInfo:
+    return SessionInfo("code-invention", "u-1", ("management",))
+
+
+def _app() -> FastAPI:
+    return create_app(Settings(aiad_env="dev"), session_lookup=_signed_in)
+
+
+COOKIES = {SESSION_COOKIE: "synthetic"}
+
+
 async def _post(body: Any) -> httpx.Response:
-    app = create_app(Settings(aiad_env="dev"))
+    app = _app()
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test", cookies=COOKIES
+    ) as client:
         return await client.post("/api/widgets/validate", json=body)
 
 
@@ -122,10 +137,12 @@ def test_generated_files_are_not_stale() -> None:
 
 @pytest.mark.req("REQ-024")
 async def test_validate_endpoint_returns_422_for_a_raw_nan_target() -> None:
-    app = create_app(Settings(aiad_env="dev"))
+    app = _app()
     transport = httpx.ASGITransport(app=app)
     raw = b'{"spec_version":1,"type":"kpi","title":"t","query":{"metric":"m","target":NaN}}'
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test", cookies=COOKIES
+    ) as client:
         response = await client.post(
             "/api/widgets/validate", content=raw, headers={"content-type": "application/json"}
         )
