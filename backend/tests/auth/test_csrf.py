@@ -1,3 +1,5 @@
+from typing import Any
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -9,6 +11,7 @@ from aiad.main import create_app
 
 SECRET = "test-only-csrf-secret"  # noqa: S105
 ORIGIN = "https://test"
+NON_ASCII = "n.é".encode("latin-1")  # Starlette decodes headers as latin-1
 SID = "session-one"
 
 
@@ -50,6 +53,7 @@ def test_req068_token_is_bound_to_the_session_and_the_secret() -> None:
     assert not token_is_valid("other-secret", h, token)
     assert not token_is_valid(SECRET, h, "no-dot")
     assert not token_is_valid(SECRET, h, "")
+    assert not token_is_valid(SECRET, h, "n.\u00e9")
     assert issue_token(SECRET, h) != token
 
 
@@ -63,7 +67,7 @@ async def test_req068_every_registered_state_changing_route_rejects_a_bad_csrf_c
     async with _client(app) as client:
         for method, path in routes:
             base = {SESSION_COOKIE: SID}
-            cases = {
+            cases: dict[str, tuple[Any, Any]] = {
                 "no token": ({"Origin": ORIGIN}, base),
                 "no cookie": ({"Origin": ORIGIN, CSRF_HEADER: good}, base),
                 "mismatch": ({"Origin": ORIGIN, CSRF_HEADER: good}, {**base, CSRF_COOKIE: "x.y"}),
@@ -74,6 +78,18 @@ async def test_req068_every_registered_state_changing_route_rejects_a_bad_csrf_c
                 "foreign origin": (
                     {"Origin": "https://evil.example", CSRF_HEADER: good},
                     {**base, CSRF_COOKIE: good},
+                ),
+                "non-ascii header": (
+                    {"Origin": ORIGIN, CSRF_HEADER: NON_ASCII},
+                    {**base, CSRF_COOKIE: good},
+                ),
+                "non-ascii cookie and header": (
+                    {
+                        "Origin": ORIGIN,
+                        CSRF_HEADER: NON_ASCII,
+                        "Cookie": f"{SESSION_COOKIE}={SID}; {CSRF_COOKIE}=".encode() + NON_ASCII,
+                    },
+                    None,
                 ),
                 "no origin": ({CSRF_HEADER: good}, {**base, CSRF_COOKIE: good}),
             }

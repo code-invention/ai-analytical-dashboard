@@ -189,7 +189,7 @@ async def _get_me(client: httpx.AsyncClient, sid: str) -> int:
 @pytest.mark.integration
 @pytest.mark.req("REQ-050")
 async def test_req050_logout_deletes_the_session_and_the_old_cookie_gets_401(
-    engine: AsyncEngine,
+    engine: AsyncEngine, migrated_url: str
 ) -> None:
     sid = await _login(engine)
     app = _app_at(engine, [datetime.now(UTC)])
@@ -202,9 +202,17 @@ async def test_req050_logout_deletes_the_session_and_the_old_cookie_gets_401(
             cookies={SESSION_COOKIE: sid, CSRF_COOKIE: token},
         )
         assert r.status_code == 204
-        assert SESSION_COOKIE in r.headers["set-cookie"]
+        cleared = {c.split("=")[0]: c for c in r.headers.get_list("set-cookie")}
+        for name in (SESSION_COOKIE, CSRF_COOKIE):
+            assert "Max-Age=0" in cleared[name] and "Secure" in cleared[name]
+            assert "Path=/" in cleared[name]
         assert await _get_me(client, sid) == 401
-    assert await lookup_session(engine, hash_session_id(sid)) is None
+    with create_engine(migrated_url).connect() as admin:  # superuser: sees rows despite RLS
+        count = admin.scalar(
+            text("SELECT count(*) FROM app.web_session WHERE session_hash = :h"),
+            {"h": hash_session_id(sid)},
+        )
+    assert count == 0
 
 
 @pytest.mark.integration

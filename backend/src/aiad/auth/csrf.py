@@ -27,7 +27,9 @@ def issue_token(secret: str, session_hash: bytes) -> str:
 
 def token_is_valid(secret: str, session_hash: bytes, token: str) -> bool:
     nonce, _, mac = token.partition(".")
-    return bool(nonce) and hmac.compare_digest(_mac(secret, session_hash, nonce), mac)
+    return bool(nonce) and hmac.compare_digest(
+        _mac(secret, session_hash, nonce).encode(), mac.encode()
+    )
 
 
 def origin_of(url: str) -> str:
@@ -45,7 +47,7 @@ def csrf_violation(
         return "The Origin header is missing or not allowed."
     header = request.headers.get(CSRF_HEADER, "")
     cookie = request.cookies.get(CSRF_COOKIE, "")
-    if not header or not hmac.compare_digest(header, cookie):
+    if not header or not hmac.compare_digest(header.encode(), cookie.encode()):
         return "The CSRF token is missing or does not match."
     if not token_is_valid(secret, session_hash, header):
         return "The CSRF token is not valid for this session."

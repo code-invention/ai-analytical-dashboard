@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     entra_client_secret: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("")  # signs the login-flow cookie and CSRF tokens
     session_absolute_hours: int = 8
-    session_idle_minutes: int = 60
+    session_idle_minutes: int = Field(60, gt=0)
     ai_provider: Literal["openai", "azure_openai"] | None = None
     openai_base_url: str = ""  # required with AI_PROVIDER=openai; no default host (ADR-005)
     openai_api_key: SecretStr = SecretStr("")
