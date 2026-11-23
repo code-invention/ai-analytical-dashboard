@@ -77,6 +77,9 @@ def identity_from_claims(claims: Mapping[str, Any]) -> Identity:
     )
 
 
+HTTP_TIMEOUT_SECONDS = 10
+
+
 class EntraOidc:
     def __init__(
         self,
@@ -94,12 +97,18 @@ class EntraOidc:
         # MSAL reads the authority metadata when it is built, so build it on first use.
         if self._app is None:
             s = self._settings
+            # MSAL ignores the timeout when an http_client is injected (tests).
+            extra: dict[str, Any] = (
+                {"http_client": self._http_client}
+                if self._http_client is not None
+                else {"timeout": HTTP_TIMEOUT_SECONDS}
+            )
             self._app = msal.ConfidentialClientApplication(
                 s.entra_client_id,
                 client_credential=s.entra_client_secret.get_secret_value(),
                 authority=f"{AUTHORITY}/{s.entra_tenant_id}",
                 token_cache=_NoTokenCache(),
-                http_client=self._http_client,
+                **extra,
             )
         return self._app
 
@@ -114,11 +123,14 @@ class EntraOidc:
             raise LoginError("Entra did not return an authorization URL")
         return str(flow["auth_uri"]), flow
 
+    def _acquire(self, flow: dict[str, Any], params: dict[str, str]) -> Mapping[str, Any]:
+        # Runs in a worker thread: building the MSAL client does network I/O on first use.
+        result: Mapping[str, Any] = self._msal().acquire_token_by_auth_code_flow(flow, params)
+        return result
+
     async def complete(self, flow: dict[str, Any], params: Mapping[str, str]) -> Identity:
         try:
-            result = await asyncio.to_thread(
-                self._msal().acquire_token_by_auth_code_flow, flow, dict(params)
-            )
+            result = await asyncio.to_thread(self._acquire, flow, dict(params))
         except (ValueError, RuntimeError, requests.RequestException) as error:
             # ValueError: state mismatch; RuntimeError: MSAL nonce mismatch; RequestException: down
             raise LoginError(f"token request failed: {type(error).__name__}") from error

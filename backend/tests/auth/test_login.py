@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Mapping
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.auth.oidc import (
     AUTHORITY,
+    HTTP_TIMEOUT_SECONDS,
     EntraOidc,
     LoginError,
     identity_from_claims,
@@ -179,6 +181,11 @@ async def _login_cookie(client: httpx.AsyncClient, return_to: str) -> None:
     assert "httponly" in r.headers["set-cookie"].lower()
 
 
+def _assert_login_cookie_cleared(r: httpx.Response) -> None:
+    cookies = r.headers.get_list("set-cookie")
+    assert any(c.startswith(f"{LOGIN_COOKIE}=") and "Max-Age=0" in c for c in cookies)
+
+
 @pytest.mark.req("REQ-050")
 async def test_req050_login_without_entra_settings_returns_503() -> None:
     app = create_app(Settings(aiad_env="dev"))
@@ -200,6 +207,7 @@ async def test_req050_callback_without_login_cookie_or_params_returns_400(query:
         await _login_cookie(client, "/")
         r = await client.get(f"/api/auth/callback{query}")
         assert r.status_code == 400
+        _assert_login_cookie_cleared(r)
 
 
 @pytest.mark.req("REQ-050")
@@ -210,6 +218,7 @@ async def test_req050_callback_rejected_by_idp_returns_400_and_sets_no_session()
         r = await client.get("/api/auth/callback?code=c&state=s")
     assert r.status_code == 400
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+    _assert_login_cookie_cleared(r)
 
 
 # --- end to end with PostgreSQL: login, session cookie, tenant context -----------------------
@@ -323,6 +332,7 @@ async def test_req052_user_without_aiad_group_gets_403_and_no_session(
             r = await client.get("/api/auth/callback?code=c&state=s")
     assert r.status_code == 403
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+    _assert_login_cookie_cleared(r)
 
 
 # --- review findings on PR #64 -------------------------------------------------------------
@@ -497,3 +507,46 @@ async def test_req050_overlong_return_to_is_stored_as_root() -> None:
             cookie = r.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
             saved = read_login_state(SECRET, cookie)
             assert saved is not None and saved["return_to"] == expected
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_msal_client_is_built_with_a_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    class Spy(FakeMsal):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__({})
+            seen.update(kwargs)
+
+    monkeypatch.setattr("aiad.auth.oidc.msal.ConfidentialClientApplication", Spy)
+    await asyncio.to_thread(EntraOidc(_settings()).start)
+    assert seen["timeout"] == HTTP_TIMEOUT_SECONDS
+
+
+class TimeoutOidc(FakeOidc):
+    def start(self) -> tuple[str, dict[str, Any]]:
+        return EntraOidc(_settings(), http_client=StubHttp(fail=requests.Timeout("slow"))).start()
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_login_returns_503_when_entra_times_out() -> None:
+    app = create_app(_settings(), oidc=TimeoutOidc())
+    async with _client(app) as client:
+        r = await client.get("/api/auth/login")
+    assert r.status_code == 503
+    assert LOGIN_COOKIE not in r.headers.get("set-cookie", "")
+
+
+@pytest.mark.req("REQ-050")
+async def test_req050_login_start_runs_off_the_event_loop() -> None:
+    loop_thread = threading.get_ident()
+    seen: list[int] = []
+
+    class Spy(FakeOidc):
+        def start(self) -> tuple[str, dict[str, Any]]:
+            seen.append(threading.get_ident())
+            return super().start()
+
+    async with _client(create_app(_settings(), oidc=Spy())) as client:
+        assert (await client.get("/api/auth/login")).status_code == 302
+    assert seen and seen[0] != loop_thread
