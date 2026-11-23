@@ -1,8 +1,8 @@
 ---
 key: AIAD-251
 type: task
-title: "Upgrade the frontend runtime image from nginx 1.28 to nginx mainline 1.31"
-status: in_review
+title: Upgrade the frontend runtime image from nginx 1.28 to nginx mainline 1.31
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-251.md](../../tasks/AIAD-251.md) · Sprint: 1 · Branch:
 - 2026-11-19 (tech-lead): accept brotli-libs CVE-2026-111497 (critical, no fixed base image yet) until 2026-12-18; follow-up AIAD-252.
 - 2026-11-19 (devops-engineer): switched to `1.31-alpine` (1.31.7). Verified locally: image builds, nginx 1.31.7, `nginx -t` ok, `GET /` 200 with `index.html` on 8080, CSP/HSTS/nosniff/Referrer-Policy present. Trivy on the built image: critical 1, high 12, medium 14, low 44 (was 7/84/112/97 on 1.28.2). No nginx critical or high CVE; the one critical is brotli-libs CVE-2026-111497.
 - 2026-11-19 (devops-engineer): in_progress -> in_review
+- 2026-11-23 (orchestrator): in_review -> done
