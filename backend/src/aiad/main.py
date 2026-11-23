@@ -1,5 +1,6 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -7,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
+from aiad.auth.csrf import origin_of
+from aiad.auth.routes import router as auth_router
 from aiad.auth.session import Lookup, SessionGuardMiddleware, lookup_session
 from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
@@ -19,6 +22,7 @@ def create_app(
     engine: AsyncEngine | None = None,
     probe_engine: AsyncEngine | None = None,
     session_lookup: Lookup | None = None,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -30,21 +34,28 @@ def create_app(
 
     probe_engine = probe_engine or create_probe_engine(settings.database_url())
 
+    secret = settings.session_secret.get_secret_value()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.engine = engine
-        app.state.probe_engine = probe_engine
         yield
         await probe_engine.dispose()
         await engine.dispose()
 
     app = FastAPI(title="AIAD API", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.engine = engine
+    app.state.probe_engine = probe_engine
+    app.state.session_secret = secret
     app.add_middleware(
         SessionGuardMiddleware,
-        lookup=session_lookup or (lambda h: lookup_session(engine, h)),
+        lookup=session_lookup
+        or (lambda h: lookup_session(engine, h, clock(), settings.session_idle_minutes)),
+        csrf_secret=secret,
+        allowed_origin=origin_of(settings.entra_redirect_uri),
     )
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
+    app.include_router(auth_router)
     app.include_router(widgets_router)
     app.add_exception_handler(RequestValidationError, problem_details_handler)
     return app

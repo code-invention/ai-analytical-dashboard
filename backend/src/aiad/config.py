@@ -26,8 +26,9 @@ class Settings(BaseSettings):
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
     entra_client_secret: SecretStr = SecretStr("")
-    session_secret: SecretStr = SecretStr("")  # signs the short-lived login-flow cookie
+    session_secret: SecretStr = SecretStr("")  # signs the login-flow cookie and CSRF tokens
     session_absolute_hours: int = 8
+    session_idle_minutes: int = 60
     ai_provider: Literal["openai", "azure_openai"] | None = None
     openai_base_url: str = ""  # required with AI_PROVIDER=openai; no default host (ADR-005)
     openai_api_key: SecretStr = SecretStr("")
@@ -67,6 +68,8 @@ class Settings(BaseSettings):
     def _require_db_password_outside_dev(self) -> "Settings":
         if self.aiad_env != "dev" and not self.aiad_app_db_password.get_secret_value():
             raise ValueError("AIAD_APP_DB_PASSWORD must be set when AIAD_ENV is not dev")
+        if self.aiad_env != "dev" and not self.session_secret.get_secret_value():
+            raise ValueError("SESSION_SECRET must be set when AIAD_ENV is not dev")
         return self
 
     def _url(self, role: str, password: SecretStr) -> URL:
