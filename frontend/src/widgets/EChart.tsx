@@ -10,22 +10,32 @@ echarts.use([LineChart, BarChart, GridComponent, LegendComponent, TooltipCompone
 const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow'];
 // Each colour has at least 3:1 contrast on white (WCAG 1.4.11).
 export const SERIES_COLORS = ['#0b5cad', '#b45309', '#047857', '#7c3aed', '#be123c', '#475569'];
+const MAX_DESCRIBED_POINTS = 20;
 const SIZE = { width: 560, height: 320 };
+
+// ECharts' generated text also reads out the category index ("is 0, 100"), so we write the description ourselves.
+function describe(label: string, data: QueryResult): string {
+  const shown = data.rows.slice(0, MAX_DESCRIBED_POINTS);
+  const more = data.rows.length - shown.length;
+  const parts = data.columns.slice(1).map((name, i) => {
+    const points = shown.map((r) => `${r[0] ?? ''} ${r[i + 1] ?? ''}`.trim()).join(', ');
+    return `${name}: ${points}${more > 0 ? `, and ${more} more` : ''}`;
+  });
+  return [label, ...parts].join('. ');
+}
 
 export function buildOption(type: 'line' | 'bar', data: QueryResult, label: string): echarts.EChartsCoreOption {
   const series = data.columns.slice(1);
   return {
     animation: false,
-    // The title feeds the generated aria summary ("... chart about <title> ... data is ..."), which lists the data.
     // Decal patterns keep series apart without colour (REQ-076).
-    title: { text: label, show: false },
-    color: SERIES_COLORS,
-    aria: { enabled: true, decal: { show: true } },
+        color: SERIES_COLORS,
+    aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
     tooltip: { trigger: 'axis' },
     legend: { show: series.length > 1 },
     xAxis: {
       type: 'category',
-      data: data.rows.map((r) => String(r[0])),
+      data: data.rows.map((r) => String(r[0] ?? '')),
       name: data.columns[0],
     },
     yAxis: { type: 'value' },

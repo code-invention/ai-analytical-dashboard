@@ -19,14 +19,14 @@ export function WidgetRenderer({ spec, data }: { spec: WidgetSpec; data: QueryRe
         <h2 id={titleId} className="text-lg font-semibold">
           {spec.title}
         </h2>
-        {chartType && (
+        {chartType && data.rows.length > 0 && (
           <button
             type="button"
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
             className="rounded border px-2 py-1 text-sm"
           >
-            {asTable ? s.showAsChart : s.showAsTable}
+            {s.showAsTable}
           </button>
         )}
       </header>

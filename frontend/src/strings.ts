@@ -13,7 +13,6 @@ export const strings = {
 
 export const widgetStrings = {
   showAsTable: 'Show as table',
-  showAsChart: 'Show as chart',
   loadingChart: 'Loading chart',
   noData: 'No data',
   target: 'Target',

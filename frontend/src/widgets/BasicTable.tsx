@@ -8,8 +8,8 @@ export function BasicTable({ data, caption }: { data: QueryResult; caption: stri
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
-          {data.columns.map((c) => (
-            <th key={c} scope="col" className="p-1 font-semibold">
+          {data.columns.map((c, i) => (
+            <th key={i} scope="col" className="p-1 font-semibold">
               {c}
             </th>
           ))}

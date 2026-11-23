@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
@@ -102,8 +103,9 @@ describe('WidgetRenderer', () => {
     await screen.findByRole('img', { name: /Bar chart/ });
     await user.click(screen.getByRole('button', { name: 'Show as table' }));
     expect(screen.getByRole('table', { name: 'Sample metric' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show as chart' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Show as chart' }));
+    expect(screen.getByRole('button', { name: 'Show as table' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Show as table' }));
+    expect(screen.getByRole('button', { name: 'Show as table' })).toHaveAttribute('aria-pressed', 'false');
     expect(await screen.findByRole('img', { name: /Bar chart/ })).toBeInTheDocument();
   });
 
@@ -122,8 +124,33 @@ describe('WidgetRenderer', () => {
     const chart = await screen.findByRole('img');
     const label = chart.getAttribute('aria-label') ?? '';
     expect(label).toContain('Line chart: Sample metric');
-    expect(label).toContain('Jan');
-    expect(label).toContain('Revenue');
+    expect(label).toContain('Revenue: Jan 100, Feb 120, Mar 90');
+    expect(label).toContain('Costs: Jan 60, Feb 70, Mar 65');
+    expect(label).not.toContain('0, 100');
+  });
+
+  it('[REQ-076] caps the described points and renders a null x value as blank, not "null"', () => {
+    const rows = Array.from({ length: 25 }, (_, i): [string | null, number] => [i === 0 ? null : `P${i}`, i]);
+    const option = buildOption('bar', { columns: ['X', 'Y'], rows }, 'Bar chart: T') as {
+      aria: { label: { description: string } };
+      xAxis: { data: string[] };
+    };
+    expect(option.aria.label.description).toContain('and 5 more');
+    expect(option.aria.label.description).not.toContain('P21');
+    expect(option.aria.label.description).not.toContain('null');
+    expect(option.xAxis.data[0]).toBe('');
+  });
+
+  it('[REQ-076] hides the table toggle when a chart has no rows', () => {
+    render(<WidgetRenderer spec={spec('line')} data={{ columns: ['Month', 'Revenue'], rows: [] }} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] keeps distinct keys for duplicate column names', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<WidgetRenderer spec={spec('table')} data={{ columns: ['A', 'A'], rows: [[1, 2]] }} />);
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 
   it('[REQ-076] uses series colours with at least 3:1 contrast on white', () => {

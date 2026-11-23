@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-148.md](../../tasks/AIAD-148.md) · Requirements: REQ-02
 - 2026-11-18 (frontend-engineer): in_progress -> in_review
 - 2026-11-18 (frontend-engineer): Review finding 4 (fixed 560x320 chart size) left as is: the dashboard-grid task handles resizing.
 - 2026-11-18 (orchestrator): in_review -> done
+- 2026-11-23 (frontend-engineer): Review fixes (PR #55): echarts 5.6.0 has moderate advisory GHSA-fgmj-fm8m-jvvx (XSS in the lines series tooltip). Not reachable now (only LineChart and BarChart are registered, built-in tooltip). Upgrade echarts to 6.1+ before any lines series or custom tooltip formatter is used.
+- 2026-11-23 (frontend-engineer): Review fixes (PR #55): the consuming tasks (dashboard grid AIAD-179 and chat, REQ-035) must add an error boundary around the lazy EChart (fall back to BasicTable) and make the chart fill its container (ResizeObserver / resize()). The chart is fixed at 560x320 here. Not implemented in this task.
