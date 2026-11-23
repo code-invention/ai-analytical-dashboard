@@ -3,7 +3,7 @@ key: AIAD-118
 type: task
 title: Create raw.record and core tables for deals, issues, sprints, documents,
   chunks, datasets and links with RLS
-status: in_review
+status: done
 parent: AIAD-28
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-118.md](../../tasks/AIAD-118.md) · Requirements: REQ-01
 - 2026-11-19 (orchestrator): in_progress -> in_review
 - 2026-11-19 (orchestrator): Tech Lead decision 2026-11-19: a superuser creates the pgvector extension (deploy/db-init/01-roles.sh), not aiad_owner. The Tech Lead runs CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public; as superuser on Dev and Staging before the merge (deploy/README.md step 8).
 - 2026-11-19 (tech-lead): IT Operations created the pgvector extension on Dev (vector 0.8.7, schema public). Staging has no database yet. The first Staging start runs the updated deploy/db-init/01-roles.sh, which creates the extension, if IT Operations copies it to /opt/stacks/aiad-staging/db-init/ before that deploy (AIAD-112).
+- 2026-11-23 (orchestrator): in_review -> done
