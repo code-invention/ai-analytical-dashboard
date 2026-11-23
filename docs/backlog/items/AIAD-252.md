@@ -16,6 +16,8 @@ The frontend runtime image `nginx-unprivileged:1.31-alpine` ships brotli-libs 1.
 
 Brief: [docs/tasks/AIAD-252.md](../../tasks/AIAD-252.md) · Sprint: 1 · Branch: `chore/AIAD-252-brotli-exception`
 
+**Expiry (ADR-016):** the exception expires after 2026-12-18. If this item is not `done` on 2026-12-11, the Orchestrator escalates to the Tech Lead. The Orchestrator lists this item and the date in every `/sprint` status until it is `done`.
+
 ## Areas likely touched
 - `frontend/Dockerfile`
 

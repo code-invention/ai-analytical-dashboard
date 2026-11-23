@@ -15,7 +15,7 @@ ADR-001 says that `web` (nginx) serves the static frontend build. The image was 
 - **Removal:** AIAD-252 pins a `1.31-alpine` digest with brotli-libs >= 1.2.1-r0 and proves it with a Trivy scan of the built image.
 - **How the expiry gets checked:** CI does not scan the runtime image (Grype scans the source SBOM), so no job fails by itself on 2026-12-19. The checks are manual and have owners:
   1. The Orchestrator lists AIAD-252 and the expiry date in the status of every `/sprint` run until AIAD-252 is `done`.
-  2. A Dependabot digest PR for the image triggers a Trivy check of brotli-libs; if fixed, AIAD-252 starts at once.
+  2. When Dependabot opens a digest PR for the image, the code-reviewer of that PR runs a Trivy check of brotli-libs on the built image; if it is fixed, the Orchestrator starts AIAD-252 at once.
   3. If AIAD-252 is not `done` on 2026-12-11 (one week before expiry), the Orchestrator escalates to the Tech Lead with options: extend the exception with a new date in this ADR, install the fixed package in the Dockerfile (`apk upgrade brotli-libs`), or change the base image.
   4. The Gate 4 pack lists the exception while it is open. A release with the exception open after 2026-12-18 needs a new Tech Lead decision.
 
