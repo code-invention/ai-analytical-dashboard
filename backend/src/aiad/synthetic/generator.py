@@ -80,6 +80,10 @@ MODELS: tuple[tuple[str, type[Base]], ...] = (
 _WORDS = ("alpha", "beta", "gamma", "delta", "kickoff", "review", "plan", "budget", "risk", "demo")
 
 
+class SyntheticDataConflictError(Exception):
+    """The tenant holds synthetic data that the requested options would not reproduce."""
+
+
 class _Builder:
     def __init__(self, tenant: str, seed: int, with_never_store: bool) -> None:
         self.tenant = tenant
@@ -351,17 +355,29 @@ async def seed_synthetic(
     seed: int = DEFAULT_SEED,
     with_never_store: bool = False,
 ) -> dict[str, int]:
-    """Insert the rows as role 'worker' for an existing tenant; a rerun adds nothing."""
+    """Insert the rows as role 'worker' for an existing tenant; return the inserted counts.
+
+    A rerun with the same options inserts 0 rows. Data seeded with other options (seed, months,
+    scale or flag) is detected, because only some tables take rows; the job then rolls back.
+    """
     rows = generate(tenant, months, scale, seed=seed, with_never_store=with_never_store)
 
     async def job(session: AsyncSession) -> dict[str, int]:
+        inserted: dict[str, int] = {}
         for name, model in MODELS:
             table: Table = model.__table__  # type: ignore[assignment]
             data = rows[name]
+            done = 0
             for i in range(0, len(data), BATCH):
-                await session.execute(
-                    pg_insert(table).on_conflict_do_nothing(), data[i : i + BATCH]
-                )
-        return {name: len(data) for name, data in rows.items()}
+                statement = pg_insert(table).on_conflict_do_nothing().returning(table.c.tenant_id)
+                result = await session.execute(statement, data[i : i + BATCH])
+                done += len(result.all())
+            inserted[name] = done
+        if all(inserted[name] == len(rows[name]) for name in rows) or not any(inserted.values()):
+            return inserted
+        raise SyntheticDataConflictError(
+            f"tenant {tenant!r} already has synthetic data from other options; "
+            "remove it or reuse the same seed, months, scale and flags"
+        )
 
     return await run_job(engine, tenant, job)

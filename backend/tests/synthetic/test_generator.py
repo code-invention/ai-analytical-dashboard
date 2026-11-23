@@ -11,6 +11,7 @@ from aiad.synthetic.generator import (
     NEVER_STORE_KEYS,
     SCALES,
     Rows,
+    SyntheticDataConflictError,
     generate,
     seed_synthetic,
 )
@@ -108,7 +109,10 @@ async def test_req066_seed_writes_through_the_tenant_context_and_is_repeatable(
     expected = _sizes(generate(tenants[0], 3, "small"))
     first = await seed_synthetic(worker_engine, tenants[0], 3, "small", with_never_store=True)
     again = await seed_synthetic(worker_engine, tenants[0], 3, "small", with_never_store=True)
-    assert first == again == expected
+    assert first == expected
+    assert again == dict.fromkeys(expected, 0)
+    with pytest.raises(SyntheticDataConflictError):
+        await seed_synthetic(worker_engine, tenants[0], 3, "small", seed=1)
     count = "SELECT count(*) FROM "
     context = TenantContext(tenants[0], "worker", ("worker",))
     async with tenant_session(worker_engine, context) as session:
@@ -143,4 +147,4 @@ def test_req078_cli_passes_the_options_to_the_seeder(
     assert main(argv) == 0
     assert calls[0] == ("eval", 6, "small", {"seed": DEFAULT_SEED, "with_never_store": True})
     assert calls[1] == ("disposed",)
-    assert "client: 5" in capsys.readouterr().out
+    assert "client: 5 inserted" in capsys.readouterr().out

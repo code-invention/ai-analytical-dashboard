@@ -19,7 +19,7 @@ async def _seed(tenant: str, months: int, scale: ScaleName, seed: int, never_sto
     finally:
         await engine.dispose()
     for table, rows in counts.items():
-        sys.stdout.write(f"{table}: {rows}\n")
+        sys.stdout.write(f"{table}: {rows} inserted\n")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
