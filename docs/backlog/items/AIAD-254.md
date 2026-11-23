@@ -2,7 +2,7 @@
 key: AIAD-254
 type: task
 title: "Fix the two Alembic heads: chain 0005 after 0004"
-status: in_review
+status: done
 parent: AIAD-62
 labels:
   - backend
@@ -26,3 +26,4 @@ AIAD-118, AIAD-122 (both done).
 
 ## Log
 - 2026-11-23 (orchestrator): created
+- 2026-11-23 (orchestrator): in_review -> done
