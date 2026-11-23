@@ -3,7 +3,7 @@ key: AIAD-124
 type: task
 title: Map Entra groups to tenant roles, add GET /api/me, tenant switch and the
   group-map CLI
-status: backlog
+status: ready
 parent: AIAD-64
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-124.md](../../tasks/AIAD-124.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17 (orchestrator): Tech Lead decision 2026-11-17 (PR #47): read tenant_group_map at login before a tenant is set through a narrow SECURITY DEFINER function. It returns only the minimum columns, uses a fixed search_path, and grants EXECUTE only to the app role. Keep every tenant RLS policy strict; add no pre-login policy.
+- 2026-11-23 (orchestrator): backlog -> ready (dependencies done)

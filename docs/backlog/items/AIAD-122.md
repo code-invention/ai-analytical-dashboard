@@ -3,7 +3,7 @@ key: AIAD-122
 type: task
 title: Implement Entra login and callback with PKCE, server session and a
   decoded returnTo check
-status: in_review
+status: done
 parent: AIAD-62
 labels:
   - backend
@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-122.md](../../tasks/AIAD-122.md) · Requirements: REQ-05
 - 2026-11-19 (tech-lead): accepted the signed, 10-minute __Host-aiad_login cookie for the PKCE verifier.
 - 2026-11-19 (tech-lead): accepted that only /api/auth/login and /api/auth/callback are public (ADR-004 wins over the brief's "/api/auth/*").
 - 2026-11-19: in_progress -> in_review
+- 2026-11-23 (orchestrator): in_review -> done
