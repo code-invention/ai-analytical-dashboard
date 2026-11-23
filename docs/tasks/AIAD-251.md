@@ -4,7 +4,7 @@
 **Risk:** risk:high — Changes a Dockerfile and the Production runtime image (ADR-010 hand review; ADR-014).
 **Depends on:** AIAD-236
 **Branch:** `chore/AIAD-251-nginx-1-30` off `development`
-**ADRs:** ADR-001 (stack: nginx; Tech Lead 2026-11-19: mainline 1.31), ADR-014
+**ADRs:** ADR-001 (stack: nginx), ADR-016 (nginx mainline 1.31 and the brotli-libs exception), ADR-014
 
 ## Goal
 Replace `nginxinc/nginx-unprivileged:1.28-alpine` (1.28.2, last build of an unmaintained line) with `1.31-alpine` (1.31.7, mainline), pinned by digest. IT Operations requested it for CVE reasons. Tech Lead decision 2026-11-19: mainline, not stable 1.30, because 1.30.6 has 3 critical nginx CVEs that only the unpublished 1.30.7 fixes. The brotli-libs CVE-2026-111497 (critical, no fixed base image yet) is accepted until 2026-12-18; see AIAD-252.
