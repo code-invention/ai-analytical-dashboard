@@ -2,7 +2,7 @@
 key: AIAD-119
 type: task
 title: Build the synthetic data generator for tests and the eval tenant
-status: ready
+status: in_review
 parent: AIAD-90
 labels:
   - qa
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1160
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/71
 ---
 ## Goal
 A deterministic generator (`aiad seed-synthetic --tenant <key> --months 24 --scale small|perf`) fills `core` with synthetic people, teams, clients, projects, time entries, invoices, deals, issues and TeamOS-like pages for any tenant, so that tests, the isolation suite, the `eval` tenant and the performance test use no real data.
@@ -32,3 +33,5 @@ Brief: [docs/tasks/AIAD-119.md](../../tasks/AIAD-119.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-23 (backend-engineer): ready -> in_progress
+- 2026-11-23 (backend-engineer): in_progress -> in_review
