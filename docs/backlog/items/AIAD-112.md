@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-112.md](../../tasks/AIAD-112.md) · Requirements: REQ-07
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
 - 2026-11-17 (claude-code): ready -> in_progress
 - 2026-11-17 (claude-code): IT Operations (2026-11-17): AI_PROVIDER=openai, the three model values and AI_PRICE_TABLE are in the Dev and Staging .env; docker compose config shows valid JSON; store=false embeddings test on Dev returned 200. Open: Dev api to Staging db check and the confirmation PR.
+- 2026-11-23 (tech-lead): IT Operations confirmed the Entra and session values in the Dev and Staging .env files: ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_REDIRECT_URI, SESSION_SECRET (separate per environment), SESSION_ABSOLUTE_HOURS=8 and SESSION_IDLE_MINUTES=60. Both redirect URIs are registered in Entra (Web platform). The client secret expires on 2027-11-16; IT Operations must rotate it before that date.
