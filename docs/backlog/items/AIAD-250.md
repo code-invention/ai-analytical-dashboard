@@ -13,7 +13,13 @@ estimate: M
 rank: 1095
 ---
 ## Goal
-The organisation reached its GitHub Actions minutes and spending limit on 2026-11-19, which blocks every merge. Reduce the minutes: docs-only and tracker-only changes skip the `backend` and `frontend` jobs (skipped counts as a pass, never pending), a newer push to a PR cancels the older CI and Claude review run of that PR (push runs on `development` never cancel: every merge gets its full CI run), and the Claude `review` job runs on open, reopen, ready for review and the `claude-review` label, not on every push. Every check that runs stays as strict as today. Deploy workflows never cancel. Tech Lead decision, 2026-11-19.
+The organisation reached its GitHub Actions minutes and spending limit on 2026-11-19. This blocks every merge. Reduce the minutes:
+- Docs-only and tracker-only changes skip the `backend` and `frontend` jobs. A skipped job counts as a pass, never as pending.
+- A newer push to a PR cancels the older CI run of that PR. Push runs on `development` never cancel: every merge gets its full CI run.
+- The Claude `review` job runs on open, reopen, ready for review and the `claude-review` label, not on every push. A new `claude-review` label cancels the older review run of that PR. A push starts no review, so it cancels no review.
+- The `review` job keeps its Dependabot skip (PR #67).
+
+Every check that runs stays as strict as today. Deploy workflows never cancel. Tech Lead decision, 2026-11-19.
 
 Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch: `ci/AIAD-250-ci-minutes` · Workflow change: the Tech Lead pushes (ADR-014)
 
@@ -42,3 +48,4 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): PR #60 review round 1: the gate applies to pull_request only (every push runs everything); three-dot diff; claude-review label only after headRefOid equals the fix commit on handoff branches, createdAt compared with the label time; check that other labels do not cancel a running review.
 - 2026-11-19 (planner): Tech Lead 2026-11-19: CI and review cancel only PR runs, every merge to development gets its full CI run (ci.yml concurrency changes); no path gate on deploy-dev.yml and no separate task; the claude-review label exists.
 - 2026-11-19 (planner): PR #60 review round 2: the CI review job skips on this PR by workflow validation (run 43884847301, PR #34); APPROVE comes from a local code-reviewer run that the Orchestrator posts; label checks moved to after the merge.
+- 2026-11-23 (planner): PR #60 review round 4: merged origin/development (d1e3cd4); the review `if:` keeps the Dependabot skip from PR #67; the review concurrency applies to label-started runs (a push starts no review).

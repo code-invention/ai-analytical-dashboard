@@ -12,7 +12,7 @@ The CI `audit` job checks the frontend with plain `npm audit --audit-level=high 
 ## Context
 - Tech Lead decision, 2026-11-18 (AIAD-248): a time-limited exception for picomatch GHSA-fc5q-39xc-vjpf (high, vulnerable range `<= 4.0.7`), until **2026-12-18** (UTC). On 2026-12-19 the `audit` job fails again by itself.
 - Status on 2026-11-19: the latest picomatch on npm is 4.0.7, so no fix exists yet. picomatch reaches `frontend/` only through dev dependencies: vite, vitest, @vitest/coverage-v8, @vitejs/plugin-react, tinyglobby, fdir and jest-util.
-- **Where the exception lives** (checked on `development` 811e925). The item first named only `ci.yml`; the logic is in `scripts/`:
+- **Where the exception lives** (checked on `development` d1e3cd4). The item first named only `ci.yml`; the logic is in `scripts/`:
   - `scripts/audit-gate.mjs`: the `EXCEPTION` constant (`id`, `expires: '2026-12-18'`, `followUp: 'AIAD-249'`) and the gate logic. It exists only for this exception (its header says "Removal: AIAD-249").
   - `scripts/audit-gate.test.mjs`: the tests of that logic. They run in the `validate-project` job (`npm test --prefix scripts`, line coverage >= 80%).
   - `.github/workflows/ci.yml`, job `audit`: a five-line comment block, the step name "npm audit frontend (fails on high or critical; GHSA-fc5q-39xc-vjpf excepted until 2026-12-18)", and a run block that writes `npm audit --json` to `$RUNNER_TEMP/frontend-audit.json` and pipes it to `node scripts/audit-gate.mjs`.
