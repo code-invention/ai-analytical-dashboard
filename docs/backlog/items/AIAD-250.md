@@ -3,7 +3,7 @@ key: AIAD-250
 type: task
 title: "CI minutes: skip backend and frontend jobs on docs-only changes, cancel
   stale runs, run the Claude review less often"
-status: ready
+status: in_progress
 parent: AIAD-76
 labels:
   - devops
@@ -49,3 +49,4 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): Tech Lead 2026-11-19: CI and review cancel only PR runs, every merge to development gets its full CI run (ci.yml concurrency changes); no path gate on deploy-dev.yml and no separate task; the claude-review label exists.
 - 2026-11-19 (planner): PR #60 review round 2: the CI review job skips on this PR by workflow validation (run 43884847301, PR #34); APPROVE comes from a local code-reviewer run that the Orchestrator posts; label checks moved to after the merge.
 - 2026-11-23 (planner): PR #60 review round 4: merged origin/development (d1e3cd4); the review `if:` keeps the Dependabot skip from PR #67; the review concurrency applies to label-started runs (a push starts no review).
+- 2026-11-23 (devops-engineer): ready -> in_progress
