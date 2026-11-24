@@ -19,6 +19,9 @@ dependencies = [
     "pyjwt[crypto]>=2.9",
 ]
 
+[project.scripts]
+aiad = "aiad.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
