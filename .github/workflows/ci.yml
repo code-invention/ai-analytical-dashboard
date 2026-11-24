@@ -57,7 +57,7 @@ jobs:
         run: >-
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" -w /repo
           rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
-          -color .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml
+          -color .github/workflows/deploy-dev.yml .github/workflows/promote-staging.yml .github/workflows/ci.yml
       # The board is generated and not committed (AIAD-235); show it in the job summary instead.
       - name: Board in the job summary
         if: hashFiles('docs/backlog/items/*.md') != ''
@@ -144,6 +144,58 @@ jobs:
         run: npx playwright install --with-deps chromium firefox
       - name: End-to-end tests (Chromium and Firefox)
         run: npm run e2e
+
+  # AIAD-242: skeleton.spec.ts against the real web (nginx), api and db, built from this commit.
+  # The values in env: are CI-only placeholders, not secrets; they override deploy/.env.example.
+  e2e-stack:
+    name: e2e-stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      AIAD_OWNER_DB_PASSWORD: ci-only-not-a-secret
+      AIAD_APP_DB_PASSWORD: ci-only-not-a-secret
+      AIAD_WORKER_DB_PASSWORD: ci-only-not-a-secret
+      AI_PROVIDER: openai
+      OPENAI_BASE_URL: https://ci.invalid/v1
+      OPENAI_API_KEY: ci-only-not-a-secret
+      AI_CHAT_MODEL: ci-only-model
+      AI_EMBEDDING_MODEL: ci-only-model
+      COMPOSE: >-
+        docker compose -p aiad-e2e --env-file deploy/.env.example
+        -f deploy/compose.yaml -f deploy/compose.e2e.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies and Chromium
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Build, migrate and start web, api and db
+        run: |
+          docker network create edge
+          $COMPOSE build web api
+          $COMPOSE run --rm migrate
+          $COMPOSE up -d --wait --wait-timeout 180 web api db
+      # One worker and one project: the rate-limit test shares the probe bucket with the others.
+      - name: End-to-end tests against the stack
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8080
+        run: npx playwright test e2e/skeleton.spec.ts --project=chromium --workers=1
+      - name: Logs of web and api
+        if: failure()
+        run: $COMPOSE logs web api
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v
 
   audit:
     name: audit
