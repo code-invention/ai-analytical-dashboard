@@ -1,0 +1,12 @@
+# CI and local tests only. Never copy it to a VM.
+# Adds local builds and one published port to deploy/compose.yaml (AIAD-242).
+services:
+  web:
+    build:
+      context: ../frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  api:
+    build:
+      context: ../backend

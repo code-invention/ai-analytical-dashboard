@@ -147,6 +147,7 @@ async def test_req066_worker_engine_uses_worker_role_and_pool_size() -> None:
             "aiad_env": "production",
             "aiad_app_db_password": "a",
             "aiad_worker_db_password": "w",
+            "session_secret": "s",
             "database_pool_size": 3,
         }
     )
@@ -160,6 +161,8 @@ async def test_req066_worker_engine_uses_worker_role_and_pool_size() -> None:
 
 @pytest.mark.req("REQ-066")
 def test_req066_worker_url_needs_a_password_outside_dev() -> None:
-    settings = Settings.model_validate({"aiad_env": "staging", "aiad_app_db_password": "a"})
+    settings = Settings.model_validate(
+        {"aiad_env": "staging", "aiad_app_db_password": "a", "session_secret": "s"}
+    )
     with pytest.raises(ValueError, match="AIAD_WORKER_DB_PASSWORD"):
         settings.worker_database_url()
