@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-128.md](../../tasks/AIAD-128.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #17 review: deploy/compose.yaml runs the worker as python -m aiad.worker. This task plans aiad.sync.worker. Either provide an aiad.worker entry point or change the compose command in this PR, so the worker does not crash-loop on Dev.
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: split into PR-A (migration, queue, isolation; risk:high) and PR-B (worker, scheduler, apscheduler; risk:medium), as the reviewer proposed. PR-B depends on PR-A.

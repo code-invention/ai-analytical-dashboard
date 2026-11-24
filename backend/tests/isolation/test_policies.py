@@ -35,10 +35,21 @@ def test_req066_every_table_has_a_policy(owner_engine: Engine) -> None:
     assert sorted(tables - covered) == []
 
 
+# Worker policies that read across tenants on purpose (architecture 3.2): dequeue and lease on
+# app.job, and the purge of finished jobs. Each maps to its expected (command, roles).
+CROSS_TENANT_WORKER_POLICIES = {
+    "app.job.worker_select": ("SELECT", {"aiad_worker"}),
+    "app.job.worker_update": ("UPDATE", {"aiad_worker"}),
+    "app.job.worker_delete": ("DELETE", {"aiad_worker"}),
+}
+
+
 @pytest.mark.req("REQ-066")
 def test_req066_every_policy_filters_by_the_tenant_setting(owner_engine: Engine) -> None:
     unfiltered = [_name(p) for p in _policies(owner_engine) if "app.tenant_id" not in p["expr"]]
-    assert unfiltered == []
+    assert sorted(unfiltered) == sorted(CROSS_TENANT_WORKER_POLICIES)
+    by_name = {_name(p): (p["cmd"], p["roles"]) for p in _policies(owner_engine)}
+    assert {name: by_name[name] for name in unfiltered} == CROSS_TENANT_WORKER_POLICIES
 
 
 @pytest.mark.req("REQ-066")
