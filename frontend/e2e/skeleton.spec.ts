@@ -16,6 +16,11 @@ const sameHeaders = (headers: Record<string, string>) => {
 test('[REQ-062] the page shows "db ok" through web, api and db, with no CSP violation', async ({ page }) => {
   const problems: string[] = [];
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  // The stack has no Entra login; a signed-in user is mocked so the page shell renders.
+  const tenant = { id: 't1', name: 'Tenant One', roles: ['management'] };
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { userId: 'u1', activeTenant: tenant, roles: ['management'], tenants: [tenant] } }),
+  );
   await page.goto('/');
   await expect(page.getByText('db ok')).toBeVisible();
   expect(problems).toEqual([]);
