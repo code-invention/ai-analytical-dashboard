@@ -2,7 +2,7 @@
 key: AIAD-126
 type: task
 title: Add login redirect, no-access page, tenant switch and sign-out to the frontend
-status: ready
+status: in_review
 parent: AIAD-62
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1230
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/83
 ---
 ## Goal
 The SPA redirects to `/api/auth/login?returnTo=<path>` on 401, shows a "no access" page for users without a role, shows the active tenant in the header with a switch for multi-tenant users, sends the CSRF header on every state-changing call, and offers sign-out.
@@ -32,3 +33,5 @@ Brief: [docs/tasks/AIAD-126.md](../../tasks/AIAD-126.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24: ready -> in_progress
+- 2026-11-24: in_progress -> in_review
