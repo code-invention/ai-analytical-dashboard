@@ -2,7 +2,7 @@
 key: AIAD-119
 type: task
 title: Build the synthetic data generator for tests and the eval tenant
-status: backlog
+status: ready
 parent: AIAD-90
 labels:
   - qa
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-119.md](../../tasks/AIAD-119.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-23 (orchestrator): backlog -> ready (dependencies done)

@@ -12,6 +12,7 @@ Each environment is its own Compose project with its own database, volumes, netw
 5. Make sure the external network `edge` exists (the file calls it `proxy`).
 6. Copy the folder `db-init/` next to `compose.yaml`. Postgres runs `01-roles.sh` on the first start of an empty volume. The script creates the roles and revokes EXECUTE on `set_config` and TEMPORARY on the database from PUBLIC.
 7. A database that was created before AIAD-114 needs this step once. IT Operations runs the init script as the superuser: `docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh`. The script creates the missing roles and revokes the PUBLIC privileges. Without it, `migrate` fails on purpose.
+8. A database that was created before AIAD-118 needs one more step before the first deploy that runs migration 0004. IT Operations runs `01-roles.sh` again as the superuser (it is safe to repeat). Alternatively, run `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;` as the superuser. Without the pgvector extension, `migrate` fails on purpose.
 
 `IMAGE_TAG` is a 40-hex commit SHA set by the deploy script. The file fails when it is unset. The value in `.env.example` is a placeholder.
 

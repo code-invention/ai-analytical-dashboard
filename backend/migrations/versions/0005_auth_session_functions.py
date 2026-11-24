@@ -5,14 +5,13 @@ narrow function. Both functions return only the columns the API needs, use a fix
 and grant EXECUTE only to aiad_app. The tenant policies of 0002 stay strict.
 
 Revision ID: 0005
-Revises: 0003
-(0004 is added by AIAD-118 on the same parent; the rebase that follows moves this to 0004.)
+Revises: 0004
 """
 
 from alembic import op
 
 revision = "0005"
-down_revision = "0003"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
 
