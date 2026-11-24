@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
+from aiad.auth.oidc import EntraOidc, OidcProvider
 from aiad.auth.routes import router as auth_router
 from aiad.auth.session import Lookup, SessionGuardMiddleware, lookup_session
 from aiad.config import Settings, get_settings
@@ -21,6 +22,7 @@ def create_app(
     settings: Settings | None = None,
     engine: AsyncEngine | None = None,
     probe_engine: AsyncEngine | None = None,
+    oidc: OidcProvider | None = None,
     session_lookup: Lookup | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
@@ -46,6 +48,8 @@ def create_app(
     app.state.engine = engine
     app.state.probe_engine = probe_engine
     app.state.session_secret = secret
+    app.state.settings = settings
+    app.state.oidc = oidc or EntraOidc(settings)
     app.add_middleware(
         SessionGuardMiddleware,
         lookup=session_lookup

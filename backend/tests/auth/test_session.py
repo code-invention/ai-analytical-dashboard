@@ -49,9 +49,8 @@ async def test_req050_api_paths_without_a_session_return_401_and_ping_is_gone() 
 async def test_req050_non_api_paths_and_login_routes_skip_the_guard() -> None:
     app = create_app(Settings(aiad_env="dev"))
     async with _client(app) as client:
-        # No auth router yet: login and callback pass the guard and reach the 404.
-        assert (await client.get("/api/auth/login")).status_code == 404
-        assert (await client.get("/api/auth/callback")).status_code == 404
+        assert (await client.get("/api/auth/login")).status_code != 401
+        assert (await client.get("/api/auth/callback")).status_code != 401
 
 
 @pytest.mark.req("REQ-068")
