@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+import structlog
 from sqlalchemy import func, insert, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -16,6 +17,7 @@ from aiad.model.sync import SyncRun
 from aiad.sync.raw_writer import WriteCounts
 from aiad.tenancy.worker import run_job
 
+logger = structlog.get_logger()
 JOB_TYPES = ("backfill", "incremental", "reconcile")
 
 
@@ -25,8 +27,8 @@ class RunCounts:
     written: int = 0
     unchanged: int = 0
 
-    def add(self, counts: WriteCounts) -> None:
-        self.read += counts.written + counts.unchanged
+    def add(self, counts: WriteCounts, read: int) -> None:
+        self.read += read
         self.written += counts.written
         self.unchanged += counts.unchanged
 
@@ -68,4 +70,10 @@ async def record_run(
         async def finish(session: AsyncSession) -> None:
             await session.execute(update(SyncRun).where(SyncRun.id == run_id).values(**values))
 
-        await run_job(engine, tenant_id, finish)
+        try:
+            await run_job(engine, tenant_id, finish)
+        except Exception as finish_error:
+            # Keep the job's own error; a failed close must not replace it.
+            logger.error("sync_run_close_failed", error_type=type(finish_error).__name__)
+            if error is None:
+                raise

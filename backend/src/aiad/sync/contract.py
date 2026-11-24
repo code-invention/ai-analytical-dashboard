@@ -14,7 +14,10 @@ class ConnectorDescription:
     """What a connector stores. `entities` maps entity name to its stored-field allowlist.
 
     The allowlist is data in the connector module, reviewed against the PII inventory
-    (architecture section 9). Fields are top-level payload keys.
+    (architecture section 9). Each field is a dotted path into the payload, for example
+    `status` or `fields.summary`. `write_raw` stores only listed paths whose value is a scalar
+    or a list of scalars; an object value is dropped, so list its leaf paths instead.
+    Path segments must not contain a dot.
     """
 
     source: str

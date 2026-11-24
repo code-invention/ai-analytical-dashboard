@@ -46,3 +46,17 @@ def test_req077_filter_drops_fields_outside_allowlist() -> None:
 def test_req001_hash_ignores_key_order() -> None:
     assert payload_hash({"a": 1, "b": 2}) == payload_hash({"b": 2, "a": 1})
     assert payload_hash({"a": 1}) != payload_hash({"a": 2})
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_dotted_path_keeps_only_the_listed_nested_field() -> None:
+    payload = {"fields": {"summary": "Synthetic", "reporter": {"email": "a@example.invalid"}}}
+    allowed = frozenset({"fields.summary"})
+    assert filter_payload(allowed, payload) == {"fields": {"summary": "Synthetic"}}
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_object_value_is_dropped_even_when_its_key_is_listed() -> None:
+    payload = {"fields": {"summary": "x", "iban": "XX00"}, "tags": ["a", "b"], "items": [{"k": 1}]}
+    allowed = frozenset({"fields", "tags", "items", "missing.path", "tags.deeper"})
+    assert filter_payload(allowed, payload) == {"tags": ["a", "b"]}

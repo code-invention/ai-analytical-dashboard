@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from aiad.sync.contract import RawRecord
+from aiad.sync.contract import ConnectorDescription, RawRecord
 from aiad.sync.raw_writer import UnknownEntityError, WriteCounts, write_raw
 from aiad.tenancy.worker import run_job
 from sync.conftest import OTHER_TENANT, TENANT
@@ -111,3 +111,22 @@ async def test_req016_tenant_does_not_see_the_other_tenants_raw_rows(
 ) -> None:
     await _write(worker_engine, source, RawRecord("issue", "SYN-1", {"key": "SYN-1"}))
     assert await _rows(worker_engine, source, OTHER_TENANT) == []
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_nested_never_store_field_is_not_stored(
+    worker_engine: AsyncEngine, source: str, migrated_url: str
+) -> None:
+    description = ConnectorDescription(source, {"issue": frozenset({"key", "fields.summary"})})
+    payload = {
+        "key": "SYN-1",
+        "fields": {"summary": "Synthetic", "reporter": {"emailAddress": "a@example.invalid"}},
+    }
+
+    async def job(session: AsyncSession) -> WriteCounts:
+        return await write_raw(session, TENANT, description, [RawRecord("issue", "SYN-1", payload)])
+
+    await run_job(worker_engine, TENANT, job)
+    stored = (await _rows(worker_engine, source))[0][2]
+    assert stored == {"key": "SYN-1", "fields": {"summary": "Synthetic"}}
+    assert "example.invalid" not in str(stored)

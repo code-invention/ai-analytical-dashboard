@@ -17,6 +17,7 @@ from aiad.model.raw import Record
 from aiad.sync.contract import ConnectorDescription, RawRecord
 
 _BATCH = 500
+_MISSING = object()
 
 
 class UnknownEntityError(Exception):
@@ -29,8 +30,40 @@ class WriteCounts:
     unchanged: int
 
 
+def _pick(node: Any, path: list[str]) -> Any:
+    """Value at a dotted path, or _MISSING; only plain objects are walked."""
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return _MISSING
+        node = node[key]
+    return node
+
+
+def _is_leaf(value: Any) -> bool:
+    if isinstance(value, dict):
+        return False
+    if isinstance(value, list):
+        return all(_is_leaf(item) for item in value)
+    return True
+
+
 def filter_payload(allowlist: frozenset[str], payload: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in payload.items() if key in allowlist}
+    """Keep only the allowlisted dotted paths; the output is rebuilt, never pruned.
+
+    A path keeps a scalar or a list of scalars. A value that is an object (or a list holding
+    one) is dropped, so a nested never-store field cannot ride along: list its leaf paths.
+    """
+    kept: dict[str, Any] = {}
+    for dotted in sorted(allowlist):
+        path = dotted.split(".")
+        value = _pick(payload, path)
+        if value is _MISSING or not _is_leaf(value):
+            continue
+        target = kept
+        for key in path[:-1]:
+            target = target.setdefault(key, {})
+        target[path[-1]] = value
+    return kept
 
 
 def payload_hash(payload: dict[str, Any]) -> str:

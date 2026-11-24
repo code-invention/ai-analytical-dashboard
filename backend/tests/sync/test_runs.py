@@ -5,7 +5,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
-from aiad.sync.raw_writer import write_raw
+from aiad.sync import runs
+from aiad.sync.raw_writer import WriteCounts, write_raw
 from aiad.sync.runs import record_run
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
@@ -36,7 +37,7 @@ async def test_req001_successful_run_leaves_one_complete_row(
             async def job(session: AsyncSession, records: Any = page.records) -> Any:
                 return await write_raw(session, TENANT, connector.describe(), records)
 
-            counts.add(await run_job(worker_engine, TENANT, job))
+            counts.add(await run_job(worker_engine, TENANT, job), len(page.records))
     (row,) = await _runs(worker_engine, source)
     assert (row["tenant_id"], row["source"], row["job_type"]) == (TENANT, source, "backfill")
     assert (row["status"], row["error"]) == ("success", None)
@@ -139,3 +140,34 @@ async def test_req016_admin_edits_own_connector_but_not_another_tenants(
                 await session.execute(insert, {"t": OTHER_TENANT, "s": source})
     finally:
         await app_engine.dispose()
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_read_count_is_the_number_of_records_in_the_pages(
+    worker_engine: AsyncEngine, source: str
+) -> None:
+    async with record_run(worker_engine, TENANT, source, "incremental") as counts:
+        counts.add(WriteCounts(written=1, unchanged=0), read=3)  # a page repeated two keys
+    (row,) = await _runs(worker_engine, source)
+    assert (row["records_read"], row["records_written"]) == (3, 1)
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_failed_close_does_not_hide_the_job_error(
+    worker_engine: AsyncEngine, source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+    real = run_job
+
+    async def flaky(engine: AsyncEngine, tenant_id: str, job: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise ConnectionError("close failed")
+        return await real(engine, tenant_id, job)
+
+    monkeypatch.setattr(runs, "run_job", flaky)
+    with pytest.raises(RuntimeError, match="job error"):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise RuntimeError("job error")
+    assert calls == 2
