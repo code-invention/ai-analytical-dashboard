@@ -14,7 +14,12 @@ from aiad.tenancy.context import TenantContext
 
 MANAGEMENT = "management"
 ADMIN = "admin"
-EXEMPT_PATHS = ("/health", "/api/auth/")
+# Only these routes may rely on a session alone; every other route needs a role guard.
+SESSION_ONLY_PATHS = frozenset({"/api/me", "/api/me/active-tenant"})
+
+
+def is_exempt(path: str) -> bool:
+    return path == "/health" or path.startswith("/api/auth/")
 
 
 class AccessDeniedError(Exception):
@@ -75,9 +80,13 @@ def route_label(route: RouteContext) -> str:
 
 
 def unguarded_routes(app: FastAPI) -> list[str]:
-    """API routes outside the exempt set that carry no role guard."""
+    """Non-exempt routes with no role guard, or a session guard off the allow-list."""
     return [
         route_label(route)
         for route in api_routes(app)
-        if not (route.path or "").startswith(EXEMPT_PATHS) and not guards_of(route)
+        if not is_exempt(route.path or "")
+        and not (
+            guards_of(route) - {require_session}
+            or (require_session in guards_of(route) and route.path in SESSION_ONLY_PATHS)
+        )
     ]

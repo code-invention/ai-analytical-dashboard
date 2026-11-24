@@ -6,11 +6,12 @@ from pydantic import SecretStr
 
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.guards import (
-    EXEMPT_PATHS,
     api_routes,
     guards_of,
+    is_exempt,
     require_admin,
     require_management,
+    require_session,
     unguarded_routes,
 )
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
@@ -44,11 +45,7 @@ def _app(roles: tuple[str, ...]) -> FastAPI:
 
 
 def _routes(app: FastAPI, guard: object) -> list[RouteContext]:
-    return [
-        r
-        for r in api_routes(app)
-        if not (r.path or "").startswith(EXEMPT_PATHS) and guard in guards_of(r)
-    ]
+    return [r for r in api_routes(app) if not is_exempt(r.path or "") and guard in guards_of(r)]
 
 
 async def _call(app: FastAPI, route: RouteContext) -> httpx.Response:
@@ -132,3 +129,23 @@ async def test_guard_denies_when_no_tenant_context_is_set() -> None:
 
     with pytest.raises(AccessDeniedError):
         require_session(Request({"type": "http", "state": {}}))
+
+
+@pytest.mark.req("REQ-053")
+def test_registry_reports_a_session_only_route_outside_the_allow_list() -> None:
+    app = _app(("management",))
+
+    @app.get("/api/secret-data", dependencies=[Depends(require_session)])
+    async def secret() -> dict[str, str]:
+        return {}
+
+    assert unguarded_routes(app) == ["['GET'] /api/secret-data"]
+
+
+@pytest.mark.req("REQ-053")
+def test_health_exemption_matches_exactly() -> None:
+    assert is_exempt("/health")
+    assert not is_exempt("/healthz")
+    assert not is_exempt("/health/data")
+    assert is_exempt("/api/auth/login")
+    assert not is_exempt("/api/authx")
