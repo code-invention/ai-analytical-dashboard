@@ -11,7 +11,7 @@ down_revision = "0008"
 branch_labels = None
 depends_on = None
 
-# Policy SQL is inline on purpose: a later code change must not alter what 0007 does.
+# Policy SQL is inline on purpose: a later code change must not alter what 0009 does.
 TENANT_MATCH = "tenant_id = NULLIF(current_setting('app.tenant_id', true), '')"
 ADMIN_OR_MANAGEMENT = (
     "string_to_array(current_setting('app.roles', true), ',') && ARRAY['admin', 'management']"

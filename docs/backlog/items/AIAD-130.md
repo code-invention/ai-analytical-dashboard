@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1270
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/89
 ---
 ## Goal
 One `SourceClient` (httpx) that allows only GET (and the documented read-only POST search endpoints listed per source), reads remaining-request headers, slows down under the reserve, uses at most `SOURCE_QUOTA_SHARE` (0.5) of the remaining quota (MOCO max 60 per 2 minutes), waits `Retry-After` on 429 without failing, persists budgets to `app.source_budget`, and a test recorder that fails on any write method.
@@ -41,3 +42,4 @@ Brief: [docs/tasks/AIAD-130.md](../../tasks/AIAD-130.md) · Requirements: REQ-01
 - 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: the 400-line limit is waived for this task (718 changed lines, about half tests).
 - 2026-11-24 (orchestrator): 2026-11-24 Migration order: AIAD-130 keeps 0009 and merges before AIAD-128 PR-A (0010).
 - 2026-11-24 (orchestrator): in_progress -> done
+- 2026-11-24 (orchestrator): PR #89: code-reviewer APPROVE on 0fec8ef, CI green. Low findings handled in the close commit; the admin_read policy test on app.source_budget moved to AIAD-131.
