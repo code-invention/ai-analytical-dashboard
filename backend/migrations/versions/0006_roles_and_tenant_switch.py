@@ -8,6 +8,9 @@ Revision ID: 0006
 Revises: 0005
 """
 
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
 from alembic import op
 
 revision = "0006"
@@ -27,11 +30,16 @@ DECLARE
   v_roles text[];
   v_user uuid;
 BEGIN
-  -- A tenant dropped from the groups loses its roles; the row stays for the user history.
-  UPDATE app.user_account u SET roles = '{}'
-  WHERE u.entra_object_id = p_oid
-    AND NOT EXISTS (SELECT 1 FROM app.tenant_group_map m
-                    WHERE m.tenant_id = u.tenant_id AND m.group_object_id = ANY (p_groups));
+  -- A tenant dropped from the groups loses its roles and its sessions (REQ-052).
+  WITH cleared AS (
+    UPDATE app.user_account u SET roles = '{}'
+    WHERE u.entra_object_id = p_oid AND u.roles <> '{}'
+      AND NOT EXISTS (SELECT 1 FROM app.tenant_group_map m
+                      WHERE m.tenant_id = u.tenant_id AND m.group_object_id = ANY (p_groups))
+    RETURNING u.tenant_id, u.user_id
+  )
+  DELETE FROM app.web_session s USING cleared c
+  WHERE s.tenant_id = c.tenant_id AND s.user_id = c.user_id;
   INSERT INTO app.user_account AS u (tenant_id, entra_object_id, display_name, email, roles,
                                      last_login_at)
   SELECT m.tenant_id, p_oid, p_name, p_email,
@@ -56,6 +64,18 @@ END
 $$;
 """
 
+_LOOKUP = """
+CREATE OR REPLACE FUNCTION app.session_lookup(p_hash bytea)
+RETURNS TABLE (out_tenant_id text, out_user_id uuid, out_roles text[])
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT s.tenant_id, s.user_id, u.roles
+  FROM app.web_session s
+  JOIN app.user_account u ON u.tenant_id = s.tenant_id AND u.user_id = s.user_id
+  WHERE s.session_hash = p_hash AND s.expires_at > now() AND u.roles <> '{}'
+$$;
+"""
+
 _ME = """
 CREATE FUNCTION app.session_me(p_hash bytea)
 RETURNS TABLE (out_user_id uuid, out_name text, out_email text, out_active_tenant text,
@@ -66,6 +86,7 @@ AS $$
          u.tenant_id, t.display_name, u.roles
   FROM app.web_session s
   JOIN app.user_account cur ON cur.tenant_id = s.tenant_id AND cur.user_id = s.user_id
+                           AND cur.roles <> '{}'
   JOIN app.user_account u ON u.entra_object_id = cur.entra_object_id AND u.roles <> '{}'
   JOIN app.tenant t ON t.tenant_id = u.tenant_id
   WHERE s.session_hash = p_hash AND s.expires_at > now()
@@ -89,11 +110,16 @@ BEGIN
   JOIN app.user_account cur ON cur.tenant_id = s.tenant_id AND cur.user_id = s.user_id
   JOIN app.user_account t ON t.entra_object_id = cur.entra_object_id
                          AND t.tenant_id = p_tenant AND t.roles <> '{}'
-  WHERE s.session_hash = p_old AND s.expires_at > now();
+  WHERE s.session_hash = p_old AND s.expires_at > now()
+  FOR UPDATE OF s;
   IF v_user IS NULL THEN
     RETURN;
   END IF;
-  DELETE FROM app.web_session WHERE session_hash = p_old;
+  -- Two switches with one cookie: the second DELETE waits, finds no row and returns nothing.
+  DELETE FROM app.web_session WHERE session_hash = p_old AND expires_at > now();
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
   INSERT INTO app.web_session (session_hash, tenant_id, user_id, expires_at)
   VALUES (p_new, p_tenant, v_user, v_expires);
   RETURN QUERY SELECT p_tenant, v_user, v_roles;
@@ -109,6 +135,7 @@ _SIGNATURES = (
 
 def upgrade() -> None:
     op.execute(_LOGIN)
+    op.execute(_LOOKUP)
     op.execute(_ME)
     op.execute(_SWITCH)
     for signature in _SIGNATURES:
@@ -116,7 +143,18 @@ def upgrade() -> None:
         op.execute(f"GRANT EXECUTE ON FUNCTION {signature} TO aiad_app")
 
 
+def _bodies_of_0005() -> tuple[str, str]:
+    path = Path(__file__).with_name("0005_auth_session_functions.py")
+    spec = spec_from_file_location("auth_0005", path)
+    assert spec is not None and spec.loader is not None  # noqa: S101
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._LOOKUP, module._LOGIN
+
+
 def downgrade() -> None:
     for signature in reversed(_SIGNATURES):
         op.execute(f"DROP FUNCTION IF EXISTS {signature}")
-    # login_create_session keeps its 0006 body: it replaced the function and 0005 drops it.
+    lookup, login = _bodies_of_0005()
+    for body in (lookup, login):
+        op.execute(body.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION"))

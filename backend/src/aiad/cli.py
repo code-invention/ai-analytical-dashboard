@@ -26,6 +26,7 @@ async def _seed(tenant: str, months: int, scale: ScaleName, seed: int, never_sto
         sys.stdout.write(f"{table}: {rows} inserted\n")
 
 
+FOREIGN_KEY_VIOLATION = "23503"
 ROLES = ("management", "admin")
 
 
@@ -47,7 +48,9 @@ async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
     engine = create_async_engine(get_settings().owner_database_url())
     try:
         created = await set_tenant_group(engine, tenant, role, group_id)
-    except IntegrityError:
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
+            raise
         sys.stderr.write(f"unknown tenant: {tenant}\n")
         return 1
     finally:

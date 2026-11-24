@@ -42,7 +42,8 @@ async def put_active_tenant(body: ActiveTenantBody, request: Request) -> Respons
     if switched is None:
         return problem(403, "No access", "You have no role in that tenant.", request.url.path)
     me = await load_me(engine, hash_session_id(new_id))
-    assert me is not None  # noqa: S101  (the session was created one call earlier)
+    if me is None:
+        return problem(401, "Unauthorized", "A valid session is required.", request.url.path)
     response = JSONResponse(me.to_json())
     set_session_cookie(response, new_id, settings.session_absolute_hours * 3600)
     return response

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
@@ -5,6 +6,7 @@ import httpx
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad import cli
@@ -179,3 +181,56 @@ def test_req052_cli_rejects_an_unknown_role_and_an_empty_group() -> None:
         cli.main(["tenant-groups", "set", "code-invention", "owner", "g-1"])
     with pytest.raises(SystemExit):
         cli.main(["tenant-groups", "set", "code-invention", "admin", " "])
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-052")
+async def test_req052_session_of_a_user_removed_from_all_groups_is_ended_at_the_next_login(
+    env: Env,
+) -> None:
+    client, idp, _ = env
+    old = await _login(client, idp, MGMT_CI)
+    assert (
+        await client.post("/api/widgets/validate", json={}, cookies={SESSION_COOKIE: old})
+    ).status_code == 422
+    assert await _login(client, idp, "g-unmapped") == ""
+    assert (await client.get("/api/me", cookies={SESSION_COOKIE: old})).status_code == 401
+    gone = await client.post("/api/widgets/validate", json={}, cookies={SESSION_COOKIE: old})
+    assert gone.status_code == 401
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-052")
+async def test_req052_active_tenant_that_lost_its_roles_gives_401_not_500(env: Env) -> None:
+    client, idp, _ = env
+    device_a = await _login(client, idp, MGMT_CI, ADMIN_EW)
+    await _login(client, idp, ADMIN_EW)  # device B: Code Invention group is gone
+    assert (await client.get("/api/me", cookies={SESSION_COOKIE: device_a})).status_code == 401
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-051")
+async def test_req051_two_switches_with_one_cookie_leave_one_live_session(env: Env) -> None:
+    client, idp, _ = env
+    old = await _login(client, idp, MGMT_CI, ADMIN_EW)
+    results = await asyncio.gather(
+        *(
+            client.put(
+                "/api/me/active-tenant", json={"tenantId": "ew-tec"}, cookies={SESSION_COOKIE: old}
+            )
+            for _ in range(2)
+        )
+    )
+    codes = sorted(r.status_code for r in results)
+    assert codes[0] == 200 and codes[1] in (401, 403)  # one winner; the loser is refused
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-052")
+async def test_req052_cli_re_raises_errors_other_than_an_unknown_tenant(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, _, settings = env
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    with pytest.raises(IntegrityError):
+        await cli._tenant_groups_set("code-invention", "bogus-role", "g-x")
