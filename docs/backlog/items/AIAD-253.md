@@ -2,7 +2,7 @@
 key: AIAD-253
 type: task
 title: Add the MSAL login and callback routes for Entra ID
-status: in_review
+status: done
 parent: AIAD-62
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-253.md](../../tasks/AIAD-253.md) · Requirements: REQ-05
 - 2026-11-19 (tech-lead): split from AIAD-122 (PR #63). This item is the second PR; its branch is stacked on `feat/AIAD-122-entra-login-callback-session`.
 - 2026-11-19: created; backlog -> in_progress
 - 2026-11-19: in_progress -> in_review
+- 2026-11-24 (orchestrator): in_review -> done
