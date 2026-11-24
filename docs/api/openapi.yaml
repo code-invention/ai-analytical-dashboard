@@ -127,7 +127,7 @@ paths:
   /api/me/active-tenant:
     put:
       tags: [me]
-      summary: Switch the active tenant; rotates the session (OQ-23)
+      summary: Switch the active tenant; 403 when the user has no role there; rotates the session (OQ-23)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true

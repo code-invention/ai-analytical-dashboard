@@ -5,6 +5,7 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
+OWNER_DB_ROLE = "aiad_owner"
 APP_DB_ROLE = "aiad_app"
 WORKER_DB_ROLE = "aiad_worker"
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     database_port: int = 5432
     database_name: str = "aiad"
     database_pool_size: int = 5
+    aiad_owner_db_password: SecretStr = SecretStr("")
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
     entra_tenant_id: str = ""
@@ -81,6 +83,11 @@ class Settings(BaseSettings):
 
     def database_url(self) -> URL:
         return self._url(APP_DB_ROLE, self.aiad_app_db_password)
+
+    def owner_database_url(self) -> URL:
+        if self.aiad_env != "dev" and not self.aiad_owner_db_password.get_secret_value():
+            raise ValueError("AIAD_OWNER_DB_PASSWORD must be set when AIAD_ENV is not dev")
+        return self._url(OWNER_DB_ROLE, self.aiad_owner_db_password)
 
     def worker_database_url(self) -> URL:
         if self.aiad_env != "dev" and not self.aiad_worker_db_password.get_secret_value():

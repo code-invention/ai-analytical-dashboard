@@ -1,9 +1,13 @@
-"""Command line entry point: `aiad seed-synthetic` (REQ-078)."""
+"""Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052)."""
 
 import argparse
 import asyncio
 import sys
 from collections.abc import Sequence
+
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.config import get_settings
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
@@ -22,6 +26,36 @@ async def _seed(tenant: str, months: int, scale: ScaleName, seed: int, never_sto
         sys.stdout.write(f"{table}: {rows} inserted\n")
 
 
+ROLES = ("management", "admin")
+
+
+async def set_tenant_group(engine: AsyncEngine, tenant: str, role: str, group_id: str) -> bool:
+    """Map an Entra group to (tenant, role); False when the row already existed."""
+    async with engine.begin() as conn:
+        result = await conn.execute(
+            text(
+                "INSERT INTO app.tenant_group_map (tenant_id, group_object_id, role)"
+                " VALUES (:tenant, :group, :role) ON CONFLICT DO NOTHING"
+            ),
+            {"tenant": tenant, "group": group_id, "role": role},
+        )
+    return result.rowcount == 1
+
+
+async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
+    # Only aiad_owner can write the map; the API role has SELECT only (ADR-004).
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        created = await set_tenant_group(engine, tenant, role, group_id)
+    except IntegrityError:
+        sys.stderr.write(f"unknown tenant: {tenant}\n")
+        return 1
+    finally:
+        await engine.dispose()
+    sys.stdout.write(f"{tenant} {role} {group_id}: {'added' if created else 'already set'}\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aiad")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -31,7 +65,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     seed.add_argument("--scale", choices=sorted(SCALES), default="small")
     seed.add_argument("--seed", type=int, default=DEFAULT_SEED)
     seed.add_argument("--with-never-store", action="store_true", help="add never-store raw values")
+    groups = commands.add_parser("tenant-groups", help="manage the Entra group map")
+    group_commands = groups.add_subparsers(dest="action", required=True)
+    set_group = group_commands.add_parser("set", help="map a group object ID to a tenant role")
+    set_group.add_argument("tenant")
+    set_group.add_argument("role", choices=ROLES)
+    set_group.add_argument("group_object_id")
     args = parser.parse_args(argv)
+    if args.command == "tenant-groups" and not args.group_object_id.strip():
+        parser.error("group_object_id must not be empty")
+    if args.command == "tenant-groups":
+        return asyncio.run(_tenant_groups_set(args.tenant, args.role, args.group_object_id))
     asyncio.run(_seed(args.tenant, args.months, args.scale, args.seed, args.with_never_store))
     return 0
 

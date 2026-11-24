@@ -1,0 +1,73 @@
+"""Roles per tenant and the tenant switch (AIAD-124, REQ-051, REQ-052).
+
+Roles are written at login (migration 0006). These calls read them and rotate the session.
+"""
+
+from dataclasses import dataclass
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from aiad.auth.session import SessionInfo
+
+
+@dataclass(frozen=True)
+class TenantRoles:
+    id: str
+    name: str
+    roles: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Me:
+    user_id: str
+    name: str
+    email: str
+    active_tenant: str
+    tenants: tuple[TenantRoles, ...]
+
+    def to_json(self) -> dict[str, object]:
+        active = next(t for t in self.tenants if t.id == self.active_tenant)
+        return {
+            "userId": self.user_id,
+            "name": self.name,
+            "email": self.email,
+            "activeTenant": {"id": active.id, "name": active.name},
+            "roles": list(active.roles),
+            "tenants": [{"id": t.id, "name": t.name, "roles": list(t.roles)} for t in self.tenants],
+        }
+
+
+async def load_me(engine: AsyncEngine, session_hash: bytes) -> Me | None:
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text("SELECT * FROM app.session_me(:h)"),
+                {"h": session_hash},
+            )
+        ).all()
+    if not rows:
+        return None
+    first = rows[0]
+    tenants = tuple(
+        TenantRoles(r.out_tenant_id, r.out_tenant_name, tuple(r.out_roles)) for r in rows
+    )
+    return Me(
+        str(first.out_user_id), first.out_name, first.out_email, first.out_active_tenant, tenants
+    )
+
+
+async def switch_tenant(
+    engine: AsyncEngine, old_hash: bytes, new_hash: bytes, tenant_id: str
+) -> SessionInfo | None:
+    """Move the session to another tenant of the same user; the old session ID dies."""
+    async with engine.begin() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT * FROM app.switch_tenant(:old, :new, :tenant)"),
+                {"old": old_hash, "new": new_hash, "tenant": tenant_id},
+            )
+        ).first()
+    if row is None:
+        return None
+    return SessionInfo(str(row.out_tenant_id), str(row.out_user_id), tuple(row.out_roles))
