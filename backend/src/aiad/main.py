@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -10,9 +10,10 @@ from aiad.api.me import router as me_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
+from aiad.auth.guards import AccessDeniedError, require_management, require_session
 from aiad.auth.oidc import EntraOidc, OidcProvider
 from aiad.auth.routes import router as auth_router
-from aiad.auth.session import Lookup, SessionGuardMiddleware, lookup_session
+from aiad.auth.session import Lookup, SessionGuardMiddleware, lookup_session, problem
 from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
 from aiad.health import router as health_router
@@ -61,7 +62,12 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
     app.include_router(auth_router)
-    app.include_router(me_router)
-    app.include_router(widgets_router)
+    app.include_router(me_router, dependencies=[Depends(require_session)])
+    app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.add_exception_handler(RequestValidationError, problem_details_handler)
+
+    async def access_denied(request: Request, exc: Exception) -> Response:
+        return problem(403, "Forbidden", str(exc), request.url.path)
+
+    app.add_exception_handler(AccessDeniedError, access_denied)
     return app
