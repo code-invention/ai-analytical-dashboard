@@ -761,12 +761,12 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 ### REQ-052: Assign roles from Entra ID groups per tenant
 
 - **Tracker:** AIAD-64 · **Priority:** Must · **PRD:** 2, 4.10 · **Labels:** backend, risk:high
-- **Story:** As an Admin, I want AIAD roles to come from the Entra groups "AIAD Management" and "AIAD Admin" of each tenant, so that IT Operations manages access in one place.
+- **Story:** As an Admin, I want AIAD roles to come from the Entra groups `AIAD-<Tenant>-Management` and `AIAD-<Tenant>-Admin` of each tenant, so that IT Operations manages access in one place.
 
 **Acceptance criteria**
 
-- Given a member of a tenant's "AIAD Management" group, when the user signs in, then the user has the Management role in that tenant.
-- Given a member of a tenant's "AIAD Admin" group, when the user signs in, then the user has the Admin role in that tenant.
+- Given a member of a tenant's `AIAD-<Tenant>-Management` group, when the user signs in, then the user has the Management role in that tenant.
+- Given a member of a tenant's `AIAD-<Tenant>-Admin` group, when the user signs in, then the user has the Admin role in that tenant.
 - Given a user in no AIAD group, when the user signs in, then AIAD shows "no access" and no data.
 - Given a group change in Entra ID, when the user signs in again, then AIAD applies the new roles.
 
