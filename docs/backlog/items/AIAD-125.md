@@ -2,7 +2,7 @@
 key: AIAD-125
 type: task
 title: Add route role guards so Admin-only users get 403 on data APIs
-status: in_review
+status: done
 parent: AIAD-65
 labels:
   - backend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-125.md](../../tasks/AIAD-125.md) · Requirements: REQ-05
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24: ready -> in_progress
 - 2026-11-24: in_progress -> in_review
+- 2026-11-24 (orchestrator): Malformed JSON gets 422 before the role guard; no data exposed (review #82).
+- 2026-11-24 (orchestrator): in_review -> done
