@@ -3,7 +3,7 @@ key: AIAD-135
 type: task
 title: Add app.excluded_page and the Admin excluded-pages API with the initial
   list per tenant
-status: backlog
+status: ready
 parent: AIAD-69
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-135.md](../../tasks/AIAD-135.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)

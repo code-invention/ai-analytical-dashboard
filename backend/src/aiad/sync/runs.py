@@ -1,0 +1,79 @@
+"""Run log in app.sync_run (REQ-001, REQ-058).
+
+The row is written in its own transactions, so a failed job (rolled back) still leaves a
+'failed' row. `error` holds the exception class only: no record content in logs (REQ-077).
+"""
+
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+
+import structlog
+from sqlalchemy import func, insert, update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from aiad.model.sync import SyncRun
+from aiad.sync.raw_writer import WriteCounts
+from aiad.tenancy.worker import run_job
+
+logger = structlog.get_logger()
+JOB_TYPES = ("backfill", "incremental", "reconcile")
+
+
+@dataclass
+class RunCounts:
+    read: int = 0
+    written: int = 0
+    unchanged: int = 0
+
+    def add(self, counts: WriteCounts, read: int) -> None:
+        self.read += read
+        self.written += counts.written
+        self.unchanged += counts.unchanged
+
+
+@asynccontextmanager
+async def record_run(
+    engine: AsyncEngine, tenant_id: str, source: str, job_type: str
+) -> AsyncIterator[RunCounts]:
+    """Insert a 'running' row, yield the counters, then close the row as success or failed."""
+    if job_type not in JOB_TYPES:
+        raise ValueError(f"unknown job type {job_type!r}")
+    counts = RunCounts()
+
+    async def start(session: AsyncSession) -> uuid.UUID:
+        result = await session.execute(
+            insert(SyncRun)
+            .values(tenant_id=tenant_id, source=source, job_type=job_type)
+            .returning(SyncRun.id)
+        )
+        return result.scalar_one()
+
+    run_id = await run_job(engine, tenant_id, start)
+    error: str | None = None
+    try:
+        yield counts
+    except BaseException as exc:
+        error = type(exc).__name__
+        raise
+    finally:
+        values = {
+            "ended_at": func.now(),
+            "records_read": counts.read,
+            "records_written": counts.written,
+            "records_unchanged": counts.unchanged,
+            "status": "failed" if error else "success",
+            "error": error,
+        }
+
+        async def finish(session: AsyncSession) -> None:
+            await session.execute(update(SyncRun).where(SyncRun.id == run_id).values(**values))
+
+        try:
+            await run_job(engine, tenant_id, finish)
+        except Exception as finish_error:
+            # Keep the job's own error; a failed close must not replace it.
+            logger.error("sync_run_close_failed", error_type=type(finish_error).__name__)
+            if error is None:
+                raise

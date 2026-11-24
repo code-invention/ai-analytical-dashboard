@@ -2,7 +2,7 @@
 key: AIAD-127
 type: task
 title: Define the connector contract, the allowlisted raw writer and the sync tables
-status: ready
+status: done
 parent: AIAD-13
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1240
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/80
 ---
 ## Goal
 A Python protocol `Connector` (`describe()`, `test_connection()`, `backfill(cursor)`, `incremental(cursor)`, `reconcile()`, `live_lookup(kind, ref)`), one `write_raw()` that drops every field outside the `describe()` allowlist, and tables `app.connector`, `app.sync_cursor`, `app.sync_run` (tenant, source, job type, start, end, counts, status, error) with RLS.
@@ -32,3 +33,6 @@ Brief: [docs/tasks/AIAD-127.md](../../tasks/AIAD-127.md) · Requirements: REQ-00
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24: ready -> in_progress
+- 2026-11-24: in_progress -> in_review
+- 2026-11-24 (orchestrator): in_review -> done

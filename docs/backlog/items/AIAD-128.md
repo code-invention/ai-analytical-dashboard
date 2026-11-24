@@ -3,7 +3,7 @@ key: AIAD-128
 type: task
 title: Build the Postgres job queue with fair lanes, the worker loop and the
   APScheduler enqueuer
-status: backlog
+status: ready
 parent: AIAD-24
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-128.md](../../tasks/AIAD-128.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #17 review: deploy/compose.yaml runs the worker as python -m aiad.worker. This task plans aiad.sync.worker. Either provide an aiad.worker entry point or change the compose command in this PR, so the worker does not crash-loop on Dev.
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
