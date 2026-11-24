@@ -3,7 +3,7 @@ key: AIAD-258
 type: task
 title: "Docs: run the Entra group-map command with the deployed IMAGE_TAG; group
   naming AIAD-<Tenant>-<Role>"
-status: backlog
+status: in_progress
 parent: AIAD-62
 labels:
   - docs
@@ -27,3 +27,4 @@ None.
 
 ## Log
 - 2026-11-24 (orchestrator): created
+- 2026-11-24 (orchestrator): backlog -> in_progress
