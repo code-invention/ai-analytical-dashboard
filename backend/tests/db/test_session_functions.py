@@ -7,7 +7,7 @@ from sqlalchemy import Connection, create_engine, text
 
 pytestmark = pytest.mark.integration
 
-LOOKUP = "SELECT * FROM app.session_lookup(:h)"
+LOOKUP = "SELECT * FROM app.session_lookup(:h, now(), 60)"
 LOGIN = (
     "SELECT * FROM app.login_create_session(:oid, 'Test User', 'test.user@example.invalid',"
     " CAST(:groups AS text[]), :h, now() + interval '8 hours')"
