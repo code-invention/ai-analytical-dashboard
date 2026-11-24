@@ -17,6 +17,9 @@ dependencies = [
     "openai>=1.60",
 ]
 
+[project.scripts]
+aiad = "aiad.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
