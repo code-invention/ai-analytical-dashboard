@@ -1,0 +1,172 @@
+"""Server session: opaque cookie ID, SHA-256 stored, lookup before a tenant is set (ADR-004).
+
+Both database calls go through SECURITY DEFINER functions (migration 0005). The API role has
+no pre-login RLS policy; the functions return only the columns named here.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+
+from aiad.tenancy.context import TenantContext
+
+SESSION_COOKIE = "__Host-aiad_session"
+LOGIN_COOKIE = "__Host-aiad_login"
+LOGIN_FLOW_SECONDS = 600
+PUBLIC_PATHS = frozenset({"/api/auth/login", "/api/auth/callback"})
+
+
+@dataclass(frozen=True)
+class Identity:
+    """The ID-token claims AIAD keeps; every Entra token is dropped before this exists."""
+
+    object_id: str
+    display_name: str
+    email: str
+    groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    tenant_id: str
+    user_id: str
+    roles: tuple[str, ...]
+
+
+Lookup = Callable[[bytes], Awaitable[SessionInfo | None]]
+
+
+def new_session_id() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_session_id(session_id: str) -> bytes:
+    return hashlib.sha256(session_id.encode()).digest()
+
+
+def set_session_cookie(response: Response, session_id: str, max_age: int) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        session_id,
+        max_age=max_age,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def _mac(secret: str, body: bytes) -> bytes:
+    return hmac.new(secret.encode(), body, hashlib.sha256).digest()
+
+
+def sign_login_state(secret: str, state: dict[str, Any]) -> str:
+    """Pack the login flow into a signed value for the short-lived login cookie."""
+    body = json.dumps({**state, "exp": int(time.time()) + LOGIN_FLOW_SECONDS}).encode()
+    return f"{_b64(body)}.{_b64(_mac(secret, body))}"
+
+
+def read_login_state(secret: str, value: str | None) -> dict[str, Any] | None:
+    if not value or "." not in value:
+        return None
+    body_part, _, mac_part = value.partition(".")
+    try:
+        body, mac = (
+            base64.urlsafe_b64decode(body_part + "=="),
+            base64.urlsafe_b64decode(mac_part + "=="),
+        )
+        if not hmac.compare_digest(_mac(secret, body), mac):
+            return None
+        state: dict[str, Any] = json.loads(body)
+    except ValueError:
+        return None
+    return state if state.get("exp", 0) > time.time() else None
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _info(row: Any) -> SessionInfo:
+    return SessionInfo(str(row.out_tenant_id), str(row.out_user_id), tuple(row.out_roles))
+
+
+async def lookup_session(engine: AsyncEngine, session_hash: bytes) -> SessionInfo | None:
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT out_tenant_id, out_user_id, out_roles FROM app.session_lookup(:h)"),
+                {"h": session_hash},
+            )
+        ).first()
+    return _info(row) if row else None
+
+
+async def create_login_session(
+    engine: AsyncEngine, identity: Identity, session_hash: bytes, absolute_hours: int
+) -> SessionInfo | None:
+    """Map groups to a tenant, upsert the user and store the session; None means no access."""
+    async with engine.begin() as conn:
+        row = (
+            await conn.execute(
+                text(
+                    "SELECT out_tenant_id, out_user_id, out_roles FROM app.login_create_session("
+                    ":oid, :name, :email, CAST(:groups AS text[]), :h, :exp)"
+                ),
+                {
+                    "oid": identity.object_id,
+                    "name": identity.display_name,
+                    "email": identity.email,
+                    "groups": list(identity.groups),
+                    "h": session_hash,
+                    "exp": datetime.now(UTC) + timedelta(hours=absolute_hours),
+                },
+            )
+        ).first()
+    return _info(row) if row else None
+
+
+def problem(status: int, title: str, detail: str, instance: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        media_type="application/problem+json",
+        content={
+            "type": "about:blank",
+            "title": title,
+            "status": status,
+            "detail": detail,
+            "instance": instance,
+        },
+    )
+
+
+class SessionGuardMiddleware(BaseHTTPMiddleware):
+    """401 for every /api/ path without a valid session, except the login routes (REQ-050)."""
+
+    def __init__(self, app: Any, lookup: Lookup) -> None:
+        super().__init__(app)
+        self._lookup = lookup
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        path = request.url.path
+        if not path.startswith("/api/") or path in PUBLIC_PATHS:
+            return await call_next(request)
+        cookie = request.cookies.get(SESSION_COOKIE)
+        info = await self._lookup(hash_session_id(cookie)) if cookie else None
+        if info is None:
+            return problem(401, "Unauthorized", "A valid session is required.", path)
+        request.state.tenant_context = TenantContext(info.tenant_id, info.user_id, info.roles)
+        return await call_next(request)

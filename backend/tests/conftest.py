@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import sys
 from collections.abc import Iterator
 
 import pytest
@@ -27,3 +29,11 @@ def _restore_logging() -> Iterator[None]:
     structlog.configure(**config)
     aiad_logging._stdlib_handler = handler
     structlog.contextvars.clear_contextvars()
+
+
+@pytest.fixture(scope="session")
+def event_loop_policy() -> asyncio.AbstractEventLoopPolicy:
+    """psycopg async needs the selector loop on Windows; Linux CI keeps the default."""
+    if sys.platform == "win32":
+        return asyncio.WindowsSelectorEventLoopPolicy()
+    return asyncio.DefaultEventLoopPolicy()
