@@ -3,7 +3,7 @@ key: AIAD-130
 type: task
 title: "Build the source HTTP client: GET only, rate budgets, 429 handling and a
   call recorder"
-status: backlog
+status: ready
 parent: AIAD-23
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-130.md](../../tasks/AIAD-130.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)

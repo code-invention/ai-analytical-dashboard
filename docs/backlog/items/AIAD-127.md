@@ -2,7 +2,7 @@
 key: AIAD-127
 type: task
 title: Define the connector contract, the allowlisted raw writer and the sync tables
-status: in_review
+status: done
 parent: AIAD-13
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-127.md](../../tasks/AIAD-127.md) · Requirements: REQ-00
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24: ready -> in_progress
 - 2026-11-24: in_progress -> in_review
+- 2026-11-24 (orchestrator): in_review -> done
