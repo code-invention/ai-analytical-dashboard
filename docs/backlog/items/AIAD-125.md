@@ -2,7 +2,7 @@
 key: AIAD-125
 type: task
 title: Add route role guards so Admin-only users get 403 on data APIs
-status: ready
+status: in_review
 parent: AIAD-65
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1220
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/82
 ---
 ## Goal
 FastAPI dependencies `require_management` and `require_admin` protect every router; a registry test fails if a new data route has no guard.
@@ -30,3 +31,5 @@ Brief: [docs/tasks/AIAD-125.md](../../tasks/AIAD-125.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24: ready -> in_progress
+- 2026-11-24: in_progress -> in_review
