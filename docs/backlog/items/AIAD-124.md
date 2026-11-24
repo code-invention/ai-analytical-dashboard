@@ -23,7 +23,7 @@ Brief: [docs/tasks/AIAD-124.md](../../tasks/AIAD-124.md) · Requirements: REQ-05
 - `backend/tests/auth/test_roles.py`
 
 ## Acceptance checks
-- Given a member of "AIAD Management – Code Invention", when the user signs in, then `/api/me` shows Management in Code Invention only (REQ-052).
+- Given a member of "AIAD-CodeInvention-Management", when the user signs in, then `/api/me` shows Management in Code Invention only (REQ-052).
 - Given a user in no AIAD group, when the user signs in, then `/api/me` returns `{"access":"none"}` and data APIs return 403.
 - Given a user in two tenants, when the user switches tenant, then the old session ID is invalid and the new one has the new active tenant (REQ-051).
 - Given a group removed in Entra, when the user signs in again, then the role is gone.
