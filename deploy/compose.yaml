@@ -97,7 +97,7 @@ services:
 
   worker:
     <<: [*service, *api-image]
-    # Same image as api, another command. `aiad.worker` is created by the worker task.
+    # Same image as api, another command (`backend/src/aiad/worker.py`).
     command: ["python", "-m", "aiad.worker"]
     environment:
       <<: [*database, *ai]

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     database_port: int = 5432
     database_name: str = "aiad"
     database_pool_size: int = 5
+    worker_concurrency: int = Field(3, ge=2)  # one slot serves only the high lane
     aiad_owner_db_password: SecretStr = SecretStr("")
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")

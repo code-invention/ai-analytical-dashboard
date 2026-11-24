@@ -17,6 +17,7 @@ dependencies = [
     "openai>=1.60",
     "msal>=1.39.0",
     "pyjwt[crypto]>=2.9",
+    "apscheduler>=3.11,<4",
 ]
 
 [project.scripts]
@@ -57,7 +58,7 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["msal"]
+module = ["msal", "apscheduler.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
