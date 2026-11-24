@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.auth.csrf import CSRF_COOKIE, issue_token
 from aiad.auth.roles import load_me, switch_tenant
 from aiad.auth.session import (
     SESSION_COOKIE,
@@ -44,6 +45,9 @@ async def put_active_tenant(body: ActiveTenantBody, request: Request) -> Respons
     me = await load_me(engine, hash_session_id(new_id))
     if me is None:
         return problem(401, "Unauthorized", "A valid session is required.", request.url.path)
-    response = JSONResponse(me.to_json())
+    # The CSRF token is bound to the session hash, so the new session needs a new token.
+    csrf = issue_token(request.app.state.session_secret, hash_session_id(new_id))
+    response = JSONResponse({**me.to_json(), "csrfToken": csrf})
     set_session_cookie(response, new_id, settings.session_absolute_hours * 3600)
+    response.set_cookie(CSRF_COOKIE, csrf, path="/", secure=True, httponly=True, samesite="strict")
     return response

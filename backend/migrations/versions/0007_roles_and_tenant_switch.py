@@ -4,8 +4,8 @@ Same rules as 0005: SECURITY DEFINER, fixed search_path, EXECUTE only for aiad_a
 one user_account per tenant the groups map to; a tenant that the groups no longer map to loses
 its roles at the next login (REQ-052).
 
-Revision ID: 0006
-Revises: 0005
+Revision ID: 0007
+Revises: 0006
 """
 
 from importlib.util import module_from_spec, spec_from_file_location
@@ -13,8 +13,8 @@ from pathlib import Path
 
 from alembic import op
 
-revision = "0006"
-down_revision = "0005"
+revision = "0007"
+down_revision = "0006"
 branch_labels = None
 depends_on = None
 
@@ -64,15 +64,23 @@ END
 $$;
 """
 
+# 0006 lookup plus `u.roles <> '{}'`: a tenant whose roles were cleared at login is closed.
 _LOOKUP = """
-CREATE OR REPLACE FUNCTION app.session_lookup(p_hash bytea)
+CREATE OR REPLACE FUNCTION app.session_lookup(p_hash bytea, p_now timestamptz, p_idle_minutes int)
 RETURNS TABLE (out_tenant_id text, out_user_id uuid, out_roles text[])
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT s.tenant_id, s.user_id, u.roles
-  FROM app.web_session s
-  JOIN app.user_account u ON u.tenant_id = s.tenant_id AND u.user_id = s.user_id
-  WHERE s.session_hash = p_hash AND s.expires_at > now() AND u.roles <> '{}'
+  WITH touched AS (
+    UPDATE app.web_session s SET last_seen_at = p_now
+    WHERE s.session_hash = p_hash
+      AND s.expires_at > p_now
+      AND s.last_seen_at > p_now - make_interval(mins => p_idle_minutes)
+    RETURNING s.tenant_id, s.user_id
+  )
+  SELECT t.tenant_id, t.user_id, u.roles
+  FROM touched t
+  JOIN app.user_account u ON u.tenant_id = t.tenant_id AND u.user_id = t.user_id
+                         AND u.roles <> '{}'
 $$;
 """
 
@@ -143,18 +151,21 @@ def upgrade() -> None:
         op.execute(f"GRANT EXECUTE ON FUNCTION {signature} TO aiad_app")
 
 
-def _bodies_of_0005() -> tuple[str, str]:
-    path = Path(__file__).with_name("0005_auth_session_functions.py")
-    spec = spec_from_file_location("auth_0005", path)
+def _body(file: str, name: str) -> str:
+    path = Path(__file__).with_name(file)
+    spec = spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None  # noqa: S101
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module._LOOKUP, module._LOGIN
+    return str(getattr(module, name))
 
 
 def downgrade() -> None:
     for signature in reversed(_SIGNATURES):
         op.execute(f"DROP FUNCTION IF EXISTS {signature}")
-    lookup, login = _bodies_of_0005()
-    for body in (lookup, login):
-        op.execute(body.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION"))
+    # Back to the 0006 lookup and the 0005 login.
+    for file, name in (
+        ("0006_session_idle_and_logout.py", "_LOOKUP"),
+        ("0005_auth_session_functions.py", "_LOGIN"),
+    ):
+        op.execute(_body(file, name).replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION"))

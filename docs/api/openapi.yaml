@@ -91,7 +91,7 @@ paths:
           headers:
             Set-Cookie:
               schema: { type: string }
-              description: "__Host-aiad_session; HttpOnly; Secure; SameSite=Lax"
+              description: "__Host-aiad_session; HttpOnly; Secure; SameSite=Lax. A user in no AIAD group gets no session; the redirect sets a signed 10-minute __Host-aiad_noaccess cookie instead, and GET /api/me then returns {access: none}."
         "400": { $ref: "#/components/responses/Problem" }
   /api/auth/logout:
     post:
@@ -123,10 +123,15 @@ paths:
       summary: Current user, tenants, active tenant and roles (REQ-051, REQ-052)
       responses:
         "200":
-          description: Current user
+          description: Current user, or {"access":"none"} for a signed-in user in no AIAD group (no session; data APIs return 403)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Me" }
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Me" }
+                  - type: object
+                    properties: { access: { type: string, enum: [none] } }
+                    required: [access]
         "401": { $ref: "#/components/responses/Problem" }
   /api/me/active-tenant:
     put:
@@ -143,10 +148,15 @@ paths:
               required: [tenantId]
       responses:
         "200":
-          description: Switched
+          description: Switched; the response sets a new session cookie and a new CSRF cookie, and returns the new token as csrfToken
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Me" }
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Me" }
+                  - type: object
+                    properties: { csrfToken: { type: string } }
+                    required: [csrfToken]
         "403": { $ref: "#/components/responses/Problem" }
 
   /api/freshness:

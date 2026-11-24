@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Mapping
 from typing import Any
 
 import httpx
@@ -10,7 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad import cli
-from aiad.auth.session import LOGIN_COOKIE, SESSION_COOKIE, Identity, sign_login_state
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token, token_is_valid
+from aiad.auth.session import (
+    LOGIN_COOKIE,
+    NO_ACCESS_COOKIE,
+    SESSION_COOKIE,
+    Identity,
+    hash_session_id,
+    sign_login_state,
+)
 from aiad.config import Settings
 from aiad.main import create_app
 
@@ -78,6 +86,16 @@ async def env(migrated_url: str) -> AsyncIterator[Env]:
     await engine.dispose()
 
 
+def _switch(client: httpx.AsyncClient, sid: str, body: dict[str, str]) -> Awaitable[httpx.Response]:
+    token = issue_token(SECRET, hash_session_id(sid))
+    return client.put(
+        "/api/me/active-tenant",
+        json=body,
+        headers={"Origin": "https://test", CSRF_HEADER: token},
+        cookies={SESSION_COOKIE: sid, CSRF_COOKIE: token},
+    )
+
+
 async def _login(client: httpx.AsyncClient, idp: FakeIdp, *groups: str) -> str:
     idp.identity = Identity("oid-1", "Test User", "t@example.invalid", groups)
     login = sign_login_state(SECRET, {"flow": {}, "return_to": "/"})
@@ -100,11 +118,38 @@ async def test_req052_management_member_sees_management_in_code_invention_only(e
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-052")
-async def test_req052_user_in_no_aiad_group_gets_no_session_and_no_data(env: Env) -> None:
+async def test_req052_user_in_no_aiad_group_gets_access_none_and_no_data(env: Env) -> None:
     client, idp, _ = env
-    assert await _login(client, idp, "g-unmapped") == ""
-    assert (await client.get("/api/me")).status_code == 401
-    assert (await client.post("/api/widgets/validate", json={})).status_code == 401
+    idp.identity = Identity("oid-1", "Test User", "t@example.invalid", ("g-unmapped",))
+    login = sign_login_state(SECRET, {"flow": {}, "return_to": "/home"})
+    r = await client.get("/api/auth/callback?code=c&state=s", cookies={LOGIN_COOKIE: login})
+    assert r.status_code == 302 and r.headers["location"] == "/home"  # no loop back to Entra
+    assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+    mark = r.cookies.get(NO_ACCESS_COOKIE)
+    assert mark
+    client.cookies.clear()  # the jar keeps cookies; each call below sends only what it names
+    me = await client.get("/api/me", cookies={NO_ACCESS_COOKIE: mark})
+    assert me.status_code == 200 and me.json() == {"access": "none"}
+    data = await client.post("/api/widgets/validate", json={}, cookies={NO_ACCESS_COOKIE: mark})
+    assert data.status_code == 403
+    assert (await client.get("/api/me")).status_code == 401  # signed out stays 401
+    forged = await client.get("/api/me", cookies={NO_ACCESS_COOKIE: mark[:-2] + "AA"})
+    assert forged.status_code == 401
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-051")
+async def test_req051_switch_issues_a_csrf_token_bound_to_the_new_session(env: Env) -> None:
+    client, idp, _ = env
+    old = await _login(client, idp, MGMT_CI, ADMIN_EW)
+    r = await _switch(client, old, {"tenantId": "ew-tec"})
+    new = r.cookies.get(SESSION_COOKIE) or ""
+    token = r.json()["csrfToken"]
+    assert r.cookies.get(CSRF_COOKIE) == token
+    assert token_is_valid(SECRET, hash_session_id(new), token)
+    assert not token_is_valid(SECRET, hash_session_id(old), token)
+    again = await _switch(client, new, {"tenantId": "code-invention"})  # the token was not stale
+    assert again.status_code == 200
 
 
 @pytest.mark.integration
@@ -116,9 +161,7 @@ async def test_req051_switch_rotates_the_session_and_changes_the_active_tenant(e
     assert before["activeTenant"]["id"] == "code-invention"
     assert [t["id"] for t in before["tenants"]] == ["code-invention", "ew-tec"]
 
-    r = await client.put(
-        "/api/me/active-tenant", json={"tenantId": "ew-tec"}, cookies={SESSION_COOKIE: old}
-    )
+    r = await _switch(client, old, {"tenantId": "ew-tec"})
     assert r.status_code == 200
     new = r.cookies.get(SESSION_COOKIE)
     assert new and new != old
@@ -136,12 +179,10 @@ async def test_req051_switch_to_a_tenant_without_a_role_is_403_and_keeps_the_ses
 ) -> None:
     client, idp, _ = env
     sid = await _login(client, idp, MGMT_CI)
-    r = await client.put(
-        "/api/me/active-tenant", json={"tenantId": target}, cookies={SESSION_COOKIE: sid}
-    )
+    r = await _switch(client, sid, {"tenantId": target})
     assert r.status_code == 403
     assert (await client.get("/api/me", cookies={SESSION_COOKIE: sid})).status_code == 200
-    bad = await client.put("/api/me/active-tenant", json={}, cookies={SESSION_COOKIE: sid})
+    bad = await _switch(client, sid, {})
     assert bad.status_code == 422
 
 
@@ -153,9 +194,7 @@ async def test_req052_group_removed_in_entra_removes_the_role_at_the_next_login(
     sid = await _login(client, idp, MGMT_CI)  # the Admin group of EW-Tec is gone
     me = (await client.get("/api/me", cookies={SESSION_COOKIE: sid})).json()
     assert [t["id"] for t in me["tenants"]] == ["code-invention"]
-    gone = await client.put(
-        "/api/me/active-tenant", json={"tenantId": "ew-tec"}, cookies={SESSION_COOKIE: sid}
-    )
+    gone = await _switch(client, sid, {"tenantId": "ew-tec"})
     assert gone.status_code == 403
     assert await _login(client, idp, "g-unmapped") == ""  # every group gone: no access
 
@@ -190,13 +229,10 @@ async def test_req052_session_of_a_user_removed_from_all_groups_is_ended_at_the_
 ) -> None:
     client, idp, _ = env
     old = await _login(client, idp, MGMT_CI)
-    assert (
-        await client.post("/api/widgets/validate", json={}, cookies={SESSION_COOKIE: old})
-    ).status_code == 422
+    assert (await client.get("/api/me", cookies={SESSION_COOKIE: old})).status_code == 200
     assert await _login(client, idp, "g-unmapped") == ""
+    client.cookies.clear()  # drop the no-access mark of that login
     assert (await client.get("/api/me", cookies={SESSION_COOKIE: old})).status_code == 401
-    gone = await client.post("/api/widgets/validate", json={}, cookies={SESSION_COOKIE: old})
-    assert gone.status_code == 401
 
 
 @pytest.mark.integration
@@ -214,12 +250,7 @@ async def test_req051_two_switches_with_one_cookie_leave_one_live_session(env: E
     client, idp, _ = env
     old = await _login(client, idp, MGMT_CI, ADMIN_EW)
     results = await asyncio.gather(
-        *(
-            client.put(
-                "/api/me/active-tenant", json={"tenantId": "ew-tec"}, cookies={SESSION_COOKIE: old}
-            )
-            for _ in range(2)
-        )
+        *(_switch(client, old, {"tenantId": "ew-tec"}) for _ in range(2))
     )
     codes = sorted(r.status_code for r in results)
     assert codes[0] == 200 and codes[1] in (401, 403)  # one winner; the loser is refused

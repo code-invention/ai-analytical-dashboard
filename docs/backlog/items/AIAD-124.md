@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-124.md](../../tasks/AIAD-124.md) · Requirements: REQ-05
 - 2026-11-17 (orchestrator): Tech Lead decision 2026-11-17 (PR #47): read tenant_group_map at login before a tenant is set through a narrow SECURITY DEFINER function. It returns only the minimum columns, uses a fixed search_path, and grants EXECUTE only to the app role. Keep every tenant RLS policy strict; add no pre-login policy.
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24 (backend-engineer): ready -> in_review
+- 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: option (b) for the no-access case. The callback creates no session and sets a signed 10-minute __Host-aiad_noaccess cookie; GET /api/me then returns 200 {access: none}, data APIs return 403, signed-out stays 401. No schema change.
