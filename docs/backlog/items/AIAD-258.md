@@ -3,7 +3,7 @@ key: AIAD-258
 type: task
 title: "Docs: run the Entra group-map command with the deployed IMAGE_TAG; group
   naming AIAD-<Tenant>-<Role>"
-status: in_progress
+status: done
 parent: AIAD-62
 labels:
   - docs
@@ -28,3 +28,5 @@ None.
 ## Log
 - 2026-11-24 (orchestrator): created
 - 2026-11-24 (orchestrator): backlog -> in_progress
+- 2026-11-24 (orchestrator): 2026-11-24 review: open for the Tech Lead, outside this brief: REQ-052 in docs/requirements.md and ADR-004 (line 11) still use the old group names; ADR-004 needs an amendment by the Tech Lead.
+- 2026-11-24 (orchestrator): in_progress -> done
