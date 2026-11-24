@@ -21,6 +21,7 @@ Read `tools.code_host` from `project/project.yaml`.
 | check out PR branch | `git fetch origin <branch>`; if `.worktrees/<branch>` is missing: `git worktree add -B <branch> .worktrees/<branch> origin/<branch>`, otherwise `git -C .worktrees/<branch> merge --ff-only origin/<branch>`; then `git -C .worktrees/<branch> rev-parse HEAD` must equal `headRefOid` | same git commands |
 | wait for checks | `gh pr checks <n> --watch --interval 30` | `az repos pr policy list --id <n>` until no policy is queued or running |
 | resolve a thread | `gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -F t=<thread id>` | set the thread status to resolved in the web UI |
+| request a new review | `gh pr edit <n> --remove-label claude-review` (ignore "label not found"), then `gh pr edit <n> --add-label claude-review`. A push alone starts no review. Note the time of the add. On a branch that changes `.github/workflows/`, add the label only after "view PR" shows `headRefOid` equal to the fix commit (the Tech Lead pushes it, ADR-014); otherwise the review runs on the old head | not used (no Claude review workflow) |
 | summary comment | `gh pr comment <n> --body-file <file>` | thread comment |
 
 In the table, `\|` is only markdown escaping: type a plain `|` when running the command.

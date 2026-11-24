@@ -3,7 +3,7 @@ key: AIAD-120
 type: task
 title: Build the tenant isolation test suite (schema, isolation, pool, settings,
   grant and policy tests)
-status: ready
+status: done
 parent: AIAD-78
 labels:
   - qa
@@ -34,3 +34,6 @@ Brief: [docs/tasks/AIAD-120.md](../../tasks/AIAD-120.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: PR size (about 735 changed lines, almost all test code) accepted as one PR; do not split.
+- 2026-11-24 (orchestrator): 2026-11-24 review note (finding 3): the row check covers only tables the synthetic generator fills, and the policy text check only looks for app.tenant_id. Every task that adds a tenant_id table must also extend the synthetic generator so the isolation suite row-checks it.
+- 2026-11-24 (orchestrator): ready -> done

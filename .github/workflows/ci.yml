@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# Only pull request runs cancel: a newer push to the PR replaces the older run. Every push run
+# (development, main) has its own group, so every merge gets a complete run (AIAD-250).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
 # The pgvector service image and the gitleaks image are pinned by digest; bump them by hand.
@@ -63,8 +65,70 @@ jobs:
         if: hashFiles('docs/backlog/items/*.md') != ''
         run: node scripts/backlog.mjs render && cat docs/backlog.md >> "$GITHUB_STEP_SUMMARY"
 
+  # AIAD-250: docs-only pull requests skip backend and frontend (a skipped job counts as a pass).
+  # The gate is inline on purpose: a PR cannot weaken it without the Tech Lead's push (ADR-014).
+  # It fails closed: any doubt sets code=true. Push events always set code=true.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.gate.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Decide whether code changed
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          decide() {
+            echo "code=$1" >> "$GITHUB_OUTPUT"
+            echo "Decision: code=$1 ($2)"
+            {
+              echo "### changes gate"
+              echo "code=$1 ($2)"
+              if [ -n "$files" ]; then
+                echo '```'
+                echo "$files"
+                echo '```'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          files=""
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            decide true "event $EVENT_NAME runs everything"
+          fi
+          if ! files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA"); then
+            files=""
+            decide true "git diff failed"
+          fi
+          echo "Changed files:"
+          echo "$files"
+          if [ -z "$files" ]; then
+            decide true "no changed files listed"
+          fi
+          while IFS= read -r f; do
+            case "$f" in
+              docs/api/*) decide true "code path: $f" ;;
+              docs/*|project/decisions/*) ;;
+              backend/*|frontend/*) decide true "code path: $f" ;;
+              *.md) ;;
+              *) decide true "code path: $f" ;;
+            esac
+          done <<< "$files"
+          decide false "docs-only change"
+
   backend:
     name: backend
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -101,6 +165,9 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Type check (mypy)
         run: uv run mypy src tests
+      # REQ-066, REQ-085: its own step, so a tenant leak shows as the failing step on the PR.
+      - name: Tenant isolation suite
+        run: uv run pytest -q tests/isolation
       - name: Tests with coverage gate (>= 80%)
         run: uv run coverage run -m pytest && uv run coverage report
       # CLAUDE.md: coverage >= 80% on changed lines. diff-cover (Apache-2.0) checks the PR diff.
@@ -114,6 +181,8 @@ jobs:
 
   frontend:
     name: frontend
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -149,6 +218,8 @@ jobs:
   # The values in env: are CI-only placeholders, not secrets; they override deploy/.env.example.
   e2e-stack:
     name: e2e-stack
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
