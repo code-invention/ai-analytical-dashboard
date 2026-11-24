@@ -3,7 +3,7 @@ key: AIAD-250
 type: task
 title: "CI minutes: skip backend and frontend jobs on docs-only changes, cancel
   stale runs, run the Claude review less often"
-status: ready
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1095
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/70
 ---
 ## Goal
 The organisation reached its GitHub Actions minutes and spending limit on 2026-11-19. This blocks every merge. Reduce the minutes:
@@ -49,3 +50,6 @@ Brief: [docs/tasks/AIAD-250.md](../../tasks/AIAD-250.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): Tech Lead 2026-11-19: CI and review cancel only PR runs, every merge to development gets its full CI run (ci.yml concurrency changes); no path gate on deploy-dev.yml and no separate task; the claude-review label exists.
 - 2026-11-19 (planner): PR #60 review round 2: the CI review job skips on this PR by workflow validation (run 43884847301, PR #34); APPROVE comes from a local code-reviewer run that the Orchestrator posts; label checks moved to after the merge.
 - 2026-11-23 (planner): PR #60 review round 4: merged origin/development (d1e3cd4); the review `if:` keeps the Dependabot skip from PR #67; the review concurrency applies to label-started runs (a push starts no review).
+- 2026-11-23 (devops-engineer): ready -> in_progress
+- 2026-11-24 (orchestrator): in_progress -> done
+- 2026-11-24 (orchestrator): 2026-11-24: PR #70 was in review from 2026-11-23 (Tech Lead opened it after the push); the /sprint close step moves the item to done on the PR branch, so done reaches development only with the Tech Lead's merge. The post-merge checks (docs-only PR timing, label cancel, push runs) are recorded here after the merge.
