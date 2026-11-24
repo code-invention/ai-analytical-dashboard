@@ -6,7 +6,7 @@ info:
   description: |
     Skeleton contract. Endpoint groups and main shapes only; the build sprints add detail.
     All paths need a valid session cookie, except `GET /api/auth/login`, `GET /api/auth/callback`,
-    `GET /health`, `GET /api/ping` (walking skeleton, removed by AIAD-122) and
+    `GET /health` and
     `POST /api/webhooks/{source}/{tenantKey}` (signature check instead).
     These operations have `security: []`. `POST /api/auth/logout` and `GET /api/auth/csrf` need a session.
     State-changing requests need the `X-CSRF-Token` header. Tenant and roles come from the session,
@@ -61,27 +61,6 @@ paths:
           description: >-
             Rate limit in `web` (one shared bucket for outside traffic: 10 requests per second,
             burst 20). A 429 means the caller was throttled, not that the app is down.
-
-  /api/ping:
-    get:
-      tags: [health]
-      summary: Walking-skeleton database check (AIAD-113; AIAD-122 removes it before Gate 4)
-      description: Runs `SELECT 1` only, with no tenant context and no table read.
-      security: []
-      responses:
-        "200":
-          description: Database is up
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  db: { type: string, const: ok }
-                required: [db]
-        "503":
-          description: Database is down; the body is `{"db":"down"}` with no driver message
-        "429":
-          description: Rate limit in `web` (same bucket as `/health`)
 
   /api/auth/login:
     get:

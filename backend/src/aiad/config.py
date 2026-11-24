@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     database_pool_size: int = 5
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
+    entra_tenant_id: str = ""
+    entra_client_id: str = ""
+    entra_redirect_uri: str = ""
+    entra_client_secret: SecretStr = SecretStr("")
+    session_secret: SecretStr = SecretStr("")  # signs the short-lived login-flow cookie
+    session_absolute_hours: int = 8
     ai_provider: Literal["openai", "azure_openai"] | None = None
     openai_base_url: str = ""  # required with AI_PROVIDER=openai; no default host (ADR-005)
     openai_api_key: SecretStr = SecretStr("")

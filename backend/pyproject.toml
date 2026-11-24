@@ -15,7 +15,12 @@ dependencies = [
     "alembic>=1.14",
     "structlog>=24.4",
     "openai>=1.60",
+    "msal>=1.39.0",
+    "pyjwt[crypto]>=2.9",
 ]
+
+[project.scripts]
+aiad = "aiad.cli:main"
 
 [dependency-groups]
 dev = [
@@ -50,6 +55,10 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
 strict = true
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["msal"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
