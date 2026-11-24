@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+from aiad.auth.csrf import csrf_violation
 from aiad.tenancy.context import TenantContext
 
 SESSION_COOKIE = "__Host-aiad_session"
@@ -104,15 +105,29 @@ def _info(row: Any) -> SessionInfo:
     return SessionInfo(str(row.out_tenant_id), str(row.out_user_id), tuple(row.out_roles))
 
 
-async def lookup_session(engine: AsyncEngine, session_hash: bytes) -> SessionInfo | None:
-    async with engine.connect() as conn:
+async def lookup_session(
+    engine: AsyncEngine,
+    session_hash: bytes,
+    now: datetime | None = None,
+    idle_minutes: int = 60,
+) -> SessionInfo | None:
+    """Find a live session and mark it seen; idle or past-absolute sessions return None."""
+    async with engine.begin() as conn:
         row = (
             await conn.execute(
-                text("SELECT out_tenant_id, out_user_id, out_roles FROM app.session_lookup(:h)"),
-                {"h": session_hash},
+                text(
+                    "SELECT out_tenant_id, out_user_id, out_roles"
+                    " FROM app.session_lookup(:h, :now, :idle)"
+                ),
+                {"h": session_hash, "now": now or datetime.now(UTC), "idle": idle_minutes},
             )
         ).first()
     return _info(row) if row else None
+
+
+async def delete_session(engine: AsyncEngine, session_hash: bytes) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(text("SELECT app.session_delete(:h)"), {"h": session_hash})
 
 
 async def create_login_session(
@@ -154,11 +169,16 @@ def problem(status: int, title: str, detail: str, instance: str) -> JSONResponse
 
 
 class SessionGuardMiddleware(BaseHTTPMiddleware):
-    """401 for every /api/ path without a valid session, except the login routes (REQ-050)."""
+    """401 without a valid session, 403 on a failed CSRF or Origin check (REQ-050, REQ-068).
 
-    def __init__(self, app: Any, lookup: Lookup) -> None:
+    The login routes are public. The session check runs first so an expired cookie gets 401.
+    """
+
+    def __init__(self, app: Any, lookup: Lookup, csrf_secret: str, allowed_origin: str) -> None:
         super().__init__(app)
         self._lookup = lookup
+        self._csrf_secret = csrf_secret
+        self._allowed_origin = allowed_origin
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
@@ -168,5 +188,10 @@ class SessionGuardMiddleware(BaseHTTPMiddleware):
         info = await self._lookup(hash_session_id(cookie)) if cookie else None
         if info is None:
             return problem(401, "Unauthorized", "A valid session is required.", path)
+        reason = csrf_violation(
+            request, self._csrf_secret, hash_session_id(cookie or ""), self._allowed_origin
+        )
+        if reason:
+            return problem(403, "Forbidden", reason, path)
         request.state.tenant_context = TenantContext(info.tenant_id, info.user_id, info.roles)
         return await call_next(request)

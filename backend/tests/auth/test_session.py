@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import time
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -10,6 +11,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import (
     LOGIN_FLOW_SECONDS,
     SESSION_COOKIE,
@@ -133,12 +135,19 @@ async def test_req050_req052_created_session_opens_the_api_and_a_forged_cookie_d
     assert await lookup_session(engine, hash_session_id(sid)) == info
     assert await lookup_session(engine, hash_session_id("forged")) is None
 
-    app = create_app(Settings(aiad_env="dev"), engine=engine)
+    app = _app_at(engine, [datetime.now(UTC)])
+    token = issue_token(SECRET, hash_session_id(sid))
+    headers = {"Origin": ORIGIN, CSRF_HEADER: token}
     async with _client(app) as client:
-        ok = await client.post("/api/widgets/validate", json={}, cookies={SESSION_COOKIE: sid})
+        ok = await client.post(
+            "/api/widgets/validate",
+            json={},
+            headers=headers,
+            cookies={SESSION_COOKIE: sid, CSRF_COOKIE: token},
+        )
         assert ok.status_code == 422  # past the guard; the empty spec fails validation
         bad = await client.post(
-            "/api/widgets/validate", json={}, cookies={SESSION_COOKIE: "forged"}
+            "/api/widgets/validate", json={}, headers=headers, cookies={SESSION_COOKIE: "forged"}
         )
         assert bad.status_code == 401
 
@@ -150,3 +159,87 @@ async def test_req052_user_without_a_mapped_group_gets_no_session(engine: AsyncE
     identity = Identity("oid-2", "Test User", "t@example.invalid", ("g-unmapped",))
     assert await create_login_session(engine, identity, hash_session_id(sid), 8) is None
     assert await lookup_session(engine, hash_session_id(sid)) is None
+
+
+ORIGIN = "https://test"
+
+
+def _app_at(engine: AsyncEngine, clock: list[datetime]) -> FastAPI:
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SECRET,
+        entra_redirect_uri=f"{ORIGIN}/api/auth/callback",
+    )
+    return create_app(settings, engine=engine, clock=lambda: clock[0])
+
+
+async def _login(engine: AsyncEngine) -> str:
+    sid = new_session_id()
+    identity = Identity("oid-9", "Test User", "t@example.invalid", ("g-mgmt",))
+    assert await create_login_session(engine, identity, hash_session_id(sid), 8) is not None
+    return sid
+
+
+async def _get_me(client: httpx.AsyncClient, sid: str) -> int:
+    # /api/auth/csrf is a GET behind the guard, so it shows whether the session is still live.
+    return (await client.get("/api/auth/csrf", cookies={SESSION_COOKIE: sid})).status_code
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-050")
+async def test_req050_logout_deletes_the_session_and_the_old_cookie_gets_401(
+    engine: AsyncEngine, migrated_url: str
+) -> None:
+    sid = await _login(engine)
+    app = _app_at(engine, [datetime.now(UTC)])
+    token = issue_token(SECRET, hash_session_id(sid))
+    async with _client(app) as client:
+        assert await _get_me(client, sid) == 200
+        r = await client.post(
+            "/api/auth/logout",
+            headers={"Origin": ORIGIN, CSRF_HEADER: token},
+            cookies={SESSION_COOKIE: sid, CSRF_COOKIE: token},
+        )
+        assert r.status_code == 204
+        cleared = {c.split("=")[0]: c for c in r.headers.get_list("set-cookie")}
+        for name in (SESSION_COOKIE, CSRF_COOKIE):
+            assert "Max-Age=0" in cleared[name] and "Secure" in cleared[name]
+            assert "Path=/" in cleared[name]
+        assert await _get_me(client, sid) == 401
+    with create_engine(migrated_url).connect() as admin:  # superuser: sees rows despite RLS
+        count = admin.scalar(
+            text("SELECT count(*) FROM app.web_session WHERE session_hash = :h"),
+            {"h": hash_session_id(sid)},
+        )
+    assert count == 0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-050")
+async def test_req050_session_idle_for_61_minutes_gets_401_but_activity_keeps_it_alive(
+    engine: AsyncEngine,
+) -> None:
+    sid = await _login(engine)
+    start = datetime.now(UTC)
+    clock = [start]
+    async with _client(_app_at(engine, clock)) as client:
+        clock[0] = start + timedelta(minutes=59)
+        assert await _get_me(client, sid) == 200
+        clock[0] = start + timedelta(minutes=59 + 59)  # 59 minutes after the last request
+        assert await _get_me(client, sid) == 200
+        clock[0] = start + timedelta(minutes=59 + 59 + 61)
+        assert await _get_me(client, sid) == 401
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-050")
+async def test_req050_session_is_dead_after_8_hours_even_when_active(engine: AsyncEngine) -> None:
+    sid = await _login(engine)
+    start = datetime.now(UTC)
+    clock = [start]
+    async with _client(_app_at(engine, clock)) as client:
+        for minutes in range(30, 8 * 60, 30):  # active every 30 minutes
+            clock[0] = start + timedelta(minutes=minutes)
+            assert await _get_me(client, sid) == 200, minutes
+        clock[0] = start + timedelta(hours=8, minutes=1)
+        assert await _get_me(client, sid) == 401

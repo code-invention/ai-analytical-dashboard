@@ -5,9 +5,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
-from aiad.auth.session import SESSION_COOKIE, SessionInfo
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
+from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.dashboards.generate import SCHEMA_PATH, TYPES_PATH, render_schema, render_types
 from aiad.dashboards.spec import WidgetSpec
@@ -89,18 +90,28 @@ async def _signed_in(_hash: bytes) -> SessionInfo:
     return SessionInfo("code-invention", "u-1", ("management",))
 
 
+_SECRET = "test-only-session-secret"  # noqa: S105
+_TOKEN = issue_token(_SECRET, hash_session_id("synthetic"))
+
+
 def _app() -> FastAPI:
-    return create_app(Settings(aiad_env="dev"), session_lookup=_signed_in)
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SecretStr(_SECRET),
+        entra_redirect_uri="http://test/api/auth/callback",
+    )
+    return create_app(settings, session_lookup=_signed_in)
 
 
-COOKIES = {SESSION_COOKIE: "synthetic"}
+COOKIES = {SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN}
+HEADERS = {"Origin": "http://test", CSRF_HEADER: _TOKEN}
 
 
 async def _post(body: Any) -> httpx.Response:
     app = _app()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://test", cookies=COOKIES
+        transport=transport, base_url="http://test", cookies=COOKIES, headers=HEADERS
     ) as client:
         return await client.post("/api/widgets/validate", json=body)
 
@@ -141,7 +152,7 @@ async def test_validate_endpoint_returns_422_for_a_raw_nan_target() -> None:
     transport = httpx.ASGITransport(app=app)
     raw = b'{"spec_version":1,"type":"kpi","title":"t","query":{"metric":"m","target":NaN}}'
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://test", cookies=COOKIES
+        transport=transport, base_url="http://test", cookies=COOKIES, headers=HEADERS
     ) as client:
         response = await client.post(
             "/api/widgets/validate", content=raw, headers={"content-type": "application/json"}
