@@ -3,16 +3,14 @@
 The lookup now takes the clock and the idle limit from the API, so the idle rule is testable with
 a frozen clock. Same SECURITY DEFINER pattern as 0005: fixed search_path, EXECUTE only for aiad_app.
 
-Also merges the two heads on development (0004 and 0005 both descend from 0003).
-
 Revision ID: 0006
-Revises: 0004, 0005
+Revises: 0005
 """
 
 from alembic import op
 
 revision = "0006"
-down_revision = ("0004", "0005")
+down_revision = "0005"
 branch_labels = None
 depends_on = None
 
