@@ -130,6 +130,20 @@ describe('WidgetRenderer', () => {
     expect(option.series.every((x) => x.symbolSize === 4)).toBe(true);
   });
 
+  it('[REQ-024] keeps the v5 plot area for large values and a long axis name', async () => {
+    const wide: QueryResult = {
+      columns: ['A very long category axis name for the month', 'Revenue'],
+      rows: [
+        ['Jan', 1200000],
+        ['Feb', 1250000],
+      ],
+    };
+    render(<WidgetRenderer spec={spec('line')} data={wide} />);
+    const chart = await screen.findByRole('img');
+    // First gridline spans the pinned plot area: left 10% (56px) to right 90% (504px).
+    expect(chart.querySelector('svg path[stroke]')?.getAttribute('d')).toMatch(/^M56 [\d.]+L504 /);
+  });
+
   it('[REQ-076] puts the chart name and the data in the aria-label', async () => {
     render(<WidgetRenderer spec={spec('line')} data={data} />);
     const chart = await screen.findByRole('img');

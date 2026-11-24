@@ -32,9 +32,9 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
     color: SERIES_COLORS,
     aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
     tooltip: { trigger: 'axis' },
-    // ECharts 6 moved the legend to the bottom and changed the grid margins; keep the v5 layout.
+    // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
     legend: { show: series.length > 1, top: 0 },
-    grid: { left: '10%', right: '10%', top: 60, bottom: 70 },
+    grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },
     xAxis: {
       type: 'category',
       axisTick: { show: true },
