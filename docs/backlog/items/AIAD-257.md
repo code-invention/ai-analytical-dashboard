@@ -2,7 +2,7 @@
 key: AIAD-257
 type: task
 title: "External: Entra security groups and group map for Dev login access"
-status: backlog
+status: done
 parent: AIAD-62
 labels:
   - devops
@@ -31,3 +31,5 @@ AIAD-124 (done).
 
 ## Log
 - 2026-11-24 (orchestrator): created
+- 2026-11-24 (orchestrator): 2026-11-24 IT Operations (relayed by the Tech Lead): done for Dev. Security groups created with the convention AIAD-<Tenant>-<Role> (Management and Admin for Code Invention); groups claim on (security groups, group ID, only groups assigned to the app) in the Dev + Staging app registration; both tenant-groups set commands run on the Dev VM. The Tech Lead's sign-in on Dev works. Staging is not linked yet: main has only the initial commit, so Staging has no login code. Follow-up: AIAD-259.
+- 2026-11-24 (orchestrator): backlog -> done

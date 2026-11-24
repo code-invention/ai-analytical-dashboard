@@ -2,7 +2,7 @@
 key: AIAD-255
 type: task
 title: "Dependabot: ignore semver-major updates of actions/checkout"
-status: in_progress
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -27,3 +27,4 @@ None.
 ## Log
 - 2026-11-24 (orchestrator): created
 - 2026-11-24 (devops-engineer): backlog -> in_progress
+- 2026-11-24 (orchestrator): in_progress -> done
