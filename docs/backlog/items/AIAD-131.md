@@ -3,7 +3,7 @@ key: AIAD-131
 type: task
 title: Store source credentials encrypted and add the Admin credential and
   test-connection API
-status: backlog
+status: ready
 parent: AIAD-14
 labels:
   - backend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-131.md](../../tasks/AIAD-131.md) · Requirements: REQ-00
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...). The connector save API must call validate_base_url before it stores a base URL. Also add the missing database test for the admin_read policy on app.source_budget (migration 0009): a non-Admin aiad_app session sees zero rows, an Admin sees only its own tenant's rows (PR #89 review finding 3).
