@@ -101,6 +101,9 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Type check (mypy)
         run: uv run mypy src tests
+      # REQ-066, REQ-085: its own step, so a tenant leak shows as the failing step on the PR.
+      - name: Tenant isolation suite
+        run: uv run pytest -q tests/isolation
       - name: Tests with coverage gate (>= 80%)
         run: uv run coverage run -m pytest && uv run coverage report
       # CLAUDE.md: coverage >= 80% on changed lines. diff-cover (Apache-2.0) checks the PR diff.
