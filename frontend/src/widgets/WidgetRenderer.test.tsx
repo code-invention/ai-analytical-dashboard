@@ -119,6 +119,17 @@ describe('WidgetRenderer', () => {
     expect(new Set(option.series.map((x) => x.symbol)).size).toBe(2);
   });
 
+  it('[REQ-024] pins the v5 layout so an ECharts upgrade does not move the legend or grid', () => {
+    const option = buildOption('bar', data, 'label') as {
+      legend: { top: number };
+      grid: { top: number; bottom: number };
+      series: { symbolSize: number }[];
+    };
+    expect(option.legend.top).toBe(0);
+    expect(option.grid).toMatchObject({ top: 60, bottom: 70 });
+    expect(option.series.every((x) => x.symbolSize === 4)).toBe(true);
+  });
+
   it('[REQ-076] puts the chart name and the data in the aria-label', async () => {
     render(<WidgetRenderer spec={spec('line')} data={data} />);
     const chart = await screen.findByRole('img');
