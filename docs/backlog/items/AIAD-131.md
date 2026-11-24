@@ -3,7 +3,7 @@ key: AIAD-131
 type: task
 title: Store source credentials encrypted and add the Admin credential and
   test-connection API
-status: backlog
+status: ready
 parent: AIAD-14
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-131.md](../../tasks/AIAD-131.md) · Requirements: REQ-00
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)

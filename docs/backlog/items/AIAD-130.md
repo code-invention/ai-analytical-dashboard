@@ -3,7 +3,7 @@ key: AIAD-130
 type: task
 title: "Build the source HTTP client: GET only, rate budgets, 429 handling and a
   call recorder"
-status: in_progress
+status: done
 parent: AIAD-23
 labels:
   - backend
@@ -38,3 +38,6 @@ Brief: [docs/tasks/AIAD-130.md](../../tasks/AIAD-130.md) · Requirements: REQ-01
 - 2026-11-24: ready -> in_progress
 - 2026-11-24 (orchestrator): The caller (connector or sync run) must treat RateLimitedError as 'retry later' and must not fail the run (REQ-011).
 - 2026-11-24 (orchestrator): Connector tasks must share one RequestBudget per (tenant, source) across backfill and incremental (build it with budget_for(settings, ...)), and the connector save API must call validate_base_url before it stores a base URL.
+- 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: the 400-line limit is waived for this task (718 changed lines, about half tests).
+- 2026-11-24 (orchestrator): 2026-11-24 Migration order: AIAD-130 keeps 0009 and merges before AIAD-128 PR-A (0010).
+- 2026-11-24 (orchestrator): in_progress -> done
