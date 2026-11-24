@@ -1,0 +1,141 @@
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+
+from aiad.sync.raw_writer import write_raw
+from aiad.sync.runs import record_run
+from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.tenancy.worker import run_job
+from sync.conftest import OTHER_TENANT, TENANT, role_url
+from sync.fake import FakeConnector
+
+pytestmark = pytest.mark.integration
+
+RUNS = "SELECT * FROM app.sync_run WHERE source = :s"
+CURSORS = "SELECT 1 FROM app.sync_cursor WHERE source = :s"
+
+
+async def _runs(engine: AsyncEngine, source: str, tenant: str = TENANT) -> list[Any]:
+    async def job(session: AsyncSession) -> list[Any]:
+        return list((await session.execute(text(RUNS), {"s": source})).mappings().all())
+
+    return await run_job(engine, tenant, job)
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_successful_run_leaves_one_complete_row(
+    worker_engine: AsyncEngine, source: str
+) -> None:
+    connector = FakeConnector(source)
+    async with record_run(worker_engine, TENANT, source, "backfill") as counts:
+        async for page in connector.backfill(None):
+
+            async def job(session: AsyncSession, records: Any = page.records) -> Any:
+                return await write_raw(session, TENANT, connector.describe(), records)
+
+            counts.add(await run_job(worker_engine, TENANT, job))
+    (row,) = await _runs(worker_engine, source)
+    assert (row["tenant_id"], row["source"], row["job_type"]) == (TENANT, source, "backfill")
+    assert (row["status"], row["error"]) == ("success", None)
+    assert (row["records_read"], row["records_written"], row["records_unchanged"]) == (2, 2, 0)
+    assert row["started_at"] <= row["ended_at"]
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_failed_run_leaves_a_failed_row_with_the_error_class_only(
+    worker_engine: AsyncEngine, source: str
+) -> None:
+    with pytest.raises(RuntimeError):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise RuntimeError("record content must not be logged")
+    (row,) = await _runs(worker_engine, source)
+    assert (row["status"], row["error"]) == ("failed", "RuntimeError")
+    assert row["ended_at"] is not None
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_unknown_job_type_is_rejected(worker_engine: AsyncEngine) -> None:
+    with pytest.raises(ValueError, match="job type"):
+        async with record_run(worker_engine, TENANT, "fake", "nightly"):
+            pass
+
+
+@pytest.mark.req("REQ-016")
+async def test_req016_api_role_reads_own_tenant_runs_for_admin_only(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    async with record_run(worker_engine, TENANT, source, "reconcile"):
+        pass
+    async with record_run(worker_engine, OTHER_TENANT, source, "reconcile"):
+        pass
+    app_engine = create_async_engine(role_url(migrated_url, "aiad_app"))
+    try:
+
+        async def count(tenant: str, roles: tuple[str, ...]) -> int:
+            async with tenant_session(app_engine, TenantContext(tenant, "u", roles)) as session:
+                return len((await session.execute(text(RUNS), {"s": source})).all())
+
+        assert await count(TENANT, ("admin",)) == 1
+        assert await count(TENANT, ("management",)) == 1
+        assert await count(OTHER_TENANT, ("admin",)) == 1
+        assert await count(TENANT, ("employee",)) == 0
+        async with tenant_session(app_engine, TenantContext(TENANT, "u", ("admin",))) as session:
+            with pytest.raises(DBAPIError, match="permission denied"):
+                await session.execute(text("DELETE FROM app.sync_run"))
+    finally:
+        await app_engine.dispose()
+
+
+@pytest.mark.req("REQ-016")
+async def test_req016_cursor_is_per_tenant_and_hidden_from_the_api_role(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    async def seed(session: AsyncSession) -> None:
+        await session.execute(
+            text(
+                "INSERT INTO app.sync_cursor (tenant_id, source, job_type, cursor_value)"
+                " VALUES (:t, :s, 'backfill', to_jsonb('page-2'::text))"
+            ),
+            {"t": TENANT, "s": source},
+        )
+
+    async def read(session: AsyncSession) -> int:
+        return len((await session.execute(text(CURSORS), {"s": source})).all())
+
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:  # the worker only reads app.connector
+        conn.execute(
+            text("INSERT INTO app.connector (tenant_id, source) VALUES (:t, :s)"),
+            {"t": TENANT, "s": source},
+        )
+    owner.dispose()
+    await run_job(worker_engine, TENANT, seed)
+    assert await run_job(worker_engine, TENANT, read) == 1
+    assert await run_job(worker_engine, OTHER_TENANT, read) == 0
+    app_engine = create_async_engine(role_url(migrated_url, "aiad_app"))
+    try:
+        async with tenant_session(app_engine, TenantContext(TENANT, "u", ("admin",))) as session:
+            with pytest.raises(DBAPIError, match="permission denied"):
+                await read(session)
+    finally:
+        await app_engine.dispose()
+
+
+@pytest.mark.req("REQ-016")
+async def test_req016_admin_edits_own_connector_but_not_another_tenants(
+    migrated_url: str, source: str
+) -> None:
+    app_engine = create_async_engine(role_url(migrated_url, "aiad_app"))
+    insert = text("INSERT INTO app.connector (tenant_id, source) VALUES (:t, :s)")
+    admin = TenantContext(TENANT, "u", ("admin",))
+    try:
+        async with tenant_session(app_engine, admin) as session:
+            await session.execute(insert, {"t": TENANT, "s": source})
+        async with tenant_session(app_engine, admin) as session:
+            with pytest.raises(DBAPIError, match="row-level security"):
+                await session.execute(insert, {"t": OTHER_TENANT, "s": source})
+    finally:
+        await app_engine.dispose()
