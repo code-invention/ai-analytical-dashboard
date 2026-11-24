@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-157.md](../../tasks/AIAD-157.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-19 (backend-engineer): From AIAD-118 review: core.link_suggestion has the standard policy, so only Management reads it. The mapping screen (REQ-017, architecture 3.2) needs Admin to read and confirm suggestions. Add an Admin-readable path (curated view or policy) in this task.

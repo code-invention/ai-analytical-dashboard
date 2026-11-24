@@ -12,6 +12,7 @@ Each environment is its own Compose project with its own database, volumes, netw
 5. Make sure the external network `edge` exists (the file calls it `proxy`).
 6. Copy the folder `db-init/` next to `compose.yaml`. Postgres runs `01-roles.sh` on the first start of an empty volume. The script creates the roles and revokes EXECUTE on `set_config` and TEMPORARY on the database from PUBLIC.
 7. A database that was created before AIAD-114 needs this step once. IT Operations runs the init script as the superuser: `docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh`. The script creates the missing roles and revokes the PUBLIC privileges. Without it, `migrate` fails on purpose.
+8. A database that was created before AIAD-118 needs one more step before the first deploy that runs migration 0004. IT Operations runs `01-roles.sh` again as the superuser (it is safe to repeat). Alternatively, run `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;` as the superuser. Without the pgvector extension, `migrate` fails on purpose.
 
 `IMAGE_TAG` is a 40-hex commit SHA set by the deploy script. The file fails when it is unset. The value in `.env.example` is a placeholder.
 
@@ -37,6 +38,6 @@ IT Operations installs it root-owned (`root:root`, mode `755`) as `/usr/local/bi
 - `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY` exist for the tests. Do not set them for the SSH user.
 - Do not add `AIAD_*` to `AcceptEnv` in `sshd_config`, and keep `PermitUserEnvironment no`. Then an SSH client cannot set these variables.
 - The `web` image proxies `/health` and `/api/` to `api` (AIAD-113), so the health check passes once `api` and the database are up.
-- `web` limits `/health` and `/api/ping` for outside traffic to 10 requests per second (burst 20) in one shared bucket, because each probe opens a database connection. Checks from inside `web` (127.0.0.1) are not limited. An outside uptime check can get 429 while someone floods the probes: 429 means throttled, not down. Do not alert on a single 429.
+- `web` limits `/health` for outside traffic to 10 requests per second (burst 20) in one shared bucket, because each probe opens a database connection. Checks from inside `web` (127.0.0.1) are not limited. An outside uptime check can get 429 while someone floods the probes: 429 means throttled, not down. Do not alert on a single 429.
 
 Tests (stub `docker`): `cd deploy && python -m pytest -q tests`

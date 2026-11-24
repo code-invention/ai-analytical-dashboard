@@ -34,6 +34,8 @@ GRANT aiad_ai TO aiad_app;
 GRANT aiad_curated_owner TO aiad_owner;
 SELECT format('ALTER DATABASE %I OWNER TO aiad_owner', current_database()) \gexec
 SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()) \gexec
+-- pgvector is not a trusted extension, so only a superuser can create it (migration 0004 needs it).
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 REVOKE EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean)
   TO aiad_app, aiad_worker, aiad_owner;
