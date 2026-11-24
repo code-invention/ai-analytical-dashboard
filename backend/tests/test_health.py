@@ -153,7 +153,17 @@ def test_empty_db_password_is_rejected_outside_dev(env: str) -> None:
 @pytest.mark.req("REQ-062")
 def test_empty_db_password_is_allowed_in_dev_and_set_password_in_production() -> None:
     Settings(aiad_env="dev")
-    Settings(aiad_env="production", aiad_app_db_password=SecretStr("pw"))  # noqa: S106
+    Settings(
+        aiad_env="production",
+        aiad_app_db_password=SecretStr("pw"),  # noqa: S106
+        session_secret=SecretStr("s"),  # noqa: S106
+    )
+
+
+@pytest.mark.req("REQ-068")
+def test_empty_session_secret_is_rejected_outside_dev() -> None:
+    with pytest.raises(ValueError, match="SESSION_SECRET"):
+        Settings(aiad_env="production", aiad_app_db_password=SecretStr("pw"))  # noqa: S106
 
 
 @pytest.mark.req("REQ-062")

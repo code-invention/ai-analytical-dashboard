@@ -2,7 +2,7 @@
 key: AIAD-243
 type: task
 title: Set X-Request-ID from nginx on the API locations
-status: backlog
+status: ready
 parent: AIAD-82
 labels:
   - devops
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-243.md](../../tasks/AIAD-243.md) · Requirements: REQ-07
 ## Log
 - 2026-11-17 (orchestrator): created
 - 2026-11-18 (planner): PR #53 review, findings 2 and 3: dependency AIAD-242 added (deploy/compose.e2e.yaml and the Compose E2E CI job); local-override fallback removed; new tests sit before the burst test (shared probe bucket); the /health check now sends a valid 32-hex client ID and expects a different ID.
+- 2026-11-23 (orchestrator): backlog -> ready (dependencies done)

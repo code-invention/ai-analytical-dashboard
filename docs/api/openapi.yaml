@@ -99,12 +99,16 @@ paths:
       summary: End the server session
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
-        "204": { description: Signed out }
+        "204": { description: Signed out; the server session is deleted and both cookies are cleared }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/auth/csrf:
     get:
       tags: [auth]
       summary: Get the CSRF token for the current session (REQ-068)
+      description: Also sets the `__Host-aiad_csrf` cookie. Send the token back in `X-CSRF-Token`; state-changing requests also need an allowed `Origin`.
       responses:
+        "401": { $ref: "#/components/responses/Problem" }
         "200":
           description: Token
           content:

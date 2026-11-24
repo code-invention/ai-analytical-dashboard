@@ -1,18 +1,22 @@
-"""GET /api/auth/login and /api/auth/callback (AIAD-122, REQ-050, REQ-068)."""
+"""Auth routes: login, callback, logout and the CSRF token (REQ-050, REQ-068)."""
 
 import asyncio
+from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Cookie, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.auth.csrf import CSRF_COOKIE, issue_token
 from aiad.auth.oidc import LoginError, OidcProvider
 from aiad.auth.return_to import safe_return_to
 from aiad.auth.session import (
     LOGIN_COOKIE,
     LOGIN_FLOW_SECONDS,
+    SESSION_COOKIE,
     create_login_session,
+    delete_session,
     hash_session_id,
     new_session_id,
     problem,
@@ -109,3 +113,27 @@ async def callback(request: Request) -> Response:
     response = RedirectResponse(safe_return_to(saved.get("return_to")), status_code=302)
     set_session_cookie(response, session_id, settings.session_absolute_hours * 3600)
     return _clear_login_cookie(response)
+
+
+@router.get("/api/auth/csrf")
+async def csrf_token(
+    request: Request,
+    response: Response,
+    session_id: Annotated[str, Cookie(alias=SESSION_COOKIE)],
+) -> dict[str, str]:
+    token = issue_token(request.app.state.session_secret, hash_session_id(session_id))
+    response.set_cookie(CSRF_COOKIE, token, path="/", secure=True, httponly=True, samesite="strict")
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": token}
+
+
+@router.post("/api/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    request: Request,
+    session_id: Annotated[str, Cookie(alias=SESSION_COOKIE)],
+) -> Response:
+    await delete_session(request.app.state.engine, hash_session_id(session_id))
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    for name in (SESSION_COOKIE, CSRF_COOKIE):
+        response.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+    return response
