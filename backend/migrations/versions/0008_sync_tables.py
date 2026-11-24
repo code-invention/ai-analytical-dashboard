@@ -1,15 +1,13 @@
 """Connector config, sync cursors and sync run log with RLS (architecture 3.1, section 5).
 
-Revision ID: 0007
-Revises: 0006
-
-Numbered after development's head at the time of writing; renumber if another 0007 merges first.
+Revision ID: 0008
+Revises: 0007
 """
 
 from alembic import op
 
-revision = "0007"
-down_revision = "0006"
+revision = "0008"
+down_revision = "0007"
 branch_labels = None
 depends_on = None
 

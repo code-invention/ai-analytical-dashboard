@@ -6,7 +6,7 @@ hashed or stored. An entity that `describe()` does not list is rejected.
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,16 +33,16 @@ class WriteCounts:
 def _pick(node: Any, path: list[str]) -> Any:
     """Value at a dotted path, or _MISSING; only plain objects are walked."""
     for key in path:
-        if not isinstance(node, dict) or key not in node:
+        if not isinstance(node, Mapping) or key not in node:
             return _MISSING
         node = node[key]
     return node
 
 
 def _is_leaf(value: Any) -> bool:
-    if isinstance(value, dict):
+    if isinstance(value, Mapping):
         return False
-    if isinstance(value, list):
+    if isinstance(value, list | tuple):
         return all(_is_leaf(item) for item in value)
     return True
 

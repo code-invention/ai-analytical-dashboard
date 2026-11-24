@@ -1,3 +1,4 @@
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -60,3 +61,10 @@ def test_req077_object_value_is_dropped_even_when_its_key_is_listed() -> None:
     payload = {"fields": {"summary": "x", "iban": "XX00"}, "tags": ["a", "b"], "items": [{"k": 1}]}
     allowed = frozenset({"fields", "tags", "items", "missing.path", "tags.deeper"})
     assert filter_payload(allowed, payload) == {"tags": ["a", "b"]}
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_tuple_and_mapping_values_follow_the_list_and_object_rules() -> None:
+    payload = {"tags": ("a", "b"), "pairs": ({"k": 1},), "obj": MappingProxyType({"k": 1})}
+    allowed = frozenset({"tags", "pairs", "obj", "obj.k"})
+    assert filter_payload(allowed, payload) == {"tags": ("a", "b"), "obj": {"k": 1}}

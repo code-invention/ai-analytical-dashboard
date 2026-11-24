@@ -1,4 +1,4 @@
-"""SQLAlchemy models of the sync tables (migration 0007, architecture section 5)."""
+"""SQLAlchemy models of the sync tables (migration 0008, architecture section 5)."""
 
 import uuid
 from datetime import datetime
