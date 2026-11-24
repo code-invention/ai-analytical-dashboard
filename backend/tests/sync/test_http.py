@@ -4,7 +4,8 @@ import httpx
 import pytest
 import respx
 
-from aiad.sync.budget import BudgetSnapshot, RequestBudget
+from aiad.config import Settings
+from aiad.sync.budget import BudgetSnapshot, RequestBudget, budget_for
 from aiad.sync.http import (
     MAX_RETRIES,
     ForbiddenMethodError,
@@ -217,6 +218,9 @@ def test_req011_budget_rejects_bad_parameters() -> None:
         ("jira", "https://acme.mocoapp.com"),
         ("unknown", "https://acme.mocoapp.com"),
         ("moco", "https://acme.mocoapp.com:notaport"),
+        ("moco", "https://evil.com\.mocoapp.com"),
+        ("moco", "https://evil.com%2f.mocoapp.com"),
+        ("moco", "https://127.0.0.1%2f.mocoapp.com"),
     ],
 )
 def test_req067_base_url_outside_the_allow_list_is_rejected(source: str, url: str) -> None:
@@ -239,3 +243,47 @@ def test_req067_base_url_outside_the_allow_list_is_rejected(source: str, url: st
 )
 def test_req067_allowed_hosts_pass(source: str, url: str) -> None:
     assert validate_base_url(source, url).startswith("https://")
+
+
+@pytest.mark.req("REQ-011")
+def test_req011_later_readings_apply_the_quota_share() -> None:
+    budget = _budget(FakeClock())
+    budget.observe_remaining(100)  # allowance 50
+    budget.observe_remaining(10)  # remaining dropped: 50% of 10, not 10
+    assert budget._allowance == 5
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_throttle_deadline_reaches_the_stored_snapshot(
+    router: respx.MockRouter,
+) -> None:
+    clock = FakeClock()
+    answers = iter([httpx.Response(429, headers={"Retry-After": "3"}), httpx.Response(200)])
+    CallRecorder(lambda _: next(answers)).install(router)
+    seen: list[BudgetSnapshot] = []
+
+    async def store(snapshot: BudgetSnapshot) -> None:
+        seen.append(snapshot)
+
+    async with SourceClient("moco", BASE, _budget(clock), on_budget=store) as client:
+        await client.get("/a")
+    assert any(s.throttled_until is not None for s in seen)
+    assert seen[-1].throttled_until is None
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_retry_after_is_clamped_to_one_window(router: respx.MockRouter) -> None:
+    clock = FakeClock()
+    answers = iter([httpx.Response(429, headers={"Retry-After": "999999"}), httpx.Response(200)])
+    CallRecorder(lambda _: next(answers)).install(router)
+    async with SourceClient("moco", BASE, _budget(clock)) as client:
+        await client.get("/a")
+    assert clock.sleeps == [120.0]
+
+
+@pytest.mark.req("REQ-011")
+def test_req011_budget_for_uses_the_configured_quota_share() -> None:
+    settings = Settings(aiad_env="dev", source_quota_share=0.25)
+    budget = budget_for(settings, limit=120, window_seconds=120)
+    assert budget.quota_share == 0.25
+    assert budget._cap == 30

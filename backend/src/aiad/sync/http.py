@@ -7,6 +7,7 @@ per-source host allow-list (SSRF guard). A 429 waits `Retry-After` and retries.
 
 import ipaddress
 import math
+import re
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -24,6 +25,7 @@ SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
     "notion": ("api.notion.com",),
     "hubspot": ("api.hubapi.com",),
 }
+_HOST_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
 REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")
 MAX_RETRIES = 5
 DEFAULT_RETRY_AFTER = 30.0
@@ -52,6 +54,12 @@ def validate_base_url(source: str, url: str) -> str:
     except ValueError as exc:
         raise InvalidBaseUrlError("invalid port") from exc
     host = (parts.hostname or "").lower()
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise InvalidBaseUrlError("invalid host") from exc
+    if not _HOST_RE.fullmatch(host):
+        raise InvalidBaseUrlError("invalid host")
     if parts.scheme != "https" or port not in (None, 443) or parts.username or parts.password:
         raise InvalidBaseUrlError("base URL must be https on port 443 without credentials")
     try:
@@ -128,7 +136,11 @@ class SourceClient:
             if response.status_code != 429:
                 await self._report()
                 return response
-            await self._budget.pause(_retry_after(response.headers))
+            # A hostile or broken Retry-After must not stall the worker beyond one window.
+            delay = min(_retry_after(response.headers), float(self._budget.window_seconds))
+            self._budget.mark_throttled(delay)
+            await self._report()
+            await self._budget.pause(delay)
             await self._report()
         raise RateLimitedError(f"{self.source} still answers 429 after {MAX_RETRIES} retries")
 

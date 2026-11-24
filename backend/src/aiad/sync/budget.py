@@ -17,6 +17,7 @@ from typing import Protocol
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.config import Settings
 from aiad.model.sync import SourceBudget
 from aiad.tenancy.worker import run_job
 
@@ -98,7 +99,11 @@ class RequestBudget:
             # Anchor the share on the first reading; later readings only tighten it.
             self._allowance = math.floor(usable * self.quota_share)
         else:
-            self._allowance = min(self._allowance, usable)
+            self._allowance = min(self._allowance, math.floor(usable * self.quota_share))
+
+    def mark_throttled(self, seconds: float) -> None:
+        """Record the deadline before the wait starts, so a snapshot can show it."""
+        self._throttled_until = self._clock.monotonic() + max(0.0, seconds)
 
     async def pause(self, seconds: float) -> None:
         """Wait out a source's Retry-After; every request on this budget waits too."""
@@ -120,6 +125,24 @@ class RequestBudget:
         )
         in_window = sum(1 for sent in self._sent if sent > now - self.window_seconds)
         return BudgetSnapshot(self.limit, self.window_seconds, in_window, self._remaining, until)
+
+
+def budget_for(
+    settings: Settings,
+    *,
+    limit: int,
+    window_seconds: int,
+    reserve: int = 0,
+    clock: Clock | None = None,
+) -> RequestBudget:
+    """Build a budget that uses SOURCE_QUOTA_SHARE from the settings."""
+    return RequestBudget(
+        limit=limit,
+        window_seconds=window_seconds,
+        quota_share=settings.source_quota_share,
+        reserve=reserve,
+        clock=clock,
+    )
 
 
 async def save_budget(

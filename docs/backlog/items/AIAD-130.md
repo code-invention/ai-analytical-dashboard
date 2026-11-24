@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-130.md](../../tasks/AIAD-130.md) · Requirements: REQ-01
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24: ready -> in_progress
+- 2026-11-24 (orchestrator): The caller (connector or sync run) must treat RateLimitedError as 'retry later' and must not fail the run (REQ-011).
+- 2026-11-24 (orchestrator): Connector tasks must share one RequestBudget per (tenant, source) across backfill and incremental (build it with budget_for(settings, ...)), and the connector save API must call validate_base_url before it stores a base URL.
