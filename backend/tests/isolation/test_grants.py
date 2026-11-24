@@ -45,7 +45,13 @@ def _granted(engine: Engine, role: str) -> set[tuple[str, str]]:
 def test_req067_aiad_ai_has_select_on_curated_only(owner_engine: Engine) -> None:
     with owner_engine.connect() as conn:
         curated = {f"{r.schema}.{r.name}" for r in relations(conn) if r.schema == "curated"}
-    assert _granted(owner_engine, "aiad_ai") == {("SELECT", rel) for rel in curated}
+    granted = _granted(owner_engine, "aiad_ai")
+    # Holds with or without curated relations: nothing outside curated, nothing but SELECT.
+    assert {p for p, _ in granted} <= {"SELECT"}
+    assert {rel for _, rel in granted if not rel.startswith("curated.")} == set()
+    if not curated:
+        pytest.skip("curated has no relations yet; the full grant match runs with the first view")
+    assert granted == {("SELECT", rel) for rel in curated}
 
 
 @pytest.mark.req("REQ-067")

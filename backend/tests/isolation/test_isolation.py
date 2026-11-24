@@ -72,12 +72,20 @@ def test_req066_no_table_returns_a_foreign_row(
         rels = relations(conn)
         names = tenants(conn)
     assert {"raw", "core", "app"} <= {r.schema for r in rels}
+    curated = {r.qualified for r in rels if r.schema == "curated"}
+    if ai and not curated:
+        pytest.skip("curated has no relations yet; the AI role has nothing to read")
     problems: list[str] = []
     for tenant in names:
         # Exact own-row counts need the full grants of the role; the AI switch narrows them.
         expected = {} if ai else _expected_own(owner_engine, tenant)
         with engine.begin() as conn:
             set_context(conn, tenant, app_roles, ai=ai)
+            readable = {r.qualified for r in _readable(conn, rels)}
+            # An empty readable set would make the leak check pass without checking anything.
+            assert readable, f"{role} reads no relation"
+            if ai:
+                assert readable == curated
             problems += check_tenant(conn, tenant, rels, expected)
     assert problems == []
 
