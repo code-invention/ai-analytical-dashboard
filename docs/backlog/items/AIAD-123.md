@@ -3,7 +3,7 @@ key: AIAD-123
 type: task
 title: Add logout, session idle and absolute expiry, and CSRF double-submit with
   Origin check
-status: in_review
+status: done
 parent: AIAD-80
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-123.md](../../tasks/AIAD-123.md) · Requirements: REQ-05
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-23 (backend-engineer): ready -> in_progress
 - 2026-11-23 (backend-engineer): in_progress -> in_review
+- 2026-11-24 (orchestrator): in_review -> done
