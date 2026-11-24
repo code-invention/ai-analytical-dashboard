@@ -45,6 +45,26 @@ test('[REQ-068] an unknown SPA route falls back to index.html', async ({ request
   sameHeaders(response.headers());
 });
 
+const HEX32 = /^[0-9a-f]{32}$/;
+
+test('[REQ-070] web replaces a client X-Request-ID on an API location', async ({ request }) => {
+  const response = await request.get('/api/widgets/validate', { headers: { 'X-Request-ID': 'client-chosen-id' } });
+  const id = response.headers()['x-request-id'];
+  expect(id).not.toBe('client-chosen-id');
+  expect(id).toMatch(HEX32);
+});
+
+test('[REQ-070] web replaces a valid client X-Request-ID on /health', async ({ request }) => {
+  const client = '0123456789abcdef0123456789abcdef';
+  const id = (await request.get('/health', { headers: { 'X-Request-ID': client } })).headers()['x-request-id'];
+  expect(id).toMatch(HEX32);
+  expect(id).not.toBe(client);
+});
+
+test('[REQ-070] /health without a client X-Request-ID returns a 32-hex ID', async ({ request }) => {
+  expect((await request.get('/health')).headers()['x-request-id']).toMatch(HEX32);
+});
+
 // Keep this test last: it empties the shared probe bucket, so later tests would get a 429.
 test('[REQ-068] a rate-limited response (429) keeps the security headers', async ({ request }) => {
   const responses = await Promise.all(Array.from({ length: 40 }, () => request.get('/health')));
