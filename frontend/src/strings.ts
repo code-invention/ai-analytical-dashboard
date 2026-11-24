@@ -15,6 +15,9 @@ export const strings = {
   tenantLabel: 'Tenant',
   tenantSwitchFailed: 'Could not switch the tenant.',
   signOut: 'Sign out',
+  signOutFailed: 'Could not sign out. Try again.',
+  loadFailed: 'Could not load your account. Reload the page to try again.',
+  signIn: 'Sign in again',
 };
 
 export const widgetStrings = {

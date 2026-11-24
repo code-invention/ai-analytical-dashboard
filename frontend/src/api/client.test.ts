@@ -70,4 +70,43 @@ describe('api client', () => {
     await expect(apiFetch('/api/x', { method: 'POST' })).rejects.toMatchObject({ status: 500 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('[REQ-068] shares one token request between concurrent writes', async () => {
+    const fetchMock = vi.fn(async (...args: [string, RequestInit?]) =>
+      args[0] === '/api/auth/csrf' ? reply(200, { token: 'tok-1' }) : reply(204),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await Promise.all([apiFetch('/api/x', { method: 'POST' }), apiFetch('/api/y', { method: 'PUT' })]);
+    expect((fetchMock.mock.calls as Call[]).filter(([p]) => p === '/api/auth/csrf')).toHaveLength(1);
+  });
+
+  it('[REQ-068] refetches the token and retries a write once after a 403', async () => {
+    let tokens = 0;
+    let writes = 0;
+    const fetchMock = vi.fn(async (...args: [string, RequestInit?]) => {
+      if (args[0] === '/api/auth/csrf') return reply(200, { token: `tok-${++tokens}` });
+      return reply(++writes === 1 ? 403 : 204);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await apiFetch('/api/x', { method: 'POST' });
+    expect(response.status).toBe(204);
+    const writeCalls = (fetchMock.mock.calls as Call[]).filter(([p]) => p === '/api/x');
+    expect(writeCalls.map(csrfHeader)).toEqual(['tok-1', 'tok-2']);
+  });
+
+  it('[REQ-068] returns the 403 when the retry is refused too', async () => {
+    const fetchMock = vi.fn(async (...args: [string, RequestInit?]) =>
+      args[0] === '/api/auth/csrf' ? reply(200, { token: 't' }) : reply(403),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await apiFetch('/api/x', { method: 'POST' })).status).toBe(403);
+    expect((fetchMock.mock.calls as Call[]).filter(([p]) => p === '/api/x')).toHaveLength(2);
+  });
+
+  it('[REQ-068] does not retry a 403 on a read', async () => {
+    const fetchMock = vi.fn(async () => reply(403));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await apiFetch('/api/me')).status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

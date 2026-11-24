@@ -75,6 +75,40 @@ describe('login and no access', () => {
   });
 });
 
+describe('failures', () => {
+  it('[REQ-050] shows an alert when /api/me fails with a server error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(503)));
+    renderApp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your account');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('[REQ-052] links the no-access page to a new sign-in', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { access: 'none' })));
+    renderApp();
+    const link = await screen.findByRole('link', { name: 'Sign in again' });
+    expect(link).toHaveAttribute('href', '/api/auth/login?returnTo=%2F');
+  });
+
+  it.each([
+    ['a server error', () => json(500)],
+    ['a network error', () => Promise.reject(new TypeError('network'))],
+  ])('[REQ-050] stays on the page with an alert when sign-out fails with %s', async (_name, failure) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        if (path === '/api/me') return json(200, meFor('t1', tenants.slice(0, 1)));
+        if (path === '/api/auth/csrf') return json(200, { token: 'tok-1' });
+        return failure();
+      }),
+    );
+    renderApp();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
 describe('tenant switch and sign out', () => {
   it('[REQ-051] shows a single tenant as text without a switch', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))));

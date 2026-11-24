@@ -47,7 +47,7 @@ function Gate() {
   const me = useMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (me.isPending) return <p role="status">{strings.loading}</p>;
-  if (me.isError) return null;
+  if (me.isError) return <p role="alert">{strings.loadFailed}</p>;
   // The route may still point at a data page for one render, so never render the Outlet for these users.
   if (hasNoAccess(me.data)) {
     return (

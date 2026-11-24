@@ -3,6 +3,7 @@
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 let csrfToken: string | null = null;
+let csrfRequest: Promise<string> | null = null;
 
 export class ApiError extends Error {
   constructor(
@@ -26,8 +27,7 @@ export function redirectToLogin() {
   window.location.assign(loginUrl(pathname + search));
 }
 
-async function ensureCsrfToken(): Promise<string> {
-  if (csrfToken) return csrfToken;
+async function requestCsrfToken(): Promise<string> {
   const response = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
   if (response.status === 401) {
     redirectToLogin();
@@ -39,17 +39,34 @@ async function ensureCsrfToken(): Promise<string> {
   return token;
 }
 
+// Concurrent writes share one token request.
+function ensureCsrfToken(): Promise<string> {
+  if (csrfToken) return Promise.resolve(csrfToken);
+  csrfRequest ??= requestCsrfToken().finally(() => {
+    csrfRequest = null;
+  });
+  return csrfRequest;
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
-  const headers = new Headers(init.headers);
-  if (WRITE_METHODS.has(method)) headers.set('X-CSRF-Token', await ensureCsrfToken());
-  const response = await fetch(path, { ...init, method, headers, credentials: 'same-origin' });
-  if (response.status === 401) {
-    setCsrfToken(null);
-    redirectToLogin();
-    throw new ApiError(401, path);
+  const isWrite = WRITE_METHODS.has(method);
+  // A 403 on a write can mean a stale token (for example after a session rotation): refetch it once and retry.
+  for (let attempt = 0; ; attempt++) {
+    const headers = new Headers(init.headers);
+    if (isWrite) headers.set('X-CSRF-Token', await ensureCsrfToken());
+    const response = await fetch(path, { ...init, method, headers, credentials: 'same-origin' });
+    if (response.status === 401) {
+      setCsrfToken(null);
+      redirectToLogin();
+      throw new ApiError(401, path);
+    }
+    if (response.status === 403 && isWrite && attempt === 0) {
+      setCsrfToken(null);
+      continue;
+    }
+    return response;
   }
-  return response;
 }
 
 export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
