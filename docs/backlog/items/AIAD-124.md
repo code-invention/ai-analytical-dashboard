@@ -3,7 +3,7 @@ key: AIAD-124
 type: task
 title: Map Entra groups to tenant roles, add GET /api/me, tenant switch and the
   group-map CLI
-status: in_review
+status: done
 parent: AIAD-64
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-124.md](../../tasks/AIAD-124.md) · Requirements: REQ-05
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24 (backend-engineer): ready -> in_review
 - 2026-11-24 (orchestrator): 2026-11-24 Tech Lead: option (b) for the no-access case. The callback creates no session and sets a signed 10-minute __Host-aiad_noaccess cookie; GET /api/me then returns 200 {access: none}, data APIs return 403, signed-out stays 401. No schema change.
+- 2026-11-24 (orchestrator): 2026-11-24 review: PR size 683 changed lines accepted by the reviewer (migration, guard and tests share one change). Open minor follow-ups from the APPROVE review: typed signed cookies (login vs no-access), logout clears the no-access mark, deterministic forged-MAC test plus tests for an expired mark and for login clearing the mark.
+- 2026-11-24 (orchestrator): in_review -> done

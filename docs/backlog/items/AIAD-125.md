@@ -2,7 +2,7 @@
 key: AIAD-125
 type: task
 title: Add route role guards so Admin-only users get 403 on data APIs
-status: backlog
+status: ready
 parent: AIAD-65
 labels:
   - backend
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-125.md](../../tasks/AIAD-125.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)

@@ -2,7 +2,7 @@
 key: AIAD-126
 type: task
 title: Add login redirect, no-access page, tenant switch and sign-out to the frontend
-status: backlog
+status: ready
 parent: AIAD-62
 labels:
   - frontend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-126.md](../../tasks/AIAD-126.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
