@@ -17,14 +17,25 @@ async function renderApp() {
   return view;
 }
 
+const me = {
+  userId: 'u1',
+  activeTenant: { id: 't1', name: 'Tenant One' },
+  roles: ['management'],
+  tenants: [{ id: 't1', name: 'Tenant One', roles: ['management'] }],
+};
+
 function stubFetch(responses: Record<string, number>) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (path: string) => ({ ok: (responses[path] ?? 404) < 400, status: responses[path] ?? 404 })),
+    vi.fn(async (path: string) => ({
+      ok: (responses[path] ?? 404) < 400,
+      status: responses[path] ?? 404,
+      json: async () => me,
+    })),
   );
 }
 
-beforeEach(() => stubFetch({ '/health': 200 }));
+beforeEach(() => stubFetch({ '/health': 200, '/api/me': 200 }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('walking skeleton', () => {
@@ -35,7 +46,7 @@ describe('walking skeleton', () => {
   });
 
   it('[REQ-062] shows "db down" when /health fails', async () => {
-    stubFetch({ '/health': 503 });
+    stubFetch({ '/health': 503, '/api/me': 200 });
     await renderApp();
     expect(await screen.findByText('db down')).toBeInTheDocument();
     expect(screen.queryByText('db ok')).not.toBeInTheDocument();
