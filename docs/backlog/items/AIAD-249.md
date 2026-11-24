@@ -3,7 +3,7 @@ key: AIAD-249
 type: task
 title: Remove the CI audit exception for picomatch GHSA-fc5q-39xc-vjpf when a
   fix ships, or by 2026-12-18
-status: in_progress
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -34,3 +34,5 @@ Brief: [docs/tasks/AIAD-249.md](../../tasks/AIAD-249.md) · Sprint: 1 · Branch:
 - 2026-11-19 (planner): Tech Lead 2026-11-19: moved to Sprint 1, ranked last (rank 1480; highest other Sprint 1 rank is 1470); risk:high confirmed. Hard stop unchanged: the audit job fails again from 2026-12-19. promote --dry-run lists this item (AIAD-248 done, brief exists, no branch), so the next /sprint promote moves it to ready; Step 1 of the brief then stops it with a comment until picomatch ships a fix.
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-24 (devops-engineer): ready -> in_progress
+- 2026-11-24 (orchestrator): GHSA-fc5q-39xc-vjpf was withdrawn by GitHub on 2026-11-18 (no patched version; picomatch stays 4.0.7), so npm audit no longer reports it. The brief's Step 2 (bump or override) is skipped for that reason. If the advisory is published again, the audit job fails at once (fails closed). Pre-push review: code-reviewer APPROVE on c24ff1c.
+- 2026-11-24 (orchestrator): in_progress -> done
