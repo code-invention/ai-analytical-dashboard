@@ -3,7 +3,7 @@ key: AIAD-120
 type: task
 title: Build the tenant isolation test suite (schema, isolation, pool, settings,
   grant and policy tests)
-status: backlog
+status: ready
 parent: AIAD-78
 labels:
   - qa
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-120.md](../../tasks/AIAD-120.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-24 (orchestrator): backlog -> ready (dependencies done)
