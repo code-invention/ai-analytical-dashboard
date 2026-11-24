@@ -218,7 +218,7 @@ def test_req011_budget_rejects_bad_parameters() -> None:
         ("jira", "https://acme.mocoapp.com"),
         ("unknown", "https://acme.mocoapp.com"),
         ("moco", "https://acme.mocoapp.com:notaport"),
-        ("moco", "https://evil.com\.mocoapp.com"),
+        ("moco", r"https://evil.com\.mocoapp.com"),
         ("moco", "https://evil.com%2f.mocoapp.com"),
         ("moco", "https://127.0.0.1%2f.mocoapp.com"),
     ],
