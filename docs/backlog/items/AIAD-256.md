@@ -2,7 +2,7 @@
 key: AIAD-256
 type: task
 title: Upgrade echarts 5.6.0 to 6.1.0 and keep REQ-024 identical rendering
-status: backlog
+status: in_progress
 parent: AIAD-36
 labels:
   - frontend
@@ -26,3 +26,4 @@ None.
 
 ## Log
 - 2026-11-24 (orchestrator): created
+- 2026-11-24 (frontend-engineer): backlog -> in_progress
