@@ -215,6 +215,8 @@ jobs:
   # The values in env: are CI-only placeholders, not secrets; they override deploy/.env.example.
   e2e-stack:
     name: e2e-stack
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
