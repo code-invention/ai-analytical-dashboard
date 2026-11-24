@@ -26,6 +26,7 @@ from aiad.tenancy.context import TenantContext
 
 SESSION_COOKIE = "__Host-aiad_session"
 LOGIN_COOKIE = "__Host-aiad_login"
+NO_ACCESS_COOKIE = "__Host-aiad_noaccess"
 LOGIN_FLOW_SECONDS = 600
 PUBLIC_PATHS = frozenset({"/api/auth/login", "/api/auth/callback"})
 
@@ -180,12 +181,21 @@ class SessionGuardMiddleware(BaseHTTPMiddleware):
         self._csrf_secret = csrf_secret
         self._allowed_origin = allowed_origin
 
+    def _has_no_access_mark(self, request: Request) -> bool:
+        state = read_login_state(self._csrf_secret, request.cookies.get(NO_ACCESS_COOKIE))
+        return state is not None and state.get("access") == "none"
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
         if not path.startswith("/api/") or path in PUBLIC_PATHS:
             return await call_next(request)
         cookie = request.cookies.get(SESSION_COOKIE)
         info = await self._lookup(hash_session_id(cookie)) if cookie else None
+        if info is None and self._has_no_access_mark(request):
+            # Signed in at Entra, but in no AIAD group: no session exists, and no data is served.
+            if path == "/api/me" and request.method == "GET":
+                return JSONResponse({"access": "none"}, headers={"Cache-Control": "no-store"})
+            return problem(403, "No access", "Your account has no AIAD group.", path)
         if info is None:
             return problem(401, "Unauthorized", "A valid session is required.", path)
         reason = csrf_violation(

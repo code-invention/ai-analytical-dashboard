@@ -14,6 +14,7 @@ from aiad.auth.return_to import safe_return_to
 from aiad.auth.session import (
     LOGIN_COOKIE,
     LOGIN_FLOW_SECONDS,
+    NO_ACCESS_COOKIE,
     SESSION_COOKIE,
     create_login_session,
     delete_session,
@@ -105,13 +106,27 @@ async def callback(request: Request) -> Response:
     info = await create_login_session(
         engine, identity, hash_session_id(session_id), settings.session_absolute_hours
     )
+    secret = settings.session_secret.get_secret_value()
     if info is None:
-        return _clear_login_cookie(
-            problem(403, "No access", "Your account has no AIAD group.", path)
+        # No session. A short-lived signed mark lets /api/me answer "none" (not 401, no login loop).
+        denied = RedirectResponse(safe_return_to(saved.get("return_to")), status_code=302)
+        denied.set_cookie(
+            NO_ACCESS_COOKIE,
+            sign_login_state(secret, {"access": "none"}),
+            max_age=LOGIN_FLOW_SECONDS,
+            path="/",
+            secure=True,
+            httponly=True,
+            samesite="lax",
         )
+        return _clear_login_cookie(denied)
     # Re-check on the way out: the cookie was signed by us, but the target is cheap to verify.
     response = RedirectResponse(safe_return_to(saved.get("return_to")), status_code=302)
     set_session_cookie(response, session_id, settings.session_absolute_hours * 3600)
+    if NO_ACCESS_COOKIE in request.cookies:
+        response.delete_cookie(
+            NO_ACCESS_COOKIE, path="/", secure=True, httponly=True, samesite="lax"
+        )
     return _clear_login_cookie(response)
 
 
