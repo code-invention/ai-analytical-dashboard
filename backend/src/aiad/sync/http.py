@@ -1,0 +1,144 @@
+"""Read-only HTTP client for connectors (REQ-011, REQ-067, architecture sections 5 and 8).
+
+GET only, plus POST on paths a source documents as read-only search endpoints. Any other
+method raises before a request leaves the process. The base URL is checked against the
+per-source host allow-list (SSRF guard). A 429 waits `Retry-After` and retries.
+"""
+
+import ipaddress
+import math
+from collections.abc import Awaitable, Callable, Collection, Mapping
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from typing import Any, Self
+from urllib.parse import urlsplit
+
+import httpx
+
+from aiad.sync.budget import BudgetSnapshot, RequestBudget
+
+# Exact host, or "*.suffix" for any subdomain.
+SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
+    "moco": ("*.mocoapp.com",),
+    "jira": ("*.atlassian.net",),
+    "notion": ("api.notion.com",),
+    "hubspot": ("api.hubapi.com",),
+}
+REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")
+MAX_RETRIES = 5
+DEFAULT_RETRY_AFTER = 30.0
+
+
+class ForbiddenMethodError(Exception):
+    """A write method (or a POST outside the allow-list) was requested; nothing was sent."""
+
+
+class InvalidBaseUrlError(ValueError):
+    """The base URL fails the SSRF guard."""
+
+
+class RateLimitedError(Exception):
+    """The source kept answering 429 after MAX_RETRIES waits."""
+
+
+def validate_base_url(source: str, url: str) -> str:
+    """Return the URL if it is an allow-listed HTTPS host on port 443, else raise."""
+    patterns = SOURCE_HOSTS.get(source)
+    if patterns is None:
+        raise InvalidBaseUrlError(f"unknown source {source!r}")
+    parts = urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise InvalidBaseUrlError("invalid port") from exc
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or port not in (None, 443) or parts.username or parts.password:
+        raise InvalidBaseUrlError("base URL must be https on port 443 without credentials")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise InvalidBaseUrlError("IP literals are not allowed")
+    if not any(_host_matches(host, pattern) for pattern in patterns):
+        raise InvalidBaseUrlError(f"host is not allowed for {source}")
+    return f"https://{host}"
+
+
+def _host_matches(host: str, pattern: str) -> bool:
+    if pattern.startswith("*."):
+        suffix = pattern[1:]
+        return host.endswith(suffix) and len(host) > len(suffix)
+    return host == pattern
+
+
+def _retry_after(headers: httpx.Headers) -> float:
+    raw = headers.get("retry-after", "")
+    try:
+        seconds = float(raw)
+    except ValueError:
+        try:
+            seconds = (parsedate_to_datetime(raw) - datetime.now(UTC)).total_seconds()
+        except (TypeError, ValueError):
+            return DEFAULT_RETRY_AFTER
+    return seconds if math.isfinite(seconds) and seconds > 0 else 0.0
+
+
+class SourceClient:
+    def __init__(
+        self,
+        source: str,
+        base_url: str,
+        budget: RequestBudget,
+        *,
+        post_allowlist: Collection[str] = (),
+        headers: Mapping[str, str] | None = None,
+        on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
+    ) -> None:
+        self.source = source
+        self._budget = budget
+        self._post_allowlist = frozenset(post_allowlist)
+        self._on_budget = on_budget
+        self._http = httpx.AsyncClient(
+            base_url=validate_base_url(source, base_url),
+            headers=dict(headers or {}),
+            follow_redirects=False,
+            timeout=30.0,
+        )
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._http.aclose()
+
+    async def get(self, path: str, **kwargs: Any) -> httpx.Response:
+        return await self.request("GET", path, **kwargs)
+
+    async def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        method = method.upper()
+        if method != "GET" and not (method == "POST" and path in self._post_allowlist):
+            raise ForbiddenMethodError(f"{method} {path} is not allowed on source clients")
+        if not path.startswith("/") or path.startswith("//"):
+            raise ValueError("path must be relative to the base URL and start with one '/'")
+        for _ in range(MAX_RETRIES + 1):
+            await self._budget.acquire()
+            response = await self._http.request(method, path, **kwargs)
+            self._observe(response)
+            if response.status_code != 429:
+                await self._report()
+                return response
+            await self._budget.pause(_retry_after(response.headers))
+            await self._report()
+        raise RateLimitedError(f"{self.source} still answers 429 after {MAX_RETRIES} retries")
+
+    def _observe(self, response: httpx.Response) -> None:
+        for name in REMAINING_HEADERS:
+            value = response.headers.get(name, "")
+            if value.isdigit():
+                self._budget.observe_remaining(int(value))
+                return
+
+    async def _report(self) -> None:
+        if self._on_budget is not None:
+            await self._on_budget(self._budget.snapshot())

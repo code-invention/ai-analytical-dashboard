@@ -17,6 +17,7 @@ class Settings(BaseSettings):
 
     aiad_env: Literal["dev", "staging", "production"]
     log_level: str = "INFO"
+    source_quota_share: float = Field(default=0.5, gt=0, le=1)
     database_host: str = "db"
     database_port: int = 5432
     database_name: str = "aiad"
