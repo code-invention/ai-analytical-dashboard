@@ -19,6 +19,21 @@ ADMIN_OR_MANAGEMENT = (
     "string_to_array(current_setting('app.roles', true), ',') && ARRAY['admin', 'management']"
 )
 
+# One policy per command, matching the grants below; no FOR ALL policy for the worker.
+WORKER_COMMANDS = {
+    "connector": ("SELECT",),
+    "sync_cursor": ("SELECT", "INSERT", "UPDATE", "DELETE"),
+    "sync_run": ("SELECT", "INSERT", "UPDATE"),
+}
+
+
+def _clause(command: str) -> str:
+    using = f"USING ({TENANT_MATCH})"
+    check = f"WITH CHECK ({TENANT_MATCH})"
+    clauses = {"SELECT": using, "DELETE": using, "INSERT": check, "UPDATE": f"{using} {check}"}
+    return f"FOR {command} TO aiad_worker {clauses[command]}"
+
+
 _TABLES_SQL = """
 CREATE TABLE app.connector (
   tenant_id text NOT NULL CHECK (tenant_id <> '') REFERENCES app.tenant (tenant_id),
@@ -64,10 +79,8 @@ def upgrade() -> None:
     for table in TABLES:
         op.execute(f"ALTER TABLE app.{table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE app.{table} FORCE ROW LEVEL SECURITY")
-        op.execute(
-            f"CREATE POLICY worker_all ON app.{table} FOR ALL TO aiad_worker "
-            f"USING ({TENANT_MATCH}) WITH CHECK ({TENANT_MATCH})"
-        )
+        for command in WORKER_COMMANDS[table]:
+            op.execute(f"CREATE POLICY worker_{command.lower()} ON app.{table} {_clause(command)}")
     # Default privileges gave aiad_app read/write on app; narrow them. The worker owns the
     # sync tables, the API reads the run log and edits connector settings (REQ-058, REQ-010).
     op.execute("REVOKE ALL ON app.sync_cursor, app.sync_run FROM aiad_app")
