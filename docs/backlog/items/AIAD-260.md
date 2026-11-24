@@ -3,7 +3,7 @@ key: AIAD-260
 type: task
 title: "Docs: REQ-052 group names and a draft ADR-004 amendment
   (AIAD-<Tenant>-<Role>)"
-status: backlog
+status: in_progress
 parent: AIAD-62
 labels:
   - docs
@@ -27,3 +27,4 @@ AIAD-258.
 
 ## Log
 - 2026-11-24 (orchestrator): created
+- 2026-11-24 (orchestrator): backlog -> in_progress

@@ -30,4 +30,4 @@ PRD sections 4.10 and 5 require Microsoft Entra ID login handled by FastAPI as a
 - Tests use synthetic users with a test-only login stub; the stub is not part of the production image build target.
 
 ## Amendments
-- **DRAFT, not in force. Needs the Tech Lead's signature (merge of this PR, or an edit that removes the word DRAFT).** 2026-11-24: IT Operations names the groups `AIAD-<Tenant>-<Role>`, for example `AIAD-CodeInvention-Management` and `AIAD-CodeInvention-Admin`. This replaces "AIAD Management – <tenant>" and "AIAD Admin – <tenant>" in the Decision section. Only groups assigned to the app registration reach the ID token (AIAD-257).
+- **DRAFT, not in force until the Tech Lead removes this DRAFT marker.** 2026-11-24: IT Operations names the groups `AIAD-<Tenant>-<Role>`, for example `AIAD-CodeInvention-Management` and `AIAD-CodeInvention-Admin`. This replaces "AIAD Management – <tenant>" and "AIAD Admin – <tenant>" in the Decision section. Only groups assigned to the app registration reach the ID token (AIAD-257).
