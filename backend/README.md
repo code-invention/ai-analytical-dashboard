@@ -21,3 +21,15 @@ The API writes logs as JSON lines to stdout (REQ-070, REQ-077).
   - A client can choose its `X-Request-ID` (any value that matches `[A-Za-z0-9._-]{1,64}`) until AIAD-243 makes nginx replace it with `$request_id`.
 - `configure_logging` makes SQLAlchemy skip its own stdout handler for every logger name. This covers named engines (`logging_name`) and every pool class. SQLAlchemy lines go through the filter and show as `stdlib_log`. Keep `echo` and `echo_pool` off anyway: they raise the log volume. A test fails if a SQLAlchemy upgrade removes the private function that the code replaces.
 - `RequestIdMiddleware` sends the plain 500 response itself when the app raises before the response starts. If someone adds `@app.exception_handler(Exception)`, move the 500 into that handler. Otherwise the middleware drops the handler's response.
+
+## Entra group map
+
+Only the `aiad_owner` database role can write `app.tenant_group_map`. On the VM, only the
+`migrate` service holds `AIAD_OWNER_DB_PASSWORD`, so run the CLI through it:
+
+```sh
+docker compose run --rm migrate aiad tenant-groups set <tenant> <management|admin> <group-object-id>
+```
+
+Roles apply at the next login of each user. A group that no longer maps a user to a tenant ends
+that user's sessions in the tenant at the next login.

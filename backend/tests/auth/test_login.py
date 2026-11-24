@@ -321,7 +321,7 @@ async def test_req050_callback_redirects_hostile_return_to_to_root(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-052")
-async def test_req052_user_without_aiad_group_gets_403_and_no_session(
+async def test_req052_user_without_aiad_group_gets_no_session_and_a_no_access_mark(
     stack: tuple[FastAPI, AsyncEngine],
 ) -> None:
     app, _ = stack
@@ -330,8 +330,9 @@ async def test_req052_user_without_aiad_group_gets_403_and_no_session(
         async with _client(app) as client:
             await _login_cookie(client, "/")
             r = await client.get("/api/auth/callback?code=c&state=s")
-    assert r.status_code == 403
+    assert r.status_code == 302
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+    assert "__Host-aiad_noaccess=" in r.headers.get("set-cookie", "")
     _assert_login_cookie_cleared(r)
 
 
