@@ -111,8 +111,12 @@ async def test_req066_seed_writes_through_the_tenant_context_and_is_repeatable(
     again = await seed_synthetic(worker_engine, tenants[0], 3, "small", with_never_store=True)
     assert first == expected
     assert again == dict.fromkeys(expected, 0)
+    for change in ({"seed": 1}, {"with_never_store": False}):
+        options = {"with_never_store": True, **change}
+        with pytest.raises(SyntheticDataConflictError):
+            await seed_synthetic(worker_engine, tenants[0], 3, "small", **options)  # type: ignore[arg-type]
     with pytest.raises(SyntheticDataConflictError):
-        await seed_synthetic(worker_engine, tenants[0], 3, "small", seed=1)
+        await seed_synthetic(worker_engine, tenants[0], 6, "small", with_never_store=True)
     count = "SELECT count(*) FROM "
     context = TenantContext(tenants[0], "worker", ("worker",))
     async with tenant_session(worker_engine, context) as session:

@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import Table
+from sqlalchemy import Table, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -357,27 +357,46 @@ async def seed_synthetic(
 ) -> dict[str, int]:
     """Insert the rows as role 'worker' for an existing tenant; return the inserted counts.
 
-    A rerun with the same options inserts 0 rows. Data seeded with other options (seed, months,
-    scale or flag) is detected, because only some tables take rows; the job then rolls back.
+    A rerun with the same options inserts 0 rows. If the tenant already holds synthetic data from
+    other options (seed, months or `with_never_store`), the job fails before it writes.
     """
     rows = generate(tenant, months, scale, seed=seed, with_never_store=with_never_store)
 
     async def job(session: AsyncSession) -> dict[str, int]:
+        await _check_no_conflict(session, tenant, rows)
         inserted: dict[str, int] = {}
         for name, model in MODELS:
             table: Table = model.__table__  # type: ignore[assignment]
             data = rows[name]
-            done = 0
+            inserted[name] = 0
             for i in range(0, len(data), BATCH):
                 statement = pg_insert(table).on_conflict_do_nothing().returning(table.c.tenant_id)
                 result = await session.execute(statement, data[i : i + BATCH])
-                done += len(result.all())
-            inserted[name] = done
-        if all(inserted[name] == len(rows[name]) for name in rows) or not any(inserted.values()):
-            return inserted
-        raise SyntheticDataConflictError(
-            f"tenant {tenant!r} already has synthetic data from other options; "
-            "remove it or reuse the same seed, months, scale and flags"
-        )
+                inserted[name] += len(result.all())
+        return inserted
 
     return await run_job(engine, tenant, job)
+
+
+async def _check_no_conflict(session: AsyncSession, tenant: str, rows: Rows) -> None:
+    """Fail fast when stored rows differ from these options (RLS scopes the tenant)."""
+    problem = None
+    for table in ("client", "team", "person"):
+        stored = {r[0] for r in await session.execute(text(f"SELECT id FROM core.{table}"))}  # noqa: S608
+        if stored and stored != {r["id"] for r in rows[table]}:
+            problem = f"{table} ids differ (other seed)"
+    stored_entries = (
+        await session.execute(text("SELECT count(*) FROM core.time_entry"))
+    ).scalar_one()
+    if stored_entries and stored_entries != len(rows["time_entry"]):
+        problem = "time entry count differs (other months or scale)"
+    hashes = await session.execute(
+        text("SELECT source_id, payload_hash FROM raw.record WHERE entity = 'person'")
+    )
+    wanted = {r["source_id"]: r["payload_hash"] for r in rows["record"] if r["entity"] == "person"}
+    if any(wanted.get(source_id) != digest for source_id, digest in hashes):
+        problem = "raw person payloads differ (other never-store flag or seed)"
+    if problem:
+        raise SyntheticDataConflictError(
+            f"tenant {tenant!r} already has synthetic data from other options: {problem}"
+        )
