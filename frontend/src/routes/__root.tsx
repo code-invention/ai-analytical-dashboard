@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
-import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
+import { createRootRoute, Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
+import { hasNoAccess, useMe } from '@/api/me';
+import { SignOutButton } from '@/components/SignOutButton';
+import { NoAccessPage } from '@/components/NoAccessPage';
+import { TenantSwitch } from '@/components/TenantSwitch';
 import { strings } from '@/strings';
 
 function Shell({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const user = me.data && !hasNoAccess(me.data) ? me.data : null;
   return (
     <>
       <a
@@ -22,6 +28,12 @@ function Shell({ children }: { children: ReactNode }) {
             </li>
           </ul>
         </nav>
+        {user && (
+          <div className="ml-auto flex items-center gap-4">
+            <TenantSwitch me={user} />
+            <SignOutButton />
+          </div>
+        )}
       </header>
       <main id="main" tabIndex={-1} className="px-6 py-8">
         {children}
@@ -30,10 +42,29 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+// No page content until /api/me answers: a 401 there starts the login redirect.
+function Gate() {
+  const me = useMe();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (me.isPending) return <p role="status">{strings.loading}</p>;
+  if (me.isError) return <p role="alert">{strings.loadFailed}</p>;
+  // The route may still point at a data page for one render, so never render the Outlet for these users.
+  if (hasNoAccess(me.data)) {
+    return (
+      <>
+        {pathname !== '/no-access' && <Navigate to="/no-access" replace />}
+        <NoAccessPage />
+      </>
+    );
+  }
+  if (pathname === '/no-access') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
 export const rootRoute = createRootRoute({
   component: () => (
     <Shell>
-      <Outlet />
+      <Gate />
     </Shell>
   ),
 });

@@ -9,6 +9,15 @@ export const strings = {
   dbChecking: 'Checking database',
   dbOk: 'db ok',
   dbDown: 'db down',
+  loading: 'Loading',
+  noAccessTitle: 'No access',
+  noAccessBody: 'Your account is in no AIAD group. Ask IT Operations to add you, then sign in again.',
+  tenantLabel: 'Tenant',
+  tenantSwitchFailed: 'Could not switch the tenant.',
+  signOut: 'Sign out',
+  signOutFailed: 'Could not sign out. Try again.',
+  loadFailed: 'Could not load your account. Reload the page to try again.',
+  signIn: 'Sign in again',
 };
 
 export const widgetStrings = {
