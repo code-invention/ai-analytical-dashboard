@@ -283,14 +283,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       # npm audit reads the lockfile only; no install needed.
-      # Time-limited exception, Tech Lead decision 2026-11-18: picomatch GHSA-fc5q-39xc-vjpf has no
-      # patched version. It is excepted until 2026-12-18 (UTC); after that date this step fails again.
-      # Every other high or critical advisory still fails. Logic and tests: scripts/audit-gate.mjs.
-      # Remove the exception with AIAD-249.
-      - name: npm audit frontend (fails on high or critical; GHSA-fc5q-39xc-vjpf excepted until 2026-12-18)
-        run: |
-          npm audit --audit-level=high --prefix frontend --json > "$RUNNER_TEMP/frontend-audit.json" || true
-          node scripts/audit-gate.mjs < "$RUNNER_TEMP/frontend-audit.json"
+      - name: npm audit frontend (fails on high or critical)
+        run: npm audit --audit-level=high --prefix frontend
       - name: npm audit scripts (fails on high or critical)
         run: npm audit --audit-level=high --prefix scripts
       - name: pip-audit backend
