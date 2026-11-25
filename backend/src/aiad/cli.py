@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.admin.excluded_pages import add_pages, parse_import
 from aiad.config import get_settings
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
-from aiad.tenancy.worker import create_worker_engine, run_job
+from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.tenancy.worker import create_worker_engine
 
 
 async def _seed(tenant: str, months: int, scale: ScaleName, seed: int, never_store: bool) -> None:
@@ -64,16 +65,23 @@ async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
 
 def _read_import(file: Path) -> list[tuple[str, str | None]] | None:
     try:
-        return parse_import(file.read_text(encoding="utf-8").splitlines())
+        pages = parse_import(file.read_text(encoding="utf-8").splitlines())
     except (OSError, ValueError) as error:
         sys.stderr.write(f"cannot read {file}: {error}\n")
         return None
+    if not pages:
+        sys.stderr.write(f"no page IDs in {file}\n")
+        return None
+    return pages
 
 
 async def _excluded_pages_import(tenant: str, pages: list[tuple[str, str | None]]) -> int:
-    engine = create_worker_engine(get_settings())
+    # Only the owner role can write the list outside the API (the worker has SELECT only).
+    engine = create_async_engine(get_settings().owner_database_url())
+    context = TenantContext(tenant, "cli", ("admin",))
     try:
-        added = await run_job(engine, tenant, lambda session: add_pages(session, tenant, pages))
+        async with tenant_session(engine, context) as session:
+            added = await add_pages(session, tenant, pages)
     except IntegrityError as error:
         if getattr(error.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
             raise

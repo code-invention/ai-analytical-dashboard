@@ -14,6 +14,9 @@ depends_on = None
 # Policy SQL is inline on purpose: a later code change must not alter what 0013 does.
 TENANT_MATCH = "tenant_id = NULLIF(current_setting('app.tenant_id', true), '')"
 ADMIN = "string_to_array(current_setting('app.roles', true), ',') && ARRAY['admin']"
+ADMIN_OR_MANAGEMENT = (
+    "string_to_array(current_setting('app.roles', true), ',') && ARRAY['admin', 'management']"
+)
 
 _SQL = """
 -- page_id is the normalised Notion page ID: 32 lower-case hex characters, no dashes.
@@ -34,18 +37,16 @@ def upgrade() -> None:
     op.execute(f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY")
     op.execute(f"REVOKE ALL ON {t} FROM aiad_app, aiad_worker")
     admin = f"({TENANT_MATCH} AND {ADMIN})"
-    # The API (Admin only) reads, adds and removes. The worker reads for the connector and
-    # inserts for `aiad excluded-pages import`; it never removes a page.
+    # Admin or Management read the list (architecture 3.2); only an Admin adds or removes.
+    # The worker only reads, for the connector. The import command runs as the owner role.
     op.execute(f"GRANT SELECT, INSERT, DELETE ON {t} TO aiad_app")
-    op.execute(f"CREATE POLICY admin_select ON {t} FOR SELECT TO aiad_app USING ({admin})")
+    both = f"({TENANT_MATCH} AND {ADMIN_OR_MANAGEMENT})"
+    op.execute(f"CREATE POLICY app_select ON {t} FOR SELECT TO aiad_app USING ({both})")
     op.execute(f"CREATE POLICY admin_insert ON {t} FOR INSERT TO aiad_app WITH CHECK ({admin})")
     op.execute(f"CREATE POLICY admin_delete ON {t} FOR DELETE TO aiad_app USING ({admin})")
-    op.execute(f"GRANT SELECT, INSERT ON {t} TO aiad_worker")
+    op.execute(f"GRANT SELECT ON {t} TO aiad_worker")
     op.execute(
         f"CREATE POLICY worker_select ON {t} FOR SELECT TO aiad_worker USING ({TENANT_MATCH})"
-    )
-    op.execute(
-        f"CREATE POLICY worker_insert ON {t} FOR INSERT TO aiad_worker WITH CHECK ({TENANT_MATCH})"
     )
 
 

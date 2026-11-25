@@ -892,11 +892,25 @@ paths:
               type: object
               properties:
                 pageId: { type: string, description: "Notion page ID, with or without dashes" }
-                title: { type: string, maxLength: 300 }
+                title: { type: string, minLength: 1, maxLength: 300 }
               required: [pageId]
       responses:
-        "201": { description: Excluded; a reconcile job is queued }
-        "200": { description: Already on the list }
+        "201":
+          description: Excluded; a reconcile job is queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { pageId: { type: string, description: Normalised page ID } }
+                required: [pageId]
+        "200":
+          description: Already on the list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { pageId: { type: string, description: Normalised page ID } }
+                required: [pageId]
         "422": { description: Not a Notion page ID }
   /api/admin/teamos/excluded-pages/{pageId}:
     parameters: [{ name: pageId, in: path, required: true, schema: { type: string } }]
