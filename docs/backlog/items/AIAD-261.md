@@ -3,7 +3,7 @@ key: AIAD-261
 type: task
 title: "Fix '# secret' placeholders: own-line markers in .env.example, CI-only
   e2e secrets, settings reject them"
-status: in_progress
+status: in_review
 parent: AIAD-82
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1545
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/101
 ---
 ## Goal
 Security fix, Tech Lead request of 2026-11-25. In an env file, Docker Compose reads `KEY=<spaces># secret` as the value `# secret`. `deploy/.env.example` marks secrets that way, so a secret that an operator leaves blank becomes the public string `# secret`, and `SESSION_SECRET` then passes the "must be set outside dev" check. After this task, no secret can be `# secret`: the app refuses to start on such a value, the e2e stack has explicit CI-only secrets, and `.env.example` has the marker on its own comment line (Tech Lead step: agents cannot read or edit that file).
@@ -35,3 +36,4 @@ None.
 - 2026-11-25 (planner): created
 - 2026-11-25 (planner): backlog -> ready
 - 2026-11-25 (backend-engineer): ready -> in_progress
+- 2026-11-25 (orchestrator): in_progress -> in_review
