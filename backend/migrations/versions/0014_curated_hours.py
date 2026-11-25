@@ -94,6 +94,8 @@ FROM pm h {_TEAM_JOIN} GROUP BY 1, 2, 4
 """  # noqa: S608
 
 # Burn = cumulative booked hours / budget hours (hours basis; the value basis waits for OQ-07).
+# A client row counts only projects with an hours budget, in numerator and denominator.
+# Rows exist only for months with bookings: a consumer takes the latest month <= the period.
 _BURN_VIEW = f"""
 CREATE VIEW curated.v_budget_burn AS
 WITH bud AS (
@@ -114,7 +116,10 @@ cli AS (
   SELECT tenant_id, client_id, period_month, sum(booked_hours) AS booked_hours,
          sum(sum(booked_hours)) OVER (PARTITION BY tenant_id, client_id ORDER BY period_month)
            AS cumulative_booked_hours
-  FROM pm WHERE client_id IS NOT NULL GROUP BY 1, 2, 3),
+  FROM pm WHERE client_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM bud WHERE bud.tenant_id = pm.tenant_id
+                AND bud.project_id = pm.project_id)
+  GROUP BY 1, 2, 3),
 cli_bud AS (
   SELECT p.tenant_id, p.client_id, sum(b.budget_hours) AS budget_hours
   FROM bud b JOIN core.project p ON p.tenant_id = b.tenant_id AND p.id = b.project_id
@@ -129,6 +134,12 @@ SELECT c.tenant_id, c.period_month, 'client', c.client_id, c.booked_hours,
        round(c.cumulative_booked_hours / NULLIF(b.budget_hours, 0), 4)
 FROM cli c LEFT JOIN cli_bud b ON b.tenant_id = c.tenant_id AND b.client_id = c.client_id
 """  # noqa: S608
+
+_BURN_COMMENT = (
+    "COMMENT ON VIEW curated.v_budget_burn IS 'Sparse: a month without bookings has no row. "
+    "For a period, take the cumulative value of the latest period_month <= the period. "
+    "Client rows count only projects with an hours budget.'"
+)
 
 _VIEWS = ("v_utilization", "v_billable_ratio", "v_budget_burn")
 
@@ -163,6 +174,7 @@ def upgrade() -> None:
     op.execute(_billable_ratio_view())
     op.execute(_UTILIZATION_VIEW)
     op.execute(_BURN_VIEW)
+    op.execute(_BURN_COMMENT)
     op.execute("RESET ROLE")
 
 

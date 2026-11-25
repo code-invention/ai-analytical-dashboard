@@ -11,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.sync.queue import Job
 
+# One refresh per tenant at a time: the outbox enqueues a job per event, and under READ COMMITTED
+# a second rebuild would not see the first one's inserts and would hit the primary key.
+_LOCK = text(
+    "SELECT pg_advisory_xact_lock(hashtext('aiad.aggregate.refresh:'"
+    " || current_setting('app.tenant_id')))"
+)
 # RLS limits every statement to the session's tenant.
 _CLEAR = ("DELETE FROM curated.agg_hours_daily", "DELETE FROM curated.agg_capacity_daily")
 _HOURS = text(
@@ -36,6 +42,7 @@ _CAPACITY = text(
 
 async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> None:
     """Replace the tenant's rows; `as_of` ends open contracts (default: today)."""
+    await session.execute(_LOCK)
     for statement in _CLEAR:
         await session.execute(text(statement))
     await session.execute(_HOURS)

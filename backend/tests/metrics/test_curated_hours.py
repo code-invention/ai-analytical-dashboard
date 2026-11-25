@@ -1,9 +1,10 @@
-"""Curated hours aggregates and views with fixed synthetic numbers (REQ-019, REQ-066, REQ-071).
+"""Curated hours aggregates and views with fixed synthetic numbers (REQ-019, REQ-066).
 
 January 2026 has 22 working days. Person A works 40 h/week (8 h/day) and is absent on
 12-13 Jan: 20 days x 8 h = 160 h available. Person B works 20 h/week (4 h/day): 88 h available.
 """
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import date
@@ -24,6 +25,7 @@ pytestmark = pytest.mark.integration
 
 T, OTHER = "futurebrains", "ew-tec"
 A, B, TEAM, CLIENT, P1, P2 = (f"00000000-0000-0000-0000-{n:012d}" for n in range(1, 7))
+P3 = "00000000-0000-0000-0000-000000000007"
 AS_OF = date(2026, 2, 28)
 
 _SEED = """
@@ -201,8 +203,54 @@ async def test_req019_budget_burn_is_cumulative_booked_over_budget_hours(
     assert client["2026-02-01"][CLIENT]["budget_burn"] == Decimal("0.2000")  # 30 / 150
 
 
-@pytest.mark.req("REQ-071")
-async def test_req071_refresh_is_idempotent_and_stays_in_the_job_tenant(
+@pytest.mark.req("REQ-019")
+async def test_req019_client_burn_ignores_hours_of_projects_without_an_hours_budget(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name)"
+                " VALUES (:p, :t, 'moco', 'p3', :c, 'No Budget')"
+            ),
+            {"p": P3, "t": T, "c": CLIENT},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id,"
+                " project_id, entry_date, hours, billable)"
+                " VALUES (:t, 'moco', 't7', :a, :p, '2026-01-08', 6, true)"
+            ),
+            {"t": T, "a": A, "p": P3},
+        )
+    await _refresh(worker)
+
+    with owner.connect() as conn:
+        client = _view(conn, "v_budget_burn", "client", "2026-01-01")
+        project = _view(conn, "v_budget_burn", "project", "2026-01-01")
+    assert client[CLIENT]["budget_burn"] == Decimal("0.1333")  # 20 / 150, not 26 / 150
+    assert project[P3]["budget_burn"] is None
+
+
+@pytest.mark.req("REQ-019")
+async def test_req019_concurrent_refreshes_of_one_tenant_give_the_same_rows(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    await asyncio.gather(*(_refresh(worker) for _ in range(2)))
+
+    with owner.connect() as conn:
+        counts = [
+            conn.execute(
+                text(f"SELECT count(*) FROM curated.{t} WHERE tenant_id = :t"),  # noqa: S608
+                {"t": T},
+            ).scalar_one()
+            for t in ("agg_hours_daily", "agg_capacity_daily")
+        ]
+    assert counts == [6, 42]
+
+
+@pytest.mark.req("REQ-019")
+async def test_req019_refresh_is_idempotent_and_stays_in_the_job_tenant(
     owner: Engine, worker: AsyncEngine
 ) -> None:
     job = Job(uuid.uuid4(), T, "high", "aggregate.refresh", {}, 1, 3, "worker-1")
@@ -240,6 +288,21 @@ async def test_req066_views_return_only_the_tenant_rows_and_only_to_management(
     assert (
         visible("aiad_app", OTHER, "management") == 2
     )  # person and project; no team and no client
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.req("REQ-067")
+@pytest.mark.parametrize("role", ["aiad_app", "aiad_ai"])
+@pytest.mark.parametrize("table", ["agg_hours_daily", "agg_capacity_daily"])
+async def test_req066_app_and_ai_read_no_row_directly_from_the_aggregate_tables(
+    owner: Engine, worker: AsyncEngine, role: str, table: str
+) -> None:
+    await _refresh(worker)
+
+    with owner.connect() as conn:
+        _as_role(conn, role, T, "management")
+        rows = conn.execute(text(f"SELECT count(*) FROM curated.{table}")).scalar_one()  # noqa: S608
+    assert rows == 0
 
 
 @pytest.mark.req("REQ-019")
