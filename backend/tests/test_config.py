@@ -1,0 +1,47 @@
+import pytest
+from pydantic import SecretStr, ValidationError
+
+from aiad.config import Settings
+
+SECRET_FIELDS = [name for name, f in Settings.model_fields.items() if f.annotation is SecretStr]
+
+
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # BaseSettings reads the process env; an exported secret must not leak into these tests.
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+
+
+@pytest.mark.req("REQ-070")
+def test_req_070_secret_fields_are_discovered() -> None:
+    assert "session_secret" in SECRET_FIELDS
+    assert len(SECRET_FIELDS) >= 8
+
+
+@pytest.mark.req("REQ-068")
+@pytest.mark.parametrize("env", ["dev", "staging", "production"])
+@pytest.mark.parametrize("field", SECRET_FIELDS)
+def test_req_068_placeholder_secret_is_rejected_and_not_echoed(field: str, env: str) -> None:
+    with pytest.raises(ValueError, match=field.upper()) as exc:
+        Settings(aiad_env=env, **{field: "# secret"})  # type: ignore[arg-type]
+    assert "# secret" not in str(exc.value)
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize("value", ["  # secret", "#"])
+def test_req_070_placeholder_variants_are_rejected(value: str) -> None:
+    with pytest.raises(ValidationError, match="SESSION_SECRET") as exc:
+        Settings(aiad_env="dev", session_secret=SecretStr(value))
+    assert value not in str(exc.value).replace("'#'", "")
+
+
+@pytest.mark.req("REQ-070")
+def test_req_070_value_with_trailing_note_is_not_a_placeholder() -> None:
+    settings = Settings(aiad_env="dev", session_secret=SecretStr("x # note"))
+    assert settings.session_secret.get_secret_value() == "x # note"
+
+
+@pytest.mark.req("REQ-070")
+def test_req_070_empty_secrets_are_allowed_in_dev() -> None:
+    assert Settings(aiad_env="dev").session_secret.get_secret_value() == ""
