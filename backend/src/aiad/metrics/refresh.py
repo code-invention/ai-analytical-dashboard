@@ -1,15 +1,17 @@
-"""Rebuild the curated hours aggregates for the job's tenant (REQ-019, REQ-071).
+"""Rebuild the curated hours aggregates for the job's tenant (REQ-019, REQ-066).
 
 Runs as the `aggregate.refresh` job that the outbox dispatcher enqueues after a sync. A full
 rebuild per tenant is idempotent, so a duplicate or reordered job leaves the same rows.
 """
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.sync.queue import Job
+from aiad.sync.scheduler import TIMEZONE
 
 # One refresh per tenant at a time: the outbox enqueues a job per event, and under READ COMMITTED
 # a second rebuild would not see the first one's inserts and would hit the primary key.
@@ -41,12 +43,12 @@ _CAPACITY = text(
 
 
 async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> None:
-    """Replace the tenant's rows; `as_of` ends open contracts (default: today)."""
+    """Replace the tenant's rows; `as_of` ends open contracts (default: today, Berlin time)."""
     await session.execute(_LOCK)
     for statement in _CLEAR:
         await session.execute(text(statement))
     await session.execute(_HOURS)
-    await session.execute(_CAPACITY, {"as_of": as_of or date.today()})
+    await session.execute(_CAPACITY, {"as_of": as_of or datetime.now(ZoneInfo(TIMEZONE)).date()})
 
 
 async def handle_refresh(session: AsyncSession, job: Job) -> None:
