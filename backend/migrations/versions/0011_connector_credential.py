@@ -1,14 +1,13 @@
 """Encrypted source credentials per tenant and source, with RLS (REQ-002, REQ-070, ADR-009).
 
 Revision ID: 0011
-Revises: 0009
+Revises: 0010
 """
 
 from alembic import op
 
 revision = "0011"
-# The orchestrator sets this to "0010" after AIAD-128 PR-A merges.
-down_revision = "0009"
+down_revision = "0010"
 branch_labels = None
 depends_on = None
 
