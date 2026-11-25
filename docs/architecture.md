@@ -113,7 +113,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
   - `core.internal_cost_rate` and margin views: Management only (REQ-019, REQ-053).
   - Inactive roles (REQ-054): policies for `employee` (`person_id = app.person_id`), `team_lead` (`team_id = ANY(app.team_ids)`) and `client` (`client_id = ANY(app.client_ids)`) exist and are tested with synthetic users; no Entra group maps to them.
   - Config tables (`connector`, `excluded_page`, `sync_run`, `ai_cap`, `link_suggestion`, people mapping): Admin or Management of the tenant.
-  - `app.job` and `app.outbox_event`: `aiad_worker` sees all tenants (it dequeues across tenants and then sets the job's tenant for data work); `aiad_app` sees its tenant only.
+  - `app.job`: `aiad_worker` sees all tenants (it dequeues across tenants and then sets the job's tenant for data work); `aiad_app` sees its tenant only. `app.outbox_event`: both roles see their tenant only; `aiad_worker` has tenant-matched SELECT, INSERT and UPDATE (`dispatched_at`), and the dispatcher works one tenant at a time.
 - **Curated views** are owned by `aiad_curated_owner` (no BYPASSRLS, not the owner of the base tables). Base tables use FORCE RLS and settings-based policies, so the views return only the current tenant's rows even though the AI role has no grant on `core`.
 
 ### 3.3 Database roles
@@ -122,7 +122,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations and backups only; EXECUTE `set_config` |
 | `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only, the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
-| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `set_config` |
+| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 

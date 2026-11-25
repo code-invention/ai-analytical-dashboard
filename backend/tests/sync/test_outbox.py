@@ -222,14 +222,20 @@ async def test_req001_one_failing_tenant_does_not_stop_the_others(
 
 
 @pytest.mark.req("REQ-021")
-async def test_req021_scheduler_dispatches_only_routes_with_a_handler(worker: AsyncEngine) -> None:
+async def test_req021_scheduler_dispatches_only_when_every_route_has_a_handler(
+    worker: AsyncEngine,
+) -> None:
     async def noop(_s: AsyncSession, _j: Any) -> None:
         return None
 
-    assert OUTBOX_DISPATCH not in [j.id for j in build_scheduler(worker, {}).get_jobs()]
-    scheduler = build_scheduler(worker, {"index.update": noop})
-    job = next(j for j in scheduler.get_jobs() if j.id == OUTBOX_DISPATCH)
-    assert [route.kind for route in job.args[1]] == ["index.update"]
+    def dispatch_jobs(registry: dict[str, Any]) -> list[Any]:
+        jobs = build_scheduler(worker, registry).get_jobs()
+        return [j for j in jobs if j.id == OUTBOX_DISPATCH]
+
+    assert dispatch_jobs({}) == []
+    assert dispatch_jobs({"index.update": noop}) == []
+    (job,) = dispatch_jobs({route.kind: noop for route in ROUTES})
+    assert job.args[1] == ROUTES
 
 
 @pytest.mark.req("REQ-021")

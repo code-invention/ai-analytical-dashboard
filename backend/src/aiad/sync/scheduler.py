@@ -110,13 +110,13 @@ def build_scheduler(
                 max_instances=1,
                 misfire_grace_time=300,
             )
-    # Only routes with a handler: events wait in the outbox until their jobs can run.
-    routes = tuple(route for route in ROUTES if route.kind in registry)
-    if routes:
+    # All routes or none: an event is marked dispatched once, so a missing handler must not
+    # drop its job for good. Events wait in the outbox until every route can run.
+    if all(route.kind in registry for route in ROUTES):
         scheduler.add_job(
             _dispatch_tick,
             IntervalTrigger(seconds=OUTBOX_INTERVAL_SECONDS),
-            args=(engine, routes),
+            args=(engine, ROUTES),
             id=OUTBOX_DISPATCH,
             coalesce=True,
             max_instances=1,
