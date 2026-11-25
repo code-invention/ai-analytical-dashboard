@@ -77,6 +77,8 @@ def _read_import(file: Path) -> list[tuple[str, str | None]] | None:
 
 async def _excluded_pages_import(tenant: str, pages: list[tuple[str, str | None]]) -> int:
     # Only the owner role can write the list outside the API (the worker has SELECT only).
+    # The owner has BYPASSRLS, so RLS does not scope this insert: the explicit tenant_id
+    # in add_pages and the foreign key to app.tenant do. The context only sets app.tenant_id.
     engine = create_async_engine(get_settings().owner_database_url())
     context = TenantContext(tenant, "cli", ("admin",))
     try:
