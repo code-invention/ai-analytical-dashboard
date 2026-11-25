@@ -16,6 +16,8 @@ An outbox-driven job fetches in-scope page text, chunks it, embeds it with `AI_E
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-021`, `### REQ-057`, `### REQ-009`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Excluded pages (from AIAD-135, PR #100): the list is `app.excluded_page` (`tenant_id`, `page_id`). `page_id` is stored normalised: 32 lower-case hex characters, no dashes. Notion returns dashed UUIDs, so always compare IDs through `aiad.admin.excluded_pages.normalize_page_id`. The worker role (`aiad_worker`) can read the list of its own tenant only (SELECT, no write).
+- The index job reads `app.excluded_page` when it runs: it does not fetch, chunk or embed an excluded page, and it deletes any existing chunks of it (REQ-057).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints

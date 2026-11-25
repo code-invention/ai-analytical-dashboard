@@ -16,6 +16,8 @@ At `RECONCILE_CRON` (02:00 Europe/Berlin) each connector's `reconcile()` lists s
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-009`, `### REQ-075`, `### REQ-057`, `### REQ-010`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Excluded pages (from AIAD-135, PR #100): the list is `app.excluded_page` (`tenant_id`, `page_id`). `page_id` is stored normalised: 32 lower-case hex characters, no dashes. Notion returns dashed UUIDs, so always compare IDs through `aiad.admin.excluded_pages.normalize_page_id`. The worker role (`aiad_worker`) can read the list of its own tenant only (SELECT, no write).
+- Read `app.excluded_page` at purge time, not when the job is queued. Reason: adding a page queues `sync.reconcile` (lane `high`, source `notion`, dedupe key `reconcile:notion`), but the dedupe key also counts a `running` job. So a page added while a reconcile runs queues no new job. If the running job read the list at its start, the page's data stays until the next night (AIAD-135 review, PR #100).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
@@ -30,6 +32,7 @@ At `RECONCILE_CRON` (02:00 Europe/Berlin) each connector's `reconcile()` lists s
 - [ ] Given a record deleted in the source, when reconciliation runs, then it is gone from `raw`, `core`, aggregates and the index (REQ-009).
 - [ ] Given a deselected Jira project or an excluded page, when reconciliation runs, then all its stored and indexed data is gone (REQ-010, REQ-057).
 - [ ] Tests: Integration tests; names contain REQ-009, REQ-075. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-009")`, or `REQ-009` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
+- [ ] Given a page is added to `app.excluded_page` while a reconcile job runs, when that job purges, then the page's data is gone (REQ-057).
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/sync/test_reconcile.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
 - [ ] Item AIAD-154 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
