@@ -19,6 +19,8 @@ from isolation.support import (
 pytestmark = pytest.mark.integration
 
 # (database role, SET LOCAL ROLE aiad_ai after the context, app.roles)
+# Relations aiad_worker reads across tenants on purpose: it dequeues jobs of every tenant.
+WORKER_CROSS_TENANT = frozenset({"app.job"})
 ROLE_CASES = [
     pytest.param("aiad_app", False, "management,admin", id="api-user"),
     pytest.param("aiad_app", True, "management", id="ai-tool"),
@@ -86,7 +88,8 @@ def test_req066_no_table_returns_a_foreign_row(
             assert readable, f"{role} reads no relation"
             if ai:
                 assert readable == curated
-            problems += check_tenant(conn, tenant, rels, expected)
+            cross = WORKER_CROSS_TENANT if role == "aiad_worker" else frozenset()
+            problems += check_tenant(conn, tenant, rels, expected, cross)
     assert problems == []
 
 
@@ -114,7 +117,8 @@ def test_req085_a_new_tenant_is_included_without_a_code_change(
         for tenant in names:
             with engine.begin() as conn:
                 set_context(conn, tenant, "worker")
-                problems += check_tenant(conn, tenant, rels, _expected_own(owner_engine, tenant))
+                expected = _expected_own(owner_engine, tenant)
+                problems += check_tenant(conn, tenant, rels, expected, WORKER_CROSS_TENANT)
         assert problems == []
     finally:
         purge_tenant(admin_url, new)
@@ -162,5 +166,7 @@ def test_req066_without_context_a_role_sees_no_row(
         readable = _readable(conn, [t for t in base_tables(conn) if t.has_tenant_id])
         assert readable
         for table in readable:
+            if role == "aiad_worker" and f"{table.schema}.{table.name}" in WORKER_CROSS_TENANT:
+                continue
             sql = f"SELECT count(*) FROM {table.qualified}"  # noqa: S608
             assert conn.execute(text(sql)).scalar_one() == 0, table.qualified
