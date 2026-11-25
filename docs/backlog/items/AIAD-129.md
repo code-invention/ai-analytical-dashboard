@@ -2,7 +2,7 @@
 key: AIAD-129
 type: task
 title: Add the transactional outbox and the dispatcher
-status: in_progress
+status: done
 parent: AIAD-13
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-129.md](../../tasks/AIAD-129.md) · Requirements: REQ-00
 - 2026-11-25 (backend-engineer): ready -> in_progress
 - 2026-11-25 (orchestrator): Follow-up (PR review finding 3): no retention for app.outbox_event. Dispatched rows stay; no role has DELETE. A later task needs a retention migration (DELETE grant plus a policy on dispatched_at older than an interval) and a purge job.
 - 2026-11-25 (orchestrator): Follow-up (PR review finding 4): each outbox event makes one aggregate.refresh job on the high lane, so a backfill can flood that lane (PRD A.2). The aggregate-refresh handler task decides lane and coalescing. Throughput cap: 100 events per tenant per 10 s tick.
+- 2026-11-25 (orchestrator): in_progress -> done
