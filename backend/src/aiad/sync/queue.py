@@ -6,6 +6,7 @@ transaction, so a job never holds a row lock while it runs.
 """
 
 import json
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 Lane = Literal["high", "low"]
 BACKOFF_BASE = timedelta(seconds=30)
 BACKOFF_CAP = timedelta(hours=1)
+_ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,127}")
 
 _ENQUEUE = text(
     "INSERT INTO app.job (tenant_id, lane, kind, payload, dedupe_key, run_after)"
@@ -25,6 +27,7 @@ _ENQUEUE = text(
     " ON CONFLICT (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL"
     " AND status IN ('queued', 'running') DO NOTHING"
 )
+# attempts rises on every claim, so it fences a stale holder (same worker name included).
 # One claim at a time: the lock makes the next claimer see the previous claim's started_at,
 # so tenants alternate even with several workers. SKIP LOCKED covers every other row writer.
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtext('aiad.job.claim'))")
@@ -55,20 +58,22 @@ _CLAIM = text(
 )
 _RENEW = text(
     "UPDATE app.job SET locked_until = clock_timestamp() + make_interval(secs => :lease_secs)"
-    " WHERE id = :id AND locked_by = :worker AND status = 'running'"
+    " WHERE id = :id AND locked_by = :worker AND attempts = :attempts AND status = 'running'"
 )
 _DONE = text(
     "UPDATE app.job SET status = 'done', locked_by = NULL, locked_until = NULL,"
-    " finished_at = now(), last_error = NULL WHERE id = :id AND locked_by = :worker"
+    " finished_at = now(), last_error = NULL"
+    " WHERE id = :id AND locked_by = :worker AND attempts = :attempts AND status = 'running'"
 )
 _RETRY = text(
     "UPDATE app.job SET status = 'queued', locked_by = NULL, locked_until = NULL,"
     " run_after = now() + make_interval(secs => :delay_secs), last_error = :error"
-    " WHERE id = :id AND locked_by = :worker"
+    " WHERE id = :id AND locked_by = :worker AND attempts = :attempts AND status = 'running'"
 )
 _FAIL = text(
     "UPDATE app.job SET status = 'failed', locked_by = NULL, locked_until = NULL,"
-    " finished_at = now(), last_error = :error WHERE id = :id AND locked_by = :worker"
+    " finished_at = now(), last_error = :error"
+    " WHERE id = :id AND locked_by = :worker AND attempts = :attempts AND status = 'running'"
 )
 
 
@@ -137,32 +142,48 @@ async def claim(
     return None if row is None else Job(worker=worker, **row)
 
 
-async def renew(engine: AsyncEngine, job: Job, lease: timedelta) -> None:
-    """Extend the lease of a running job; a no-op once another worker holds it."""
+async def renew(engine: AsyncEngine, job: Job, lease: timedelta) -> bool:
+    """Extend the lease of a running job; False once another claim holds it."""
     async with engine.begin() as conn:
-        await conn.execute(
-            _RENEW, {"id": job.id, "worker": job.worker, "lease_secs": lease.total_seconds()}
+        result = await conn.execute(
+            _RENEW,
+            {
+                "id": job.id,
+                "worker": job.worker,
+                "attempts": job.attempts,
+                "lease_secs": lease.total_seconds(),
+            },
         )
+    return cast("CursorResult[Any]", result).rowcount == 1
 
 
-async def complete(engine: AsyncEngine, job: Job) -> None:
+async def complete(engine: AsyncEngine, job: Job) -> bool:
+    """Mark the job done; False when this claim no longer holds the lease."""
     async with engine.begin() as conn:
-        await conn.execute(_DONE, {"id": job.id, "worker": job.worker})
+        result = await conn.execute(
+            _DONE, {"id": job.id, "worker": job.worker, "attempts": job.attempts}
+        )
+    return cast("CursorResult[Any]", result).rowcount == 1
 
 
-async def fail(engine: AsyncEngine, job: Job, error_type: str, *, retry: bool = True) -> None:
+async def fail(engine: AsyncEngine, job: Job, error_type: str, *, retry: bool = True) -> bool:
     """Requeue with exponential backoff, or mark failed when attempts are used up.
 
     `error_type` is the exception class name only: no record content in the queue (REQ-077).
+    Anything else is stored as "InvalidErrorType". False when this claim no longer holds the lease.
     """
+    if not _ERROR_TYPE.fullmatch(error_type):
+        error_type = "InvalidErrorType"
+    params: dict[str, Any] = {
+        "id": job.id,
+        "worker": job.worker,
+        "attempts": job.attempts,
+        "error": error_type,
+    }
     async with engine.begin() as conn:
         if retry and job.attempts < job.max_attempts:
-            params = {
-                "id": job.id,
-                "worker": job.worker,
-                "error": error_type,
-                "delay_secs": backoff(job.attempts).total_seconds(),
-            }
-            await conn.execute(_RETRY, params)
+            params["delay_secs"] = backoff(job.attempts).total_seconds()
+            result = await conn.execute(_RETRY, params)
         else:
-            await conn.execute(_FAIL, {"id": job.id, "worker": job.worker, "error": error_type})
+            result = await conn.execute(_FAIL, params)
+    return cast("CursorResult[Any]", result).rowcount == 1

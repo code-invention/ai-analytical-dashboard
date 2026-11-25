@@ -45,6 +45,7 @@ CREATE INDEX job_served_idx ON app.job (tenant_id, lane, started_at DESC);
 """
 
 
+# Returns every tenant, onboarding ones included; the scheduler decides which to serve.
 _TENANTS_FN = """
 CREATE FUNCTION app.worker_tenants() RETURNS SETOF text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
