@@ -5,6 +5,8 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
+from aiad.sync.credentials import parse_key
+
 OWNER_DB_ROLE = "aiad_owner"
 APP_DB_ROLE = "aiad_app"
 WORKER_DB_ROLE = "aiad_worker"
@@ -13,7 +15,7 @@ WORKER_DB_ROLE = "aiad_worker"
 class Settings(BaseSettings):
     """Environment-driven settings. Names follow docs/architecture.md section 12."""
 
-    model_config = SettingsConfigDict(extra="ignore")
+    model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
 
     aiad_env: Literal["dev", "staging", "production"]
     log_level: str = "INFO"
@@ -26,6 +28,7 @@ class Settings(BaseSettings):
     aiad_owner_db_password: SecretStr = SecretStr("")
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
+    credentials_encryption_key: SecretStr = SecretStr("")  # 32 bytes, standard base64
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
@@ -74,6 +77,13 @@ class Settings(BaseSettings):
             raise ValueError("AIAD_APP_DB_PASSWORD must be set when AIAD_ENV is not dev")
         if self.aiad_env != "dev" and not self.session_secret.get_secret_value():
             raise ValueError("SESSION_SECRET must be set when AIAD_ENV is not dev")
+        return self
+
+    @model_validator(mode="after")
+    def _require_valid_credentials_key(self) -> "Settings":
+        value = self.credentials_encryption_key.get_secret_value()
+        if value:
+            parse_key(value)  # refuse to start on a bad key; the message holds no key bytes
         return self
 
     def _url(self, role: str, password: SecretStr) -> URL:
