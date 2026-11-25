@@ -3,7 +3,7 @@ key: AIAD-135
 type: task
 title: Add app.excluded_page and the Admin excluded-pages API with the initial
   list per tenant
-status: in_progress
+status: in_review
 parent: AIAD-69
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1320
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/100
 ---
 ## Goal
 `GET/POST /api/admin/teamos/excluded-pages` and `DELETE …/{pageId}` maintain `app.excluded_page` per tenant; adding a page enqueues a reconciliation job for it; `aiad excluded-pages import <tenant> <file>` loads the initial HR list that management names (OQ-21).
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-135.md](../../tasks/AIAD-135.md) · Requirements: REQ-05
 - 2026-11-25 (planner): ready -> backlog
 - 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-25 (backend-engineer): ready -> in_progress
+- 2026-11-25 (orchestrator): in_progress -> in_review
