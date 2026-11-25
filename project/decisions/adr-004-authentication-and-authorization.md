@@ -28,3 +28,6 @@ PRD sections 4.10 and 5 require Microsoft Entra ID login handled by FastAPI as a
 - Only these routes have no session: `GET /api/auth/login`, `GET /api/auth/callback`, `GET /health` and the webhooks `POST /api/webhooks/{source}/{tenantKey}` (signature check instead). `POST /api/auth/logout` and `GET /api/auth/csrf` require a session.
 - Every environment (Dev, Staging, Production) uses the same login (REQ-050).
 - Tests use synthetic users with a test-only login stub; the stub is not part of the production image build target.
+
+## Amendments
+- **DRAFT, not in force until the Tech Lead removes this DRAFT marker.** 2026-11-24: IT Operations names the groups `AIAD-<Tenant>-<Role>`, for example `AIAD-CodeInvention-Management` and `AIAD-CodeInvention-Admin`. This replaces "AIAD Management – <tenant>" and "AIAD Admin – <tenant>" in the Decision section. Only groups assigned to the app registration reach the ID token (AIAD-257).
