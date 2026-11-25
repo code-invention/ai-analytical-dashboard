@@ -6,13 +6,21 @@ from aiad.config import Settings
 SECRET_FIELDS = [name for name, f in Settings.model_fields.items() if f.annotation is SecretStr]
 
 
-def test_secret_fields_are_discovered() -> None:
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # BaseSettings reads the process env; an exported secret must not leak into these tests.
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+
+
+@pytest.mark.req("REQ-070")
+def test_req_070_secret_fields_are_discovered() -> None:
     assert "session_secret" in SECRET_FIELDS
     assert len(SECRET_FIELDS) >= 8
 
 
 @pytest.mark.req("REQ-068")
-@pytest.mark.parametrize("env", ["dev", "production"])
+@pytest.mark.parametrize("env", ["dev", "staging", "production"])
 @pytest.mark.parametrize("field", SECRET_FIELDS)
 def test_req_068_placeholder_secret_is_rejected_and_not_echoed(field: str, env: str) -> None:
     with pytest.raises(ValueError, match=field.upper()) as exc:
