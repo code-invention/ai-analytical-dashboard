@@ -204,7 +204,7 @@ async def test_req019_budget_burn_is_cumulative_booked_over_budget_hours(
 
 
 @pytest.mark.req("REQ-019")
-async def test_req019_client_burn_ignores_hours_of_projects_without_an_hours_budget(
+async def test_req019_client_burn_uses_budgeted_projects_but_booked_hours_counts_all(
     owner: Engine, worker: AsyncEngine
 ) -> None:
     with owner.begin() as conn:
@@ -228,6 +228,8 @@ async def test_req019_client_burn_ignores_hours_of_projects_without_an_hours_bud
     with owner.connect() as conn:
         client = _view(conn, "v_budget_burn", "client", "2026-01-01")
         project = _view(conn, "v_budget_burn", "project", "2026-01-01")
+    assert client[CLIENT]["booked_hours"] == 26  # includes the 6 h unbudgeted project
+    assert client[CLIENT]["cumulative_booked_hours"] == 20  # budgeted projects only
     assert client[CLIENT]["budget_burn"] == Decimal("0.1333")  # 20 / 150, not 26 / 150
     assert project[P3]["budget_burn"] is None
 
