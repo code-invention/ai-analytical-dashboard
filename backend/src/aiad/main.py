@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -6,11 +6,13 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.admin.connectors import ConnectorFactory
+from aiad.admin.connectors import router as connectors_router
 from aiad.api.me import router as me_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
-from aiad.auth.guards import AccessDeniedError, require_management, require_session
+from aiad.auth.guards import AccessDeniedError, require_admin, require_management, require_session
 from aiad.auth.oidc import EntraOidc, OidcProvider
 from aiad.auth.routes import router as auth_router
 from aiad.auth.session import Lookup, SessionGuardMiddleware, lookup_session, problem
@@ -27,8 +29,11 @@ def create_app(
     oidc: OidcProvider | None = None,
     session_lookup: Lookup | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    connector_factories: Mapping[str, ConnectorFactory] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    if settings.aiad_env != "dev" and not settings.credentials_encryption_key.get_secret_value():
+        raise ValueError("CREDENTIALS_ENCRYPTION_KEY must be set when AIAD_ENV is not dev")
     configure_logging(settings.log_level)
     engine = engine or create_async_engine(
         settings.database_url(),
@@ -51,6 +56,8 @@ def create_app(
     app.state.probe_engine = probe_engine
     app.state.session_secret = secret
     app.state.settings = settings
+    app.state.connector_factories = dict(connector_factories or {})
+    app.state.budgets = {}
     app.state.oidc = oidc or EntraOidc(settings)
     app.add_middleware(
         SessionGuardMiddleware,
@@ -63,6 +70,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(me_router, dependencies=[Depends(require_session)])
+    app.include_router(connectors_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.add_exception_handler(RequestValidationError, problem_details_handler)
 

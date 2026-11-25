@@ -786,7 +786,10 @@ paths:
                 account: { type: string }
               required: [secret]
       responses:
-        "204": { description: Saved }
+        "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }
+        "404": { description: Unknown source }
+        "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/test:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
@@ -802,7 +805,15 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
-                  message: { type: string }
+                  retryLater:
+                    type: boolean
+                    description: The source kept answering 429; this is not a failure (REQ-011).
+                  message:
+                    type: string
+                    description: Fixed text or the error class name; never a secret.
+        "409": { description: No credentials saved for this source }
+        "501": { description: No connector exists for this source yet }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:

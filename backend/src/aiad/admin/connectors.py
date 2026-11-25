@@ -1,0 +1,192 @@
+"""Admin connector credential API (AIAD-131, REQ-002, REQ-070, ADR-009).
+
+The API stores credentials encrypted and never returns them. `POST .../test` opens the
+stored credentials in memory, runs `test_connection()` and returns a fixed message: an
+exception text could echo a request and with it a secret, so only the class name is shown.
+"""
+
+from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Any
+
+import structlog
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from aiad.auth.guards import AdminContext
+from aiad.auth.session import problem
+from aiad.config import Settings
+from aiad.model.sync import Connector as ConnectorRow
+from aiad.model.sync import ConnectorCredential
+from aiad.sync.budget import RequestBudget, budget_for
+from aiad.sync.contract import Connector
+from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
+from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.tenancy.context import tenant_session
+from aiad.tenancy.deps import TenantSession
+
+log = structlog.get_logger()
+
+# Until a source documents its limits, the budget starts conservative: 30 requests a minute.
+DEFAULT_LIMIT = 60
+DEFAULT_WINDOW_SECONDS = 60
+NOT_CONFIGURED = "Credential storage is not configured."
+
+
+@dataclass(frozen=True)
+class ConnectorSetup:
+    source: str
+    base_url: str
+    credentials: Mapping[str, str]
+    budget: RequestBudget
+
+
+# A connector module registers one factory per source; the context manager closes its client.
+ConnectorFactory = Callable[[ConnectorSetup], AbstractAsyncContextManager[Connector]]
+
+router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
+
+
+class CredentialsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    baseUrl: str | None = Field(None, max_length=2048)  # noqa: N815
+    secret: SecretStr = Field(min_length=1, max_length=4096)
+    account: str | None = Field(None, max_length=256)
+
+
+def _known_source(source: str) -> str:
+    if source not in SOURCE_HOSTS:
+        raise HTTPException(status_code=404, detail="Unknown source.")
+    return source
+
+
+def _fixed_base_url(source: str) -> str | None:
+    """Sources with one API host (Notion, HubSpot) need no base URL from the Admin."""
+    host = SOURCE_HOSTS[source][0]
+    return None if host.startswith("*.") else f"https://{host}"
+
+
+def _key(settings: Settings) -> bytes | None:
+    value = settings.credentials_encryption_key.get_secret_value()
+    return parse_key(value) if value else None
+
+
+@router.get("")
+async def list_connectors(context: AdminContext, session: TenantSession) -> list[dict[str, Any]]:
+    tenant = context.tenant_id
+    rows = (
+        await session.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == tenant))
+    ).scalars()
+    by_source = {row.source: row for row in rows}
+    with_secret = set(
+        (
+            await session.execute(
+                select(ConnectorCredential.source).where(ConnectorCredential.tenant_id == tenant)
+            )
+        ).scalars()
+    )
+    # Only fields that are safe to show; credentials and the stored config stay in the database.
+    return [
+        {
+            "source": source,
+            "enabled": by_source[source].enabled if source in by_source else False,
+            "hasCredentials": source in with_secret,
+            "filters": by_source[source].filters if source in by_source else {},
+        }
+        for source in SOURCE_HOSTS
+    ]
+
+
+@router.put("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
+async def put_credentials(
+    source: str,
+    body: CredentialsBody,
+    request: Request,
+    context: AdminContext,
+    session: TenantSession,
+) -> Response:
+    _known_source(source)
+    path = request.url.path
+    key = _key(request.app.state.settings)
+    if key is None:
+        return problem(503, "Not configured", NOT_CONFIGURED, path)
+    if _fixed_base_url(source) is None:
+        try:
+            base_url = validate_base_url(source, body.baseUrl or "")
+        except InvalidBaseUrlError:
+            return problem(422, "Invalid base URL", "The base URL is not allowed here.", path)
+        # The URL is not a secret: it lives in the connector config, in plain text.
+        stmt = insert(ConnectorRow).values(
+            tenant_id=context.tenant_id, source=source, config={"baseUrl": base_url}
+        )
+        merged = ConnectorRow.config.op("||")(stmt.excluded.config)
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["tenant_id", "source"],
+                set_={"config": merged, "updated_at": func.now()},
+            )
+        )
+    values = {"secret": body.secret.get_secret_value()}
+    if body.account:
+        values["account"] = body.account
+    await save_credentials(session, key, context.tenant_id, source, values)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{source}/test")
+async def test_connector(source: str, request: Request, context: AdminContext) -> Response:
+    _known_source(source)
+    state = request.app.state
+    settings: Settings = state.settings
+    path = request.url.path
+    key = _key(settings)
+    if key is None:
+        return problem(503, "Not configured", NOT_CONFIGURED, path)
+    factory: ConnectorFactory | None = state.connector_factories.get(source)
+    if factory is None:
+        return problem(501, "Not implemented", "No connector exists for this source yet.", path)
+    engine: AsyncEngine = state.engine
+    # Read in a short transaction; the network call below holds no database connection.
+    async with tenant_session(engine, context) as session:
+        try:
+            credentials = await load_credentials(session, key, context.tenant_id, source)
+        except CredentialError:
+            return JSONResponse(
+                {"ok": False, "message": "The stored credentials cannot be read. Save them again."}
+            )
+        config = (
+            await session.execute(
+                select(ConnectorRow.config).where(
+                    ConnectorRow.tenant_id == context.tenant_id, ConnectorRow.source == source
+                )
+            )
+        ).scalar_one_or_none()
+    if credentials is None:
+        return problem(409, "No credentials", "Save credentials for this source first.", path)
+    base_url = _fixed_base_url(source) or (config or {}).get("baseUrl", "")
+    # One budget per (tenant, source), shared with the sync jobs of that source.
+    budgets: dict[tuple[str, str], RequestBudget] = state.budgets
+    budget = budgets.setdefault(
+        (context.tenant_id, source),
+        budget_for(settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
+    )
+    try:
+        async with factory(ConnectorSetup(source, base_url, credentials, budget)) as connector:
+            ok = await connector.test_connection()
+    except RateLimitedError:
+        # Retry later, not a failed run (REQ-011).
+        return JSONResponse(
+            {"ok": False, "retryLater": True, "message": "The source limits requests. Try later."}
+        )
+    except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
+        log.warning("connector_test_failed", source=source, error=type(exc).__name__)
+        message = f"The connection failed ({type(exc).__name__})."
+        return JSONResponse({"ok": False, "message": message})
+    message = "Connected." if ok else "The source rejected the credentials."
+    return JSONResponse({"ok": ok, "message": message})
