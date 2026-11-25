@@ -42,9 +42,10 @@ SCHEDULES = (
 
 
 async def enqueue_due(engine: AsyncEngine, schedule: Schedule) -> int:
-    """Enqueue one job per enabled connector of every live tenant; returns how many were new.
+    """Enqueue one job per enabled connector of every tenant; returns how many were new.
 
-    Tenants in `onboarding` are skipped: they hold no data until REQ-085 sets them live.
+    The enabled connector is the only gate; tenant status is not filtered (Tech Lead decision
+    2026-11-25, REQ-085). One failing tenant is logged and the others still run.
     """
     async with engine.connect() as conn:
         tenants = [row[0] for row in await conn.execute(_TENANTS)]
@@ -66,7 +67,12 @@ async def enqueue_due(engine: AsyncEngine, schedule: Schedule) -> int:
                 )
             return new
 
-        created += await run_job(engine, tenant, job)
+        try:
+            created += await run_job(engine, tenant, job)
+        except Exception as error:
+            logger.error(
+                "schedule_tenant_failed", tenant_id=tenant, error_type=type(error).__name__
+            )
     return created
 
 

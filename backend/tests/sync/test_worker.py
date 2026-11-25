@@ -4,6 +4,7 @@ import time
 from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from aiad.sync.queue import Job, Lane, claim, enqueue
 from aiad.sync.scheduler import INCREMENTAL, SCHEDULES, build_scheduler, enqueue_due
 from aiad.sync.worker import ALL_LANES, process, run_worker
 from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.tenancy.worker import run_job
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from sync.conftest import OTHER_TENANT, TENANT, role_url
 
@@ -233,6 +235,96 @@ async def test_req012_lost_lease_stops_the_job_and_records_nothing(
     assert finished.is_set()  # the handler was cancelled
     (row,) = rows(owner)
     assert (row["status"], row["locked_by"], row["attempts"]) == ("running", "w2", 2)
+
+
+@pytest.mark.req("REQ-012")
+async def test_req012_stop_cancels_the_handler_and_requeues_the_job_at_once(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed(owner, TENANT, "high")
+    started, cancelled, stop = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def slow(_s: AsyncSession, _j: Job) -> None:
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    task = asyncio.create_task(process(worker, {"k": slow}, await take(worker), LEASE, stop))
+    await started.wait()
+    stop.set()
+    async with asyncio.timeout(3):
+        await task
+    assert cancelled.is_set()
+    (row,) = rows(owner)
+    assert (row["status"], row["last_error"], row["locked_by"], row["locked_until"]) == (
+        "queued",
+        "WorkerStopped",
+        None,
+        None,
+    )
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_one_failing_tenant_does_not_stop_the_others(
+    owner: Engine, worker: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with owner.begin() as conn:
+        for tenant in (TENANT, OTHER_TENANT):
+            conn.execute(
+                text(
+                    "INSERT INTO app.connector (tenant_id, source, enabled) VALUES (:t, :s, true)"
+                ),
+                {"t": tenant, "s": SOURCE},
+            )
+    real = run_job
+
+    async def flaky(engine: AsyncEngine, tenant: str, job: Any) -> Any:
+        if tenant == OTHER_TENANT:
+            raise RuntimeError("tenant-secret-detail")
+        return await real(engine, tenant, job)
+
+    monkeypatch.setattr("aiad.sync.scheduler.run_job", flaky)
+    incremental = next(s for s in SCHEDULES if s.kind == INCREMENTAL)
+    with structlog.testing.capture_logs() as logs:
+        assert await enqueue_due(worker, incremental) == 1
+    failed = [e for e in logs if e["event"] == "schedule_tenant_failed"]
+    assert [(e["tenant_id"], e["error_type"]) for e in failed] == [(OTHER_TENANT, "RuntimeError")]
+    assert "tenant-secret-detail" not in str(logs)
+    assert [r["tenant_id"] for r in rows(owner, kind=INCREMENTAL)] == [TENANT]
+
+
+@pytest.mark.req("REQ-001")
+async def test_req001_main_shuts_down_scheduler_and_disposes_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            calls.append("dispose")
+
+    class FakeScheduler:
+        def start(self) -> None:
+            calls.append("start")
+
+        def shutdown(self, wait: bool) -> None:
+            calls.append(f"shutdown wait={wait}")
+
+    async def fake_run_worker(*_a: Any, **_k: Any) -> None:
+        calls.append("run")
+
+    worker_module = importlib.import_module("aiad.worker")
+    settings = SimpleNamespace(log_level="INFO", worker_concurrency=2)
+    monkeypatch.setattr(worker_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(worker_module, "configure_logging", lambda _level: None)
+    monkeypatch.setattr(worker_module, "create_worker_engine", lambda _s: FakeEngine())
+    monkeypatch.setattr(worker_module, "build_scheduler", lambda _e, _r: FakeScheduler())
+    monkeypatch.setattr(worker_module, "run_worker", fake_run_worker)
+    await worker_module.main()
+    assert calls == ["start", "run", "shutdown wait=False", "dispose"]
 
 
 @pytest.mark.req("REQ-012")

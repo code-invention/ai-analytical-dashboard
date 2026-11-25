@@ -45,11 +45,17 @@ def _log_unrecorded(outcome: bool, event: str, job: Job) -> None:
 
 
 async def process(
-    engine: AsyncEngine, registry: Registry, job: Job, lease: timedelta = DEFAULT_LEASE
+    engine: AsyncEngine,
+    registry: Registry,
+    job: Job,
+    lease: timedelta = DEFAULT_LEASE,
+    stop: asyncio.Event | None = None,
 ) -> None:
     """Run one claimed job and record the result; the error class is the only thing stored.
 
     When the lease is lost, the job's work stops and nothing is recorded: the new holder owns it.
+    When `stop` is set, the work is cancelled and the job is requeued, so a deploy does not
+    leave the lease held until it expires.
     """
     handler = registry.get(job.kind)
     if handler is None:
@@ -59,26 +65,30 @@ async def process(
         logger.error("job_unknown_kind", tenant_id=job.tenant_id)
         return
     lost = asyncio.Event()
+    stop = stop or asyncio.Event()
     beat = asyncio.create_task(_heartbeat(engine, job, lease, lost))
     work = asyncio.create_task(run_job(engine, job.tenant_id, lambda s: handler(s, job)))
-    watcher = asyncio.create_task(lost.wait())
+    waiters = [asyncio.create_task(lost.wait()), asyncio.create_task(stop.wait())]
     try:
-        await asyncio.wait({work, watcher}, return_when=asyncio.FIRST_COMPLETED)
-        if lost.is_set() and not work.done():
+        await asyncio.wait({work, *waiters}, return_when=asyncio.FIRST_COMPLETED)
+        if not work.done():
             work.cancel()
             with contextlib.suppress(BaseException):
                 await work
-            logger.warning("job_lease_lost", tenant_id=job.tenant_id, kind=job.kind)
-            return
-        error = work.exception()
     finally:
         beat.cancel()
-        watcher.cancel()
+        for waiter in waiters:
+            waiter.cancel()
         if not work.done():
             work.cancel()
     if lost.is_set():
         logger.warning("job_lease_lost", tenant_id=job.tenant_id, kind=job.kind)
         return
+    if work.cancelled():
+        logger.info("job_requeued_on_stop", tenant_id=job.tenant_id, kind=job.kind)
+        _log_unrecorded(await queue.fail(engine, job, "WorkerStopped"), "job_fail_dropped", job)
+        return
+    error = work.exception()
     if error is not None:
         logger.error("job_failed", tenant_id=job.tenant_id, error_type=type(error).__name__)
         _log_unrecorded(
@@ -102,7 +112,7 @@ async def run_slot(
         try:
             job = await queue.claim(engine, worker, lanes, lease)
             if job is not None:
-                await process(engine, registry, job, lease)
+                await process(engine, registry, job, lease, stop)
                 continue
         except Exception as error:
             # A database outage must not end the worker; the next poll retries.

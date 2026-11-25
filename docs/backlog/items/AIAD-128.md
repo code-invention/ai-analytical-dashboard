@@ -39,4 +39,4 @@ Brief: [docs/tasks/AIAD-128.md](../../tasks/AIAD-128.md) · Requirements: REQ-01
 - 2026-11-25 (orchestrator): ready -> in_progress
 - 2026-11-25 (orchestrator): PR-A migration renumbered to 0010 (down_revision 0009, after AIAD-130). AIAD-131 takes 0011 after PR-A.
 - 2026-11-25 (orchestrator): PR-A covers queue, migration and isolation. Still open for PR-B: python -m aiad.worker and compose, high-only slot check, WORKER_CONCURRENCY and the APScheduler enqueuer. PR-B must use the new renew/complete/fail bool results. AIAD-128 stays in_progress until PR-B merges.
-- 2026-11-25 (backend-engineer): ready -> in_progress (PR-B)
+- 2026-11-25 (backend-engineer): 2026-11-25 Tech Lead: the scheduler enqueues for every tenant with an enabled connector and does not filter on status = 'live' (REQ-085).
