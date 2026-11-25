@@ -11,9 +11,11 @@ from typing import Literal
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.sync.outbox import ROUTES, Route, dispatch
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.worker import Registry
 from aiad.tenancy.worker import run_job
@@ -22,6 +24,8 @@ logger = structlog.get_logger()
 TIMEZONE = "Europe/Berlin"
 INCREMENTAL = "sync.incremental"
 RECONCILE = "sync.reconcile"
+OUTBOX_DISPATCH = "outbox.dispatch"
+OUTBOX_INTERVAL_SECONDS = 10
 
 _TENANTS = text("SELECT app.worker_tenants()")
 _CONNECTORS = text("SELECT source FROM app.connector WHERE enabled ORDER BY source")
@@ -84,6 +88,13 @@ async def _tick(engine: AsyncEngine, schedule: Schedule) -> None:
         logger.error("schedule_tick_failed", error_type=type(error).__name__)
 
 
+async def _dispatch_tick(engine: AsyncEngine, routes: Sequence[Route]) -> None:
+    try:
+        await dispatch(engine, routes)
+    except Exception as error:
+        logger.error("outbox_tick_failed", error_type=type(error).__name__)
+
+
 def build_scheduler(
     engine: AsyncEngine, registry: Registry, schedules: Sequence[Schedule] = SCHEDULES
 ) -> AsyncIOScheduler:
@@ -99,4 +110,15 @@ def build_scheduler(
                 max_instances=1,
                 misfire_grace_time=300,
             )
+    # All routes or none: an event is marked dispatched once, so a missing handler must not
+    # drop its job for good. Events wait in the outbox until every route can run.
+    if all(route.kind in registry for route in ROUTES):
+        scheduler.add_job(
+            _dispatch_tick,
+            IntervalTrigger(seconds=OUTBOX_INTERVAL_SECONDS),
+            args=(engine, ROUTES),
+            id=OUTBOX_DISPATCH,
+            coalesce=True,
+            max_instances=1,
+        )
     return scheduler
