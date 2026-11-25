@@ -2,7 +2,7 @@
 
 **Story:** AIAD-69 · **Requirement IDs:** REQ-057, REQ-005, REQ-021 · **Labels:** backend · **Estimate:** S · **Sprint:** 1
 **Risk:** risk:high — Controls which sensitive (HR) pages enter AIAD. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-125, AIAD-127
+**Depends on:** AIAD-125, AIAD-127, AIAD-128 (job queue table `app.job` and the queue API; adding a page enqueues a reconciliation job)
 **Branch:** `feat/AIAD-135-excluded-pages-api` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 
@@ -20,7 +20,7 @@
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
+- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise). Expected order on `development`: 0010 (AIAD-128 PR-A, job queue), 0011 (AIAD-131); this migration takes the next free number after 0011 (0012 or later).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
