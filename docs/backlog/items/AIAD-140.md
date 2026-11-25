@@ -2,7 +2,7 @@
 key: AIAD-140
 type: task
 title: Create curated utilization, billable ratio and budget burn with agg_hours_daily
-status: in_review
+status: done
 parent: AIAD-31
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-140.md](../../tasks/AIAD-140.md) · Requirements: REQ-01
 - 2026-11-25 (orchestrator): in_progress -> in_review
 - 2026-11-25 (orchestrator): PR #102 is +577/-4, over the 400-line aim (about 330 lines are tests). The Orchestrator accepted the overrun; no split. The PR also carries the AIAD-135 done move (PR #100 merged before its close step).
 - 2026-11-25 (orchestrator): Follow-ups for the planner: (1) end-to-end wiring and test outbox event -> dispatcher -> aggregate.refresh once index.update and link.suggest have handlers and a sync calls publish(); (2) REQ-071 performance test of the curated views on 24 months of synthetic data.
+- 2026-11-25 (orchestrator): in_review -> done
