@@ -51,3 +51,17 @@ class SyncRun(Base):
     records_unchanged: Mapped[int] = mapped_column(server_default=text("0"))
     status: Mapped[str] = mapped_column(Text, server_default=text("'running'"))
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class SourceBudget(Base):
+    __tablename__ = "source_budget"
+    __table_args__ = {"schema": "app"}
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("app.tenant.tenant_id"), primary_key=True)
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    window_limit: Mapped[int]
+    window_seconds: Mapped[int]
+    requests_in_window: Mapped[int] = mapped_column(server_default=text("0"))
+    remaining: Mapped[int | None]
+    throttled_until: Mapped[datetime | None] = mapped_column(TZ)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))

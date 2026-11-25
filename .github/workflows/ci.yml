@@ -48,7 +48,7 @@ jobs:
         run: |
           docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
           docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Test deploy scripts (pytest)
         working-directory: deploy
         run: uvx --from pytest==8.4.2 pytest -q tests
@@ -155,7 +155,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # diff-cover compares with the base branch
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -202,7 +202,7 @@ jobs:
         run: npm run lint
       - name: Unit tests with coverage gate (>= 80%)
         run: npm test
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: github.event_name == 'pull_request'
       - name: Changed-lines coverage gate (>= 80%)
         if: github.event_name == 'pull_request'
@@ -278,19 +278,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       # npm audit reads the lockfile only; no install needed.
-      # Time-limited exception, Tech Lead decision 2026-11-18: picomatch GHSA-fc5q-39xc-vjpf has no
-      # patched version. It is excepted until 2026-12-18 (UTC); after that date this step fails again.
-      # Every other high or critical advisory still fails. Logic and tests: scripts/audit-gate.mjs.
-      # Remove the exception with AIAD-249.
-      - name: npm audit frontend (fails on high or critical; GHSA-fc5q-39xc-vjpf excepted until 2026-12-18)
-        run: |
-          npm audit --audit-level=high --prefix frontend --json > "$RUNNER_TEMP/frontend-audit.json" || true
-          node scripts/audit-gate.mjs < "$RUNNER_TEMP/frontend-audit.json"
+      - name: npm audit frontend (fails on high or critical)
+        run: npm audit --audit-level=high --prefix frontend
       - name: npm audit scripts (fails on high or critical)
         run: npm audit --audit-level=high --prefix scripts
       - name: pip-audit backend
