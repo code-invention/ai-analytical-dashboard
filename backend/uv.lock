@@ -8,8 +8,10 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httptools" },
+    { name = "httpx" },
     { name = "msal" },
     { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
@@ -25,7 +27,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -36,8 +37,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
+    { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.121" },
     { name = "httptools", specifier = ">=0.6" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "msal", specifier = ">=1.39.0" },
     { name = "openai", specifier = ">=1.60" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
@@ -53,7 +56,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = ">=7.6" },
-    { name = "httpx", specifier = ">=0.27" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
