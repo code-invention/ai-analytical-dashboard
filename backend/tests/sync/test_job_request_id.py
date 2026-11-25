@@ -182,10 +182,10 @@ def test_req077_worker_entrypoint_logs_json_and_drops_forbidden_fields(
 
     monkeypatch.setattr(entry, "configure_logging", record_and_configure)
     monkeypatch.setattr(entry, "get_settings", lambda: SimpleNamespace(log_level="INFO"))
-    monkeypatch.setattr(entry, "create_worker_engine", lambda _s: _Stop())
+    monkeypatch.setattr(entry, "create_worker_engine", _stop_at_engine)
     with pytest.raises(_StopError):
         asyncio.run(entry.main())
-    assert len(calls) == 1
+    assert calls == ["INFO"]
     structlog.get_logger().info("worker_started", email="jane.doe@example.test")
     (line,) = [x for x in log_lines(capsys) if x["event"] == "worker_started"]
     assert "email" not in line
@@ -196,6 +196,5 @@ class _StopError(Exception):
     pass
 
 
-class _Stop:
-    def __getattr__(self, _name: str) -> Any:
-        raise _StopError
+def _stop_at_engine(_settings: Any) -> Any:
+    raise _StopError
