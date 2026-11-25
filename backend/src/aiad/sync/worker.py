@@ -26,36 +26,66 @@ HIGH_ONLY: tuple[Lane, ...] = ("high",)
 ALL_LANES: tuple[Lane, ...] = ("high", "low")
 
 
-async def _heartbeat(engine: AsyncEngine, job: Job, lease: timedelta) -> None:
-    """Renew the lease every third of its length, so a long job is never claimed twice."""
+async def _heartbeat(engine: AsyncEngine, job: Job, lease: timedelta, lost: asyncio.Event) -> None:
+    """Renew the lease every third of its length; set `lost` once another claim holds the job."""
     while True:
         await asyncio.sleep(lease.total_seconds() / 3)
         try:
-            await queue.renew(engine, job, lease)
+            if not await queue.renew(engine, job, lease):
+                lost.set()
+                return
         except Exception as error:
             # The next beat retries; the lease still has two thirds left.
             logger.error("job_renew_failed", error_type=type(error).__name__)
 
 
+def _log_unrecorded(outcome: bool, event: str, job: Job) -> None:
+    if not outcome:
+        logger.warning(event, tenant_id=job.tenant_id, kind=job.kind)
+
+
 async def process(
     engine: AsyncEngine, registry: Registry, job: Job, lease: timedelta = DEFAULT_LEASE
 ) -> None:
-    """Run one claimed job and record the result; the error class is the only thing stored."""
+    """Run one claimed job and record the result; the error class is the only thing stored.
+
+    When the lease is lost, the job's work stops and nothing is recorded: the new holder owns it.
+    """
     handler = registry.get(job.kind)
     if handler is None:
-        await queue.fail(engine, job, "UnknownJobKind", retry=False)
+        _log_unrecorded(
+            await queue.fail(engine, job, "UnknownJobKind", retry=False), "job_fail_dropped", job
+        )
         logger.error("job_unknown_kind", tenant_id=job.tenant_id)
         return
-    beat = asyncio.create_task(_heartbeat(engine, job, lease))
+    lost = asyncio.Event()
+    beat = asyncio.create_task(_heartbeat(engine, job, lease, lost))
+    work = asyncio.create_task(run_job(engine, job.tenant_id, lambda s: handler(s, job)))
+    watcher = asyncio.create_task(lost.wait())
     try:
-        await run_job(engine, job.tenant_id, lambda session: handler(session, job))
-    except Exception as error:
-        await queue.fail(engine, job, type(error).__name__)
-        logger.error("job_failed", tenant_id=job.tenant_id, error_type=type(error).__name__)
-        return
+        await asyncio.wait({work, watcher}, return_when=asyncio.FIRST_COMPLETED)
+        if lost.is_set() and not work.done():
+            work.cancel()
+            with contextlib.suppress(BaseException):
+                await work
+            logger.warning("job_lease_lost", tenant_id=job.tenant_id, kind=job.kind)
+            return
+        error = work.exception()
     finally:
         beat.cancel()
-    await queue.complete(engine, job)
+        watcher.cancel()
+        if not work.done():
+            work.cancel()
+    if lost.is_set():
+        logger.warning("job_lease_lost", tenant_id=job.tenant_id, kind=job.kind)
+        return
+    if error is not None:
+        logger.error("job_failed", tenant_id=job.tenant_id, error_type=type(error).__name__)
+        _log_unrecorded(
+            await queue.fail(engine, job, type(error).__name__), "job_fail_dropped", job
+        )
+        return
+    _log_unrecorded(await queue.complete(engine, job), "job_complete_dropped", job)
 
 
 async def run_slot(

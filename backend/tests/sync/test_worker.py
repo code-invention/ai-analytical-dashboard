@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import structlog.testing
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -196,6 +197,7 @@ async def test_req008_scheduler_enqueues_hourly_incremental_per_enabled_connecto
                 {"t": tenant, "s": SOURCE, "e": enabled},
             )
     incremental = next(s for s in SCHEDULES if s.kind == INCREMENTAL)
+    # ew-tec is onboarding: its connector is enabled here, so it is served; eval has none enabled.
     assert await enqueue_due(worker, incremental) == 2
     assert await enqueue_due(worker, incremental) == 0
     found = rows(owner, kind=INCREMENTAL)
@@ -203,6 +205,58 @@ async def test_req008_scheduler_enqueues_hourly_incremental_per_enabled_connecto
         (TENANT, "high", f"incremental:{SOURCE}"),
         (OTHER_TENANT, "high", f"incremental:{SOURCE}"),
     }
+
+
+@pytest.mark.req("REQ-012")
+async def test_req012_lost_lease_stops_the_job_and_records_nothing(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    lease = timedelta(seconds=0.6)
+    seed(owner, TENANT, "high")
+    started, finished = asyncio.Event(), asyncio.Event()
+
+    async def slow(_s: AsyncSession, _j: Job) -> None:
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        finally:
+            finished.set()
+
+    job = await claim(worker, "w1", ALL_LANES, lease)
+    assert job is not None
+    task = asyncio.create_task(process(worker, {"k": slow}, job, lease))
+    await started.wait()
+    with owner.begin() as conn:  # another worker took the job over
+        conn.execute(text("UPDATE app.job SET attempts = attempts + 1, locked_by = 'w2'"))
+    async with asyncio.timeout(3):
+        await task
+    assert finished.is_set()  # the handler was cancelled
+    (row,) = rows(owner)
+    assert (row["status"], row["locked_by"], row["attempts"]) == ("running", "w2", 2)
+
+
+@pytest.mark.req("REQ-012")
+async def test_req012_dropped_complete_and_fail_are_logged_without_payload(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed(owner, TENANT, "high", payload='{"secret": "record-content"}')
+    seed(owner, TENANT, "high")
+    done_job, failed_job = await take(worker, "w1"), await take(worker, "w2")
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE app.job SET attempts = attempts + 1"))  # both claims are stale
+
+    async def ok(_s: AsyncSession, _j: Job) -> None: ...
+
+    async def boom(_s: AsyncSession, _j: Job) -> None:
+        raise RuntimeError("x")
+
+    with structlog.testing.capture_logs() as logs:
+        await process(worker, {"k": ok}, done_job)
+        await process(worker, {"k": boom}, failed_job)
+    events = {entry["event"]: entry for entry in logs}
+    assert {"job_complete_dropped", "job_fail_dropped"} <= events.keys()
+    assert "record-content" not in str(logs)
+    assert {row["status"] for row in rows(owner)} == {"running"}
 
 
 @pytest.mark.req("REQ-008")
