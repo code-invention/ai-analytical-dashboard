@@ -29,12 +29,15 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
   return {
     animation: false,
     // Decal patterns keep series apart without colour (REQ-076).
-        color: SERIES_COLORS,
+    color: SERIES_COLORS,
     aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
     tooltip: { trigger: 'axis' },
-    legend: { show: series.length > 1 },
+    // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
+    legend: { show: series.length > 1, top: 0 },
+    grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },
     xAxis: {
       type: 'category',
+      axisTick: { show: true },
       data: data.rows.map((r) => String(r[0] ?? '')),
       name: data.columns[0],
     },
@@ -43,6 +46,7 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
       name,
       type,
       symbol: SYMBOLS[i % SYMBOLS.length],
+      symbolSize: 4,
       data: data.rows.map((r) => r[i + 1]),
     })),
   };
