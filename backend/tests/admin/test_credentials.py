@@ -226,7 +226,7 @@ async def test_req002_unknown_source_is_404_and_fixed_host_sources_ignore_the_ba
             await client.put("/api/admin/connectors/nope/credentials", json=BODY)
         ).status_code == 404
         body = {"secret": API_TOKEN, "baseUrl": "https://evil.example"}
-        put = await client.put("/api/admin/connectors/notion/credentials", json=body)
+        put = await client.put("/api/admin/connectors/teamos/credentials", json=body)
     assert put.status_code == 204
     assert _stored(migrated_url, "SELECT 1 FROM app.connector WHERE source = 'notion'") == []
 
@@ -267,11 +267,13 @@ async def test_req002_test_connection_reports_success_and_shares_one_budget(
     "result", [False, RuntimeError(f"401 for token {API_TOKEN}"), httpx.ConnectError(API_TOKEN)]
 )
 async def test_req070_a_failing_test_connection_shows_a_clear_error_without_the_secret(
-    app_engine: AsyncEngine, result: bool | Exception
+    app_engine: AsyncEngine, result: bool | Exception, capfd: pytest.CaptureFixture[str]
 ) -> None:
     async with _client(_app(app_engine, factories={"moco": _Factory(result)})) as client:
         await client.put(CREDS, json=BODY)
         response = await client.post(TEST)
+    captured = capfd.readouterr()
+    assert API_TOKEN not in captured.out + captured.err
     assert response.status_code == 200
     assert response.json()["ok"] is False
     assert response.json()["message"]
@@ -317,3 +319,42 @@ async def test_req002_only_admin_role_reads_or_writes_credential_rows(
             await session.execute(text("SELECT count(*) FROM app.connector_credential"))
         ).scalar_one()
     assert seen == 0
+
+
+@pytest.mark.req("REQ-070")
+def test_req070_a_bad_key_error_shows_neither_the_key_nor_other_secrets() -> None:
+    bad_key, session = "synthetic-bad-key-value", "synthetic-session-secret-value"
+    with pytest.raises(ValueError, match="CREDENTIALS_ENCRYPTION_KEY") as error:
+        Settings.model_validate(
+            {
+                "aiad_env": "dev",
+                "credentials_encryption_key": bad_key,
+                "session_secret": session,
+            }
+        )
+    assert bad_key not in str(error.value)
+    assert session not in str(error.value)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_the_api_says_teamos_and_stores_notion(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    factory = _Factory(True)
+    async with _client(_app(app_engine, factories={"notion": factory})) as client:
+        put = await client.put(
+            "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
+        )
+        listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
+        tested = await client.post("/api/admin/connectors/teamos/test")
+        assert (
+            await client.put("/api/admin/connectors/notion/credentials", json=BODY)
+        ).status_code == 404
+        assert (await client.post("/api/admin/connectors/notion/test")).status_code == 404
+    assert put.status_code == 204
+    assert listed["teamos"]["hasCredentials"] is True
+    assert "notion" not in listed
+    assert tested.json()["ok"] is True
+    assert factory.setups[0].source == "notion"
+    assert _stored(migrated_url, "SELECT source FROM app.connector_credential") == [("notion",)]

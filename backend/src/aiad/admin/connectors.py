@@ -60,10 +60,17 @@ class CredentialsBody(BaseModel):
     account: str | None = Field(None, max_length=256)
 
 
+# The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
+API_TO_INTERNAL = {"teamos": "notion"}
+INTERNAL_TO_API = {v: k for k, v in API_TO_INTERNAL.items()}
+API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
+
+
 def _known_source(source: str) -> str:
-    if source not in SOURCE_HOSTS:
+    """Return the internal source name for an API source name, or answer 404."""
+    if source not in API_SOURCES:
         raise HTTPException(status_code=404, detail="Unknown source.")
-    return source
+    return API_TO_INTERNAL.get(source, source)
 
 
 def _fixed_base_url(source: str) -> str | None:
@@ -94,7 +101,7 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
     # Only fields that are safe to show; credentials and the stored config stay in the database.
     return [
         {
-            "source": source,
+            "source": INTERNAL_TO_API.get(source, source),
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in with_secret,
             "filters": by_source[source].filters if source in by_source else {},
@@ -111,7 +118,7 @@ async def put_credentials(
     context: AdminContext,
     session: TenantSession,
 ) -> Response:
-    _known_source(source)
+    source = _known_source(source)
     path = request.url.path
     key = _key(request.app.state.settings)
     if key is None:
@@ -141,7 +148,7 @@ async def put_credentials(
 
 @router.post("/{source}/test")
 async def test_connector(source: str, request: Request, context: AdminContext) -> Response:
-    _known_source(source)
+    source = _known_source(source)
     state = request.app.state
     settings: Settings = state.settings
     path = request.url.path
@@ -170,7 +177,7 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     if credentials is None:
         return problem(409, "No credentials", "Save credentials for this source first.", path)
     base_url = _fixed_base_url(source) or (config or {}).get("baseUrl", "")
-    # One budget per (tenant, source), shared with the sync jobs of that source.
+    # One budget per (tenant, source) in this API process; the worker keeps its own.
     budgets: dict[tuple[str, str], RequestBudget] = state.budgets
     budget = budgets.setdefault(
         (context.tenant_id, source),
@@ -185,7 +192,7 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
             {"ok": False, "retryLater": True, "message": "The source limits requests. Try later."}
         )
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
-        log.warning("connector_test_failed", source=source, error=type(exc).__name__)
+        log.warning("connector_test_failed", source=source, error_type=type(exc).__name__)
         message = f"The connection failed ({type(exc).__name__})."
         return JSONResponse({"ok": False, "message": message})
     message = "Connected." if ok else "The source rejected the credentials."

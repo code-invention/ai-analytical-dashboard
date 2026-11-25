@@ -15,7 +15,7 @@ WORKER_DB_ROLE = "aiad_worker"
 class Settings(BaseSettings):
     """Environment-driven settings. Names follow docs/architecture.md section 12."""
 
-    model_config = SettingsConfigDict(extra="ignore")
+    model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
 
     aiad_env: Literal["dev", "staging", "production"]
     log_level: str = "INFO"
