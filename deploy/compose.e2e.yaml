@@ -11,6 +11,15 @@ services:
     build:
       context: ../backend
     environment:
-      # Fixed CI-only test key (32 zero bytes), not a secret. Compose reads the
-      # whitespace-only value in .env.example as "# secret", which is not valid base64.
+      # Fixed CI-only test values, not secrets. The e2e stack must not depend on
+      # the values in .env.example (AIAD-261).
       CREDENTIALS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SESSION_SECRET: ci-only-session-secret-not-a-secret
+      ENTRA_CLIENT_SECRET: ""
+      AZURE_OPENAI_API_KEY: ""
+      WEBHOOK_SECRET_JIRA: ""
+      WEBHOOK_SECRET_HUBSPOT: ""
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ci-only-not-a-secret

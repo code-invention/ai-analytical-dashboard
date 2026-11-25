@@ -49,6 +49,23 @@ class Settings(BaseSettings):
     ai_price_table: str = "{}"
 
     @model_validator(mode="after")
+    def _reject_placeholder_secrets(self) -> "Settings":
+        """Refuse a secret that starts with '#' (a comment marker read as a value).
+
+        Compose reads `KEY=   # secret` as the value `# secret`. Generated secrets
+        (base64 or hex, ADR-009) never start with '#', so a real one that does is refused too.
+        Applies in every AIAD_ENV; an empty value stays allowed.
+        """
+        for name in type(self).model_fields:
+            value = getattr(self, name)
+            if isinstance(value, SecretStr) and value.get_secret_value().lstrip().startswith("#"):
+                raise ValueError(
+                    f"{name.upper()} starts with '#': it is a comment placeholder from "
+                    ".env.example, not a secret. Set a real value or leave it empty."
+                )
+        return self
+
+    @model_validator(mode="after")
     def _require_provider_settings(self) -> "Settings":
         if self.ai_provider is None:
             return self
