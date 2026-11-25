@@ -25,11 +25,34 @@ The API writes logs as JSON lines to stdout (REQ-070, REQ-077).
 ## Entra group map
 
 Only the `aiad_owner` database role can write `app.tenant_group_map`. On the VM, only the
-`migrate` service holds `AIAD_OWNER_DB_PASSWORD`, so run the CLI through it:
+`migrate` service holds `AIAD_OWNER_DB_PASSWORD`, so run the CLI through it.
+
+The `migrate` service needs `IMAGE_TAG`. The deploy script sets it to the commit SHA that
+is deployed. Set it by hand on each run. The placeholder in `.env` does not work. Without a
+real tag, Compose tries to pull an image from ghcr.io and fails.
+
+Run the command in the stack folder of the environment, for example `/opt/stacks/aiad-dev`:
 
 ```sh
-docker compose run --rm migrate aiad tenant-groups set <tenant> <management|admin> <group-object-id>
+cd /opt/stacks/aiad-dev
+IMAGE_TAG=<deployed sha> docker compose run --rm migrate aiad tenant-groups set <tenant> <management|admin> <group-object-id>
 ```
+
+- `<tenant>` is the tenant key, for example `code-invention`.
+- `<group-object-id>` is the object ID of the Entra group. IT Operations gives it to the Tech Lead.
+
+### Find the deployed SHA
+
+Run this on the VM. Use `docker ps`, not `docker compose ps`: Compose also needs `IMAGE_TAG`
+for that command. The Compose project of an environment is `aiad-<env>`, for example `aiad-dev`.
+
+```sh
+docker ps --filter label=com.docker.compose.project=aiad-dev   --filter label=com.docker.compose.service=api --format '{{.Image}}'
+```
+
+The output looks like `ghcr.io/code-invention/ai-analytical-dashboard/api:<40-hex sha>`.
+Use the 40 hex characters after the last colon as `<deployed sha>`. The `web` and `worker`
+containers use the same tag.
 
 Roles apply at the next login of each user. A group that no longer maps a user to a tenant ends
 that user's sessions in the tenant at the next login.

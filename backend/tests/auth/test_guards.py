@@ -107,7 +107,7 @@ async def test_management_routes_admit_management_users(roles: tuple[str, ...]) 
 @pytest.mark.parametrize(("roles", "expected"), [(("management",), 403), (("admin",), 200)])
 async def test_admin_guard_admits_only_admin(roles: tuple[str, ...], expected: int) -> None:
     app = _app(roles)
-    route = next(r for r in _routes(app, require_admin))
+    route = next(r for r in _routes(app, require_admin) if r.path == "/api/admin/probe")
     assert (await _call(app, route)).status_code == expected
 
 

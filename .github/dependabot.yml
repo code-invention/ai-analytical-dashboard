@@ -33,6 +33,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ["*"] }
+    ignore:
+      # claude.yml stays on checkout v4 (claude-code-action issue 1721); minor and patch updates still arrive.
+      - dependency-name: "actions/checkout"
+        update-types: ["version-update:semver-major"]
   # Runtime versions are stack decisions (Python 3.12, Node 22 LTS, nginx mainline 1.31): Dependabot
   # keeps the digest and patch versions current; a runtime upgrade is a reviewed task (AIAD-236).
   - package-ecosystem: docker

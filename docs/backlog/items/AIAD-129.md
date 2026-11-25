@@ -2,7 +2,7 @@
 key: AIAD-129
 type: task
 title: Add the transactional outbox and the dispatcher
-status: backlog
+status: ready
 parent: AIAD-13
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-129.md](../../tasks/AIAD-129.md) · Requirements: REQ-00
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-11-25 (orchestrator): backlog -> ready (dependencies done)

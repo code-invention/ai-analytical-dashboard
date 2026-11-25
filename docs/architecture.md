@@ -122,7 +122,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations and backups only; EXECUTE `set_config` |
 | `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only, the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
-| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()`; EXECUTE `set_config` |
+| `aiad_worker` | `worker` | Read/write `raw`, `core`, `curated` aggregate tables, `app.job`, `app.outbox_event`, `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
@@ -425,7 +425,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | OQ-05 | Admins without Management see audit metadata only (user, time, step, tool, tokens, cost, duration, status); question, SQL and result text only for Management of the same tenant. |
 | OQ-09 | Answered (Tech Lead decision at Gate 2, 2026-11-10): use the standard OpenAI API now, with no EU project request. **Changed 2026-11-16 (Tech Lead, ADR-005 amendment):** OpenAI EU projects with `https://eu.api.openai.com/v1` in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). EU-eligible models and endpoints only; 1.1 times the global rate for models released on or after 2026-03-05. |
 | OQ-10 | Two-part evaluation (ADR-013): synthetic set (≈ 50 cases, ≥ 10 injection cases) in the repository on every deploy; management set per tenant on Staging, expected answers confirmed by the COO, stored only in the Staging database. |
-| OQ-11 | EW-Tec and futurebrains users as B2B guests in the Code Invention directory; one single-tenant app registration; IT Ops creates "AIAD Management/Admin – <tenant>" groups before each onboarding. |
+| OQ-11 | EW-Tec and futurebrains users as B2B guests in the Code Invention directory; one single-tenant app registration; IT Ops creates "AIAD-<Tenant>-<Role>" groups (for example AIAD-CodeInvention-Management) before each onboarding. |
 | OQ-14 | AIAD uses at most 50% of the remaining quota per window (MOCO ≤ 60 requests per 2 minutes); backfills outside 08:00–18:00 Europe/Berlin when possible; reconciliation at 02:00. |
 | OQ-15 | Sessions private to their owner; kept 12 months; live lookup results removed from the saved state after each turn, answer text kept. |
 | OQ-20 | p95 page load (all widgets rendered) < 2 s and 50 virtual users for 15 min with < 1% errors, on the Production stack before go-live with synthetic 3 × 24-month data; AI median ≤ 15 s and max ≤ 30 s from the evaluation runs. |

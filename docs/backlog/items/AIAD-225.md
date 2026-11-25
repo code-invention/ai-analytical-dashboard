@@ -14,7 +14,7 @@ estimate: S
 rank: 3350
 ---
 ## Goal
-Before each onboarding (no fixed date, OQ-44): a named contact (OQ-03), the source list (OQ-04), the B2B guests and "AIAD Management/Admin – <tenant>" groups (OQ-11), and the excluded-pages list (OQ-21).
+Before each onboarding (no fixed date, OQ-44): a named contact (OQ-03), the source list (OQ-04), the B2B guests and "AIAD-<Tenant>-<Role>" groups (OQ-11), and the excluded-pages list (OQ-21).
 
 Brief: [docs/tasks/AIAD-225.md](../../tasks/AIAD-225.md) · Requirements: REQ-085, REQ-051, REQ-057 · Sprint: 3 · Owner: Tech Lead and IT Operations (external)
 

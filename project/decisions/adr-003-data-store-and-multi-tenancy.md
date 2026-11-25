@@ -26,5 +26,6 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 
 ## Consequences
 - The isolation suite (REQ-066) runs in CI against PostgreSQL with synthetic data for three tenants. It queries every `core`, `curated`, `app` and `agent` table and every data endpoint as a user of each tenant, and it checks that a pooled connection without settings returns no rows. A grant test lists the privileges of `aiad_ai` and `aiad_app` (REQ-067, REQ-055). A settings test calls `set_config` as `aiad_ai` and expects "permission denied". A parser test feeds `SET`, `RESET ROLE`, `SET ROLE aiad_app` and two-statement inputs and expects a rejection.
+- Exception to REQ-066 (AIAD-128): `aiad_worker` reads and leases `app.job` rows of all tenants (and `app.outbox_event`, architecture 3.2) so one worker pool can dequeue fairly. It gets one policy per command, no `FOR ALL`, no `tenant_id` update, and sets the job's tenant before any data work. `aiad_app` stays tenant-scoped.
 - Policies use settings, not database users per person, so connection pooling stays simple.
 - pgvector HNSW indexes serve the knowledge index; `tsvector` columns serve full-text search (REQ-022).
