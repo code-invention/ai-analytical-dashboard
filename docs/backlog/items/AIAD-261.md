@@ -3,7 +3,7 @@ key: AIAD-261
 type: task
 title: "Fix '# secret' placeholders: own-line markers in .env.example, CI-only
   e2e secrets, settings reject them"
-status: in_review
+status: done
 parent: AIAD-82
 labels:
   - backend
@@ -37,3 +37,4 @@ None.
 - 2026-11-25 (planner): backlog -> ready
 - 2026-11-25 (backend-engineer): ready -> in_progress
 - 2026-11-25 (orchestrator): in_progress -> in_review
+- 2026-11-25 (orchestrator): in_review -> done
