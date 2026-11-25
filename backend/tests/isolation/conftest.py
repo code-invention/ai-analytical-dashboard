@@ -36,6 +36,10 @@ def seed_tenant(admin_url: str, tenant: str) -> None:
     run_async(seed)
     owner = create_engine(admin_url)
     with owner.begin() as conn:
+        conn.execute(
+            text("INSERT INTO app.job (tenant_id, lane, kind) VALUES (:t, 'high', 'isolation')"),
+            {"t": tenant},
+        )
         for n in range(USERS_PER_TENANT):
             conn.execute(
                 text(
@@ -55,6 +59,7 @@ def purge(admin_url: str) -> None:
         listed = [t for t in base_tables(conn) if t.schema in ("raw", "core") and t.has_tenant_id]
         if listed:
             conn.execute(text("TRUNCATE " + ", ".join(t.qualified for t in listed)))
+        conn.execute(text("DELETE FROM app.job"))
         conn.execute(text("DELETE FROM app.web_session"))
         conn.execute(text("DELETE FROM app.user_account"))
     owner.dispose()

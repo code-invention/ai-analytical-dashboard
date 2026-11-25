@@ -101,17 +101,22 @@ def foreign_predicate(rel: Relation) -> str | None:
 
 
 def check_tenant(
-    conn: Connection, tenant: str, rels: list[Relation], expected_own: dict[str, int]
+    conn: Connection,
+    tenant: str,
+    rels: list[Relation],
+    expected_own: dict[str, int],
+    cross_tenant: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Return one problem line per relation that leaks a foreign row or hides an own row.
 
     Runs in the open transaction of the caller, which has set the context. A relation the
-    current role cannot read is skipped: the grant tests own that question.
+    current role cannot read is skipped: the grant tests own that question. `cross_tenant`
+    names relations the role may read across tenants on purpose (aiad_worker on app.job).
     """
     problems: list[str] = []
     for rel in rels:
         can_read = conn.execute(text(CAN_READ), {"r": rel.qualified, "s": rel.schema}).scalar_one()
-        if not can_read:
+        if not can_read or f"{rel.schema}.{rel.name}" in cross_tenant:
             continue
         predicate = foreign_predicate(rel)
         if predicate is None:
