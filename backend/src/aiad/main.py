@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.connectors import ConnectorFactory
 from aiad.admin.connectors import router as connectors_router
+from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.api.me import router as me_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
@@ -71,6 +72,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(me_router, dependencies=[Depends(require_session)])
     app.include_router(connectors_router, dependencies=[Depends(require_admin)])
+    app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.add_exception_handler(RequestValidationError, problem_details_handler)
 

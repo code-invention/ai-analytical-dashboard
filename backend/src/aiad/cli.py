@@ -1,17 +1,20 @@
-"""Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052)."""
+"""Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
+`aiad excluded-pages import` (REQ-057)."""
 
 import argparse
 import asyncio
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.admin.excluded_pages import add_pages, parse_import
 from aiad.config import get_settings
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
-from aiad.tenancy.worker import create_worker_engine
+from aiad.tenancy.worker import create_worker_engine, run_job
 
 
 async def _seed(tenant: str, months: int, scale: ScaleName, seed: int, never_store: bool) -> None:
@@ -59,6 +62,29 @@ async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
     return 0
 
 
+def _read_import(file: Path) -> list[tuple[str, str | None]] | None:
+    try:
+        return parse_import(file.read_text(encoding="utf-8").splitlines())
+    except (OSError, ValueError) as error:
+        sys.stderr.write(f"cannot read {file}: {error}\n")
+        return None
+
+
+async def _excluded_pages_import(tenant: str, pages: list[tuple[str, str | None]]) -> int:
+    engine = create_worker_engine(get_settings())
+    try:
+        added = await run_job(engine, tenant, lambda session: add_pages(session, tenant, pages))
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) != FOREIGN_KEY_VIOLATION:
+            raise
+        sys.stderr.write(f"unknown tenant: {tenant}\n")
+        return 1
+    finally:
+        await engine.dispose()
+    sys.stdout.write(f"{tenant}: {added} added, {len(pages) - added} already listed\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aiad")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -74,9 +100,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     set_group.add_argument("tenant")
     set_group.add_argument("role", choices=ROLES)
     set_group.add_argument("group_object_id")
+    excluded = commands.add_parser("excluded-pages", help="manage the TeamOS excluded pages")
+    excluded_commands = excluded.add_subparsers(dest="action", required=True)
+    import_pages = excluded_commands.add_parser(
+        "import", help="load page IDs from a file, one `<pageId> [title]` per line"
+    )
+    import_pages.add_argument("tenant")
+    import_pages.add_argument("file", type=Path)
     args = parser.parse_args(argv)
     if args.command == "tenant-groups" and not args.group_object_id.strip():
         parser.error("group_object_id must not be empty")
+    if args.command == "excluded-pages":
+        pages = _read_import(args.file)
+        return 1 if pages is None else asyncio.run(_excluded_pages_import(args.tenant, pages))
     if args.command == "tenant-groups":
         return asyncio.run(_tenant_groups_set(args.tenant, args.role, args.group_object_id))
     asyncio.run(_seed(args.tenant, args.months, args.scale, args.seed, args.with_never_store))
