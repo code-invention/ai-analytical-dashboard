@@ -10,3 +10,7 @@ services:
   api:
     build:
       context: ../backend
+    environment:
+      # Fixed CI-only test key (32 zero bytes), not a secret. Compose reads the
+      # whitespace-only value in .env.example as "# secret", which is not valid base64.
+      CREDENTIALS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
