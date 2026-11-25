@@ -91,6 +91,22 @@ def test_req057_import_file_skips_comments_and_names_the_bad_line() -> None:
 
 
 @pytest.mark.req("REQ-057")
+def test_req057_import_rejects_a_title_over_the_api_limit() -> None:
+    with pytest.raises(ValueError, match="line 1: title longer than 300"):
+        parse_import([f"{PAGE_2} {'x' * 301}"])
+    assert parse_import([f"{PAGE_2} {'x' * 300}"]) == [(PAGE_2, "x" * 300)]
+
+
+@pytest.mark.req("REQ-057")
+def test_req057_import_command_refuses_an_empty_tenant(tmp_path: Path) -> None:
+    file = tmp_path / "hr.txt"
+    file.write_text(PAGE_2, encoding="utf-8")
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["excluded-pages", "import", " ", str(file)])
+    assert exit_info.value.code == 2
+
+
+@pytest.mark.req("REQ-057")
 async def test_req057_only_admin_reaches_the_excluded_pages_routes() -> None:
     async with _client(_app(roles=("management",))) as client:
         assert (await client.get(URL)).status_code == 403

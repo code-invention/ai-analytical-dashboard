@@ -111,6 +111,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "tenant-groups" and not args.group_object_id.strip():
         parser.error("group_object_id must not be empty")
     if args.command == "excluded-pages":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
         pages = _read_import(args.file)
         return 1 if pages is None else asyncio.run(_excluded_pages_import(args.tenant, pages))
     if args.command == "tenant-groups":

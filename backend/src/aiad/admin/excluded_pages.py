@@ -8,6 +8,7 @@ dedupe key as the nightly schedule, so one open reconcile job per tenant covers 
 import re
 from collections.abc import Iterable
 
+import structlog
 from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +21,7 @@ from aiad.sync.queue import enqueue
 from aiad.sync.scheduler import RECONCILE
 from aiad.tenancy.deps import TenantSession
 
+log = structlog.get_logger()
 SOURCE = "notion"  # the TeamOS connector's internal source name
 MAX_TITLE = 300
 _PAGE_ID = re.compile(r"[0-9a-f]{32}")
@@ -60,7 +62,7 @@ async def add_pages(
         )
         added += result.rowcount  # type: ignore[attr-defined]
     if added:
-        await enqueue(
+        queued = await enqueue(
             session,
             tenant_id,
             RECONCILE,
@@ -68,6 +70,8 @@ async def add_pages(
             payload={"source": SOURCE},
             dedupe_key=f"reconcile:{SOURCE}",
         )
+        if not queued:
+            log.info("reconcile_already_queued", tenant_id=tenant_id, source=SOURCE)
     return added
 
 
@@ -79,8 +83,11 @@ def parse_import(lines: Iterable[str]) -> list[tuple[str, str | None]]:
         if not line or line.startswith("#"):
             continue
         page, _, title = line.partition(" ")
+        title = title.strip()
+        if len(title) > MAX_TITLE:
+            raise ValueError(f"line {number}: title longer than {MAX_TITLE} characters")
         try:
-            pages.append((normalize_page_id(page), title.strip()[:MAX_TITLE] or None))
+            pages.append((normalize_page_id(page), title or None))
         except ValueError as error:
             raise ValueError(f"line {number}: {error}") from None
     return pages
