@@ -2,7 +2,7 @@
 key: AIAD-140
 type: task
 title: Create curated utilization, billable ratio and budget burn with agg_hours_daily
-status: ready
+status: in_progress
 parent: AIAD-31
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-140.md](../../tasks/AIAD-140.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-25 (orchestrator): ready -> in_progress
