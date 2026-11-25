@@ -2,7 +2,7 @@
 key: AIAD-244
 type: task
 title: Carry the request ID into the worker and jobs
-status: ready
+status: in_progress
 parent: AIAD-82
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-244.md](../../tasks/AIAD-244.md) · Requirements: REQ-07
 - 2026-11-17 (planner): Risk raised from risk:medium to risk:high: the task adds an Alembic migration to app.job (a cross-tenant table with RLS exceptions) and writes to app.audit_event (audit of personal data access). Dependencies AIAD-128 (app.job, worker entrypoint) and AIAD-160 (app.audit_event, Sprint 2) added: the job and audit code does not exist yet.
 - 2026-11-18 (planner): Split (PR #53 review, finding 1): the audit-entry half moved to AIAD-247 (sprint-2, depends on AIAD-160). This item keeps the worker and job half, which depends only on AIAD-128 (sprint-1), so it stays in sprint-1. Dependency AIAD-160 removed; title and branch changed.
 - 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-25 (orchestrator): ready -> in_progress
