@@ -25,6 +25,8 @@ def clean_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.connector_credential"))
+        conn.execute(text("DELETE FROM app.excluded_page"))
+        conn.execute(text("DELETE FROM app.job WHERE kind = 'sync.reconcile'"))
         conn.execute(
             text("DELETE FROM app.connector WHERE source = ANY(:s)"), {"s": list(SOURCE_HOSTS)}
         )

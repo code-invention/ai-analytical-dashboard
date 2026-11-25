@@ -877,8 +877,8 @@ paths:
                 items:
                   type: object
                   properties:
-                    pageId: { type: string }
-                    title: { type: string }
+                    pageId: { type: string, description: "Normalised Notion page ID, 32 lower-case hex characters" }
+                    title: { type: [string, "null"] }
                     addedAt: { type: string, format: date-time }
     post:
       tags: [admin-connectors]
@@ -890,10 +890,28 @@ paths:
           application/json:
             schema:
               type: object
-              properties: { pageId: { type: string } }
+              properties:
+                pageId: { type: string, description: "Notion page ID, with or without dashes" }
+                title: { type: string, minLength: 1, maxLength: 300 }
               required: [pageId]
       responses:
-        "201": { description: Excluded }
+        "201":
+          description: Excluded; a reconcile job is queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { pageId: { type: string, description: Normalised page ID } }
+                required: [pageId]
+        "200":
+          description: Already on the list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { pageId: { type: string, description: Normalised page ID } }
+                required: [pageId]
+        "422": { description: Not a Notion page ID }
   /api/admin/teamos/excluded-pages/{pageId}:
     parameters: [{ name: pageId, in: path, required: true, schema: { type: string } }]
     delete:
@@ -902,6 +920,8 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Removed }
+        "404": { description: Not on the list }
+        "422": { description: Not a Notion page ID }
 
   /api/admin/link-suggestions:
     get:
