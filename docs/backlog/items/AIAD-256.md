@@ -2,7 +2,7 @@
 key: AIAD-256
 type: task
 title: Upgrade echarts 5.6.0 to 6.1.0 and keep REQ-024 identical rendering
-status: in_progress
+status: done
 parent: AIAD-36
 labels:
   - frontend
@@ -27,3 +27,5 @@ None.
 ## Log
 - 2026-11-24 (orchestrator): created
 - 2026-11-24 (frontend-engineer): backlog -> in_progress
+- 2026-11-25 (orchestrator): Pre-push review: code-reviewer APPROVE, risk:medium. Replaces Dependabot PR #76 (Tech Lead, 2026-11-25). Accepted cosmetic changes for the Tech Lead: v6 default theme neutral colours and the bar gap between series (v6 default 10%, v5 was 20%; set barGap 20% if the v5 look is wanted). These are listed in the PR body.
+- 2026-11-25 (orchestrator): in_progress -> done
