@@ -131,8 +131,8 @@ SELECT x.tenant_id, x.period_month, 'project'::text AS dimension, x.project_id A
 FROM proj x LEFT JOIN bud b ON b.tenant_id = x.tenant_id AND b.project_id = x.project_id
 UNION ALL
 SELECT c.tenant_id, c.period_month, 'client', c.client_id, c.booked_hours,
-       c.cumulative_booked_hours, b.budget_hours,
-       round(c.cumulative_booked_hours / NULLIF(b.budget_hours, 0), 4)
+       coalesce(c.cumulative_booked_hours, 0), b.budget_hours,
+       round(coalesce(c.cumulative_booked_hours, 0) / NULLIF(b.budget_hours, 0), 4)
 FROM cli c LEFT JOIN cli_bud b ON b.tenant_id = c.tenant_id AND b.client_id = c.client_id
 """  # noqa: S608
 
