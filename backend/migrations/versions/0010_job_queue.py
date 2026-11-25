@@ -1,13 +1,13 @@
 """Job queue app.job with fair lanes (ADR-007, architecture 3.2 and 5).
 
-Revision ID: 0009
-Revises: 0008
+Revision ID: 0010
+Revises: 0009
 """
 
 from alembic import op
 
-revision = "0009"
-down_revision = "0008"
+revision = "0010"
+down_revision = "0009"
 branch_labels = None
 depends_on = None
 
@@ -45,6 +45,7 @@ CREATE INDEX job_served_idx ON app.job (tenant_id, lane, started_at DESC);
 """
 
 
+# Returns every tenant, onboarding ones included; the scheduler decides which to serve.
 _TENANTS_FN = """
 CREATE FUNCTION app.worker_tenants() RETURNS SETOF text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp

@@ -7,7 +7,7 @@
 **ADRs:** ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`), ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`)
 
 ## Goal
-Before each onboarding (no fixed date, OQ-44): a named contact (OQ-03), the source list (OQ-04), the B2B guests and "AIAD Management/Admin – <tenant>" groups (OQ-11), and the excluded-pages list (OQ-21).
+Before each onboarding (no fixed date, OQ-44): a named contact (OQ-03), the source list (OQ-04), the B2B guests and "AIAD-<Tenant>-<Role>" groups (OQ-11), and the excluded-pages list (OQ-21).
 
 ## Context
 - Files to change or add:

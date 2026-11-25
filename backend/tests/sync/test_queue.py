@@ -105,7 +105,9 @@ async def test_req012_job_due_later_is_not_taken(owner: Engine, worker: AsyncEng
 @pytest.mark.req("REQ-012")
 def test_req012_pg_policies_on_app_job_has_no_for_all(owner: Engine) -> None:
     with owner.connect() as conn:
-        cmds = conn.execute(text("SELECT cmd FROM pg_policies WHERE tablename = 'job'")).scalars()
+        cmds = conn.execute(
+            text("SELECT cmd FROM pg_policies WHERE schemaname = 'app' AND tablename = 'job'")
+        ).scalars()
         commands = set(cmds)
     assert commands == {"SELECT", "INSERT", "UPDATE", "DELETE"}
 
@@ -243,3 +245,57 @@ async def test_req012_expired_lease_is_taken_over_and_exhausted_job_is_failed(
     assert await claim(worker, "w2", ALL_LANES, LEASE) is None
     (row,) = rows(owner)
     assert (row["status"], row["last_error"]) == ("failed", "LeaseExpired")
+
+
+@pytest.mark.req("REQ-012")
+async def test_req012_stale_attempt_cannot_renew_complete_or_fail_the_reclaimed_job(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed(owner, TENANT, "high")
+    stale = await claim(worker, "w1", ALL_LANES, timedelta(seconds=-1))
+    assert stale is not None
+    current = await take(worker, "w1")  # same worker name, next attempt
+    assert (current.id, current.attempts) == (stale.id, 2)
+    assert not await queue.renew(worker, stale, timedelta(hours=9))
+    assert not await queue.complete(worker, stale)
+    assert not await queue.fail(worker, stale, "RuntimeError")
+    assert not await queue.fail(worker, stale, "RuntimeError", retry=False)
+    (row,) = rows(owner)
+    assert (row["status"], row["attempts"], row["last_error"]) == ("running", 2, None)
+    assert await queue.renew(worker, current, LEASE)
+    assert await queue.complete(worker, current)
+    assert rows(owner)[0]["status"] == "done"
+    assert not await queue.complete(worker, current)  # no longer running
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_fail_stores_only_a_class_name_shaped_error(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed(owner, TENANT, "high", max_attempts=1)
+    await queue.fail(worker, await take(worker), "customer 4711: john@example.com")
+    assert rows(owner)[0]["last_error"] == "InvalidErrorType"
+    seed(owner, TENANT, "high", max_attempts=1)
+    await queue.fail(worker, await take(worker), "httpx.ReadTimeout")
+    assert rows(owner, status="failed")[1]["last_error"] == "httpx.ReadTimeout"
+
+
+@pytest.mark.req("REQ-012")
+def test_req012_worker_tenants_is_a_hardened_definer_function_for_the_worker_only(
+    owner: Engine,
+) -> None:
+    with owner.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT p.prosecdef, p.proconfig::text AS proconfig,"
+                " has_function_privilege('aiad_app', p.oid, 'EXECUTE') AS app_ok,"
+                " has_function_privilege('aiad_worker', p.oid, 'EXECUTE') AS worker_ok,"
+                " has_function_privilege('aiad_ai', p.oid, 'EXECUTE') AS ai_ok,"
+                " has_function_privilege('public', p.oid, 'EXECUTE') AS public_ok"
+                " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                " WHERE n.nspname = 'app' AND p.proname = 'worker_tenants'"
+            )
+        ).one()
+    assert row.prosecdef
+    assert "search_path=pg_catalog, pg_temp" in row.proconfig
+    assert (row.app_ok, row.worker_ok, row.ai_ok, row.public_ok) == (False, True, False, False)
