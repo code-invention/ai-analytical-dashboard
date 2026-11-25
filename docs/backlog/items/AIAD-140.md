@@ -2,7 +2,7 @@
 key: AIAD-140
 type: task
 title: Create curated utilization, billable ratio and budget burn with agg_hours_daily
-status: in_progress
+status: in_review
 parent: AIAD-31
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1370
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/102
 ---
 ## Goal
 `curated.agg_hours_daily` (RLS, refreshed by the worker after each sync through an outbox event) and the views `v_utilization`, `v_billable_ratio`, `v_budget_burn` per period and per person, team, client and project, owned by `aiad_curated_owner`, SELECT-only for `aiad_app` and `aiad_ai`.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-140.md](../../tasks/AIAD-140.md) · Requirements: REQ-01
 - 2026-11-25 (orchestrator): ready -> in_progress
 - 2026-11-25 (orchestrator): Pre-review finding 4: aggregate.refresh has a handler, but build_scheduler starts the outbox dispatch only when every route kind is registered (index.update, link.suggest are missing) and no code calls publish() yet. The aggregates stay empty in Dev until those land; no test covers outbox event -> dispatcher -> refresh job yet. Optional follow-up: dedupe aggregate.refresh per tenant in outbox.py.
 - 2026-11-25 (orchestrator): Pre-review finding 5 (draft definitions, for the management approval in AIAD-150): available hours ignore public holidays (no holiday data in core), assume a 5-day week (weekly target / 5, wrong for 4-day part-time contracts), and budget burn uses hours only (MOCO budget type per OQ-07 not applied). Capacity is cut at the refresh date.
+- 2026-11-25 (orchestrator): in_progress -> in_review
