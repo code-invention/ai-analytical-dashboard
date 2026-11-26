@@ -28,6 +28,7 @@ After each sync a worker job links `core.person_identity` records of Entra (from
 
 ## Done when
 - [ ] Given `A.Person@x` in MOCO and `a.person@x` in Jira, when matching runs, then both link to one person (REQ-018).
+- [ ] Given the Jira connector is disabled (Code Invention, Tech Lead 2026-11-26), when matching runs, then Entra and MOCO identities link and no Jira record is needed (REQ-018).
 - [ ] Given a manual override, when the next sync runs, then the override stays.
 - [ ] Given a person without a match, when the Admin opens the list, then the person is in "unmatched".
 - [ ] Tests: Integration tests with synthetic people; names contain REQ-018. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-018")`, or `REQ-018` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.

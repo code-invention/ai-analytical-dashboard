@@ -2,7 +2,7 @@
 
 **Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-057, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
 **Risk:** risk:high — Free text that may hold personal data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-130, AIAD-118, AIAD-135, AIAD-102
+**Depends on:** AIAD-130, AIAD-118, AIAD-135
 **Branch:** `feat/AIAD-136-teamos-connector` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 
@@ -21,6 +21,7 @@ The TeamOS (Notion) connector stores the projects database (name, client, status
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Tech Lead decision (2026-11-26): the code and tests use synthetic fixtures only, so this task does not wait for AIAD-102. The first real sync on Dev needs the AIAD-102 credentials.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.

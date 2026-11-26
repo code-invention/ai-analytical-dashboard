@@ -16,8 +16,8 @@ IT Operations creates dedicated read-only AIAD users or tokens per source for Co
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 
 ## Done when
-- [ ] MOCO: a new dedicated AIAD user with read access to in-scope data only (not the n8n admin key).
-- [ ] Jira: a service account that can read the selected projects and not TAL.
+- [ ] MOCO: an Account API key (Settings > Extensions > API & Webhooks) with read-only access, not the n8n admin key (Tech Lead 2026-11-26). It reads all endpoints, so the connector reads only the in-scope areas and drops never-store fields.
+- [ ] Jira: not needed now. Jira is an optional connector that Code Invention does not use yet (Tech Lead 2026-11-26). When it is turned on: a service account that can read the selected projects and not TAL.
 - [ ] Notion: an integration shared only with the TeamOS projects database and the in-scope pages (OQ-21).
 - [ ] HubSpot: a private app token with read scopes only, when access exists (OQ-04).
 - [ ] The Admin enters the credentials through the AIAD admin screen or API; nobody puts them in a ticket, chat or the repository (REQ-070).

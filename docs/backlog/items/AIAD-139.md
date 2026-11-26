@@ -22,6 +22,7 @@ Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-01
 
 ## Acceptance checks
 - Given `A.Person@x` in MOCO and `a.person@x` in Jira, when matching runs, then both link to one person (REQ-018).
+- Given the Jira connector is disabled (Code Invention, Tech Lead 2026-11-26), when matching runs, then Entra and MOCO identities link and no Jira record is needed (REQ-018).
 - Given a manual override, when the next sync runs, then the override stays.
 - Given a person without a match, when the Admin opens the list, then the person is in "unmatched".
 
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-26 (orchestrator): Tech Lead 2026-11-26: Jira is optional and off for Code Invention; matching must work with Entra and MOCO only.
