@@ -16,6 +16,7 @@
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-024`, `### REQ-027`, `### REQ-071`, `### REQ-036`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Draft definition label (from AIAD-142, PR #106): the query API must return the metric's definition status (REQ-019), the same status as `GET /api/metrics` (`aiad.metrics.definitions`: draft until a version is approved; a metric with no stored version is a draft). `app.metric_definition` is readable only by `aiad_app` sessions with Admin or Management, and `aiad_ai` has no grant: decide here how a widget for another role and an AI answer get the status (an API-side lookup, or a curated view with a grant for `aiad_ai`), and say it in the PR.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
