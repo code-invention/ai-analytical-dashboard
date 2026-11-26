@@ -17,6 +17,7 @@
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-055`, `### REQ-082`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Metric definition approvals (AIAD-142, Tech Lead decision 2026-11-26): approving a version in `app.metric_definition` (`POST /api/metrics/{key}/versions/{v}/approve`) must write an audit event (actor, tenant, metric key, version, time). Until this task lands, the approved row itself (approver, approved_at; text not updatable, no delete) is the only record.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints

@@ -52,10 +52,19 @@ def require_admin(request: Request) -> TenantContext:
     return context
 
 
+def require_admin_or_management(request: Request) -> TenantContext:
+    context = _context(request)
+    if ADMIN not in context.roles and MANAGEMENT not in context.roles:
+        raise AccessDeniedError("The Admin or Management role is required.")
+    return context
+
+
 ManagementContext = Annotated[TenantContext, Depends(require_management)]
 AdminContext = Annotated[TenantContext, Depends(require_admin)]
 
-GUARDS = frozenset({require_session, require_management, require_admin})
+GUARDS = frozenset(
+    {require_session, require_management, require_admin, require_admin_or_management}
+)
 
 
 def api_routes(app: FastAPI) -> list[RouteContext]:

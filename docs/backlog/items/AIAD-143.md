@@ -2,7 +2,7 @@
 key: AIAD-143
 type: task
 title: Build the metrics screen with definition, version, status and approve action
-status: backlog
+status: ready
 parent: AIAD-32
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-143.md](../../tasks/AIAD-143.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
