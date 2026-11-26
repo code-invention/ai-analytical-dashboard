@@ -42,10 +42,12 @@ function MetricDetail({
   metricKey,
   isAdmin,
   isManagement,
+  userId,
 }: {
   metricKey: string;
   isAdmin: boolean;
   isManagement: boolean;
+  userId: string;
 }) {
   const metric = useMetric(metricKey);
   const approve = useApprove(metricKey);
@@ -77,7 +79,8 @@ function MetricDetail({
           <p className="mt-1">{draft.definitionText}</p>
         </div>
       )}
-      {draft && isManagement && (
+      {/* The backend rejects self-approval (four-eyes), so hide the action from the author. */}
+      {draft && isManagement && draft.createdBy !== userId && (
         <Button className="mt-3" disabled={approve.isPending} onClick={() => approve.mutate(draft.version)}>
           {s.approve}
         </Button>
@@ -92,7 +95,8 @@ export function MetricsScreen() {
   const me = useMe();
   const metrics = useMetrics();
   const [selected, setSelected] = useState<string | null>(null);
-  const roles = me.data && !hasNoAccess(me.data) ? me.data.roles : [];
+  const user = me.data && !hasNoAccess(me.data) ? me.data : null;
+  const roles = user?.roles ?? [];
   if (metrics.isPending) return <p role="status">{s.loading}</p>;
   if (metrics.isError) {
     const denied = metrics.error instanceof ApiError && metrics.error.status === 403;
@@ -127,6 +131,7 @@ export function MetricsScreen() {
             metricKey={selected}
             isAdmin={roles.includes('admin')}
             isManagement={roles.includes('management')}
+            userId={user?.userId ?? ''}
           />
         ) : (
           <p>{s.selectPrompt}</p>

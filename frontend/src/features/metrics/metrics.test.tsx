@@ -16,12 +16,15 @@ type TestVersion = {
   definitionText: string;
 };
 
+const AUTHOR_ID = '00000000-0000-4000-8000-000000000002';
+const APPROVER_ID = '00000000-0000-4000-8000-000000000003';
+
 const draftVersion: TestVersion & Record<string, unknown> = {
   key: 'utilization',
   version: 1,
   definitionText: 'Billable hours divided by capacity.',
   status: 'draft',
-  createdBy: 'u2',
+  createdBy: AUTHOR_ID,
   createdAt: '2026-11-01T10:00:00+00:00',
   approvedBy: null,
   approvedAt: null,
@@ -29,7 +32,7 @@ const draftVersion: TestVersion & Record<string, unknown> = {
 const approvedVersion: TestVersion & Record<string, unknown> = {
   ...draftVersion,
   status: 'approved',
-  approvedBy: 'Ada',
+  approvedBy: APPROVER_ID,
   approvedAt: '2026-11-26T09:00:00+00:00',
 };
 
@@ -48,7 +51,10 @@ function detailOf(version: TestVersion) {
 }
 
 // The stub keeps one version; an approve call turns it into the approved version.
-function stubApi(roles: Role[], options: { approveStatus?: number } = {}) {
+function stubApi(
+  roles: Role[],
+  options: { approveStatus?: number; listStatus?: number; userId?: string; detail?: object } = {},
+) {
   let current = draftVersion;
   const calls: { path: string; method: string; body?: string }[] = [];
   vi.stubGlobal(
@@ -63,7 +69,7 @@ function stubApi(roles: Role[], options: { approveStatus?: number } = {}) {
       });
       if (path === '/api/me') {
         return reply({
-          userId: 'u1',
+          userId: options.userId ?? '00000000-0000-4000-8000-000000000001',
           activeTenant: { id: 't1', name: 'Tenant One' },
           roles,
           tenants: [{ id: 't1', name: 'Tenant One', roles }],
@@ -71,12 +77,14 @@ function stubApi(roles: Role[], options: { approveStatus?: number } = {}) {
       }
       if (path === '/api/auth/csrf') return reply({ token: 'tok' });
       if (path === '/api/metrics') {
+        if (options.listStatus) return reply({}, options.listStatus);
         return reply([
           { ...detailOf(current), key: 'utilization' },
           { ...detailOf(approvedVersion), key: 'revenue' },
         ]);
       }
-      if (path === '/api/metrics/utilization' && method === 'GET') return reply(detailOf(current));
+      if (path === '/api/metrics/utilization' && method === 'GET')
+        return reply(options.detail ?? detailOf(current));
       if (path.endsWith('/approve')) {
         if (options.approveStatus) return reply({}, options.approveStatus);
         current = approvedVersion;
@@ -114,11 +122,11 @@ describe('metrics screen', () => {
     expect(detail).toHaveTextContent('Approved byNone');
   });
 
-  it('[REQ-020] approving a draft as Management shows status approved with name and date', async () => {
+  it('[REQ-020] approving a draft as Management shows status approved and date', async () => {
     const calls = stubApi(['management']);
     const { detail } = await openUtilization();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(await screen.findByText(APPROVER_ID)).toBeInTheDocument();
     expect(detail).toHaveTextContent('Statusapproved');
     expect(detail).toHaveTextContent('Approval date2026-11-26');
     expect(calls).toContainEqual(
@@ -148,6 +156,57 @@ describe('metrics screen', () => {
     await openUtilization();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('changed in the meantime');
+  });
+
+  it('[REQ-020] hides Approve from the author of the draft', async () => {
+    stubApi(['admin', 'management'], { userId: AUTHOR_ID });
+    await openUtilization();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
+  it('[REQ-020] shows approved v1 in use beside pending draft v2 and approves v2', async () => {
+    const v1 = { ...approvedVersion, version: 1 };
+    const v2 = { ...draftVersion, version: 2, definitionText: 'Version two wording.' };
+    const calls = stubApi(['management'], {
+      detail: {
+        ...detailOf(v1),
+        latestVersion: 2,
+        pendingDraft: true,
+        versions: [v2, v1],
+      },
+    });
+    const { detail } = await openUtilization();
+    expect(detail).toHaveTextContent('Billable hours divided by capacity.');
+    expect(detail).toHaveTextContent('Version1');
+    expect(detail).toHaveTextContent('Statusapproved');
+    expect(screen.getByRole('heading', { name: 'Pending draft, version 2' })).toBeInTheDocument();
+    expect(detail).toHaveTextContent('Version two wording.');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({ path: '/api/metrics/utilization/versions/2/approve', method: 'POST' }),
+      ),
+    );
+  });
+
+  it('[REQ-020] shows the role message when the list answers 403', async () => {
+    stubApi(['management'], { listStatus: 403 });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role does not allow this action.');
+  });
+
+  it('[REQ-020] shows the load-failed message when the list answers 500', async () => {
+    stubApi(['management'], { listStatus: 500 });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the metrics.');
   });
 
   it('[REQ-076] has no axe violations', async () => {
