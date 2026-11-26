@@ -1,0 +1,254 @@
+"""Jira connector tests on synthetic payloads; the recorder fails on any write call."""
+
+import json
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from aiad.connectors.jira.connector import JiraConnector, selected_projects
+from aiad.connectors.jira.mapping import ALLOWLISTS
+from aiad.sync.budget import RequestBudget
+from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.http import SourceClient
+from aiad.sync.raw_writer import filter_payload
+from sync.recorder import CallRecorder
+
+BASE = "https://synthetic.atlassian.net"
+USER = {
+    "accountId": "acc-001",
+    "displayName": "Synthetic Person",
+    "emailAddress": "s@example.test",
+}
+ISO = "2026-01-05T09:00:00.000+0000"
+
+Data = dict[str, list[dict[str, Any]]]
+
+
+def issue(n: int, project: str) -> dict[str, Any]:
+    return {
+        "id": str(1000 + n),
+        "key": f"{project}-{n}",
+        "fields": {
+            "project": {"key": project},
+            "issuetype": {"name": "Story"},
+            "status": {"name": "Done"},
+            "priority": {"name": "High"},
+            "assignee": USER,
+            "created": "2026-01-02T09:00:00.000+0000",
+            "updated": ISO,
+            "resolutiondate": ISO,
+            "customfield_10020": [{"id": 7, "state": "closed"}, {"id": 8, "state": "active"}],
+            "parent": {"key": f"{project}-1", "fields": {"issuetype": {"name": "Epic"}}},
+            "worklog": {"worklogs": [{"timeSpent": "1h", "comment": "secret text"}]},
+            "comment": {"comments": [{"body": "never stored"}]},
+            "attachment": [{"filename": "x.png"}],
+            "issuelinks": [{"outwardIssue": {"key": "OTH-9"}}],
+        },
+        "changelog": {
+            "histories": [
+                {
+                    "id": "h1",
+                    "created": "2026-01-03T09:00:00.000+0000",
+                    "author": USER,
+                    "items": [
+                        {"field": "status", "fromString": "Open", "toString": "Done"},
+                        {"field": "description", "fromString": "old text", "toString": "new"},
+                    ],
+                }
+            ]
+        },
+    }
+
+
+def make_responder(data: Data, pages: int = 1) -> Callable[[httpx.Request], httpx.Response]:
+    def respond(request: httpx.Request) -> httpx.Response:
+        path, params = request.url.path, dict(request.url.params)
+        if path == "/rest/api/3/myself":
+            return httpx.Response(200, json=USER)
+        if path == "/rest/api/3/search/jql":
+            issues = [i for p, rows in data.items() if p in params["jql"] for i in rows]
+            if pages > 1 and "nextPageToken" not in params:
+                return httpx.Response(200, json={"issues": issues[:1], "nextPageToken": "t2"})
+            return httpx.Response(200, json={"issues": issues[1:] if pages > 1 else issues})
+        if path == "/rest/agile/1.0/board":
+            key = params["projectKeyOrId"]
+            board = {"id": 3, "location": {"projectKey": key}}
+            return httpx.Response(200, json={"isLast": True, "values": [board]})
+        if path.endswith("/sprint"):
+            sprint = {
+                "id": 8,
+                "name": "Sprint 8",
+                "state": "active",
+                "originBoardId": 3,
+                "startDate": "2026-01-01",
+                "goal": "free text",
+            }
+            return httpx.Response(200, json={"isLast": True, "values": [sprint]})
+        if "/comment" in path:
+            return httpx.Response(200, json={"comments": [{"body": "live"}]})
+        return httpx.Response(404)
+
+    return respond
+
+
+@pytest.fixture
+def router() -> Iterator[respx.MockRouter]:
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        yield router
+
+
+def build(
+    router: respx.MockRouter, projects: list[str], data: Data, pages: int = 1
+) -> tuple[JiraConnector, CallRecorder]:
+    recorder = CallRecorder(make_responder(data, pages))
+    recorder.install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=10_000, window_seconds=60))
+    return JiraConnector(client, projects), recorder
+
+
+async def collect(conn: JiraConnector, mode: str = "backfill") -> list[RawRecord]:
+    return [record async for page in getattr(conn, mode)(None) for record in page.records]
+
+
+def stored(records: list[RawRecord]) -> list[dict[str, Any]]:
+    """What write_raw keeps: the payload after the allowlist filter."""
+    return [filter_payload(ALLOWLISTS[r.entity], dict(r.payload)) for r in records]
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_tal_selected_stores_no_tal_data(router: respx.MockRouter) -> None:
+    data = {"ABC": [issue(2, "ABC")], "TAL": [issue(3, "TAL")]}
+    conn, recorder = build(router, ["TAL", "ABC"], data)
+    records = await collect(conn)
+    assert records
+    assert all("TAL" not in json.dumps(r.payload) for r in records)
+    assert not any("TAL" in str(c.url) for c in recorder.calls)
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_only_tal_selected_makes_no_request(router: respx.MockRouter) -> None:
+    conn, recorder = build(router, ["tal"], {"TAL": [issue(3, "TAL")]})
+    assert await collect(conn) == []
+    assert recorder.calls == []
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_tal_issue_in_response_is_dropped(router: respx.MockRouter) -> None:
+    conn, _ = build(router, ["ABC"], {"ABC": [issue(2, "ABC"), issue(3, "TAL")]})
+    keys = [r.payload["key"] for r in await collect(conn) if r.entity == "issue"]
+    assert keys == ["ABC-2"]
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_worklogs_comments_attachments_links_are_not_stored(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
+    dumped = json.dumps(stored(await collect(conn)))
+    banned = ("secret text", "never stored", "x.png", "OTH-9", "old text", "Synthetic Person")
+    for text in (*banned, "example.test", "free text"):
+        assert text not in dumped
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_issue_sprint_and_status_change_fields(router: respx.MockRouter) -> None:
+    conn, _ = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
+    by_entity = {r.entity: r for r in await collect(conn)}
+    assert by_entity["issue"].source_id == "1002"
+    assert stored([by_entity["issue"]])[0] == {
+        "key": "ABC-2",
+        "project": "ABC",
+        "type": "Story",
+        "status": "Done",
+        "priority": "High",
+        "assignee_id": "acc-001",
+        "created": "2026-01-02T09:00:00.000+0000",
+        "updated": ISO,
+        "resolved": ISO,
+        "sprint_id": "8",
+        "epic_key": "ABC-1",
+    }
+    assert stored([by_entity["sprint"]])[0]["name"] == "Sprint 8"
+    change = stored([by_entity["issue_status_change"]])[0]
+    assert (change["from"], change["to"], change["author_id"]) == ("Open", "Done", "acc-001")
+    assert by_entity["issue_status_change"].source_id == "1002-h1"
+
+
+@pytest.mark.req("REQ-010")
+async def test_req010_only_selected_projects_are_stored(router: respx.MockRouter) -> None:
+    data = {"AAA": [issue(2, "AAA")], "BBB": [issue(3, "BBB")], "CCC": [issue(4, "CCC")]}
+    conn, recorder = build(router, ["AAA", "BBB"], data)
+    keys = {r.payload["key"] for r in await collect(conn) if r.entity == "issue"}
+    assert keys == {"AAA-2", "BBB-3"}
+    jql = [c.url.params["jql"] for c in recorder.calls if c.url.path.endswith("search/jql")]
+    assert jql
+    assert all("project in (AAA, BBB)" in q and "CCC" not in q for q in jql)
+
+
+@pytest.mark.req("REQ-010")
+def test_req010_selection_rejects_bad_keys_and_drops_tal() -> None:
+    assert selected_projects(["abc", "ABC", " Tal ", "DEF"]) == ["ABC", "DEF"]
+    with pytest.raises(ValueError):
+        selected_projects(["ABC) OR project = TAL --"])
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_paging_and_resume_cursor(router: respx.MockRouter) -> None:
+    data = {"ABC": [issue(2, "ABC"), issue(3, "ABC")]}
+    conn, recorder = build(router, ["ABC"], data, pages=2)
+    pages = [p async for p in conn.backfill(None)]
+    assert [p.next_cursor for p in pages] == ["issues:", "issues:t2", None]
+    sprint_calls = sum("agile" in c.url.path for c in recorder.calls)
+    resumed = [r async for p in conn.backfill("issues:t2") for r in p.records]
+    assert [r.entity for r in resumed if r.entity == "issue"] == ["issue"]
+    assert sum("agile" in c.url.path for c in recorder.calls) == sprint_calls
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_incremental_filters_by_updated(router: respx.MockRouter) -> None:
+    conn, recorder = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
+    await collect(conn, "incremental")
+    assert any("updated >= -2h" in c.url.params.get("jql", "") for c in recorder.calls)
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_reconcile_and_contract(router: respx.MockRouter) -> None:
+    conn, _ = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
+    assert isinstance(conn, Connector)
+    assert await conn.reconcile() == {"issue": frozenset({"1002"}), "sprint": frozenset({"8"})}
+    assert await conn.test_connection() is True
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_live_lookup_comments_only_for_selected_projects(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router, ["ABC", "TAL"], {})
+    assert (await conn.live_lookup("comments", "ABC-2"))["comments"][0]["body"] == "live"
+    calls = len(recorder.calls)
+    refused = (
+        ("comments", "TAL-1"),
+        ("comments", "ZZZ-1"),
+        ("worklog", "ABC-2"),
+        ("comments", "../x"),
+    )
+    for kind, ref in refused:
+        assert await conn.live_lookup(kind, ref) == {}
+    assert len(recorder.calls) == calls
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_board_without_sprints_is_skipped(router: respx.MockRouter) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/sprint"):
+            return httpx.Response(400, json={})
+        if request.url.path.endswith("/board"):
+            return httpx.Response(200, json={"isLast": True, "values": [{"id": 1}]})
+        return httpx.Response(200, json={"issues": []})
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    assert await collect(JiraConnector(client, ["ABC"])) == []
