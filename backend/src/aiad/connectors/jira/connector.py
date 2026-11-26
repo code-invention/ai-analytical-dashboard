@@ -18,6 +18,7 @@ SOURCE = "jira"
 INCREMENTAL_WINDOW = "-2h"
 DEFAULT_SPRINT_FIELD = "customfield_10020"
 PAGE_SIZE = 100
+MAX_COMMENT_PAGES = 20
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 _ISSUE_KEY = re.compile(r"([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}")
 _CURSOR = "issues:"
@@ -87,12 +88,22 @@ class JiraConnector:
         project = str((issue.json().get("fields") or {}).get("project", {}).get("key", ""))
         if mapping.is_excluded(project) or project.strip().upper() not in self._projects:
             return {}
-        response = await self._client.get(f"/rest/api/3/issue/{ref}/comment")
-        response.raise_for_status()
-        return {"comments": [mapping.map_comment(c) for c in response.json().get("comments", [])]}
+        comments: list[Mapping[str, Any]] = []
+        for _ in range(MAX_COMMENT_PAGES):
+            response = await self._client.get(
+                f"/rest/api/3/issue/{ref}/comment",
+                params={"startAt": len(comments), "maxResults": PAGE_SIZE},
+            )
+            response.raise_for_status()
+            body = response.json()
+            values = body.get("comments", [])
+            comments.extend(values)
+            if not values or len(comments) >= int(body.get("total") or 0):
+                break
+        return {"comments": [mapping.map_comment(c) for c in comments]}
 
     def _jql(self, since: str | None) -> str:
-        projects = ", ".join(self._projects)
+        projects = ", ".join(f'"{p}"' for p in self._projects)
         clause = f" AND updated >= {since}" if since else ""
         return f"project in ({projects}){clause} ORDER BY id ASC"
 
@@ -206,6 +217,8 @@ class JiraConnector:
 
     async def _board_is_tal(self, board_id: int) -> bool:
         response = await self._client.get(f"/rest/agile/1.0/board/{board_id}")
+        if response.status_code in (403, 404):
+            return True  # cannot verify, so fail closed and drop the sprint
         response.raise_for_status()
         location = response.json().get("location") or {}
         return mapping.is_excluded(str(location.get("projectKey", "")))

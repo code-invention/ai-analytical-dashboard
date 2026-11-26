@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-134.md](../../tasks/AIAD-134.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): in_progress -> in_review
 - 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the PR size is accepted.
 - 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the fixed `updated >= -2h` incremental window is accepted for now. A contract change (the sync core passes the last successful incremental run time to `incremental()`) follows as a separate item in the next sprint. Until then, run a backfill after a worker outage longer than 2 hours.
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the narrow TAL sprint fix (drop sprints whose origin board is in TAL) is accepted now. The full fix (store only sprints referenced by in-scope issues) becomes a sprint-2 follow-up item, and that item blocks the task that wires the Jira connector into a real sync run, so no real Jira sync runs before it lands.

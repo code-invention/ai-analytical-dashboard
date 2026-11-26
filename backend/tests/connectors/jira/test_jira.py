@@ -193,7 +193,7 @@ async def test_req010_only_selected_projects_are_stored(router: respx.MockRouter
     assert keys == {"AAA-2", "BBB-3"}
     jql = [c.url.params["jql"] for c in recorder.calls if c.url.path.endswith("search/jql")]
     assert jql
-    assert all("project in (AAA, BBB)" in q and "CCC" not in q for q in jql)
+    assert all('project in ("AAA", "BBB")' in q and "CCC" not in q for q in jql)
 
 
 @pytest.mark.req("REQ-010")
@@ -366,3 +366,97 @@ async def test_req004_sprint_of_tal_board_on_cross_project_board_is_dropped(
     assert [r.source_id for r in records if r.entity == "sprint"] == ["8"]
     assert all("Secret" not in json.dumps(r.payload) for r in records)
     assert (await conn.reconcile())["sprint"] == frozenset({"8"})
+
+
+@pytest.mark.req("REQ-004")
+@pytest.mark.parametrize("status", [403, 404])
+async def test_req004_unverifiable_origin_board_drops_sprint_without_failing(
+    router: respx.MockRouter, status: int
+) -> None:
+    base = make_responder({"ABC": [issue(2, "ABC")]})
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/rest/agile/1.0/board/9":
+            return httpx.Response(status, json={})
+        if request.url.path.endswith("/board/3/sprint"):
+            values = [{"id": 8, "originBoardId": 3}, {"id": 9, "originBoardId": 9}]
+            return httpx.Response(200, json={"isLast": True, "values": values})
+        return base(request)
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    conn = JiraConnector(client, ["ABC"])
+    assert [r.source_id for r in await collect(conn) if r.entity == "sprint"] == ["8"]
+    assert (await conn.reconcile())["sprint"] == frozenset({"8"})
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_origin_board_server_error_raises(router: respx.MockRouter) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/rest/agile/1.0/board/9":
+            return httpx.Response(500, json={})
+        if request.url.path.endswith("/board/3/sprint"):
+            return httpx.Response(
+                200, json={"isLast": True, "values": [{"id": 9, "originBoardId": 9}]}
+            )
+        if request.url.path.endswith("/board"):
+            return httpx.Response(200, json={"isLast": True, "values": [{"id": 3}]})
+        return httpx.Response(200, json={"issues": []})
+
+    CallRecorder(respond).install(router)
+    client = SourceClient(
+        "jira",
+        BASE,
+        RequestBudget(
+            limit=100,
+            window_seconds=60,
+        ),
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        await collect(JiraConnector(client, ["ABC"]))
+
+
+@pytest.mark.req("REQ-010")
+async def test_req010_board_and_sprint_paging_and_sprint_without_origin(
+    router: respx.MockRouter,
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        path, start = request.url.path, request.url.params.get("startAt")
+        if path == "/rest/agile/1.0/board":
+            board = {"id": 3 if start == "0" else 4, "location": {"projectKey": "ABC"}}
+            return httpx.Response(200, json={"isLast": start != "0", "values": [board]})
+        if path == "/rest/agile/1.0/board/3/sprint":
+            # page 2 is empty although isLast is false: the empty-page break must end the loop
+            values = [{"id": 1}] if start == "0" else []
+            return httpx.Response(200, json={"isLast": False, "values": values})
+        if path == "/rest/agile/1.0/board/4/sprint":
+            return httpx.Response(
+                200, json={"isLast": True, "values": [{"id": 2, "originBoardId": 4}]}
+            )
+        return httpx.Response(200, json={"issues": []})
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    records = await collect(JiraConnector(client, ["ABC"]))
+    assert sorted(r.source_id for r in records if r.entity == "sprint") == ["1", "2"]
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_live_lookup_pages_all_comments(router: respx.MockRouter) -> None:
+    def comment(n: int) -> dict[str, Any]:
+        return {"body": f"c{n}", "created": ISO, "author": USER}
+
+    base = make_responder({})
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/comment"):
+            start = int(request.url.params["startAt"])
+            return httpx.Response(
+                200, json={"total": 3, "comments": [comment(n) for n in (1, 2, 3)][start:][:2]}
+            )
+        return base(request)
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    result = await JiraConnector(client, ["ABC"]).live_lookup("comments", "ABC-2")
+    assert [c["body"] for c in result["comments"]] == ["c1", "c2", "c3"]
