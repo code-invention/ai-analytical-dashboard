@@ -2,11 +2,13 @@
 
 Read-only: every call is a GET through `SourceClient`. The allowlists below are the only fields
 that reach `raw` (REQ-077): no birthday, IBAN, address, salary, absence type or description.
-A cursor is `<entity>:<page>`, so a restart resumes at the page after the last checkpoint.
+A cursor is `<entity>:<page>:<window>`. The window (backfill `<from>:<to>`, incremental `<since>`)
+is fixed when the run starts, so a restart on a later day resumes with the same window.
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import structlog
@@ -20,7 +22,8 @@ SOURCE = "moco"
 API = "/api/v1"
 PAGE_SIZE = 100
 BACKFILL_MONTHS = 24
-# MOCO has no change feed for these entities: refetch a recent window; hashes skip unchanged rows.
+# The sync core keeps no watermark yet: re-read what changed in the last N days (by modification
+# time, so an edit to an old record is found); hashes skip unchanged rows.
 INCREMENTAL_DAYS = 35
 ABSENCE_LOOKAHEAD_DAYS = 365
 
@@ -39,6 +42,7 @@ DESCRIPTION = ConnectorDescription(
     },
 )
 # Entity order is the order of a run: people first, so later entities can reference them.
+# Time entries also need core projects and tasks (AIAD-133); until those exist, mapping defers them.
 _ENTITIES = tuple(DESCRIPTION.entities)
 _PATHS = {
     "user": "/users",
@@ -47,6 +51,17 @@ _PATHS = {
     "time_entry": "/activities",
 }
 _DATED = frozenset({"absence", "time_entry"})
+
+
+@dataclass(frozen=True)
+class _Window:
+    """Backfill: dated `start`..`end`. Incremental (`end` is None): changed after `start`."""
+
+    start: date
+    end: date | None = None
+
+    def encode(self) -> str:
+        return self.start.isoformat() + (f":{self.end.isoformat()}" if self.end else "")
 
 
 class MocoConnector:
@@ -70,20 +85,20 @@ class MocoConnector:
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         today = self._today()
-        return self._run(cursor, _months_back(today, BACKFILL_MONTHS), today)
+        return self._run(cursor, _Window(_months_back(today, BACKFILL_MONTHS), today))
 
     def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         today = self._today()
-        return self._run(cursor, today - timedelta(days=INCREMENTAL_DAYS), today)
+        return self._run(cursor, _Window(today - timedelta(days=INCREMENTAL_DAYS)))
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         today = self._today()
-        start = _months_back(today, BACKFILL_MONTHS)
+        window = _Window(_months_back(today, BACKFILL_MONTHS), today)
         ids: dict[str, set[str]] = {entity: set() for entity in _ENTITIES}
         for entity in _ENTITIES:
             page = 1
             while True:
-                items = await self._fetch(entity, page, start, today)
+                items = await self._fetch(entity, page, window)
                 ids[entity].update(str(item["id"]) for item in items)
                 if len(items) < self._page_size:
                     break
@@ -92,25 +107,28 @@ class MocoConnector:
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         """Fetch a time entry description on demand; it is never stored (REQ-039)."""
-        if kind != "time_entry_description" or not ref.isdigit():
+        if kind != "time_entry_description" or not (ref.isascii() and ref.isdigit()):
             raise ValueError("unsupported lookup")
         response = await self._client.get(f"{API}/activities/{ref}")
         response.raise_for_status()
         return {"description": response.json().get("description")}
 
-    async def _run(self, cursor: str | None, start: date, today: date) -> AsyncIterator[SyncPage]:
-        entity, page = _parse_cursor(cursor)
+    async def _run(self, cursor: str | None, fresh: _Window) -> AsyncIterator[SyncPage]:
+        entity, page, resumed = _parse_cursor(cursor)
+        # Keep the cursor's window only if it has the shape of this run (backfill vs incremental).
+        window = resumed if resumed and (resumed.end is None) == (fresh.end is None) else fresh
+        tail = window.encode()
         for index in range(_ENTITIES.index(entity), len(_ENTITIES)):
             entity = _ENTITIES[index]
             while True:
-                items = await self._fetch(entity, page, start, today)
+                items = await self._fetch(entity, page, window)
                 logger.info("moco_page_fetched", entity=entity, page=page, records=len(items))
                 records = [RawRecord(entity, str(item["id"]), item) for item in items]
                 more = len(items) >= self._page_size
                 if more:
-                    next_cursor: str | None = f"{entity}:{page + 1}"
+                    next_cursor: str | None = f"{entity}:{page + 1}:{tail}"
                 elif index + 1 < len(_ENTITIES):
-                    next_cursor = f"{_ENTITIES[index + 1]}:1"
+                    next_cursor = f"{_ENTITIES[index + 1]}:1:{tail}"
                 else:
                     next_cursor = None
                 yield SyncPage(records, next_cursor)
@@ -119,15 +137,17 @@ class MocoConnector:
                 page += 1
             page = 1
 
-    async def _fetch(
-        self, entity: str, page: int, start: date, today: date
-    ) -> list[dict[str, Any]]:
-        params: dict[str, Any] = {"page": page}
+    async def _fetch(self, entity: str, page: int, window: _Window) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"page": page, "per_page": self._page_size}
         if entity == "user":
             params["include_archived"] = "true"
-        if entity in _DATED:
-            end = today + timedelta(days=ABSENCE_LOOKAHEAD_DAYS if entity == "absence" else 0)
-            params |= {"from": start.isoformat(), "to": end.isoformat()}
+        if window.end is None:
+            # All four endpoints take MOCO's global `updated_after` filter (UTC).
+            since = datetime.combine(window.start, time.min, UTC)
+            params["updated_after"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
+        elif entity in _DATED:
+            end = window.end + timedelta(days=ABSENCE_LOOKAHEAD_DAYS if entity == "absence" else 0)
+            params |= {"from": window.start.isoformat(), "to": end.isoformat()}
         response = await self._client.get(f"{API}{_PATHS[entity]}", params=params)
         response.raise_for_status()
         items = response.json()
@@ -136,13 +156,23 @@ class MocoConnector:
         return items
 
 
-def _parse_cursor(cursor: str | None) -> tuple[str, int]:
+def _parse_cursor(cursor: str | None) -> tuple[str, int, _Window | None]:
     if cursor is None:
-        return _ENTITIES[0], 1
-    entity, _, page = cursor.partition(":")
-    if entity not in DESCRIPTION.entities or not page.isdigit() or int(page) < 1:
+        return _ENTITIES[0], 1, None
+    entity, page, *rest = cursor.split(":")
+    if entity not in DESCRIPTION.entities or not (page.isascii() and page.isdigit()):
         raise ValueError("invalid cursor")
-    return entity, int(page)
+    if int(page) < 1:
+        raise ValueError("invalid cursor")
+    if not rest:  # Cursor from before windows were stored: the caller uses a fresh window.
+        return entity, int(page), None
+    try:
+        dates = [date.fromisoformat(part) for part in rest]
+    except ValueError:
+        raise ValueError("invalid cursor") from None
+    if len(dates) > 2:
+        raise ValueError("invalid cursor")
+    return entity, int(page), _Window(dates[0], dates[1] if len(dates) == 2 else None)
 
 
 def _months_back(today: date, months: int) -> date:

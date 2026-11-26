@@ -13,7 +13,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, select, update
+import structlog
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -30,8 +31,13 @@ from aiad.model.core import (
     TeamMember,
     TimeEntry,
 )
+from aiad.model.raw import Record
 from aiad.sync.contract import RawRecord
 from aiad.sync.raw_writer import filter_payload
+
+logger = structlog.get_logger()
+# Bounds the deferred time entries mapped again per run.
+_RETRY_LIMIT = 1000
 
 Item = tuple[str, dict[str, Any]]  # source_id, allowlisted payload
 Ids = Mapping[str, uuid.UUID]
@@ -42,7 +48,8 @@ Row = dict[str, Any]
 @dataclass
 class CoreCounts:
     upserted: int = 0
-    # Rows whose person, project or task is not in core yet; map them again after that sync.
+    # Rows whose person, project or task is not in core yet. A later run maps a deferred time entry
+    # again from `raw.record` once its project and task exist (projects and tasks: AIAD-133).
     deferred: int = 0
 
 
@@ -125,6 +132,12 @@ async def map_people_time(
             (record.source_id, filter_payload(allowlist, dict(record.payload)))
         )
 
+    # Time entries deferred by an earlier run: raw has them, core does not, and the project or
+    # task may exist by now. The page's own entries win over the stored copy.
+    for source_id, payload in await _pending_time_entries(session, tenant_id):
+        if all(source_id != known for known, _ in items["time_entry"]):
+            items["time_entry"].append((source_id, filter_payload(_ENTRY_ALLOW, payload)))
+
     counts = CoreCounts(upserted=len(items["user"]))
     for source_id, user in items["user"]:
         await _upsert_user(session, tenant_id, source_id, user)
@@ -174,7 +187,31 @@ async def map_people_time(
                 )
             )
         counts.upserted += len(rows)
+    if counts.deferred:
+        logger.info("moco_records_deferred", deferred=counts.deferred)
     return counts
+
+
+_ENTRY_ALLOW = DESCRIPTION.entities["time_entry"]
+
+
+async def _pending_time_entries(session: AsyncSession, tenant_id: str) -> list[Item]:
+    query = (
+        select(Record.source_id, Record.payload)
+        .where(
+            Record.tenant_id == tenant_id,
+            Record.source == SOURCE,
+            Record.entity == "time_entry",
+            ~exists().where(
+                TimeEntry.tenant_id == tenant_id,
+                TimeEntry.source == SOURCE,
+                TimeEntry.source_id == Record.source_id,
+            ),
+        )
+        .order_by(Record.source_id)
+        .limit(_RETRY_LIMIT)
+    )
+    return [(sid, dict(payload)) for sid, payload in (await session.execute(query)).all()]
 
 
 async def _resolve(
@@ -223,6 +260,15 @@ async def _upsert_user(
             update(Person)
             .where(Person.tenant_id == tenant_id, Person.id == person_id)
             .values(**fields)
+        )
+        await session.execute(
+            update(PersonIdentity)
+            .where(
+                PersonIdentity.tenant_id == tenant_id,
+                PersonIdentity.source == SOURCE,
+                PersonIdentity.external_id == source_id,
+            )
+            .values(email=fields["email"])
         )
     # The MOCO unit is the only team source in core for now, so the membership is replaced.
     await session.execute(

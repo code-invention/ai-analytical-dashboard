@@ -17,6 +17,8 @@ from connectors.moco.conftest import NEVER_STORE
 from sync.conftest import TENANT
 from sync.recorder import CallRecorder
 
+WINDOW = "2024-11-26:2026-11-26"
+
 
 async def _collect(pages: AsyncIterator[SyncPage]) -> list[SyncPage]:
     return [page async for page in pages]
@@ -33,12 +35,12 @@ async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
 ) -> None:
     pages = await _collect(connector.backfill(None))
     assert [p.next_cursor for p in pages] == [
-        "user:2",
-        "employment:1",
-        "employment:2",
-        "absence:1",
-        "time_entry:1",
-        "time_entry:2",
+        "user:2:2024-11-26:2026-11-26",
+        "employment:1:2024-11-26:2026-11-26",
+        "employment:2:2024-11-26:2026-11-26",
+        "absence:1:2024-11-26:2026-11-26",
+        "time_entry:1:2024-11-26:2026-11-26",
+        "time_entry:2:2024-11-26:2026-11-26",
         None,
     ]
     counts = {e: sum(r.entity == e for r in _records(pages)) for e in DESCRIPTION.entities}
@@ -49,11 +51,26 @@ async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
 async def test_req007_backfill_resumes_at_the_checkpointed_page(
     connector: MocoConnector, recorder: CallRecorder
 ) -> None:
-    pages = await _collect(connector.backfill("time_entry:1"))
+    pages = await _collect(connector.backfill(f"time_entry:1:{WINDOW}"))
     assert {r.entity for r in _records(pages)} == {"time_entry"}
     assert {c.url.path for c in recorder.calls} == {"/api/v1/activities"}
-    with pytest.raises(ValueError, match="cursor"):
-        await _collect(connector.backfill("nope:1"))
+    for bad in ("nope:1", "time_entry:0", "time_entry:1:garbage", "time_entry:1:2024-01-01:x:y"):
+        with pytest.raises(ValueError, match="cursor"):
+            await _collect(connector.backfill(bad))
+
+
+@pytest.mark.req("REQ-007")
+async def test_req007_resume_on_a_later_day_keeps_the_cursor_window(
+    recorder: CallRecorder, connector: MocoConnector
+) -> None:
+    later = MocoConnector(connector._client, today=lambda: date(2026, 12, 20), page_size=2)
+    await _collect(later.backfill(f"time_entry:1:{WINDOW}"))
+    assert recorder.calls[0].url.params["from"] == "2024-11-26"
+    assert recorder.calls[0].url.params["to"] == "2026-11-26"
+    # An old cursor without a window still resumes, with a fresh window.
+    recorder.calls.clear()
+    await _collect(later.backfill("time_entry:1"))
+    assert recorder.calls[0].url.params["from"] == "2024-12-20"
 
 
 @pytest.mark.req("REQ-007")
@@ -63,14 +80,30 @@ async def test_req007_backfill_window_is_24_months(
     await _collect(connector.backfill("time_entry:1"))
     assert recorder.calls[0].url.params["from"] == "2024-11-26"
     assert recorder.calls[0].url.params["to"] == "2026-11-26"
+    assert recorder.calls[0].url.params["per_page"] == "2"
 
 
 @pytest.mark.req("REQ-008")
-async def test_req008_incremental_refetches_a_recent_window(
+async def test_req008_incremental_selects_by_modification_time_not_record_date(
     connector: MocoConnector, recorder: CallRecorder
 ) -> None:
-    await _collect(connector.incremental("time_entry:1"))
-    assert recorder.calls[0].url.params["from"] == "2026-10-22"
+    pages = await _collect(connector.incremental(None))
+    assert {c.url.path for c in recorder.calls} == {
+        "/api/v1/users",
+        "/api/v1/users/employments",
+        "/api/v1/schedules",
+        "/api/v1/activities",
+    }
+    for call in recorder.calls:
+        assert call.url.params["updated_after"] == "2026-10-22T00:00:00Z"
+        assert "from" not in call.url.params
+        assert "to" not in call.url.params
+    # The window is kept in the cursor, in the incremental shape.
+    assert pages[0].next_cursor == "user:2:2026-10-22"
+    recorder.calls.clear()
+    later = MocoConnector(connector._client, today=lambda: date(2026, 12, 20), page_size=2)
+    await _collect(later.incremental("time_entry:1:2026-10-22"))
+    assert recorder.calls[0].url.params["updated_after"] == "2026-10-22T00:00:00Z"
 
 
 @pytest.mark.req("REQ-002")
@@ -128,6 +161,8 @@ async def test_req077_live_lookup_returns_the_description_and_rejects_other_kind
         await connector.live_lookup("time_entry_description", "../users")
     with pytest.raises(ValueError, match="unsupported"):
         await connector.live_lookup("user", "9001")
+    with pytest.raises(ValueError, match="unsupported"):
+        await connector.live_lookup("time_entry_description", "٣٠٠١")
 
 
 @pytest.mark.req("REQ-002")
@@ -319,3 +354,43 @@ async def test_req003_time_entries_wait_for_their_project(
     counts = await _sync(moco_db, connector)
     assert counts.deferred == 2
     assert await _scalars(moco_db, "SELECT 1 FROM core.time_entry") == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_a_deferred_time_entry_is_mapped_once_its_project_exists(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    first = await _sync(moco_db, connector)
+    assert first.deferred == 2
+    await _seed_project(moco_db)
+
+    async def later_run(session: AsyncSession) -> CoreCounts:
+        return await map_people_time(session, TENANT, await _user_records(connector))
+
+    counts = await run_job(moco_db, TENANT, later_run)
+    assert counts.deferred == 0
+    assert len(await _scalars(moco_db, "SELECT 1 FROM core.time_entry")) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_a_changed_user_email_reaches_the_identity(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _sync(moco_db, connector)
+    edited = [
+        RawRecord(r.entity, r.source_id, {**r.payload, "email": "new@example.invalid"})
+        for r in await _user_records(connector)
+    ]
+
+    async def change(session: AsyncSession) -> None:
+        await map_people_time(session, TENANT, edited)
+
+    await run_job(moco_db, TENANT, change)
+    emails = await _scalars(moco_db, "SELECT email FROM core.person_identity")
+    assert emails == ["new@example.invalid"] * 2
+
+
+async def _user_records(connector: MocoConnector) -> list[RawRecord]:
+    return [r for r in _records(await _collect(connector.backfill(None))) if r.entity == "user"]
