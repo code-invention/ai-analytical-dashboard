@@ -2,7 +2,7 @@
 key: AIAD-134
 type: task
 title: Sync Jira issues, sprints and status changes for selected projects, never TAL
-status: in_progress
+status: in_review
 parent: AIAD-16
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1310
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/111
 ---
 ## Goal
 The Jira connector syncs issues (key, type, status, priority, assignee, dates, sprint, epic), sprints, status-change timestamps and user IDs for the projects selected in `app.connector`, with TAL excluded in code.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-134.md](../../tasks/AIAD-134.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: AIAD-102 removed from the dependencies; code and tests use synthetic fixtures. The first real sync on Dev needs AIAD-102.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26 (backend-engineer): ready -> in_progress
+- 2026-11-26 (orchestrator): in_progress -> in_review
