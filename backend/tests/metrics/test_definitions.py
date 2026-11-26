@@ -352,3 +352,30 @@ async def test_req020_database_rejects_writes_by_the_wrong_role_or_of_the_wrong_
     async with tenant_session(app_engine, admin) as session:
         rows = await _count(session, "SELECT status FROM app.metric_definition WHERE version = 1")
     assert {r[0] for r in rows} == {"draft"}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_a_user_cannot_approve_the_version_they_created(
+    app_engine: AsyncEngine,
+) -> None:
+    both = ("admin", "management")
+    async with _client(_app(app_engine, roles=both, user="u-1")) as client:
+        created = await _draft(client, "pipeline")
+        assert created.status_code == 201
+        refused = await _approve(client, "pipeline", 2)
+        assert refused.status_code == 403
+        assert "created" in refused.json()["detail"]
+        # The check is in the database too: the same session cannot approve by direct UPDATE.
+    direct = (
+        "UPDATE app.metric_definition SET status = 'approved', approver = 'u-1',"
+        " approved_at = now() WHERE key = 'pipeline' AND version = 2"
+    )
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, TenantContext(A, "u-1", both)) as session:
+            await session.execute(text(direct))
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-2")) as client:
+        approved = await _approve(client, "pipeline", 2)
+        detail = (await client.get("/api/metrics/pipeline")).json()
+    assert approved.status_code == 200
+    assert (detail["version"], detail["approvedBy"]) == (2, "u-2")

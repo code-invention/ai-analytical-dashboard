@@ -77,6 +77,8 @@ async def approve_version(
         approved = await definitions.approve(
             session, context.tenant_id, context.user_id, key, version
         )
+    except definitions.SelfApprovalError as error:
+        return problem(403, "Forbidden", str(error), path)
     except definitions.ConflictError as error:
         return problem(409, "Conflict", str(error), path)
     if approved is None:

@@ -78,6 +78,10 @@ class Version:
         }
 
 
+class SelfApprovalError(Exception):
+    """The approver created the version (four-eyes rule)."""
+
+
 class ConflictError(Exception):
     """The change cannot apply to the current state of the definition."""
 
@@ -148,13 +152,15 @@ async def add_draft(
 async def approve(
     session: AsyncSession, tenant_id: str, user_id: str, key: str, version: int
 ) -> Version | None:
-    """Approve a draft; None if the version does not exist. Raises ConflictError otherwise."""
+    """Approve a draft; None if the version does not exist. Raises ConflictError or SelfApprovalError otherwise."""
     versions = await list_versions(session, tenant_id, key)
     target = next((v for v in versions if v.version == version), None)
     if target is None:
         return None
     if target.status != DRAFT:
         raise ConflictError("The version is already approved.")
+    if target.created_by == user_id:
+        raise SelfApprovalError("You cannot approve a version you created.")
     in_use = current_approved(versions)
     if in_use is not None and in_use.version > version:
         raise ConflictError("A newer version is already approved.")

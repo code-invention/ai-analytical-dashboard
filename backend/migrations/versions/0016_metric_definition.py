@@ -35,7 +35,9 @@ CREATE TABLE app.metric_definition (
   CHECK (
     (status = 'draft' AND approver IS NULL AND approved_at IS NULL)
     OR (status = 'approved' AND approver IS NOT NULL AND approved_at IS NOT NULL)
-  )
+  ),
+  -- Four eyes: nobody approves a version they created. A CHECK holds for every role and path.
+  CHECK (approver IS DISTINCT FROM created_by)
 );
 """
 
