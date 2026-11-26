@@ -152,7 +152,10 @@ async def add_draft(
 async def approve(
     session: AsyncSession, tenant_id: str, user_id: str, key: str, version: int
 ) -> Version | None:
-    """Approve a draft; None if the version does not exist. Raises ConflictError or SelfApprovalError otherwise."""
+    """Approve a draft; None if the version does not exist.
+
+    Raises SelfApprovalError for the creator and ConflictError for a state conflict.
+    """
     versions = await list_versions(session, tenant_id, key)
     target = next((v for v in versions if v.version == version), None)
     if target is None:
