@@ -1,14 +1,13 @@
 """Request ID on app.job, so the worker logs the ID of the request that queued a job (REQ-070).
 
 Revision ID: 0015
-Revises: 0013
+Revises: 0014
 """
 
 from alembic import op
 
 revision = "0015"
-# Set at merge-in: becomes "0014" once AIAD-140 (0014) is on development.
-down_revision = "0013"
+down_revision = "0014"
 branch_labels = None
 depends_on = None
 
