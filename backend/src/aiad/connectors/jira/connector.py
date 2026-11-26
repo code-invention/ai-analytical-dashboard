@@ -64,7 +64,7 @@ class JiraConnector:
             return {name: frozenset() for name in mapping.ALLOWLISTS}
         issues: set[str] = set()
         changes: set[str] = set()
-        async for page, _ in self._issue_pages(None, None, "key,project"):
+        async for page, _ in self._issue_pages(None, None, "key,project", expand=True):
             for raw in page:
                 issues.add(str(raw["id"]))
                 full = await self._with_full_changelog(raw)
@@ -108,7 +108,9 @@ class JiraConnector:
             ]
             yield SyncPage(sprints, _CURSOR)
         token = cursor[len(_CURSOR) :] if resume and cursor else None
-        async for page_issues, next_token in self._issue_pages(token, since, self._fields()):
+        async for page_issues, next_token in self._issue_pages(
+            token, since, self._fields(), expand=True
+        ):
             records: list[RawRecord] = []
             for raw in page_issues:
                 records.append(self._issue_record(raw))
@@ -127,7 +129,7 @@ class JiraConnector:
         if total <= len(histories):
             return raw
         seen = {h.get("id") for h in histories}
-        start = len(histories)
+        start = 0
         while start < total:
             response = await self._client.get(
                 f"/rest/api/3/issue/{raw['id']}/changelog",
@@ -150,7 +152,7 @@ class JiraConnector:
         return f"{names},{self._sprint_field}"
 
     async def _issue_pages(
-        self, token: str | None, since: str | None, fields: str
+        self, token: str | None, since: str | None, fields: str, *, expand: bool
     ) -> AsyncIterator[tuple[list[Mapping[str, Any]], str | None]]:
         while True:
             params: dict[str, Any] = {
@@ -158,7 +160,7 @@ class JiraConnector:
                 "fields": fields,
                 "maxResults": PAGE_SIZE,
             }
-            if fields != "key,project":
+            if expand:
                 params["expand"] = "changelog"
             if token:
                 params["nextPageToken"] = token
@@ -180,15 +182,33 @@ class JiraConnector:
 
     async def _sprints(self) -> AsyncIterator[Mapping[str, Any]]:
         seen: set[int] = set()
+        in_tal: dict[int, bool] = {}
         for project in self._projects:
             async for board in self._paged("/rest/agile/1.0/board", {"projectKeyOrId": project}):
-                if mapping.is_excluded((board.get("location") or {}).get("projectKey", "")):
+                tal_board = mapping.is_excluded((board.get("location") or {}).get("projectKey", ""))
+                in_tal[board["id"]] = tal_board
+                if tal_board:
                     continue
                 sprint_path = f"/rest/agile/1.0/board/{board['id']}/sprint"
                 async for sprint in self._paged(sprint_path, {}, tolerate_400=True):
-                    if sprint["id"] not in seen:
-                        seen.add(sprint["id"])
+                    if sprint["id"] in seen:
+                        continue
+                    seen.add(sprint["id"])
+                    # A board filter can span projects; drop sprints that belong to a TAL board.
+                    origin = sprint.get("originBoardId")
+                    if origin is None:
                         yield sprint
+                        continue
+                    if origin not in in_tal:
+                        in_tal[origin] = await self._board_is_tal(origin)
+                    if not in_tal[origin]:
+                        yield sprint
+
+    async def _board_is_tal(self, board_id: int) -> bool:
+        response = await self._client.get(f"/rest/agile/1.0/board/{board_id}")
+        response.raise_for_status()
+        location = response.json().get("location") or {}
+        return mapping.is_excluded(str(location.get("projectKey", "")))
 
     async def _paged(
         self, path: str, params: dict[str, Any], *, tolerate_400: bool = False

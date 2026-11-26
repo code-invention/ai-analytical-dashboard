@@ -70,6 +70,8 @@ def make_responder(data: Data, pages: int = 1) -> Callable[[httpx.Request], http
             return httpx.Response(200, json=USER)
         if path == "/rest/api/3/search/jql":
             issues = [i for p, rows in data.items() if p in params["jql"] for i in rows]
+            if params.get("expand") != "changelog":
+                issues = [{k: v for k, v in i.items() if k != "changelog"} for i in issues]
             if pages > 1 and "nextPageToken" not in params:
                 return httpx.Response(200, json={"issues": issues[:1], "nextPageToken": "t2"})
             return httpx.Response(200, json={"issues": issues[1:] if pages > 1 else issues})
@@ -312,11 +314,11 @@ async def test_req077_truncated_changelog_is_paged_and_merged(router: respx.Mock
         return {"id": f"h{n}", "created": ISO, "author": USER, "items": [item]}
 
     raw = issue(2, "ABC")
-    raw["changelog"] = {"total": 3, "maxResults": 1, "histories": [hist(1)]}
+    raw["changelog"] = {"total": 3, "maxResults": 1, "histories": [hist(3)]}
 
     def respond(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/rest/api/3/issue/1002/changelog":
-            assert request.url.params["startAt"] == "1"
+            assert request.url.params["startAt"] == "0"
             return httpx.Response(200, json={"values": [hist(1), hist(2), hist(3)]})
         return make_responder({"ABC": [raw]})(request)
 
@@ -325,7 +327,8 @@ async def test_req077_truncated_changelog_is_paged_and_merged(router: respx.Mock
     conn = JiraConnector(client, ["ABC"])
     records = await collect(conn)
     ids = [r.source_id for r in records if r.entity == "issue_status_change"]
-    assert ids == ["1002-h1", "1002-h2", "1002-h3"]
+    assert sorted(ids) == ["1002-h1", "1002-h2", "1002-h3"]
+    assert len(ids) == 3
     assert (await conn.reconcile())["issue_status_change"] == frozenset(ids)
 
 
@@ -338,3 +341,28 @@ async def test_req004_live_lookup_refuses_moved_issue_and_strips_author(
     assert await conn.live_lookup("comments", "ABC-78") == {}  # now in unselected OTH
     result = await conn.live_lookup("comments", "ABC-2")
     assert result == {"comments": [{"body": "live", "created": ISO, "author_id": "acc-001"}]}
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_sprint_of_tal_board_on_cross_project_board_is_dropped(
+    router: respx.MockRouter,
+) -> None:
+    base = make_responder({"ABC": [issue(2, "ABC")]})
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/rest/agile/1.0/board/9":
+            return httpx.Response(200, json={"id": 9, "location": {"projectKey": "TAL"}})
+        if path.endswith("/board/3/sprint"):
+            ok = {"id": 8, "name": "Sprint 8", "originBoardId": 3}
+            tal = {"id": 9, "name": "Secret sprint", "originBoardId": 9}
+            return httpx.Response(200, json={"isLast": True, "values": [ok, tal]})
+        return base(request)
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    conn = JiraConnector(client, ["ABC"])
+    records = await collect(conn)
+    assert [r.source_id for r in records if r.entity == "sprint"] == ["8"]
+    assert all("Secret" not in json.dumps(r.payload) for r in records)
+    assert (await conn.reconcile())["sprint"] == frozenset({"8"})

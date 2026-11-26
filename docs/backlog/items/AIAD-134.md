@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-134.md](../../tasks/AIAD-134.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26 (backend-engineer): ready -> in_progress
 - 2026-11-26 (orchestrator): in_progress -> in_review
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the PR size is accepted.
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the fixed `updated >= -2h` incremental window is accepted for now. A contract change (the sync core passes the last successful incremental run time to `incremental()`) follows as a separate item in the next sprint. Until then, run a backfill after a worker outage longer than 2 hours.
