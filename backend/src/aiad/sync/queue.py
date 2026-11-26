@@ -15,15 +15,19 @@ from typing import Any, Literal, cast
 from sqlalchemy import CursorResult, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.logging import get_request_id
+
 Lane = Literal["high", "low"]
 BACKOFF_BASE = timedelta(seconds=30)
 BACKOFF_CAP = timedelta(hours=1)
 _ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,127}")
+# Same shape as the CHECK on app.job.request_id.
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 _ENQUEUE = text(
-    "INSERT INTO app.job (tenant_id, lane, kind, payload, dedupe_key, run_after)"
+    "INSERT INTO app.job (tenant_id, lane, kind, payload, dedupe_key, run_after, request_id)"
     " VALUES (:tenant_id, :lane, :kind, CAST(:payload AS jsonb), :dedupe_key,"
-    " coalesce(CAST(:run_after AS timestamptz), now()))"
+    " coalesce(CAST(:run_after AS timestamptz), now()), :request_id)"
     " ON CONFLICT (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL"
     " AND status IN ('queued', 'running') DO NOTHING"
 )
@@ -53,7 +57,7 @@ _CLAIM = text(
       locked_until = clock_timestamp() + make_interval(secs => :lease_secs),
       started_at = clock_timestamp()
     FROM next WHERE app.job.id = next.id
-    RETURNING app.job.id, tenant_id, lane, kind, payload, attempts, max_attempts
+    RETURNING app.job.id, tenant_id, lane, kind, payload, attempts, max_attempts, request_id
     """
 )
 _RENEW = text(
@@ -87,6 +91,7 @@ class Job:
     attempts: int
     max_attempts: int
     worker: str
+    request_id: str | None = None
 
 
 def backoff(attempts: int) -> timedelta:
@@ -106,8 +111,10 @@ async def enqueue(
 ) -> bool:
     """Insert a job in the caller's transaction; False when an open job has the same key.
 
-    The session must carry the job's tenant context (RLS checks the tenant match).
+    The session must carry the job's tenant context (RLS checks the tenant match). The job
+    stores the current request ID (REQ-070), or none when it is absent or not a safe token.
     """
+    request_id = get_request_id()
     result = await session.execute(
         _ENQUEUE,
         {
@@ -117,6 +124,7 @@ async def enqueue(
             "payload": json.dumps(payload or {}),
             "dedupe_key": dedupe_key,
             "run_after": run_after,
+            "request_id": request_id if request_id and _REQUEST_ID.fullmatch(request_id) else None,
         },
     )
     return cast("CursorResult[Any]", result).rowcount == 1
