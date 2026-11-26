@@ -2,7 +2,7 @@
 key: AIAD-244
 type: task
 title: Carry the request ID into the worker and jobs
-status: in_review
+status: done
 parent: AIAD-82
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-244.md](../../tasks/AIAD-244.md) · Requirements: REQ-07
 - 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-25 (orchestrator): ready -> in_progress
 - 2026-11-25 (orchestrator): in_progress -> in_review
+- 2026-11-26 (orchestrator): in_review -> done
