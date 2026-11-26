@@ -2,7 +2,7 @@
 key: AIAD-262
 type: task
 title: Drop app.excluded_page.title and tighten the excluded-pages request schema
-status: in_review
+status: done
 parent: AIAD-69
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-262.md](../../tasks/AIAD-262.md) · Requirements: REQ-07
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
 - 2026-11-26 (orchestrator): in_progress -> in_review
+- 2026-11-26 (orchestrator): in_review -> done
