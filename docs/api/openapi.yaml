@@ -234,7 +234,8 @@ paths:
       summary: Management approves a draft version (REQ-020)
       description: >
         Saves the approver (the signed-in user) and the date. 409 if the version is
-        already approved or a newer version is approved.
+        already approved or a newer version is approved. 403 if the signed-in user
+        created the version (four-eyes rule, Tech Lead decision 2026-11-26).
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "200":
@@ -1261,11 +1262,11 @@ components:
       properties:
         key: { type: string }
         definition_status: { type: string, enum: [draft, approved] }
-        version: { type: integer }
-        definitionText: { type: string }
+        version: { type: [integer, "null"], description: "null when the tenant has no stored version" }
+        definitionText: { type: [string, "null"] }
         approvedBy: { type: [string, "null"] }
         approvedAt: { type: [string, "null"], format: date-time }
-        latestVersion: { type: integer }
+        latestVersion: { type: [integer, "null"] }
         pendingDraft: { type: boolean, description: "A newer draft waits for approval" }
     MetricDefinition:
       allOf:
