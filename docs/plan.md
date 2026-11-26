@@ -204,6 +204,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 47 | [AIAD-149](tasks/AIAD-149.md) | External: IT Operations memory review after the first Sprint 1 backfill (Gate 2 decision 1) | external | high | S | AIAD-137 |
 | 48 | [AIAD-150](tasks/AIAD-150.md) | External: management delivers the question set and approves the metric definitions by the end of Sprint 1 | external | low | S | — |
 | 49 | [AIAD-262](tasks/AIAD-262.md) | Drop app.excluded_page.title and tighten the excluded-pages request schema | backend | high | S | AIAD-135 |
+| 50 | [AIAD-263](tasks/AIAD-263.md) | Show the approver name on the metrics screen from app.user_account | backend | high | S | AIAD-142, AIAD-143 |
 
 ### Sprint 2: AI chat and dashboards
 

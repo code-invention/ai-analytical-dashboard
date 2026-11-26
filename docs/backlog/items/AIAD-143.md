@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-143.md](../../tasks/AIAD-143.md) · Requirements: REQ-02
 - `frontend/src/features/metrics/metrics.test.tsx`
 
 ## Acceptance checks
-- Given a draft metric, when a Management user selects "Approve", then the status shows "approved" with name and date.
+- Given a draft metric, when a Management user selects "Approve", then the status shows "approved" with name and date. (The approver name moves to AIAD-263, Tech Lead decision "Option A", 2026-11-26; this task shows the approver ID and the date.)
 - Given the screen, when axe-core runs, then no serious or critical violation (REQ-076).
 
 ## Dependencies
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-143.md](../../tasks/AIAD-143.md) · Requirements: REQ-02
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
 - 2026-11-26 (orchestrator): in_progress -> in_review
+- 2026-11-26 (planner): Tech Lead decision Option A (2026-11-26): the 'name' part of acceptance check 1 (status 'approved' with name and date) moves to AIAD-263 (backend returns approverName from app.user_account.display_name; screen shows it). AIAD-143 shows the approver ID and the date; do not tick the name part here.
