@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-142.md](../../tasks/AIAD-142.md) · Requirements: REQ-02
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26 (orchestrator): ready -> in_progress
+- 2026-11-26 (orchestrator): Tech Lead decisions 2026-11-26: (1) Four-eyes rule: a user must not approve a version they created. DB: CHECK (approver IS DISTINCT FROM created_by) in 0016; API: 403 'You cannot approve a version you created.' before the UPDATE; tested with a user holding Admin and Management (f4f91ed). (2) Size +858/-23 accepted, no split. (3) Audit event on approval: no new task; noted in AIAD-160 (the task that builds app.audit_event).

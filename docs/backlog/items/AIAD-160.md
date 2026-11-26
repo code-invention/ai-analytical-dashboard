@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-160.md](../../tasks/AIAD-160.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-26 (orchestrator): From AIAD-142 (Tech Lead decision 2026-11-26): the audit log must also record metric definition approvals. See the note in docs/tasks/AIAD-160.md.
