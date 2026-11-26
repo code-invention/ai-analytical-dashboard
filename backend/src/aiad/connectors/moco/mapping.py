@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 import structlog
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -36,7 +36,7 @@ from aiad.sync.contract import RawRecord
 from aiad.sync.raw_writer import filter_payload
 
 logger = structlog.get_logger()
-# Bounds the deferred time entries mapped again per run.
+# Bounds the deferred time entries mapped again per call.
 _RETRY_LIMIT = 1000
 
 Item = tuple[str, dict[str, Any]]  # source_id, allowlisted payload
@@ -132,12 +132,6 @@ async def map_people_time(
             (record.source_id, filter_payload(allowlist, dict(record.payload)))
         )
 
-    # Time entries deferred by an earlier run: raw has them, core does not, and the project or
-    # task may exist by now. The page's own entries win over the stored copy.
-    for source_id, payload in await _pending_time_entries(session, tenant_id):
-        if all(source_id != known for known, _ in items["time_entry"]):
-            items["time_entry"].append((source_id, filter_payload(_ENTRY_ALLOW, payload)))
-
     counts = CoreCounts(upserted=len(items["user"]))
     for source_id, user in items["user"]:
         await _upsert_user(session, tenant_id, source_id, user)
@@ -192,10 +186,15 @@ async def map_people_time(
     return counts
 
 
-_ENTRY_ALLOW = DESCRIPTION.entities["time_entry"]
+async def map_deferred_time_entries(
+    session: AsyncSession, tenant_id: str, *, limit: int = _RETRY_LIMIT
+) -> CoreCounts:
+    """Map time entries an earlier run deferred; call once per run, not once per page.
 
-
-async def _pending_time_entries(session: AsyncSession, tenant_id: str) -> list[Item]:
+    Only entries whose person, project and task now exist are selected, so entries that cannot be
+    mapped yet never use up the limit and starve the rest. Each mapped entry leaves the backlog.
+    """
+    project, task, person = (Record.payload[k]["id"].astext for k in ("project", "task", "user"))
     query = (
         select(Record.source_id, Record.payload)
         .where(
@@ -207,11 +206,31 @@ async def _pending_time_entries(session: AsyncSession, tenant_id: str) -> list[I
                 TimeEntry.source == SOURCE,
                 TimeEntry.source_id == Record.source_id,
             ),
+            exists().where(
+                Project.tenant_id == tenant_id,
+                Project.source == SOURCE,
+                Project.source_id == project,
+            ),
+            exists().where(
+                PersonIdentity.tenant_id == tenant_id,
+                PersonIdentity.source == SOURCE,
+                PersonIdentity.external_id == person,
+            ),
+            or_(
+                task.is_(None),
+                exists().where(
+                    Task.tenant_id == tenant_id, Task.source == SOURCE, Task.source_id == task
+                ),
+            ),
         )
         .order_by(Record.source_id)
-        .limit(_RETRY_LIMIT)
+        .limit(limit)
     )
-    return [(sid, dict(payload)) for sid, payload in (await session.execute(query)).all()]
+    pending = [
+        RawRecord("time_entry", source_id, dict(payload))
+        for source_id, payload in (await session.execute(query)).all()
+    ]
+    return await map_people_time(session, tenant_id, pending)
 
 
 async def _resolve(

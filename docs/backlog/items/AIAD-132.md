@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-132.md](../../tasks/AIAD-132.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
 - 2026-11-26 (orchestrator): in_progress -> in_review
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the PR size (+979 lines) is accepted.
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the fixed 35-day `updated_after` incremental window is accepted for now. An outage longer than 35 days can miss edits, which is the remainder of REQ-008 AC2. A contract change (the sync core passes the last successful incremental run time to `incremental()`) follows as a separate item in the next sprint.

@@ -3,17 +3,26 @@ from collections.abc import AsyncIterator, Sequence
 from datetime import date
 from typing import Any
 
+import httpx
 import pytest
+import respx
 import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.connectors.moco.connector import DESCRIPTION, MocoConnector, _months_back
-from aiad.connectors.moco.mapping import CoreCounts, map_people_time, person_name
+from aiad.connectors.moco.mapping import (
+    CoreCounts,
+    map_deferred_time_entries,
+    map_people_time,
+    person_name,
+)
+from aiad.sync.budget import RequestBudget
 from aiad.sync.contract import RawRecord, SyncPage
+from aiad.sync.http import SourceClient
 from aiad.sync.raw_writer import filter_payload, write_raw
 from aiad.tenancy.worker import run_job
-from connectors.moco.conftest import NEVER_STORE
+from connectors.moco.conftest import BASE, NEVER_STORE, TODAY, NoWait
 from sync.conftest import TENANT
 from sync.recorder import CallRecorder
 
@@ -366,10 +375,52 @@ async def test_req003_a_deferred_time_entry_is_mapped_once_its_project_exists(
     await _seed_project(moco_db)
 
     async def later_run(session: AsyncSession) -> CoreCounts:
-        return await map_people_time(session, TENANT, await _user_records(connector))
+        # A page without time entries leaves the backlog alone and counts no deferrals.
+        page = await map_people_time(session, TENANT, await _user_records(connector))
+        assert (page.upserted, page.deferred) == (2, 0)
+        return await map_deferred_time_entries(session, TENANT)
 
     counts = await run_job(moco_db, TENANT, later_run)
-    assert counts.deferred == 0
+    assert (counts.upserted, counts.deferred) == (2, 0)
+    assert len(await _scalars(moco_db, "SELECT 1 FROM core.time_entry")) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_unmappable_deferred_entries_do_not_starve_a_mappable_one(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _sync(moco_db, connector)
+    # Their source ids sort before the real ones, and their project never exists.
+    stuck = [
+        RawRecord(
+            "time_entry",
+            str(i),
+            {
+                "id": i,
+                "date": "2026-11-02",
+                "hours": 1.0,
+                "billable": True,
+                "project": {"id": 9999},
+                "task": None,
+                "user": {"id": 9001},
+            },
+        )
+        for i in (1, 2)
+    ]
+
+    async def add(session: AsyncSession) -> None:
+        await write_raw(session, TENANT, DESCRIPTION, stuck)
+
+    await run_job(moco_db, TENANT, add)
+    await _seed_project(moco_db)
+
+    async def run(session: AsyncSession) -> CoreCounts:
+        return await map_deferred_time_entries(session, TENANT, limit=1)
+
+    assert (await run_job(moco_db, TENANT, run)).upserted == 1
+    assert (await run_job(moco_db, TENANT, run)).upserted == 1
+    assert (await run_job(moco_db, TENANT, run)).upserted == 0
     assert len(await _scalars(moco_db, "SELECT 1 FROM core.time_entry")) == 2
 
 
@@ -394,3 +445,28 @@ async def test_req003_a_changed_user_email_reaches_the_identity(
 
 async def _user_records(connector: MocoConnector) -> list[RawRecord]:
     return [r for r in _records(await _collect(connector.backfill(None))) if r.entity == "user"]
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_absences_stay_inside_the_retention_window() -> None:
+    items = [
+        {"id": 1, "date": "2026-11-02", "user": {"id": 9001}},
+        {"id": 2, "date": "2027-02-01", "user": {"id": 9001}},
+        {"id": 3, "date": "2020-01-01", "user": {"id": 9001}},
+    ]
+
+    def respond_with(request: httpx.Request) -> httpx.Response:
+        found = request.url.path == "/api/v1/schedules" and request.url.params["page"] == "1"
+        return httpx.Response(200, json=items if found else [])
+
+    recorder = CallRecorder(respond_with)
+    budget = RequestBudget(limit=1000, window_seconds=120, reserve=0, clock=NoWait())
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        recorder.install(router)
+        moco = MocoConnector(SourceClient("moco", BASE, budget), today=lambda: TODAY, page_size=10)
+        await _collect(moco.backfill("absence:1"))
+        # Backfill asks for the rolling window plus the current year only.
+        assert recorder.calls[0].url.params["to"] == "2026-12-31"
+        # Incremental has no date filter, so records outside retention are dropped here.
+        incremental = await _collect(moco.incremental("absence:1"))
+    assert [r.source_id for r in _records(incremental) if r.entity == "absence"] == ["1"]

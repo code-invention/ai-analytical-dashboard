@@ -25,7 +25,6 @@ BACKFILL_MONTHS = 24
 # The sync core keeps no watermark yet: re-read what changed in the last N days (by modification
 # time, so an edit to an old record is found); hashes skip unchanged rows.
 INCREMENTAL_DAYS = 35
-ABSENCE_LOOKAHEAD_DAYS = 365
 
 DESCRIPTION = ConnectorDescription(
     SOURCE,
@@ -123,7 +122,8 @@ class MocoConnector:
             while True:
                 items = await self._fetch(entity, page, window)
                 logger.info("moco_page_fetched", entity=entity, page=page, records=len(items))
-                records = [RawRecord(entity, str(item["id"]), item) for item in items]
+                kept = self._retained(entity, items, window)
+                records = [RawRecord(entity, str(item["id"]), item) for item in kept]
                 more = len(items) >= self._page_size
                 if more:
                     next_cursor: str | None = f"{entity}:{page + 1}:{tail}"
@@ -137,6 +137,17 @@ class MocoConnector:
                 page += 1
             page = 1
 
+    def _retained(
+        self, entity: str, items: list[dict[str, Any]], window: _Window
+    ) -> list[dict[str, Any]]:
+        """Incremental has no date bound in the request, so drop absences outside retention."""
+        if entity != "absence" or window.end is not None:
+            return items
+        today = self._today()
+        first = _months_back(today, BACKFILL_MONTHS).isoformat()
+        last = date(today.year, 12, 31).isoformat()
+        return [item for item in items if first <= str(item.get("date", "")) <= last]
+
     async def _fetch(self, entity: str, page: int, window: _Window) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"page": page, "per_page": self._page_size}
         if entity == "user":
@@ -146,7 +157,8 @@ class MocoConnector:
             since = datetime.combine(window.start, time.min, UTC)
             params["updated_after"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         elif entity in _DATED:
-            end = window.end + timedelta(days=ABSENCE_LOOKAHEAD_DAYS if entity == "absence" else 0)
+            # Absences are kept for the rolling window plus the current year (architecture).
+            end = date(window.end.year, 12, 31) if entity == "absence" else window.end
             params |= {"from": window.start.isoformat(), "to": end.isoformat()}
         response = await self._client.get(f"{API}{_PATHS[entity]}", params=params)
         response.raise_for_status()
