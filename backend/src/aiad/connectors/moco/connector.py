@@ -50,6 +50,7 @@ _PATHS = {
     "time_entry": "/activities",
 }
 _DATED = frozenset({"absence", "time_entry"})
+_RETAINED = frozenset({"employment", "absence", "time_entry"})
 
 
 @dataclass(frozen=True)
@@ -140,12 +141,19 @@ class MocoConnector:
     def _retained(
         self, entity: str, items: list[dict[str, Any]], window: _Window
     ) -> list[dict[str, Any]]:
-        """Incremental has no date bound in the request, so drop absences outside retention."""
-        if entity != "absence" or window.end is not None:
+        """Incremental has no date bound in the request, so drop records outside retention."""
+        if window.end is not None or entity not in _RETAINED:
             return items
         today = self._today()
         first = _months_back(today, BACKFILL_MONTHS).isoformat()
-        last = date(today.year, 12, 31).isoformat()
+        last = today.isoformat() if entity == "time_entry" else date(today.year, 12, 31).isoformat()
+        if entity == "employment":
+            # A contract counts while it overlaps the window; no end date means it is still open.
+            return [
+                i
+                for i in items
+                if str(i.get("from", "")) <= last and (i.get("to") or last) >= first
+            ]
         return [item for item in items if first <= str(item.get("date", "")) <= last]
 
     async def _fetch(self, entity: str, page: int, window: _Window) -> list[dict[str, Any]]:

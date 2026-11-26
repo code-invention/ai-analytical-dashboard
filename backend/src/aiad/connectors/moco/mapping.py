@@ -165,10 +165,12 @@ async def map_people_time(
 
     for entity, model, build, columns in _TARGETS:
         rows: dict[str, Row] = {}
+        stale: list[str] = []
         for source_id, payload in items[entity]:
             row = build(payload, people, projects, tasks)
             if row is None:
                 counts.deferred += 1
+                stale.append(source_id)
             else:
                 key = {"tenant_id": tenant_id, "source": SOURCE, "source_id": source_id}
                 rows[source_id] = key | row
@@ -181,6 +183,16 @@ async def map_people_time(
                 )
             )
         counts.upserted += len(rows)
+        if entity == "time_entry" and stale:
+            # A known entry that moved to a project or task not in core must not keep old data;
+            # it waits in the backlog for map_deferred_time_entries.
+            await session.execute(
+                delete(TimeEntry).where(
+                    TimeEntry.tenant_id == tenant_id,
+                    TimeEntry.source == SOURCE,
+                    TimeEntry.source_id.in_(stale),
+                )
+            )
     if counts.deferred:
         logger.info("moco_records_deferred", deferred=counts.deferred)
     return counts
@@ -264,16 +276,31 @@ async def _upsert_user(
         created = await session.execute(
             insert(Person).values(tenant_id=tenant_id, **fields).returning(Person.id)
         )
-        person_id = created.scalar_one()
-        await session.execute(
-            insert(PersonIdentity).values(
+        new_id = created.scalar_one()
+        won = await session.execute(
+            insert(PersonIdentity)
+            .values(
                 tenant_id=tenant_id,
-                person_id=person_id,
+                person_id=new_id,
                 source=SOURCE,
                 external_id=source_id,
                 email=fields["email"],
             )
+            .on_conflict_do_nothing()
+            .returning(PersonIdentity.person_id)
         )
+        person_id = won.scalar_one_or_none()
+        if person_id is None:
+            # A concurrent run created the identity first: drop our person and use theirs.
+            await session.execute(delete(Person).where(Person.id == new_id))
+            found = await session.execute(
+                select(PersonIdentity.person_id).where(
+                    PersonIdentity.tenant_id == tenant_id,
+                    PersonIdentity.source == SOURCE,
+                    PersonIdentity.external_id == source_id,
+                )
+            )
+            person_id = found.scalar_one()
     else:
         await session.execute(
             update(Person)
@@ -304,7 +331,7 @@ async def _upsert_user(
             select(Team.id).where(Team.tenant_id == tenant_id, Team.name == unit)
         )
         await session.execute(
-            insert(TeamMember).values(
-                tenant_id=tenant_id, team_id=team.scalar_one(), person_id=person_id
-            )
+            insert(TeamMember)
+            .values(tenant_id=tenant_id, team_id=team.scalar_one(), person_id=person_id)
+            .on_conflict_do_nothing()
         )

@@ -1,7 +1,8 @@
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -447,26 +448,141 @@ async def _user_records(connector: MocoConnector) -> list[RawRecord]:
     return [r for r in _records(await _collect(connector.backfill(None))) if r.entity == "user"]
 
 
-@pytest.mark.req("REQ-077")
-async def test_req077_absences_stay_inside_the_retention_window() -> None:
-    items = [
-        {"id": 1, "date": "2026-11-02", "user": {"id": 9001}},
-        {"id": 2, "date": "2027-02-01", "user": {"id": 9001}},
-        {"id": 3, "date": "2020-01-01", "user": {"id": 9001}},
-    ]
-
-    def respond_with(request: httpx.Request) -> httpx.Response:
-        found = request.url.path == "/api/v1/schedules" and request.url.params["page"] == "1"
-        return httpx.Response(200, json=items if found else [])
-
-    recorder = CallRecorder(respond_with)
+@contextmanager
+def _moco_with(
+    answer: Callable[[httpx.Request], httpx.Response],
+) -> Iterator[tuple[CallRecorder, MocoConnector]]:
+    recorder = CallRecorder(answer)
     budget = RequestBudget(limit=1000, window_seconds=120, reserve=0, clock=NoWait())
     with respx.mock(base_url=BASE, assert_all_called=False) as router:
         recorder.install(router)
-        moco = MocoConnector(SourceClient("moco", BASE, budget), today=lambda: TODAY, page_size=10)
+        yield (
+            recorder,
+            MocoConnector(SourceClient("moco", BASE, budget), today=lambda: TODAY, page_size=10),
+        )
+
+
+def _serving(by_path: dict[str, list[dict[str, Any]]]) -> Callable[[httpx.Request], httpx.Response]:
+    def answer(request: httpx.Request) -> httpx.Response:
+        found = request.url.params["page"] == "1"
+        return httpx.Response(200, json=by_path.get(request.url.path, []) if found else [])
+
+    return answer
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_records_stay_inside_the_retention_window() -> None:
+    user = {"id": 9001}
+    served = {
+        "/api/v1/schedules": [
+            {"id": 1, "date": "2026-11-02", "user": user},
+            {"id": 2, "date": "2027-02-01", "user": user},
+            {"id": 3, "date": "2020-01-01", "user": user},
+        ],
+        "/api/v1/activities": [
+            {"id": 11, "date": "2026-11-02", "user": user},
+            {"id": 12, "date": "2020-01-01", "user": user},
+        ],
+        "/api/v1/users/employments": [
+            {"id": 21, "from": "2020-01-01", "to": None, "user": user},
+            {"id": 22, "from": "2018-01-01", "to": "2019-12-31", "user": user},
+        ],
+    }
+    with _moco_with(_serving(served)) as (recorder, moco):
         await _collect(moco.backfill("absence:1"))
         # Backfill asks for the rolling window plus the current year only.
         assert recorder.calls[0].url.params["to"] == "2026-12-31"
-        # Incremental has no date filter, so records outside retention are dropped here.
-        incremental = await _collect(moco.incremental("absence:1"))
-    assert [r.source_id for r in _records(incremental) if r.entity == "absence"] == ["1"]
+        incremental = _records(await _collect(moco.incremental(None)))
+    kept = {(r.entity, r.source_id) for r in incremental}
+    # Incremental has no date filter, so records outside retention are dropped here.
+    assert kept == {("absence", "1"), ("time_entry", "11"), ("employment", "21")}
+
+
+@pytest.mark.req("REQ-003")
+async def test_req003_a_failed_source_call_leaks_no_record_content() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"message": "SYN-DESCRIPTION-secret"})
+
+    with _moco_with(refuse) as (_, moco):
+        with pytest.raises(httpx.HTTPStatusError) as caught:
+            await _collect(moco.backfill(None))
+    assert "SYN-DESCRIPTION-secret" not in str(caught.value)
+    assert "403" in str(caught.value)
+
+
+@pytest.mark.req("REQ-003")
+async def test_req003_a_response_that_is_not_a_list_is_rejected() -> None:
+    def odd(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": 1})
+
+    with _moco_with(odd) as (_, moco):
+        with pytest.raises(ValueError, match="unexpected user response shape"):
+            await _collect(moco.backfill(None))
+
+
+@pytest.mark.req("REQ-003")
+async def test_req003_an_unknown_entity_is_refused_before_any_write() -> None:
+    with pytest.raises(ValueError, match="does not map entity"):
+        await map_people_time(cast(AsyncSession, None), TENANT, [RawRecord("deal", "1", {})])
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_contracts_and_absences_of_an_unknown_person_are_deferred(
+    moco_db: AsyncEngine,
+) -> None:
+    records = [
+        RawRecord("employment", "1", {"id": 1, "user": {"id": 777}, "from": "2026-01-01"}),
+        RawRecord("absence", "2", {"id": 2, "user": {"id": 777}, "date": "2026-11-02"}),
+    ]
+
+    async def run(session: AsyncSession) -> CoreCounts:
+        return await map_people_time(session, TENANT, records)
+
+    counts = await run_job(moco_db, TENANT, run)
+    assert (counts.upserted, counts.deferred) == (0, 2)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_a_mapped_entry_that_moves_to_an_unknown_project_loses_its_core_row(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _seed_project(moco_db)
+    await _sync(moco_db, connector)
+    moved = next(
+        r for r in _records(await _collect(connector.backfill(None))) if r.source_id == "3001"
+    )
+    payload = {**moved.payload, "project": {"id": 2002}, "task": None}
+
+    async def move(session: AsyncSession) -> CoreCounts:
+        record = RawRecord("time_entry", "3001", payload)
+        await write_raw(session, TENANT, DESCRIPTION, [record])
+        return await map_people_time(session, TENANT, [record])
+
+    counts = await run_job(moco_db, TENANT, move)
+    assert counts.deferred == 1
+    left = await _scalars(moco_db, "SELECT source_id FROM core.time_entry")
+    assert left == ["3002"]
+
+    async def add_project(session: AsyncSession) -> None:
+        await session.execute(
+            text(
+                "INSERT INTO core.project (tenant_id, source, source_id, name)"
+                " VALUES (:t, 'moco', '2002', 'Moved To')"
+            ),
+            {"t": TENANT},
+        )
+
+    await run_job(moco_db, TENANT, add_project)
+
+    async def retry(session: AsyncSession) -> CoreCounts:
+        return await map_deferred_time_entries(session, TENANT)
+
+    assert (await run_job(moco_db, TENANT, retry)).upserted == 1
+    projects = await _scalars(
+        moco_db,
+        "SELECT p.source_id FROM core.time_entry e JOIN core.project p ON p.id = e.project_id"
+        " WHERE e.source_id = '3001'",
+    )
+    assert projects == ["2002"]
