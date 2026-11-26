@@ -2,7 +2,7 @@
 key: AIAD-132
 type: task
 title: Sync MOCO people, contracts, absences and time entries
-status: in_progress
+status: in_review
 parent: AIAD-15
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1290
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/110
 ---
 ## Goal
 The MOCO connector implements the contract for users (name, email, team, active), employment contracts (target hours), absences (dates + "absent" only) and time entries (date, hours, billable, project, task, person), with backfill and incremental, mapping into `core`.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-132.md](../../tasks/AIAD-132.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: AIAD-102 removed from the dependencies; code and tests use synthetic fixtures. The first real sync on Dev needs AIAD-102.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
+- 2026-11-26 (orchestrator): in_progress -> in_review
