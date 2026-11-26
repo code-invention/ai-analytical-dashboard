@@ -12,7 +12,9 @@ from datetime import timedelta
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from structlog.contextvars import unbind_contextvars
 
+from aiad.logging import bind_request_id
 from aiad.sync import queue
 from aiad.sync.queue import Job, Lane
 from aiad.tenancy.worker import run_job
@@ -57,6 +59,22 @@ async def process(
     When `stop` is set, the work is cancelled and the job is requeued, so a deploy does not
     leave the lease held until it expires.
     """
+    # The slot task owns its context, so concurrent jobs never share an ID. The job's work and
+    # heartbeat tasks copy it. A job without a stored ID (scheduler) gets a fresh one (REQ-070).
+    bind_request_id(job.request_id or uuid.uuid4().hex)
+    try:
+        await _process(engine, registry, job, lease, stop)
+    finally:
+        unbind_contextvars("request_id")
+
+
+async def _process(
+    engine: AsyncEngine,
+    registry: Registry,
+    job: Job,
+    lease: timedelta,
+    stop: asyncio.Event | None,
+) -> None:
     handler = registry.get(job.kind)
     if handler is None:
         _log_unrecorded(
