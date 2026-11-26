@@ -88,7 +88,13 @@ def make_responder(data: Data, pages: int = 1) -> Callable[[httpx.Request], http
             }
             return httpx.Response(200, json={"isLast": True, "values": [sprint]})
         if "/comment" in path:
-            return httpx.Response(200, json={"comments": [{"body": "live"}]})
+            comment = {"body": "live", "created": ISO, "author": USER}
+            return httpx.Response(200, json={"comments": [comment]})
+        if path.startswith("/rest/api/3/issue/") and "fields" in params:
+            key = path.rsplit("/", 1)[1]
+            moved = {"ABC-77": "TAL", "ABC-78": "OTH"}
+            project = moved.get(key, key.rpartition("-")[0])
+            return httpx.Response(200, json={"fields": {"project": {"key": project}}})
         return httpx.Response(404)
 
     return respond
@@ -218,7 +224,11 @@ async def test_req004_incremental_filters_by_updated(router: respx.MockRouter) -
 async def test_req004_reconcile_and_contract(router: respx.MockRouter) -> None:
     conn, _ = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
     assert isinstance(conn, Connector)
-    assert await conn.reconcile() == {"issue": frozenset({"1002"}), "sprint": frozenset({"8"})}
+    assert await conn.reconcile() == {
+        "issue": frozenset({"1002"}),
+        "sprint": frozenset({"8"}),
+        "issue_status_change": frozenset({"1002-h1"}),
+    }
     assert await conn.test_connection() is True
 
 
@@ -252,3 +262,79 @@ async def test_req004_board_without_sprints_is_skipped(router: respx.MockRouter)
     CallRecorder(respond).install(router)
     client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
     assert await collect(JiraConnector(client, ["ABC"])) == []
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_epic_in_tal_is_not_stored_for_other_project(
+    router: respx.MockRouter,
+) -> None:
+    raw = issue(2, "ABC")
+    raw["fields"]["parent"] = {"key": "TAL-7", "fields": {"issuetype": {"name": "Epic"}}}
+    conn, _ = build(router, ["ABC"], {"ABC": [raw]})
+    records = await collect(conn)
+    assert records
+    assert all("TAL" not in json.dumps(r.payload) for r in records)
+    assert [r.payload["epic_key"] for r in records if r.entity == "issue"] == [None]
+
+
+def board_400_responder(request: httpx.Request) -> httpx.Response:
+    if request.url.path.endswith("/board"):
+        return httpx.Response(400, json={})
+    return httpx.Response(200, json={"issues": []})
+
+
+@pytest.mark.req("REQ-010")
+async def test_req010_board_400_raises_in_sync_and_reconcile(router: respx.MockRouter) -> None:
+    CallRecorder(board_400_responder).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    conn = JiraConnector(client, ["ABC"])
+    with pytest.raises(httpx.HTTPStatusError):
+        await collect(conn)
+    with pytest.raises(httpx.HTTPStatusError):
+        await conn.reconcile()
+
+
+@pytest.mark.req("REQ-010")
+async def test_req010_reconcile_with_no_selection_sends_nothing(router: respx.MockRouter) -> None:
+    conn, recorder = build(router, ["TAL"], {"TAL": [issue(3, "TAL")]})
+    assert await conn.reconcile() == {
+        "issue": frozenset(),
+        "sprint": frozenset(),
+        "issue_status_change": frozenset(),
+    }
+    assert recorder.calls == []
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_truncated_changelog_is_paged_and_merged(router: respx.MockRouter) -> None:
+    def hist(n: int) -> dict[str, Any]:
+        item = {"field": "status", "fromString": f"S{n}", "toString": f"S{n + 1}"}
+        return {"id": f"h{n}", "created": ISO, "author": USER, "items": [item]}
+
+    raw = issue(2, "ABC")
+    raw["changelog"] = {"total": 3, "maxResults": 1, "histories": [hist(1)]}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/rest/api/3/issue/1002/changelog":
+            assert request.url.params["startAt"] == "1"
+            return httpx.Response(200, json={"values": [hist(1), hist(2), hist(3)]})
+        return make_responder({"ABC": [raw]})(request)
+
+    CallRecorder(respond).install(router)
+    client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
+    conn = JiraConnector(client, ["ABC"])
+    records = await collect(conn)
+    ids = [r.source_id for r in records if r.entity == "issue_status_change"]
+    assert ids == ["1002-h1", "1002-h2", "1002-h3"]
+    assert (await conn.reconcile())["issue_status_change"] == frozenset(ids)
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_live_lookup_refuses_moved_issue_and_strips_author(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router, ["ABC", "TAL"], {})
+    assert await conn.live_lookup("comments", "ABC-77") == {}  # now in TAL
+    assert await conn.live_lookup("comments", "ABC-78") == {}  # now in unselected OTH
+    result = await conn.live_lookup("comments", "ABC-2")
+    assert result == {"comments": [{"body": "live", "created": ISO, "author_id": "acc-001"}]}

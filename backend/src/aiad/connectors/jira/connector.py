@@ -60,20 +60,36 @@ class JiraConnector:
         return self._run(cursor, since=INCREMENTAL_WINDOW)
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        if not self._projects:
+            return {name: frozenset() for name in mapping.ALLOWLISTS}
         issues: set[str] = set()
+        changes: set[str] = set()
         async for page, _ in self._issue_pages(None, None, "key,project"):
-            issues.update(str(raw["id"]) for raw in page)
+            for raw in page:
+                issues.add(str(raw["id"]))
+                full = await self._with_full_changelog(raw)
+                changes.update(source_id for source_id, _ in mapping.status_changes(full))
         sprints = {str(s["id"]) async for s in self._sprints()}
-        return {"issue": frozenset(issues), "sprint": frozenset(sprints)}
+        return {
+            "issue": frozenset(issues),
+            "sprint": frozenset(sprints),
+            "issue_status_change": frozenset(changes),
+        }
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         """Comments are fetched, never stored. Only selected, non-TAL projects answer."""
         match = _ISSUE_KEY.fullmatch(ref)
         if kind != "comments" or match is None or match[1] not in self._projects:
             return {}
+        # Jira resolves old keys of moved issues, so check the current project first.
+        issue = await self._client.get(f"/rest/api/3/issue/{ref}", params={"fields": "project"})
+        issue.raise_for_status()
+        project = str((issue.json().get("fields") or {}).get("project", {}).get("key", ""))
+        if mapping.is_excluded(project) or project.strip().upper() not in self._projects:
+            return {}
         response = await self._client.get(f"/rest/api/3/issue/{ref}/comment")
         response.raise_for_status()
-        return dict(response.json())
+        return {"comments": [mapping.map_comment(c) for c in response.json().get("comments", [])]}
 
     def _jql(self, since: str | None) -> str:
         projects = ", ".join(self._projects)
@@ -96,11 +112,35 @@ class JiraConnector:
             records: list[RawRecord] = []
             for raw in page_issues:
                 records.append(self._issue_record(raw))
+                full = await self._with_full_changelog(raw)
                 records.extend(
                     RawRecord("issue_status_change", source_id, fields)
-                    for source_id, fields in mapping.status_changes(raw)
+                    for source_id, fields in mapping.status_changes(full)
                 )
             yield SyncPage(records, None if next_token is None else f"{_CURSOR}{next_token}")
+
+    async def _with_full_changelog(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
+        """Search results cap the embedded changelog; page the rest and merge by history id."""
+        log = raw.get("changelog") or {}
+        histories: list[Mapping[str, Any]] = list(log.get("histories") or [])
+        total = int(log.get("total") or 0)
+        if total <= len(histories):
+            return raw
+        seen = {h.get("id") for h in histories}
+        start = len(histories)
+        while start < total:
+            response = await self._client.get(
+                f"/rest/api/3/issue/{raw['id']}/changelog",
+                params={"startAt": start, "maxResults": PAGE_SIZE},
+            )
+            response.raise_for_status()
+            values = response.json().get("values", [])
+            if not values:
+                break
+            histories.extend(h for h in values if h.get("id") not in seen)
+            seen.update(h.get("id") for h in values)
+            start += len(values)
+        return {**raw, "changelog": {**log, "histories": histories}}
 
     def _issue_record(self, raw: Mapping[str, Any]) -> RawRecord:
         return RawRecord("issue", str(raw["id"]), mapping.map_issue(raw, self._sprint_field))
@@ -144,18 +184,21 @@ class JiraConnector:
             async for board in self._paged("/rest/agile/1.0/board", {"projectKeyOrId": project}):
                 if mapping.is_excluded((board.get("location") or {}).get("projectKey", "")):
                     continue
-                async for sprint in self._paged(f"/rest/agile/1.0/board/{board['id']}/sprint", {}):
+                sprint_path = f"/rest/agile/1.0/board/{board['id']}/sprint"
+                async for sprint in self._paged(sprint_path, {}, tolerate_400=True):
                     if sprint["id"] not in seen:
                         seen.add(sprint["id"])
                         yield sprint
 
-    async def _paged(self, path: str, params: dict[str, Any]) -> AsyncIterator[Mapping[str, Any]]:
+    async def _paged(
+        self, path: str, params: dict[str, Any], *, tolerate_400: bool = False
+    ) -> AsyncIterator[Mapping[str, Any]]:
         start = 0
         while True:
             response = await self._client.get(
                 path, params={**params, "startAt": start, "maxResults": PAGE_SIZE}
             )
-            if response.status_code == 400:
+            if tolerate_400 and response.status_code == 400:
                 return  # board type without sprints (kanban)
             response.raise_for_status()
             body = response.json()

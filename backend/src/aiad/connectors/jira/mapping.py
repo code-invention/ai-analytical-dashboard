@@ -57,7 +57,10 @@ def _epic_key(parent: Any) -> str | None:
     if not isinstance(parent, Mapping):
         return None
     kind = _name(parent.get("fields", {}).get("issuetype"))
-    return parent.get("key") if kind == "Epic" else None
+    key = parent.get("key")
+    if kind != "Epic" or not isinstance(key, str) or is_excluded(key.rpartition("-")[0]):
+        return None
+    return key
 
 
 def map_issue(raw: Mapping[str, Any], sprint_field: str) -> dict[str, Any]:
@@ -107,3 +110,13 @@ def status_changes(raw: Mapping[str, Any]) -> Iterator[tuple[str, dict[str, Any]
                     "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
                 },
             )
+
+
+def map_comment(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Live lookup only: body, created time and author account ID; no names or emails."""
+    author = raw.get("author")
+    return {
+        "body": raw.get("body"),
+        "created": raw.get("created"),
+        "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
+    }
