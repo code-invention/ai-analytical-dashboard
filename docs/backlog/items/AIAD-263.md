@@ -2,7 +2,7 @@
 key: AIAD-263
 type: task
 title: Show the approver name on the metrics screen from app.user_account
-status: backlog
+status: ready
 parent: AIAD-32
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-263.md](../../tasks/AIAD-263.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-26 (planner): created
+- 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
