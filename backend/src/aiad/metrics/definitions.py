@@ -45,7 +45,9 @@ _INSERT = text(
 _APPROVE = text(
     "UPDATE app.metric_definition SET status = 'approved', approver = :user_id,"
     " approved_at = now() WHERE tenant_id = :tenant_id AND key = :key AND version = :version"
-    " AND status = 'draft'"
+    " AND status = 'draft' AND NOT EXISTS (SELECT 1 FROM app.metric_definition o"
+    " WHERE o.tenant_id = :tenant_id AND o.key = :key AND o.status = 'approved'"
+    " AND o.version > :version)"
     " RETURNING key, version, text, status, created_by, created_at, approver, approved_at"
 )
 
@@ -174,5 +176,5 @@ async def approve(
         )
     ).first()
     if row is None:
-        raise ConflictError("The version is no longer a draft.")
+        raise ConflictError("The version changed meanwhile: it is approved or a newer one is.")
     return _version(row)

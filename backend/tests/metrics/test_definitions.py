@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,14 +14,22 @@ import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
-from aiad.metrics.definitions import METRIC_KEYS, Version, summarize
+from aiad.metrics.definitions import (
+    _APPROVE,
+    METRIC_KEYS,
+    ConflictError,
+    Version,
+    add_draft,
+    approve,
+    summarize,
+)
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.deps import get_tenant_session
 from db.conftest import migrated_url, owner_url  # noqa: F401
@@ -379,3 +388,50 @@ async def test_req020_a_user_cannot_approve_the_version_they_created(
         detail = (await client.get("/api/metrics/pipeline")).json()
     assert approved.status_code == 200
     assert (detail["version"], detail["approvedBy"]) == (2, "u-2")
+
+
+class _Nested:
+    async def __aenter__(self) -> None:
+        return None
+
+    async def __aexit__(self, *_: object) -> bool:
+        return False
+
+
+@pytest.mark.req("REQ-020")
+async def test_req020_two_drafts_racing_for_one_version_number_give_a_conflict() -> None:
+    session = MagicMock()
+    session.begin_nested = lambda: _Nested()
+    session.execute = AsyncMock(side_effect=IntegrityError("insert", {}, Exception("duplicate")))
+    with pytest.raises(ConflictError, match="Retry"):
+        await add_draft(session, A, "u-1", "revenue", "Synthetic")
+
+
+@pytest.mark.req("REQ-020")
+async def test_req020_approve_update_that_matches_no_row_gives_a_conflict() -> None:
+    listed = MagicMock(all=lambda: [MagicMock(_mapping=asdict(_v(2, "draft")))])
+    lost_race = MagicMock(first=lambda: None)
+    session = MagicMock()
+    session.execute = AsyncMock(side_effect=[listed, lost_race])
+    with pytest.raises(ConflictError, match="changed meanwhile"):
+        await approve(session, A, "u-2", "revenue", 2)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_database_update_refuses_a_draft_behind_a_newer_approved_version(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, roles=ADMIN)) as client:
+        await _draft(client, "delivery_health")
+        await _draft(client, "delivery_health")
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-2")) as client:
+        assert (await _approve(client, "delivery_health", 3)).status_code == 200
+        behind = await _approve(client, "delivery_health", 2)
+    assert behind.status_code == 409
+    # The Python pre-check is skipped here: the UPDATE guard alone must match no row.
+    async with tenant_session(app_engine, TenantContext(A, "u-2", MANAGEMENT)) as session:
+        result = await session.execute(
+            _APPROVE, {"tenant_id": A, "user_id": "u-2", "key": "delivery_health", "version": 2}
+        )
+        assert result.first() is None
