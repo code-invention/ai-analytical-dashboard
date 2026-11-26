@@ -1,3 +1,7 @@
+from collections.abc import AsyncIterator
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
 import httpx
 import pytest
 from fastapi import APIRouter, Depends, FastAPI
@@ -10,6 +14,7 @@ from aiad.auth.guards import (
     guards_of,
     is_exempt,
     require_admin,
+    require_admin_or_management,
     require_management,
     require_session,
     unguarded_routes,
@@ -17,11 +22,19 @@ from aiad.auth.guards import (
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
+from aiad.tenancy.deps import get_tenant_session
 
 _SECRET = "test-only-session-secret"  # noqa: S105
 _TOKEN = issue_token(_SECRET, hash_session_id("synthetic"))
 _COOKIES = {SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN}
 _HEADERS = {"Origin": "http://test", CSRF_HEADER: _TOKEN}
+
+
+async def _no_rows_session() -> AsyncIterator[Any]:
+    """A stub session that finds no rows, so routes past the guard need no database."""
+    session = MagicMock()
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [], first=lambda: None))
+    yield session
 
 
 def _app(roles: tuple[str, ...]) -> FastAPI:
@@ -34,6 +47,7 @@ def _app(roles: tuple[str, ...]) -> FastAPI:
         entra_redirect_uri="http://test/api/auth/callback",
     )
     app = create_app(settings, session_lookup=lookup)
+    app.dependency_overrides[get_tenant_session] = _no_rows_session
     probes = APIRouter()
 
     @probes.get("/api/admin/probe", dependencies=[Depends(require_admin)])
@@ -51,8 +65,7 @@ def _routes(app: FastAPI, guard: object) -> list[RouteContext]:
 async def _call(app: FastAPI, route: RouteContext) -> httpx.Response:
     path = (route.path or "").replace("{", "").replace("}", "")
     async with httpx.AsyncClient(
-        # A route past the guard may need a database; a 500 there still proves "not 403".
-        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        transport=httpx.ASGITransport(app=app),
         base_url="http://test",
         cookies=_COOKIES,
         headers=_HEADERS,
@@ -150,3 +163,16 @@ def test_health_exemption_matches_exactly() -> None:
     assert not is_exempt("/health/data")
     assert is_exempt("/api/auth/login")
     assert not is_exempt("/api/authx")
+
+
+@pytest.mark.req("REQ-053")
+@pytest.mark.parametrize(
+    ("roles", "expected"),
+    [(("admin",), 200), (("management",), 200), (("employee",), 403), ((), 403)],
+)
+async def test_admin_or_management_guard_admits_either_role(
+    roles: tuple[str, ...], expected: int
+) -> None:
+    app = _app(roles)
+    route = next(r for r in _routes(app, require_admin_or_management) if r.path == "/api/metrics")
+    assert (await _call(app, route)).status_code == expected

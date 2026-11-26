@@ -38,19 +38,15 @@ async def list_metrics(context: ReaderContext, session: TenantSession) -> list[d
     by_key: dict[str, list[definitions.Version]] = {}
     for version in versions:
         by_key.setdefault(version.key, []).append(version)
-    return [definitions.summarize(by_key[key]) for key in definitions.METRIC_KEYS if key in by_key]
+    return [definitions.summarize(key, by_key.get(key, [])) for key in definitions.METRIC_KEYS]
 
 
 @router.get("/{key}", response_model=None)
 async def get_metric(key: str, context: ReaderContext, session: TenantSession) -> Response:
-    versions = (
-        await definitions.list_versions(session, context.tenant_id, key)
-        if key in definitions.METRIC_KEYS
-        else []
-    )
-    if not versions:
+    if key not in definitions.METRIC_KEYS:
         return _unknown(f"/api/metrics/{key}")
-    body = {**definitions.summarize(versions), "versions": [v.to_json() for v in versions]}
+    versions = await definitions.list_versions(session, context.tenant_id, key)
+    body = {**definitions.summarize(key, versions), "versions": [v.to_json() for v in versions]}
     return JSONResponse(body)
 
 

@@ -32,7 +32,10 @@ CREATE TABLE app.metric_definition (
   approver text,
   approved_at timestamptz,
   PRIMARY KEY (tenant_id, key, version),
-  CHECK ((status = 'approved') = (approver IS NOT NULL AND approved_at IS NOT NULL))
+  CHECK (
+    (status = 'draft' AND approver IS NULL AND approved_at IS NULL)
+    OR (status = 'approved' AND approver IS NOT NULL AND approved_at IS NOT NULL)
+  )
 );
 """
 
@@ -85,7 +88,10 @@ def upgrade() -> None:
     op.execute(f"REVOKE ALL ON {t} FROM aiad_app, aiad_worker, aiad_ai")
     # Admin and Management read. An Admin adds drafts only. Management approves a draft:
     # only status, approver and approved_at can change, and the approver is the session user.
-    op.execute(f"GRANT SELECT, INSERT ON {t} TO aiad_app")
+    op.execute(f"GRANT SELECT ON {t} TO aiad_app")
+    op.execute(
+        f"GRANT INSERT (tenant_id, key, version, text, status, created_by) ON {t} TO aiad_app"
+    )
     op.execute(f"GRANT UPDATE (status, approver, approved_at) ON {t} TO aiad_app")
     both = f"({TENANT_MATCH} AND {ADMIN_OR_MANAGEMENT})"
     op.execute(f"CREATE POLICY app_select ON {t} FOR SELECT TO aiad_app USING ({both})")

@@ -50,6 +50,10 @@ _APPROVE = text(
 )
 
 
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
 @dataclass(frozen=True)
 class Version:
     key: str
@@ -68,9 +72,9 @@ class Version:
             "definitionText": self.text,
             "status": self.status,
             "createdBy": self.created_by,
-            "createdAt": self.created_at,
+            "createdAt": self.created_at.isoformat(),
             "approvedBy": self.approver,
-            "approvedAt": self.approved_at,
+            "approvedAt": _iso(self.approved_at),
         }
 
 
@@ -88,18 +92,32 @@ def current_approved(versions: list[Version]) -> Version | None:
     return max(approved, key=lambda v: v.version, default=None)
 
 
-def summarize(versions: list[Version]) -> dict[str, object]:
-    """One metric for the list and detail views; `definition_status` drives the draft label."""
+def summarize(key: str, versions: list[Version]) -> dict[str, object]:
+    """One metric for the list and detail views; `definition_status` drives the draft label.
+
+    A key with no stored version (a tenant added after migration 0016) is a draft with no text.
+    """
+    if not versions:
+        return {
+            "key": key,
+            "definition_status": DRAFT,
+            "version": None,
+            "definitionText": None,
+            "approvedBy": None,
+            "approvedAt": None,
+            "latestVersion": None,
+            "pendingDraft": False,
+        }
     in_use = current_approved(versions)
     latest = max(versions, key=lambda v: v.version)
     shown = in_use or latest
     return {
-        "key": shown.key,
+        "key": key,
         "definition_status": APPROVED if in_use else DRAFT,
         "version": shown.version,
         "definitionText": shown.text,
         "approvedBy": shown.approver,
-        "approvedAt": shown.approved_at,
+        "approvedAt": _iso(shown.approved_at),
         "latestVersion": latest.version,
         "pendingDraft": latest.status == DRAFT and in_use is not None,
     }

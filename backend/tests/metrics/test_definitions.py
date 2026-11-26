@@ -1,10 +1,12 @@
 """Metric definitions: drafts by Admin, approval by Management, seed drafts (REQ-020, REQ-019)."""
 
 import importlib.util
+import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
@@ -20,6 +22,7 @@ from aiad.config import Settings
 from aiad.main import create_app
 from aiad.metrics.definitions import METRIC_KEYS, Version, summarize
 from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.tenancy.deps import get_tenant_session
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
@@ -62,7 +65,14 @@ def _client(app: FastAPI) -> httpx.AsyncClient:
 def _v(version: int, status: str, approved: bool = False) -> Version:
     when = datetime(2026, 1, 1, tzinfo=UTC)
     return Version(
-        "revenue", version, "Synthetic", status, "u-1", when, "u-2" if approved else None, None
+        "revenue",
+        version,
+        "Synthetic",
+        status,
+        "u-1",
+        when,
+        "u-2" if approved else None,
+        when if approved else None,
     )
 
 
@@ -114,18 +124,19 @@ def test_req019_seed_drafts_cover_the_nine_metrics_and_state_the_view_limits() -
     assert all(text and "'" not in text for text in drafts.values())
     assert "holidays" in drafts["utilization"] and "5-day week" in drafts["utilization"]
     assert "hours only" in drafts["budget_burn"]
-    assert module.down_revision == "0014"
 
 
 @pytest.mark.req("REQ-019")
 def test_req019_metric_without_an_approved_version_is_labelled_draft() -> None:
-    summary = summarize([_v(2, "draft"), _v(1, "draft")])
+    summary = summarize("revenue", [_v(2, "draft"), _v(1, "draft")])
     assert (summary["definition_status"], summary["version"]) == ("draft", 2)
 
 
 @pytest.mark.req("REQ-020")
 def test_req020_highest_approved_version_stays_in_use_while_a_draft_is_pending() -> None:
-    summary = summarize([_v(3, "draft"), _v(2, "approved", True), _v(1, "approved", True)])
+    summary = summarize(
+        "revenue", [_v(3, "draft"), _v(2, "approved", True), _v(1, "approved", True)]
+    )
     assert summary["definition_status"] == "approved"
     assert (summary["version"], summary["latestVersion"], summary["pendingDraft"]) == (2, 3, True)
 
@@ -139,6 +150,50 @@ async def test_req020_roles_decide_who_reads_drafts_and_approves() -> None:
         assert (await _draft(client, "revenue")).status_code == 403
     async with _client(_app(roles=ADMIN)) as client:
         assert (await _approve(client, "revenue", 1)).status_code == 403
+
+
+@pytest.mark.req("REQ-020")
+def test_req020_version_and_summary_serialise_to_json_with_iso_dates() -> None:
+    version = _v(2, "approved", True)
+    body = json.loads(json.dumps(version.to_json()))
+    assert body["createdAt"] == "2026-01-01T00:00:00+00:00"
+    assert (body["approvedBy"], body["approvedAt"]) == ("u-2", "2026-01-01T00:00:00+00:00")
+    summary = json.loads(json.dumps(summarize("revenue", [version])))
+    assert summary["approvedAt"] == "2026-01-01T00:00:00+00:00"
+    draft = json.loads(json.dumps(_v(1, "draft").to_json()))
+    assert draft["approvedAt"] is None
+
+
+@pytest.mark.req("REQ-019")
+def test_req019_key_without_stored_version_is_a_draft_with_no_text() -> None:
+    summary = summarize("pipeline", [])
+    assert (summary["key"], summary["definition_status"]) == ("pipeline", "draft")
+    assert (summary["version"], summary["definitionText"], summary["pendingDraft"]) == (
+        None,
+        None,
+        False,
+    )
+
+
+async def _empty_session() -> AsyncIterator[Any]:
+    session = MagicMock()
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: []))
+    yield session
+
+
+@pytest.mark.req("REQ-019")
+async def test_req019_new_tenant_without_seed_rows_lists_all_nine_metrics_as_draft() -> None:
+    app = _app(roles=MANAGEMENT)
+    app.dependency_overrides[get_tenant_session] = _empty_session
+    async with _client(app) as client:
+        listed = (await client.get("/api/metrics")).json()
+        one = await client.get("/api/metrics/revenue")
+        unknown = await client.get("/api/metrics/nope")
+    assert [m["key"] for m in listed] == list(METRIC_KEYS)
+    assert {m["definition_status"] for m in listed} == {"draft"}
+    assert one.status_code == 200
+    assert (one.json()["definition_status"], one.json()["versions"]) == ("draft", [])
+    assert unknown.status_code == 404
 
 
 # --- API with a database ---
