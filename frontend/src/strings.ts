@@ -4,6 +4,7 @@ export const strings = {
   skipToContent: 'Skip to main content',
   navLabel: 'Main',
   navHome: 'Home',
+  navMetrics: 'Metrics',
   homeTitle: 'Welcome to AIAD',
   homeIntro: 'Your analytical dashboards will appear here.',
   dbChecking: 'Checking database',
@@ -29,4 +30,33 @@ export const widgetStrings = {
   belowTarget: 'Below target',
   atTarget: 'On target',
   chartLabel: (type: string, title: string) => `${type === 'line' ? 'Line' : 'Bar'} chart: ${title}`,
+};
+
+export const metricLabel = (key: string) => {
+  const text = key.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+export const metricStrings = {
+  title: 'Metrics',
+  listLabel: 'Metrics',
+  selectPrompt: 'Select a metric to read its definition.',
+  loading: 'Loading',
+  loadFailed: 'Could not load the metrics. Reload the page to try again.',
+  forbidden: 'Your role does not allow this action.',
+  conflict: 'The definition changed in the meantime. Reload the page and try again.',
+  actionFailed: 'The action failed. Try again.',
+  definition: 'Definition',
+  noDefinition: 'No definition yet',
+  version: 'Version',
+  status: 'Status',
+  approved: 'approved',
+  draft: 'draft',
+  approver: 'Approved by',
+  approvalDate: 'Approval date',
+  none: 'None',
+  pendingDraftTitle: (version: number) => `Pending draft, version ${version}`,
+  approve: 'Approve',
+  newDraftLabel: 'New draft definition',
+  createDraft: 'Create draft',
 };

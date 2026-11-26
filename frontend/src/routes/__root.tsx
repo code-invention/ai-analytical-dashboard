@@ -26,6 +26,11 @@ function Shell({ children }: { children: ReactNode }) {
                 {strings.navHome}
               </Link>
             </li>
+            <li>
+              <Link to="/metrics" className="rounded px-2 py-1 underline-offset-4 hover:underline">
+                {strings.navMetrics}
+              </Link>
+            </li>
           </ul>
         </nav>
         {user && (
