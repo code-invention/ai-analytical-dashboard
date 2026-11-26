@@ -1,0 +1,299 @@
+"""Metric definitions: drafts by Admin, approval by Management, seed drafts (REQ-020, REQ-019)."""
+
+import importlib.util
+from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import SecretStr
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
+from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
+from aiad.config import Settings
+from aiad.main import create_app
+from aiad.metrics.definitions import METRIC_KEYS, Version, summarize
+from aiad.tenancy.context import TenantContext, tenant_session
+from db.conftest import migrated_url, owner_url  # noqa: F401
+from isolation.support import role_url
+
+_SECRET = "test-only-session-secret"  # noqa: S105
+_TOKEN = issue_token(_SECRET, hash_session_id("synthetic"))
+_COOKIES = {SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN}
+_HEADERS = {"Origin": "http://test", CSRF_HEADER: _TOKEN}
+A, B = "code-invention", "ew-tec"
+ADMIN, MANAGEMENT = ("admin",), ("management",)
+NEW_TEXT = "Synthetic definition: billable hours divided by booked hours."
+MIGRATION = Path(__file__).resolve().parents[2] / "migrations/versions/0016_metric_definition.py"
+
+
+def _app(
+    engine: AsyncEngine | None = None,
+    tenant: str = A,
+    roles: tuple[str, ...] = ADMIN,
+    user: str = "u-1",
+) -> FastAPI:
+    async def lookup(_: bytes) -> SessionInfo:
+        return SessionInfo(tenant, user, roles)
+
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SecretStr(_SECRET),
+        entra_redirect_uri="http://test/api/auth/callback",
+    )
+    return create_app(settings, engine=engine, session_lookup=lookup)
+
+
+def _client(app: FastAPI) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        cookies=_COOKIES,
+        headers=_HEADERS,
+    )
+
+
+def _v(version: int, status: str, approved: bool = False) -> Version:
+    when = datetime(2026, 1, 1, tzinfo=UTC)
+    return Version(
+        "revenue", version, "Synthetic", status, "u-1", when, "u-2" if approved else None, None
+    )
+
+
+@pytest.fixture
+async def app_engine(migrated_url: str, reset_rows: None) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+    engine = create_async_engine(
+        role_url(migrated_url, "aiad_app", "AIAD_APP_DB_PASSWORD"), pool_size=1
+    )
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+def reset_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
+    """Return the seed drafts to their migrated state; only this suite changes the rows."""
+    yield
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM app.metric_definition WHERE version > 1"))
+        conn.execute(
+            text(
+                "UPDATE app.metric_definition SET status = 'draft', approver = NULL,"
+                " approved_at = NULL"
+            )
+        )
+    engine.dispose()
+
+
+async def _draft(client: httpx.AsyncClient, key: str, body: str = NEW_TEXT) -> httpx.Response:
+    return await client.post(f"/api/metrics/{key}/versions", json={"definitionText": body})
+
+
+async def _approve(client: httpx.AsyncClient, key: str, version: int) -> httpx.Response:
+    return await client.post(f"/api/metrics/{key}/versions/{version}/approve")
+
+
+# --- no database ---
+
+
+@pytest.mark.req("REQ-019")
+def test_req019_seed_drafts_cover_the_nine_metrics_and_state_the_view_limits() -> None:
+    spec = importlib.util.spec_from_file_location("migration_0016", MIGRATION)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    drafts: dict[str, str] = module._DRAFTS
+    assert tuple(drafts) == METRIC_KEYS
+    assert len(set(METRIC_KEYS)) == 9
+    assert all(text and "'" not in text for text in drafts.values())
+    assert "holidays" in drafts["utilization"] and "5-day week" in drafts["utilization"]
+    assert "hours only" in drafts["budget_burn"]
+    assert module.down_revision == "0014"
+
+
+@pytest.mark.req("REQ-019")
+def test_req019_metric_without_an_approved_version_is_labelled_draft() -> None:
+    summary = summarize([_v(2, "draft"), _v(1, "draft")])
+    assert (summary["definition_status"], summary["version"]) == ("draft", 2)
+
+
+@pytest.mark.req("REQ-020")
+def test_req020_highest_approved_version_stays_in_use_while_a_draft_is_pending() -> None:
+    summary = summarize([_v(3, "draft"), _v(2, "approved", True), _v(1, "approved", True)])
+    assert summary["definition_status"] == "approved"
+    assert (summary["version"], summary["latestVersion"], summary["pendingDraft"]) == (2, 3, True)
+
+
+@pytest.mark.req("REQ-020")
+async def test_req020_roles_decide_who_reads_drafts_and_approves() -> None:
+    reads = ["/api/metrics", "/api/metrics/revenue"]
+    async with _client(_app(roles=("employee",))) as client:
+        assert [(await client.get(u)).status_code for u in reads] == [403, 403]
+    async with _client(_app(roles=MANAGEMENT)) as client:
+        assert (await _draft(client, "revenue")).status_code == 403
+    async with _client(_app(roles=ADMIN)) as client:
+        assert (await _approve(client, "revenue", 1)).status_code == 403
+
+
+# --- API with a database ---
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-019")
+@pytest.mark.parametrize("roles", [ADMIN, MANAGEMENT])
+async def test_req019_list_returns_nine_draft_metrics_for_admin_and_management(
+    app_engine: AsyncEngine, roles: tuple[str, ...]
+) -> None:
+    async with _client(_app(app_engine, roles=roles)) as client:
+        response = await client.get("/api/metrics")
+    metrics = response.json()
+    assert [m["key"] for m in metrics] == list(METRIC_KEYS)
+    assert {m["definition_status"] for m in metrics} == {"draft"}
+    assert all(m["version"] == 1 and m["approvedBy"] is None for m in metrics)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_management_approval_saves_approver_date_and_version(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-2")) as client:
+        approved = await _approve(client, "utilization", 1)
+        detail = (await client.get("/api/metrics/utilization")).json()
+    body = approved.json()
+    assert approved.status_code == 200
+    assert (body["status"], body["version"], body["approvedBy"]) == ("approved", 1, "u-2")
+    assert body["approvedAt"]
+    assert detail["definition_status"] == "approved"
+    assert (detail["approvedBy"], detail["approvedAt"]) == ("u-2", body["approvedAt"])
+    assert [v["status"] for v in detail["versions"]] == ["approved"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_admin_edit_adds_a_draft_and_the_approved_version_stays_in_use(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-2")) as client:
+        await _approve(client, "billable_ratio", 1)
+    async with _client(_app(app_engine, roles=ADMIN)) as client:
+        created = await _draft(client, "billable_ratio")
+        detail = (await client.get("/api/metrics/billable_ratio")).json()
+    assert created.status_code == 201
+    assert (created.json()["version"], created.json()["status"]) == (2, "draft")
+    assert detail["definition_status"] == "approved"
+    assert (detail["version"], detail["latestVersion"], detail["pendingDraft"]) == (1, 2, True)
+    assert [v["version"] for v in detail["versions"]] == [2, 1]
+
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-3")) as client:
+        await _approve(client, "billable_ratio", 2)
+        after = (await client.get("/api/metrics/billable_ratio")).json()
+    assert (after["version"], after["definitionText"], after["approvedBy"]) == (2, NEW_TEXT, "u-3")
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_a_version_is_approved_once_and_never_behind_a_newer_approval(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, roles=ADMIN)) as client:
+        await _draft(client, "revenue")
+        await _draft(client, "revenue")
+    async with _client(_app(app_engine, roles=MANAGEMENT, user="u-2")) as client:
+        assert (await _approve(client, "revenue", 3)).status_code == 200
+        assert (await _approve(client, "revenue", 3)).status_code == 409
+        assert (await _approve(client, "revenue", 2)).status_code == 409
+        assert (await _approve(client, "revenue", 9)).status_code == 404
+        detail = (await client.get("/api/metrics/revenue")).json()
+    assert [v["status"] for v in detail["versions"]] == ["approved", "draft", "draft"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_unknown_metric_is_404_and_a_bad_draft_is_422(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, roles=ADMIN)) as client:
+        assert (await client.get("/api/metrics/nope")).status_code == 404
+        assert (await _draft(client, "nope")).status_code == 404
+        assert (await _draft(client, "revenue", "")).status_code == 422
+        assert (await _draft(client, "revenue", "x" * 4001)).status_code == 422
+        extra_field = await client.post(
+            "/api/metrics/revenue/versions", json={"definitionText": "x", "a": 1}
+        )
+        assert extra_field.status_code == 422
+        assert len((await client.get("/api/metrics/revenue")).json()["versions"]) == 1
+    async with _client(_app(app_engine, roles=MANAGEMENT)) as client:
+        assert (await _approve(client, "nope", 1)).status_code == 404
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_one_tenant_cannot_see_or_approve_the_definitions_of_another(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(app_engine, A, MANAGEMENT, "u-2")) as client:
+        await _approve(client, "pipeline", 1)
+    async with _client(_app(app_engine, B, ADMIN)) as client:
+        await _draft(client, "pipeline")
+        mine = (await client.get("/api/metrics/pipeline")).json()
+    assert mine["definition_status"] == "draft"
+    assert [v["version"] for v in mine["versions"]] == [2, 1]
+    async with _client(_app(app_engine, A, ADMIN)) as client:
+        theirs = (await client.get("/api/metrics/pipeline")).json()
+    assert (theirs["definition_status"], len(theirs["versions"])) == ("approved", 1)
+
+
+async def _count(session: AsyncSession, sql: str) -> list[Any]:
+    return list((await session.execute(text(sql))).all())
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_database_rejects_writes_by_the_wrong_role_or_of_the_wrong_columns(
+    app_engine: AsyncEngine,
+) -> None:
+    insert = (
+        "INSERT INTO app.metric_definition (tenant_id, key, version, text, status, created_by)"
+        " VALUES ('code-invention', 'revenue', 2, 'Synthetic', '{status}', '{user}')"
+    )
+    admin = TenantContext(A, "u-1", ADMIN)
+    management = TenantContext(A, "u-2", MANAGEMENT)
+
+    # Management cannot add a version; an Admin cannot add an approved one or use another user.
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, management) as session:
+            await session.execute(text(insert.format(status="draft", user="u-2")))
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, admin) as session:
+            await session.execute(text(insert.format(status="approved", user="u-1")))
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, admin) as session:
+            await session.execute(text(insert.format(status="draft", user="u-9")))
+
+    # An Admin cannot approve (RLS hides the row from the update), and no role can edit the text.
+    approve = (
+        "UPDATE app.metric_definition SET status = 'approved', approver = 'u-1',"
+        " approved_at = now() WHERE key = 'revenue' RETURNING 1"
+    )
+    async with tenant_session(app_engine, admin) as session:
+        assert await _count(session, approve) == []
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, management) as session:
+            await session.execute(text("UPDATE app.metric_definition SET text = 'Changed'"))
+    # Management cannot approve in the name of someone else, or delete a row.
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, management) as session:
+            await session.execute(text(approve))  # approver u-1, session user u-2
+    with pytest.raises(DBAPIError):
+        async with tenant_session(app_engine, management) as session:
+            await session.execute(text("DELETE FROM app.metric_definition"))
+    async with tenant_session(app_engine, admin) as session:
+        rows = await _count(session, "SELECT status FROM app.metric_definition WHERE version = 1")
+    assert {r[0] for r in rows} == {"draft"}

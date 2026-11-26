@@ -51,7 +51,8 @@ def _routes(app: FastAPI, guard: object) -> list[RouteContext]:
 async def _call(app: FastAPI, route: RouteContext) -> httpx.Response:
     path = (route.path or "").replace("{", "").replace("}", "")
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app),
+        # A route past the guard may need a database; a 500 there still proves "not 403".
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
         base_url="http://test",
         cookies=_COOKIES,
         headers=_HEADERS,

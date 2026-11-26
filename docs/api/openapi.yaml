@@ -175,7 +175,10 @@ paths:
   /api/metrics:
     get:
       tags: [metrics]
-      summary: List metric definitions with version and status (REQ-019, REQ-020)
+      summary: List the nine metrics with the definition in use (Admin or Management; REQ-019, REQ-020)
+      description: >
+        `definition_status` is `draft` until Management approves a version. A consumer
+        (widget, answer) labels a metric "draft definition" when it is `draft`.
       responses:
         "200":
           description: Metrics
@@ -183,23 +186,26 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/MetricDefinition" }
+                items: { $ref: "#/components/schemas/MetricSummary" }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/metrics/{key}:
     parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
     get:
       tags: [metrics]
-      summary: One metric with all versions
+      summary: One metric with all versions, newest first (Admin or Management)
       responses:
         "200":
           description: Metric
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MetricDefinition" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/metrics/{key}/versions:
     parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
     post:
       tags: [metrics]
-      summary: Create a new draft version
+      summary: Create a new draft version (Admin; the approved version stays in use)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -207,21 +213,38 @@ paths:
           application/json:
             schema:
               type: object
-              properties: { definitionText: { type: string } }
+              properties: { definitionText: { type: string, minLength: 1, maxLength: 4000 } }
               required: [definitionText]
       responses:
-        "201": { description: Draft created }
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MetricVersion" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/metrics/{key}/versions/{version}/approve:
     parameters:
       - { name: key, in: path, required: true, schema: { type: string } }
       - { name: version, in: path, required: true, schema: { type: integer } }
     post:
       tags: [metrics]
-      summary: Management approves a metric version (REQ-020)
+      summary: Management approves a draft version (REQ-020)
+      description: >
+        Saves the approver (the signed-in user) and the date. 409 if the version is
+        already approved or a newer version is approved.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
-        "200": { description: Approved }
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MetricVersion" }
         "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /api/query:
     post:
@@ -1221,22 +1244,37 @@ components:
         lastSuccessAt: { type: [string, "null"], format: date-time }
         status: { type: string, enum: [ok, stale, failed, not_connected] }
         message: { type: string }
-    MetricDefinition:
+    MetricVersion:
       type: object
       properties:
         key: { type: string }
-        name: { type: string }
-        versions:
-          type: array
-          items:
-            type: object
-            properties:
-              version: { type: integer }
-              definitionText: { type: string }
-              status: { type: string, enum: [draft, approved, superseded] }
-              approvedBy: { type: [string, "null"] }
-              approvedAt: { type: [string, "null"], format: date-time }
-        inUseVersion: { type: integer }
+        version: { type: integer }
+        definitionText: { type: string }
+        status: { type: string, enum: [draft, approved] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        approvedBy: { type: [string, "null"] }
+        approvedAt: { type: [string, "null"], format: date-time }
+    MetricSummary:
+      type: object
+      description: The version in use (highest approved), or the latest draft when none is approved.
+      properties:
+        key: { type: string }
+        definition_status: { type: string, enum: [draft, approved] }
+        version: { type: integer }
+        definitionText: { type: string }
+        approvedBy: { type: [string, "null"] }
+        approvedAt: { type: [string, "null"], format: date-time }
+        latestVersion: { type: integer }
+        pendingDraft: { type: boolean, description: "A newer draft waits for approval" }
+    MetricDefinition:
+      allOf:
+        - { $ref: "#/components/schemas/MetricSummary" }
+        - type: object
+          properties:
+            versions:
+              type: array
+              items: { $ref: "#/components/schemas/MetricVersion" }
     GlobalFilters:
       type: object
       properties:
