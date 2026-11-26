@@ -86,17 +86,18 @@ def test_req057_page_ids_are_normalised_and_checked() -> None:
 
 @pytest.mark.req("REQ-057")
 def test_req057_import_file_skips_comments_and_names_the_bad_line() -> None:
-    lines = ["# HR pages (synthetic)", "", f"{PAGE_1} Synthetic salary review", PAGE_2]
-    assert parse_import(lines) == [(PAGE_1_NORMAL, "Synthetic salary review"), (PAGE_2, None)]
+    dashed = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    lines = ["# HR pages (synthetic)", "", PAGE_1, f"  {dashed}  ", PAGE_2]
+    assert parse_import(lines) == [PAGE_1_NORMAL, PAGE_2, PAGE_2]
     with pytest.raises(ValueError, match="line 2"):
         parse_import([PAGE_2, "oops"])
 
 
-@pytest.mark.req("REQ-057")
-def test_req057_import_rejects_a_title_over_the_api_limit() -> None:
-    with pytest.raises(ValueError, match="line 1: title longer than 300"):
-        parse_import([f"{PAGE_2} {'x' * 301}"])
-    assert parse_import([f"{PAGE_2} {'x' * 300}"]) == [(PAGE_2, "x" * 300)]
+@pytest.mark.req("REQ-077")
+def test_req077_import_rejects_text_after_the_page_id_without_echoing_it() -> None:
+    with pytest.raises(ValueError, match="line 2: only one page ID per line") as error:
+        parse_import([PAGE_2, f"{PAGE_1} Synthetic salary review"])
+    assert "salary" not in str(error.value)
 
 
 @pytest.mark.req("REQ-057")
@@ -125,16 +126,25 @@ async def test_req057_added_page_is_listed_and_queues_one_reconcile_job(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine)) as client:
-        first = await client.post(URL, json={"pageId": PAGE_1, "title": "Synthetic HR page"})
+        first = await client.post(URL, json={"pageId": PAGE_1})
         second = await client.post(URL, json={"pageId": PAGE_2})
         listed = (await client.get(URL)).json()
     assert (first.status_code, second.status_code) == (201, 201)
-    assert [(p["pageId"], p["title"]) for p in listed] == [
-        (PAGE_1_NORMAL, "Synthetic HR page"),
-        (PAGE_2, None),
-    ]
+    assert [p["pageId"] for p in listed] == [PAGE_1_NORMAL, PAGE_2]
+    assert all(set(p) == {"pageId", "addedAt"} for p in listed)  # REQ-077: no title
     # Two adds share the dedupe key of the nightly reconcile: one open job.
     assert _rows(migrated_url, _JOBS) == [(A, "high", "notion")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-077")
+async def test_req077_a_body_with_a_title_is_rejected_and_stores_nothing(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    async with _client(_app(app_engine)) as client:
+        response = await client.post(URL, json={"pageId": PAGE_1, "title": "Synthetic HR page"})
+    assert response.status_code == 422
+    assert _rows(migrated_url, "SELECT 1 FROM app.excluded_page") == []
 
 
 @pytest.mark.integration
@@ -211,7 +221,7 @@ async def test_req057_worker_cannot_add_or_remove_pages(
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
         await client.post(URL, json={"pageId": PAGE_1})
-    pages = [(PAGE_2, None)]
+    pages = [PAGE_2]
     with pytest.raises(DBAPIError):
         await run_job(worker_engine, A, lambda s: add_pages(s, A, pages))
 
@@ -238,7 +248,7 @@ async def test_req057_management_reads_the_list_but_cannot_add_or_remove(
         assert await read(session) == [PAGE_1_NORMAL]
     with pytest.raises(DBAPIError):
         async with tenant_session(app_engine, context) as session:
-            await add_pages(session, A, [(PAGE_2, None)])
+            await add_pages(session, A, [PAGE_2])
     async with tenant_session(app_engine, context) as session:
         deleted = await session.execute(text("DELETE FROM app.excluded_page RETURNING 1"))
         assert deleted.all() == []  # RLS hides every row from the delete
@@ -263,7 +273,16 @@ async def test_req057_cli_import_reads_a_file_and_rejects_unknown_tenant_and_bad
     assert cli._read_import(empty) is None
     assert "no page IDs in" in capsys.readouterr().err
     good = tmp_path / "hr.txt"
-    good.write_text(f"# synthetic\n{PAGE_1} Synthetic HR page\n{PAGE_2}\n", encoding="utf-8")
+    good.write_text(f"# synthetic\n{PAGE_1}\n{PAGE_2}\n", encoding="utf-8")
+    titled = tmp_path / "titled.txt"
+    titled.write_text(f"{PAGE_1} Synthetic salary review\n", encoding="utf-8")
+    assert cli._read_import(titled) is None
+    err = capsys.readouterr().err
+    assert "line 1" in err
+    assert "salary" not in err  # REQ-077: never echo the line
+    assert cli.main(["excluded-pages", "import", A, str(titled)]) == 1
+    capsys.readouterr()
+    assert _rows(migrated_url, "SELECT 1 FROM app.excluded_page") == []
     bad = tmp_path / "bad.txt"
     bad.write_text("oops\n", encoding="utf-8")
     assert cli._read_import(bad) is None
