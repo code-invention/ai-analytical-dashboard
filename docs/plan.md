@@ -103,7 +103,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 | AIAD-99 | Tech Lead | Before AIAD-214 merges (Sprint 3; Tech Lead 2026-11-11) | AIAD-214 (the Production workflow) |
 | AIAD-100 | IT Operations | Before Sprint 1 | AIAD-111, AIAD-112 |
 | AIAD-101 | IT Operations | Before Sprint 1 | AIAD-122 |
-| AIAD-102 | IT Operations | Before Sprint 1 (HubSpot when access exists) | AIAD-132, AIAD-134, AIAD-136 (real sync; code uses synthetic fixtures) |
+| AIAD-102 | Tech Lead (MOCO and Notion credentials); Jira optional, not used now | Before the first real sync on Dev | The first real MOCO and TeamOS sync (AIAD-137 backfill, AIAD-149); not the code of AIAD-132, AIAD-134, AIAD-136 (Tech Lead 2026-11-26) |
 | AIAD-103 | Tech Lead | Before the first real embedding run (Sprint 1) | AIAD-145 |
 | AIAD-112 | IT Operations | Early Sprint 1, after AIAD-108 and AIAD-110 merge | AIAD-113 |
 | AIAD-149 | IT Operations | After the first Sprint 1 backfill | Production sizing (AIAD-216) |

@@ -2,7 +2,7 @@
 
 **Story:** AIAD-16 · **Requirement IDs:** REQ-004, REQ-010, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
 **Risk:** risk:high — Personal data (assignees) and the TAL exclusion. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-130, AIAD-118, AIAD-102
+**Depends on:** AIAD-130, AIAD-118
 **Branch:** `feat/AIAD-134-jira-connector` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 
@@ -19,6 +19,8 @@ The Jira connector syncs issues (key, type, status, priority, assignee, dates, s
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Tech Lead decision (2026-11-26): Jira is an optional connector. Code Invention does not use Jira now and gives no Jira credentials. Build and test the connector with synthetic fixtures; it stays disabled until an Admin saves credentials and enables it.
+- Tech Lead decision (2026-11-26): the code and tests use synthetic fixtures only, so this task does not wait for AIAD-102. The first real sync on Dev needs the AIAD-102 credentials.
 - TAL is excluded even if selected (constant in code, not config).
 - No worklogs, comments, attachments, full history or linked issues (REQ-004, REQ-077).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.

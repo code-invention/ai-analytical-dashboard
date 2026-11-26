@@ -2,7 +2,7 @@
 
 **Story:** AIAD-15 · **Requirement IDs:** REQ-003, REQ-077, REQ-007, REQ-008 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
 **Risk:** risk:high — Personal data (people, absences, hours). The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-130, AIAD-117, AIAD-102
+**Depends on:** AIAD-130, AIAD-117
 **Branch:** `feat/AIAD-132-moco-people-time` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 
@@ -19,6 +19,7 @@ The MOCO connector implements the contract for users (name, email, team, active)
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
+- Tech Lead decision (2026-11-26): the code and tests use synthetic fixtures only, so this task does not wait for AIAD-102. The first real sync on Dev needs the AIAD-102 credentials.
 - Never store absence type, IBAN, birthday, home address, salary or time entry descriptions (REQ-003, REQ-077).
 - Synthetic fixtures only (REQ-078).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
