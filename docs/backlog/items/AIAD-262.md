@@ -2,7 +2,7 @@
 key: AIAD-262
 type: task
 title: Drop app.excluded_page.title and tighten the excluded-pages request schema
-status: ready
+status: done
 parent: AIAD-69
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1325
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/107
 ---
 ## Goal
 Decision of the delivery lead (delegated by the Tech Lead), 2026-11-25, from the PR #100 re-review (finding 1: PII; finding 3: OpenAPI). REQ-077 says that AIAD never stores excluded TeamOS pages, HR pages included. An HR page title (for example a review with the name of a person) is HR content. The page ID is enough to manage the list: an Admin opens the page in Notion to see what it is. After this task, `app.excluded_page` has no `title` column, and the API, the import command and the OpenAPI spec accept and return the page ID only.
@@ -34,3 +35,6 @@ Brief: [docs/tasks/AIAD-262.md](../../tasks/AIAD-262.md) · Requirements: REQ-07
 ## Log
 - 2026-11-25 (planner): created
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-26: ready -> in_progress
+- 2026-11-26 (orchestrator): in_progress -> in_review
+- 2026-11-26 (orchestrator): in_review -> done

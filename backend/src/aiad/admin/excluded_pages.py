@@ -23,15 +23,14 @@ from aiad.tenancy.deps import TenantSession
 
 log = structlog.get_logger()
 SOURCE = "notion"  # the TeamOS connector's internal source name
-MAX_TITLE = 300
 _PAGE_ID = re.compile(r"[0-9a-f]{32}")
 
 router = APIRouter(prefix="/api/admin/teamos/excluded-pages", tags=["admin-connectors"])
 
-_LIST = text("SELECT page_id, title, added_at FROM app.excluded_page ORDER BY added_at, page_id")
+_LIST = text("SELECT page_id, added_at FROM app.excluded_page ORDER BY added_at, page_id")
 _INSERT = text(
-    "INSERT INTO app.excluded_page (tenant_id, page_id, title)"
-    " VALUES (:tenant_id, :page_id, :title) ON CONFLICT DO NOTHING"
+    "INSERT INTO app.excluded_page (tenant_id, page_id)"
+    " VALUES (:tenant_id, :page_id) ON CONFLICT DO NOTHING"
 )
 _DELETE = text("DELETE FROM app.excluded_page WHERE tenant_id = :tenant_id AND page_id = :page_id")
 
@@ -48,18 +47,13 @@ class ExcludePageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     pageId: str = Field(min_length=1, max_length=64)  # noqa: N815
-    title: str | None = Field(None, min_length=1, max_length=MAX_TITLE)
 
 
-async def add_pages(
-    session: AsyncSession, tenant_id: str, pages: Iterable[tuple[str, str | None]]
-) -> int:
+async def add_pages(session: AsyncSession, tenant_id: str, pages: Iterable[str]) -> int:
     """Insert the pages (IDs already normalised); queue one reconcile job if any is new."""
     added = 0
-    for page_id, title in pages:
-        result = await session.execute(
-            _INSERT, {"tenant_id": tenant_id, "page_id": page_id, "title": title}
-        )
+    for page_id in pages:
+        result = await session.execute(_INSERT, {"tenant_id": tenant_id, "page_id": page_id})
         added += result.rowcount  # type: ignore[attr-defined]
     if added:
         queued = await enqueue(
@@ -75,19 +69,20 @@ async def add_pages(
     return added
 
 
-def parse_import(lines: Iterable[str]) -> list[tuple[str, str | None]]:
-    """Read `<pageId> [title]` per line; blank lines and `#` comments are skipped."""
-    pages: list[tuple[str, str | None]] = []
+def parse_import(lines: Iterable[str]) -> list[str]:
+    """Read one page ID per line; blank lines and `#` comments are skipped.
+
+    Errors name the line number only, never the line text (it can be HR content).
+    """
+    pages: list[str] = []
     for number, raw in enumerate(lines, start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        page, _, title = line.partition(" ")
-        title = title.strip()
-        if len(title) > MAX_TITLE:
-            raise ValueError(f"line {number}: title longer than {MAX_TITLE} characters")
+        if len(line.split()) > 1:
+            raise ValueError(f"line {number}: only one page ID per line")
         try:
-            pages.append((normalize_page_id(page), title or None))
+            pages.append(normalize_page_id(line))
         except ValueError as error:
             raise ValueError(f"line {number}: {error}") from None
     return pages
@@ -96,7 +91,7 @@ def parse_import(lines: Iterable[str]) -> list[tuple[str, str | None]]:
 @router.get("")
 async def list_excluded_pages(_: AdminContext, session: TenantSession) -> list[dict[str, object]]:
     rows = (await session.execute(_LIST)).all()
-    return [{"pageId": r.page_id, "title": r.title, "addedAt": r.added_at} for r in rows]
+    return [{"pageId": r.page_id, "addedAt": r.added_at} for r in rows]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=None)
@@ -107,7 +102,7 @@ async def exclude_page(
         page_id = normalize_page_id(body.pageId)
     except ValueError as error:
         return problem(422, "Invalid page ID", str(error), "/api/admin/teamos/excluded-pages")
-    added = await add_pages(session, context.tenant_id, [(page_id, body.title)])
+    added = await add_pages(session, context.tenant_id, [page_id])
     if not added:
         return JSONResponse({"pageId": page_id}, status_code=status.HTTP_200_OK)
     return JSONResponse({"pageId": page_id}, status_code=status.HTTP_201_CREATED)

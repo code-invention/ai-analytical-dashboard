@@ -63,7 +63,7 @@ async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
     return 0
 
 
-def _read_import(file: Path) -> list[tuple[str, str | None]] | None:
+def _read_import(file: Path) -> list[str] | None:
     try:
         pages = parse_import(file.read_text(encoding="utf-8").splitlines())
     except (OSError, ValueError) as error:
@@ -75,7 +75,7 @@ def _read_import(file: Path) -> list[tuple[str, str | None]] | None:
     return pages
 
 
-async def _excluded_pages_import(tenant: str, pages: list[tuple[str, str | None]]) -> int:
+async def _excluded_pages_import(tenant: str, pages: list[str]) -> int:
     # Only the owner role can write the list outside the API (the worker has SELECT only).
     # The owner has BYPASSRLS, so RLS does not scope this insert: the explicit tenant_id
     # in add_pages and the foreign key to app.tenant do. The context only sets app.tenant_id.
@@ -113,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     excluded = commands.add_parser("excluded-pages", help="manage the TeamOS excluded pages")
     excluded_commands = excluded.add_subparsers(dest="action", required=True)
     import_pages = excluded_commands.add_parser(
-        "import", help="load page IDs from a file, one `<pageId> [title]` per line"
+        "import", help="load page IDs from a file, one `<pageId>` per line"
     )
     import_pages.add_argument("tenant")
     import_pages.add_argument("file", type=Path)

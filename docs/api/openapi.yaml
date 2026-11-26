@@ -902,7 +902,6 @@ paths:
                   type: object
                   properties:
                     pageId: { type: string, description: "Normalised Notion page ID, 32 lower-case hex characters" }
-                    title: { type: [string, "null"] }
                     addedAt: { type: string, format: date-time }
     post:
       tags: [admin-connectors]
@@ -914,9 +913,9 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 pageId: { type: string, description: "Notion page ID, with or without dashes" }
-                title: { type: string, minLength: 1, maxLength: 300 }
               required: [pageId]
       responses:
         "201":

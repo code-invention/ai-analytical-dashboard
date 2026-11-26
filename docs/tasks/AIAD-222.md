@@ -15,7 +15,7 @@
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-065`, `### REQ-074`, `### REQ-061`, `### REQ-063`, `### REQ-085`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
-- Document the operator CLI commands that run as `aiad_owner` (BYPASSRLS) during tenant onboarding: `aiad tenant-groups set` (AIAD-124) and `aiad excluded-pages import <tenant> <file>` (AIAD-135: one `<pageId> [title]` per line, `#` comments and blank lines skipped; exit 1 for an unknown tenant, a bad line or a file with no page IDs; exit 2 for an empty tenant).
+- Document the operator CLI commands that run as `aiad_owner` (BYPASSRLS) during tenant onboarding: `aiad tenant-groups set` (AIAD-124) and `aiad excluded-pages import <tenant> <file>` (AIAD-135: one `<pageId>` per line, `#` comments and blank lines skipped; a line with text after the page ID is rejected (exit 1); exit 1 for an unknown tenant, a bad line or a file with no page IDs; exit 2 for an empty tenant).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
