@@ -2,7 +2,7 @@
 key: AIAD-143
 type: task
 title: Build the metrics screen with definition, version, status and approve action
-status: in_progress
+status: in_review
 parent: AIAD-32
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1400
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/108
 ---
 ## Goal
 Management users read each metric (text, version, status, approver, date) and approve a draft; Admins create a new draft version.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-143.md](../../tasks/AIAD-143.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
+- 2026-11-26 (orchestrator): in_progress -> in_review
