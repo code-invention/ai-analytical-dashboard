@@ -2,7 +2,7 @@
 key: AIAD-142
 type: task
 title: Add versioned metric definitions with Management approval and the draft label
-status: backlog
+status: ready
 parent: AIAD-32
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-142.md](../../tasks/AIAD-142.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-11-25 (orchestrator): backlog -> ready (dependencies done)
