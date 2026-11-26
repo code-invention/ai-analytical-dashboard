@@ -1,0 +1,10 @@
+[
+  {"id": 9001, "firstname": "Ada", "lastname": "Synthetic", "email": "ada@example.invalid",
+   "active": true, "unit": {"id": 11, "name": "Team Alpha"},
+   "birthday": "1900-01-01", "iban": "SYN-IBAN-0001", "address": "1 Synthetic Street",
+   "salary": 987654321, "credit_number": "SYN-CC-0001"},
+  {"id": 9002, "firstname": "Bo", "lastname": "Fixture", "email": "bo@example.invalid",
+   "active": false, "unit": null,
+   "birthday": "1900-02-02", "iban": "SYN-IBAN-0002", "address": "2 Synthetic Street",
+   "salary": 876543210}
+]

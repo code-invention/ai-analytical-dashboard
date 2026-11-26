@@ -1,0 +1,321 @@
+import json
+from collections.abc import AsyncIterator, Sequence
+from datetime import date
+from typing import Any
+
+import pytest
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from aiad.connectors.moco.connector import DESCRIPTION, MocoConnector, _months_back
+from aiad.connectors.moco.mapping import CoreCounts, map_people_time, person_name
+from aiad.sync.contract import RawRecord, SyncPage
+from aiad.sync.raw_writer import filter_payload, write_raw
+from aiad.tenancy.worker import run_job
+from connectors.moco.conftest import NEVER_STORE
+from sync.conftest import TENANT
+from sync.recorder import CallRecorder
+
+
+async def _collect(pages: AsyncIterator[SyncPage]) -> list[SyncPage]:
+    return [page async for page in pages]
+
+
+def _records(pages: Sequence[SyncPage]) -> list[RawRecord]:
+    return [record for page in pages for record in page.records]
+
+
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-007")
+async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
+    connector: MocoConnector,
+) -> None:
+    pages = await _collect(connector.backfill(None))
+    assert [p.next_cursor for p in pages] == [
+        "user:2",
+        "employment:1",
+        "employment:2",
+        "absence:1",
+        "time_entry:1",
+        "time_entry:2",
+        None,
+    ]
+    counts = {e: sum(r.entity == e for r in _records(pages)) for e in DESCRIPTION.entities}
+    assert counts == {"user": 2, "employment": 2, "absence": 1, "time_entry": 2}
+
+
+@pytest.mark.req("REQ-007")
+async def test_req007_backfill_resumes_at_the_checkpointed_page(
+    connector: MocoConnector, recorder: CallRecorder
+) -> None:
+    pages = await _collect(connector.backfill("time_entry:1"))
+    assert {r.entity for r in _records(pages)} == {"time_entry"}
+    assert {c.url.path for c in recorder.calls} == {"/api/v1/activities"}
+    with pytest.raises(ValueError, match="cursor"):
+        await _collect(connector.backfill("nope:1"))
+
+
+@pytest.mark.req("REQ-007")
+async def test_req007_backfill_window_is_24_months(
+    connector: MocoConnector, recorder: CallRecorder
+) -> None:
+    await _collect(connector.backfill("time_entry:1"))
+    assert recorder.calls[0].url.params["from"] == "2024-11-26"
+    assert recorder.calls[0].url.params["to"] == "2026-11-26"
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_incremental_refetches_a_recent_window(
+    connector: MocoConnector, recorder: CallRecorder
+) -> None:
+    await _collect(connector.incremental("time_entry:1"))
+    assert recorder.calls[0].url.params["from"] == "2026-10-22"
+
+
+@pytest.mark.req("REQ-002")
+async def test_req002_every_call_is_a_get(connector: MocoConnector, recorder: CallRecorder) -> None:
+    await _collect(connector.backfill(None))
+    await connector.reconcile()
+    await connector.live_lookup("time_entry_description", "3001")
+    assert recorder.calls
+    assert {c.method for c in recorder.calls} == {"GET"}
+
+
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-077")
+async def test_req003_req077_allowlist_drops_never_store_fields_before_storage(
+    connector: MocoConnector,
+) -> None:
+    stored = [
+        filter_payload(DESCRIPTION.entities[r.entity], dict(r.payload))
+        for r in _records(await _collect(connector.backfill(None)))
+    ]
+    dump = json.dumps(stored)
+    assert [value for value in NEVER_STORE if value in dump] == []
+    assert any(item.get("hours") == 7.5 for item in stored)
+
+
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-077")
+async def test_req003_req077_logs_carry_no_record_content(connector: MocoConnector) -> None:
+    with structlog.testing.capture_logs() as logs:
+        await _collect(connector.backfill(None))
+    dump = json.dumps(logs, default=str)
+    assert logs
+    assert [value for value in NEVER_STORE if value in dump] == []
+    assert "ada@example.invalid" not in dump
+
+
+@pytest.mark.req("REQ-003")
+async def test_req003_reconcile_returns_source_ids_per_entity(connector: MocoConnector) -> None:
+    assert await connector.reconcile() == {
+        "user": {"9001", "9002"},
+        "employment": {"7001", "7002"},
+        "absence": {"5001"},
+        "time_entry": {"3001", "3002"},
+    }
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_live_lookup_returns_the_description_and_rejects_other_kinds(
+    connector: MocoConnector,
+) -> None:
+    assert await connector.live_lookup("time_entry_description", "3001") == {
+        "description": "SYN-DESCRIPTION-secret"
+    }
+    with pytest.raises(ValueError, match="unsupported"):
+        await connector.live_lookup("time_entry_description", "../users")
+    with pytest.raises(ValueError, match="unsupported"):
+        await connector.live_lookup("user", "9001")
+
+
+@pytest.mark.req("REQ-002")
+async def test_req002_test_connection_reports_success(connector: MocoConnector) -> None:
+    assert await connector.test_connection() is True
+
+
+@pytest.mark.req("REQ-007")
+def test_req007_months_back_clamps_the_day() -> None:
+    assert _months_back(date(2026, 3, 31), 1) == date(2026, 2, 28)
+    assert _months_back(date(2026, 1, 15), 2) == date(2025, 11, 15)
+
+
+@pytest.mark.req("REQ-003")
+def test_req003_person_name_joins_the_parts() -> None:
+    assert person_name({"firstname": "Ada", "lastname": "Synthetic"}) == "Ada Synthetic"
+    assert person_name({"firstname": "Ada", "lastname": None}) == "Ada"
+
+
+# Database tests: raw and core after a full synthetic sync.
+DUMP = "SELECT row_to_json(t)::text FROM (SELECT * FROM {table}) t"
+TABLES = (
+    "raw.record",
+    "core.person",
+    "core.person_identity",
+    "core.team",
+    "core.team_member",
+    "core.employment_contract",
+    "core.absence",
+    "core.time_entry",
+)
+WIPE = (
+    "core.time_entry",
+    "core.absence",
+    "core.employment_contract",
+    "core.team_member",
+    "core.team",
+    "core.person_identity",
+    "core.person",
+    "core.task",
+    "core.project",
+)
+
+
+async def _sync(engine: AsyncEngine, connector: MocoConnector) -> CoreCounts:
+    records = _records(await _collect(connector.backfill(None)))
+
+    async def job(session: AsyncSession) -> CoreCounts:
+        await write_raw(session, TENANT, DESCRIPTION, records)
+        return await map_people_time(session, TENANT, records)
+
+    return await run_job(engine, TENANT, job)
+
+
+async def _seed_project(engine: AsyncEngine) -> None:
+    async def job(session: AsyncSession) -> None:
+        params = {"t": TENANT}
+        await session.execute(
+            text(
+                "INSERT INTO core.project (tenant_id, source, source_id, name)"
+                " VALUES (:t, 'moco', '2001', 'Synthetic Project')"
+            ),
+            params,
+        )
+        await session.execute(
+            text(
+                "INSERT INTO core.task (tenant_id, source, source_id, project_id, name)"
+                " SELECT :t, 'moco', '4001', id, 'Build' FROM core.project"
+                " WHERE tenant_id = :t AND source_id = '2001'"
+            ),
+            params,
+        )
+
+    await run_job(engine, TENANT, job)
+
+
+async def _scalars(engine: AsyncEngine, sql: str) -> list[Any]:
+    async def job(session: AsyncSession) -> list[Any]:
+        return list((await session.execute(text(sql))).scalars())
+
+    return await run_job(engine, TENANT, job)
+
+
+@pytest.fixture
+async def moco_db(worker_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
+    async def wipe(session: AsyncSession) -> None:
+        for table in WIPE:
+            await session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
+        await session.execute(text("DELETE FROM raw.record WHERE source = 'moco'"))
+
+    await run_job(worker_engine, TENANT, wipe)
+    yield worker_engine
+    await run_job(worker_engine, TENANT, wipe)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-077")
+async def test_req003_req077_full_sync_leaves_no_never_store_value_in_raw_or_core(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _seed_project(moco_db)
+    await _sync(moco_db, connector)
+    for table in TABLES:
+        dump = "".join(await _scalars(moco_db, DUMP.format(table=table)))
+        assert dump
+        assert [v for v in NEVER_STORE if v in dump] == [], table
+    assert len(await _scalars(moco_db, "SELECT 1 FROM raw.record WHERE source = 'moco'")) == 7
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-077")
+async def test_req003_req077_absence_stores_only_person_and_dates(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _seed_project(moco_db)
+    await _sync(moco_db, connector)
+    columns = await _scalars(
+        moco_db,
+        "SELECT column_name FROM information_schema.columns"
+        " WHERE table_schema = 'core' AND table_name = 'absence'",
+    )
+    assert set(columns) == {
+        "id",
+        "tenant_id",
+        "source",
+        "source_id",
+        "person_id",
+        "starts_on",
+        "ends_on",
+    }
+    rows = await _scalars(
+        moco_db, "SELECT starts_on::text || '|' || ends_on::text FROM core.absence"
+    )
+    assert rows == ["2026-11-02|2026-11-02"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_people_contracts_and_time_entries_map_into_core(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _seed_project(moco_db)
+    counts = await _sync(moco_db, connector)
+    assert (counts.upserted, counts.deferred) == (7, 0)
+    people = await _scalars(moco_db, "SELECT name || '|' || active FROM core.person ORDER BY name")
+    assert people == ["Ada Synthetic|true", "Bo Fixture|false"]
+    teams = await _scalars(
+        moco_db,
+        "SELECT t.name FROM core.team_member m JOIN core.team t ON t.id = m.team_id",
+    )
+    assert teams == ["Team Alpha"]
+    hours = await _scalars(
+        moco_db,
+        "SELECT weekly_target_hours::text FROM core.employment_contract ORDER BY source_id",
+    )
+    assert hours == ["40.00", "20.50"]
+    entries = await _scalars(
+        moco_db,
+        "SELECT hours::text || '|' || billable || '|' || (task_id IS NULL)"
+        " FROM core.time_entry ORDER BY source_id",
+    )
+    assert entries == ["7.50|true|false", "2.25|false|true"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-007")
+async def test_req007_a_second_run_creates_no_duplicates(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _seed_project(moco_db)
+    await _sync(moco_db, connector)
+    await _sync(moco_db, connector)
+    for table, expected in (
+        ("core.person", 2),
+        ("core.employment_contract", 2),
+        ("core.absence", 1),
+        ("core.time_entry", 2),
+    ):
+        assert len(await _scalars(moco_db, f"SELECT 1 FROM {table}")) == expected  # noqa: S608
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_time_entries_wait_for_their_project(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    counts = await _sync(moco_db, connector)
+    assert counts.deferred == 2
+    assert await _scalars(moco_db, "SELECT 1 FROM core.time_entry") == []
