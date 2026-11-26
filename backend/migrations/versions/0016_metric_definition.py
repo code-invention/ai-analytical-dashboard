@@ -1,14 +1,13 @@
 """Versioned metric definitions with Management approval, and seed drafts (REQ-020, REQ-019).
 
 Revision ID: 0016
-Revises: 0014
+Revises: 0015
 """
 
 from alembic import op
 
 revision = "0016"
-# Set at merge-in: becomes "0015" once AIAD-244 (0015) is on development.
-down_revision = "0014"
+down_revision = "0015"
 branch_labels = None
 depends_on = None
 
