@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from aiad.config import get_settings
 from aiad.logging import configure_logging
+from aiad.metrics.refresh import handle_refresh
 from aiad.sync.scheduler import build_scheduler
 from aiad.sync.worker import Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
@@ -14,7 +15,7 @@ from aiad.tenancy.worker import create_worker_engine
 POLL_INTERVAL_SECONDS = 5.0
 LEASE = timedelta(minutes=15)
 # Connector and housekeeping handlers register here as their tasks land.
-REGISTRY: Registry = {}
+REGISTRY: Registry = {"aggregate.refresh": handle_refresh}
 
 
 async def main() -> None:
