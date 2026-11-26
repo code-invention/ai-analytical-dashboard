@@ -144,6 +144,7 @@ async def test_req077_a_body_with_a_title_is_rejected_and_stores_nothing(
     async with _client(_app(app_engine)) as client:
         response = await client.post(URL, json={"pageId": PAGE_1, "title": "Synthetic HR page"})
     assert response.status_code == 422
+    assert "Synthetic HR page" not in response.text  # REQ-077: never echo the body value
     assert _rows(migrated_url, "SELECT 1 FROM app.excluded_page") == []
 
 
