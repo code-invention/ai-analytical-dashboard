@@ -2,7 +2,7 @@
 key: AIAD-132
 type: task
 title: Sync MOCO people, contracts, absences and time entries
-status: in_review
+status: done
 parent: AIAD-15
 labels:
   - backend
@@ -36,5 +36,7 @@ Brief: [docs/tasks/AIAD-132.md](../../tasks/AIAD-132.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-26: ready -> in_progress
 - 2026-11-26 (orchestrator): in_progress -> in_review
-- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the PR size (+979 lines) is accepted.
+- 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the PR size (+979 lines) is accepted. Updated 2026-11-27: the Tech Lead accepts the final size of about +1,243 lines.
 - 2026-11-26 (orchestrator): Tech Lead decision 2026-11-26: the fixed 35-day `updated_after` incremental window is accepted for now. An outage longer than 35 days can miss edits, which is the remainder of REQ-008 AC2. A contract change (the sync core passes the last successful incremental run time to `incremental()`) follows as a separate item in the next sprint.
+- 2026-11-27 (orchestrator): in_review -> done
+- 2026-11-27 (orchestrator): Follow-ups for the planner (Tech Lead decisions 2026-11-26/27, non-blocking review findings): (vii) keep archived MOCO users only while retained records reference them (OQ-34), risk:high; (viii) store half-day absences (am/pm) without the absence type, schema change plus PII inventory update, risk:high; (ix) key core.team on the MOCO unit id so a unit rename does not create a second team, risk:medium; (iii) the MOCO sync run must call map_deferred_time_entries once per run; (i) the watermark contract for incremental sync.
