@@ -275,7 +275,11 @@ async def test_req003_req077_full_sync_leaves_no_never_store_value_in_raw_or_cor
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
     await _seed_project(moco_db)
-    await _sync(moco_db, connector)
+    with structlog.testing.capture_logs() as logs:
+        await _sync(moco_db, connector)
+    log_dump = "".join(str(event) for event in logs)
+    assert logs
+    assert [v for v in (*NEVER_STORE, "ada@example.invalid") if v in log_dump] == []
     for table in TABLES:
         dump = "".join(await _scalars(moco_db, DUMP.format(table=table)))
         assert dump
@@ -493,9 +497,13 @@ async def test_req077_records_stay_inside_the_retention_window() -> None:
         # Backfill asks for the rolling window plus the current year only.
         assert recorder.calls[0].url.params["to"] == "2026-12-31"
         incremental = _records(await _collect(moco.incremental(None)))
-    kept = {(r.entity, r.source_id) for r in incremental}
-    # Incremental has no date filter, so records outside retention are dropped here.
-    assert kept == {("absence", "1"), ("time_entry", "11"), ("employment", "21")}
+        backfill = _records(await _collect(moco.backfill(None)))
+        reconciled = await moco.reconcile()
+    # Employments and incremental runs have no date filter, so the connector drops the rest.
+    expected = {("absence", "1"), ("time_entry", "11"), ("employment", "21")}
+    assert {(r.entity, r.source_id) for r in incremental} == expected
+    assert {(r.entity, r.source_id) for r in backfill} == expected
+    assert {(e, i) for e, ids in reconciled.items() for i in ids} == expected
 
 
 @pytest.mark.req("REQ-003")

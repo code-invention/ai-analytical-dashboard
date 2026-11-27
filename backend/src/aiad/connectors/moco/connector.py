@@ -99,7 +99,9 @@ class MocoConnector:
             page = 1
             while True:
                 items = await self._fetch(entity, page, window)
-                ids[entity].update(str(item["id"]) for item in items)
+                ids[entity].update(
+                    str(item["id"]) for item in self._retained(entity, items, window)
+                )
                 if len(items) < self._page_size:
                     break
                 page += 1
@@ -141,12 +143,16 @@ class MocoConnector:
     def _retained(
         self, entity: str, items: list[dict[str, Any]], window: _Window
     ) -> list[dict[str, Any]]:
-        """Incremental has no date bound in the request, so drop records outside retention."""
-        if window.end is not None or entity not in _RETAINED:
+        """Keep records inside retention: employments and incremental runs have no date bound."""
+        if entity not in _RETAINED:
             return items
-        today = self._today()
-        first = _months_back(today, BACKFILL_MONTHS).isoformat()
-        last = today.isoformat() if entity == "time_entry" else date(today.year, 12, 31).isoformat()
+        if window.end is None:
+            today = self._today()
+            start, end = _months_back(today, BACKFILL_MONTHS), today
+        else:
+            start, end = window.start, window.end
+        first = start.isoformat()
+        last = end.isoformat() if entity == "time_entry" else date(end.year, 12, 31).isoformat()
         if entity == "employment":
             # A contract counts while it overlaps the window; no end date means it is still open.
             return [
