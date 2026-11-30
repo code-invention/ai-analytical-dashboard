@@ -5,14 +5,14 @@ reaches them through narrow SECURITY DEFINER functions. Each function takes the 
 app.tenant_id and checks app.roles itself. The worker reads the Entra users the same way,
 because aiad_worker has no grant on app.user_account.
 
-Revision ID: 0018
-Revises: 0017
+Revision ID: 0019
+Revises: 0018
 """
 
 from alembic import op
 
-revision = "0018"
-down_revision = "0017"
+revision = "0019"
+down_revision = "0018"
 branch_labels = None
 depends_on = None
 
