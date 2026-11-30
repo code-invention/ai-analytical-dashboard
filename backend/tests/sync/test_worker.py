@@ -33,6 +33,7 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
     yield engine
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.job"))
+        conn.execute(text("DELETE FROM app.sync_run WHERE source = :s"), {"s": SOURCE})
         conn.execute(text("DELETE FROM app.connector WHERE source = :s"), {"s": SOURCE})
     engine.dispose()
 
@@ -50,6 +51,18 @@ def seed(owner: Engine, tenant: str, lane: Lane, kind: str = "k", **cols: Any) -
     marks = ", ".join(f":{c}" for c in columns)
     with owner.begin() as conn:
         conn.execute(text(f"INSERT INTO app.job ({names}) VALUES ({marks})"), columns)  # noqa: S608
+
+
+def finish_backfill(owner: Engine, *tenants: str) -> None:
+    with owner.begin() as conn:
+        for tenant in tenants:
+            conn.execute(
+                text(
+                    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at)"
+                    " VALUES (:t, :s, 'backfill', 'success', now())"
+                ),
+                {"t": tenant, "s": SOURCE},
+            )
 
 
 def rows(owner: Engine, **where: str) -> list[Any]:
@@ -198,6 +211,7 @@ async def test_req008_scheduler_enqueues_hourly_incremental_per_enabled_connecto
                 ),
                 {"t": tenant, "s": SOURCE, "e": enabled},
             )
+    finish_backfill(owner, TENANT, OTHER_TENANT, "eval")
     incremental = next(s for s in SCHEDULES if s.kind == INCREMENTAL)
     # ew-tec is onboarding: its connector is enabled here, so it is served; eval has none enabled.
     assert await enqueue_due(worker, incremental) == 2
@@ -279,6 +293,7 @@ async def test_req008_one_failing_tenant_does_not_stop_the_others(
                 ),
                 {"t": tenant, "s": SOURCE},
             )
+    finish_backfill(owner, TENANT, OTHER_TENANT)
     real = run_job
 
     async def flaky(engine: AsyncEngine, tenant: str, job: Any) -> Any:
@@ -317,11 +332,13 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_engine(
         calls.append("run")
 
     worker_module = importlib.import_module("aiad.worker")
-    settings = SimpleNamespace(log_level="INFO", worker_concurrency=2)
+    settings = SimpleNamespace(
+        log_level="INFO", worker_concurrency=2, sync_poll_interval_minutes=60
+    )
     monkeypatch.setattr(worker_module, "get_settings", lambda: settings)
     monkeypatch.setattr(worker_module, "configure_logging", lambda _level: None)
     monkeypatch.setattr(worker_module, "create_worker_engine", lambda _s: FakeEngine())
-    monkeypatch.setattr(worker_module, "build_scheduler", lambda _e, _r: FakeScheduler())
+    monkeypatch.setattr(worker_module, "build_scheduler", lambda _e, _r, _s: FakeScheduler())
     monkeypatch.setattr(worker_module, "run_worker", fake_run_worker)
     await worker_module.main()
     assert calls == ["start", "run", "shutdown wait=False", "dispose"]
@@ -358,7 +375,7 @@ async def test_req008_scheduler_schedules_only_kinds_with_a_handler(worker: Asyn
     scheduler = build_scheduler(worker, {INCREMENTAL: noop})
     assert [j.id for j in scheduler.get_jobs()] == [INCREMENTAL]
     assert build_scheduler(worker, {}).get_jobs() == []
-    assert "minute='0'" in str(scheduler.get_jobs()[0].trigger)
+    assert str(scheduler.get_jobs()[0].trigger) == "interval[1:00:00]"
 
 
 @pytest.mark.req("REQ-012")

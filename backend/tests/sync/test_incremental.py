@@ -1,0 +1,219 @@
+from collections.abc import AsyncIterator, Iterator, Mapping
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
+from aiad.sync.incremental import make_incremental_handler, run_incremental
+from aiad.sync.queue import Job
+from aiad.sync.scheduler import INCREMENTAL, build_schedules, enqueue_due
+from aiad.tenancy.worker import run_job
+from sync.conftest import TENANT
+from sync.fake import ALLOWLIST
+
+PAGES = 4
+RECORDS = "SELECT entity, source_id FROM raw.record WHERE source = :s ORDER BY 1, 2"
+RUNS = (
+    "SELECT * FROM app.sync_run WHERE source = :s AND job_type = 'incremental' ORDER BY started_at"
+)
+CURSOR = "SELECT cursor_value FROM app.sync_cursor WHERE source = :s AND job_type = 'incremental'"
+JOBS = "SELECT dedupe_key FROM app.job WHERE kind = 'sync.incremental' AND payload->>'source' = :s"
+BACKFILL_RUN = (
+    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at, error)"
+    " VALUES (:t, :s, 'backfill', :st, now(), CASE WHEN :st = 'failed' THEN 'Boom' END)"
+)
+
+
+class Killed(Exception):  # noqa: N818 - stands for a crash, not an error to handle
+    pass
+
+
+class PagedConnector:
+    """PAGES pages of one issue each; cursor "p<n>" starts at page n."""
+
+    def __init__(self, source: str, kill_after: int | None = None) -> None:
+        self._description = ConnectorDescription(source, {"issue": ALLOWLIST})
+        self.kill_after = kill_after
+        self.cursors: list[str | None] = []
+
+    def describe(self) -> ConnectorDescription:
+        return self._description
+
+    async def test_connection(self) -> bool:
+        return True
+
+    def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        raise NotImplementedError
+
+    async def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        self.cursors.append(cursor)
+        for n in range(int(cursor[1:]) if cursor else 1, PAGES + 1):
+            if self.kill_after is not None and n > self.kill_after:
+                raise Killed
+            record = RawRecord("issue", f"I-{n}", {"key": f"I-{n}", "status": "Open"})
+            yield SyncPage([record], f"p{n + 1}" if n < PAGES else None)
+
+    async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        return {}
+
+    async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
+        return {}
+
+
+def _rows(url: str, sql: str, **params: Any) -> list[Any]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        rows = list(conn.execute(text(sql), params).mappings())
+    engine.dispose()
+    return rows
+
+
+def _exec(url: str, sql: str, **params: Any) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text(sql), params)
+    engine.dispose()
+
+
+def _connector(url: str, source: str, *, backfilled: bool = True) -> None:
+    _exec(
+        url,
+        "INSERT INTO app.connector (tenant_id, source, enabled) VALUES (:t, :s, true)",
+        t=TENANT,
+        s=source,
+    )
+    if backfilled:
+        _exec(url, BACKFILL_RUN, t=TENANT, s=source, st="success")
+
+
+@pytest.fixture(autouse=True)
+def _clean_jobs(migrated_url: str) -> Iterator[None]:
+    yield
+    _exec(migrated_url, "DELETE FROM app.job WHERE kind = 'sync.incremental'")
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+async def test_req008_run_after_a_failure_resumes_from_the_last_cursor_and_shows_it(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    with pytest.raises(Killed):
+        await run_incremental(worker_engine, TENANT, source, PagedConnector(source, kill_after=2))
+    (failed,) = _rows(migrated_url, RUNS, s=source)
+    assert (failed["status"], failed["error"]) == ("failed", "Killed")
+    assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, s=source)] == ["p3"]
+
+    resumed = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, resumed)
+    assert resumed.cursors == ["p3"]
+    assert [r["status"] for r in _rows(migrated_url, RUNS, s=source)] == ["failed", "success"]
+    assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+async def test_req008_finished_run_clears_the_cursor_and_the_next_poll_starts_fresh(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    await run_incremental(worker_engine, TENANT, source, PagedConnector(source))
+    assert _rows(migrated_url, CURSOR, s=source) == []
+    again = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, again)
+    assert again.cursors == [None]
+    assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES  # the replay adds no duplicate
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+async def test_req008_killed_run_is_closed_as_interrupted_by_the_next_run(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(
+        migrated_url,
+        "INSERT INTO app.sync_run (tenant_id, source, job_type) VALUES (:t, :s, 'incremental')",
+        t=TENANT,
+        s=source,
+    )
+    await run_incremental(worker_engine, TENANT, source, PagedConnector(source))
+    runs = _rows(migrated_url, RUNS, s=source)
+    assert sorted((r["status"], r["error"] or "") for r in runs) == [
+        ("failed", "Interrupted"),
+        ("success", ""),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+@pytest.mark.req("REQ-075")
+async def test_req008_req075_scheduler_queues_incremental_only_after_a_finished_backfill(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    schedule = build_schedules(60)[0]
+    _connector(migrated_url, source, backfilled=False)
+    await enqueue_due(worker_engine, schedule)
+    assert _rows(migrated_url, JOBS, s=source) == []  # no backfill yet
+
+    _exec(migrated_url, BACKFILL_RUN, t=TENANT, s=source, st="failed")
+    await enqueue_due(worker_engine, schedule)
+    assert _rows(migrated_url, JOBS, s=source) == []  # a failed backfill is not finished
+
+    _exec(migrated_url, BACKFILL_RUN, t=TENANT, s=source, st="success")
+    _exec(
+        migrated_url,
+        "INSERT INTO app.sync_cursor (tenant_id, source, job_type, cursor_value)"
+        " VALUES (:t, :s, 'backfill', '\"p2\"')",
+        t=TENANT,
+        s=source,
+    )
+    await enqueue_due(worker_engine, schedule)
+    assert _rows(migrated_url, JOBS, s=source) == []  # a backfill with a resume cursor is open
+
+    _exec(migrated_url, "DELETE FROM app.sync_cursor WHERE source = :s", s=source)
+    await enqueue_due(worker_engine, schedule)
+    keys = [r["dedupe_key"] for r in _rows(migrated_url, JOBS, s=source)]
+    assert keys == [f"incremental:{source}"]
+
+
+@pytest.mark.req("REQ-008")
+@pytest.mark.req("REQ-075")
+def test_req008_req075_poll_fires_every_configured_interval_on_a_frozen_clock() -> None:
+    now = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    for minutes in (60, 15):
+        schedule = build_schedules(minutes)[0]
+        assert schedule.kind == INCREMENTAL
+        first = schedule.trigger.get_next_fire_time(None, now)
+        assert first is not None
+        second = schedule.trigger.get_next_fire_time(first, first)
+        assert second is not None
+        assert second - first == timedelta(minutes=minutes)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-015")
+async def test_req015_incremental_handler_opens_the_connector_and_writes_changes(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    opened: list[tuple[str, str]] = []
+
+    @asynccontextmanager
+    async def open_connector(tenant: str, name: str) -> AsyncIterator[PagedConnector]:
+        opened.append((tenant, name))
+        yield PagedConnector(source)
+
+    handler = make_incremental_handler(worker_engine, open_connector)
+    job = Job(None, TENANT, "high", INCREMENTAL, {"source": source}, 1, 5, "w")  # type: ignore[arg-type]
+
+    async def run(session: AsyncSession) -> None:
+        await handler(session, job)
+
+    await run_job(worker_engine, TENANT, run)
+    assert opened == [(TENANT, source)]
+    assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES
