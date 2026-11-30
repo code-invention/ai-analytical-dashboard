@@ -66,7 +66,7 @@ class TeamOsConnector:
         return {name: frozenset(values) for name, values in ids.items()}
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
-        """Latest page text is fetched, never stored; excluded or unreadable pages answer nothing."""
+        """Latest page text is fetched, never stored; excluded pages answer nothing."""
         page_id = mapping.clean_id(ref)
         if kind != "page" or page_id is None:
             return {}
