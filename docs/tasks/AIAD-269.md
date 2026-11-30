@@ -1,49 +1,56 @@
-# AIAD-269: Remove stored records of switched-off MOCO areas in the nightly reconciliation (OQ-47b)
+# AIAD-269: Pass the high-water mark of the last successful sync run as since to the MOCO, Jira and TeamOS incremental syncs
 
-**Story:** AIAD-264 · **Requirement IDs:** REQ-086, REQ-009, REQ-077 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
-**Risk:** risk:high — Deletes personal and financial data. The PR merges only after the Tech Lead approves it on the code host (on GitHub Free, ADR-014: the Tech Lead's merge is the approval).
-**Depends on:** AIAD-266, AIAD-154
-**Branch:** `feat/AIAD-269-purge-off-moco-areas` off `development`
-**ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
+**Story:** AIAD-20 · **Requirement IDs:** REQ-008, REQ-075, REQ-015 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
+**Risk:** risk:medium — Changes which source changes each incremental run reads (a wrong window can miss updates), but adds no field, credential, migration or production config.
+**Depends on:** AIAD-138 (adds `sync/incremental.py`), AIAD-266 (changes `connectors/moco/connector.py`; wait for it to avoid a conflict)
+**Blocks:** AIAD-270 (worker wiring)
+**Branch:** `feat/AIAD-269-incremental-since-high-water-mark` off `development`
+**ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
+
+## Why
+AIAD-138 decision 2, option (b) (Tech Lead 2026-11-30). Today each connector picks its own fixed change window for an incremental run: MOCO `INCREMENTAL_DAYS = 35` (every entity updated in the last 35 days, every hour), Jira `INCREMENTAL_WINDOW = "-2h"`, TeamOS `INCREMENTAL_WINDOW = timedelta(days=2)`. If incremental runs fail for longer than the window (for example a source outage of three hours for Jira), the changes in the gap are never read until the next backfill. The AIAD-136 review asked for the same fix: "incremental since must come from the last successful run, not a fixed window". The MOCO window is also far wider than needed, which costs rate budget every hour.
 
 ## Goal
-When a MOCO area is off for a tenant, the nightly reconciliation removes the records of that area for that tenant from `raw`, `core` and the `curated` aggregates, and logs the counts in `app.sync_run`. Time entries keep their ID-and-name project and task rows.
+`run_incremental` computes `since` from the last successful run of the tenant and source and passes it to `Connector.incremental(cursor, since)`. All three connectors read changes from `since` on. With no successful run yet, each connector keeps its current default window.
 
 ## Context
-- Files to change or add:
-  - the reconciliation module from AIAD-154 (`backend/src/aiad/sync/`; read its PR for the exact file)
-  - `backend/src/aiad/connectors/moco/areas.py` (from AIAD-266: `AREAS`, `load_areas()`)
-  - `backend/tests/connectors/moco/test_purge_off_areas.py` (new)
-- Area to table map (MOCO source rows only, `source = 'moco'` where the table has a source column):
-  - `employments`: `core.employment_contract`
-  - `clients`: `core.client`
-  - `projects`: `core.budget`; `core.project` and `core.task` only where no time entry points to them, otherwise reduce the row to ID and name (`client_id`, `status`, `start_date`, `end_date` to `NULL`, `billable` to its default)
-  - `invoices`: `core.invoice`
-  - `planned_billing`: `core.planned_billing`
-  - `cost_rates`: `core.internal_cost_rate` (rows of MOCO people)
-  - all areas: `raw.record` rows with `source = 'moco'` and the area's entities
-  - `curated`: rebuild the aggregates that read these tables (the AIAD-154 aggregate refresh)
-- From AIAD-266: `MocoConnector.reconcile()` returns keys only for areas that are on, so AIAD-154 never treats an off area as "all deleted". This task adds the explicit purge for off areas.
-- Requirement text: `docs/requirements.md` (`### REQ-086` last criterion, `### REQ-009`, `### REQ-077`). OQ-47 (b) proposed default: yes, remove the data.
+- Files to change:
+  - `backend/src/aiad/sync/contract.py`: `Connector.incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]` (timezone-aware UTC `datetime`; `None` means "use the connector's default window").
+  - `backend/src/aiad/sync/incremental.py` (added by AIAD-138): compute `since` in the `start` step (same transaction that reads the cursor), pass it to `connector.incremental(cursor, since)`.
+  - `backend/src/aiad/connectors/moco/connector.py`: `incremental(cursor, since)`; the window start is `since` (keep `today - INCREMENTAL_DAYS` as the fallback when `since` is `None`). Today `_fetch` sends `updated_after` as the start of the window day (`datetime.combine(window.start, time.min, UTC)`); send the exact `since` timestamp instead, so the window holds a `datetime`, not a `date`. The cursor `<entity>:<page>:<window>` stores the window, so a resumed run keeps its `since` (keep that behaviour and the old-cursor fallback in `_parse_cursor`). AIAD-266 adds area filtering to `_run`; keep it.
+  - `backend/src/aiad/connectors/jira/connector.py`: `incremental(cursor, since)`. Jira JQL absolute dates use the time zone of the API user's profile, so do not send an absolute date. Send a relative clause in minutes: `updated >= -<n>m` with `n = ceil((now - since) / 60 s)`. Fallback when `since` is `None`: the current `INCREMENTAL_WINDOW` (`-2h`). Compute `n` once per run (the JQL is part of the pagination token flow; do not change it between pages).
+  - `backend/src/aiad/connectors/teamos/connector.py`: `incremental(cursor, since)`; stop at pages edited before `since` (today `datetime.now(UTC) - INCREMENTAL_WINDOW`; keep that as the fallback).
+  - Tests: `backend/tests/sync/test_incremental.py`, `backend/tests/connectors/moco/`, `backend/tests/connectors/jira/`, `backend/tests/connectors/teamos/` (update every fake or test connector that implements `incremental`).
+- High-water mark (no migration): read `app.sync_run` (migration `0008_sync_tables.py`; columns `tenant_id`, `source`, `job_type`, `status` in `running|success|failed`, `started_at`; index `sync_run_source_started_idx`):
+  `SELECT max(started_at) FROM app.sync_run WHERE tenant_id = :t AND source = :s AND status = 'success' AND job_type IN ('backfill', 'incremental')`
+  `since = that value - SYNC_SINCE_SAFETY_MARGIN` (module constant, 10 minutes: covers clock skew between AIAD and the source, and records that change while a page is read). Use `started_at`, not `ended_at`: a record that changed during the run may have been read before the change. Count the backfill too, so the first incremental after a backfill starts at the backfill start.
+- A failed run does not move the mark: the next run reads from the last success, so the gap is covered (REQ-075). The idempotent raw upsert absorbs the overlap.
+- The orphan runs that `_CLOSE_ORPHANS` closes get the status `failed`, so they never count.
+- Requirement text: `docs/requirements.md` (`### REQ-008`, `### REQ-075`, `### REQ-015`). Design: `docs/architecture.md` §5 (connectors and queue).
+- Repository layout: `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
-## Assumptions
-- **OQ-47 (b):** the proposed default applies. If the Tech Lead answers "keep the data", this task is withdrawn.
-- No real MOCO data of an off area exists in Dev or Staging (the MOCO key was entered after AIAD-266). The purge matters when an area is switched off after it was on.
-
 ## Constraints
-- Tenant-scoped: a purge for tenant A never touches tenant B (test it).
-- Delete in batches inside the reconciliation transaction pattern of AIAD-154; no record content in logs.
-- Synthetic data only (ADR-008, REQ-078). One PR into `development`, Conventional Commits, under 400 changed lines.
+- No migration; the mark comes from `app.sync_run`.
+- Read under the tenant session (RLS), like the cursor read.
+- `since` is always UTC and timezone-aware; reject a naive `datetime` in the connectors (fail fast).
+- Synthetic data only in code, tests and fixtures (ADR-008, REQ-078). No secret or real record in the repository, logs or this PR.
+- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows (split point: MOCO in one PR, Jira and TeamOS in a second).
+- Stack per ADR-001; no new runtime dependency.
 
 ## Out of scope
-- Areas without connector code. The CLI (AIAD-267).
+- Registering the handlers in the worker `REGISTRY` and the connector factories (AIAD-270).
+- The backfill window (`backfill(cursor)` does not change).
+- The nightly reconciliation (AIAD-154).
 
 ## Done when
-- [ ] Given tenant A with stored invoices and `invoices` switched off, when the nightly reconciliation runs, then tenant A has no MOCO invoice in `raw` or `core`, and tenant B keeps its invoices (REQ-086, REQ-009).
-- [ ] Given `projects` switched off and a time entry on project P, when the purge runs, then P stays with ID and name only and the time entry still maps (REQ-086).
-- [ ] Given the purge, when it ends, then `app.sync_run` holds the deleted counts per entity.
-- [ ] Tests: names contain REQ-086 (`@pytest.mark.req("REQ-086")`). Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/moco/test_purge_off_areas.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Given a successful incremental run that started at T and a failed run after it, when the next run starts, then each connector receives `since = T - 10 min` (REQ-075).
+- [ ] Given only a successful backfill that started at B, when the first incremental runs, then `since = B - 10 min` (REQ-008).
+- [ ] Given no successful run, when the incremental runs, then `since` is `None` and each connector uses its current default window.
+- [ ] Given `since`, when the MOCO incremental runs, then the call recorder shows `updated_after` equal to `since` (UTC, `%Y-%m-%dT%H:%M:%SZ`) on every request of the run, also after a resume from the cursor.
+- [ ] Given `since` 3 h 5 min ago, when the Jira incremental runs, then the JQL holds `updated >= -185m` on every page.
+- [ ] Given `since`, when the TeamOS incremental runs, then it stops at the first page edited before `since`.
+- [ ] Tests: integration tests with a frozen clock and the call recorder; names contain REQ-008 or REQ-075 (`@pytest.mark.req("REQ-075")`), so `node scripts/trace.mjs` links them. Coverage >= 80% on changed lines.
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/sync/test_incremental.py tests/connectors`
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
 - [ ] Item AIAD-269 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

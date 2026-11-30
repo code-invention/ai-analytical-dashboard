@@ -1,32 +1,38 @@
 ---
 key: AIAD-269
 type: task
-title: Remove stored records of switched-off MOCO areas in the nightly
-  reconciliation (OQ-47b)
+title: Pass the high-water mark of the last successful sync run as since to the
+  MOCO, Jira and TeamOS incremental syncs
 status: backlog
-parent: AIAD-264
+parent: AIAD-20
 labels:
   - backend
-  - risk:high
-  - sprint-2
-estimate: S
-rank: 2045
+  - risk:medium
+  - sprint-1
+estimate: M
+rank: 1352
 ---
 ## Goal
-The nightly reconciliation removes the stored records of a MOCO area that is off for a tenant from `raw`, `core` and `curated` (OQ-47b proposed default); time entries keep their ID-and-name project and task rows.
+`run_incremental` passes `since` = start of the last successful backfill or incremental run of the tenant and source minus a 10-minute safety margin (read from `app.sync_run`) to `Connector.incremental(cursor, since)`; the MOCO, Jira and TeamOS connectors read changes from `since` on. With no successful run, each connector keeps its default window. From AIAD-138 decision 2, option (b) (Tech Lead 2026-11-30).
 
-Brief: [docs/tasks/AIAD-269.md](../../tasks/AIAD-269.md) · Requirements: REQ-086, REQ-009, REQ-077 · Sprint: 2 · Branch: `feat/AIAD-269-purge-off-moco-areas`
+Brief: [docs/tasks/AIAD-269.md](../../tasks/AIAD-269.md) · Requirements: REQ-008, REQ-075, REQ-015 · Sprint: 1 · Branch: `feat/AIAD-269-incremental-since-high-water-mark`
 
 ## Areas likely touched
-- the AIAD-154 reconciliation module in `backend/src/aiad/sync/`
-- `backend/tests/connectors/moco/test_purge_off_areas.py`
+- `backend/src/aiad/sync/contract.py`, `sync/incremental.py`
+- `backend/src/aiad/connectors/{moco,jira,teamos}/connector.py`
+- `backend/tests/sync/test_incremental.py`, `backend/tests/connectors/`
 
 ## Acceptance checks
-- Given invoices off for tenant A, when reconciliation runs, then tenant A has no MOCO invoice and tenant B keeps its own (REQ-086).
+- Given a successful run at T and a failed run after it, when the next incremental starts, then each connector receives `since = T - 10 min` (REQ-075).
+- Given no successful run, when the incremental runs, then each connector uses its default window.
+- Given `since`, when the Jira incremental runs, then the JQL uses a relative minute clause (no time-zone dependence).
 
 ## Dependencies
+- AIAD-138
 - AIAD-266
-- AIAD-154
+
+## Blocks
+- AIAD-270 (worker wiring)
 
 ## Log
 - 2026-11-30 (planner): created

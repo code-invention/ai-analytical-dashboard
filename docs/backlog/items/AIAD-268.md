@@ -12,7 +12,7 @@ estimate: S
 rank: 1070
 ---
 ## Goal
-The MOCO user sync keeps the role name on `core.person.role` (REQ-003 "users (names, teams, roles)"; OQ-45 proposed default).
+The MOCO user sync keeps the role name on `core.person.role` (REQ-003 "users (names, teams, roles)"; OQ-45 decided, Tech Lead 2026-11-30).
 
 Brief: [docs/tasks/AIAD-268.md](../../tasks/AIAD-268.md) · Requirements: REQ-003, REQ-077 · Sprint: 1 · Branch: `feat/AIAD-268-moco-user-role`
 

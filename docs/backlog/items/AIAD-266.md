@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-266.md](../../tasks/AIAD-266.md) · Requirements: REQ-08
 - Given no config, when backfill, incremental and reconcile run, then only `/users`, `/schedules` and `/activities` are requested (REQ-086).
 - Given `projects` off, when a time entry syncs, then its project and task rows hold ID and name only (REQ-003).
 - Given a bad config, when the run starts, then it fails closed and sends no request.
+- Given an area switched off, when the sync and reconciliation run, then the fetch stops and the earlier records of that area stay (OQ-47b, decided).
 
 ## Dependencies
 - AIAD-132
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-266.md](../../tasks/AIAD-266.md) · Requirements: REQ-08
 - 2026-11-30 (planner): created
 - 2026-11-30 (planner): backlog -> ready
 - 2026-11-30 (planner): Ranked first in Sprint 1: the Tech Lead enters the read-only MOCO API key only after this task is merged (Management MOCO scope, 2026-11-30).
+- 2026-11-30 (planner): OQ-45, OQ-46 and OQ-47 decided (Tech Lead 2026-11-30): proposed defaults confirmed, and OQ-47b: an off area stops the fetch and deletes nothing; reconcile does not touch earlier records. The purge task is deleted (its key AIAD-269 now names the since task). Brief updated.

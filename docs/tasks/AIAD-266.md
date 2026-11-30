@@ -48,15 +48,15 @@ The MOCO connector reads and stores only the MOCO areas that are on for the tena
 
 ## Design
 1. `areas.py`: `AREAS` maps each area to its entities (table above); `DEFAULT_ON = frozenset({"users", "absences", "time_entries"})`. `parse_areas(config)` takes the `app.connector.config` value and returns the set of entities that are on. A missing `areas` key, or a missing area, uses the default. An unknown area name or a value that is not a boolean raises `ValueError` (fail closed: the run fails and records the error class; it never falls back to "all on"). `load_areas(session, tenant_id)` reads `config` for `source = 'moco'` in the tenant session (RLS); no row means the default.
-2. `connector.py`: `MocoConnector.__init__` takes `areas: frozenset[str] = <default entities>`. `_run` and `reconcile` iterate only the entities that are on, in the `_ENTITIES` order, and send no request for an off entity. `test_connection` keeps `/users` (an on area). A resumed cursor on an off entity continues with the next entity that is on. `reconcile()` returns keys only for entities that are on, so the reconciliation does not read an off area as "all deleted" (deletion is AIAD-269).
+2. `connector.py`: `MocoConnector.__init__` takes `areas: frozenset[str] = <default entities>`. `_run` and `reconcile` iterate only the entities that are on, in the `_ENTITIES` order, and send no request for an off entity. `test_connection` keeps `/users` (an on area). A resumed cursor on an off entity continues with the next entity that is on. `reconcile()` returns keys only for entities that are on, so the reconciliation does not read an off area as "all deleted". Switching an area off stops the fetch and deletes nothing: the reconciliation does not touch the records of an off area that AIAD stored earlier (OQ-47b).
 3. Allowlist: add `project.name` and `task.name` to `time_entry`. Do not add any other project or task field (no client, budget, rates, billing status). The `user` allowlist does not change in this task (the role is AIAD-268).
 4. `mapping.py`: for each time entry, upsert a `core.project` row (`source = 'moco'`, `source_id` = project ID, `name`) and, when the entry has a task, a `core.task` row (`project_id`, `source_id`, `name`) before the time entry. On conflict, update only `name`, so a full project record from the `projects` area (when it is on later) keeps its other columns. Use the ID as the name when the payload has no name. A time entry is deferred only when its person is not in `core`; update `map_deferred_time_entries()` to match.
 5. Keep all other mapping code for the off areas. The existing tests for those areas run with a connector that has all areas on.
 
-## Assumptions (open questions with proposed defaults)
-- **OQ-45:** AIAD keeps the MOCO user ID, email and active flag as link keys. They are already in the `user` allowlist; this task does not change them. The role field is AIAD-268.
-- **OQ-46:** the project ID and name from time entries are MOCO project records with ID and name only (the stub rows above). AIAD stores no MOCO client. The mapping screen (AIAD-157, AIAD-191) uses these rows.
-- **OQ-47 (a):** no Admin screen and no API change the area config in v1. The delivery team changes it through a reviewed `risk:high` change after a Management decision; the CLI for that is AIAD-267. **(b):** deletion of stored records of an off area is not in this task. It is AIAD-269 (Sprint 2, with the nightly reconciliation AIAD-154). No real MOCO data was synced before this task (the key is entered after the merge), so Dev and Staging hold no real data of the off areas.
+## Decisions (Tech Lead 2026-11-30)
+- **OQ-45, decided (Tech Lead 2026-11-30):** AIAD keeps the MOCO user ID, email and active flag as link keys. They are already in the `user` allowlist; this task does not change them. The role field is AIAD-268.
+- **OQ-46, decided (Tech Lead 2026-11-30):** the project ID and name from time entries are MOCO project records with ID and name only (the stub rows above). AIAD stores no MOCO client. The mapping screen (AIAD-157, AIAD-191) may use the project ID and name from time entries.
+- **OQ-47 (a), decided (Tech Lead 2026-11-30):** no Admin screen and no API change the area config in v1. The delivery team changes it through a reviewed `risk:high` change after a Management decision; the CLI for that is AIAD-267. **(b), decided (Tech Lead 2026-11-30):** switching an area off stops the fetch and deletes nothing. The reconciliation does not touch the records of an off area that AIAD stored earlier. The project needs all MOCO data later, so there is no purge task.
 
 ## Constraints
 - No new migration; use `app.connector.config`.
@@ -68,7 +68,7 @@ The MOCO connector reads and stores only the MOCO areas that are on for the tena
 ## Out of scope
 - The CLI to show and set the config (AIAD-267).
 - The MOCO user role (AIAD-268).
-- Deleting stored records of an off area (AIAD-269).
+- Deleting stored records of an off area. Not planned: off stops the fetch and deletes nothing (OQ-47b, Tech Lead 2026-11-30).
 - The Admin connector config API (AIAD-155) and any Admin screen.
 - Curated views and metric definitions of the deferred metrics (they stay; AIAD-147 keeps them out of the query allowlist).
 
@@ -79,6 +79,7 @@ The MOCO connector reads and stores only the MOCO areas that are on for the tena
 - [ ] Given a config with an unknown area or a non-boolean value, when the run starts, then it fails with a recorded error and sends no request.
 - [ ] Given config changes for tenant A, when the next MOCO run of tenant B starts, then tenant B uses its own config (REQ-086).
 - [ ] Given a backfill cursor on `customer` and `clients` off, when the run resumes, then it continues with the next entity that is on.
+- [ ] Given stored invoice records and `invoices` switched off, when the next sync and `reconcile()` run, then no invoice request is sent and the stored invoice records stay unchanged (OQ-47b).
 - [ ] Tests: unit tests for `parse_areas`; integration tests with the call recorder and the database; names contain REQ-086 or REQ-003 (`@pytest.mark.req("REQ-086")`), so `node scripts/trace.mjs` links them. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/moco`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).

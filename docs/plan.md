@@ -46,7 +46,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 | Lane | Sprint 1 | Sprint 2 | Sprint 3 |
 | --- | --- | --- | --- |
 | devops | AIAD-106, 108, 109, 110, 111, 113 (then supports) | AIAD-174 | AIAD-214, 215 |
-| backend A (data) | AIAD-114, 115, 116, 117, 118, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138 | AIAD-152, 153, 154, 155, 157, 158, 151 | AIAD-196, 197, 198, 200, 226, 227 |
+| backend A (data) | AIAD-114, 115, 116, 117, 118, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138, 266, 267, 268, 269, 270 | AIAD-152, 153, 154, 155, 157, 158, 151 | AIAD-196, 197, 198, 200, 226, 227 |
 | backend B (auth, metrics, AI) | AIAD-104, 121, 122, 123, 124, 125, 131, 139, 140, 141, 142, 144, 145, 146, 147 | AIAD-159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 172, 175, 176, 178, 182, 189, 190 | AIAD-193, 194, 201, 204, 205, 207, 208, 209, 210, 211, 213 |
 | frontend | AIAD-105, 126, 143, 148 | AIAD-156, 170, 171, 177, 179, 180, 181, 183, 184, 185 | AIAD-191, 192, 195, 199, 202, 203, 206, 212, 228, 229 |
 | qa / docs | AIAD-107, 119, 120, 230 | AIAD-173, 186, 187 | AIAD-217, 218, 220, 221, 222, 223 |
@@ -54,7 +54,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 ## 5. Critical path
 
 1. **Deploy path:** AIAD-104 → AIAD-108 → AIAD-110 → AIAD-111 (needs AIAD-100) → AIAD-112 (IT Ops) → AIAD-113 walking skeleton. A delay in AIAD-100 or AIAD-112 blocks M1.
-2. **Data path:** AIAD-104 → AIAD-114 → AIAD-115 → AIAD-117 → AIAD-118 → AIAD-127 → AIAD-130 → AIAD-132 → AIAD-133 → AIAD-266 (MOCO scope, 2026-11-30; AIAD-141 is parked, §12) → AIAD-164 (`run_curated_sql`) → AIAD-168. The real backfill needs AIAD-102 (source accounts).
+2. **Data path:** AIAD-104 → AIAD-114 → AIAD-115 → AIAD-117 → AIAD-118 → AIAD-127 → AIAD-130 → AIAD-132 → AIAD-133 → AIAD-266 (MOCO scope, 2026-11-30; AIAD-141 is parked, §12) → AIAD-164 (`run_curated_sql`) → AIAD-168. The real backfill needs AIAD-102 (source accounts) and the worker wiring: AIAD-138 → AIAD-269 → AIAD-270 (§12).
 3. **AI path:** AIAD-115 → AIAD-159 (checkpointer tables) → AIAD-161 → AIAD-162 → AIAD-172 → AIAD-173 → AIAD-174 (eval on deploy) → AIAD-213 (management set; needs AIAD-150).
 4. **Release path:** AIAD-111 → AIAD-214 `deploy-prod.yml` (needs AIAD-216, Production on the shared VM) → AIAD-219 security review → Gate 4.
 
@@ -103,7 +103,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 | AIAD-99 | Tech Lead | Before AIAD-214 merges (Sprint 3; Tech Lead 2026-11-11) | AIAD-214 (the Production workflow) |
 | AIAD-100 | IT Operations | Before Sprint 1 | AIAD-111, AIAD-112 |
 | AIAD-101 | IT Operations | Before Sprint 1 | AIAD-122 |
-| AIAD-102 | Tech Lead (MOCO and Notion credentials); Jira optional, not used now | Before the first real sync on Dev | The first real MOCO and TeamOS sync (AIAD-137 backfill, AIAD-149); not the code of AIAD-132, AIAD-134, AIAD-136 (Tech Lead 2026-11-26) |
+| AIAD-102 | Tech Lead (MOCO and Notion credentials); Jira optional, not used now | Before the first real sync on Dev | The first real MOCO and TeamOS sync (AIAD-137 backfill through the AIAD-270 worker wiring, AIAD-149); not the code of AIAD-132, AIAD-134, AIAD-136 (Tech Lead 2026-11-26) |
 | AIAD-103 | Tech Lead | Before the first real embedding run (Sprint 1) | AIAD-145 |
 | AIAD-112 | IT Operations | Early Sprint 1, after AIAD-108 and AIAD-110 merge | AIAD-113 |
 | AIAD-149 | IT Operations | After the first Sprint 1 backfill | Production sizing (AIAD-216) |
@@ -132,7 +132,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 2. Decision 9 (Tech Lead answer): standard OpenAI API, no EU project. AIAD-103 therefore checks readiness of the project and key, not EU eligibility. **Changed by the Tech Lead on 2026-11-16:** OpenAI EU projects in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216); AIAD-144 checks the EU eligibility of the chosen models and endpoints (ADR-005 amendment).
 3. Repository layout `backend/`, `frontend/`, `deploy/`, `eval/`, `perf/` (not fixed by the architecture; set by AIAD-104 and AIAD-105).
 4. The database driver for `run_curated_sql` is open (the ADRs say psycopg, SQLAlchemy async often uses asyncpg). AIAD-164 accepts either if the driver-level multi-statement test passes.
-5. OQ defaults from architecture §13 apply: OQ-05 (audit text for Management only, AIAD-204), OQ-14 (50% quota, quiet hours, AIAD-130/137), OQ-15 (sessions 12 months, live results not saved, AIAD-166/208), OQ-17 (429 at cap, AIAD-169), OQ-19 (Management sets thresholds and margin targets, AIAD-227), OQ-26 (MOCO live lookups through the API, AIAD-167), OQ-33 (originals deleted after mapping or 7 days, AIAD-196/197), OQ-37 (8 h / 60 min, AIAD-123).
+5. OQ defaults from architecture §13 apply: OQ-05 (audit text for Management only, AIAD-204), OQ-14 (50% quota, quiet hours, AIAD-130/137), OQ-15 (sessions 12 months, live results not saved, AIAD-166/208), OQ-17 (429 at cap, AIAD-169), OQ-19 (Management sets thresholds and margin targets, AIAD-227), OQ-26 (MOCO live lookups through the API unless the MOCO MCP server works unattended, AIAD-167; live MOCO contact lookups allowed, Tech Lead 2026-11-30), OQ-33 (originals deleted after mapping or 7 days, AIAD-196/197), OQ-37 (8 h / 60 min, AIAD-123).
 6. HubSpot (AIAD-153) is in Sprint 2 and uses synthetic fixtures; the real sync starts when access exists (OQ-04).
 7. Tasks AIAD-104, AIAD-105 and AIAD-107 are `ready` (no dependency). All other tasks are `backlog` until their dependencies are done.
 8. Alembic revision numbers in the briefs (`0001` to `0030`) are placeholders, because the dependencies do not force one merge order for all migration tasks. Each migration task sets `down_revision` to the current head on `development` at rebase and takes the next free number. A CI test from AIAD-114 fails when `alembic heads` shows more than one head (PR #6 review finding 5).
@@ -208,6 +208,8 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 51 | [AIAD-266](tasks/AIAD-266.md) | Restrict the MOCO sync to users, absences and time entries with a per-tenant area config (rank 1050: first open Sprint 1 task, §12) | backend | high | M | AIAD-132, AIAD-133 |
 | 52 | [AIAD-267](tasks/AIAD-267.md) | Add the aiad moco-areas CLI to show and set the per-tenant MOCO area config | backend | high | S | AIAD-266 |
 | 53 | [AIAD-268](tasks/AIAD-268.md) | Keep the MOCO user role on the person (OQ-45) | backend | high | S | AIAD-266 |
+| 54 | [AIAD-269](tasks/AIAD-269.md) | Pass the high-water mark of the last successful sync run as since to the MOCO, Jira and TeamOS incremental syncs (rank 1352, §12) | backend | medium | M | AIAD-138, AIAD-266 |
+| 55 | [AIAD-270](tasks/AIAD-270.md) | Wire the sync worker: register sync.backfill and sync.incremental with per-source connector factories (rank 1355, §12) | backend | high | M | AIAD-138, AIAD-269, AIAD-266, AIAD-137, AIAD-131, AIAD-136, AIAD-139 |
 
 ### Sprint 2: AI chat and dashboards
 
@@ -216,8 +218,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 1 | [AIAD-151](tasks/AIAD-151.md) | Add the inactive employee, team lead and client RLS policies and prove they stay inactive | backend | high | M | AIAD-141, AIAD-120 |
 | 2 | [AIAD-152](tasks/AIAD-152.md) | Create curated pipeline and delivery health with agg_issue_daily | backend | high | M | AIAD-140, AIAD-134 |
 | 3 | [AIAD-153](tasks/AIAD-153.md) | Sync HubSpot companies, deals, owners and deal-company links | backend | high | M | AIAD-130, AIAD-118 |
-| 4 | [AIAD-154](tasks/AIAD-154.md) | Reconcile deleted, deselected and excluded records nightly across raw, core, aggregates and index | backend | high | M | AIAD-138, AIAD-145, AIAD-134, AIAD-136 |
-| 4a | [AIAD-269](tasks/AIAD-269.md) | Remove stored records of switched-off MOCO areas in the nightly reconciliation (OQ-47b) | backend | high | S | AIAD-266, AIAD-154 |
+| 4 | [AIAD-154](tasks/AIAD-154.md) | Reconcile deleted, deselected and excluded records nightly across raw, core, aggregates and index | backend | high | M | AIAD-138, AIAD-270, AIAD-145, AIAD-134, AIAD-136 |
 | 5 | [AIAD-155](tasks/AIAD-155.md) | Add the connector config API with Jira project selection and sync filters | backend | medium | S | AIAD-131, AIAD-134 |
 | 6 | [AIAD-156](tasks/AIAD-156.md) | Show sync status and data freshness: GET /api/freshness and the header indicator | frontend | low | M | AIAD-138, AIAD-126 |
 | 7 | [AIAD-157](tasks/AIAD-157.md) | Suggest client and project links across sources and add confirm and reject APIs | backend | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-144, AIAD-266 |
@@ -314,9 +315,24 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | AIAD-266 | task | Restrict the MOCO sync to users, absences and time entries with a per-tenant area config | high | 1 | 1050 | AIAD-132, AIAD-133 |
 | AIAD-267 | task | Add the aiad moco-areas CLI to show and set the per-tenant MOCO area config | high | 1 | 1060 | AIAD-266 |
 | AIAD-268 | task | Keep the MOCO user role on the person (OQ-45) | high | 1 | 1070 | AIAD-266 |
-| AIAD-269 | task | Remove stored records of switched-off MOCO areas in the nightly reconciliation (OQ-47b) | high | 2 | 2045 | AIAD-266, AIAD-154 |
+| AIAD-269 | task | Pass the high-water mark of the last successful sync run as since to the MOCO, Jira and TeamOS incremental syncs | medium | 1 | 1352 | AIAD-138, AIAD-266 |
+| AIAD-270 | task | Wire the sync worker: register sync.backfill and sync.incremental with per-source connector factories | high | 1 | 1355 | AIAD-138, AIAD-269, AIAD-266, AIAD-137, AIAD-131, AIAD-136, AIAD-139 |
 
-AIAD-266 is risk:high: it changes which personal data AIAD reads and stores, and it adds production sync config. The deletion of stored data of a switched-off area (OQ-47b) is a separate Sprint 2 task (AIAD-269), because it belongs to the nightly reconciliation (AIAD-154), it deletes data (its own risk:high review), OQ-47b is still open, and Dev and Staging hold no real MOCO data before the key is entered.
+AIAD-266 is risk:high: it changes which personal data AIAD reads and stores, and it adds production sync config. Switching a MOCO area off stops the fetch and deletes nothing. The reconciliation does not touch earlier records of an off area (OQ-47b, Tech Lead 2026-11-30). There is no purge task.
+
+AIAD-269 and AIAD-270 come from AIAD-138 decision 2, option (b) (Tech Lead 2026-11-30). AIAD-269 (risk:medium: it changes the change window, with no new field and no migration) replaces the fixed incremental windows (MOCO 35 days, Jira 2 h, TeamOS 2 days) with the start of the last successful run minus 10 minutes. So a run after failures covers the gap (REQ-075). AIAD-270 (risk:high: real syncs of personal data with stored credentials) is the worker wiring. It registers `sync.backfill` and `sync.incremental` in the worker registry with per-source connector factories, and it collects the wiring notes from the AIAD-133, AIAD-136, AIAD-137, AIAD-138 and AIAD-139 reviews. AIAD-269 blocks AIAD-270, so the first real sync never runs with the fixed windows. AIAD-154 now depends on AIAD-270 (the reconcile handler uses its factory). The key AIAD-269 was first used on this branch for a purge task that never reached `development`. That task is deleted, and the key now names the `since` task.
+
+### Tech Lead decisions (2026-11-30)
+
+| Question | Decision | Effect on the plan |
+| --- | --- | --- |
+| OQ-45 | Proposed default confirmed: keep the MOCO user ID, email, active flag and role. | AIAD-266, AIAD-268 briefs: "decided". |
+| OQ-46 | Yes: the mapping screen may use the project ID and name from time entries. | AIAD-157, AIAD-182, AIAD-191, AIAD-266 briefs: "decided". |
+| OQ-47a | Proposed default confirmed: no Admin screen or API for the area config; the `aiad_owner` CLI (AIAD-267) changes it. | AIAD-155, AIAD-202, AIAD-266, AIAD-267 briefs: "decided". |
+| OQ-47b | Do not delete off-area data. Off stops the fetch and deletes nothing; the project needs all MOCO data later. | Purge task deleted (its key AIAD-269 now names the `since` task); AIAD-154, AIAD-186, AIAD-264, AIAD-265, AIAD-266, AIAD-267 updated. |
+| OQ-48 | Confirmed: questions on on-hold data answer "no data yet". | AIAD-150, AIAD-173, AIAD-213 briefs: "decided". |
+| AIAD-167 | Live MOCO contact lookups are allowed (not a sync, nothing stored). Use the MOCO MCP server if OQ-26 supports it, otherwise the read-only API. | AIAD-167 brief and item widened. |
+| AIAD-138 decision 2 | Option (b): a follow-up task passes the `since` high-water mark. | New AIAD-269 (`since`) and AIAD-270 (worker wiring). |
 
 ### Parked
 
@@ -331,25 +347,26 @@ AIAD-266 is risk:high: it changes which personal data AIAD reads and stores, and
 | AIAD-147 | Query allowlist holds only metrics in scope; a deferred metric gives 422. |
 | AIAD-150 | COO approves billable ratio, pipeline and delivery health; six deferred metrics stay draft; OQ-48 for questions. |
 | AIAD-157 | MOCO side = project rows (ID and name) from time entries; no MOCO clients; depends on AIAD-266. |
-| AIAD-167 | `live_lookup_moco` = time entry descriptions only; MOCO contact lookup waits for the wider scope. |
+| AIAD-167 | `live_lookup_moco` = time entry descriptions and contact details, live only, nothing stored (Tech Lead 2026-11-30); MCP if OQ-26 supports it, otherwise the API. |
 | AIAD-173 | Metric cases on metrics in scope; at least two deferred-metric cases expect "no data yet" (OQ-48). |
 | AIAD-182 | Client 360 API without revenue, forecast, margin and budget burn; dependency on AIAD-141 removed. |
 | AIAD-184 | Management Overview with hours, billable ratio, pipeline and delivery health; dependency on AIAD-141 removed. |
 | AIAD-185 | Capacity and Delivery without utilization. |
-| AIAD-186 | Never-store scan also checks that no record of an off MOCO area exists; depends on AIAD-266. |
+| AIAD-186 | Never-store scan on a fresh synthetic sync also checks that no record of an off MOCO area exists; earlier records of an area switched off later stay by design (OQ-47b); depends on AIAD-266. |
 | AIAD-191 | MOCO appears on the mapping screen only as time-entry project rows. |
 | AIAD-194 | Drill-down without invoices; dependency on AIAD-141 removed. |
 | AIAD-227 | Jira rules only; no margin targets; dependency on AIAD-141 removed; title changed. |
 | AIAD-228 | Thresholds screen without margin targets. |
-| AIAD-154, AIAD-155, AIAD-202, AIAD-213 | Scope note only: reconcile skips off areas; no Admin API or screen for the area config; deferred-metric eval questions (OQ-48). |
+| AIAD-154, AIAD-155, AIAD-202, AIAD-213 | Scope note only: reconcile skips off areas and keeps their earlier records (OQ-47b); no Admin API or screen for the area config; deferred-metric eval questions (OQ-48). |
 
-AIAD-138 (in progress on its own branch) has no state change. Its comment says how the MOCO factory passes the area config; the two PRs touch different files.
+AIAD-138 (in progress on its own branch) has no state change. Its comments name AIAD-269 and AIAD-270. The MOCO factory with `load_areas()` is part of AIAD-270.
 
 ### Risks of the re-plan
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | AIAD-266 grows over 400 lines (connector, mapping stubs, config, tests) | Longer review before the key can be entered | The brief names the split point: the mapping stub rows go to a second PR. |
-| AIAD-266 and AIAD-138 both wire the MOCO connector | Merge conflict or a factory without the area config | Safe default in the constructor (users, absences, time entries); the second PR to merge wires `load_areas()`. |
+| A factory without the area config | MOCO areas that are off are read | Safe default in the `MocoConnector` constructor (users, absences, time entries); AIAD-270 depends on AIAD-266 and calls `load_areas()`. |
+| AIAD-270 grows over 400 lines (three factories, registry, MOCO mapping hook, `people.match` trigger) | Longer review before the first real sync | The brief names the split point: the MOCO mapping hook and the `people.match` trigger go to a second PR. |
 | Curated views of AIAD-140 for utilization and budget burn stay in the database | A deferred metric could show an empty or wrong number | AIAD-147 keeps them out of the query allowlist; AIAD-150 keeps their definitions draft. |
-| OQ-45 to OQ-47 answers differ from the proposed defaults | Rework of AIAD-266 to AIAD-269 | The briefs state the defaults as assumptions; the Orchestrator updates the briefs before a task starts. |
+| Jira and TeamOS records have no `raw` → `core` mapping step in the worker (only MOCO has `map_moco`) | Jira and TeamOS data stops in `raw` | Out of scope of AIAD-270; the Orchestrator checks whether a task covers it and asks the planner for one if not. |

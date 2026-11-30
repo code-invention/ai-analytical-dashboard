@@ -2,8 +2,8 @@
 
 **Story:** AIAD-21 · **Requirement IDs:** REQ-009, REQ-075, REQ-057, REQ-010 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — Deletes personal data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-138, AIAD-145, AIAD-134, AIAD-136
-**Scope note (MOCO scope, Management 2026-11-30):** MOCO `reconcile()` returns IDs only for the areas that are on (AIAD-266). Treat a missing entity key as "not reconciled", never as "all deleted". Removing the records of a switched-off area is AIAD-269, not this task.
+**Depends on:** AIAD-138, AIAD-270 (use its `make_open_connector` for the `sync.reconcile` handler), AIAD-145, AIAD-134, AIAD-136
+**Scope note (MOCO scope, Management 2026-11-30):** MOCO `reconcile()` returns IDs only for the areas that are on (AIAD-266). Treat a missing entity key as "not reconciled", never as "all deleted". Switching a MOCO area off stops the fetch and deletes nothing: the reconciliation does not touch the records of an off area that AIAD stored earlier (OQ-47b, decided, Tech Lead 2026-11-30; the project needs all MOCO data later). Add a test: stored records of an off MOCO area stay after the reconciliation.
 **Branch:** `feat/AIAD-154-nightly-reconciliation` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 

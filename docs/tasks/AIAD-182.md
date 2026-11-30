@@ -3,7 +3,7 @@
 **Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-017, REQ-053 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — Combines personal and financial data per client. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-152, AIAD-157, AIAD-158
-**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Revenue and forecast, margin, and budget burn per project are deferred (REQ-030 partial deferral), so the dependency on AIAD-141 is removed. Hours per person for a client come from MOCO time entries through the confirmed link of their MOCO project row (ID and name, AIAD-266 and AIAD-157; OQ-46 proposed default).
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Revenue and forecast, margin, and budget burn per project are deferred (REQ-030 partial deferral), so the dependency on AIAD-141 is removed. Hours per person for a client come from MOCO time entries through the confirmed link of their MOCO project row (ID and name, AIAD-266 and AIAD-157; OQ-46 decided, Tech Lead 2026-11-30).
 **Branch:** `feat/AIAD-182-client-360-api` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 

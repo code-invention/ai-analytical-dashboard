@@ -17,7 +17,7 @@ An operator can list the MOCO areas of a tenant with their state, and switch are
 - Follow the existing operator commands in `cli.py`: `tenant-groups set` and `excluded-pages import` open an engine on `get_settings().owner_database_url()` (`aiad_owner`, BYPASSRLS), report an unknown tenant through the foreign key error, and print one result line.
 - Storage: `app.connector.config` jsonb, key `areas`, row `(tenant_id, 'moco')` (migration `0008_sync_tables.py`). The row may not exist yet: insert it with `enabled` left at its default, or merge into the existing `config` with `config || jsonb_build_object('areas', ...)`, so other config keys stay.
 - `show` prints every area from `AREAS` with `on` or `off`, the default applied (REQ-086 criterion 1). `set` validates the area names against `AREAS` and rejects an area that is in both `--on` and `--off`; it writes the full `areas` object, so the stored state is explicit.
-- Requirement text: `docs/requirements.md` (`### REQ-086`). OQ-47 (a), proposed default: no Admin screen or API; the delivery team changes the config through a reviewed `risk:high` change after a Management decision. This CLI is that path; the runbook entry is part of AIAD-222.
+- Requirement text: `docs/requirements.md` (`### REQ-086`). OQ-47 (a), decided (Tech Lead 2026-11-30): no Admin screen or API; the delivery team changes the config through a reviewed `risk:high` change after a Management decision. This CLI is that path; the runbook entry is part of AIAD-222.
 - Architecture `docs/architecture.md` §3 roles table lists the `aiad_owner` operator commands; add `aiad moco-areas set` to that row in this PR (one line).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
@@ -29,7 +29,7 @@ An operator can list the MOCO areas of a tenant with their state, and switch are
 
 ## Out of scope
 - An Admin API or screen for the areas (AIAD-155 and AIAD-202 must not expose `config.areas`).
-- Deleting records of an area that is switched off (AIAD-269).
+- Deleting records of an area that is switched off. Not planned: `set --off` stops the fetch and deletes nothing; earlier records stay (OQ-47b, decided, Tech Lead 2026-11-30).
 
 ## Done when
 - [ ] Given a tenant without config, when `aiad moco-areas show <tenant>` runs, then it lists all nine areas, with users, absences and time entries `on` and the others `off` (REQ-086).

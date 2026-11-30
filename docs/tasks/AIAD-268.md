@@ -19,11 +19,11 @@ The MOCO user sync keeps the user's role name, next to the name and team that AI
   - `docs/architecture.md` §9 PII inventory: add "role" to the row "Person name, company email, team, active flag" (one line)
 - Today the `user` allowlist is `id, firstname, lastname, email, active, unit.id, unit.name`; `_upsert_user()` writes `name`, `email`, `active` to `core.person` and the unit as the team.
 - The MOCO user API returns the role as an object with `id` and `name`. If the API payload has no role object, `role` stays `NULL`; do not guess it from another field. Check the field name against the MOCO API documentation (https://hundertzehn.github.io/mocoapp-api-docs/sections/users.html) and say in the PR what you found.
-- Requirement text: `docs/requirements.md` (`### REQ-003`, `### REQ-077`). Open question OQ-45 in `docs/open-questions.md`.
+- Requirement text: `docs/requirements.md` (`### REQ-003`, `### REQ-077`). OQ-45 in `docs/open-questions.md` (decided, Tech Lead 2026-11-30).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
-## Assumptions
-- **OQ-45 (proposed default):** "role" is the role field of the MOCO user API. If the Tech Lead answers OQ-45 differently before this task starts, the Orchestrator updates this brief first.
+## Decisions
+- **OQ-45, decided (Tech Lead 2026-11-30):** "role" is the role field of the MOCO user API (the proposed default is confirmed).
 - Person matching (AIAD-139) uses the email only; the role does not change the match.
 
 ## Constraints

@@ -19,7 +19,9 @@ This story stays in `backlog` until Management widens the scope. Tasks that need
 - Excluded areas: employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, internal cost rates (REQ-003).
 - Deferred requirement parts: REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032, REQ-053 ("Deferred: MOCO scope (Management, 2026-11-30)" in docs/requirements.md).
 - Parked tasks that depend on this story: AIAD-141.
+- Switching an area off stops the fetch and deletes nothing; the reconciliation does not touch earlier records of an off area (Tech Lead 2026-11-30, OQ-47b). The project needs all MOCO data later, so there is no purge task for off areas (the purge task is deleted). When the scope widens, a backfill of the area (manual sync trigger, AIAD-137) fills the gap, and the idempotent raw upsert updates the earlier records.
 - Do not move this story to `done` before the scope widens.
 
 ## Log
 - 2026-11-30 (planner): created
+- 2026-11-30 (planner): OQ-47b decided (Tech Lead 2026-11-30): off stops the fetch and deletes nothing; the purge task deleted, not parked here (its key AIAD-269 now names the since task).
