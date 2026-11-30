@@ -43,11 +43,15 @@ def _prop(page: Mapping[str, Any], name: str, *types: str) -> Mapping[str, Any]:
     return {}
 
 
-REDACTED = "[excluded page]"
+REDACTED = "[mention]"
 
 
-def plain_text(parts: Any, excluded: Collection[str]) -> str | None:
-    """Join rich text; a mention of an excluded page is replaced, so its title cannot leak."""
+def plain_text(parts: Any) -> str | None:
+    """Join rich text with every mention replaced.
+
+    A mention carries the real title or name of its target (a child of an excluded page, a
+    database, a person), so it is redacted whatever the target is. Date mentions are kept.
+    """
     if not isinstance(parts, list):
         return None
     out: list[str] = []
@@ -55,18 +59,17 @@ def plain_text(parts: Any, excluded: Collection[str]) -> str | None:
         if not isinstance(part, Mapping):
             continue
         mention = part.get("mention")
-        target = mention.get("page") if isinstance(mention, Mapping) else None
-        if isinstance(target, Mapping) and source_id(target.get("id")) in excluded:
+        if isinstance(mention, Mapping) and mention.get("type") != "date":
             out.append(REDACTED)
         else:
             out.append(str(part.get("plain_text", "")))
     return "".join(out).strip() or None
 
 
-def title_of(page: Mapping[str, Any], excluded: Collection[str]) -> str | None:
+def title_of(page: Mapping[str, Any]) -> str | None:
     for prop in (page.get("properties") or {}).values():
         if isinstance(prop, Mapping) and prop.get("type") == "title":
-            return plain_text(prop.get("title"), excluded)
+            return plain_text(prop.get("title"))
     return None
 
 
@@ -87,7 +90,7 @@ def map_project(page: Mapping[str, Any], excluded: Collection[str]) -> dict[str,
     people = _prop(page, "Team", "people").get("people") or []
     roles = _prop(page, "Roles", "multi_select").get("multi_select") or []
     return {
-        "name": title_of(page, excluded),
+        "name": title_of(page),
         "client_ids": _relation_ids(page, "Client", excluded),
         "status": _option(page, "Status"),
         "team_ids": [str(p["id"]) for p in people if isinstance(p, Mapping) and p.get("id")],
@@ -96,9 +99,9 @@ def map_project(page: Mapping[str, Any], excluded: Collection[str]) -> dict[str,
     }
 
 
-def map_client(page: Mapping[str, Any], excluded: Collection[str]) -> dict[str, Any]:
+def map_client(page: Mapping[str, Any]) -> dict[str, Any]:
     return {
-        "name": title_of(page, excluded),
+        "name": title_of(page),
         "status": _option(page, "Status"),
         "website": _prop(page, "Website", "url").get("url"),
         "industry": _option(page, "Industry"),
@@ -106,14 +109,14 @@ def map_client(page: Mapping[str, Any], excluded: Collection[str]) -> dict[str, 
     }
 
 
-def map_document(page: Mapping[str, Any], kind: str, excluded: Collection[str]) -> dict[str, Any]:
+def map_document(page: Mapping[str, Any], kind: str) -> dict[str, Any]:
     parent = page.get("parent")
     parent_type = parent.get("type") if isinstance(parent, Mapping) else None
     parent_id = (
         source_id(parent.get(parent_type)) if parent_type and isinstance(parent, Mapping) else None
     )
     return {
-        "title": title_of(page, excluded),
+        "title": title_of(page),
         "url": page.get("url"),
         "last_edited": page.get("last_edited_time"),
         "kind": kind,

@@ -103,16 +103,17 @@ class TeamOsConnector:
                 break
             truncated = fetched == MAX_LIVE_BLOCK_PAGES
         return {
-            "title": mapping.title_of(page, self._excluded),
+            "title": mapping.title_of(page),
             "last_edited": page.get("last_edited_time"),
             "text": "\n".join(line for line in lines if line),
             "truncated": truncated,
         }
 
-    def _block_text(self, block: Mapping[str, Any]) -> str:
+    @staticmethod
+    def _block_text(block: Mapping[str, Any]) -> str:
         body = block.get(str(block.get("type")))
         parts = body.get("rich_text") if isinstance(body, Mapping) else None
-        return mapping.plain_text(parts, self._excluded) or ""
+        return mapping.plain_text(parts) or ""
 
     async def _refresh(self) -> None:
         loaded = await self._load_excluded()
@@ -174,10 +175,8 @@ class TeamOsConnector:
             records.append(RawRecord(kind, page_id, mapping.map_project(page, self._excluded)))
         elif database == self._clients_db:
             kind = "client"
-            records.append(RawRecord(kind, page_id, mapping.map_client(page, self._excluded)))
-        records.append(
-            RawRecord("document", page_id, mapping.map_document(page, kind, self._excluded))
-        )
+            records.append(RawRecord(kind, page_id, mapping.map_client(page)))
+        records.append(RawRecord("document", page_id, mapping.map_document(page, kind)))
         return records
 
     async def _is_excluded(self, page: Mapping[str, Any]) -> bool:

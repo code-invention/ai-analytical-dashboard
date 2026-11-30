@@ -9,6 +9,7 @@ import httpx
 import pytest
 import respx
 
+from aiad.connectors.teamos import mapping
 from aiad.connectors.teamos.connector import (
     MAX_LIVE_BLOCK_PAGES,
     NOTION_VERSION,
@@ -385,30 +386,48 @@ async def test_req005_live_lookup_follows_blocks_and_flags_truncation(
     assert result["truncated"] is True
 
 
-def _mention(target: str, text: str) -> dict[str, Any]:
-    return {
-        "type": "mention",
-        "plain_text": text,
-        "mention": {"type": "page", "page": {"id": target}},
-    }
+def _mention(kind: str, target: str, text: str) -> dict[str, Any]:
+    body = {"type": kind, kind: {"id": target}}
+    return {"type": "mention", "plain_text": text, "mention": body}
+
+
+HIDDEN_TITLE = "Salary review Jane Doe"
+HR_CHILD = uid(60)
+UNREADABLE = uid(61)  # not in the fake workspace: answers 404
 
 
 @pytest.mark.req("REQ-057")
-async def test_req057_mention_of_excluded_page_is_redacted_in_titles_and_live_text(
-    router: respx.MockRouter,
+@pytest.mark.parametrize(
+    "mention",
+    [
+        _mention("page", HR_CHILD, HIDDEN_TITLE),
+        _mention("database", uid(62), HIDDEN_TITLE),
+        _mention("page", UNREADABLE, HIDDEN_TITLE),
+        _mention("page", HR, HIDDEN_TITLE),
+    ],
+    ids=["child-of-excluded", "database", "target-404", "excluded"],
+)
+async def test_req057_mentions_never_carry_a_target_title(
+    router: respx.MockRouter, mention: dict[str, Any]
 ) -> None:
-    title = [
-        {"plain_text": "Plan for "},
-        _mention(HR, "Secret HR Title"),
-        _mention(uid(2), "Open Page"),
-    ]
+    title = [{"plain_text": "See "}, mention, {"type": "text", "plain_text": " done"}]
     doc = page(1, {"type": "workspace"})
     doc["properties"]["Name"]["title"] = title
-    nodes = {uid(1).replace("-", ""): doc}
+    child = page(60, {"type": "page_id", "page_id": HR})
+    nodes = {uid(1).replace("-", ""): doc, HR_CHILD.replace("-", ""): child}
     conn, _ = build(router, [doc], excluded=[HR], nodes=nodes, block_text=title)
-    dumped = json.dumps([dict(r.payload) for r in await collect(conn)])
-    assert "Secret HR Title" not in dumped
-    assert "Plan for [excluded page]Open Page" in dumped
+    records = await collect(conn)
+    assert records
+    assert "Salary" not in json.dumps([dict(r.payload) for r in records])
+    assert all(
+        r.payload.get("name", r.payload.get("title")) == "See [mention] done" for r in records
+    )
     live = await conn.live_lookup("page", uid(1))
-    assert "Secret HR Title" not in json.dumps(live)
-    assert "[excluded page]" in live["text"]
+    assert HIDDEN_TITLE not in json.dumps(live)
+    assert live["text"] == "See [mention] done"
+
+
+@pytest.mark.req("REQ-057")
+def test_req057_date_mentions_are_kept() -> None:
+    date = {"type": "mention", "plain_text": "2026-01-05", "mention": {"type": "date"}}
+    assert mapping.plain_text([date]) == "2026-01-05"
