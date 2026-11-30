@@ -2,7 +2,7 @@
 key: AIAD-141
 type: task
 title: Create curated revenue, revenue forecast, project margin and unbilled hours
-status: ready
+status: backlog
 parent: AIAD-31
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1380
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/117
 ---
 ## Goal
 `curated.agg_invoice_monthly` and the views `v_revenue`, `v_revenue_forecast`, `v_project_margin` (Management only; uses internal cost rates) and `v_unbilled_hours`.
@@ -31,3 +32,5 @@ Brief: [docs/tasks/AIAD-141.md](../../tasks/AIAD-141.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30 (orchestrator): ready -> backlog
+- 2026-11-30 (orchestrator): Parked: blocked by MOCO scope (Management 2026-11-30). Invoices, planned billing and internal cost rates are not synced for now; revenue and margin metrics are deferred until the scope widens (Tech Lead decision 3a/3d). Draft PR #117 keeps the branch.
