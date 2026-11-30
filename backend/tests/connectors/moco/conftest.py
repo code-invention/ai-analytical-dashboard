@@ -7,6 +7,7 @@ import httpx
 import pytest
 import respx
 
+from aiad.connectors.moco.areas import ALL_ENTITIES
 from aiad.connectors.moco.connector import MocoConnector
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
@@ -84,4 +85,4 @@ def connector(recorder: CallRecorder) -> Iterator[MocoConnector]:
     with respx.mock(base_url=BASE, assert_all_called=False) as router:
         recorder.install(router)
         client = SourceClient("moco", BASE, budget)
-        yield MocoConnector(client, today=lambda: TODAY, page_size=2)
+        yield MocoConnector(client, today=lambda: TODAY, page_size=2, areas=ALL_ENTITIES)

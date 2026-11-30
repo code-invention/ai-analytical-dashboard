@@ -11,6 +11,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.connectors.moco.areas import ALL_ENTITIES
 from aiad.connectors.moco.connector import DESCRIPTION, MocoConnector, _months_back
 from aiad.connectors.moco.mapping import (
     CoreCounts,
@@ -96,7 +97,9 @@ async def test_req007_backfill_resumes_at_the_checkpointed_page(
 async def test_req007_resume_on_a_later_day_keeps_the_cursor_window(
     recorder: CallRecorder, connector: MocoConnector
 ) -> None:
-    later = MocoConnector(connector._client, today=lambda: date(2026, 12, 20), page_size=2)
+    later = MocoConnector(
+        connector._client, today=lambda: date(2026, 12, 20), page_size=2, areas=ALL_ENTITIES
+    )
     await _collect(later.backfill(f"time_entry:1:{WINDOW}"))
     assert recorder.calls[0].url.params["from"] == "2024-11-26"
     assert recorder.calls[0].url.params["to"] == "2026-11-26"
@@ -141,7 +144,9 @@ async def test_req008_incremental_selects_by_modification_time_not_record_date(
     # The window is kept in the cursor, in the incremental shape.
     assert pages[0].next_cursor == "user:2:2026-10-22"
     recorder.calls.clear()
-    later = MocoConnector(connector._client, today=lambda: date(2026, 12, 20), page_size=2)
+    later = MocoConnector(
+        connector._client, today=lambda: date(2026, 12, 20), page_size=2, areas=ALL_ENTITIES
+    )
     await _collect(later.incremental("time_entry:1:2026-10-22"))
     assert recorder.calls[0].url.params["updated_after"] == "2026-10-22T00:00:00Z"
 
@@ -269,26 +274,16 @@ async def _sync(engine: AsyncEngine, connector: MocoConnector) -> CoreCounts:
     return await run_job(engine, TENANT, job)
 
 
-async def _seed_project(engine: AsyncEngine) -> None:
-    async def job(session: AsyncSession) -> None:
-        params = {"t": TENANT}
-        await session.execute(
-            text(
-                "INSERT INTO core.project (tenant_id, source, source_id, name)"
-                " VALUES (:t, 'moco', '2001', 'Synthetic Project')"
-            ),
-            params,
-        )
-        await session.execute(
-            text(
-                "INSERT INTO core.task (tenant_id, source, source_id, project_id, name)"
-                " SELECT :t, 'moco', '4001', id, 'Build' FROM core.project"
-                " WHERE tenant_id = :t AND source_id = '2001'"
-            ),
-            params,
-        )
+async def _defer_time_entries(engine: AsyncEngine, connector: MocoConnector) -> CoreCounts:
+    """Store everything, but map only the time entries: their people are not in core yet."""
+    records = _records(await _collect(connector.backfill(None)))
 
-    await run_job(engine, TENANT, job)
+    async def job(session: AsyncSession) -> CoreCounts:
+        await write_raw(session, TENANT, DESCRIPTION, records)
+        entries = [r for r in records if r.entity == "time_entry"]
+        return await map_people_time(session, TENANT, entries)
+
+    return await run_job(engine, TENANT, job)
 
 
 async def _scalars(engine: AsyncEngine, sql: str) -> list[Any]:
@@ -316,7 +311,6 @@ async def moco_db(worker_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
 async def test_req003_req077_full_sync_leaves_no_never_store_value_in_raw_or_core(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _seed_project(moco_db)
     with structlog.testing.capture_logs() as logs:
         await _sync(moco_db, connector)
     log_dump = "".join(str(event) for event in logs)
@@ -335,7 +329,6 @@ async def test_req003_req077_full_sync_leaves_no_never_store_value_in_raw_or_cor
 async def test_req003_req077_absence_stores_only_person_and_dates(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _seed_project(moco_db)
     await _sync(moco_db, connector)
     columns = await _scalars(
         moco_db,
@@ -362,7 +355,6 @@ async def test_req003_req077_absence_stores_only_person_and_dates(
 async def test_req003_people_contracts_and_time_entries_map_into_core(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _seed_project(moco_db)
     counts = await _sync(moco_db, connector)
     assert (counts.upserted, counts.deferred) == (7, 0)
     people = await _scalars(moco_db, "SELECT name || '|' || active FROM core.person ORDER BY name")
@@ -390,7 +382,6 @@ async def test_req003_people_contracts_and_time_entries_map_into_core(
 async def test_req007_a_second_run_creates_no_duplicates(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _seed_project(moco_db)
     await _sync(moco_db, connector)
     await _sync(moco_db, connector)
     for table, expected in (
@@ -404,22 +395,21 @@ async def test_req007_a_second_run_creates_no_duplicates(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-003")
-async def test_req003_time_entries_wait_for_their_project(
+async def test_req003_time_entries_wait_for_their_person(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    counts = await _sync(moco_db, connector)
+    counts = await _defer_time_entries(moco_db, connector)
     assert counts.deferred == 2
     assert await _scalars(moco_db, "SELECT 1 FROM core.time_entry") == []
 
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-003")
-async def test_req003_a_deferred_time_entry_is_mapped_once_its_project_exists(
+async def test_req003_a_deferred_time_entry_is_mapped_once_its_person_exists(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    first = await _sync(moco_db, connector)
+    first = await _defer_time_entries(moco_db, connector)
     assert first.deferred == 2
-    await _seed_project(moco_db)
 
     async def later_run(session: AsyncSession) -> CoreCounts:
         # A page without time entries leaves the backlog alone and counts no deferrals.
@@ -437,8 +427,8 @@ async def test_req003_a_deferred_time_entry_is_mapped_once_its_project_exists(
 async def test_req003_unmappable_deferred_entries_do_not_starve_a_mappable_one(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _sync(moco_db, connector)
-    # Their source ids sort before the real ones, and their project never exists.
+    await _defer_time_entries(moco_db, connector)
+    # Their source ids sort before the real ones, and their person never exists.
     stuck = [
         RawRecord(
             "time_entry",
@@ -448,9 +438,9 @@ async def test_req003_unmappable_deferred_entries_do_not_starve_a_mappable_one(
                 "date": "2026-11-02",
                 "hours": 1.0,
                 "billable": True,
-                "project": {"id": 9999},
+                "project": {"id": 2001},
                 "task": None,
-                "user": {"id": 9001},
+                "user": {"id": 8888},
             },
         )
         for i in (1, 2)
@@ -460,7 +450,12 @@ async def test_req003_unmappable_deferred_entries_do_not_starve_a_mappable_one(
         await write_raw(session, TENANT, DESCRIPTION, stuck)
 
     await run_job(moco_db, TENANT, add)
-    await _seed_project(moco_db)
+    users = await _user_records(connector)
+
+    async def people(session: AsyncSession) -> CoreCounts:
+        return await map_people_time(session, TENANT, users)
+
+    await run_job(moco_db, TENANT, people)
 
     async def run(session: AsyncSession) -> CoreCounts:
         return await map_deferred_time_entries(session, TENANT, limit=1)
@@ -504,7 +499,12 @@ def _moco_with(
         recorder.install(router)
         yield (
             recorder,
-            MocoConnector(SourceClient("moco", BASE, budget), today=lambda: TODAY, page_size=10),
+            MocoConnector(
+                SourceClient("moco", BASE, budget),
+                today=lambda: TODAY,
+                page_size=10,
+                areas=ALL_ENTITIES,
+            ),
         )
 
 
@@ -595,15 +595,14 @@ async def test_req003_contracts_and_absences_of_an_unknown_person_are_deferred(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-003")
-async def test_req003_a_mapped_entry_that_moves_to_an_unknown_project_loses_its_core_row(
+async def test_req003_a_moved_entry_follows_its_new_id_and_name_project(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:
-    await _seed_project(moco_db)
     await _sync(moco_db, connector)
     moved = next(
         r for r in _records(await _collect(connector.backfill(None))) if r.source_id == "3001"
     )
-    payload = {**moved.payload, "project": {"id": 2002}, "task": None}
+    payload = {**moved.payload, "project": {"id": 2002, "name": "Moved To"}, "task": None}
 
     async def move(session: AsyncSession) -> CoreCounts:
         record = RawRecord("time_entry", "3001", payload)
@@ -611,28 +610,10 @@ async def test_req003_a_mapped_entry_that_moves_to_an_unknown_project_loses_its_
         return await map_people_time(session, TENANT, [record])
 
     counts = await run_job(moco_db, TENANT, move)
-    assert counts.deferred == 1
-    left = await _scalars(moco_db, "SELECT source_id FROM core.time_entry")
-    assert left == ["3002"]
-
-    async def add_project(session: AsyncSession) -> None:
-        await session.execute(
-            text(
-                "INSERT INTO core.project (tenant_id, source, source_id, name)"
-                " VALUES (:t, 'moco', '2002', 'Moved To')"
-            ),
-            {"t": TENANT},
-        )
-
-    await run_job(moco_db, TENANT, add_project)
-
-    async def retry(session: AsyncSession) -> CoreCounts:
-        return await map_deferred_time_entries(session, TENANT)
-
-    assert (await run_job(moco_db, TENANT, retry)).upserted == 1
+    assert (counts.upserted, counts.deferred) == (1, 0)
     projects = await _scalars(
         moco_db,
-        "SELECT p.source_id FROM core.time_entry e JOIN core.project p ON p.id = e.project_id"
-        " WHERE e.source_id = '3001'",
+        "SELECT p.source_id || '|' || p.name FROM core.time_entry e"
+        " JOIN core.project p ON p.id = e.project_id WHERE e.source_id = '3001'",
     )
-    assert projects == ["2002"]
+    assert projects == ["2002|Moved To"]
