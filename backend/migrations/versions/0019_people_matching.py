@@ -104,6 +104,8 @@ $$;
 """  # noqa: S608
 
 # An identity of one source moved to another person: the records of that source follow it.
+# Records do not name the external user. When the old person keeps another identity of the
+# source, the function changes nothing and the next sync sets person_id again.
 _MOVE_RECORDS = f"""
 CREATE FUNCTION core.move_source_records(p_from uuid, p_into uuid, p_source text)
 RETURNS void
@@ -116,7 +118,9 @@ BEGIN
     RAISE EXCEPTION 'role admin or worker required' USING ERRCODE = '42501';
   END IF;
   IF p_from = p_into
-     OR NOT EXISTS (SELECT 1 FROM core.person WHERE tenant_id = v_tenant AND id = p_into) THEN
+     OR NOT EXISTS (SELECT 1 FROM core.person WHERE tenant_id = v_tenant AND id = p_into)
+     OR EXISTS (SELECT 1 FROM core.person_identity
+                WHERE tenant_id = v_tenant AND person_id = p_from AND source = p_source) THEN
     RETURN;
   END IF;
   UPDATE core.employment_contract SET person_id = p_into

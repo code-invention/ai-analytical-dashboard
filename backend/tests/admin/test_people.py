@@ -465,3 +465,92 @@ async def test_req018_the_functions_refuse_a_session_without_roles(
         await conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": A})
         with pytest.raises(Exception, match="role admin required"):
             await conn.execute(text("SELECT * FROM core.admin_unmatched_people()"))
+
+
+def _entry(url: str, sid: str, source: str, person: str) -> None:
+    _sql(
+        url,
+        "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id,"
+        " entry_date, hours, billable) VALUES (:t, :s, :i, :p, :j, '2026-01-05', 2, true)",
+        t=A,
+        s=source,
+        i=sid,
+        p=person,
+        j=PROJECT,
+    )
+
+
+def _project(url: str) -> None:
+    _sql(
+        url,
+        "INSERT INTO core.project (id, tenant_id, source, source_id, name)"
+        " VALUES (:p, :t, 'moco', 'p1', 'Synthetic project')",
+        p=PROJECT,
+        t=A,
+    )
+
+
+async def _put(app_engine: AsyncEngine, person: str, identities: list[tuple[str, str]]) -> int:
+    body = {"identities": [{"source": s, "externalId": e} for s, e in identities]}
+    async with _client(_app(app_engine)) as client:
+        return (await client.put(f"/api/admin/people/{person}/identities", json=body)).status_code
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_a_manual_move_takes_the_records_of_its_source_only(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _project(migrated_url)
+    _person(migrated_url, P1, "Person One")
+    _person(migrated_url, P2, "Person Two")
+    _identity(migrated_url, P1, "entra", "o1", "one@example.test")
+    _identity(migrated_url, P1, "moco", "m1", "one@example.test")
+    _identity(migrated_url, P2, "jira", "j1", "two@example.test")
+    _entry(migrated_url, "w1", "moco", P1)
+    _entry(migrated_url, "w2", "jira", P1)
+
+    assert await _put(app_engine, P2, [("moco", "m1"), ("jira", "j1")]) == 200
+
+    assert _people(migrated_url)["moco:m1"] == P2
+    assert _sql(
+        migrated_url, "SELECT manual_override FROM core.person_identity WHERE source = 'moco'"
+    ) == [(True,)]
+    entries = dict(_sql(migrated_url, "SELECT source, person_id::text FROM core.time_entry"))
+    assert entries == {"moco": P2, "jira": P1}
+    assert _sql(migrated_url, "SELECT 1 FROM core.person WHERE id = :p", p=P1) == [(1,)]
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_a_manual_move_of_the_last_identity_merges_the_old_person(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _project(migrated_url)
+    _person(migrated_url, P1, "Person One")
+    _person(migrated_url, P2, "Person Two")
+    _identity(migrated_url, P1, "moco", "m1", "one@example.test")
+    _identity(migrated_url, P2, "jira", "j1", "two@example.test")
+    _entry(migrated_url, "w1", "moco", P1)
+    _entry(migrated_url, "w2", "jira", P1)
+
+    assert await _put(app_engine, P2, [("moco", "m1")]) == 200
+
+    assert _sql(migrated_url, "SELECT 1 FROM core.person WHERE id = :p", p=P1) == []
+    entries = dict(_sql(migrated_url, "SELECT source, person_id::text FROM core.time_entry"))
+    assert entries == {"moco": P2, "jira": P2}
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_records_stay_when_the_old_person_keeps_another_identity_of_the_source(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _project(migrated_url)
+    _person(migrated_url, P1, "Person One")
+    _person(migrated_url, P2, "Person Two")
+    _identity(migrated_url, P1, "moco", "m1", "one@example.test")
+    _identity(migrated_url, P1, "moco", "m2", "one.b@example.test")
+    _entry(migrated_url, "w1", "moco", P1)
+
+    assert await _put(app_engine, P2, [("moco", "m2")]) == 200
+
+    assert _people(migrated_url)["moco:m2"] == P2
+    assert _sql(migrated_url, "SELECT person_id::text FROM core.time_entry") == [(P1,)]
