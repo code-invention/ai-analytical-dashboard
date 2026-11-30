@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-136.md](../../tasks/AIAD-136.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
 - 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30: Review follow-up: the incremental window is a fixed 2 days. When the worker is wired, incremental since must come from the last successful run, so edits made during a long outage are not lost.

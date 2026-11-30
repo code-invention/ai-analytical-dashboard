@@ -3,10 +3,15 @@
 Each mapper builds a new flat dict from named properties only. Free-text properties, people
 names and emails, and page bodies never enter the result; people are kept as Notion user IDs.
 `ALLOWLISTS` repeats the same names for the single raw write path.
+
+Known limit: `map_project` drops a client link only when the target page is itself on the
+excluded list, not when it is a child of one. Only the target page ID is kept, never content.
 """
 
 from collections.abc import Collection, Mapping
 from typing import Any
+
+from aiad.admin.excluded_pages import normalize_page_id
 
 PROJECT_FIELDS = frozenset({"name", "client_ids", "status", "team_ids", "roles", "last_edited"})
 CLIENT_FIELDS = frozenset({"name", "status", "website", "industry", "last_edited"})
@@ -18,14 +23,17 @@ ALLOWLISTS: Mapping[str, frozenset[str]] = {
 }
 
 
-def clean_id(value: Any) -> str | None:
-    """Canonical page ID (32 lower-case hex, no dashes) or None; same form as app.excluded_page."""
+def source_id(value: Any) -> str | None:
+    """Canonical ID of an ID that Notion returned, or None if it is not one.
+
+    Lenient on purpose: this reads API data. The excluded list is never read this way.
+    """
     if not isinstance(value, str):
         return None
-    page_id = value.strip().lower().replace("-", "")
-    if len(page_id) == 32 and all(c in "0123456789abcdef" for c in page_id):
-        return page_id
-    return None
+    try:
+        return normalize_page_id(value)
+    except ValueError:
+        return None
 
 
 def _prop(page: Mapping[str, Any], name: str, *types: str) -> Mapping[str, Any]:
@@ -57,7 +65,7 @@ def _option(page: Mapping[str, Any], name: str) -> str | None:
 
 def _relation_ids(page: Mapping[str, Any], name: str, excluded: Collection[str]) -> list[str]:
     values = _prop(page, name, "relation").get("relation") or []
-    ids = (clean_id(v.get("id")) for v in values if isinstance(v, Mapping))
+    ids = (source_id(v.get("id")) for v in values if isinstance(v, Mapping))
     # A link to an excluded page is data about that page, so it is dropped.
     return [i for i in ids if i is not None and i not in excluded]
 
@@ -89,7 +97,7 @@ def map_document(page: Mapping[str, Any], kind: str) -> dict[str, Any]:
     parent = page.get("parent")
     parent_type = parent.get("type") if isinstance(parent, Mapping) else None
     parent_id = (
-        clean_id(parent.get(parent_type)) if parent_type and isinstance(parent, Mapping) else None
+        source_id(parent.get(parent_type)) if parent_type and isinstance(parent, Mapping) else None
     )
     return {
         "title": title_of(page),

@@ -9,7 +9,12 @@ import httpx
 import pytest
 import respx
 
-from aiad.connectors.teamos.connector import POST_ALLOWLIST, TeamOsConnector
+from aiad.connectors.teamos.connector import (
+    MAX_LIVE_BLOCK_PAGES,
+    NOTION_VERSION,
+    POST_ALLOWLIST,
+    TeamOsConnector,
+)
 from aiad.connectors.teamos.mapping import ALLOWLISTS
 from aiad.sync.budget import RequestBudget
 from aiad.sync.contract import Connector, RawRecord
@@ -68,6 +73,7 @@ def make_responder(
     pages: list[dict[str, Any]],
     nodes: dict[str, dict[str, Any]] | None = None,
     per_page: int = 100,
+    block_pages: int = 1,
 ) -> Callable[[httpx.Request], httpx.Response]:
     workspace = {"parent": {"type": "workspace", "workspace": True}}
     nodes = {
@@ -91,7 +97,11 @@ def make_responder(
             )
         if path.endswith("/children"):
             block = {"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": "live text"}]}}
-            return httpx.Response(200, json={"results": [block]})
+            n = int(request.url.params.get("start_cursor") or 1)
+            more = n < block_pages
+            return httpx.Response(
+                200, json={"results": [block], "has_more": more, "next_cursor": str(n + 1)}
+            )
         node = nodes.get(path.rsplit("/", 1)[1].replace("-", ""))
         if node is None:
             return httpx.Response(404)
@@ -112,8 +122,11 @@ def build(
     excluded: Collection[str] = (),
     nodes: dict[str, dict[str, Any]] | None = None,
     per_page: int = 100,
+    block_pages: int = 1,
 ) -> tuple[TeamOsConnector, CallRecorder]:
-    recorder = CallRecorder(make_responder(pages, nodes, per_page), allowed_posts=POST_ALLOWLIST)
+    recorder = CallRecorder(
+        make_responder(pages, nodes, per_page, block_pages), allowed_posts=POST_ALLOWLIST
+    )
     recorder.install(router)
     client = SourceClient(
         "notion",
@@ -313,3 +326,54 @@ async def test_req005_connection_check_and_bad_database_id(router: respx.MockRou
             projects_database_id="nope",
             clients_database_id=CLIENTS_DB,
         )
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_database_under_unshared_page_is_dropped(router: respx.MockRouter) -> None:
+    # Fail closed: the parent page answers 404, so the excluded-pages check cannot clear it.
+    unshared = {"type": "page_id", "page_id": uid(50)}
+    nodes = {PROJECTS_DB.replace("-", ""): {"parent": unshared}}
+    pages = [page(1, in_db(PROJECTS_DB), PROJECT_PROPS), page(2, in_db(CLIENTS_DB), CLIENT_PROPS)]
+    conn, _ = build(router, pages, nodes=nodes)
+    assert ids(await collect(conn)) == {uid(2).replace("-", "")}
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_chain_deeper_than_the_cap_fails_closed(router: respx.MockRouter) -> None:
+    nodes: dict[str, dict[str, Any]] = {
+        uid(100 + n).replace("-", ""): {"parent": {"type": "page_id", "page_id": uid(101 + n)}}
+        for n in range(11)
+    }
+    nodes[uid(111).replace("-", "")] = {"parent": {"type": "workspace", "workspace": True}}
+    deep = page(4, {"type": "page_id", "page_id": uid(100)})
+    conn, _ = build(router, [deep], nodes=nodes)
+    assert await collect(conn) == []
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_notion_version_is_pinned() -> None:
+    assert NOTION_VERSION == "2022-06-28"
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_unparseable_excluded_id_fails_the_run(router: respx.MockRouter) -> None:
+    conn, _ = build(router, [page(1, {"type": "workspace"})], excluded=["not-an-id"])
+    with pytest.raises(ValueError, match="page ID"):
+        await collect(conn)
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_live_lookup_follows_blocks_and_flags_truncation(
+    router: respx.MockRouter,
+) -> None:
+    ok = page(1, {"type": "workspace"})
+    nodes = {uid(1).replace("-", ""): ok}
+    conn, _ = build(router, [], nodes=nodes, block_pages=3)
+    result = await conn.live_lookup("page", uid(1))
+    assert result["text"].count("live text") == 3
+    assert result["truncated"] is False
+    router.reset()
+    conn, _ = build(router, [], nodes=nodes, block_pages=MAX_LIVE_BLOCK_PAGES + 2)
+    result = await conn.live_lookup("page", uid(1))
+    assert result["text"].count("live text") == MAX_LIVE_BLOCK_PAGES
+    assert result["truncated"] is True

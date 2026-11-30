@@ -6,6 +6,11 @@ an unshared page never reaches AIAD. A page is skipped before any record is buil
 any ancestor, is on the excluded list; an ancestor that cannot be read fails closed. The list is
 loaded at the start of each run, so a page added to it takes effect on the next run. The cursor
 is the Notion search cursor; an incremental run stops at pages older than `INCREMENTAL_WINDOW`.
+
+Setup rules for the worker: send the header `Notion-Version: NOTION_VERSION` (2022-06-28, the
+model where a page in a database has a `database_id` parent; newer versions use
+`data_source_id`, which this code does not read). Connect the integration at a workspace-root
+page, so every ancestor of a shared page stays readable (see docs/runbook.md).
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
@@ -18,11 +23,13 @@ from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.http import SourceClient
 
 SOURCE = "notion"
+NOTION_VERSION = "2022-06-28"
 SEARCH = "/v1/search"
 POST_ALLOWLIST = frozenset({SEARCH})
 PAGE_SIZE = 100
 INCREMENTAL_WINDOW = timedelta(days=2)
 MAX_DEPTH = 10
+MAX_LIVE_BLOCK_PAGES = 5
 _PARENT_PATHS = {
     "page_id": "/v1/pages",
     "database_id": "/v1/databases",
@@ -67,7 +74,7 @@ class TeamOsConnector:
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         """Latest page text is fetched, never stored; excluded pages answer nothing."""
-        page_id = mapping.clean_id(ref)
+        page_id = mapping.source_id(ref)
         if kind != "page" or page_id is None:
             return {}
         await self._refresh()
@@ -80,15 +87,26 @@ class TeamOsConnector:
         page = response.json()
         if await self._is_excluded(page):
             return {}
-        blocks = await self._client.get(
-            f"/v1/blocks/{page_id}/children", params={"page_size": PAGE_SIZE}
-        )
-        blocks.raise_for_status()
-        lines = [self._block_text(b) for b in blocks.json().get("results", [])]
+        lines: list[str] = []
+        cursor: str | None = None
+        truncated = False
+        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
+            params: dict[str, Any] = {"page_size": PAGE_SIZE}
+            if cursor:
+                params["start_cursor"] = cursor
+            blocks = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
+            blocks.raise_for_status()
+            body = blocks.json()
+            lines.extend(self._block_text(b) for b in body.get("results", []))
+            cursor = body.get("next_cursor")
+            if not body.get("has_more") or not cursor:
+                break
+            truncated = fetched == MAX_LIVE_BLOCK_PAGES
         return {
             "title": mapping.title_of(page),
             "last_edited": page.get("last_edited_time"),
             "text": "\n".join(line for line in lines if line),
+            "truncated": truncated,
         }
 
     @staticmethod
@@ -99,7 +117,8 @@ class TeamOsConnector:
 
     async def _refresh(self) -> None:
         loaded = await self._load_excluded()
-        self._excluded = frozenset(i for raw in loaded if (i := mapping.clean_id(raw)) is not None)
+        # An unparseable ID raises: a silent drop on the exclusion list would be unsafe.
+        self._excluded = frozenset(normalize_page_id(raw) for raw in loaded)
         self._verdicts = {}
 
     async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
@@ -138,7 +157,7 @@ class TeamOsConnector:
         return edited if edited.tzinfo else edited.replace(tzinfo=UTC)
 
     async def _records(self, page: Mapping[str, Any]) -> list[RawRecord]:
-        page_id = mapping.clean_id(page.get("id"))
+        page_id = mapping.source_id(page.get("id"))
         gone = page.get("in_trash") or page.get("archived")
         if page_id is None or page.get("object") != "page" or gone:
             return []
@@ -147,7 +166,7 @@ class TeamOsConnector:
             return []
         parent = page.get("parent")
         database = (
-            mapping.clean_id(parent.get("database_id")) if isinstance(parent, Mapping) else None
+            mapping.source_id(parent.get("database_id")) if isinstance(parent, Mapping) else None
         )
         kind = "page"
         records: list[RawRecord] = []
@@ -161,7 +180,7 @@ class TeamOsConnector:
         return records
 
     async def _is_excluded(self, page: Mapping[str, Any]) -> bool:
-        page_id = mapping.clean_id(page.get("id"))
+        page_id = mapping.source_id(page.get("id"))
         if page_id is None or page_id in self._excluded:
             return True
         return await self._parent_excluded(page.get("parent"))
@@ -177,7 +196,9 @@ class TeamOsConnector:
                 break
             path = _PARENT_PATHS.get(str(kind))
             ref = (
-                mapping.clean_id(parent.get(kind)) if path and isinstance(parent, Mapping) else None
+                mapping.source_id(parent.get(kind))
+                if path and isinstance(parent, Mapping)
+                else None
             )
             if ref is None or ref in self._excluded:
                 break
