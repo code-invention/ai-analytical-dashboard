@@ -2,7 +2,7 @@
 key: AIAD-138
 type: task
 title: Schedule hourly incremental syncs from the last successful cursor
-status: ready
+status: in_progress
 parent: AIAD-20
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-138.md](../../tasks/AIAD-138.md) · Requirements: REQ-00
 - 2026-11-30 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30 (orchestrator): From AIAD-136 review: when the TeamOS worker is wired, (1) incremental since must come from the last successful run, not a fixed window; (2) the excluded-pages loader must fail closed under RLS: zero rows without tenant context must stop the run.
 - 2026-11-30 (backend-engineer): Sync-finish trigger deferred from AIAD-139: when a MOCO or Jira sync run finishes, enqueue the people.match job with a tenant-wide dedupe key (for example people.match:tenant). Until this is wired, matching does not run on its own; the outbox route people.match stays in place.
+- 2026-11-30 (backend-engineer): ready -> in_progress
