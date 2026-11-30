@@ -468,6 +468,45 @@ async def test_req003_unmappable_deferred_entries_do_not_starve_a_mappable_one(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-003")
+async def test_req003_entries_without_a_project_do_not_starve_a_mappable_one(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _defer_time_entries(moco_db, connector)
+    # Their person exists after the user page maps, but they have no project and sort first.
+    stuck = [
+        RawRecord(
+            "time_entry",
+            str(i),
+            {
+                "id": i,
+                "date": "2026-11-02",
+                "hours": 1.0,
+                "billable": True,
+                "project": None,
+                "task": None,
+                "user": {"id": 9001},
+            },
+        )
+        for i in (1, 2)
+    ]
+    users = await _user_records(connector)
+
+    async def setup(session: AsyncSession) -> None:
+        await write_raw(session, TENANT, DESCRIPTION, stuck)
+        await map_people_time(session, TENANT, users)
+
+    await run_job(moco_db, TENANT, setup)
+
+    async def run(session: AsyncSession) -> CoreCounts:
+        return await map_deferred_time_entries(session, TENANT, limit=1)
+
+    assert (await run_job(moco_db, TENANT, run)).upserted == 1
+    assert (await run_job(moco_db, TENANT, run)).upserted == 1
+    assert len(await _scalars(moco_db, "SELECT 1 FROM core.time_entry")) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
 async def test_req003_a_changed_user_email_reaches_the_identity(
     moco_db: AsyncEngine, connector: MocoConnector
 ) -> None:

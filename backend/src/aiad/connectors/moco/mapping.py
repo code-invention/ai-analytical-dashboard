@@ -216,6 +216,7 @@ async def map_deferred_time_entries(
     Each mapped entry leaves the backlog.
     """
     person = Record.payload["user"]["id"].astext
+    project = Record.payload["project"]["id"].astext
     query = (
         select(Record.source_id, Record.payload)
         .where(
@@ -227,6 +228,7 @@ async def map_deferred_time_entries(
                 TimeEntry.source == SOURCE,
                 TimeEntry.source_id == Record.source_id,
             ),
+            project.is_not(None),
             exists().where(
                 PersonIdentity.tenant_id == tenant_id,
                 PersonIdentity.source == SOURCE,
