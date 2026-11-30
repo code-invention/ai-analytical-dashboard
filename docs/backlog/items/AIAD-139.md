@@ -2,7 +2,7 @@
 key: AIAD-139
 type: task
 title: Match people across Entra ID, MOCO and Jira by email with manual overrides
-status: ready
+status: done
 parent: AIAD-30
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1360
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/116
 ---
 ## Goal
 After each sync a worker job links `core.person_identity` records of Entra (from `app.user_account`), MOCO and Jira with the same company email (case ignored) to one `core.person`; `GET /api/admin/people/unmatched` lists people without a match; `PUT /api/admin/people/{id}/identities` sets a manual override that later syncs keep.
@@ -35,3 +36,8 @@ Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: Jira is optional and off for Code Invention; matching must work with Entra and MOCO only.
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30: ready -> in_progress
+- 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30 (backend-engineer): Sync-finish trigger deferred from AIAD-139: when a MOCO or Jira sync run finishes, enqueue the people.match job with a tenant-wide dedupe key (for example people.match:tenant). Until this is wired, matching does not run on its own; the outbox route people.match stays in place.
+- 2026-11-30 (orchestrator): Orchestrator: the post-sync trigger for people.match is deferred to AIAD-138 (review r2 finding 3). AIAD-138 enqueues people.match with a per-tenant dedupe key when a MOCO or Jira sync run finishes, and replaces the per-event outbox dedupe for this route.
+- 2026-11-30 (orchestrator): in_review -> done
