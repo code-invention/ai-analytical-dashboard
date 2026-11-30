@@ -1,0 +1,8 @@
+[
+  {"id": 3001, "date": "2026-11-02", "hours": 7.5, "billable": true,
+   "description": "SYN-DESCRIPTION-secret client call",
+   "project": {"id": 2001, "name": "Synthetic Project"}, "task": {"id": 4001, "name": "Build"},
+   "user": {"id": 9001, "firstname": "Ada"}, "customer": {"id": 1, "name": "Synthetic GmbH"}},
+  {"id": 3002, "date": "2026-11-03", "hours": 2.25, "billable": false, "description": "SYN-DESC-2",
+   "project": {"id": 2001}, "task": null, "user": {"id": 9002}}
+]

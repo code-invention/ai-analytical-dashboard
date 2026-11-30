@@ -288,14 +288,14 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Person name, company email, team, active flag | MOCO, Entra ID, Jira | `core.person`, `core.person_identity`, `core.team_member`, `raw.record` | Management of the tenant; Admin on the people-mapping screen (name and email only) | While the source has it; reconciliation removes deletions; inactive persons kept while their time entries are inside the 24-month window (OQ-34) |
 | Jira user ID, assignee | Jira | `core.person_identity`, `core.issue` | Management | As above |
 | HubSpot owner name and email | HubSpot | `core.person_identity`, `core.deal` (`owner_id`) | Management | As above |
-| Employment contract target hours | MOCO | `core.employment_contract` | Management | Rolling 24 months + current year |
-| Absence ("absent" and dates only) | MOCO | `core.absence` | Management | Rolling 24 months + current year |
-| Time entries (date, hours, billable, project, task, person) | MOCO | `core.time_entry`, `curated.agg_hours_daily` | Management | Rolling 24 months + current year |
+| Employment contract target hours | MOCO | `core.employment_contract`, `raw.record` | Management | Rolling 24 months + current year |
+| Absence ("absent" and dates only) | MOCO | `core.absence`, `raw.record` | Management | Rolling 24 months + current year |
+| Time entries (date, hours, billable, project, task, person) | MOCO | `core.time_entry`, `curated.agg_hours_daily`, `raw.record` | Management | Rolling 24 months + current year |
 | Internal cost rate per person | MOCO | `core.internal_cost_rate` | Management only (separate policy) | Current and historic rates inside the window |
 | Per-person utilization, billable ratio, hours | derived | `curated` views and aggregates | Management | Derived; follows the base data |
 | Issue summaries and descriptions (free text, may name people) | Jira (Could) | `core.document_chunk` | Management (through search and AI answers) | While the source has it; deselected projects removed nightly |
 | TeamOS page text (may name client contacts) | Notion | `core.document`, `core.document_chunk` | Management | While shared and not excluded; excluded pages removed nightly |
-| Raw source payloads (may hold names, emails, free text) | Jira, TeamOS (Notion), HubSpot | `raw.record` | Management of the tenant (through curated views only) | Only for stored entities; removed with the source record |
+| Raw source payloads (may hold names, emails, free text) | Jira, TeamOS (Notion), HubSpot, MOCO | `raw.record` | Management of the tenant (through curated views only) | Only for stored entities; removed with the source record |
 | TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management | While shared and not excluded |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management | Until the suggestion is confirmed or rejected, then follows the link |
 | Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |

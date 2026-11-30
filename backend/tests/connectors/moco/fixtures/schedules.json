@@ -1,0 +1,5 @@
+[
+  {"id": 5001, "date": "2026-11-02", "user": {"id": 9001, "firstname": "Ada"},
+   "assignment": {"id": 3, "name": "SYN-ABSENCE-TYPE-sick"}, "symbol": "SYN-SYMBOL",
+   "comment": "SYN-ABSENCE-COMMENT", "am": true, "pm": true}
+]
