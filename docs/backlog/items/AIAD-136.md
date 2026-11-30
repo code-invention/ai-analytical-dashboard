@@ -3,7 +3,7 @@ key: AIAD-136
 type: task
 title: Sync the TeamOS projects database and client page properties, skipping
   excluded pages
-status: ready
+status: in_progress
 parent: AIAD-17
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-136.md](../../tasks/AIAD-136.md) · Requirements: REQ-00
 - 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...).
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: AIAD-102 removed from the dependencies; code and tests use synthetic fixtures. The first real sync on Dev needs AIAD-102.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30: ready -> in_progress
