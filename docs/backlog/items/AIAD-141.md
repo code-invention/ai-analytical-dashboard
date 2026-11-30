@@ -2,7 +2,7 @@
 key: AIAD-141
 type: task
 title: Create curated revenue, revenue forecast, project margin and unbilled hours
-status: ready
+status: in_progress
 parent: AIAD-31
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-141.md](../../tasks/AIAD-141.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30 (backend-engineer): ready -> in_progress

@@ -42,6 +42,20 @@ _CAPACITY = text(
 )
 
 
+# Drafts and ignored invoices are not invoiced. An invoice without a client takes its project's.
+_CLEAR_INVOICES = "DELETE FROM curated.agg_invoice_monthly"
+_INVOICES = text(
+    "INSERT INTO curated.agg_invoice_monthly"
+    " (tenant_id, period_month, client_id, project_id, currency, net_amount, invoice_count)"
+    " SELECT i.tenant_id, date_trunc('month', i.invoice_date)::date,"
+    " COALESCE(i.client_id, p.client_id), i.project_id, i.currency, sum(i.net_amount), count(*)"
+    " FROM core.invoice i LEFT JOIN core.project p"
+    " ON p.tenant_id = i.tenant_id AND p.id = i.project_id"
+    " WHERE COALESCE(i.status, '') NOT IN ('draft', 'ignored')"
+    " GROUP BY 1, 2, 3, 4, 5"
+)
+
+
 async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> None:
     """Replace the tenant's rows; `as_of` ends open contracts (default: today, Berlin time)."""
     await session.execute(_LOCK)
@@ -51,6 +65,14 @@ async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> Non
     await session.execute(_CAPACITY, {"as_of": as_of or datetime.now(ZoneInfo(TIMEZONE)).date()})
 
 
+async def refresh_invoices(session: AsyncSession) -> None:
+    """Replace the tenant's monthly invoice rows (same lock as the hours refresh)."""
+    await session.execute(_LOCK)
+    await session.execute(text(_CLEAR_INVOICES))
+    await session.execute(_INVOICES)
+
+
 async def handle_refresh(session: AsyncSession, job: Job) -> None:
     """Handler for the `aggregate.refresh` job kind."""
     await refresh_hours(session)
+    await refresh_invoices(session)
