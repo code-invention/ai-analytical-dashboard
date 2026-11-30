@@ -1,7 +1,7 @@
 """People-mapping API for the Admin (AIAD-139, REQ-018).
 
 The unmatched list shows name, email and sources only (architecture section 8). Both routes call
-database functions, because aiad_app has no grant on the core tables (migration 0018).
+database functions, because aiad_app has no grant on the core tables (migration 0019).
 """
 
 import uuid
