@@ -326,7 +326,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management | While shared and not excluded |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management | Until the suggestion is confirmed or rejected, then follows the link |
 | Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
-| App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter) | While the user has an AIAD group + 12 months |
+| App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
 | Audit entries (user, question text, tool calls, SQL, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |

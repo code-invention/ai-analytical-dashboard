@@ -55,6 +55,7 @@ export const metricStrings = {
   approver: 'Approved by',
   approvalDate: 'Approval date',
   none: 'None',
+  unknownApprover: 'Unknown user',
   pendingDraftTitle: (version: number) => `Pending draft, version ${version}`,
   approve: 'Approve',
   newDraftLabel: 'New draft definition',

@@ -1289,6 +1289,7 @@ components:
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         approvedBy: { type: [string, "null"] }
+        approverName: { type: [string, "null"], description: "display name of the approver; null for a draft or when the user account no longer exists" }
         approvedAt: { type: [string, "null"], format: date-time }
     MetricSummary:
       type: object
@@ -1299,6 +1300,7 @@ components:
         version: { type: [integer, "null"], description: "null when the tenant has no stored version" }
         definitionText: { type: [string, "null"] }
         approvedBy: { type: [string, "null"] }
+        approverName: { type: [string, "null"], description: "display name of the approver; null for a draft or when the user account no longer exists" }
         approvedAt: { type: [string, "null"], format: date-time }
         latestVersion: { type: [integer, "null"] }
         pendingDraft: { type: boolean, description: "A newer draft waits for approval" }

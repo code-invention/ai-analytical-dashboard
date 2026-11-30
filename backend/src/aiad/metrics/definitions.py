@@ -30,25 +30,33 @@ MAX_TEXT = 4000
 DRAFT = "draft"
 APPROVED = "approved"
 
+# The join compares as text (approver and 'system-seed' are not UUIDs) and keeps the tenant
+# condition, so a name of another tenant never matches. It returns the display name only.
 _VERSIONS = text(
-    "SELECT key, version, text, status, created_by, created_at, approver, approved_at"
-    " FROM app.metric_definition"
-    " WHERE tenant_id = :tenant_id AND (CAST(:key AS text) IS NULL OR key = :key)"
-    " ORDER BY key, version DESC"
+    "SELECT d.key, d.version, d.text, d.status, d.created_by, d.created_at, d.approver,"
+    " d.approved_at, u.display_name AS approver_name"
+    " FROM app.metric_definition d"
+    " LEFT JOIN app.user_account u ON u.tenant_id = d.tenant_id AND u.user_id::text = d.approver"
+    " WHERE d.tenant_id = :tenant_id AND (CAST(:key AS text) IS NULL OR d.key = :key)"
+    " ORDER BY d.key, d.version DESC"
 )
 _INSERT = text(
     "INSERT INTO app.metric_definition (tenant_id, key, version, text, status, created_by)"
     " SELECT :tenant_id, :key, coalesce(max(version), 0) + 1, :text, 'draft', :user_id"
     " FROM app.metric_definition WHERE tenant_id = :tenant_id AND key = :key"
-    " RETURNING key, version, text, status, created_by, created_at, approver, approved_at"
+    " RETURNING key, version, text, status, created_by, created_at, approver, approved_at,"
+    " NULL::text AS approver_name"
 )
 _APPROVE = text(
-    "UPDATE app.metric_definition SET status = 'approved', approver = :user_id,"
+    "WITH d AS (UPDATE app.metric_definition SET status = 'approved', approver = :user_id,"
     " approved_at = now() WHERE tenant_id = :tenant_id AND key = :key AND version = :version"
     " AND status = 'draft' AND NOT EXISTS (SELECT 1 FROM app.metric_definition o"
     " WHERE o.tenant_id = :tenant_id AND o.key = :key AND o.status = 'approved'"
     " AND o.version > :version)"
-    " RETURNING key, version, text, status, created_by, created_at, approver, approved_at"
+    " RETURNING *)"
+    " SELECT d.key, d.version, d.text, d.status, d.created_by, d.created_at, d.approver,"
+    " d.approved_at, u.display_name AS approver_name FROM d"
+    " LEFT JOIN app.user_account u ON u.tenant_id = d.tenant_id AND u.user_id::text = d.approver"
 )
 
 
@@ -66,6 +74,7 @@ class Version:
     created_at: datetime
     approver: str | None
     approved_at: datetime | None
+    approver_name: str | None
 
     def to_json(self) -> dict[str, object]:
         return {
@@ -76,6 +85,7 @@ class Version:
             "createdBy": self.created_by,
             "createdAt": self.created_at.isoformat(),
             "approvedBy": self.approver,
+            "approverName": self.approver_name,
             "approvedAt": _iso(self.approved_at),
         }
 
@@ -110,6 +120,7 @@ def summarize(key: str, versions: list[Version]) -> dict[str, object]:
             "version": None,
             "definitionText": None,
             "approvedBy": None,
+            "approverName": None,
             "approvedAt": None,
             "latestVersion": None,
             "pendingDraft": False,
@@ -123,6 +134,7 @@ def summarize(key: str, versions: list[Version]) -> dict[str, object]:
         "version": shown.version,
         "definitionText": shown.text,
         "approvedBy": shown.approver,
+        "approverName": shown.approver_name,
         "approvedAt": _iso(shown.approved_at),
         "latestVersion": latest.version,
         "pendingDraft": latest.status == DRAFT and in_use is not None,

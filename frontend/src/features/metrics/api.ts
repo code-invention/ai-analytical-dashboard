@@ -11,6 +11,7 @@ export interface Version {
   createdBy: string;
   createdAt: string;
   approvedBy: string | null;
+  approverName: string | null;
   approvedAt: string | null;
 }
 
@@ -20,6 +21,7 @@ export interface MetricSummary {
   version: number | null;
   definitionText: string | null;
   approvedBy: string | null;
+  approverName: string | null;
   approvedAt: string | null;
   latestVersion: number | null;
   pendingDraft: boolean;

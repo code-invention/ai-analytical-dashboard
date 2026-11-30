@@ -11,6 +11,7 @@ type Role = 'management' | 'admin';
 type TestVersion = {
   status: string;
   approvedBy: string | null;
+  approverName: string | null;
   approvedAt: string | null;
   version: number;
   definitionText: string;
@@ -27,12 +28,14 @@ const draftVersion: TestVersion & Record<string, unknown> = {
   createdBy: AUTHOR_ID,
   createdAt: '2026-11-01T10:00:00+00:00',
   approvedBy: null,
+  approverName: null,
   approvedAt: null,
 };
 const approvedVersion: TestVersion & Record<string, unknown> = {
   ...draftVersion,
   status: 'approved',
   approvedBy: APPROVER_ID,
+  approverName: 'Synthetic Approver',
   approvedAt: '2026-11-26T09:00:00+00:00',
 };
 
@@ -43,6 +46,7 @@ function detailOf(version: TestVersion) {
     version: version.version,
     definitionText: version.definitionText,
     approvedBy: version.approvedBy,
+    approverName: version.approverName,
     approvedAt: version.approvedAt,
     latestVersion: version.version,
     pendingDraft: false,
@@ -126,7 +130,8 @@ describe('metrics screen', () => {
     const calls = stubApi(['management']);
     const { detail } = await openUtilization();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText(APPROVER_ID)).toBeInTheDocument();
+    expect(await screen.findByText('Synthetic Approver')).toBeInTheDocument();
+    expect(screen.queryByText(APPROVER_ID)).not.toBeInTheDocument();
     expect(detail).toHaveTextContent('Statusapproved');
     expect(detail).toHaveTextContent('Approval date2026-11-26');
     expect(calls).toContainEqual(
@@ -136,6 +141,13 @@ describe('metrics screen', () => {
       }),
     );
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
+  it('[REQ-020] shows Unknown user when the approver has no account, never the ID', async () => {
+    stubApi(['management'], { detail: detailOf({ ...approvedVersion, approverName: null }) });
+    const { detail } = await openUtilization();
+    expect(detail).toHaveTextContent('Approved byUnknown user');
+    expect(screen.queryByText(APPROVER_ID)).not.toBeInTheDocument();
   });
 
   it('[REQ-020] hides Approve from an Admin and lets the Admin create a new draft', async () => {
