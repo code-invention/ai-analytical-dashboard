@@ -85,7 +85,8 @@ class TeamOsConnector:
             return {}
         response.raise_for_status()
         page = response.json()
-        if await self._is_excluded(page):
+        # Notion answers 200 for a trashed page.
+        if page.get("in_trash") or page.get("archived") or await self._is_excluded(page):
             return {}
         lines: list[str] = []
         cursor: str | None = None

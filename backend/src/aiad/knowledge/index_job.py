@@ -8,6 +8,7 @@ share one transaction, so a failed embedding leaves the old chunks. Page text is
 
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import date, datetime
 from typing import Any, Protocol
 
 import structlog
@@ -30,9 +31,15 @@ class Embedder(Protocol):
     async def embed(self, texts: Sequence[str]) -> EmbedResult: ...
 
 
-# An empty mapping means the page is excluded, deleted or not shared with the integration.
+# An empty mapping means the page is excluded, deleted, trashed or not shared with the
+# integration. It must also be empty for a page with an excluded ancestor, so the wiring must
+# use TeamOsConnector.live_lookup, which checks the ancestors (REQ-057).
 PageFetcher = Callable[[str], Awaitable[Mapping[str, Any]]]
 
+_LOCK = text(
+    "SELECT pg_advisory_xact_lock(hashtext('aiad.index:' || current_setting('app.tenant_id')"
+    " || ':' || :page_id))"
+)
 _EXCLUDED = text(
     "SELECT 1 FROM app.excluded_page WHERE tenant_id = current_setting('app.tenant_id')"
     " AND page_id = :page_id"
@@ -58,25 +65,42 @@ _ALL_PAGES = text(
 )
 
 
+def _edited_date(page: Mapping[str, Any]) -> date | None:
+    value = page.get("last_edited")
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).date() if value else None
+    except ValueError:
+        return None
+
+
 def _vector(values: tuple[float, ...]) -> str:
     return "[" + ",".join(repr(v) for v in values) + "]"
 
 
 async def index_page(
-    session: AsyncSession, provider: Embedder, fetch: PageFetcher, page_ref: str
-) -> int:
-    """Replace the chunks of one page; returns how many chunks it has now."""
+    session: AsyncSession,
+    provider: Embedder,
+    fetch: PageFetcher,
+    page_ref: str,
+    *,
+    deleted: bool = False,
+) -> tuple[int, bool]:
+    """Replace the chunks of one page; returns how many chunks it has now and if it was cut."""
     page_id = normalize_page_id(page_ref)
+    # Two overlapping jobs for one page would both delete and insert the same chunk IDs.
+    await session.execute(_LOCK, {"page_id": page_id})
     # The ":" ends the prefix, so one page never matches the chunks of another.
     await session.execute(_DELETE, {"source": SOURCE, "prefix": f"{page_id}:"})
-    if (await session.execute(_EXCLUDED, {"page_id": page_id})).first() is not None:
-        return 0
+    if deleted or (await session.execute(_EXCLUDED, {"page_id": page_id})).first() is not None:
+        return 0, False
     page = await fetch(page_id)
     chunks = chunk_text(str(page.get("text") or ""))
+    truncated = bool(page.get("truncated"))
     if not chunks:
-        return 0
+        return 0, truncated
     doc = (await session.execute(_DOCUMENT, {"source": SOURCE, "page_id": page_id})).mappings()
     tags = doc.first()
+    doc_date = tags["doc_date"] if tags else _edited_date(page)
     vectors: list[tuple[float, ...]] = []
     for start in range(0, len(chunks), EMBED_BATCH):
         vectors.extend((await provider.embed(chunks[start : start + EMBED_BATCH])).vectors)
@@ -94,10 +118,10 @@ async def index_page(
                 "embedding": _vector(vector),
                 "client_id": tags["client_id"] if tags else None,
                 "project_id": tags["project_id"] if tags else None,
-                "doc_date": tags["doc_date"] if tags else None,
+                "doc_date": doc_date,
             },
         )
-    return len(chunks)
+    return len(chunks), truncated
 
 
 def make_index_handler(
@@ -109,8 +133,14 @@ def make_index_handler(
         # Only a TeamOS document event is ours; the outbox also carries other sources.
         if job.payload.get("source") != SOURCE or job.payload.get("entity") != "document":
             return
-        count = await index_page(session, provider, fetch, str(job.payload["entity_id"]))
-        log.info("teamos_page_indexed", tenant_id=job.tenant_id, chunks=count)
+        count, truncated = await index_page(
+            session,
+            provider,
+            fetch,
+            str(job.payload["entity_id"]),
+            deleted=job.payload.get("action") == "deleted",
+        )
+        log.info("teamos_page_indexed", tenant_id=job.tenant_id, chunks=count, truncated=truncated)
 
     return handle
 

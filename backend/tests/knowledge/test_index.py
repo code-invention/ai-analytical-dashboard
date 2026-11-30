@@ -222,3 +222,37 @@ async def test_req021_reindex_queues_every_page_on_the_low_lane(
     with owner.connect() as conn:
         lanes = conn.execute(text("SELECT DISTINCT lane FROM app.job")).scalars().all()
     assert lanes == ["low"]
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.integration
+async def test_req009_deleted_event_removes_chunks_without_fetch_or_embedding(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed_document(owner)
+    await run(worker, {PAGE: "Old text."})
+    provider = FakeProvider()
+
+    async def must_not_fetch(page_id: str) -> dict[str, Any]:
+        raise AssertionError("a deleted page was fetched")
+
+    handler = make_index_handler(provider, must_not_fetch)
+    job = make_job(PAGE)
+    job.payload["action"] = "deleted"
+    await run_job(worker, TENANT, lambda s: handler(s, job))
+    assert chunks(owner) == [] and provider.calls == []
+
+
+@pytest.mark.req("REQ-021")
+@pytest.mark.integration
+async def test_req021_date_tag_falls_back_to_the_fetched_page_edit_time(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    async def fetch(page_id: str) -> dict[str, Any]:
+        return {"text": "No document row yet.", "last_edited": "2026-10-05T08:30:00.000Z"}
+
+    handler = make_index_handler(FakeProvider(), fetch)
+    job = make_job(PAGE)
+    await run_job(worker, TENANT, lambda s: handler(s, job))
+    [row] = chunks(owner)
+    assert str(row.doc_date) == "2026-10-05" and row.document_id is None
