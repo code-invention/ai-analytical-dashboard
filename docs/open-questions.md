@@ -1,7 +1,7 @@
 # Open questions: AIAD Discovery
 
 - **Source:** `docs/prd.md`, `project/project.yaml`, `CLAUDE.md`, `docs/ai-usage-policy.md`
-- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
+- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44), and on 2026-11-30 with the Management decision on the MOCO scope (OQ-45 to OQ-49) and the Tech Lead's answers of the same day (OQ-45 to OQ-50). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
 - **Requirements:** `docs/requirements.md` (REQ IDs below).
 
 Each question has: why it matters, a proposed default, and when it must be answered.
@@ -59,6 +59,12 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-42 | SSH open to the internet for the deploy user | Gate 2 | REQ-068, REQ-084 |
 | OQ-43 | futurebrains source accounts: own or shared with Code Invention | **Answered 2026-11-10** (own accounts) | REQ-002 to REQ-006, REQ-051, REQ-085 |
 | OQ-44 | Dates for the EW-Tec and futurebrains onboarding; change request for the third tenant | **Answered 2026-11-10** (no change request; no fixed dates) | REQ-085 |
+| OQ-45 | MOCO user fields: meaning of "roles"; email, ID and active flag as link keys | **Answered 2026-11-30** (defaults kept) | REQ-003, REQ-018 |
+| OQ-46 | MOCO time entry project (ID and name) on the client and project mapping screen | **Answered 2026-11-30** (yes) | REQ-017, REQ-030, SC4 |
+| OQ-47 | MOCO area config: who changes it, and deletion of data from a switched-off area | **Answered 2026-11-30** (a: delivery team with the `aiad moco-areas` CLI; b: no deletion) | REQ-086, REQ-077, REQ-009 |
+| OQ-48 | Evaluation questions on the deferred MOCO metrics | **Answered 2026-11-30** (expected answer "no data yet") | REQ-041, REQ-080 |
+| OQ-49 | PRD and gate records for the MOCO scope of 2026-11-30 | **Answered 2026-11-30** (PRD updated; dated note in Gate 1) | REQ-003, REQ-019, SC2, SC4, SC5 |
+| OQ-50 | MOCO contacts: live lookup without sync (AIAD-167) | **Answered 2026-11-30** (live lookup allowed; nothing stored) | REQ-003, REQ-039, OQ-26 |
 
 **Blocking Gate 1:** none. The Tech Lead answered OQ-01, OQ-03, OQ-04 and OQ-22 on 2026-11-10.
 
@@ -109,6 +115,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Why it matters:** Small differences change the KPIs and the AI's correctness score.
 - **Proposed default:** Available hours = contract target hours minus absences and public holidays from MOCO; budget burn uses the budget type of the MOCO project; revenue = net invoiced amount by invoice date; overdue = due date before today and status category not "done"; bug age = days since creation. Margin target: none until management sets one (REQ-032).
 - **When:** Before the end of Sprint 1 (metric approval).
+- **MOCO scope (Management, 2026-11-30):** The parts on available hours, budget burn, revenue and margin are deferred with their metrics (REQ-019). The parts on overdue Jira issues and bug age stay open.
 
 ### OQ-08: Jira comments: indexed or fetched live
 - **Question:** PRD 4.4 names "Jira issue descriptions and comments" for the index. The data inventory (section 6) says comments are "fetch live" and only summaries and descriptions are indexed. Which applies?
@@ -183,6 +190,7 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Why it matters:** Margin targets are business data; Admins have no business-data access. The margin rule cannot run without a target.
 - **Proposed default:** Management users set thresholds per tenant and margin targets per project. The margin rule is inactive for projects without a target.
 - **When:** Sprint 2.
+- **MOCO scope (Management, 2026-11-30):** Margin targets and the budget burn and margin rules are deferred (REQ-032). The thresholds of the Jira rules stay open.
 
 ### OQ-20: How to measure the performance targets
 - **Question:** For "dashboards load in under 2 seconds" and "AI answers typically 15 seconds": which percentile, which data volume, which load, and where is it measured?
@@ -334,4 +342,46 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Question:** When do EW-Tec and futurebrains follow Code Invention? Does the third tenant need a change request under PRD section 9?
 - **Why it matters:** The plan has a single developer and a December go-live (OQ-36).
 - **Answer (Tech Lead, 2026-11-10):** No change request is needed. There are no onboarding dates: AIAD is an internal project, and there is no deadline pressure for the EW-Tec and futurebrains onboarding.
+- **When:** Answered.
+
+### OQ-45: MOCO user fields after the scope change
+- **Question:** Management names the MOCO user fields "names, teams, roles". What does "roles" mean: the MOCO permission role, or a job role? May AIAD also keep the MOCO user ID, the email and the active flag?
+- **Why it matters:** REQ-018 matches people across Entra ID, MOCO and Jira by company email. Without the email, the MOCO match fails. Without the ID, time entries cannot point to a person. Without the active flag, people who left stay in the per-person views.
+- **Proposed default:** "Role" is the role field that the MOCO user API gives. AIAD keeps the MOCO user ID, email and active flag as link keys only; they show in no widget.
+- **Answer (Tech Lead, 2026-11-30):** Keep the proposed defaults.
+- **When:** Answered.
+
+### OQ-46: MOCO time entry project on the mapping screen
+- **Question:** AIAD no longer syncs MOCO clients and projects. May the mapping screen (REQ-017) link the project ID and name from MOCO time entries to an AIAD project?
+- **Why it matters:** Without this link, hours per person do not show per client in Client 360 (REQ-030, SC4), and hours do not show next to the Jira and HubSpot data of a project.
+- **Proposed default:** Yes. The mapping screen treats each distinct MOCO project ID from time entries as a MOCO project record with ID and name only. AIAD stores no MOCO client. The client comes from the AIAD registry link.
+- **Answer (Tech Lead, 2026-11-30):** Yes. The mapping screen may use the project ID and name from MOCO time entries (REQ-017 has a new criterion).
+- **When:** Answered.
+
+### OQ-47: MOCO area config: who changes it, and the data of a switched-off area
+- **Question:** (a) Who changes the per-tenant MOCO area config (REQ-086): an Admin on a screen, or the delivery team through a reviewed configuration change? (b) When an area is switched off, does AIAD delete the data that it already stored for that area (for example the clients, invoices and cost rates that the earlier sync stored in Dev and Staging)?
+- **Why it matters:** (a) A screen is extra build work; a scope change is a Management decision. (b) REQ-077 says AIAD stores only what it needs. Old data of a switched-off area is data that AIAD does not need.
+- **Proposed default:** (a) No Admin screen in v1. The delivery team changes the tenant config through a reviewed `risk:high` change, after a Management decision. (b) Yes. The nightly reconciliation removes the stored records of a switched-off area from `raw`, `core` and `curated`.
+- **Answer (Tech Lead, 2026-11-30):** (a) Keep the default: the delivery team changes the config with the `aiad moco-areas` CLI, through a reviewed `risk:high` change, after a Management decision. (b) No, do not delete. "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch of that area and deletes nothing. The records that AIAD stored before stay. REQ-086 no longer has the deletion criterion; it now says that switching an area off stops the fetch and deletes no stored record.
+- **When:** Answered.
+
+### OQ-48: Evaluation questions on the deferred MOCO metrics
+- **Question:** Management's question set can contain questions on revenue, margin, utilization, budget burn or unbilled hours. How does the evaluation set (REQ-041, REQ-080) treat them until the scope widens?
+- **Why it matters:** The 90% target is measured over the full set. Questions that AIAD cannot answer lower the score.
+- **Proposed default:** The questions stay in the set. Their expected answer is that AIAD does not have this data yet (REQ-036: the AI does not guess a number). The original expected answers come back when the scope widens.
+- **Answer (Tech Lead, 2026-11-30):** Yes. A question about data that is on hold for now gets the answer "no data yet" (REQ-080 note).
+- **When:** Answered.
+
+### OQ-49: PRD and gate records for the MOCO scope of 2026-11-30
+- **Question:** Do you update the PRD (sections 1, 4.3, 4.5, 6, 10 and Appendix B) for the MOCO scope? Does the change need a note in the Gate 1 record, or a change request under PRD section 9?
+- **Why it matters:** The PRD is the source of `docs/requirements.md`. Today the PRD still names the deferred metrics and the full MOCO data inventory. Gate 1 approved the earlier scope.
+- **Proposed default:** The Tech Lead updates the PRD. A dated note in `project/decisions/gate-1.md` records the narrower scope. No change request, because the change narrows the scope and drops no requirement.
+- **Answer (Tech Lead, 2026-11-30):** Yes. The PRD shows the current state in G2, the personas, sections 4.3, 4.5, 6 and 10, and Appendices A and B, with the dated change note "Management MOCO scope 2026-11-30". A dated note section in `project/decisions/gate-1.md` records the scope change. The Gate 1 status, signature and approved content do not change. No change request.
+- **When:** Answered.
+
+### OQ-50: MOCO contacts: live lookup without sync (AIAD-167)
+- **Question:** MOCO contacts are an excluded area of the MOCO sync (REQ-003). May the AI agent still look up MOCO contact details live (REQ-039, AIAD-167)?
+- **Why it matters:** The AIAD-167 brief was narrowed to time entry descriptions only. REQ-039 lists MOCO contact details as live detail.
+- **Proposed default:** None. The question came up in the AIAD-167 re-plan.
+- **Answer (Tech Lead, 2026-11-30):** Yes. A live lookup is not a sync, and AIAD stores nothing from it. AIAD does not sync or store MOCO contacts, but the agent may look them up live. The MOCO tool uses the MOCO MCP server if the OQ-26 check supports it; otherwise it uses the read-only API.
 - **When:** Answered.

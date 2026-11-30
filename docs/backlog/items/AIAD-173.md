@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-173.md.

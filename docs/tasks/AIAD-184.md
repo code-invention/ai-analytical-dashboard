@@ -1,13 +1,14 @@
 # AIAD-184: Ship the prebuilt Management Overview dashboard
 
 **Story:** AIAD-41 · **Requirement IDs:** REQ-029, REQ-071 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:high — Shows margin and per-person data (Management-only content). The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-179, AIAD-181, AIAD-152, AIAD-141
+**Risk:** risk:high — Shows per-person data (Management-only content). The PR merges only after the Tech Lead approves it on the code host.
+**Depends on:** AIAD-179, AIAD-181, AIAD-152
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Revenue, revenue forecast, project margin, utilization, budget burn and unbilled hours are deferred (REQ-029 partial deferral), so the dependency on AIAD-141 is removed. The dashboard shows the KPIs in scope. The risk stays high: it shows per-person data.
 **Branch:** `feat/AIAD-184-management-overview-dashboard` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 
 ## Goal
-A seeded, read-only prebuilt dashboard (spec JSON in a migration or seed command) shows revenue, revenue forecast, project margin, utilization and billable ratio per person and per team, budget burn, unbilled hours, pipeline and delivery health, loaded in one batched query.
+A seeded, read-only prebuilt dashboard (spec JSON in a migration or seed command) shows hours and billable ratio per person and per team, pipeline and delivery health, loaded in one batched query.
 
 ## Context
 - Files to change or add:
@@ -28,7 +29,7 @@ A seeded, read-only prebuilt dashboard (spec JSON in a migration or seed command
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given synthetic 24-month data, when opened, then all nine KPIs render (REQ-029).
+- [ ] Given synthetic 24-month data, when opened, then the KPIs in scope render (hours, billable ratio per person and team, pipeline, delivery health), and no widget shows a deferred metric (REQ-029).
 - [ ] Given the local stack, when Playwright measures navigation start to all widgets rendered, then it records the time (target < 2 s; the formal test is the performance task, REQ-071).
 - [ ] Tests: Playwright with the local stack and synthetic data; names contain REQ-029. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-029")`, or `REQ-029` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npx playwright test e2e/overview.spec.ts`

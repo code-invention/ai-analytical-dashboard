@@ -3,6 +3,7 @@
 **Story:** AIAD-92 · **Requirement IDs:** REQ-080, REQ-069, REQ-035, REQ-036, REQ-037, REQ-038 · **Labels:** qa · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
 **Depends on:** AIAD-172, AIAD-119
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Metric questions use the metrics in scope (hours, billable ratio, pipeline, delivery health). Add at least two cases on deferred metrics (for example revenue or utilization) whose expected answer is that AIAD does not have this data yet and gives no number (OQ-48 decided, Tech Lead 2026-11-30, REQ-036).
 **Branch:** `test/AIAD-173-synthetic-eval-cases` off `development`
 **ADRs:** ADR-013 (`project/decisions/adr-013-ai-evaluation-on-deploy.md`)
 

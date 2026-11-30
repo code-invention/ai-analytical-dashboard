@@ -2,7 +2,8 @@
 
 **Story:** AIAD-89 · **Requirement IDs:** REQ-077, REQ-003, REQ-004, REQ-005, REQ-006, REQ-070 · **Labels:** qa · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
-**Depends on:** AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121
+**Depends on:** AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121, AIAD-266
+**Scope note (MOCO scope, Management 2026-11-30):** Extended. The full synthetic sync runs the MOCO connector with the default area config (REQ-086). The scan also checks that `raw` and `core` hold no MOCO employment, client, budget, invoice, planned billing or cost rate record, and that MOCO project and task rows hold only ID and name. This check runs on a fresh synthetic sync. Switching an area off later stops the fetch and deletes nothing, so earlier records of that area stay by design (OQ-47b, decided, Tech Lead 2026-11-30); the scan does not treat them as a failure.
 **Branch:** `test/AIAD-186-never-store-scan` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 
@@ -28,6 +29,7 @@ A test runs a full synthetic sync of all four connectors with payloads that cont
 
 ## Done when
 - [ ] Given the full synthetic sync, when the scan runs, then it finds 0 never-store values (REQ-077).
+- [ ] Given the default MOCO area config, when the scan runs, then it finds no record of an off MOCO area (REQ-086, REQ-003).
 - [ ] Given a new personal column not in the YAML list, when the inventory test runs, then it fails.
 - [ ] Given the captured logs of the sync and one chat, when searched for credential values, then none is found (REQ-070).
 - [ ] Tests: This task is the test; names contain REQ-077, REQ-070. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-077")`, or `REQ-077` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.

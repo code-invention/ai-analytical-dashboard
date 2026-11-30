@@ -3,6 +3,7 @@
 **Story:** AIAD-92 · **Requirement IDs:** REQ-080, REQ-041, REQ-078 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
 **Risk:** risk:high — Real management questions and answers on Staging. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-172, AIAD-174, AIAD-150
+**Scope note (MOCO scope, Management 2026-11-30):** Management questions on deferred metrics (utilization, budget burn, revenue, revenue forecast, project margin, unbilled hours) expect the answer that AIAD does not have this data yet (OQ-48 decided, Tech Lead 2026-11-30).
 **Branch:** `feat/AIAD-213-management-eval-set-staging` off `development`
 **ADRs:** ADR-013 (`project/decisions/adr-013-ai-evaluation-on-deploy.md`), ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`)
 

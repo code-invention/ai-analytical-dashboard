@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-136.md](../../tasks/AIAD-136.md) · Requirements: REQ-00
 - 2026-11-30: Review follow-up: the incremental window is a fixed 2 days. When the worker is wired, incremental since must come from the last successful run, so edits made during a long outage are not lost.
 - 2026-11-30 (orchestrator): Follow-up (review r3, minor, REQ-057 fail closed): plain_text keeps the text of a malformed part with type 'mention' whose 'mention' value is missing or not a mapping. Redact any part with type mention or a mention key unless it is a date mention, and add a unit test.
 - 2026-11-30 (orchestrator): in_review -> done
+- 2026-11-30 (planner): Follow-up planned: review notes (1) since from the last successful run is AIAD-269; (2) fail-closed excluded-pages loader is AIAD-270.

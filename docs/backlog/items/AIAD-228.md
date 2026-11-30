@@ -12,7 +12,7 @@ estimate: S
 rank: 3380
 ---
 ## Goal
-The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits thresholds and margin targets.
+The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits the thresholds (margin targets are deferred).
 
 Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-032, REQ-076 · Sprint: 3 · Branch: `feat/AIAD-228-at-risk-flags-settings`
 
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-228.md.

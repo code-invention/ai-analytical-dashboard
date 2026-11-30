@@ -1,13 +1,14 @@
-# AIAD-227: Flag projects at risk: v_project_risk, thresholds and margin targets API
+# AIAD-227: Flag projects at risk: v_project_risk and the thresholds API (Jira rules)
 
 **Story:** AIAD-44 · **Requirement IDs:** REQ-032 · **Labels:** backend · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:high — Data migration (`0030_project_risk`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-152, AIAD-141
+**Depends on:** AIAD-152
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. The budget burn rules and the margin rule are deferred (REQ-032 partial deferral), so the dependency on AIAD-141, `app.margin_target` and the margin-target endpoint are removed. The view evaluates the Jira rules only. The deferred rules come back when the MOCO scope widens (AIAD-265).
 **Branch:** `feat/AIAD-227-projects-at-risk-api` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 
 ## Goal
-`curated.v_project_risk` evaluates the rules (budget burn >= 90%; burn > 15 pp ahead of elapsed time; margin below target; > 20% overdue; sprint completion < 70%) with thresholds from `app.risk_threshold` and targets from `app.margin_target`; `GET /api/projects/at-risk` returns flags with rule texts; `GET/PUT /api/settings/risk-thresholds` and `PUT /api/projects/{id}/margin-target` (Management, OQ-19 default).
+`curated.v_project_risk` evaluates the Jira rules (> 20% overdue; sprint completion < 70%) with thresholds from `app.risk_threshold`; `GET /api/projects/at-risk` returns flags with rule texts; `GET/PUT /api/settings/risk-thresholds` (Management, OQ-19 default). Budget burn and margin rules are deferred.
 
 ## Context
 - Files to change or add:
@@ -29,8 +30,7 @@
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given burn 92%, when evaluated, then the project is flagged with the text "Budget burn ≥ 90%" (REQ-032).
-- [ ] Given no margin target, when evaluated, then the margin rule does not apply.
+- [ ] Given 25% overdue issues, when evaluated, then the project is flagged with the text of the overdue rule (REQ-032).
 - [ ] Given a changed threshold, when the next evaluation runs, then it uses the new value.
 - [ ] Tests: Integration tests; names contain REQ-032. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-032")`, or `REQ-032` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/api/test_project_risk.py`

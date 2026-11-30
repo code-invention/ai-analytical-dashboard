@@ -12,7 +12,7 @@ estimate: S
 rank: 2170
 ---
 ## Goal
-`live_lookup_moco` (time entry descriptions, contact details) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework; MOCO through the API (OQ-26 default until the MCP check says otherwise).
+`live_lookup_moco` (time entry descriptions and contact details, fetched at question time, never stored) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework. MOCO path: prefer the MOCO MCP server if OQ-26 (`docs/open-questions.md`, MOCO MCP vs API) shows that its one-time login holds unattended; otherwise use the read-only MOCO API (OQ-26 proposed default).
 
 Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-039 · Sprint: 2 · Branch: `feat/AIAD-167-live-lookup-moco-hubspot`
 
@@ -22,6 +22,7 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given a MOCO or HubSpot lookup, when it ends, then nothing is stored in `raw`, `core` or `curated` (REQ-039).
+- Given a question that needs a MOCO contact's details, when the agent answers, then `live_lookup_moco` fetches them live (MCP if OQ-26 supports it, otherwise the read-only API) and stores nothing (Tech Lead 2026-11-30).
 
 ## Dependencies
 - AIAD-166
@@ -30,3 +31,5 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-167.md.
+- 2026-11-30 (planner): Tech Lead 2026-11-30: live MOCO contact lookups are allowed (not a sync, nothing stored). Prefer the MOCO MCP server if OQ-26 supports it, otherwise the read-only API. Brief updated.
