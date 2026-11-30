@@ -63,7 +63,8 @@ def person_name(user: Payload) -> str:
 
 
 def _ref(payload: Payload, key: str) -> str | None:
-    value = (payload.get(key) or {}).get("id")
+    # Most records nest a reference (`project.id`); invoices carry it flat (`project_id`).
+    value = (payload.get(key) or {}).get("id") or payload.get(f"{key}_id")
     return None if value is None else str(value)
 
 
@@ -433,10 +434,10 @@ def _cost_row(p: Payload, refs: Refs) -> Row | None:
     if link is None:
         return None
     return link | {
-        "valid_from": date.fromisoformat(p["from"]),
-        "valid_to": _day(p.get("to")),
-        "hourly_cost": _money(p["hourly_cost"]),
-        "currency": p.get("currency") or "EUR",
+        "valid_from": date(int(p["year"]), 1, 1),
+        "valid_to": date(int(p["year"]), 12, 31),
+        "hourly_cost": _money(p["rate"]),
+        "currency": "EUR",
     }
 
 
@@ -486,6 +487,8 @@ async def map_projects_finance(
         allowlist = DESCRIPTION.entities.get(record.entity) if record.entity in items else None
         if allowlist is None:
             raise ValueError(f"moco does not map entity {record.entity!r}")
+        if record.entity == "cost_rate":
+            allowlist = allowlist | {"rate"}  # Mapped from the page; never written to raw.
         items[record.entity].append(
             (record.source_id, filter_payload(allowlist, dict(record.payload)))
         )
@@ -507,6 +510,17 @@ async def map_projects_finance(
             full = key | row
             # One row per conflict key in a statement, or PostgreSQL rejects the upsert.
             rows[tuple(full[k] for k in conflict)] = full
+        if entity == "cost_rate" and rows:
+            # The source lists every rate of a person: replace them, so a changed year leaves no
+            # stale row. Rates before the oldest year read are kept.
+            first_year = min(r["valid_from"] for r in rows.values())
+            await session.execute(
+                delete(InternalCostRate).where(
+                    InternalCostRate.tenant_id == tenant_id,
+                    InternalCostRate.person_id.in_({r["person_id"] for r in rows.values()}),
+                    InternalCostRate.valid_from >= first_year,
+                )
+            )
         if rows:
             stmt = insert(model).values(list(rows.values()))
             await session.execute(

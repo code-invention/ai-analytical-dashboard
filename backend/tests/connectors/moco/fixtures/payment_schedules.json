@@ -1,4 +1,4 @@
 [
-  {"id": 8001, "date": "2026-12-15", "net_total": 2500, "currency": "EUR",
+  {"id": 8001, "date": "2026-12-15", "net_total": 2500,
    "project": {"id": 2001}, "title": "SYN-PLAN-TITLE"}
 ]

@@ -35,3 +35,5 @@ Brief: [docs/tasks/AIAD-133.md](../../tasks/AIAD-133.md) · Requirements: REQ-00
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
 - 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30 (backend-engineer): Follow-up (out of scope): rows deferred for a missing client, project or person (tasks, budgets, invoices, planned billing, cost rates) are not retried. Only time entries are, by map_deferred_time_entries. A retry from raw.record needs its own task; cost rates are not in raw, so they would need the next full read.
+- 2026-11-30 (backend-engineer): Follow-up (out of scope): no sync worker calls map_moco yet. The worker must write raw with write_raw and then call map_moco (it reads cost rates from the in-memory page, not from raw). Needs a task for the worker wiring.

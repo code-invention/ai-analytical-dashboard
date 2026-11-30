@@ -55,6 +55,7 @@ async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
         "time_entry:2:2024-11-26:2026-11-26",
         "invoice:1:2024-11-26:2026-11-26",
         "planned_billing:1:2024-11-26:2026-11-26",
+        "cost_rate:1:2024-11-26:2026-11-26",
         None,
     ]
     counts = {e: sum(r.entity == e for r in _records(pages)) for e in DESCRIPTION.entities}
@@ -69,7 +70,7 @@ async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
         "budget": 1,
         "invoice": 1,
         "planned_billing": 1,
-        "cost_rate": 1,
+        "cost_rate": 2,
     }
 
 
@@ -78,11 +79,13 @@ async def test_req007_backfill_resumes_at_the_checkpointed_page(
     connector: MocoConnector, recorder: CallRecorder
 ) -> None:
     pages = await _collect(connector.backfill(f"time_entry:1:{WINDOW}"))
-    assert {r.entity for r in _records(pages)} == {"time_entry", "invoice", "planned_billing"}
+    entities = {"time_entry", "invoice", "planned_billing", "cost_rate"}
+    assert {r.entity for r in _records(pages)} == entities
     assert {c.url.path for c in recorder.calls} == {
         "/api/v1/activities",
         "/api/v1/invoices",
         "/api/v1/projects/payment_schedules",
+        "/api/v1/account/internal_hourly_rates",
     }
     for bad in ("nope:1", "time_entry:0", "time_entry:1:garbage", "time_entry:1:2024-01-01:x:y"):
         with pytest.raises(ValueError, match="cursor"):
@@ -123,12 +126,15 @@ async def test_req008_incremental_selects_by_modification_time_not_record_date(
         "/api/v1/users/employments",
         "/api/v1/schedules",
         "/api/v1/activities",
-        "/api/v1/customers",
+        "/api/v1/companies",
         "/api/v1/projects",
         "/api/v1/invoices",
         "/api/v1/projects/payment_schedules",
+        "/api/v1/account/internal_hourly_rates",
     }
     for call in recorder.calls:
+        if call.url.path.endswith("internal_hourly_rates"):
+            continue  # No change filter: it lists the rates of the last three years.
         assert call.url.params["updated_after"] == "2026-10-22T00:00:00Z"
         assert "from" not in call.url.params
         assert "to" not in call.url.params
@@ -187,7 +193,7 @@ async def test_req003_reconcile_returns_source_ids_per_entity(connector: MocoCon
         "budget": {"2001"},
         "invoice": {"6001"},
         "planned_billing": {"8001"},
-        "cost_rate": {"7001"},
+        "cost_rate": {"9001-2025", "9001-2026"},
     }
 
 
@@ -504,7 +510,7 @@ def _moco_with(
 
 def _serving(by_path: dict[str, list[dict[str, Any]]]) -> Callable[[httpx.Request], httpx.Response]:
     def answer(request: httpx.Request) -> httpx.Response:
-        found = request.url.params["page"] == "1"
+        found = request.url.params.get("page", "1") == "1"
         return httpx.Response(200, json=by_path.get(request.url.path, []) if found else [])
 
     return answer

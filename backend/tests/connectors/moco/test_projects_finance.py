@@ -13,6 +13,7 @@ from aiad.sync.raw_writer import write_raw
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 from connectors.moco.conftest import NEVER_STORE
+from connectors.moco.test_people_time import _moco_with, _serving
 from sync.conftest import OTHER_TENANT, TENANT
 from sync.recorder import CallRecorder
 
@@ -78,7 +79,7 @@ async def test_req003_every_finance_entity_lands_in_core_with_the_tenant_id(
     assert counts.deferred == 0
     for table in FINANCE_TABLES:
         sql = f"SELECT tenant_id FROM {table}"  # noqa: S608
-        assert await _scalars(finance_db, sql) == [TENANT], table
+        assert set(await _scalars(finance_db, sql)) == {TENANT}, table
     assert await _scalars(finance_db, "SELECT name || '|' || active FROM core.client") == [
         "Synthetic GmbH|true"
     ]
@@ -100,11 +101,12 @@ async def test_req003_every_finance_entity_lands_in_core_with_the_tenant_id(
         finance_db, "SELECT period_month::text || '|' || amount::text FROM core.planned_billing"
     )
     assert planned == ["2026-12-01|2500.00"]
-    rate = await _scalars(
+    rates = await _scalars(
         finance_db,
-        "SELECT hourly_cost::text || '|' || valid_from::text FROM core.internal_cost_rate",
+        "SELECT hourly_cost::text || '|' || valid_from::text || '|' || valid_to::text"
+        " FROM core.internal_cost_rate ORDER BY valid_from",
     )
-    assert rate == ["55.50|2025-01-01"]
+    assert rates == ["55.50|2025-01-01|2025-12-31", "60.00|2026-01-01|2026-12-31"]
 
 
 @pytest.mark.integration
@@ -125,7 +127,7 @@ async def test_req053_an_admin_only_context_reads_no_cost_rates(
     await _sync(finance_db, connector)
     engine = create_engine(migrated_url)
     try:
-        for roles, expected in (("admin", 0), ("employee", 0), ("management", 1)):
+        for roles, expected in (("admin", 0), ("employee", 0), ("management", 2)):
             # Curated reads run as aiad_curated_owner with the caller's roles in the session.
             with engine.connect() as conn:
                 conn.execute(text(SET_CONTEXT), {"t": TENANT, "r": roles})
@@ -138,21 +140,36 @@ async def test_req053_an_admin_only_context_reads_no_cost_rates(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-053")
-async def test_req053_cost_rates_stay_out_of_raw_employment_records(
+async def test_req053_no_cost_rate_value_reaches_raw_record(
     finance_db: AsyncEngine, connector: MocoConnector
 ) -> None:
     await _sync(finance_db, connector)
-    raw = await _scalars(
-        finance_db, "SELECT payload::text FROM raw.record WHERE entity = 'employment'"
+    raw = "".join(
+        await _scalars(finance_db, "SELECT payload::text FROM raw.record WHERE source = 'moco'")
     )
-    assert raw
-    assert "hourly_cost" not in "".join(raw)
-    columns = await _scalars(
+    assert "9001-2025" in raw  # The marker is stored, the value is not.
+    assert [v for v in ('"rate"', "hourly_cost", "55.5") if v in raw] == []
+    assert len(await _scalars(finance_db, "SELECT 1 FROM core.internal_cost_rate")) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-053")
+async def test_req053_a_full_read_replaces_the_rates_of_a_person(
+    finance_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _sync(finance_db, connector)
+    # The source now lists one rate, for 2025 only: the 2026 row must go.
+    page = [RawRecord("cost_rate", "9001-2025", {"user": {"id": 9001}, "year": 2025, "rate": 70})]
+
+    async def run(session: AsyncSession) -> CoreCounts:
+        return await map_moco(session, TENANT, page)
+
+    await run_job(finance_db, TENANT, run)
+    rates = await _scalars(
         finance_db,
-        "SELECT column_name FROM information_schema.columns"
-        " WHERE table_schema = 'core' AND table_name = 'employment_contract'",
+        "SELECT hourly_cost::text || '|' || valid_from::text FROM core.internal_cost_rate",
     )
-    assert "hourly_cost" not in columns
+    assert rates == ["70.00|2025-01-01"]
 
 
 @pytest.mark.integration
@@ -176,7 +193,8 @@ async def test_req007_a_second_run_creates_no_duplicates(
     await _sync(finance_db, connector)
     await _sync(finance_db, connector)
     for table in FINANCE_TABLES:
-        assert len(await _scalars(finance_db, f"SELECT 1 FROM {table}")) == 1, table  # noqa: S608
+        expected = 2 if table == "core.internal_cost_rate" else 1
+        assert len(await _scalars(finance_db, f"SELECT 1 FROM {table}")) == expected, table  # noqa: S608
 
 
 @pytest.mark.integration
@@ -191,10 +209,10 @@ async def test_req003_rows_that_point_to_an_unknown_record_are_deferred(
         RawRecord(
             "invoice",
             "4",
-            {"id": 4, "date": "2026-01-01", "net_total": 1, "project": {"id": 404}},
+            {"id": 4, "date": "2026-01-01", "net_total": 1, "project_id": 404},
         ),
         RawRecord("planned_billing", "5", {"id": 5, "date": "2026-02-03", "net_total": 1}),
-        RawRecord("cost_rate", "6", {"id": 6, "user": {"id": 404}, "from": "2026-01-01"}),
+        RawRecord("cost_rate", "6", {"id": 6, "user": {"id": 404}, "year": 2026, "rate": 1}),
     ]
 
     async def run(session: AsyncSession) -> CoreCounts:
@@ -232,18 +250,70 @@ async def test_req003_backfill_asks_for_invoices_by_date_and_reads_all_planned_b
     assert invoice.url.params["date_from"] == "2024-11-26"
     assert invoice.url.params["date_to"] == "2026-11-26"
     plan = next(c for c in recorder.calls if c.url.path == "/api/v1/projects/payment_schedules")
-    assert "date_from" not in plan.url.params and "from" not in plan.url.params
+    assert plan.url.params["from"] == "2024-11-26"
+    assert "to" not in plan.url.params
 
 
 @pytest.mark.req("REQ-003")
-async def test_req003_derived_records_follow_the_project_and_the_contract(
+async def test_req003_derived_records_follow_the_project_and_the_rates(
     connector: MocoConnector,
 ) -> None:
     records = await _records(connector.backfill(None))
-    by_entity = {r.entity: r for r in records if r.entity in ("task", "budget", "cost_rate")}
+    by_entity = {r.entity: r for r in records if r.entity in ("task", "budget")}
     assert json.loads(json.dumps(by_entity["task"].payload))["project"] == {"id": 2001}
     assert by_entity["budget"].payload["amount"] == 50000.5
-    assert by_entity["cost_rate"].source_id == "7001"
-    # An employment without a cost derives no cost rate.
-    plain = [r for r in records if r.entity == "employment" and r.source_id == "7002"]
-    assert plain and not any(r.source_id == "7002" for r in records if r.entity == "cost_rate")
+    rates = {r.source_id: r.payload["rate"] for r in records if r.entity == "cost_rate"}
+    assert rates == {"9001-2025": 55.5, "9001-2026": 60.0}
+
+
+@pytest.mark.req("REQ-003")
+async def test_req003_archived_clients_projects_and_rates_are_requested(
+    connector: MocoConnector, recorder: CallRecorder
+) -> None:
+    await _records(connector.backfill(None))
+    calls = {c.url.path: c.url.params for c in recorder.calls}
+    assert calls["/api/v1/companies"]["include_archived"] == "true"
+    assert calls["/api/v1/companies"]["type"] == "customer"
+    assert calls["/api/v1/projects"]["include_archived"] == "true"
+    assert calls["/api/v1/account/internal_hourly_rates"]["years"] == "2024,2025,2026"
+    assert "page" not in calls["/api/v1/account/internal_hourly_rates"]
+    assert calls["/api/v1/projects/payment_schedules"]["from"] == "2024-11-26"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_a_time_entry_on_an_archived_project_maps(
+    finance_db: AsyncEngine,
+) -> None:
+    served = {
+        "/api/v1/users": [{"id": 9001, "firstname": "Ada", "active": True}],
+        "/api/v1/companies": [{"id": 1, "name": "Synthetic GmbH", "active": False}],
+        "/api/v1/projects": [
+            {"id": 2002, "name": "Old", "active": False, "customer": {"id": 1}},
+        ],
+        "/api/v1/activities": [
+            {
+                "id": 3101,
+                "date": "2026-11-02",
+                "hours": 1.0,
+                "billable": True,
+                "project": {"id": 2002},
+                "task": None,
+                "user": {"id": 9001},
+            }
+        ],
+    }
+    with _moco_with(_serving(served)) as (_, moco):
+        records = await _records(moco.backfill(None))
+
+    async def run(session: AsyncSession) -> CoreCounts:
+        return await map_moco(session, TENANT, records)
+
+    counts = await run_job(finance_db, TENANT, run)
+    assert counts.deferred == 0
+    found = await _scalars(
+        finance_db,
+        "SELECT p.status FROM core.time_entry e JOIN core.project p ON p.id = e.project_id"
+        " WHERE e.source_id = '3101'",
+    )
+    assert found == ["inactive"]

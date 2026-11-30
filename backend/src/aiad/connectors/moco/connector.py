@@ -51,20 +51,22 @@ DESCRIPTION = ConnectorDescription(
                 "status",
                 "net_total",
                 "currency",
-                "customer.id",
-                "project.id",
+                "customer_id",
+                "project_id",
             }
         ),
         "planned_billing": frozenset({"id", "date", "net_total", "currency", "project.id"}),
-        # Derived from a project's task list, its budget and an employment's internal cost.
+        # Derived from a project's task list and its budget.
         "task": frozenset({"id", "name", "billable", "project.id"}),
         "budget": frozenset({"id", "amount", "currency", "project.id"}),
-        # The only home of internal cost rates (REQ-053); employment records never carry them.
-        "cost_rate": frozenset({"id", "hourly_cost", "currency", "from", "to", "user.id"}),
+        # One record per person and year from /account/internal_hourly_rates. The rate is not
+        # listed, so `write_raw` keeps it out of raw.record; the mapper reads it from the page.
+        "cost_rate": frozenset({"id", "year", "user.id"}),
     },
 )
 # Run order: people, customers and projects first, so later entities can reference them.
-# Task, budget and cost_rate have no endpoint of their own; `_derive` builds them.
+# Task and budget have no endpoint of their own; `_derive` builds them. Cost rates come last,
+# so an account without access to them cannot stop the people and time sync.
 _ENTITIES = (
     "user",
     "customer",
@@ -74,22 +76,28 @@ _ENTITIES = (
     "time_entry",
     "invoice",
     "planned_billing",
+    "cost_rate",
 )
+# MOCO lists these in one response, without paging.
+_UNPAGED = frozenset({"cost_rate"})
 _PATHS = {
     "user": "/users",
-    "customer": "/customers",
+    "customer": "/companies",
     "project": "/projects",
     "employment": "/users/employments",
     "absence": "/schedules",
     "time_entry": "/activities",
     "invoice": "/invoices",
     "planned_billing": "/projects/payment_schedules",
+    "cost_rate": "/account/internal_hourly_rates",
 }
-# Date filter parameter names; planned billing has no source-side filter.
+# Date filter parameter names (lower, upper).
 _RANGE = {
     "absence": ("from", "to"),
     "time_entry": ("from", "to"),
     "invoice": ("date_from", "date_to"),
+    # Planned billing has no upper bound: future months are the point of a plan.
+    "planned_billing": ("from", None),
 }
 _RETAINED = frozenset({"employment", "absence", "time_entry", "invoice", "planned_billing"})
 
@@ -142,7 +150,7 @@ class MocoConnector:
                 items = await self._fetch(entity, page, window)
                 for record in self._records(entity, self._retained(entity, items, window)):
                     ids[record.entity].add(record.source_id)
-                if len(items) < self._page_size:
+                if len(items) < self._page_size or entity in _UNPAGED:
                     break
                 page += 1
         return {entity: frozenset(found) for entity, found in ids.items()}
@@ -167,7 +175,7 @@ class MocoConnector:
                 logger.info("moco_page_fetched", entity=entity, page=page, records=len(items))
                 kept = self._retained(entity, items, window)
                 records = self._records(entity, kept)
-                more = len(items) >= self._page_size
+                more = len(items) >= self._page_size and entity not in _UNPAGED
                 if more:
                     next_cursor: str | None = f"{entity}:{page + 1}:{tail}"
                 elif index + 1 < len(_ENTITIES):
@@ -181,6 +189,8 @@ class MocoConnector:
             page = 1
 
     def _records(self, entity: str, items: list[dict[str, Any]]) -> list[RawRecord]:
+        if entity == "cost_rate":
+            return _cost_rates(items)
         records = [RawRecord(entity, str(item["id"]), item) for item in items]
         for item in items:
             records.extend(_derive(entity, item))
@@ -215,10 +225,19 @@ class MocoConnector:
         return [item for item in items if first <= str(item.get("date", "")) <= last]
 
     async def _fetch(self, entity: str, page: int, window: _Window) -> list[dict[str, Any]]:
-        params: dict[str, Any] = {"page": page, "per_page": self._page_size}
-        if entity == "user":
+        params: dict[str, Any] = {}
+        if entity not in _UNPAGED:
+            params |= {"page": page, "per_page": self._page_size}
+        # Archived users, clients and projects still own time entries and invoices in the window.
+        if entity in ("user", "customer", "project", "cost_rate"):
             params["include_archived"] = "true"
-        if window.end is None:
+        if entity == "customer":
+            params["type"] = "customer"
+        if entity == "cost_rate":
+            # The endpoint has no change filter: read the years of the window every run.
+            last = (window.end or self._today()).year
+            params["years"] = ",".join(str(y) for y in range(last - 2, last + 1))
+        elif window.end is None:
             # All four endpoints take MOCO's global `updated_after` filter (UTC).
             since = datetime.combine(window.start, time.min, UTC)
             params["updated_after"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -226,7 +245,9 @@ class MocoConnector:
             # Absences are kept for the rolling window plus the current year (architecture).
             end = date(window.end.year, 12, 31) if entity == "absence" else window.end
             lower, upper = _RANGE[entity]
-            params |= {lower: window.start.isoformat(), upper: end.isoformat()}
+            params[lower] = window.start.isoformat()
+            if upper:
+                params[upper] = end.isoformat()
         response = await self._client.get(f"{API}{_PATHS[entity]}", params=params)
         response.raise_for_status()
         items = response.json()
@@ -236,7 +257,7 @@ class MocoConnector:
 
 
 def _derive(entity: str, item: dict[str, Any]) -> list[RawRecord]:
-    """Records with no endpoint: tasks and budget of a project, cost rate of a contract."""
+    """Records with no endpoint of their own: the tasks and the budget of a project."""
     if entity == "project":
         project = {"id": item["id"]}
         derived = [
@@ -261,9 +282,26 @@ def _derive(entity: str, item: dict[str, Any]) -> list[RawRecord]:
                 )
             )
         return derived
-    if entity == "employment" and item.get("hourly_cost") is not None:
-        return [RawRecord("cost_rate", str(item["id"]), item)]
     return []
+
+
+def _cost_rates(items: list[dict[str, Any]]) -> list[RawRecord]:
+    """One record per person and year; the rate rides in the payload but is not allowlisted."""
+    return [
+        RawRecord(
+            "cost_rate",
+            f"{person['id']}-{rate['year']}",
+            {
+                "id": f"{person['id']}-{rate['year']}",
+                "user": {"id": person["id"]},
+                "year": rate["year"],
+                "rate": rate["rate"],
+            },
+        )
+        for person in items
+        for rate in person.get("rates") or []
+        if rate.get("rate") is not None
+    ]
 
 
 def _parse_cursor(cursor: str | None) -> tuple[str, int, _Window | None]:

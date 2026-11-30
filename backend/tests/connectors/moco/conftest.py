@@ -39,16 +39,18 @@ NEVER_STORE = (
     "SYN-CONTACT",
     "SYN-INVOICE-ADDRESS",
     "SYN-PLAN-TITLE",
+    "SYN-FULL-NAME",
 )
 _FILES = {
     "/api/v1/users": "users",
     "/api/v1/users/employments": "employments",
     "/api/v1/schedules": "schedules",
     "/api/v1/activities": "activities",
-    "/api/v1/customers": "customers",
+    "/api/v1/companies": "customers",
     "/api/v1/projects": "projects",
     "/api/v1/invoices": "invoices",
     "/api/v1/projects/payment_schedules": "payment_schedules",
+    "/api/v1/account/internal_hourly_rates": "internal_hourly_rates",
 }
 
 
@@ -66,7 +68,7 @@ def respond(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"id": 3001, "description": "SYN-DESCRIPTION-secret"})
     if path not in _FILES:
         return httpx.Response(404)
-    if request.url.params.get("page") != "1":
+    if request.url.params.get("page", "1") != "1":
         return httpx.Response(200, json=[])
     return httpx.Response(200, json=json.loads((FIXTURES / f"{_FILES[path]}.json").read_text()))
 
