@@ -4,8 +4,9 @@ Management only. Each query compiles to parameterised SQL on `curated` and runs 
 RLS context. The ETag covers the tenant, the request, the last sync time and the metric
 definition status, so a repeat with `If-None-Match` skips the queries.
 
-The draft label comes from an API-side lookup of `app.metric_definition` (readable by
-Management through `aiad_app`), not from a view. AI answers (AIAD-15x) call the same lookup.
+The draft label comes from an API-side lookup of `app.metric_definition`, run as `aiad_app`
+with the Management role. `aiad_ai` never reads definitions: AI answers (AIAD-15x) call this
+lookup from the API process and pass the label on.
 """
 
 import hashlib
@@ -33,6 +34,13 @@ router = APIRouter(prefix="/api/query", tags=["query"])
 _SYNCS = text(
     "SELECT source, max(ended_at) FILTER (WHERE status = 'success') AS last_success"
     " FROM app.sync_run WHERE tenant_id = :tenant_id GROUP BY source"
+)
+# The aggregates are rebuilt by `aggregate.refresh` jobs, also without a sync (identity
+# overrides, people merges), so the ETag follows the last finished job and any open one.
+_AGGREGATES = text(
+    "SELECT max(finished_at) FILTER (WHERE status = 'done') AS last_done,"
+    " count(*) FILTER (WHERE status IN ('queued', 'running')) AS open_jobs"
+    " FROM app.job WHERE tenant_id = :tenant_id AND kind = 'aggregate.refresh'"
 )
 
 
@@ -86,6 +94,7 @@ async def run_queries(
 
     tenant = {"tenant_id": context.tenant_id}
     syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
+    refresh = (await session.execute(_AGGREGATES, tenant)).one()
     versions = await definitions.list_versions(session, context.tenant_id, None)
     summaries: dict[str, dict[str, object]] = {}
     for c in compiled:
@@ -94,6 +103,7 @@ async def run_queries(
         summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
     state = {
         "sync": {s: syncs.get(s) for c in compiled for s in METRICS[c.metric].sources},
+        "aggregates": [refresh.last_done, refresh.open_jobs],
         "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
     }
     etag = _etag(context.tenant_id, batch, state)

@@ -27,6 +27,11 @@ def _q(**fields: object) -> WidgetQuery:
         {"filters": {"client": "not-a-uuid"}},
         {"filters": {"client": 5}},
         {"time_range": "last_week"},
+        {"time_range": "0000-01"},
+        {"time_range": "2026-13"},
+        {"time_range": "2026-05/2026-03"},
+        {"dimensions": ["person"], "filters": {"client": CLIENT}},
+        {"filters": {"client": CLIENT, "person": CLIENT}},
         {"compare_to": "2026-01"},
         {"metric": None, "dataset": str(uuid.UUID(int=1))},
     ],
@@ -75,7 +80,7 @@ def test_req027_date_and_client_filters_apply_on_the_client_dimension() -> None:
 
 
 @pytest.mark.req("REQ-027")
-@pytest.mark.parametrize("dimensions", [[], ["person"], ["team"], ["project"]])
+@pytest.mark.parametrize("dimensions", [["person"], ["team"], ["project"]])
 def test_req027_client_filter_without_a_client_dimension_is_flagged(dimensions: list[str]) -> None:
     filters = GlobalFilters(None, None, (uuid.UUID(CLIENT),))
     compiled = compile_query(_q(dimensions=dimensions), T, filters)
@@ -88,3 +93,24 @@ def test_req027_client_filter_without_a_client_dimension_is_flagged(dimensions: 
 def test_req027_reversed_date_range_is_rejected() -> None:
     with pytest.raises(CompileError, match="dateFrom"):
         compile_query(_q(), T, GlobalFilters(date(2026, 3, 1), date(2026, 1, 1)))
+
+
+@pytest.mark.req("REQ-027")
+def test_req027_client_filter_without_a_dimension_sums_that_clients_rows() -> None:
+    filters = GlobalFilters(None, None, (uuid.UUID(CLIENT),))
+    compiled = compile_query(_q(), T, filters)
+    assert compiled.params["dimension"] == "client"
+    assert compiled.params["ids0"] == [CLIENT]
+    assert compiled.notes == []
+    assert "GROUP BY" not in compiled.sql
+
+
+@pytest.mark.req("REQ-024")
+def test_req024_widget_filter_without_a_dimension_is_applied_and_global_client_is_flagged() -> None:
+    person = str(uuid.UUID(int=9))
+    compiled = compile_query(
+        _q(filters={"person": person}), T, GlobalFilters(None, None, (uuid.UUID(CLIENT),))
+    )
+    assert compiled.params["dimension"] == "person"
+    assert compiled.params["ids0"] == [person]
+    assert compiled.notes == ["filter_not_applicable:client"]

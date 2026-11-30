@@ -32,6 +32,7 @@ _BODY: dict[str, Any] = {
 def _wipe(owner: Any) -> None:
     with owner.begin() as conn:
         conn.execute(text("DELETE FROM app.sync_run"))
+        conn.execute(text("DELETE FROM app.job WHERE kind = 'aggregate.refresh'"))
         for table in _CLEAN:
             conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608
 
@@ -176,3 +177,70 @@ async def test_req071_etag_gives_304_until_the_last_sync_time_changes(
     after = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
     assert after.status_code == 200
     assert after.headers["etag"] != etag
+
+
+@pytest.mark.req("REQ-071")
+async def test_req071_etag_changes_when_an_aggregate_refresh_rebuilds_the_data_after_the_same_sync(
+    client: httpx.AsyncClient,
+    query_db: str,
+) -> None:
+    owner = create_engine(query_db)
+    job = (
+        "INSERT INTO app.job (tenant_id, lane, kind, status, finished_at)"
+        " VALUES (:t, 'high', 'aggregate.refresh', :s, :f)"
+    )
+    with owner.begin() as conn:
+        conn.execute(text(job), {"t": T, "s": "done", "f": "2026-02-01T10:05:00Z"})
+    first = await client.post("/api/query", json=_BODY)
+
+    # Same sync, new booking, rebuilt aggregates, newer finished refresh job.
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id,"
+                " entry_date, hours, billable) SELECT :t, 'moco', 'late', person_id, project_id,"
+                " '2026-02-03', 1, true FROM core.time_entry WHERE source_id = 't6'"
+            ),
+            {"t": T},
+        )
+        conn.execute(text(job), {"t": T, "s": "done", "f": "2026-02-01T10:10:00Z"})
+    worker = create_async_engine(role_url(query_db, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"))
+    await run_job(worker, T, lambda s: refresh_hours(s, AS_OF))
+    await worker.dispose()
+    second = await client.post(
+        "/api/query", json=_BODY, headers={"If-None-Match": first.headers["etag"]}
+    )
+    # An open refresh job changes the tag too: the data may be about to change.
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.job (tenant_id, lane, kind) VALUES (:t, 'high', 'aggregate.refresh')"
+            ),
+            {"t": T},
+        )
+    third = await client.post("/api/query", json=_BODY)
+    owner.dispose()
+
+    assert second.status_code == 200
+    assert second.json()["results"][0]["rows"] == [[CLIENT, 31.0, 27.0]]
+    assert second.headers["etag"] != first.headers["etag"]
+    assert third.headers["etag"] != second.headers["etag"]
+
+
+@pytest.mark.req("REQ-027")
+async def test_req027_client_filter_on_a_kpi_returns_only_that_clients_hours(
+    client: httpx.AsyncClient,
+) -> None:
+    other_client = "00000000-0000-0000-0000-0000000000aa"
+    body = {
+        "items": [{"widgetId": "kpi", "query": {"metric": "hours"}}],
+        "globalFilters": {"clientIds": [other_client]},
+    }
+
+    result = (await client.post("/api/query", json=body)).json()["results"][0]
+
+    assert result["rows"] == [[0, 0]]  # no hours for another client
+    assert result["filterNotes"] == []
+    body["globalFilters"] = {"clientIds": [CLIENT]}
+    result = (await client.post("/api/query", json=body)).json()["results"][0]
+    assert result["rows"] == [[30.0, 26.0]]

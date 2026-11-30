@@ -1410,7 +1410,7 @@ components:
               type: { type: string }
         rows: { type: array, items: { type: array, items: {} } }
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
-        metricVersion: { type: integer }
+        metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }
         filterNotes: { type: array, items: { type: string } }
     RiskThresholds:

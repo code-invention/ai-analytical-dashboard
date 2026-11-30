@@ -82,7 +82,10 @@ def _ids(name: str, value: Any) -> list[str]:
 
 
 def _month(year: str, month: str) -> date:
-    return date(int(year), int(month), 1)
+    try:
+        return date(int(year), int(month), 1)
+    except ValueError:
+        raise CompileError("time_range holds an invalid month") from None
 
 
 def compile_query(
@@ -104,8 +107,19 @@ def compile_query(
     if query.compare_to is not None:
         raise CompileError("compare_to is not supported yet")
 
-    # Without a dimension, sum the project rows: every hours row has a project.
-    params: dict[str, Any] = {"tenant_id": tenant_id, "dimension": dimension or "project"}
+    # A widget's own filters are never dropped: they must match the grouping dimension, or
+    # (without grouping) name the one dimension whose rows are summed.
+    wanted = [(name, _ids(name, value)) for name, value in query.filters.items()]
+    for name, _ in wanted:
+        if name not in DIMENSIONS:
+            raise CompileError(f"unknown filter {name}")
+        if dimension is not None and name != dimension:
+            raise CompileError(f"filter {name} needs dimension {name}, not {dimension}")
+    if len({name for name, _ in wanted}) > 1:
+        raise CompileError("filters on one dimension per query")
+    # Without grouping, sum the rows of the filtered dimension; every hours row has a project.
+    source = dimension or (wanted[0][0] if wanted else "client" if g.client_ids else "project")
+    params: dict[str, Any] = {"tenant_id": tenant_id, "dimension": source}
     where = ["tenant_id = :tenant_id", "dimension = :dimension"]
     notes: list[str] = []
 
@@ -115,6 +129,8 @@ def compile_query(
             raise CompileError("time_range must be YYYY-MM or YYYY-MM/YYYY-MM")
         start = _month(*match.group(1, 2))
         end = _month(*match.group(3, 4)) if match.group(3) else start
+        if end < start:
+            raise CompileError("time_range ends before it starts")
         params["range_from"], params["range_to"] = start, end
         where += ["period_month >= :range_from", "period_month <= :range_to"]
     if g.date_from and g.date_to and g.date_from > g.date_to:
@@ -126,14 +142,10 @@ def compile_query(
         params["date_to"] = g.date_to
         where.append("period_month <= :date_to")
 
-    # A dimension filter applies when the query is grouped by that dimension (REQ-027).
-    wanted = [(name, _ids(name, value)) for name, value in query.filters.items()]
-    for name, _ in wanted:
-        if name not in DIMENSIONS:
-            raise CompileError(f"unknown filter {name}")
+    # The global client filter applies when the rows are client rows (REQ-027); else it is flagged.
     wanted += [("client", [str(i) for i in g.client_ids])] if g.client_ids else []
     for n, (name, ids) in enumerate(wanted):
-        if name == dimension:
+        if name == source:
             params[f"ids{n}"] = ids
             where.append(f"dimension_id = ANY(CAST(:ids{n} AS uuid[]))")
         else:
