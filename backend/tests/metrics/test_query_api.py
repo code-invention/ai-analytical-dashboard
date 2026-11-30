@@ -1,0 +1,178 @@
+"""Query endpoint on a migrated database: RLS, filters, draft label, ETag (REQ-024 to REQ-071)."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
+from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
+from aiad.config import Settings
+from aiad.main import create_app
+from aiad.metrics.refresh import refresh_hours
+from aiad.tenancy.worker import run_job
+from db.conftest import migrated_url, owner_url  # noqa: F401
+from isolation.support import role_url
+from metrics.test_curated_hours import _CLEAN, _SEED, _SEED_OTHER, AS_OF, CLIENT, OTHER, T, _fill
+
+pytestmark = pytest.mark.integration
+
+_SECRET = "test-only-session-secret"  # noqa: S105
+_TOKEN = issue_token(_SECRET, hash_session_id("synthetic"))
+_BODY: dict[str, Any] = {
+    "items": [{"widgetId": "w1", "query": {"metric": "hours", "dimensions": ["client"]}}]
+}
+
+
+def _wipe(owner: Any) -> None:
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM app.sync_run"))
+        for table in _CLEAN:
+            conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608
+
+
+@asynccontextmanager
+async def http_client(
+    url: str, tenant: str = T, roles: tuple[str, ...] = ("management",)
+) -> AsyncIterator[httpx.AsyncClient]:
+    """A client for the app as `aiad_app`, signed in as a user of `tenant`."""
+    engine = create_async_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+
+    async def lookup(_: bytes) -> SessionInfo:
+        return SessionInfo(tenant, "u-1", roles)
+
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SecretStr(_SECRET),
+        entra_redirect_uri="http://test/api/auth/callback",
+    )
+    app = create_app(settings, engine=engine, session_lookup=lookup)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        cookies={SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN},
+        headers={"Origin": "http://test", CSRF_HEADER: _TOKEN},
+    ) as http:
+        yield http
+    await engine.dispose()
+
+
+@pytest.fixture
+async def query_db(migrated_url: str) -> AsyncIterator[str]:  # noqa: F811
+    owner = create_engine(migrated_url)
+    _wipe(owner)
+    with owner.begin() as conn:
+        for statement in _fill(_SEED):
+            conn.execute(text(statement), {"t": T})
+        for statement in _fill(_SEED_OTHER):
+            conn.execute(text(statement), {"o": OTHER})
+        conn.execute(
+            text(
+                "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
+                " VALUES (:t, 'moco', 'incremental', '2026-02-01T10:00:00Z', 'success')"
+            ),
+            {"t": T},
+        )
+    worker = create_async_engine(role_url(migrated_url, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"))
+    for tenant in (T, OTHER):
+        await run_job(worker, tenant, lambda s: refresh_hours(s, AS_OF))
+    await worker.dispose()
+    yield migrated_url
+    _wipe(owner)
+    owner.dispose()
+
+
+@pytest.fixture
+async def client(query_db: str) -> AsyncIterator[httpx.AsyncClient]:
+    async with http_client(query_db) as http:
+        yield http
+
+
+@pytest.mark.req("REQ-024")
+async def test_req024_rows_come_from_the_callers_tenant_only(client: httpx.AsyncClient) -> None:
+    response = await client.post("/api/query", json=_BODY)
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    # January 20 h booked and 16 h billable, February 10 h and 10 h; the other tenant's 5 h stay out
+    assert result["rows"] == [[CLIENT, 30.0, 26.0]]
+    assert result["draftDefinition"] is True  # hours has no stored definition
+    assert result["freshness"] == [
+        {"source": "moco", "lastSuccessAt": "2026-02-01T10:00:00+00:00", "status": "ok"}
+    ]
+
+
+@pytest.mark.req("REQ-036")
+async def test_req036_billable_ratio_reports_definition_version_and_draft_label(
+    client: httpx.AsyncClient,
+) -> None:
+    body = {"items": [{"widgetId": "w", "query": {"metric": "billable_ratio"}}]}
+
+    result = (await client.post("/api/query", json=body)).json()["results"][0]
+
+    assert result["rows"] == [[pytest.approx(26 / 30, abs=1e-4)]]
+    assert result["draftDefinition"] is True
+    assert result["metricVersion"] == 1  # the seed draft, not yet approved
+
+
+@pytest.mark.req("REQ-027")
+async def test_req027_filters_apply_per_dimension_and_unsupported_ones_are_flagged(
+    client: httpx.AsyncClient,
+) -> None:
+    body = {
+        "items": [
+            {"widgetId": "by-client", "query": {"metric": "hours", "dimensions": ["client"]}},
+            {"widgetId": "by-person", "query": {"metric": "hours", "dimensions": ["person"]}},
+        ],
+        "globalFilters": {"dateTo": "2026-01-31", "clientIds": [CLIENT]},
+    }
+
+    by_client, by_person = (await client.post("/api/query", json=body)).json()["results"]
+
+    assert by_client["rows"] == [[CLIENT, 20.0, 16.0]]
+    assert by_client["filterNotes"] == []
+    assert by_person["filterNotes"] == ["filter_not_applicable:client"]
+    assert sorted(r[1] for r in by_person["rows"]) == [6.0, 14.0]  # the date filter still applies
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.parametrize("metric", ["utilization", "unknown_metric"])
+async def test_req024_deferred_and_unknown_metrics_return_422(
+    client: httpx.AsyncClient, metric: str
+) -> None:
+    response = await client.post(
+        "/api/query", json={"items": [{"widgetId": "w", "query": {"metric": metric}}]}
+    )
+
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.req("REQ-071")
+async def test_req071_etag_gives_304_until_the_last_sync_time_changes(
+    client: httpx.AsyncClient,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    etag = (await client.post("/api/query", json=_BODY)).headers["etag"]
+
+    again = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
+    other = {"items": [{"widgetId": "w1", "query": {"metric": "hours"}}]}
+    changed_spec = await client.post("/api/query", json=other, headers={"If-None-Match": etag})
+
+    assert again.status_code == 304
+    assert again.content == b""
+    assert again.headers["etag"] == etag
+    assert changed_spec.status_code == 200
+
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE app.sync_run SET ended_at = ended_at + interval '1 hour'"))
+    owner.dispose()
+    after = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
+    assert after.status_code == 200
+    assert after.headers["etag"] != etag

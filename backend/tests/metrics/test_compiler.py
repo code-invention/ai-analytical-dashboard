@@ -1,0 +1,90 @@
+"""Query compiler: allowlists, filters and parameterised SQL (REQ-024, REQ-027)."""
+
+import uuid
+from datetime import date
+
+import pytest
+
+from aiad.dashboards.spec import WidgetQuery
+from aiad.metrics.compiler import CompileError, GlobalFilters, compile_query
+
+T = "code-invention"
+CLIENT = str(uuid.UUID(int=7))
+
+
+def _q(**fields: object) -> WidgetQuery:
+    return WidgetQuery.model_validate({"metric": "hours", **fields})
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"metric": "nope"},
+        {"dimensions": ["nope"]},
+        {"dimensions": ["person", "team"]},
+        {"filters": {"nope": CLIENT}},
+        {"filters": {"client": "not-a-uuid"}},
+        {"filters": {"client": 5}},
+        {"time_range": "last_week"},
+        {"compare_to": "2026-01"},
+        {"metric": None, "dataset": str(uuid.UUID(int=1))},
+    ],
+)
+def test_req024_unknown_or_unsupported_spec_is_rejected(fields: dict[str, object]) -> None:
+    with pytest.raises(CompileError):
+        compile_query(_q(**fields), T)
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.req("REQ-019")
+@pytest.mark.parametrize("metric", ["utilization", "budget_burn", "revenue", "project_margin"])
+def test_req024_deferred_metric_is_rejected(metric: str) -> None:
+    with pytest.raises(CompileError, match="deferred"):
+        compile_query(_q(metric=metric), T)
+
+
+@pytest.mark.req("REQ-024")
+def test_req024_values_are_bind_parameters_and_sql_holds_only_allowlisted_text() -> None:
+    compiled = compile_query(
+        _q(dimensions=["client"], filters={"client": [CLIENT]}, time_range="2026-01/2026-03"), T
+    )
+    assert CLIENT not in compiled.sql
+    assert T not in compiled.sql
+    assert compiled.params["tenant_id"] == T
+    assert compiled.params["ids0"] == [CLIENT]
+    assert "GROUP BY dimension_id" in compiled.sql
+    assert [c["name"] for c in compiled.columns] == ["client", "booked_hours", "billable_hours"]
+
+
+@pytest.mark.req("REQ-024")
+def test_req024_billable_ratio_is_recomputed_from_sums_not_averaged() -> None:
+    sql = compile_query(_q(metric="billable_ratio", dimensions=["person"]), T).sql
+    assert "sum(billable_hours) / NULLIF(sum(booked_hours), 0)" in sql
+    assert "avg(" not in sql
+
+
+@pytest.mark.req("REQ-027")
+def test_req027_date_and_client_filters_apply_on_the_client_dimension() -> None:
+    filters = GlobalFilters(date(2026, 2, 15), date(2026, 4, 10), (uuid.UUID(CLIENT),))
+    compiled = compile_query(_q(dimensions=["client"]), T, filters)
+    assert compiled.params["date_from"] == date(2026, 2, 1)
+    assert compiled.params["date_to"] == date(2026, 4, 10)
+    assert compiled.params["ids0"] == [CLIENT]
+    assert compiled.notes == []
+
+
+@pytest.mark.req("REQ-027")
+@pytest.mark.parametrize("dimensions", [[], ["person"], ["team"], ["project"]])
+def test_req027_client_filter_without_a_client_dimension_is_flagged(dimensions: list[str]) -> None:
+    filters = GlobalFilters(None, None, (uuid.UUID(CLIENT),))
+    compiled = compile_query(_q(dimensions=dimensions), T, filters)
+    assert compiled.notes == ["filter_not_applicable:client"]
+    assert "ids0" not in compiled.params
+    assert "dimension_id = ANY" not in compiled.sql
+
+
+@pytest.mark.req("REQ-027")
+def test_req027_reversed_date_range_is_rejected() -> None:
+    with pytest.raises(CompileError, match="dateFrom"):
+        compile_query(_q(), T, GlobalFilters(date(2026, 3, 1), date(2026, 1, 1)))

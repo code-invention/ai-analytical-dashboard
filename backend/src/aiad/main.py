@@ -12,6 +12,7 @@ from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.people import router as people_router
 from aiad.api.me import router as me_router
 from aiad.api.metrics import router as metrics_router
+from aiad.api.query import router as query_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
@@ -77,6 +78,7 @@ def create_app(
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
+    app.include_router(query_router, dependencies=[Depends(require_management)])
     app.include_router(metrics_router)  # per-route role guards: Admin or Management read
     app.add_exception_handler(RequestValidationError, problem_details_handler)
 
