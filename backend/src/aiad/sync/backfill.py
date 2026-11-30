@@ -1,0 +1,137 @@
+"""24-month backfill on the low lane with a checkpoint after every page (REQ-007, REQ-012).
+
+A page is written and its cursor saved in one transaction. A crash leaves the last committed
+page and its cursor, so the next claim resumes at the following page; the raw upsert is
+idempotent, so a replayed page creates no duplicate. The connector decides the 24-month window.
+"""
+
+import json
+from collections import defaultdict
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
+
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.queue import Job, enqueue
+from aiad.sync.raw_writer import write_raw
+from aiad.sync.runs import record_run
+from aiad.sync.worker import Handler
+from aiad.tenancy.worker import run_job
+
+logger = structlog.get_logger()
+BACKFILL = "sync.backfill"
+TIMEZONE = ZoneInfo("Europe/Berlin")
+
+# Opens the connector of one (tenant, source) with its credentials and budget.
+OpenConnector = Callable[[str, str], AbstractAsyncContextManager[Connector]]
+Window = tuple[time, time]
+
+_ENSURE_CONNECTOR = text(
+    "INSERT INTO app.connector (tenant_id, source) VALUES (:t, :s) ON CONFLICT DO NOTHING"
+)
+_READ_CURSOR = text(
+    "SELECT cursor_value FROM app.sync_cursor"
+    " WHERE tenant_id = :t AND source = :s AND job_type = 'backfill'"
+)
+_SAVE_CURSOR = text(
+    "INSERT INTO app.sync_cursor (tenant_id, source, job_type, cursor_value)"
+    " VALUES (:t, :s, 'backfill', CAST(:v AS jsonb))"
+    " ON CONFLICT (tenant_id, source, job_type)"
+    " DO UPDATE SET cursor_value = excluded.cursor_value, updated_at = now()"
+)
+_CLEAR_CURSOR = text(
+    "DELETE FROM app.sync_cursor WHERE tenant_id = :t AND source = :s AND job_type = 'backfill'"
+)
+# A killed worker never closes its run row; the new claim is the only backfill for the source.
+_CLOSE_ORPHANS = text(
+    "UPDATE app.sync_run SET status = 'failed', error = 'Interrupted', ended_at = now()"
+    " WHERE tenant_id = :t AND source = :s AND job_type = 'backfill' AND status = 'running'"
+)
+
+
+def parse_quiet_hours(value: str) -> Window:
+    """Parse "08:00-18:00": the business hours a backfill avoids."""
+    start, _, end = value.partition("-")
+    window = (time.fromisoformat(start), time.fromisoformat(end))
+    if window[0] >= window[1]:
+        raise ValueError("BACKFILL_QUIET_HOURS must end after it starts")
+    return window
+
+
+def preferred_start(now: datetime, window: Window) -> datetime | None:
+    """The end of the business-hours window when `now` is inside it, else None (run now)."""
+    local = now.astimezone(TIMEZONE)
+    if window[0] <= local.time() < window[1]:
+        return datetime.combine(local.date(), window[1], TIMEZONE)
+    return None
+
+
+async def queue_backfill(
+    session: AsyncSession, tenant_id: str, source: str, now: datetime, window: Window
+) -> bool:
+    """Queue a low-lane backfill after business hours; False when one is already open.
+
+    The cursor table references the connector row, so the row is created here if missing.
+    """
+    await session.execute(_ENSURE_CONNECTOR, {"t": tenant_id, "s": source})
+    return await enqueue(
+        session,
+        tenant_id,
+        BACKFILL,
+        "low",
+        payload={"source": source},
+        dedupe_key=f"backfill:{source}",
+        run_after=preferred_start(now, window),
+    )
+
+
+async def run_backfill(
+    engine: AsyncEngine, tenant_id: str, source: str, connector: Connector
+) -> None:
+    key = {"t": tenant_id, "s": source}
+
+    async def start(session: AsyncSession) -> str | None:
+        await session.execute(_CLOSE_ORPHANS, key)
+        value = (await session.execute(_READ_CURSOR, key)).scalar_one_or_none()
+        return value if isinstance(value, str) else None
+
+    cursor = await run_job(engine, tenant_id, start)
+    description = connector.describe()
+    async with record_run(engine, tenant_id, source, "backfill") as counts:
+        async for page in connector.backfill(cursor):
+            by_entity: dict[str, list[RawRecord]] = defaultdict(list)
+            for record in page.records:
+                by_entity[record.entity].append(record)
+
+            async def checkpoint(
+                session: AsyncSession,
+                groups: dict[str, list[RawRecord]] = by_entity,
+                after: str | None = page.next_cursor,
+            ) -> None:
+                for entity, records in groups.items():
+                    result = await write_raw(session, tenant_id, description, records)
+                    counts.add(result, len(records), entity)
+                if after is None:
+                    await session.execute(_CLEAR_CURSOR, key)
+                else:
+                    await session.execute(_SAVE_CURSOR, {**key, "v": json.dumps(after)})
+
+            await run_job(engine, tenant_id, checkpoint)
+
+
+def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:
+    """The `sync.backfill` handler. It runs its own short transactions per page, so the job
+    session the worker passes is not used: one transaction around a whole backfill would
+    commit nothing until the end."""
+
+    async def handle(_: AsyncSession, job: Job) -> None:
+        source = str(job.payload["source"])
+        async with open_connector(job.tenant_id, source) as connector:
+            await run_backfill(engine, job.tenant_id, source, connector)
+
+    return handle
