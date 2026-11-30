@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-102.md](../../tasks/AIAD-102.md) · Requirements: REQ-00
 - MOCO: an Account API key (Settings > Extensions > API & Webhooks) with read-only access, not the n8n admin key (Tech Lead 2026-11-26). It reads all endpoints, so the connector reads only the in-scope areas and drops never-store fields.
 - Jira: not needed now. Jira is an optional connector that Code Invention does not use yet (Tech Lead 2026-11-26). When it is turned on: a service account that can read the selected projects and not TAL.
 - Notion: an integration shared only with the TeamOS projects database and the in-scope pages (OQ-21).
+- Notion setup rules (connect the integration at a workspace-root page; the worker sends `Notion-Version: 2022-06-28`): see [TeamOS integration setup](../../runbook.md#teamos-notion-integration-setup).
 - HubSpot: a private app token with read scopes only, when access exists (OQ-04).
 - The Admin enters the credentials through the AIAD admin screen or API; nobody puts them in a ticket, chat or the repository (REQ-070).
 

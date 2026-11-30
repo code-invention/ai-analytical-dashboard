@@ -3,7 +3,7 @@ key: AIAD-136
 type: task
 title: Sync the TeamOS projects database and client page properties, skipping
   excluded pages
-status: ready
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1330
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/114
 ---
 ## Goal
 The TeamOS (Notion) connector stores the projects database (name, client, status, team and roles) and client page properties for pages shared with the integration, and `core.document` metadata for the index; excluded pages are skipped before any write.
@@ -35,3 +36,8 @@ Brief: [docs/tasks/AIAD-136.md](../../tasks/AIAD-136.md) · Requirements: REQ-00
 - 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...).
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: AIAD-102 removed from the dependencies; code and tests use synthetic fixtures. The first real sync on Dev needs AIAD-102.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30: ready -> in_progress
+- 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30: Review follow-up: the incremental window is a fixed 2 days. When the worker is wired, incremental since must come from the last successful run, so edits made during a long outage are not lost.
+- 2026-11-30 (orchestrator): Follow-up (review r3, minor, REQ-057 fail closed): plain_text keeps the text of a malformed part with type 'mention' whose 'mention' value is missing or not a mapping. Redact any part with type mention or a mention key unless it is a date mention, and add a unit test.
+- 2026-11-30 (orchestrator): in_review -> done
