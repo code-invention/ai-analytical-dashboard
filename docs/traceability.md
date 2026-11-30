@@ -1,6 +1,6 @@
 # Requirement traceability (phase 3)
 
-86 requirements, 1 with gaps. Required at this phase: design, tasks.
+86 requirements, 0 with gaps. Required at this phase: design, tasks.
 
 | REQ | Title | Design | Tasks | Tests | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -10,15 +10,15 @@
 | REQ-004 | Sync Jira issues and sprints for selected projects | architecture | AIAD-102, AIAD-134, AIAD-186 +1 | backend/tests/connectors/jira/test_jira.py | ok |
 | REQ-005 | Sync TeamOS project and client page properties | architecture | AIAD-102, AIAD-135, AIAD-136 +1 | backend/tests/connectors/teamos/test_teamos.py | ok |
 | REQ-006 | Sync HubSpot companies, deals and owners | architecture | AIAD-102, AIAD-153, AIAD-186 | — | ok |
-| REQ-007 | Backfill 24 months of history with resume | architecture | AIAD-132, AIAD-137, AIAD-201 +1 | backend/tests/admin/test_sync_trigger.py, backend/tests/connectors/moco/test_people_time.py, backend/tests/connectors/moco/test_projects_finance.py +1 | ok |
-| REQ-008 | Poll sources hourly for incremental updates | architecture | AIAD-128, AIAD-132, AIAD-138 | backend/tests/connectors/moco/test_people_time.py, backend/tests/sync/test_worker.py | ok |
-| REQ-009 | Reconcile deleted and out-of-scope records nightly | architecture | AIAD-145, AIAD-154, AIAD-210 +1 | — | ok |
+| REQ-007 | Backfill 24 months of history with resume | architecture | AIAD-132, AIAD-137, AIAD-201 +2 | backend/tests/admin/test_sync_trigger.py, backend/tests/connectors/moco/test_people_time.py, backend/tests/connectors/moco/test_projects_finance.py +1 | ok |
+| REQ-008 | Poll sources hourly for incremental updates | architecture | AIAD-128, AIAD-132, AIAD-138 +2 | backend/tests/connectors/moco/test_people_time.py, backend/tests/sync/test_worker.py | ok |
+| REQ-009 | Reconcile deleted and out-of-scope records nightly | architecture | AIAD-145, AIAD-154, AIAD-210 | — | ok |
 | REQ-010 | Select Jira projects and sync filters per connector | architecture | AIAD-134, AIAD-154, AIAD-155 +1 | backend/tests/connectors/jira/test_jira.py | ok |
-| REQ-011 | Respect source rate limits per tenant and source | architecture | AIAD-130, AIAD-137, AIAD-201 | backend/tests/admin/test_budget_policy.py, backend/tests/admin/test_credentials.py, backend/tests/sync/test_budget.py +1 | ok |
+| REQ-011 | Respect source rate limits per tenant and source | architecture | AIAD-130, AIAD-137, AIAD-201 +1 | backend/tests/admin/test_budget_policy.py, backend/tests/admin/test_credentials.py, backend/tests/sync/test_budget.py +1 | ok |
 | REQ-012 | Prioritize incremental syncs over backfills fairly across tenants | architecture | AIAD-128, AIAD-137 | backend/tests/admin/test_sync_trigger.py, backend/tests/sync/test_backfill.py, backend/tests/sync/test_queue.py +1 | ok |
 | REQ-013 | Show sync status and data freshness in the app | architecture | AIAD-156 | — | ok |
 | REQ-014 | Receive verified webhooks and fetch the current record | architecture | AIAD-200 | — | ok |
-| REQ-015 | Keep polling as backup for webhook sources | adr-007-sync-job-queue-and-outbox, architecture | AIAD-138, AIAD-200 | — | ok |
+| REQ-015 | Keep polling as backup for webhook sources | adr-007-sync-job-queue-and-outbox, architecture | AIAD-138, AIAD-200, AIAD-269 | — | ok |
 | REQ-016 | Store all sources in one canonical tenant-scoped model | adr-003-data-store-and-multi-tenancy, architecture | AIAD-114, AIAD-116, AIAD-117 +5 | backend/tests/db/test_app_tables.py, backend/tests/db/test_core2_policies.py, backend/tests/db/test_core_policies.py +6 | ok |
 | REQ-017 | Link clients and projects across sources on a mapping screen | architecture | AIAD-157, AIAD-182, AIAD-191 | — | ok |
 | REQ-018 | Link people across Entra ID, MOCO and Jira | architecture | AIAD-139, AIAD-191 | backend/tests/admin/test_people.py | ok |
@@ -60,7 +60,7 @@
 | REQ-054 | Prepare inactive roles and prove their scope with test users | adr-003-data-store-and-multi-tenancy, adr-004-authentication-and-authorization, architecture | AIAD-126, AIAD-151 | frontend/src/routes/auth.test.tsx | ok |
 | REQ-055 | Record all AI activity in the audit log | adr-003-data-store-and-multi-tenancy, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +1 | AIAD-120, AIAD-160, AIAD-176 +2 | backend/tests/isolation/test_grants.py | ok |
 | REQ-056 | Review the audit log as an Admin | architecture | AIAD-204, AIAD-206 | — | ok |
-| REQ-057 | Maintain the TeamOS excluded-pages list | architecture | AIAD-135, AIAD-136, AIAD-145 +4 | backend/tests/admin/test_excluded_pages.py, backend/tests/connectors/teamos/test_teamos.py | ok |
+| REQ-057 | Maintain the TeamOS excluded-pages list | architecture | AIAD-135, AIAD-136, AIAD-145 +5 | backend/tests/admin/test_excluded_pages.py, backend/tests/connectors/teamos/test_teamos.py | ok |
 | REQ-058 | View the sync overview with errors per connector | adr-007-sync-job-queue-and-outbox, architecture | AIAD-189, AIAD-190, AIAD-201 +1 | — | ok |
 | REQ-059 | Track AI usage per tenant | adr-005-ai-provider-and-model-layer, architecture | AIAD-144, AIAD-205, AIAD-206 | backend/tests/ai_provider/test_contract.py | ok |
 | REQ-060 | Set monthly AI token and cost caps per tenant | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | AIAD-169, AIAD-205, AIAD-206 | — | ok |
@@ -78,10 +78,10 @@
 | REQ-072 | Answer AI questions typically within 15 seconds | adr-006-ai-agent-framework, adr-013-ai-evaluation-on-deploy, architecture | AIAD-161, AIAD-162, AIAD-170 +3 | — | ok |
 | REQ-073 | Support 50 concurrent users | architecture | AIAD-149, AIAD-217 | — | ok |
 | REQ-074 | Meet availability, RPO and RTO targets | adr-002-hosting-and-environment-isolation, architecture | AIAD-215, AIAD-216, AIAD-222 | — | ok |
-| REQ-075 | Keep data fresh within the targets | adr-007-sync-job-queue-and-outbox, architecture | AIAD-138, AIAD-154, AIAD-156 +2 | — | ok |
+| REQ-075 | Keep data fresh within the targets | adr-007-sync-job-queue-and-outbox, architecture | AIAD-138, AIAD-154, AIAD-156 +4 | — | ok |
 | REQ-076 | Meet WCAG 2.1 AA accessibility | adr-001-application-stack, adr-012-widget-spec-and-charting, adr-015-wcag-reflow-exception +1 | AIAD-105, AIAD-143, AIAD-148 +11 | frontend/e2e/shell.spec.ts, frontend/src/features/metrics/metrics.test.tsx, frontend/src/routes/shell.test.tsx +1 | ok |
 | REQ-077 | Minimize stored data and enforce the never-store list | adr-003-data-store-and-multi-tenancy, adr-007-sync-job-queue-and-outbox, adr-008-real-data-outside-production +1 | AIAD-117, AIAD-118, AIAD-119 +18 | backend/tests/admin/test_excluded_pages.py, backend/tests/connectors/jira/test_jira.py, backend/tests/connectors/moco/conftest.py +11 | ok |
-| REQ-078 | Control real data outside production | adr-008-real-data-outside-production, adr-013-ai-evaluation-on-deploy, architecture | AIAD-104, AIAD-105, AIAD-106 +128 | backend/tests/synthetic/test_generator.py | ok |
+| REQ-078 | Control real data outside production | adr-008-real-data-outside-production, adr-013-ai-evaluation-on-deploy, architecture | AIAD-104, AIAD-105, AIAD-106 +129 | backend/tests/synthetic/test_generator.py | ok |
 | REQ-079 | Store data in the EU and keep the AI provider switchable | adr-002-hosting-and-environment-isolation, adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework +2 | AIAD-103, AIAD-107, AIAD-144 +5 | backend/tests/ai_provider/test_contract.py | ok |
 | REQ-080 | Answer at least 90% of evaluation questions correctly | adr-008-real-data-outside-production, adr-011-environments-and-deploy-flow, adr-013-ai-evaluation-on-deploy +1 | AIAD-150, AIAD-172, AIAD-173 +2 | — | ok |
 | REQ-081 | Enforce per-tenant AI caps and fair provider share | adr-005-ai-provider-and-model-layer, adr-006-ai-agent-framework, architecture | AIAD-169, AIAD-207, AIAD-217 | — | ok |
@@ -89,6 +89,6 @@
 | REQ-083 | Support desktop browsers with an English interface | adr-001-application-stack, adr-015-wcag-reflow-exception, architecture | AIAD-105, AIAD-187, AIAD-220 +1 | frontend/e2e/shell.spec.ts, frontend/src/routes/shell.test.tsx | ok |
 | REQ-084 | Isolate environments on the shared VM | adr-002-hosting-and-environment-isolation, adr-009-app-secrets-on-the-vm, adr-010-production-deploy-and-protection-on-github-free +2 | AIAD-100, AIAD-108, AIAD-109 +8 | deploy/tests/test_deploy.py | ok |
 | REQ-085 | Onboard the EW-Tec and futurebrains tenants after Code Invention | adr-003-data-store-and-multi-tenancy, adr-004-authentication-and-authorization, adr-007-sync-job-queue-and-outbox +2 | AIAD-116, AIAD-120, AIAD-211 +3 | backend/tests/db/test_app_tables.py, backend/tests/isolation/support.py, backend/tests/isolation/test_isolation.py | ok |
-| REQ-086 | Configure the MOCO areas to sync per tenant | — | AIAD-155, AIAD-186, AIAD-202 +3 | — | gap: design |
+| REQ-086 | Configure the MOCO areas to sync per tenant | architecture | AIAD-155, AIAD-186, AIAD-202 +3 | — | ok |
 
 No references to unknown requirements.
