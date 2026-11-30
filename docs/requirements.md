@@ -64,8 +64,11 @@ Management decided on 2026-11-30 (input through the Tech Lead) to narrow the MOC
 
 - **Synced from MOCO:** users (names, teams, roles), absences and time entries (REQ-003).
 - **Not synced for now:** employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, and internal cost rates.
+- **MOCO contacts:** AIAD does not sync or store MOCO contacts. The AI agent may look up MOCO contact details live (REQ-039). A live lookup is not a sync, and AIAD stores nothing from it (Tech Lead, 2026-11-30).
 - **Time entries** keep the project and task ID and name and the billable flag. AIAD stores no other project or task detail (for example budgets or project leads).
-- **The code stays.** A per-tenant config of the MOCO areas switches the excluded areas off (REQ-086).
+- **The code stays.** A per-tenant config of the MOCO areas switches the excluded areas off (REQ-086). "Off" is only the current state: later the project needs all MOCO data. Switching an area off stops the fetch of that area and deletes no stored record. The records that AIAD stored before stay (OQ-47 b, Tech Lead 2026-11-30).
+- **Time entry projects on the mapping screen:** the mapping screen uses the project ID and name from MOCO time entries (OQ-46, Tech Lead 2026-11-30).
+- **Questions on data that is on hold:** the AI answers "no data yet" (OQ-48, Tech Lead 2026-11-30).
 - **Deferred metrics:** utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours. Billable ratio (from time entries), pipeline (HubSpot) and delivery health (Jira) stay.
 
 These requirements depend on the excluded MOCO areas or on the deferred metrics. Each one has a **Status** line at its heading.
@@ -73,10 +76,10 @@ These requirements depend on the excluded MOCO areas or on the deferred metrics.
 | REQ | Title | Deferral | Deferred part |
 | --- | --- | --- | --- |
 | REQ-016 | Store all sources in one canonical tenant-scoped model | Partial | The budget, invoice and planned billing entities, and MOCO clients and projects as full records. |
-| REQ-017 | Link clients and projects across sources on a mapping screen | Partial | MOCO client and project records on the mapping screen (OQ-46). |
+| REQ-017 | Link clients and projects across sources on a mapping screen | Partial | MOCO client records, and MOCO project records with more than the ID and name from time entries (OQ-46). |
 | REQ-019 | Expose approved metrics as read-only curated views | Partial | Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours, and the margin criterion. |
 | REQ-029 | View the Management Overview dashboard | Partial | Revenue, revenue forecast, project margin, utilization, budget burn and unbilled hours. |
-| REQ-030 | View the Client 360 page | Partial | Revenue and forecast, margin, and budget burn per project. Hours per person depend on OQ-46. |
+| REQ-030 | View the Client 360 page | Partial | Revenue and forecast, margin, and budget burn per project. Hours per person come through the time entry project link (OQ-46). |
 | REQ-031 | View the Capacity and Delivery dashboard | Partial | Utilization per person and per team. |
 | REQ-032 | Flag projects at risk with configurable thresholds | Partial | The two budget burn rules and the margin rule. |
 | REQ-053 | Restrict the Admin role to configuration only | Partial | The criterion on internal cost rates. |
@@ -182,16 +185,17 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 - **Tracker:** AIAD-15 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
 - **Changed 2026-11-30 (Management, input through the Tech Lead):** The MOCO sync scope is now users, absences and time entries only. The old title was "Sync MOCO hours, budgets, invoices and planned billing". AIAD does not sync employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates for now. The scope widens later in the project. The per-tenant config of the MOCO areas is REQ-086.
+- **Changed 2026-11-30 (Tech Lead, AIAD-167, OQ-50):** AIAD does not sync or store MOCO contacts. The AI agent may look up MOCO contact details live (REQ-039). A live lookup is not a sync, and AIAD stores nothing from it.
 - **Story:** As a Management user, I want MOCO users, absences and time entries in AIAD, so that AIAD can show hours and billable ratio per person, team and project.
 
 **Acceptance criteria**
 
-- Given in-scope MOCO data, when the MOCO sync runs, then AIAD stores only these MOCO data: users (name, team and role, plus the MOCO user ID, email and active flag as link keys, proposed in OQ-45), absences, and time entries (date, hours, billable flag, person, project ID and name, task ID and name).
+- Given in-scope MOCO data, when the MOCO sync runs, then AIAD stores only these MOCO data: users (name, team and role, plus the MOCO user ID, email and active flag as link keys, OQ-45, Tech Lead 2026-11-30), absences, and time entries (date, hours, billable flag, person, project ID and name, task ID and name).
 - Given a MOCO time entry, when AIAD syncs it, then AIAD stores its project and task only as ID and name from the time entry, and stores no other project or task detail (for example budget, project lead, client, rates, billing status or task budget).
 - Given an absence in MOCO, when AIAD syncs it, then AIAD stores only that the person is "absent" for that time and never the absence type.
 - Given a MOCO payload that contains IBAN, credit number, home address, birthday or salary data, when AIAD syncs it, then none of these values appear in the `raw` or `core` schemas or in the logs.
 - Given a time entry description or contact detail, when AIAD syncs MOCO, then AIAD does not store it (it is fetched live, REQ-039).
-- Given the default MOCO area config (REQ-086), when the MOCO backfill, incremental sync or reconciliation runs, then AIAD sends no request for employments, clients, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates, and stores none of their data.
+- Given the default MOCO area config (REQ-086), when the MOCO backfill, incremental sync or reconciliation runs, then AIAD sends no request for employments, clients, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates, and stores none of their data. A live lookup (REQ-039) is not a sync and is not affected.
 
 **Notes:** Before 2026-11-30, REQ-003 also covered employment contracts (target hours), projects, tasks, clients, invoices, planned billing and internal cost rates. That code stays and is switched off (REQ-086). The deferred metrics are listed in "Deferred: MOCO scope (Management, 2026-11-30)".
 
@@ -262,6 +266,8 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 - Given a record that the source deleted, when the nightly reconciliation runs, then AIAD removes it from `raw`, `core`, the curated views and the knowledge index.
 - Given a Jira project that an Admin deselected or a TeamOS page that an Admin excluded, when the nightly reconciliation runs, then AIAD removes all its stored and indexed data.
+
+**Notes:** A MOCO area that is switched off (REQ-086) is not "out of scope" for this requirement. The reconciliation does not delete its stored records (OQ-47 b, Tech Lead 2026-11-30).
 
 ### REQ-010: Select Jira projects and sync filters per connector
 
@@ -356,7 +362,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 ### REQ-017: Link clients and projects across sources on a mapping screen
 
 - **Tracker:** AIAD-29 · **Priority:** Must · **PRD:** 4.3, 4.11 · **Labels:** data, backend, frontend, ai
-- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** MOCO client and project records on the mapping screen. **Reason:** AIAD does not sync MOCO clients or projects for now (REQ-003). **Stays:** the links between Jira, TeamOS and HubSpot records. Whether the mapping screen links the project ID and name from MOCO time entries is open (OQ-46).
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** MOCO client records, and MOCO project records with more than the ID and name from time entries. **Reason:** AIAD does not sync MOCO clients or projects for now (REQ-003). **Stays:** the links between Jira, TeamOS and HubSpot records, and the MOCO project ID and name from time entries (OQ-46, Tech Lead 2026-11-30).
 - **Story:** As an Admin, I want to confirm AI-suggested links between the MOCO, Jira, TeamOS and HubSpot records of each client and project, so that Client 360 and metrics combine the right records.
 
 **Acceptance criteria**
@@ -365,6 +371,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 - Given a suggestion, when the Admin confirms or rejects it, then AIAD saves the decision and does not suggest a rejected link again.
 - Given one AIAD client record, when the Admin links several records of the same source, then AIAD stores all links (many-to-many).
 - Given an unconfirmed suggestion, when a dashboard or answer uses the client, then AIAD uses only confirmed links.
+- Given MOCO time entries with a project ID and name, when the Admin opens the mapping screen, then each distinct MOCO project ID from the time entries shows as a MOCO project record with ID and name only, and the Admin can link it to an AIAD project. AIAD stores no MOCO client; the client comes from the AIAD registry link (OQ-46, Tech Lead 2026-11-30).
 
 **Notes:** No master system: each source stays authoritative for its own data.
 
@@ -379,7 +386,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 - Given a person without a match, when the Admin opens the people mapping, then the person appears in the "unmatched" list.
 - Given a manual override, when later syncs run, then the override stays in place.
 
-**Notes:** The MOCO scope of 2026-11-30 keeps MOCO users. The match needs the MOCO user email; REQ-003 keeps it as a link key (proposed, OQ-45).
+**Notes:** The MOCO scope of 2026-11-30 keeps MOCO users. The match needs the MOCO user email; REQ-003 keeps it as a link key (OQ-45, Tech Lead 2026-11-30).
 
 ### REQ-019: Expose approved metrics as read-only curated views
 
@@ -522,7 +529,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-030: View the Client 360 page
 
 - **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
-- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS client page summary, links to the source records and the "no linked record" criterion. Hours per person for a client need a link from the MOCO time entry project to the client; this is open (OQ-46).
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS client page summary, links to the source records and the "no linked record" criterion. Hours per person for a client come from the link of the MOCO time entry project to an AIAD project on the mapping screen (REQ-017, OQ-46, Tech Lead 2026-11-30).
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**
@@ -640,7 +647,7 @@ PRD feature 4.6. Priority: Must. Answer plain-language questions from approved m
 - Given the TAL Jira project or an excluded TeamOS page, when the agent asks for live detail, then the tool returns nothing.
 - Given a live lookup result, when the answer is complete, then AIAD does not write the result to the `raw`, `core` or `curated` schemas.
 
-**Notes:** Whether live results may stay in the saved chat history is open (OQ-15). MOCO MCP versus API is checked in Sprint 1 (OQ-26).
+**Notes:** Whether live results may stay in the saved chat history is open (OQ-15). MOCO MCP versus API is checked in Sprint 1 (OQ-26). **MOCO contacts (Tech Lead, 2026-11-30, AIAD-167, OQ-50):** AIAD does not sync or store MOCO contacts (REQ-003), but the agent may look them up live. A live lookup is not a sync, and AIAD stores nothing from it. The MOCO tool uses the MOCO MCP server if the OQ-26 check supports it. Otherwise it uses the read-only API.
 
 ### REQ-040: Keep chat sessions and pending approvals across restarts
 
@@ -1158,7 +1165,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - Given the evaluation set, when it runs on Staging, then at least 90% of the answers are graded correct for each tenant.
 
-**Notes:** Grading method and data are open (OQ-10). The MOCO scope of 2026-11-30 defers six metrics (REQ-019). How the evaluation set treats questions on these metrics is open (OQ-48).
+**Notes:** Grading method and data are open (OQ-10). The MOCO scope of 2026-11-30 defers six metrics (REQ-019). A question on data that is on hold for now has the expected answer "no data yet" (OQ-48, Tech Lead 2026-11-30). The question stays in the set. Its original expected answer comes back when the scope widens.
 
 ### REQ-081: Enforce per-tenant AI caps and fair provider share
 
@@ -1235,13 +1242,13 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - Given the per-tenant MOCO area config, when someone reads it, then it lists every MOCO area that has connector code, each with the state "on" or "off".
 - Given a tenant without its own config, when the MOCO connector runs, then only users, absences and time entries are on, and every other area is off.
-- Given an area that is off for a tenant, when the MOCO backfill, incremental sync or reconciliation of that tenant runs, then AIAD sends no request for that area and stores no record of it in `raw`, `core` or `curated`.
+- Given an area that is off for a tenant, when the MOCO backfill, incremental sync or reconciliation of that tenant runs, then AIAD sends no request for that area and stores no new record of it in `raw`, `core` or `curated`.
 - Given time entries on and projects and tasks off, when the MOCO sync stores a time entry, then the time entry keeps the project and task ID and name from the time entry payload, and AIAD stores no other project or task data.
 - Given a config change for tenant A, when the next MOCO run of tenant A starts, then the run uses the new config, and the config and data of every other tenant do not change.
 - Given an area that is off, when the test suite runs, then the code and the tests of that area stay in the code base and pass.
-- Given an area that was on and is now off, when the nightly reconciliation runs, then AIAD removes the stored records of that area from `raw`, `core` and `curated` (proposed, OQ-47).
+- Given an area that was on and is now off, when the next MOCO run and the nightly reconciliation of that tenant run, then AIAD stops the fetch of that area and deletes no stored record of it. The records that AIAD stored before stay in `raw`, `core` and `curated` (OQ-47 b, Tech Lead 2026-11-30).
 
-**Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). Who changes the config, and whether an Admin screen is needed, is open (OQ-47). The excluded areas are listed in REQ-003.
+**Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). The excluded areas are listed in REQ-003. **Changed 2026-11-30 (Tech Lead, OQ-47):** (a) No Admin screen in v1. The delivery team changes the config with the `aiad moco-areas` CLI through a reviewed `risk:high` change, after a Management decision. (b) "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch and deletes nothing. The earlier criterion "the nightly reconciliation removes the stored records of a switched-off area" is removed. For these records, this Tech Lead decision takes priority over the minimization rule of REQ-077.
 
 ## Success criteria (PRD section 10) to requirements
 
@@ -1261,7 +1268,7 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | SC10 | Must | The audit log records all AI activity. | REQ-055 |
 | SC11 | Must | The documentation is complete, and management signs off. | REQ-065 |
 
-**MOCO scope (Management, 2026-11-30):** SC2 applies to the MOCO areas that are on (REQ-003, REQ-086). In SC4, the MOCO part of Client 360 is limited to time entries and depends on OQ-46. In SC5, the per-person and per-team data are hours and billable ratio; utilization is deferred. The PRD text of section 10 is not changed yet (OQ-49).
+**MOCO scope (Management, 2026-11-30):** SC2 applies to the MOCO areas that are on (REQ-003, REQ-086). In SC4, the MOCO part of Client 360 is limited to time entries, linked through the time entry project on the mapping screen (OQ-46). In SC5, the per-person and per-team data are hours and billable ratio; utilization is deferred. PRD section 10 has the same note since 2026-11-30 (OQ-49).
 
 ## Change log
 
@@ -1274,3 +1281,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-12 | PR #27 review: REQ-078 states that the project needs no client consent of any kind. ADR-008 uses the same wording. | orchestrator |
 | 2026-11-16 | Tech Lead decision (ADR-005 amendment, changes Gate 2 decision 9): REQ-079 uses OpenAI EU projects with the EU endpoint in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). AI provider endpoints join the EU endpoint check. The PRD section 7 assumption on the OpenAI project follows. | orchestrator |
 | 2026-11-30 | Management decision on the MOCO scope (input through the Tech Lead): REQ-003 now syncs MOCO users, absences and time entries only, and time entries keep only the project and task ID and name and the billable flag. Added REQ-086 (per-tenant MOCO area config; the code of the excluded areas stays). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred. Partly deferred: REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032, REQ-053. Notes on REQ-018 and REQ-080, goal G2, the Management user persona and the success criteria. New open questions OQ-45 to OQ-49. The PRD is not changed (Tech Lead). | product-analyst |
+| 2026-11-30 | Tech Lead answers to OQ-45 to OQ-49 and the AIAD-167 contact decision (recorded as OQ-50). OQ-45: defaults confirmed (REQ-003, REQ-018). OQ-46: the mapping screen uses the MOCO time entry project ID and name (new REQ-017 criterion; REQ-030 and success criteria notes). OQ-47 a: the delivery team changes the MOCO area config with the `aiad moco-areas` CLI. OQ-47 b: switching a MOCO area off stops the fetch and deletes no stored record (REQ-086 reconciliation criterion replaced, REQ-009 note). MOCO contacts: not synced or stored, but the agent may look them up live (scope, REQ-003, REQ-039). OQ-48: questions on data on hold expect "no data yet" (REQ-080). OQ-49: dated notes in the PRD and the Gate 1 record. | product-analyst |
