@@ -3,7 +3,7 @@ key: AIAD-136
 type: task
 title: Sync the TeamOS projects database and client page properties, skipping
   excluded pages
-status: in_progress
+status: in_review
 parent: AIAD-17
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1330
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/114
 ---
 ## Goal
 The TeamOS (Notion) connector stores the projects database (name, client, status, team and roles) and client page properties for pages shared with the integration, and `core.document` metadata for the index; excluded pages are skipped before any write.
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-136.md](../../tasks/AIAD-136.md) · Requirements: REQ-00
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: AIAD-102 removed from the dependencies; code and tests use synthetic fixtures. The first real sync on Dev needs AIAD-102.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
+- 2026-11-30 (orchestrator): in_progress -> in_review
