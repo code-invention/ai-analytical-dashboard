@@ -1,0 +1,6 @@
+[
+  {"id": 2001, "name": "Synthetic Project", "active": true, "billable": true,
+   "start_date": "2026-01-01", "finish_date": null, "budget": 50000.5, "currency": "EUR",
+   "customer": {"id": 1, "name": "Synthetic GmbH"}, "contact": {"id": 5, "firstname": "SYN-CONTACT"},
+   "tasks": [{"id": 4001, "name": "Build", "billable": true, "hourly_rate": 987}]}
+]

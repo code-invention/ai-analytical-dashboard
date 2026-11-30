@@ -844,16 +844,29 @@ paths:
       tags: [admin-connectors]
       summary: Queue a backfill or incremental run (REQ-007)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        A backfill goes to the low lane and waits for the end of BACKFILL_QUIET_HOURS
+        (default 08:00-18:00 Europe/Berlin) when queued inside it. An open job of the same
+        kind and source is not queued twice.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                kind: { type: string, enum: [backfill, incremental, reconcile] }
+                kind: { type: string, enum: [backfill, incremental, reconcile], default: backfill }
       responses:
-        "202": { description: Queued }
+        "202":
+          description: Accepted; queued is false when an open job already exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queued: { type: boolean }
+        "409": { description: No credentials saved for this source }
   /api/admin/connectors/jira/projects:
     get:
       tags: [admin-connectors]

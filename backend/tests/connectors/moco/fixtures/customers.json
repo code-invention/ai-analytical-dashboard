@@ -1,0 +1,4 @@
+[
+  {"id": 1, "type": "customer", "name": "Synthetic GmbH", "active": true, "email": "SYN-CLIENT-MAIL@example.invalid",
+   "phone": "SYN-CLIENT-PHONE", "address": "SYN-CLIENT-ADDRESS"}
+]

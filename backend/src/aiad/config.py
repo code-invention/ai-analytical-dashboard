@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     aiad_env: Literal["dev", "staging", "production"]
     log_level: str = "INFO"
+    # Business hours (Europe/Berlin) that a backfill avoids when it can (OQ-14).
+    backfill_quiet_hours: str = Field("08:00-18:00", pattern=r"^\d{2}:\d{2}-\d{2}:\d{2}$")
     source_quota_share: float = Field(default=0.5, gt=0, le=1)
     database_host: str = "db"
     database_port: int = 5432
