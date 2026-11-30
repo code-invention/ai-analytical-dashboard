@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-266.md](../../tasks/AIAD-266.md) · Requirements: REQ-08
 - `backend/tests/connectors/moco/` (`conftest.py`, `test_people_time.py`, `test_projects_finance.py`, new `test_areas.py`)
 
 ## Acceptance checks
-- Given no config, when backfill, incremental and reconcile run, then only `/users`, `/schedules` and `/activities` are requested (REQ-086).
+- Given no config, when backfill, incremental and reconcile run, then only the exact paths `/api/v1/users`, `/api/v1/schedules` and `/api/v1/activities` are requested (REQ-086).
 - Given `projects` off, when a time entry syncs, then its project and task rows hold ID and name only (REQ-003).
 - Given a bad config, when the run starts, then it fails closed and sends no request.
 - Given an area switched off, when the sync and reconciliation run, then the fetch stops and the earlier records of that area stay (OQ-47b, decided).

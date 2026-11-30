@@ -29,8 +29,10 @@ Brief: [docs/tasks/AIAD-151.md](../../tasks/AIAD-151.md) · Requirements: REQ-05
 - Given Admin-only and Management users, when the isolation suite runs again, then their row counts are unchanged by the new policies.
 
 ## Dependencies
-- AIAD-141
+- AIAD-140
+- AIAD-266
 - AIAD-120
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Dependency on the parked AIAD-141 replaced (docs review 2026-11-30); see the Scope note in docs/tasks/AIAD-151.md.

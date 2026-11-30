@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 ## Acceptance checks
 - Given TAL in a save request, when it is saved, then AIAD returns 422 (REQ-010).
 - Given changed filters, when saved, then the next sync applies them and a reconcile job exists.
+- Given a MOCO config update, when it tries to set or remove `areas`, then the stored `config.areas` does not change (REQ-086, OQ-47a).
 
 ## Dependencies
 - AIAD-131
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-30 (orchestrator): From the AIAD-137 review: the enable route must call queue_backfill when enabled changes from false to true (AIAD-137 goal).
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-155.md.
+- 2026-11-30 (planner): Done-when added: a config update cannot set or remove config.areas (REQ-086, OQ-47a).

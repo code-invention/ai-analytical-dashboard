@@ -30,6 +30,7 @@
 ## Done when
 - [ ] Given TAL in a save request, when it is saved, then AIAD returns 422 (REQ-010).
 - [ ] Given changed filters, when saved, then the next sync applies them and a reconcile job exists.
+- [ ] Given a MOCO config update that holds an `areas` key (to set it) or omits it (to remove it), when it is saved, then the stored `config.areas` is unchanged: a request with `areas` returns 422, and an update without it keeps the stored value (REQ-086, OQ-47a).
 - [ ] Tests: Integration tests; names contain REQ-010. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-010")`, or `REQ-010` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/admin/test_connector_config.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.

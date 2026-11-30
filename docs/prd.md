@@ -436,7 +436,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 ```mermaid
 flowchart TB
   subgraph SRC[Sources]
-    MOCO["MOCO<br/>hours, budgets"]
+    MOCO["MOCO<br/>users, absences, time entries"]
     JIRA["Jira<br/>issues, sprints"]
     TOS["TeamOS (Notion)<br/>client pages, docs"]
     HS["HubSpot + uploads<br/>deals, CSV / XLSX"]

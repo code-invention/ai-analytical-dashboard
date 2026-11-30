@@ -18,11 +18,11 @@ An operator can list the MOCO areas of a tenant with their state, and switch are
 - Storage: `app.connector.config` jsonb, key `areas`, row `(tenant_id, 'moco')` (migration `0008_sync_tables.py`). The row may not exist yet: insert it with `enabled` left at its default, or merge into the existing `config` with `config || jsonb_build_object('areas', ...)`, so other config keys stay.
 - `show` prints every area from `AREAS` with `on` or `off`, the default applied (REQ-086 criterion 1). `set` validates the area names against `AREAS` and rejects an area that is in both `--on` and `--off`; it writes the full `areas` object, so the stored state is explicit.
 - Requirement text: `docs/requirements.md` (`### REQ-086`). OQ-47 (a), decided (Tech Lead 2026-11-30): no Admin screen or API; the delivery team changes the config through a reviewed `risk:high` change after a Management decision. This CLI is that path; the runbook entry is part of AIAD-222.
-- Architecture `docs/architecture.md` §3 roles table lists the `aiad_owner` operator commands; add `aiad moco-areas set` to that row in this PR (one line).
+- Architecture `docs/architecture.md` §3.3 roles table already lists `aiad moco-areas show` and `aiad moco-areas set` in the `aiad_owner` row, and §5.1 describes the config. Verify that the CLI matches them; do not change the architecture in this PR (tell the Orchestrator if they differ).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- Only `aiad_owner` writes the area config. `aiad_app` (API) and `aiad_worker` keep their current grants.
+- No API path writes `config.areas`. The `aiad moco-areas set` CLI as `aiad_owner` is the only writer. `aiad_app` has a FOR ALL policy on `app.connector`, so the guard is in the API code (AIAD-155), not in the grants. `aiad_app` and `aiad_worker` keep their current grants.
 - The command changes one tenant only; tests prove another tenant's row does not change.
 - Synthetic data only in code and tests (ADR-008, REQ-078). No secret or `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines.

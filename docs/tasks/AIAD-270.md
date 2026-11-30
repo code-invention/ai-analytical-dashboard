@@ -59,7 +59,7 @@ The worker registers `sync.backfill` and `sync.incremental` with one `open_conne
 
 ## Done when
 - [ ] Given a tenant with MOCO, Jira and TeamOS credentials and config, when a `sync.backfill` job and then a `sync.incremental` job run for each source, then the call recorder shows read-only requests to that source and `app.sync_run` holds a `success` row per job (REQ-007, REQ-008).
-- [ ] Given the default MOCO area config, when the MOCO backfill runs through the worker, then only `/users`, `/schedules` and `/activities` are requested, and `core.person` and `core.time_entry` hold the synthetic records (REQ-086).
+- [ ] Given the default MOCO area config, when the MOCO backfill runs through the worker, then only the exact paths `/api/v1/users`, `/api/v1/schedules` and `/api/v1/activities` are requested (exact path match; no request to `/api/v1/users/employments`), and `core.person` and `core.time_entry` hold the synthetic records (REQ-086).
 - [ ] Given no credentials, an undecryptable credential or a bad area config, when the job runs, then it fails with the error class only and sends no request.
 - [ ] Given a TeamOS job without a tenant context for the excluded-pages loader, when it runs, then it stops before the first request (REQ-057).
 - [ ] Given a backfill and an incremental job for the same tenant and source, when both run, then they use the same `RequestBudget` (REQ-011).

@@ -29,7 +29,8 @@ Brief: [docs/tasks/AIAD-164.md](../../tasks/AIAD-164.md) · Requirements: REQ-03
 
 ## Dependencies
 - AIAD-161
-- AIAD-141
+- AIAD-140
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Dependency on the parked AIAD-141 replaced (docs review 2026-11-30); see the Scope note in docs/tasks/AIAD-164.md.

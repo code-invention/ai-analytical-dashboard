@@ -14,7 +14,7 @@ As a Management user, I want AIAD to sync only the MOCO areas that are switched 
 ## Acceptance criteria
 - Given the per-tenant MOCO area config, when someone reads it, then it lists every MOCO area that has connector code, each with the state "on" or "off".
 - Given a tenant without its own config, when the MOCO connector runs, then only users, absences and time entries are on, and every other area is off.
-- Given an area that is off for a tenant, when the MOCO backfill, incremental sync or reconciliation of that tenant runs, then AIAD sends no request for that area and stores no record of it in `raw`, `core` or `curated`.
+- Given an area that is off for a tenant, when the MOCO backfill, incremental sync or reconciliation of that tenant runs, then AIAD sends no request for that area and stores no new record of it in `raw`, `core` or `curated`.
 - Given time entries on and projects and tasks off, when the MOCO sync stores a time entry, then the time entry keeps the project and task ID and name from the time entry payload, and AIAD stores no other project or task data.
 - Given a config change for tenant A, when the next MOCO run of tenant A starts, then the run uses the new config, and the config and data of every other tenant do not change.
 - Given an area that is off, when the test suite runs, then the code and the tests of that area stay in the code base and pass.

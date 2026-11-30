@@ -215,7 +215,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 
 | # | Key | Task | Lane | Risk | Est | Depends on |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [AIAD-151](tasks/AIAD-151.md) | Add the inactive employee, team lead and client RLS policies and prove they stay inactive | backend | high | M | AIAD-141, AIAD-120 |
+| 1 | [AIAD-151](tasks/AIAD-151.md) | Add the inactive employee, team lead and client RLS policies and prove they stay inactive | backend | high | M | AIAD-140, AIAD-266, AIAD-120 |
 | 2 | [AIAD-152](tasks/AIAD-152.md) | Create curated pipeline and delivery health with agg_issue_daily | backend | high | M | AIAD-140, AIAD-134 |
 | 3 | [AIAD-153](tasks/AIAD-153.md) | Sync HubSpot companies, deals, owners and deal-company links | backend | high | M | AIAD-130, AIAD-118 |
 | 4 | [AIAD-154](tasks/AIAD-154.md) | Reconcile deleted, deselected and excluded records nightly across raw, core, aggregates and index | backend | high | M | AIAD-138, AIAD-270, AIAD-145, AIAD-134, AIAD-136 |
@@ -228,7 +228,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 11 | [AIAD-161](tasks/AIAD-161.md) | Build the LangGraph agent graph: guard, agent loop, answer, 30 s deadline | backend | medium | M | AIAD-159, AIAD-144, AIAD-160 |
 | 12 | [AIAD-162](tasks/AIAD-162.md) | Add chat session endpoints and the SSE message stream | backend | high | M | AIAD-161, AIAD-125 |
 | 13 | [AIAD-163](tasks/AIAD-163.md) | Add the get_metric agent tool with definition version and freshness | backend | medium | S | AIAD-161, AIAD-147 |
-| 14 | [AIAD-164](tasks/AIAD-164.md) | Add run_curated_sql: sqlglot check, aiad_ai role, read-only, timeout, row cap, single statement | backend | high | M | AIAD-161, AIAD-141 |
+| 14 | [AIAD-164](tasks/AIAD-164.md) | Add run_curated_sql: sqlglot check, aiad_ai role, read-only, timeout, row cap, single statement | backend | high | M | AIAD-161, AIAD-140 |
 | 15 | [AIAD-165](tasks/AIAD-165.md) | Add search_knowledge and resolve_entity tools with data blocks | backend | medium | M | AIAD-161, AIAD-158, AIAD-157 |
 | 16 | [AIAD-166](tasks/AIAD-166.md) | Add live lookup tools for Jira and TeamOS and drop results from saved state | backend | high | M | AIAD-161, AIAD-134, AIAD-136 |
 | 17 | [AIAD-167](tasks/AIAD-167.md) | Add live lookup tools for MOCO and HubSpot | backend | high | S | AIAD-166, AIAD-153, AIAD-133 |
@@ -302,7 +302,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 
 ## 12. Re-plan: MOCO scope (Management, 2026-11-30)
 
-**Decision (Management, input through the Tech Lead, 2026-11-30):** the MOCO sync reads only users (names, teams, roles), absences and time entries. Time entries keep the project and task ID and name and the billable flag only. The code of the other MOCO areas stays and a per-tenant area config switches it off (REQ-003 amended, REQ-086 new). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours wait until the scope widens. Requirements: `docs/requirements.md` ("Deferred: MOCO scope (Management, 2026-11-30)"). Open questions: OQ-45 to OQ-49.
+**Decision (Management, input through the Tech Lead, 2026-11-30):** the MOCO sync reads only users (names, teams, roles), absences and time entries. Time entries keep the project and task ID and name and the billable flag only. The code of the other MOCO areas stays and a per-tenant area config switches it off (REQ-003 amended, REQ-086 new). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours wait until the scope widens. Requirements: `docs/requirements.md` ("Deferred: MOCO scope (Management, 2026-11-30)"). Open questions: OQ-45 to OQ-50.
 
 **Order:** the read-only MOCO API key is ready. The Tech Lead enters it only after AIAD-266 is merged. AIAD-266 is therefore the first open Sprint 1 task (rank 1050, `ready`), ahead of AIAD-263, AIAD-145, AIAD-147 and AIAD-252.
 
@@ -331,7 +331,7 @@ AIAD-269 and AIAD-270 come from AIAD-138 decision 2, option (b) (Tech Lead 2026-
 | OQ-47a | Proposed default confirmed: no Admin screen or API for the area config; the `aiad_owner` CLI (AIAD-267) changes it. | AIAD-155, AIAD-202, AIAD-266, AIAD-267 briefs: "decided". |
 | OQ-47b | Do not delete off-area data. Off stops the fetch and deletes nothing; the project needs all MOCO data later. | Purge task deleted (its key AIAD-269 now names the `since` task); AIAD-154, AIAD-186, AIAD-264, AIAD-265, AIAD-266, AIAD-267 updated. |
 | OQ-48 | Confirmed: questions on on-hold data answer "no data yet". | AIAD-150, AIAD-173, AIAD-213 briefs: "decided". |
-| AIAD-167 | Live MOCO contact lookups are allowed (not a sync, nothing stored). Use the MOCO MCP server if OQ-26 supports it, otherwise the read-only API. | AIAD-167 brief and item widened. |
+| AIAD-167 (OQ-50) | Live MOCO contact lookups are allowed (not a sync, nothing stored). Use the MOCO MCP server if OQ-26 supports it, otherwise the read-only API. | AIAD-167 brief and item widened. |
 | AIAD-138 decision 2 | Option (b): a follow-up task passes the `since` high-water mark. | New AIAD-269 (`since`) and AIAD-270 (worker wiring). |
 
 ### Parked
@@ -345,6 +345,8 @@ AIAD-269 and AIAD-270 come from AIAD-138 decision 2, option (b) (Tech Lead 2026-
 | Key | Change |
 | --- | --- |
 | AIAD-147 | Query allowlist holds only metrics in scope; a deferred metric gives 422. |
+| AIAD-151 | Dependency on the parked AIAD-141 replaced by AIAD-140 and AIAD-266; the `client_id` policy covers invoice tables only when they exist. |
+| AIAD-164 | Dependency on the parked AIAD-141 replaced by AIAD-140; tests use the curated views that exist. |
 | AIAD-150 | COO approves billable ratio, pipeline and delivery health; six deferred metrics stay draft; OQ-48 for questions. |
 | AIAD-157 | MOCO side = project rows (ID and name) from time entries; no MOCO clients; depends on AIAD-266. |
 | AIAD-167 | `live_lookup_moco` = time entry descriptions and contact details, live only, nothing stored (Tech Lead 2026-11-30); MCP if OQ-26 supports it, otherwise the API. |

@@ -16,7 +16,7 @@ The MOCO user sync keeps the user's role name, next to the name and team that AI
   - `backend/src/aiad/connectors/moco/connector.py` (add `role.name` to the `user` allowlist in `DESCRIPTION`)
   - `backend/src/aiad/connectors/moco/mapping.py` (`_upsert_user`: write `role`)
   - `backend/tests/connectors/moco/fixtures/users.json` (synthetic `role` objects), `backend/tests/connectors/moco/test_people_time.py`
-  - `docs/architecture.md` §9 PII inventory: add "role" to the row "Person name, company email, team, active flag" (one line)
+  - `docs/architecture.md` §9 PII inventory: verify that the MOCO user row lists the role (it already does: "MOCO user (name, team, role; ...)"); do not change the architecture in this PR (tell the Orchestrator if it differs)
 - Today the `user` allowlist is `id, firstname, lastname, email, active, unit.id, unit.name`; `_upsert_user()` writes `name`, `email`, `active` to `core.person` and the unit as the team.
 - The MOCO user API returns the role as an object with `id` and `name`. If the API payload has no role object, `role` stays `NULL`; do not guess it from another field. Check the field name against the MOCO API documentation (https://hundertzehn.github.io/mocoapp-api-docs/sections/users.html) and say in the PR what you found.
 - Requirement text: `docs/requirements.md` (`### REQ-003`, `### REQ-077`). OQ-45 in `docs/open-questions.md` (decided, Tech Lead 2026-11-30).
