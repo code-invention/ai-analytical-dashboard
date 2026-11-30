@@ -1,0 +1,5 @@
+[
+  {"id": 6001, "date": "2026-10-31", "due_date": "2026-11-30", "status": "sent",
+   "net_total": 12000.5, "currency": "EUR", "customer_id": 1, "project_id": 2001,
+   "address": "SYN-INVOICE-ADDRESS"}
+]

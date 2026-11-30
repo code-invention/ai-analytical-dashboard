@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (orchestrator): From the AIAD-137 review: the enable route must call queue_backfill when enabled changes from false to true (AIAD-137 goal).

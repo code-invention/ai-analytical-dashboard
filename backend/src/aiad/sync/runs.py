@@ -7,7 +7,7 @@ The row is written in its own transactions, so a failed job (rolled back) still 
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import structlog
 from sqlalchemy import func, insert, update
@@ -26,11 +26,17 @@ class RunCounts:
     read: int = 0
     written: int = 0
     unchanged: int = 0
+    by_entity: dict[str, dict[str, int]] = field(default_factory=dict)
 
-    def add(self, counts: WriteCounts, read: int) -> None:
+    def add(self, counts: WriteCounts, read: int, entity: str | None = None) -> None:
         self.read += read
         self.written += counts.written
         self.unchanged += counts.unchanged
+        if entity is not None:
+            row = self.by_entity.setdefault(entity, {"read": 0, "written": 0, "unchanged": 0})
+            row["read"] += read
+            row["written"] += counts.written
+            row["unchanged"] += counts.unchanged
 
 
 @asynccontextmanager
@@ -63,6 +69,7 @@ async def record_run(
             "records_read": counts.read,
             "records_written": counts.written,
             "records_unchanged": counts.unchanged,
+            "counts": counts.by_entity,
             "status": "failed" if error else "success",
             "error": error,
         }

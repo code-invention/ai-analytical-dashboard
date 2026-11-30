@@ -51,6 +51,7 @@ class SyncRun(Base):
     records_unchanged: Mapped[int] = mapped_column(server_default=text("0"))
     status: Mapped[str] = mapped_column(Text, server_default=text("'running'"))
     error: Mapped[str | None] = mapped_column(Text)
+    counts: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
 
 
 class SourceBudget(Base):
