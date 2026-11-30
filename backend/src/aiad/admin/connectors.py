@@ -8,7 +8,8 @@ exception text could echo a request and with it a secret, so only the class name
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -23,10 +24,13 @@ from aiad.auth.session import problem
 from aiad.config import Settings
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
+from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.sync.queue import Lane, enqueue
+from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
 from aiad.tenancy.deps import TenantSession
 
@@ -197,3 +201,51 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
         return JSONResponse({"ok": False, "message": message})
     message = "Connected." if ok else "The source rejected the credentials."
     return JSONResponse({"ok": ok, "message": message})
+
+
+class SyncBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["backfill", "incremental", "reconcile"] = "backfill"
+
+
+# Same job kinds, lanes and dedupe keys as the scheduler, so a manual run never doubles one.
+SYNC_JOBS: dict[str, tuple[str, Lane]] = {
+    "backfill": (BACKFILL, "low"),
+    "incremental": (INCREMENTAL, "high"),
+    "reconcile": (RECONCILE, "high"),
+}
+
+
+@router.post("/{source}/sync", status_code=status.HTTP_202_ACCEPTED)
+async def queue_sync(
+    source: str, body: SyncBody, request: Request, context: AdminContext, session: TenantSession
+) -> Response:
+    """Queue a run. A backfill waits for the end of business hours (BACKFILL_QUIET_HOURS)."""
+    source = _known_source(source)
+    tenant = context.tenant_id
+    has_credentials = (
+        await session.execute(
+            select(ConnectorCredential.source).where(
+                ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
+            )
+        )
+    ).first()
+    if has_credentials is None:
+        return problem(
+            409, "No credentials", "Save credentials for this source first.", request.url.path
+        )
+    if body.kind == "backfill":
+        window = parse_quiet_hours(request.app.state.settings.backfill_quiet_hours)
+        queued = await queue_backfill(session, tenant, source, datetime.now(UTC), window)
+    else:
+        kind, lane = SYNC_JOBS[body.kind]
+        queued = await enqueue(
+            session,
+            tenant,
+            kind,
+            lane,
+            payload={"source": source},
+            dedupe_key=f"{body.kind}:{source}",
+        )
+    return JSONResponse({"queued": queued}, status_code=status.HTTP_202_ACCEPTED)

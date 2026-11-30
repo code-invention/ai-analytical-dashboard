@@ -2,7 +2,7 @@
 key: AIAD-138
 type: task
 title: Schedule hourly incremental syncs from the last successful cursor
-status: backlog
+status: ready
 parent: AIAD-20
 labels:
   - backend
@@ -30,3 +30,5 @@ Brief: [docs/tasks/AIAD-138.md](../../tasks/AIAD-138.md) · Requirements: REQ-00
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...).
+- 2026-11-30 (orchestrator): From the AIAD-137 review: register sync.backfill (make_backfill_handler with a real open_connector) in worker REGISTRY together with the connector factories.
+- 2026-11-30 (orchestrator): backlog -> ready (dependencies done)
