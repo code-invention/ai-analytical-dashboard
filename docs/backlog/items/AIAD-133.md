@@ -3,7 +3,7 @@ key: AIAD-133
 type: task
 title: Sync MOCO clients, projects, tasks, budgets, invoices, planned billing
   and internal cost rates
-status: ready
+status: in_progress
 parent: AIAD-15
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-133.md](../../tasks/AIAD-133.md) · Requirements: REQ-00
 - 2026-11-10 (planner): created
 - 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...).
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30: ready -> in_progress
