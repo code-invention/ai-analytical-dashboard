@@ -2,13 +2,18 @@
 
 - **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09, and the tenant change from the Tech Lead, 2026-11-10)
 - **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog/items/`)
-- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10. **Status:** for Gate 1 (Scope)
+- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10 and 2026-11-30 (MOCO scope, Management). **Status:** for Gate 1 (Scope)
 - **Open questions:** `docs/open-questions.md` (OQ-xx references below)
 
 ## How to read this document
 
 - Each user story and each non-functional requirement has a stable ID in its heading: `### REQ-001: <title>`.
   The team never reuses or renumbers an ID. A dropped requirement stays in this document with "Withdrawn" in its title.
+- A deferred requirement keeps its ID, its heading and its acceptance criteria. It gets a **Status** line:
+  "Deferred" (all of it) or "Partly deferred" (only the named part), with the reason and the decision.
+  A deferred part is not part of the v1 acceptance until the decision changes. The full list is in
+  "Deferred: MOCO scope (Management, 2026-11-30)". `scripts/trace.mjs` still lists deferred requirements.
+  A gate pack shows a gap in a deferred part as "deferred", not as a gap to close.
 - Each requirement shows its tracker key, its PRD MoSCoW priority (Must, Should, Could) and its PRD reference
   (feature number such as 4.1, or a section number such as 5, 6, 7, 10, or Appendix A/B).
 - Non-functional requirements have the same priority as the PRD section that sets them (section 5 is binding: Must).
@@ -20,7 +25,7 @@
 | ID | Goal (PRD section 1) | Main requirements |
 | --- | --- | --- |
 | G1 | Unify company data: one model for clients, projects, people and teams | REQ-001 to REQ-018 |
-| G2 | See profitability and capacity: revenue, budget burn, margin and utilization per person and team | REQ-019, REQ-029 to REQ-032 |
+| G2 | See profitability and capacity: revenue, budget burn, margin and utilization per person and team. **Partly deferred (MOCO scope, Management 2026-11-30):** revenue, budget burn, margin and utilization wait until the MOCO scope widens. Hours and billable ratio per person and team stay. | REQ-019, REQ-029 to REQ-032 |
 | G3 | Ask in plain language: sourced answers, charts and tables in seconds | REQ-035 to REQ-041, REQ-072, REQ-080 |
 | G4 | Let AI build the dashboard, with approval: nothing changes without the user's OK | REQ-042, REQ-043 |
 | G5 | Trust the numbers: management-approved metrics; the app shows the query and the data freshness | REQ-013, REQ-019, REQ-020, REQ-036 |
@@ -54,6 +59,30 @@
 - Mobile layouts, pivot tables, PDF export and penetration testing.
 - CI and delivery tooling details (workflows, runners, SBOM). The engineering standards and the Architecture phase cover them.
 
+### Deferred: MOCO scope (Management, 2026-11-30)
+Management decided on 2026-11-30 (input through the Tech Lead) to narrow the MOCO sync. The scope widens later in the project.
+
+- **Synced from MOCO:** users (names, teams, roles), absences and time entries (REQ-003).
+- **Not synced for now:** employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, and internal cost rates.
+- **Time entries** keep the project and task ID and name and the billable flag. AIAD stores no other project or task detail (for example budgets or project leads).
+- **The code stays.** A per-tenant config of the MOCO areas switches the excluded areas off (REQ-086).
+- **Deferred metrics:** utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours. Billable ratio (from time entries), pipeline (HubSpot) and delivery health (Jira) stay.
+
+These requirements depend on the excluded MOCO areas or on the deferred metrics. Each one has a **Status** line at its heading.
+
+| REQ | Title | Deferral | Deferred part |
+| --- | --- | --- | --- |
+| REQ-016 | Store all sources in one canonical tenant-scoped model | Partial | The budget, invoice and planned billing entities, and MOCO clients and projects as full records. |
+| REQ-017 | Link clients and projects across sources on a mapping screen | Partial | MOCO client and project records on the mapping screen (OQ-46). |
+| REQ-019 | Expose approved metrics as read-only curated views | Partial | Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours, and the margin criterion. |
+| REQ-029 | View the Management Overview dashboard | Partial | Revenue, revenue forecast, project margin, utilization, budget burn and unbilled hours. |
+| REQ-030 | View the Client 360 page | Partial | Revenue and forecast, margin, and budget burn per project. Hours per person depend on OQ-46. |
+| REQ-031 | View the Capacity and Delivery dashboard | Partial | Utilization per person and per team. |
+| REQ-032 | Flag projects at risk with configurable thresholds | Partial | The two budget burn rules and the margin rule. |
+| REQ-053 | Restrict the Admin role to configuration only | Partial | The criterion on internal cost rates. |
+
+No requirement is deferred in full. No requirement is withdrawn.
+
 ### Not decided yet (PRD section 3; no requirement until decided)
 - Offers and resource planning data.
 - Jira story points and cycle-time detail.
@@ -77,7 +106,7 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 
 | Persona | Entra group (per tenant) | Status in v1 | Needs and access |
 | --- | --- | --- | --- |
-| Management user | AIAD Management | Active | Sees all business data of its own company (including margin and internal cost rates) and no data of the other companies. Uses the AI chat, approves AI widgets and metric definitions (the COO), builds and shares dashboards within management, uploads files. |
+| Management user | AIAD Management | Active | Sees all business data of its own company (including margin and internal cost rates, which are deferred with the MOCO scope of 2026-11-30) and no data of the other companies. Uses the AI chat, approves AI widgets and metric definitions (the COO), builds and shares dashboards within management, uploads files. |
 | Admin | AIAD Admin | Active | Configuration only: connectors, Jira project selection, client and project mapping, TeamOS excluded-pages list, sync status, AI usage and caps, audit log. No extra business-data access. |
 | Employee | — | Designed, not active (V2) | Will see only their own records ("My overview"). |
 | Team lead | — | Designed, not active | Own team (scope TBD when activated). |
@@ -102,7 +131,7 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 
 | Epic | Tracker | PRD | Priority | Requirements |
 | --- | --- | --- | --- | --- |
-| Source connectors, backfill and polling | AIAD-1 | 4.1 | Must | REQ-001 to REQ-013 |
+| Source connectors, backfill and polling | AIAD-1 | 4.1 | Must | REQ-001 to REQ-013, REQ-086 |
 | Webhooks | AIAD-2 | 4.2 | Could | REQ-014 to REQ-015 |
 | Data model, client and project registry, and metrics | AIAD-3 | 4.3 | Must | REQ-016 to REQ-020 |
 | Knowledge index and semantic search | AIAD-4 | 4.4 | Must | REQ-021 to REQ-023 |
@@ -115,7 +144,8 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 | Admin area, operations and documentation | AIAD-11 | 4.11 | Must | REQ-057 to REQ-065 |
 | Non-functional requirements | AIAD-12 | 5, 6, 7 | Must | REQ-066 to REQ-084 |
 
-Totals: 85 requirements (66 user stories, 19 non-functional). Must 78, Should 2, Could 5.
+Totals: 86 requirements (67 user stories, 19 non-functional). Must 79, Should 2, Could 5.
+Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 0. Withdrawn: 0.
 
 ## Epic: Source connectors, backfill and polling (AIAD-1)
 
@@ -148,17 +178,22 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 **Notes:** Where app credentials are stored is a Gate 2 decision (open questions OQ-02). Service users come from IT Operations (PRD section 7, Dependencies).
 
-### REQ-003: Sync MOCO hours, budgets, invoices and planned billing
+### REQ-003: Sync MOCO users, absences and time entries
 
 - **Tracker:** AIAD-15 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
-- **Story:** As a Management user, I want MOCO people, contracts, time entries, projects, tasks, clients, invoices, planned billing and internal cost rates in AIAD, so that AIAD can calculate utilization, revenue, budget burn and margin.
+- **Changed 2026-11-30 (Management, input through the Tech Lead):** The MOCO sync scope is now users, absences and time entries only. The old title was "Sync MOCO hours, budgets, invoices and planned billing". AIAD does not sync employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates for now. The scope widens later in the project. The per-tenant config of the MOCO areas is REQ-086.
+- **Story:** As a Management user, I want MOCO users, absences and time entries in AIAD, so that AIAD can show hours and billable ratio per person, team and project.
 
 **Acceptance criteria**
 
-- Given in-scope MOCO data, when the MOCO sync runs, then AIAD stores only these fields: people (name, email, team, active), employment contracts (target hours), time entries (date, hours, billable, project, task, person), projects, tasks, clients, invoices, planned billing, internal cost rates and absences.
+- Given in-scope MOCO data, when the MOCO sync runs, then AIAD stores only these MOCO data: users (name, team and role, plus the MOCO user ID, email and active flag as link keys, proposed in OQ-45), absences, and time entries (date, hours, billable flag, person, project ID and name, task ID and name).
+- Given a MOCO time entry, when AIAD syncs it, then AIAD stores its project and task only as ID and name from the time entry, and stores no other project or task detail (for example budget, project lead, client, rates, billing status or task budget).
 - Given an absence in MOCO, when AIAD syncs it, then AIAD stores only that the person is "absent" for that time and never the absence type.
 - Given a MOCO payload that contains IBAN, credit number, home address, birthday or salary data, when AIAD syncs it, then none of these values appear in the `raw` or `core` schemas or in the logs.
 - Given a time entry description or contact detail, when AIAD syncs MOCO, then AIAD does not store it (it is fetched live, REQ-039).
+- Given the default MOCO area config (REQ-086), when the MOCO backfill, incremental sync or reconciliation runs, then AIAD sends no request for employments, clients, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates, and stores none of their data.
+
+**Notes:** Before 2026-11-30, REQ-003 also covered employment contracts (target hours), projects, tasks, clients, invoices, planned billing and internal cost rates. That code stays and is switched off (REQ-086). The deferred metrics are listed in "Deferred: MOCO scope (Management, 2026-11-30)".
 
 ### REQ-004: Sync Jira issues and sprints for selected projects
 
@@ -309,6 +344,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 ### REQ-016: Store all sources in one canonical tenant-scoped model
 
 - **Tracker:** AIAD-28 · **Priority:** Must · **PRD:** 4.3 · **Labels:** data, backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** the budget, invoice and planned billing entities, and MOCO clients and projects as full records. **Reason:** AIAD does not sync these MOCO areas for now (REQ-003). **Stays:** all other entities. The client and project entities stay for Jira, TeamOS, HubSpot and the AIAD registry. The time entry keeps its project and task ID and name.
 - **Story:** As a Management user, I want all sources in one canonical model, so that dashboards and the AI always use the same numbers.
 
 **Acceptance criteria**
@@ -320,6 +356,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 ### REQ-017: Link clients and projects across sources on a mapping screen
 
 - **Tracker:** AIAD-29 · **Priority:** Must · **PRD:** 4.3, 4.11 · **Labels:** data, backend, frontend, ai
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** MOCO client and project records on the mapping screen. **Reason:** AIAD does not sync MOCO clients or projects for now (REQ-003). **Stays:** the links between Jira, TeamOS and HubSpot records. Whether the mapping screen links the project ID and name from MOCO time entries is open (OQ-46).
 - **Story:** As an Admin, I want to confirm AI-suggested links between the MOCO, Jira, TeamOS and HubSpot records of each client and project, so that Client 360 and metrics combine the right records.
 
 **Acceptance criteria**
@@ -342,9 +379,12 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 - Given a person without a match, when the Admin opens the people mapping, then the person appears in the "unmatched" list.
 - Given a manual override, when later syncs run, then the override stays in place.
 
+**Notes:** The MOCO scope of 2026-11-30 keeps MOCO users. The match needs the MOCO user email; REQ-003 keeps it as a link key (proposed, OQ-45).
+
 ### REQ-019: Expose approved metrics as read-only curated views
 
 - **Tracker:** AIAD-31 · **Priority:** Must · **PRD:** 4.3, App. B · **Labels:** data, backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** the metrics utilization (needs employment target hours), budget burn (needs budgets), revenue (needs invoices), revenue forecast (needs planned billing), project margin (needs invoices and internal cost rates) and unbilled hours (needs invoices); the criterion on project margin; the approval (REQ-020) of these six definitions. **Reason:** Management deferred these metrics until the MOCO scope widens. **Stays:** billable ratio, pipeline and delivery health. "Each of the nine metrics" in the first criterion means these three until the scope widens.
 - **Story:** As a Management user, I want utilization, billable ratio, budget burn, revenue, revenue forecast, project margin, unbilled hours, pipeline and delivery health as curated views, so that every dashboard and AI answer uses the same definitions.
 
 **Acceptance criteria**
@@ -470,6 +510,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-029: View the Management Overview dashboard
 
 - **Tracker:** AIAD-41 · **Priority:** Must · **PRD:** 4.5, App. B Q1 · **Labels:** frontend, backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue, revenue forecast, project margin, utilization, budget burn and unbilled hours in the first criterion, and utilization in the second criterion. **Reason:** these metrics are deferred (REQ-019). **Stays:** billable ratio (per person and per team), pipeline, delivery health and the load time criterion.
 - **Story:** As a Management user, I want a prebuilt Management Overview with all approved KPIs, so that I can decide on staffing, losing projects, unbilled work and pipeline against capacity.
 
 **Acceptance criteria**
@@ -481,6 +522,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-030: View the Client 360 page
 
 - **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS client page summary, links to the source records and the "no linked record" criterion. Hours per person for a client need a link from the MOCO time entry project to the client; this is open (OQ-46).
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**
@@ -491,6 +533,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-031: View the Capacity and Delivery dashboard
 
 - **Tracker:** AIAD-43 · **Priority:** Must · **PRD:** 4.5 · **Labels:** frontend, backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** utilization per person and per team. **Reason:** utilization needs employment target hours, which AIAD does not sync for now (REQ-019). **Stays:** billable ratio per person and per team, delivery health per project and the load time criterion.
 - **Story:** As a Management user, I want a prebuilt Capacity and Delivery dashboard, so that I can see capacity and delivery health per person, team and project.
 
 **Acceptance criteria**
@@ -503,6 +546,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-032: Flag projects at risk with configurable thresholds
 
 - **Tracker:** AIAD-44 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** backend, frontend, data
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** the rules "budget burn >= 90%", "burn more than 15 percentage points ahead of elapsed time" and "margin below target", and the third criterion (margin target). **Reason:** budget burn and margin are deferred (REQ-019). **Stays:** the Jira rules (more than 20% of issues overdue; sprint completion below 70%), the text that names the rules, and configurable thresholds.
 - **Story:** As a Management user, I want AIAD to flag projects at risk, so that I can act on projects before they lose money or slip.
 
 **Acceptance criteria**
@@ -773,6 +817,7 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 ### REQ-053: Restrict the Admin role to configuration only
 
 - **Tracker:** AIAD-65 · **Priority:** Must · **PRD:** 2, 4.10, 10 SC9 · **Labels:** backend, risk:high
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** the third criterion (internal cost rates). **Reason:** AIAD does not sync internal cost rates for now (REQ-003), so there is nothing to protect or test. The criterion applies again when the scope widens. **Stays:** the first and second criteria.
 - **Story:** As a Management user, I want Admins without the Management role to see no business data, so that configuration access never becomes data access.
 
 **Acceptance criteria**
@@ -1113,7 +1158,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - Given the evaluation set, when it runs on Staging, then at least 90% of the answers are graded correct for each tenant.
 
-**Notes:** Grading method and data are open (OQ-10).
+**Notes:** Grading method and data are open (OQ-10). The MOCO scope of 2026-11-30 defers six metrics (REQ-019). How the evaluation set treats questions on these metrics is open (OQ-48).
 
 ### REQ-081: Enforce per-tenant AI caps and fair provider share
 
@@ -1180,6 +1225,24 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). No written agreement, no signed sign-off document, no change request and no fixed date are needed (Tech Lead decision, 2026-11-10; OQ-01, OQ-03, OQ-44).
 
+### REQ-086: Configure the MOCO areas to sync per tenant
+
+- **Tracker:** — (the planner creates the story) · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
+- **Epic:** Source connectors, backfill and polling (AIAD-1)
+- **Story:** As a Management user, I want AIAD to sync only the MOCO areas that are switched on for my tenant, so that AIAD stores no MOCO data outside the agreed scope and the scope can widen later without new code.
+
+**Acceptance criteria**
+
+- Given the per-tenant MOCO area config, when someone reads it, then it lists every MOCO area that has connector code, each with the state "on" or "off".
+- Given a tenant without its own config, when the MOCO connector runs, then only users, absences and time entries are on, and every other area is off.
+- Given an area that is off for a tenant, when the MOCO backfill, incremental sync or reconciliation of that tenant runs, then AIAD sends no request for that area and stores no record of it in `raw`, `core` or `curated`.
+- Given time entries on and projects and tasks off, when the MOCO sync stores a time entry, then the time entry keeps the project and task ID and name from the time entry payload, and AIAD stores no other project or task data.
+- Given a config change for tenant A, when the next MOCO run of tenant A starts, then the run uses the new config, and the config and data of every other tenant do not change.
+- Given an area that is off, when the test suite runs, then the code and the tests of that area stay in the code base and pass.
+- Given an area that was on and is now off, when the nightly reconciliation runs, then AIAD removes the stored records of that area from `raw`, `core` and `curated` (proposed, OQ-47).
+
+**Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). Who changes the config, and whether an Admin screen is needed, is open (OQ-47). The excluded areas are listed in REQ-003.
+
 ## Success criteria (PRD section 10) to requirements
 
 Each criterion must be true for all three tenants: Code Invention, EW-Tec and futurebrains. Code Invention meets them first; EW-Tec and futurebrains meet them after their onboarding (REQ-085). A Should or Could criterion applies only if its feature ships.
@@ -1198,6 +1261,8 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | SC10 | Must | The audit log records all AI activity. | REQ-055 |
 | SC11 | Must | The documentation is complete, and management signs off. | REQ-065 |
 
+**MOCO scope (Management, 2026-11-30):** SC2 applies to the MOCO areas that are on (REQ-003, REQ-086). In SC4, the MOCO part of Client 360 is limited to time entries and depends on OQ-46. In SC5, the per-person and per-team data are hours and billable ratio; utilization is deferred. The PRD text of section 10 is not changed yet (OQ-49).
+
 ## Change log
 
 | Date | Change | By |
@@ -1208,3 +1273,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-12 | Tech Lead decisions on AIAD-234: REQ-076 gets the WCAG 1.4.10 Reflow exception (ADR-015, choice delegated by the Tech Lead); REQ-078 no longer refers to a written-consent clause; REQ-079 names Anthropic (Claude Code) as a second processor outside the EU (ADR-008 amendment). | orchestrator |
 | 2026-11-12 | PR #27 review: REQ-078 states that the project needs no client consent of any kind. ADR-008 uses the same wording. | orchestrator |
 | 2026-11-16 | Tech Lead decision (ADR-005 amendment, changes Gate 2 decision 9): REQ-079 uses OpenAI EU projects with the EU endpoint in every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). AI provider endpoints join the EU endpoint check. The PRD section 7 assumption on the OpenAI project follows. | orchestrator |
+| 2026-11-30 | Management decision on the MOCO scope (input through the Tech Lead): REQ-003 now syncs MOCO users, absences and time entries only, and time entries keep only the project and task ID and name and the billable flag. Added REQ-086 (per-tenant MOCO area config; the code of the excluded areas stays). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred. Partly deferred: REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032, REQ-053. Notes on REQ-018 and REQ-080, goal G2, the Management user persona and the success criteria. New open questions OQ-45 to OQ-49. The PRD is not changed (Tech Lead). | product-analyst |
