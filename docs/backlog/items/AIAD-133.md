@@ -3,7 +3,7 @@ key: AIAD-133
 type: task
 title: Sync MOCO clients, projects, tasks, budgets, invoices, planned billing
   and internal cost rates
-status: in_review
+status: done
 parent: AIAD-15
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-133.md](../../tasks/AIAD-133.md) · Requirements: REQ-00
 - 2026-11-30 (orchestrator): in_progress -> in_review
 - 2026-11-30 (backend-engineer): Follow-up (out of scope): rows deferred for a missing client, project or person (tasks, budgets, invoices, planned billing, cost rates) are not retried. Only time entries are, by map_deferred_time_entries. A retry from raw.record needs its own task; cost rates are not in raw, so they would need the next full read.
 - 2026-11-30 (backend-engineer): Follow-up (out of scope): no sync worker calls map_moco yet. The worker must write raw with write_raw and then call map_moco (it reads cost rates from the in-memory page, not from raw). Needs a task for the worker wiring.
+- 2026-11-30 (orchestrator): Follow-up (review r2): (1) cost-rate replace deletes only for people present in the page and from the oldest returned year; delete over the requested years per tenant. (2) A budget that becomes null keeps its core.budget row; close with reconciliation (REQ-009). (3) Cost rates and planned billing assume EUR (no currency in the MOCO response). (4) The raw hash of cost_rate excludes the rate, so the worker must map every cost_rate page even when write_raw reports it unchanged.
+- 2026-11-30 (orchestrator): in_review -> done
