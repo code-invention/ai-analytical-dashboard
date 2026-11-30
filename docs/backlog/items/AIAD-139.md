@@ -2,7 +2,7 @@
 key: AIAD-139
 type: task
 title: Match people across Entra ID, MOCO and Jira by email with manual overrides
-status: ready
+status: in_progress
 parent: AIAD-30
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: Jira is optional and off for Code Invention; matching must work with Entra and MOCO only.
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30: ready -> in_progress
