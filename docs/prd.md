@@ -4,6 +4,7 @@
 - **Source:** "AI Powered Analytical Dashboard - AIAD.pdf", translated into this template on 2026-11-04, with the Tech Lead's decisions of 2026-11-04
 - **Tenant change (2026-11-10):** The Tech Lead decided on 2026-11-10 that futurebrains is its own tenant, separate from Code Invention. AIAD now has three tenants: Code Invention, EW-Tec and futurebrains. Code Invention goes first; EW-Tec and futurebrains follow. This changes sections 1, 2, 3, 6, 7, 9, 10 and Appendix A.2. The Tech Lead's answers of 2026-11-10: no change request, no written agreements from EW-Tec or futurebrains, the lawful basis for per-person data is confirmed, futurebrains has its own source accounts, and Code Invention starts with MOCO, Jira and TeamOS (HubSpot later). Further answers of 2026-11-10 change sections 5, 7 and 10: no GDPR paperwork and no DPA with the AI provider, and the v1 acceptance scope (Gate 4 on Code Invention with MOCO, Jira and TeamOS).
 - **AI provider change (2026-11-16):** The Tech Lead decided on 2026-11-16 to use OpenAI EU projects (data and inference residency Europe) instead of the standard OpenAI API. This applies to every environment; Dev and Staging now, Production before Gate 4 (AIAD-216). It changes sections 5, 7 (including the risk table) and 8 (diagram) (ADR-005 amendment).
+- **Management MOCO scope 2026-11-30:** Management decided on 2026-11-30 (input through the Tech Lead) to narrow the MOCO sync to users (names, teams, roles), absences and time entries. AIAD does not sync employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, or internal cost rates for now. The connector code of these areas stays; a per-tenant MOCO area config switches them off. "Off" is only the current state: the project needs all MOCO data later. Switching an area off stops the fetch and deletes no stored record. Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred until the scope widens. The AI agent may look up MOCO contact details live; a live lookup is not a sync, and AIAD stores nothing from it. A question on data that is on hold gets the answer "no data yet". The Tech Lead's answers of 2026-11-30 (OQ-45 to OQ-50) apply. This changes goal G2, section 2 (personas), sections 4.3, 4.5, 6 and 10, and Appendices A and B. No change request: the change narrows the scope and drops no requirement (`docs/requirements.md`, REQ-003, REQ-086).
 - **Status:** Draft. This PRD changes when management makes decisions. Items marked **TBD** are open. Items marked **default** are proposed answers that the team uses until management changes them.
 
 ## 1. Problem and goals
@@ -16,7 +17,7 @@ AIAD is an internal web app. It syncs data from MOCO, Jira, TeamOS, HubSpot and 
 
 ### Goals
 - **G1. Unify company data:** one model for clients, projects, people and teams.
-- **G2. See profitability and capacity:** revenue, budget burn, margin and utilization per person and team.
+- **G2. See profitability and capacity:** revenue, budget burn, margin and utilization per person and team. **Partly deferred (Management MOCO scope 2026-11-30):** revenue, budget burn, margin and utilization wait until the MOCO scope widens. Hours and billable ratio per person and team stay.
 - **G3. Ask in plain language:** sourced answers, charts and tables in seconds.
 - **G4. Let AI build the dashboard, with approval:** nothing changes without the user's OK.
 - **G5. Trust the numbers:** management-approved metrics. The app shows the query and the data freshness.
@@ -28,7 +29,7 @@ A **tenant** is one company: Code Invention, EW-Tec or futurebrains. Each user b
 
 | Persona | Entra group (per tenant) | Status in v1 | Access |
 | --- | --- | --- | --- |
-| Management user | AIAD Management | **Active** | Sees all business data of its own company (including margin and internal cost rates) and no data of the other companies. Uses the AI chat, approves AI widgets, builds and shares dashboards within management, uploads files. |
+| Management user | AIAD Management | **Active** | Sees all business data of its own company (including margin and internal cost rates, which are deferred with the Management MOCO scope 2026-11-30) and no data of the other companies. Uses the AI chat, approves AI widgets, builds and shares dashboards within management, uploads files. |
 | Admin | AIAD Admin | **Active** | Configuration only: connectors, Jira project selection, client and project mapping, the TeamOS excluded-pages list, sync status, AI usage and audit log. **No extra business-data access**: data access comes only from the Management role. |
 | Employee | — | Designed, **not active** (V2) | Will see only their own records ("My overview", V2) |
 | Team lead | — | Designed, **not active** | Own team (TBD when activated) |
@@ -116,22 +117,23 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 - **Description:** One canonical Postgres model, so the dashboards and the AI always use the same numbers.
 - **Details:**
   - Canonical entities: client, project, person, team, time entry, budget, invoice, planned billing, deal, issue, sprint, document chunk, uploaded dataset. The model stores only what KPIs, trends, cross-tool links and access rules need.
+  - **Management MOCO scope 2026-11-30:** the budget, invoice and planned billing entities, and MOCO clients and projects as full records, are deferred. A MOCO time entry keeps only the project and task ID and name. The mapping screen shows each distinct MOCO project from time entries (ID and name only), and an Admin links it to an AIAD project. AIAD stores no MOCO client; the client comes from the AIAD registry link.
   - Every table has `tenant_id`.
   - No master system: each source stays authoritative for its own data. Each client and project gets an AIAD record that links its MOCO, Jira, TeamOS and HubSpot counterparts (many-to-many). The AI suggests links, and an Admin confirms them on a mapping screen.
   - People are linked across Entra ID, MOCO and Jira by company email, with manual overrides.
   - Management approves the metric definitions. The app exposes them as read-only curated views.
   - Database schemas: `raw` (source payloads), `core` (canonical entities and links), `curated` (read-only views), `app` (dashboards, widgets).
-- **Draft metric definitions** (management approval is due by the end of Sprint 1):
+- **Draft metric definitions** (management approval is due by the end of Sprint 1). **Management MOCO scope 2026-11-30:** utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred until the MOCO scope widens. Billable ratio, pipeline and delivery health stay.
 
   | Metric | Definition |
   | --- | --- |
-  | Utilization | Booked ÷ available hours (contract hours minus absences) |
+  | Utilization (deferred) | Booked ÷ available hours (contract hours minus absences) |
   | Billable ratio | Billable ÷ booked hours |
-  | Budget burn | Booked hours or value ÷ budget |
-  | Revenue | Invoiced amounts in the period (MOCO) |
-  | Revenue forecast | Planned billing (MOCO) |
-  | Project margin | (Revenue − hours × internal cost rate) ÷ revenue |
-  | Unbilled hours | Billable hours not yet invoiced |
+  | Budget burn (deferred) | Booked hours or value ÷ budget |
+  | Revenue (deferred) | Invoiced amounts in the period (MOCO) |
+  | Revenue forecast (deferred) | Planned billing (MOCO) |
+  | Project margin (deferred) | (Revenue − hours × internal cost rate) ÷ revenue |
+  | Unbilled hours (deferred) | Billable hours not yet invoiced |
   | Pipeline (HubSpot) | Open deal value by stage and expected close date |
   | Delivery health (Jira) | Share of overdue issues; sprint completion; open bugs (count and age) |
 
@@ -158,7 +160,8 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
   - Prebuilt dashboards: Management Overview, Client 360, Capacity & Delivery.
   - Personal dashboards that a user can share within management.
   - Widgets stay live. Each KPI widget has a configurable comparison period and target.
-  - Client 360 links one client's MOCO, Jira, TeamOS and HubSpot data.
+  - Client 360 links one client's MOCO, Jira, TeamOS and HubSpot data. **Management MOCO scope 2026-11-30:** the MOCO part is hours per person from time entries, through the time entry project link on the mapping screen.
+  - **Management MOCO scope 2026-11-30:** the deferred metrics (section 4.3) do not show on the prebuilt dashboards for now. The per-person and per-team data are hours and billable ratio. The "project at risk" rules on budget burn and margin are deferred; the Jira rules stay.
   - The Management Overview KPIs, the Client 360 content and the "project at risk" rule use the defaults in Appendix B.
 - **Deliverables:** dashboard UI and renderer, three prebuilt dashboards, Client 360 page.
 
@@ -278,7 +281,7 @@ So webhooks are cut first. A cut needs a change request (section 9). The cut fea
 
 | Source | Data role | Background sync | Live lookups in chat (v1) | Later (product phase) |
 | --- | --- | --- | --- | --- |
-| MOCO | Hours, budgets, invoices, planned billing (metrics) | API key of a new, dedicated AIAD MOCO user with read access to in-scope data only (not the admin-level key that n8n uses) | MCP through the AIAD user's one-time login, if the login holds unattended (check in Sprint 1); otherwise API | Per-user login |
+| MOCO | Users, absences and hours from time entries (metrics). Budgets, invoices and planned billing are deferred (Management MOCO scope 2026-11-30) | API key of a new, dedicated AIAD MOCO user with read access to in-scope data only (not the admin-level key that n8n uses). A per-tenant MOCO area config switches the excluded areas off | Time entry descriptions and contact details: MCP through the AIAD user's one-time login, if the login holds unattended (check in Sprint 1); otherwise the read-only API | Per-user login |
 | Jira | Issues, sprints (delivery metrics) | API with a Jira service account | Rovo MCP server with the service-account key | Per-user login |
 | TeamOS (Notion) | Client context and knowledge (no metrics) | API with the existing Notion integration token | API with the integration token (sees only pages shared with the integration) | Per-user MCP login |
 | HubSpot | Companies, deals (pipeline metrics) | API with a HubSpot private app token | API with the private app token (HubSpot's MCP server needs a personal login) | Per-user MCP login |
@@ -299,14 +302,15 @@ Each company (Code Invention, EW-Tec, futurebrains) connects its own accounts as
 
 | Source | Store in Postgres | Index for search | Fetch live | Never store |
 | --- | --- | --- | --- | --- |
-| MOCO | People (name, email, team, active), employment contracts (target hours), time entries (date, hours, billable, project, task, person), projects, tasks, clients, invoices, planned billing, internal cost rates (management only), absences as "absent" | — | Time entry descriptions, contact details | IBAN, credit number, home address, birthday, absence type, salaries |
+| MOCO | **Now (Management MOCO scope 2026-11-30):** users (MOCO user ID, name, email, team, role, active), time entries (date, hours, billable, person, project ID and name, task ID and name), absences as "absent". **Later, when the scope widens:** employment contracts (target hours), projects, tasks, clients, invoices, planned billing, internal cost rates (management only) | — | Time entry descriptions, contact details (not synced and not stored; the agent looks them up live) | IBAN, credit number, home address, birthday, absence type, salaries |
 | Jira | Projects selected by users, issues (key, type, status, priority, assignee, dates, sprint, epic), sprints, status-change timestamps, user IDs for matching | Issue summaries and descriptions (stretch goal) | Comments, attachments, full history, linked issues | TAL project, worklogs |
 | TeamOS | Projects database (name, client, status, team and roles), client page properties | Client pages, process and knowledge pages | Latest version of a specific page | Pages on the excluded list (including HR pages) |
 | HubSpot | Companies, deals (pipeline, stage, amount, close date, owner), deal-to-company links, owners | — | Contacts, notes, emails and activity history | Contact personal details beyond name and company |
 
 ### Source facts
 - Jira does not log hours. All hours come from MOCO.
-- MOCO holds no salaries. Margin uses internal cost rates (management only).
+- MOCO holds no salaries. Margin uses internal cost rates (management only). Margin is deferred with the Management MOCO scope 2026-11-30.
+- A MOCO area that is switched off is not fetched. AIAD deletes no record that it stored for that area before (Tech Lead, 2026-11-30).
 - MOCO, Jira, TeamOS and HubSpot are equal sources. Each stays authoritative for its own data.
 - Each company's API quota is shared with its other tools, including the n8n workflows.
 
@@ -432,7 +436,7 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 ```mermaid
 flowchart TB
   subgraph SRC[Sources]
-    MOCO["MOCO<br/>hours, budgets"]
+    MOCO["MOCO<br/>users, absences, time entries"]
     JIRA["Jira<br/>issues, sprints"]
     TOS["TeamOS (Notion)<br/>client pages, docs"]
     HS["HubSpot + uploads<br/>deals, CSV / XLSX"]
@@ -501,6 +505,8 @@ The project is complete when all of these are true for all three tenants: Code I
 
 **v1 acceptance scope (Tech Lead decision, 2026-11-10):** Gate 4 is judged on Code Invention only, with MOCO, Jira and TeamOS. Criteria 2 and 4 need HubSpot; they apply to HubSpot when HubSpot access exists. EW-Tec and futurebrains are checked at their onboarding (REQ-085). No requirement is dropped.
 
+**Management MOCO scope 2026-11-30:** criterion 2 applies to the MOCO areas that are switched on (users, absences and time entries). In criterion 4, the MOCO part of Client 360 is the time entries, linked through the time entry project on the mapping screen. In criterion 5, the per-person and per-team data are hours and billable ratio; utilization is deferred. In criterion 6, a test question on data that is on hold has the expected answer "no data yet". No requirement is dropped.
+
 1. **[Must]** AIAD runs in production behind HTTPS. Management sees all data of its own company and no data of the other companies.
 2. **[Must]** MOCO, Jira, TeamOS and HubSpot sync with 24 months of history within the freshness targets in section 5.
 3. **[Could]** Claude and GitHub data sync through the same connector contract.
@@ -534,6 +540,7 @@ Every change is recorded as a standard event. Workers react to the events.
 - **Fair job queue:** jobs carry tenant and priority. Backfills run on a low-priority lane. Webhooks and incremental syncs run on a high-priority lane. Workers rotate between tenants.
 - **Rate-limit-aware connectors:** a request budget per tenant and source, based on the APIs' remaining-request headers.
 - **Per-tenant AI budgets:** monthly token and cost caps per tenant from the audit log, and a fair share of the AI provider's limit.
+- **Per-tenant MOCO area config (Management MOCO scope 2026-11-30):** each tenant has a list of MOCO areas, each "on" or "off". By default, only users, absences and time entries are on. The delivery team changes the config with the `aiad moco-areas` CLI, through a reviewed change, after a Management decision. Switching an area off stops the fetch and deletes no stored record. The code of every area stays.
 - **Installable connector apps (product phase):** GitHub App, Atlassian OAuth app, Notion public integration and HubSpot public app, so each client installs AIAD in a few clicks, gets its own quota and can revoke access.
 
 ## Appendix B: Open questions from management
@@ -542,10 +549,10 @@ The team uses the **default** answers until management changes them. A change to
 
 | # | Question | Answer or default |
 | --- | --- | --- |
-| Q1 | **KPIs:** Which 3–5 decisions must the dashboard support? Which KPIs must the Management Overview show? | **Default.** Decisions: staffing and capacity, projects that lose money, unbilled work, pipeline vs. capacity. KPIs: all metrics in feature 4.3 (revenue, revenue forecast, project margin, utilization, billable ratio, budget burn, unbilled hours, pipeline, delivery health). |
+| Q1 | **KPIs:** Which 3–5 decisions must the dashboard support? Which KPIs must the Management Overview show? | **Default.** Decisions: staffing and capacity, projects that lose money, unbilled work, pipeline vs. capacity. KPIs: all metrics in feature 4.3 (revenue, revenue forecast, project margin, utilization, billable ratio, budget burn, unbilled hours, pipeline, delivery health). **Management MOCO scope 2026-11-30:** for now, billable ratio, pipeline and delivery health; the other six metrics are deferred. |
 | Q2 | **Views:** How are KPIs compared? Do they have targets? What is the default level of detail? | Depends on the KPI. Must be customizable (comparison period and target per KPI widget). |
-| Q3 | **Client 360 and risk:** What does Client 360 show for one client? When is a project "at risk"? | **Default.** Client 360: revenue and forecast, margin, budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary, and links to the source records. A project is at risk if any one is true: budget burn ≥ 90%; burn more than 15 percentage points ahead of elapsed time; margin below target; more than 20% of issues overdue; sprint completion below 70%. All thresholds are configurable. |
+| Q3 | **Client 360 and risk:** What does Client 360 show for one client? When is a project "at risk"? | **Default.** Client 360: revenue and forecast, margin, budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary, and links to the source records. A project is at risk if any one is true: budget burn ≥ 90%; burn more than 15 percentage points ahead of elapsed time; margin below target; more than 20% of issues overdue; sprint completion below 70%. All thresholds are configurable. **Management MOCO scope 2026-11-30:** for now, Client 360 shows hours per person, open deals, Jira delivery health, the TeamOS client page summary and links to the source records. The revenue, forecast, margin and budget burn parts and the budget burn and margin risk rules are deferred. |
 | Q4 | **Employees:** What may employees see on "My overview"? | V2 (out of scope for v1). |
-| Q5 | **MOCO:** Which MOCO data is in scope? What counts as revenue? May internal cost rates be used for margin? | Revenue = invoiced amount. Forecast = planned billing. Margin uses internal cost rates (management only). |
+| Q5 | **MOCO:** Which MOCO data is in scope? What counts as revenue? May internal cost rates be used for margin? | Revenue = invoiced amount. Forecast = planned billing. Margin uses internal cost rates (management only). **Management MOCO scope 2026-11-30:** in scope now are users (names, teams, roles), absences and time entries. Revenue, forecast and margin are deferred until the scope widens. A question on this data gets the answer "no data yet". |
 | Q6 | **Jira:** Which Jira projects are in scope (TAL excluded)? Which delivery signals matter? | The user selects the Jira projects. **Default** signals: overdue issues, sprint completion, open bugs (count and age). Story points and cycle time stay deferred. |
 | Q7 | **All sources:** Is there MOCO, Jira or TeamOS data that must never appear in AIAD? | **Default.** The "Never store" column in section 6 is the rule. HR pages are on the TeamOS excluded list. Admins maintain that list. |

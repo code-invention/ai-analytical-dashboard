@@ -167,3 +167,14 @@ Before Sprint 1 (Gate 3):
 
 ## Tech Lead notes
 Approved on 2026-11-10 with decisions 1–9 as recorded above. No additional notes.
+
+## Scope change note (2026-11-30)
+This note records a scope change after the approval. It does not change the status, the signature or the approved content above.
+
+- **Decision:** Management narrowed the MOCO sync on 2026-11-30 (input through the Tech Lead). AIAD syncs MOCO users (names, teams, roles), absences and time entries only. Employments, clients and companies, contacts, projects, tasks, planning, deals and offers, invoices, planned billing, expenses and purchases, and internal cost rates are off for now.
+- **Off is the current state only.** The project needs all MOCO data later. The code of every area stays. A per-tenant MOCO area config (REQ-086) switches areas on or off; the delivery team changes it with the `aiad moco-areas` CLI. Switching an area off stops the fetch and deletes no stored record.
+- **Deferred metrics:** utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours. A question on data that is on hold gets the answer "no data yet".
+- **MOCO contacts:** not synced and not stored. The AI agent may look them up live (REQ-039).
+- **Requirements:** REQ-003 changed; REQ-086 added (AIAD-264); REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032 and REQ-053 partly deferred. No requirement is withdrawn or deferred in full.
+- **Records:** `docs/prd.md` (change note "Management MOCO scope 2026-11-30"), `docs/requirements.md`, `docs/open-questions.md` (OQ-45 to OQ-50, answered by the Tech Lead on 2026-11-30).
+- **Change request:** none. The change narrows the scope and drops no requirement (OQ-49).

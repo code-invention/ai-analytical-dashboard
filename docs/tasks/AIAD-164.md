@@ -2,7 +2,8 @@
 
 **Story:** AIAD-49 · **Requirement IDs:** REQ-037, REQ-067, REQ-066 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — AI database access to personal data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-161, AIAD-141
+**Depends on:** AIAD-161, AIAD-140
+**Scope note (MOCO scope, Management 2026-11-30):** The dependency on the parked AIAD-141 is replaced by AIAD-140 (done). The tests run on the curated views that exist (AIAD-140 and synthetic data); the deferred revenue, forecast, margin and unbilled-hours views are not needed.
 **Branch:** `feat/AIAD-164-tool-run-curated-sql` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 

@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-137.md](../../tasks/AIAD-137.md) · Requirements: REQ-00
 - 2026-11-30 (orchestrator): in_progress -> in_review
 - 2026-11-30 (orchestrator): Follow-up (review): (1) validate BACKFILL_QUIET_HOURS with parse_quiet_hours in a Settings field_validator, so a bad value stops startup instead of a 500 per trigger. (2) sync.backfill is not in worker REGISTRY: the task that adds the connector factories (worker wiring, AIAD-138) registers make_backfill_handler. (4) The outer job session stays idle during a long backfill; let a handler skip the job session if idle_in_transaction_session_timeout is ever set.
 - 2026-11-30 (orchestrator): in_review -> done
+- 2026-11-30 (planner): Follow-up planned: registering sync.backfill with a real open_connector is AIAD-270 (not AIAD-138).

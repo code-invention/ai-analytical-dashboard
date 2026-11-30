@@ -12,7 +12,7 @@ estimate: S
 rank: 3040
 ---
 ## Goal
-`POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, invoices, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
+`POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
 
 Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-028 · Sprint: 3 · Branch: `feat/AIAD-194-drilldown-api`
 
@@ -25,8 +25,8 @@ Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-02
 
 ## Dependencies
 - AIAD-147
-- AIAD-141
 
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:medium -> risk:high: personal data (AIAD-230, PR #6 review)
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-194.md.

@@ -3,11 +3,12 @@
 **Story:** AIAD-44 · **Requirement IDs:** REQ-032, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 3
 **Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
 **Depends on:** AIAD-227, AIAD-184, AIAD-183
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Margin targets are deferred with the margin rule (REQ-032); the settings screen edits the Jira rule thresholds only.
 **Branch:** `feat/AIAD-228-at-risk-flags-settings` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 
 ## Goal
-The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits thresholds and margin targets.
+The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits the thresholds (margin targets are deferred).
 
 ## Context
 - Files to change or add:

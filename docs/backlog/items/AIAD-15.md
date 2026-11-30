@@ -1,7 +1,7 @@
 ---
 key: AIAD-15
 type: story
-title: REQ-003 Sync MOCO hours, budgets, invoices and planned billing
+title: REQ-003 Sync MOCO users, absences and time entries
 status: backlog
 parent: AIAD-1
 labels:

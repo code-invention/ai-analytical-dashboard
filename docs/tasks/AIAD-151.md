@@ -2,7 +2,8 @@
 
 **Story:** AIAD-66 · **Requirement IDs:** REQ-054, REQ-066 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — RLS policies over personal data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-141, AIAD-120
+**Depends on:** AIAD-140, AIAD-266, AIAD-120
+**Scope note (MOCO scope, Management 2026-11-30):** The dependency on the parked AIAD-141 is replaced by AIAD-140 (done) and AIAD-266 (MOCO time entries with ID-and-name project rows). The `client_id` policy covers the invoice and planned billing tables only when they exist (they are parked with AIAD-141 and the MOCO areas that are off); do not create them here. MOCO project rows from time entries have no `client_id`, so a client-scoped test user sees no MOCO time entries through them; test the client scope on the tables that carry `client_id` today.
 **Branch:** `feat/AIAD-151-inactive-role-policies` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`), ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`)
 

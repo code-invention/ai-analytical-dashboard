@@ -77,7 +77,7 @@ flowchart TB
 | `web` | nginx serving the Vite React build | Static SPA; proxies `/api/*` and `/health` to `api`; SSE pass-through (`X-Accel-Buffering: no`); security headers (CSP, HSTS, frame-ancestors none) | REQ-024 to REQ-034, REQ-042, REQ-062, REQ-076, REQ-083 | ADR-001, ADR-012 |
 | `api` (BFF) | FastAPI, Pydantic, SQLAlchemy async | Entra login and sessions; role checks; tenant context per transaction; dashboards, widgets, query compiler; metrics and approvals; Client 360; uploads and mapping; admin endpoints; chat SSE; widget approvals; audit writes; `/health` | REQ-013, REQ-017 to REQ-020, REQ-024 to REQ-036, REQ-046 to REQ-060, REQ-062, REQ-066, REQ-068, REQ-070, REQ-085 | ADR-001, ADR-003, ADR-004 |
 | Agent (inside `api`) | LangGraph + Postgres checkpointer, model layer | Tool loop (`get_metric`, `run_curated_sql`, `search_knowledge`, `resolve_entity`, `propose_widget`, live lookups); cap and fair-share guard; 30 s deadline; interrupt for approval; audit callbacks | REQ-035 to REQ-043, REQ-049, REQ-055, REQ-060, REQ-069, REQ-072, REQ-080, REQ-081 | ADR-005, ADR-006, ADR-013 |
-| `worker` | Python, APScheduler, queue consumers | Connector runs (backfill, incremental, reconcile); rate budgets; outbox dispatcher; index pipeline (chunk, embed); curated aggregate refresh; link and people matching suggestions; audit and chat retention; failed-sync alerts; evaluation runs (CLI) | REQ-001 to REQ-015, REQ-018, REQ-021, REQ-023, REQ-044, REQ-045, REQ-063, REQ-075, REQ-082 | ADR-007 |
+| `worker` | Python, APScheduler, queue consumers | Connector runs (backfill, incremental, reconcile); rate budgets; outbox dispatcher; index pipeline (chunk, embed); curated aggregate refresh; link and people matching suggestions; audit and chat retention; failed-sync alerts; evaluation runs (CLI) | REQ-001 to REQ-015, REQ-018, REQ-021, REQ-023, REQ-044, REQ-045, REQ-063, REQ-075, REQ-082, REQ-086 | ADR-007 |
 | `db` | PostgreSQL 16 + pgvector | Storage; RLS isolation; roles; knowledge index (HNSW + `tsvector`); job queue and outbox; checkpointer | REQ-016, REQ-019, REQ-022, REQ-054, REQ-055, REQ-066, REQ-067, REQ-077, REQ-082 | ADR-003 |
 | nginx-proxy | nginx-proxy + acme-companion (IT Ops) | TLS (Let's Encrypt); virtual hosts; IP allow-list for Dev and Staging; upload and stream limits | REQ-064, REQ-068, REQ-084 | ADR-002 |
 | Deploy script | Bash on the VM, forced-command SSH key | Validate SHA; pull; migrate; `up -d`; local health check; evaluation run; JSON summary | REQ-041, REQ-062, REQ-064, REQ-084 | ADR-010, ADR-011 |
@@ -95,7 +95,7 @@ Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (RE
 | `raw` | `record` (source, entity, source_id, payload JSONB, payload_hash, synced_at) | Only allowlisted fields of stored entities (REQ-001, REQ-077). Upsert by (tenant, source, entity, source_id). ≈ 200k rows. |
 | `core` | `client`, `project`, `task`, `person`, `person_identity` (source, external ID, email, manual override), `team`, `team_member`, `employment_contract` (target hours), `absence` (person, dates, "absent" only), `time_entry`, `budget`, `invoice`, `planned_billing`, `internal_cost_rate` (Management-only policy), `company` (HubSpot), `deal`, `issue`, `sprint`, `issue_status_change`, `document` (TeamOS page metadata), `document_chunk` (text, `vector(1536)`, `tsvector`, client/project/source/date tags), `dataset`, `dataset_row` (JSONB typed by the mapping), `source_ref` (AIAD record ↔ source record, many-to-many), `link_suggestion` (confidence, reason, status) | Canonical model (REQ-016 to REQ-018, REQ-021, REQ-023, REQ-046 to REQ-049). Time entries ≈ 75k, issues ≈ 50k, chunks ≈ 10–30k per tenant. |
 | `curated` | Views `v_utilization`, `v_billable_ratio`, `v_budget_burn`, `v_revenue`, `v_revenue_forecast`, `v_project_margin`, `v_unbilled_hours`, `v_pipeline`, `v_delivery_health`, `v_project_risk`, `v_client_360_*`, `v_knowledge_chunk`, `v_dataset_rows`; aggregate tables `agg_hours_daily`, `agg_capacity_daily` (available hours per person and day), `agg_issue_daily`, `agg_invoice_monthly` | Read-only for `aiad_app` and `aiad_ai` (REQ-019, REQ-037). Aggregate tables, not materialized views, because materialized views have no RLS. The worker refreshes them after each sync. |
-| `app` | `tenant` (status `onboarding`/`live`, `is_eval`), `tenant_group_map`, `onboarding_checklist`, `user_account`, `web_session`, `dashboard`, `dashboard_share`, `widget` (spec JSONB), `widget_proposal` (spec hash, status, approver), `metric_definition` (version, status, approver, approved_at), `risk_threshold`, `margin_target`, `connector` (config, filters, Jira project selection), `connector_credential` (encrypted), `excluded_page`, `sync_cursor`, `sync_run`, `source_budget`, `job`, `outbox_event`, `chat_session`, `audit_event`, `ai_cap`, `upload`, `eval_case`, `eval_run`, `alert_log` | App state (REQ-010, REQ-013, REQ-020, REQ-032 to REQ-034, REQ-040, REQ-043, REQ-051, REQ-055 to REQ-060, REQ-085). |
+| `app` | `tenant` (status `onboarding`/`live`, `is_eval`), `tenant_group_map`, `onboarding_checklist`, `user_account`, `web_session`, `dashboard`, `dashboard_share`, `widget` (spec JSONB), `widget_proposal` (spec hash, status, approver), `metric_definition` (version, status, approver, approved_at), `risk_threshold`, `margin_target`, `connector` (config, filters, Jira project selection, MOCO areas per §5.1), `connector_credential` (encrypted), `excluded_page`, `sync_cursor`, `sync_run`, `source_budget`, `job`, `outbox_event`, `chat_session`, `audit_event`, `ai_cap`, `upload`, `eval_case`, `eval_run`, `alert_log` | App state (REQ-010, REQ-013, REQ-020, REQ-032 to REQ-034, REQ-040, REQ-043, REQ-051, REQ-055 to REQ-060, REQ-085). |
 | `agent` | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` (LangGraph) | `thread_id` = `<tenant_id>:<user_id>:<session_id>`; RLS on the prefix (REQ-040, REQ-066). |
 
 Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, plus `eval` (synthetic data for the evaluation set, no Entra group; ADR-013). Adding a tenant is configuration only (REQ-051, REQ-085).
@@ -120,7 +120,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 
 | Role | Used by | Privileges |
 | --- | --- | --- |
-| `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations, backups and the operator CLI (`aiad tenant-groups set`, `aiad excluded-pages import`) only; EXECUTE `set_config` |
+| `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations, backups and the operator CLI (`aiad tenant-groups set`, `aiad excluded-pages import`, `aiad moco-areas show` and `aiad moco-areas set` for the MOCO area config, REQ-086) only; EXECUTE `set_config` |
 | `aiad_app` | `api` | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only, the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding; `app.excluded_page`: Admin writes through the API, Admin or Management reads, and the `aiad_owner` CLI `aiad excluded-pages import` loads the initial list); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
 | `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
@@ -199,15 +199,40 @@ The `api` checks `returnTo` on the server: it must be a same-origin relative pat
 Details in ADR-007.
 
 - **Contract (REQ-001):** `describe()` (entities and the stored-field allowlist from the data inventory), `test_connection()`, `backfill(cursor)`, `incremental(cursor)`, `reconcile()`, `live_lookup(kind, ref)`. The core owns scheduling, cursors (`app.sync_cursor`), run logs (`app.sync_run`: tenant, source, job type, start, end, counts, status, error), rate budgets and retries. A new source (Claude REQ-044, GitHub REQ-045) is one new module.
-- **Per source (REQ-002 to REQ-006):** read-only service accounts per tenant; only GET requests (a test records all calls and fails on any write method). MOCO: people, contracts, time entries, projects, tasks, clients, invoices, planned billing, cost rates, absences as "absent". Jira: selected projects only, TAL always excluded in code (REQ-004, REQ-010). TeamOS: projects database and client page properties; excluded pages skipped (REQ-005, REQ-057). HubSpot: companies, deals, owners, deal-company links (REQ-006).
+- **Per source (REQ-002 to REQ-006):** read-only service accounts per tenant; only GET requests (a test records all calls and fails on any write method). MOCO: only the areas that are on for the tenant (§5.1, REQ-086); by default users, absences as "absent", and time entries. Jira: selected projects only, TAL always excluded in code (REQ-004, REQ-010). TeamOS: projects database and client page properties; excluded pages skipped (REQ-005, REQ-057). HubSpot: companies, deals, owners, deal-company links (REQ-006).
 - **Backfill (REQ-007):** 24 months, paged, checkpoint after each page in `app.sync_cursor`; idempotent upserts, so a resume creates no duplicates.
 - **Incremental (REQ-008):** hourly per connector, from the last successful cursor (updated-since filters).
-- **Reconciliation (REQ-009):** nightly at 02:00 Europe/Berlin: compare source IDs with stored IDs; delete missing, deselected and excluded records from `raw`, `core`, aggregates and the index.
+- **Reconciliation (REQ-009):** nightly at 02:00 Europe/Berlin: compare source IDs with stored IDs; delete missing, deselected and excluded records from `raw`, `core`, aggregates and the index. The MOCO reconciliation compares only the areas that are on; it never reads an off area as "all deleted" (REQ-086).
 - **Queue (REQ-012):** `app.job` with lanes `high` (incremental, webhook, reconcile, index update) and `low` (backfill, re-embed). Dequeue: `SELECT … FOR UPDATE SKIP LOCKED`, high lane first, then the tenant with the oldest `last_served_at` within the lane (round robin). Worker concurrency 3 per environment; one slot takes only high-lane jobs.
 - **Rate budgets (REQ-011):** per (tenant, source) in memory, persisted to `app.source_budget` for the sync overview. Read remaining-request headers; slow down when the remaining share falls under the reserve; on HTTP 429 wait `Retry-After` and continue (not a failure). AIAD uses at most 50% of the remaining quota per window (OQ-14); MOCO: at most 60 of 120 requests per 2 minutes.
 - **Outbox (PRD A.1):** `publish(event)` inserts the envelope into `app.outbox_event` in the same transaction as the data change; the dispatcher turns events into jobs (index update, aggregate refresh, link suggestions). `event_id` makes duplicates harmless.
 - **Webhooks (REQ-014, REQ-015, Could):** verify the HMAC signature or secret, then enqueue a fetch job; 401 on failure; never trust the payload. Hourly polling stays. Dev does not expose webhook paths.
 - **Freshness and status (REQ-013, REQ-058, REQ-075):** `GET /api/freshness` reads the last successful run per source; the UI shows a text warning when it is older than 60 minutes or failed.
+
+### 5.1 MOCO area config (REQ-086, REQ-003)
+
+Management decided the MOCO scope on 2026-11-30: users, absences and time entries only. The code of the other areas stays and is switched off per tenant.
+
+- **Storage:** key `areas` in `app.connector.config` (jsonb), row `(tenant_id, 'moco')`. No new table and no migration. Shape: `{"areas": {"users": true, "absences": true, "time_entries": true, "employments": false, "clients": false, "projects": false, "invoices": false, "planned_billing": false, "cost_rates": false}}`.
+- **Defaults:** a missing row, a missing `areas` key or a missing area uses the default (table below). The connector constructor also defaults to the restricted set, so a factory without config reads only users, absences and time entries.
+- **Fail closed:** an unknown area name or a value that is not a boolean stops the run before the first request. `app.sync_run` records the error class. The connector never falls back to "all on". Logs hold no config of another tenant and no record content.
+- **Off area:** the backfill, the incremental sync and the reconciliation send no request for it and store no record of it in `raw`, `core` or `curated`. A resumed cursor on an off entity continues with the next entity that is on. Switching an area off stops the fetch and deletes nothing: records that the area stored earlier stay, because the project needs all MOCO data later (OQ-47 b, Tech Lead 2026-11-30). The reconciliation does not touch them.
+- **Time entries without the `projects` area:** the time entry allowlist holds `project.id`, `project.name`, `task.id` and `task.name`, and no other project or task field. The mapping upserts a `core.project` and `core.task` row with source ID and name only (OQ-46). On conflict it updates only `name`, so a full record from the `projects` area keeps its other columns.
+- **Who changes it (OQ-47 a):** no Admin screen and no API in v1. The Admin connector API does not expose `config.areas`. The delivery team runs `aiad moco-areas set <tenant> --on <areas> --off <areas>` as `aiad_owner` after a Management decision, through a reviewed `risk:high` change. `aiad moco-areas show <tenant>` lists every area with `on` or `off`. The next MOCO run of that tenant uses the new state; other tenants do not change.
+
+| Area | MOCO entities | Fills | Default |
+| --- | --- | --- | --- |
+| `users` | `user` | `raw.record`, `core.person`, `core.person_identity`, `core.team`, `core.team_member` | on |
+| `absences` | `absence` | `raw.record`, `core.absence` ("absent" and dates only) | on |
+| `time_entries` | `time_entry` | `raw.record`, `core.time_entry`, `core.project` and `core.task` (ID and name only), `curated.agg_hours_daily` | on |
+| `employments` | `employment` | `raw.record`, `core.employment_contract`, `curated.agg_capacity_daily` (built from contracts and absences; stays empty while this area is off, so utilization stays deferred) | off |
+| `clients` | `customer` | `raw.record`, `core.client` | off |
+| `projects` | `project`, derived `task` and `budget` | `raw.record`, `core.project`, `core.task` (full records), `core.budget` | off |
+| `invoices` | `invoice` | `raw.record`, `core.invoice`, `curated.agg_invoice_monthly` (AIAD-141, parked) | off |
+| `planned_billing` | `planned_billing` | `raw.record`, `core.planned_billing` | off |
+| `cost_rates` | `cost_rate` | `core.internal_cost_rate` | off |
+
+Contacts, planning, deals and offers, and expenses and purchases have no sync code, and AIAD stores none of them. Only the live lookup tool reads MOCO contacts on demand and stores nothing (AIAD-167).
 
 ## 6. AI agent design
 
@@ -288,10 +313,11 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Person name, company email, team, active flag | MOCO, Entra ID, Jira | `core.person`, `core.person_identity`, `core.team_member`, `raw.record` | Management of the tenant; Admin on the people-mapping screen (name and email only) | While the source has it; reconciliation removes deletions; inactive persons kept while their time entries are inside the 24-month window (OQ-34) |
 | Jira user ID, assignee | Jira | `core.person_identity`, `core.issue` | Management | As above |
 | HubSpot owner name and email | HubSpot | `core.person_identity`, `core.deal` (`owner_id`) | Management | As above |
-| Employment contract target hours | MOCO | `core.employment_contract`, `raw.record` | Management | Rolling 24 months + current year |
-| Absence ("absent" and dates only) | MOCO | `core.absence`, `raw.record` | Management | Rolling 24 months + current year |
-| Time entries (date, hours, billable, project, task, person) | MOCO | `core.time_entry`, `curated.agg_hours_daily`, `raw.record` | Management | Rolling 24 months + current year |
-| Internal cost rate per person | MOCO | `core.internal_cost_rate` | Management only (separate policy) | Current and historic rates inside the window |
+| MOCO user (name, team, role; MOCO user ID, email and active flag as link keys, OQ-45) | MOCO (area `users`, on by default, REQ-086) | `core.person`, `core.person_identity`, `core.team_member`, `raw.record` | Management of the tenant; Admin on the people-mapping screen (name and email only) | As the first row |
+| Employment contract target hours | MOCO (area `employments`, off by default, REQ-086) | None by default; when on: `core.employment_contract`, `raw.record` | Management | Rolling 24 months + current year |
+| Absence ("absent" and dates only) | MOCO (area `absences`, on by default) | `core.absence`, `raw.record` | Management | Rolling 24 months + current year |
+| Time entries (date, hours, billable flag, person; project and task as ID and name only) | MOCO (area `time_entries`, on by default, REQ-003, REQ-086) | `core.time_entry`, `core.project` and `core.task` (ID and name only), `curated.agg_hours_daily`, `raw.record` | Management | Rolling 24 months + current year |
+| Internal cost rate per person | MOCO (area `cost_rates`, off by default, REQ-086) | None by default; when on: `core.internal_cost_rate` | Management only (separate policy) | Current and historic rates inside the window |
 | Per-person utilization, billable ratio, hours | derived | `curated` views and aggregates | Management | Derived; follows the base data |
 | Issue summaries and descriptions (free text, may name people) | Jira (Could) | `core.document_chunk` | Management (through search and AI answers) | While the source has it; deselected projects removed nightly |
 | TeamOS page text (may name client contacts) | Notion | `core.document`, `core.document_chunk` | Management | While shared and not excluded; excluded pages removed nightly |
@@ -309,6 +335,8 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Application logs (user ID, request ID, status, timings) | AIAD | Docker json-file logs on the VM | IT Operations | Log rotation 7 days (5 × 20 MB per container) |
 | Backups (full Production database + uploads) | AIAD | Off-site EU backup storage, encrypted | IT Operations | 14 daily + 8 weekly copies (≈ 10 weeks) |
 | Evaluation results | AIAD | `app.eval_run` (pass/fail, latency, tokens; no answer text for the management set) | Tech Lead, Admin | 12 months |
+
+**MOCO areas off by default (REQ-086, §5.1):** employments, clients, projects (full records, tasks, budgets), invoices, planned billing and cost rates. AIAD stores none of their data by default. A time entry stores no project or task field beyond ID and name (no client, budget, rates, billing status or project lead).
 
 **Fetched live, never stored:** MOCO time entry descriptions and contact details; Jira comments, attachments, full history, linked issues; latest TeamOS page versions; HubSpot contacts, notes, emails and activity history (REQ-039).
 
@@ -555,7 +583,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | --- | --- | --- | --- | --- |
 | REQ-001 | One connector contract | worker: `sync` contract | Connector protocol (§5) | ADR-007 |
 | REQ-002 | Read-only service accounts | api admin, worker connectors, `app.connector_credential` | `PUT /api/admin/connectors/{source}/credentials`, `POST …/test` | ADR-007, ADR-009 |
-| REQ-003 | Sync MOCO | worker: `connectors/moco` | Connector contract | ADR-007 |
+| REQ-003 | Sync MOCO users, absences, time entries | worker: `connectors/moco`, time entry allowlist (§5.1) | Connector contract | ADR-007 |
 | REQ-004 | Sync Jira | worker: `connectors/jira` | Connector contract | ADR-007 |
 | REQ-005 | Sync TeamOS | worker: `connectors/teamos` | Connector contract | ADR-007 |
 | REQ-006 | Sync HubSpot | worker: `connectors/hubspot` | Connector contract | ADR-007 |
@@ -638,3 +666,4 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-083 | Desktop browsers, English UI | web, Playwright browser matrix | — | ADR-001 |
 | REQ-084 | Environment isolation on the VM | Compose projects, networks, limits | — | ADR-002, ADR-011 |
 | REQ-085 | Onboard EW-Tec and futurebrains | `app.tenant`, `app.onboarding_checklist`, configuration only | `/api/admin/onboarding-checklist` | ADR-003, ADR-004, ADR-008 |
+| REQ-086 | MOCO area config per tenant | worker: `connectors/moco/areas`, `app.connector.config.areas` (§5.1) | `aiad moco-areas show`, `aiad moco-areas set` (operator CLI) | ADR-007, ADR-003 |
