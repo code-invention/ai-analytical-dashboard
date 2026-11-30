@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.incremental import make_incremental_handler, run_incremental
 from aiad.sync.queue import Job
-from aiad.sync.scheduler import INCREMENTAL, build_schedules, enqueue_due
+from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules, enqueue_due
 from aiad.tenancy.worker import run_job
 from sync.conftest import TENANT
 from sync.fake import ALLOWLIST
@@ -217,3 +217,19 @@ async def test_req015_incremental_handler_opens_the_connector_and_writes_changes
     await run_job(worker_engine, TENANT, run)
     assert opened == [(TENANT, source)]
     assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES
+
+
+@pytest.mark.req("REQ-075")
+async def test_req075_first_incremental_tick_is_due_at_startup_not_one_interval_later(
+    worker_engine: AsyncEngine,
+) -> None:
+    async def noop(_s: AsyncSession, _j: Job) -> None: ...
+
+    scheduler = build_scheduler(worker_engine, {INCREMENTAL: noop})
+    scheduler.start(paused=True)
+    try:
+        (job,) = scheduler.get_jobs()
+        assert job.next_run_time is not None
+        assert job.next_run_time - datetime.now(UTC) < timedelta(seconds=5)
+    finally:
+        scheduler.shutdown(wait=False)

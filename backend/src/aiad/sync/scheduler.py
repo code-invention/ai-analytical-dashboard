@@ -6,6 +6,7 @@ connector never fills the queue with jobs that cannot run.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 
 import structlog
@@ -47,6 +48,8 @@ class Schedule:
     lane: Lane
     trigger: BaseTrigger
     job_type: Literal["incremental", "reconcile"]
+    # An interval trigger first fires one interval after start; a restart must not delay the poll.
+    fire_at_start: bool = False
 
 
 def build_schedules(poll_interval_minutes: int = 60) -> tuple[Schedule, ...]:
@@ -57,6 +60,7 @@ def build_schedules(poll_interval_minutes: int = 60) -> tuple[Schedule, ...]:
             "high",
             IntervalTrigger(minutes=poll_interval_minutes, timezone=TIMEZONE),
             "incremental",
+            fire_at_start=True,
         ),
         Schedule(RECONCILE, "high", CronTrigger(hour=2, minute=0, timezone=TIMEZONE), "reconcile"),
     )
@@ -131,6 +135,7 @@ def build_scheduler(
                 coalesce=True,
                 max_instances=1,
                 misfire_grace_time=300,
+                **({"next_run_time": datetime.now(UTC)} if schedule.fire_at_start else {}),
             )
     # All routes or none: an event is marked dispatched once, so a missing handler must not
     # drop its job for good. Events wait in the outbox until every route can run.
