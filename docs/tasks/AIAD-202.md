@@ -3,6 +3,7 @@
 **Story:** AIAD-70 · **Requirement IDs:** REQ-002, REQ-010, REQ-058, REQ-007 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:medium — Credential entry UI.
 **Depends on:** AIAD-201, AIAD-155, AIAD-131
+**Scope note (MOCO scope, Management 2026-11-30):** The screen does not show or edit the MOCO area config (REQ-086, OQ-47a proposed default).
 **Branch:** `feat/AIAD-202-admin-connectors-sync-screen` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 

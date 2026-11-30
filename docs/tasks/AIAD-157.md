@@ -2,7 +2,8 @@
 
 **Story:** AIAD-29 · **Requirement IDs:** REQ-017 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
-**Depends on:** AIAD-133, AIAD-134, AIAD-136, AIAD-144
+**Depends on:** AIAD-133, AIAD-134, AIAD-136, AIAD-144, AIAD-266
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. AIAD syncs no MOCO clients and no full MOCO projects (REQ-017 partial deferral). The MOCO side of the suggestions is the MOCO project rows that AIAD-266 creates from time entries (ID and name only, OQ-46 proposed default). There are no MOCO client records to suggest.
 **Branch:** `feat/AIAD-157-client-project-link-suggestions` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`), ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)
 

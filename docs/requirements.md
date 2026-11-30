@@ -1227,7 +1227,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 ### REQ-086: Configure the MOCO areas to sync per tenant
 
-- **Tracker:** — (the planner creates the story) · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
+- **Tracker:** AIAD-264 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, data, risk:high
 - **Epic:** Source connectors, backfill and polling (AIAD-1)
 - **Story:** As a Management user, I want AIAD to sync only the MOCO areas that are switched on for my tenant, so that AIAD stores no MOCO data outside the agreed scope and the scope can widen later without new code.
 

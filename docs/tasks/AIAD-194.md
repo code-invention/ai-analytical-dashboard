@@ -2,12 +2,13 @@
 
 **Story:** AIAD-40 · **Requirement IDs:** REQ-028 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
 **Risk:** risk:high — Returns per-person records (time entries, issues, deals) behind a widget value (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-147, AIAD-141
+**Depends on:** AIAD-147
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Invoices are not synced and revenue metrics are deferred, so the drill-down returns time entries, issues and deals only, and the dependency on AIAD-141 is removed.
 **Branch:** `feat/AIAD-194-drilldown-api` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 
 ## Goal
-`POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, invoices, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
+`POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
 
 ## Context
 - Files to change or add:

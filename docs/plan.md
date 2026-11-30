@@ -1,6 +1,6 @@
 # Delivery plan: AI Powered Analytical Dashboard (AIAD)
 
-- **Author:** planner, 2026-11-10. **Status:** proposed, for Gate 3 (Plan).
+- **Author:** planner, 2026-11-10; re-plan for the MOCO scope on 2026-11-30 (§12). **Status:** proposed, for Gate 3 (Plan).
 - **Inputs:** `docs/requirements.md` (REQ-001 to REQ-085), `docs/architecture.md`, ADR-001 to ADR-013 (accepted), `project/decisions/gate-2.md` (decisions 1–14).
 - **Work items:** tasks AIAD-99 to AIAD-236 in `docs/backlog/items/` (board: `node scripts/backlog.mjs render`, or the CI job summary; AIAD-235). Each task has a brief in `docs/tasks/<KEY>.md`.
 - **Sprint field:** the markdown tracker has no sprint field. Each task has the label `sprint-0`, `sprint-1`, `sprint-2` or `sprint-3`, and a `rank` of `<sprint> × 1000 + order`. Query a sprint with `node scripts/backlog.mjs list --label sprint-1`.
@@ -54,7 +54,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 ## 5. Critical path
 
 1. **Deploy path:** AIAD-104 → AIAD-108 → AIAD-110 → AIAD-111 (needs AIAD-100) → AIAD-112 (IT Ops) → AIAD-113 walking skeleton. A delay in AIAD-100 or AIAD-112 blocks M1.
-2. **Data path:** AIAD-104 → AIAD-114 → AIAD-115 → AIAD-117 → AIAD-118 → AIAD-127 → AIAD-130 → AIAD-132 → AIAD-133 → AIAD-141 → AIAD-164 (`run_curated_sql`) → AIAD-168. The real backfill needs AIAD-102 (source accounts).
+2. **Data path:** AIAD-104 → AIAD-114 → AIAD-115 → AIAD-117 → AIAD-118 → AIAD-127 → AIAD-130 → AIAD-132 → AIAD-133 → AIAD-266 (MOCO scope, 2026-11-30; AIAD-141 is parked, §12) → AIAD-164 (`run_curated_sql`) → AIAD-168. The real backfill needs AIAD-102 (source accounts).
 3. **AI path:** AIAD-115 → AIAD-159 (checkpointer tables) → AIAD-161 → AIAD-162 → AIAD-172 → AIAD-173 → AIAD-174 (eval on deploy) → AIAD-213 (management set; needs AIAD-150).
 4. **Release path:** AIAD-111 → AIAD-214 `deploy-prod.yml` (needs AIAD-216, Production on the shared VM) → AIAD-219 security review → Gate 4.
 
@@ -192,7 +192,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 35 | [AIAD-138](tasks/AIAD-138.md) | Schedule hourly incremental syncs from the last successful cursor | backend | low | S | AIAD-137 |
 | 36 | [AIAD-139](tasks/AIAD-139.md) | Match people across Entra ID, MOCO and Jira by email with manual overrides | backend | high | M | AIAD-132, AIAD-134, AIAD-124 |
 | 37 | [AIAD-140](tasks/AIAD-140.md) | Create curated utilization, billable ratio and budget burn with agg_hours_daily | backend | high | M | AIAD-117, AIAD-129 |
-| 38 | [AIAD-141](tasks/AIAD-141.md) | Create curated revenue, revenue forecast, project margin and unbilled hours | backend | high | M | AIAD-140, AIAD-133 |
+| 38 | [AIAD-141](tasks/AIAD-141.md) | Create curated revenue, revenue forecast, project margin and unbilled hours (**parked**, MOCO scope 2026-11-30; §12) | backend | high | M | AIAD-140, AIAD-133, AIAD-265 |
 | 39 | [AIAD-142](tasks/AIAD-142.md) | Add versioned metric definitions with Management approval and the draft label | backend | high | M | AIAD-140, AIAD-125 |
 | 40 | [AIAD-143](tasks/AIAD-143.md) | Build the metrics screen with definition, version, status and approve action | frontend | low | S | AIAD-142, AIAD-126 |
 | 41 | [AIAD-144](tasks/AIAD-144.md) | Build the provider-agnostic model layer for OpenAI and Azure OpenAI | backend | high | M | AIAD-104 |
@@ -205,6 +205,9 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 48 | [AIAD-150](tasks/AIAD-150.md) | External: management delivers the question set and approves the metric definitions by the end of Sprint 1 | external | low | S | — |
 | 49 | [AIAD-262](tasks/AIAD-262.md) | Drop app.excluded_page.title and tighten the excluded-pages request schema | backend | high | S | AIAD-135 |
 | 50 | [AIAD-263](tasks/AIAD-263.md) | Show the approver name on the metrics screen from app.user_account | backend | high | S | AIAD-142, AIAD-143 |
+| 51 | [AIAD-266](tasks/AIAD-266.md) | Restrict the MOCO sync to users, absences and time entries with a per-tenant area config (rank 1050: first open Sprint 1 task, §12) | backend | high | M | AIAD-132, AIAD-133 |
+| 52 | [AIAD-267](tasks/AIAD-267.md) | Add the aiad moco-areas CLI to show and set the per-tenant MOCO area config | backend | high | S | AIAD-266 |
+| 53 | [AIAD-268](tasks/AIAD-268.md) | Keep the MOCO user role on the person (OQ-45) | backend | high | S | AIAD-266 |
 
 ### Sprint 2: AI chat and dashboards
 
@@ -214,9 +217,10 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 2 | [AIAD-152](tasks/AIAD-152.md) | Create curated pipeline and delivery health with agg_issue_daily | backend | high | M | AIAD-140, AIAD-134 |
 | 3 | [AIAD-153](tasks/AIAD-153.md) | Sync HubSpot companies, deals, owners and deal-company links | backend | high | M | AIAD-130, AIAD-118 |
 | 4 | [AIAD-154](tasks/AIAD-154.md) | Reconcile deleted, deselected and excluded records nightly across raw, core, aggregates and index | backend | high | M | AIAD-138, AIAD-145, AIAD-134, AIAD-136 |
+| 4a | [AIAD-269](tasks/AIAD-269.md) | Remove stored records of switched-off MOCO areas in the nightly reconciliation (OQ-47b) | backend | high | S | AIAD-266, AIAD-154 |
 | 5 | [AIAD-155](tasks/AIAD-155.md) | Add the connector config API with Jira project selection and sync filters | backend | medium | S | AIAD-131, AIAD-134 |
 | 6 | [AIAD-156](tasks/AIAD-156.md) | Show sync status and data freshness: GET /api/freshness and the header indicator | frontend | low | M | AIAD-138, AIAD-126 |
-| 7 | [AIAD-157](tasks/AIAD-157.md) | Suggest client and project links across sources and add confirm and reject APIs | backend | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-144 |
+| 7 | [AIAD-157](tasks/AIAD-157.md) | Suggest client and project links across sources and add confirm and reject APIs | backend | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-144, AIAD-266 |
 | 8 | [AIAD-158](tasks/AIAD-158.md) | Build hybrid knowledge search on v_knowledge_chunk with filters | backend | high | M | AIAD-145 |
 | 9 | [AIAD-159](tasks/AIAD-159.md) | Own the LangGraph checkpointer tables in schema agent through Alembic, with RLS on the thread_id prefix | backend | high | M | AIAD-114, AIAD-115 |
 | 10 | [AIAD-160](tasks/AIAD-160.md) | Create the append-only audit log and the agent audit callback | backend | high | M | AIAD-115, AIAD-144 |
@@ -241,11 +245,11 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 29 | [AIAD-179](tasks/AIAD-179.md) | Build the dashboard grid with drag, resize and keyboard move and resize controls | frontend | low | M | AIAD-178, AIAD-148 |
 | 30 | [AIAD-180](tasks/AIAD-180.md) | Build the dashboard list, create, add-widget and share screens | frontend | low | M | AIAD-179 |
 | 31 | [AIAD-181](tasks/AIAD-181.md) | Add global date range and client filters to every dashboard | frontend | low | S | AIAD-179, AIAD-147 |
-| 32 | [AIAD-182](tasks/AIAD-182.md) | Add GET /api/clients and GET /api/clients/{id}/360 | backend | high | M | AIAD-152, AIAD-141, AIAD-157, AIAD-158 |
+| 32 | [AIAD-182](tasks/AIAD-182.md) | Add GET /api/clients and GET /api/clients/{id}/360 | backend | high | M | AIAD-152, AIAD-157, AIAD-158 |
 | 33 | [AIAD-183](tasks/AIAD-183.md) | Build the Client 360 page | frontend | low | M | AIAD-182, AIAD-148 |
-| 34 | [AIAD-184](tasks/AIAD-184.md) | Ship the prebuilt Management Overview dashboard | frontend | high | M | AIAD-179, AIAD-181, AIAD-152, AIAD-141 |
+| 34 | [AIAD-184](tasks/AIAD-184.md) | Ship the prebuilt Management Overview dashboard | frontend | high | M | AIAD-179, AIAD-181, AIAD-152 |
 | 35 | [AIAD-185](tasks/AIAD-185.md) | Ship the prebuilt Capacity and Delivery dashboard | frontend | high | S | AIAD-184 |
-| 36 | [AIAD-186](tasks/AIAD-186.md) | Add the never-store scan after a full synthetic sync and the PII inventory check | qa | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121 |
+| 36 | [AIAD-186](tasks/AIAD-186.md) | Add the never-store scan after a full synthetic sync and the PII inventory check | qa | medium | M | AIAD-133, AIAD-134, AIAD-136, AIAD-153, AIAD-145, AIAD-121, AIAD-266 |
 | 37 | [AIAD-187](tasks/AIAD-187.md) | Run axe-core on every page and the E2E suite on Chromium and Firefox in CI | qa | high | M | AIAD-170, AIAD-179 |
 | 38 | [AIAD-188](tasks/AIAD-188.md) | External: Tech Lead decides after Sprint 1 whether the Claude and GitHub connectors ship | external | low | S | — |
 | 39 | [AIAD-189](tasks/AIAD-189.md) | Sync Claude usage and cost data through the connector contract (Could, if confirmed) | backend | high | M | AIAD-188, AIAD-130, AIAD-128 |
@@ -258,7 +262,7 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 1 | [AIAD-191](tasks/AIAD-191.md) | Build the client/project mapping screen and the people mapping screen | frontend | low | M | AIAD-157, AIAD-139 |
 | 2 | [AIAD-192](tasks/AIAD-192.md) | Add sort, filter, group and paging to table widgets with TanStack Table | frontend | low | M | AIAD-148, AIAD-181 |
 | 3 | [AIAD-193](tasks/AIAD-193.md) | Add server-side CSV export with formula escaping | backend | high | S | AIAD-147 |
-| 4 | [AIAD-194](tasks/AIAD-194.md) | Add the drill-down API that returns the records behind a widget value | backend | high | S | AIAD-147, AIAD-141 |
+| 4 | [AIAD-194](tasks/AIAD-194.md) | Add the drill-down API that returns the records behind a widget value | backend | high | S | AIAD-147 |
 | 5 | [AIAD-195](tasks/AIAD-195.md) | Add the drill-down panel and client links to Client 360 | frontend | low | S | AIAD-194, AIAD-192 |
 | 6 | [AIAD-196](tasks/AIAD-196.md) | Accept CSV and XLSX uploads up to 20 MB for Management users | backend | high | M | AIAD-125, AIAD-118 |
 | 7 | [AIAD-197](tasks/AIAD-197.md) | Propose and confirm the column mapping of an upload with never-store warnings | backend | high | M | AIAD-196, AIAD-144 |
@@ -291,6 +295,61 @@ Order is the build order inside the sprint (equal to `rank`). "Lane" is the area
 | 34 | [AIAD-224](tasks/AIAD-224.md) | External: Code Invention UAT and written sign-off by the COO | external | low | S | AIAD-223, AIAD-222, AIAD-221 |
 | 35 | [AIAD-225](tasks/AIAD-225.md) | External: EW-Tec and futurebrains onboarding prerequisites (contact, sources, Entra groups, excluded pages) | external | high | S | AIAD-211 |
 | 36 | [AIAD-226](tasks/AIAD-226.md) | Index Jira issue summaries and descriptions for selected projects, never TAL (Could) | backend | high | S | AIAD-145, AIAD-134 |
-| 37 | [AIAD-227](tasks/AIAD-227.md) | Flag projects at risk: v_project_risk, thresholds and margin targets API | backend | high | M | AIAD-152, AIAD-141 |
+| 37 | [AIAD-227](tasks/AIAD-227.md) | Flag projects at risk: v_project_risk and the thresholds API (Jira rules) | backend | high | M | AIAD-152 |
 | 38 | [AIAD-228](tasks/AIAD-228.md) | Show at-risk flags with rule texts and the thresholds settings screen | frontend | low | S | AIAD-227, AIAD-184, AIAD-183 |
 | 39 | [AIAD-229](tasks/AIAD-229.md) | Show comparison period change and target gap on KPI widgets | frontend | low | S | AIAD-148, AIAD-147, AIAD-180 |
+
+## 12. Re-plan: MOCO scope (Management, 2026-11-30)
+
+**Decision (Management, input through the Tech Lead, 2026-11-30):** the MOCO sync reads only users (names, teams, roles), absences and time entries. Time entries keep the project and task ID and name and the billable flag only. The code of the other MOCO areas stays and a per-tenant area config switches it off (REQ-003 amended, REQ-086 new). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours wait until the scope widens. Requirements: `docs/requirements.md` ("Deferred: MOCO scope (Management, 2026-11-30)"). Open questions: OQ-45 to OQ-49.
+
+**Order:** the read-only MOCO API key is ready. The Tech Lead enters it only after AIAD-266 is merged. AIAD-266 is therefore the first open Sprint 1 task (rank 1050, `ready`), ahead of AIAD-263, AIAD-145, AIAD-147 and AIAD-252.
+
+### New items
+
+| Key | Type | Title | Risk | Sprint | Rank | Depends on |
+| --- | --- | --- | --- | --- | --- | --- |
+| AIAD-264 | story | REQ-086 Configure the MOCO areas to sync per tenant | — | — | — | — |
+| AIAD-265 | story | Widen the MOCO sync scope (placeholder until Management widens it) | — | — | — | — |
+| AIAD-266 | task | Restrict the MOCO sync to users, absences and time entries with a per-tenant area config | high | 1 | 1050 | AIAD-132, AIAD-133 |
+| AIAD-267 | task | Add the aiad moco-areas CLI to show and set the per-tenant MOCO area config | high | 1 | 1060 | AIAD-266 |
+| AIAD-268 | task | Keep the MOCO user role on the person (OQ-45) | high | 1 | 1070 | AIAD-266 |
+| AIAD-269 | task | Remove stored records of switched-off MOCO areas in the nightly reconciliation (OQ-47b) | high | 2 | 2045 | AIAD-266, AIAD-154 |
+
+AIAD-266 is risk:high: it changes which personal data AIAD reads and stores, and it adds production sync config. The deletion of stored data of a switched-off area (OQ-47b) is a separate Sprint 2 task (AIAD-269), because it belongs to the nightly reconciliation (AIAD-154), it deletes data (its own risk:high review), OQ-47b is still open, and Dev and Staging hold no real MOCO data before the key is entered.
+
+### Parked
+
+| Key | Why | How it stays parked |
+| --- | --- | --- |
+| AIAD-141 | Needs invoices, planned billing and internal cost rates; revenue, forecast, margin and unbilled hours are deferred (REQ-019). Draft PR #117 keeps the branch. | `backlog`, dependency on the placeholder story AIAD-265. `promote` moves only tasks and only when every dependency is `done`; AIAD-265 stays `backlog` until the scope widens. |
+
+### Narrowed (brief has a "Scope note (MOCO scope, Management 2026-11-30)")
+
+| Key | Change |
+| --- | --- |
+| AIAD-147 | Query allowlist holds only metrics in scope; a deferred metric gives 422. |
+| AIAD-150 | COO approves billable ratio, pipeline and delivery health; six deferred metrics stay draft; OQ-48 for questions. |
+| AIAD-157 | MOCO side = project rows (ID and name) from time entries; no MOCO clients; depends on AIAD-266. |
+| AIAD-167 | `live_lookup_moco` = time entry descriptions only; MOCO contact lookup waits for the wider scope. |
+| AIAD-173 | Metric cases on metrics in scope; at least two deferred-metric cases expect "no data yet" (OQ-48). |
+| AIAD-182 | Client 360 API without revenue, forecast, margin and budget burn; dependency on AIAD-141 removed. |
+| AIAD-184 | Management Overview with hours, billable ratio, pipeline and delivery health; dependency on AIAD-141 removed. |
+| AIAD-185 | Capacity and Delivery without utilization. |
+| AIAD-186 | Never-store scan also checks that no record of an off MOCO area exists; depends on AIAD-266. |
+| AIAD-191 | MOCO appears on the mapping screen only as time-entry project rows. |
+| AIAD-194 | Drill-down without invoices; dependency on AIAD-141 removed. |
+| AIAD-227 | Jira rules only; no margin targets; dependency on AIAD-141 removed; title changed. |
+| AIAD-228 | Thresholds screen without margin targets. |
+| AIAD-154, AIAD-155, AIAD-202, AIAD-213 | Scope note only: reconcile skips off areas; no Admin API or screen for the area config; deferred-metric eval questions (OQ-48). |
+
+AIAD-138 (in progress on its own branch) has no state change. Its comment says how the MOCO factory passes the area config; the two PRs touch different files.
+
+### Risks of the re-plan
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| AIAD-266 grows over 400 lines (connector, mapping stubs, config, tests) | Longer review before the key can be entered | The brief names the split point: the mapping stub rows go to a second PR. |
+| AIAD-266 and AIAD-138 both wire the MOCO connector | Merge conflict or a factory without the area config | Safe default in the constructor (users, absences, time entries); the second PR to merge wires `load_areas()`. |
+| Curated views of AIAD-140 for utilization and budget burn stay in the database | A deferred metric could show an empty or wrong number | AIAD-147 keeps them out of the query allowlist; AIAD-150 keeps their definitions draft. |
+| OQ-45 to OQ-47 answers differ from the proposed defaults | Rework of AIAD-266 to AIAD-269 | The briefs state the defaults as assumptions; the Orchestrator updates the briefs before a task starts. |

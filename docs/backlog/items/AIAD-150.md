@@ -14,7 +14,7 @@ estimate: S
 rank: 1470
 ---
 ## Goal
-The COO delivers the Code Invention question set with expected answers (stored only in the Staging database, ADR-013) and approves the nine metric definitions in the metrics screen.
+The COO delivers the Code Invention question set with expected answers (stored only in the Staging database, ADR-013) and approves the metric definitions in scope (billable ratio, pipeline, delivery health) in the metrics screen.
 
 Brief: [docs/tasks/AIAD-150.md](../../tasks/AIAD-150.md) · Requirements: REQ-020, REQ-080 · Sprint: 1 · Owner: Management (COO) (external)
 
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-150.md](../../tasks/AIAD-150.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-17 (claude-code): backlog -> ready (dependencies done)
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-150.md.

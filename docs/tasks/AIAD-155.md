@@ -3,6 +3,7 @@
 **Story:** AIAD-22 · **Requirement IDs:** REQ-010, REQ-001 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
 **Depends on:** AIAD-131, AIAD-134
+**Scope note (MOCO scope, Management 2026-11-30):** The config API must not read or write `app.connector.config.areas` for MOCO (REQ-086, OQ-47a proposed default: only the `aiad_owner` CLI of AIAD-267 changes it). Keep other config keys and the `areas` key intact on update.
 **Branch:** `feat/AIAD-155-connector-config-jira-projects` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 

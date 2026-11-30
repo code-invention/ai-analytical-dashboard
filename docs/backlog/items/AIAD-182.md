@@ -12,7 +12,7 @@ estimate: M
 rank: 2320
 ---
 ## Goal
-The Client 360 API returns revenue and forecast, margin (Management only), budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary and source links, using confirmed links only; a source without a link returns `{"status":"no_linked_record"}`.
+The Client 360 API returns hours per person (from MOCO time entries on linked projects), open deals, Jira delivery health, a TeamOS client page summary and source links, using confirmed links only; a source without a link returns `{"status":"no_linked_record"}`.
 
 Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-030, REQ-017, REQ-053 · Sprint: 2 · Branch: `feat/AIAD-182-client-360-api`
 
@@ -26,9 +26,9 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 
 ## Dependencies
 - AIAD-152
-- AIAD-141
 - AIAD-157
 - AIAD-158
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-182.md.

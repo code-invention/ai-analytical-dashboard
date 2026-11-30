@@ -12,7 +12,7 @@ estimate: S
 rank: 2350
 ---
 ## Goal
-A prebuilt dashboard shows utilization and billable ratio per person and per team and delivery health per project (OQ-18 default).
+A prebuilt dashboard shows hours and billable ratio per person and per team and delivery health per project (OQ-18 default; utilization deferred).
 
 Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-031, REQ-071 · Sprint: 2 · Branch: `feat/AIAD-185-capacity-delivery-dashboard`
 
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-185.md.

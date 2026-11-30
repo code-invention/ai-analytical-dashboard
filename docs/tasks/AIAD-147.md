@@ -3,6 +3,7 @@
 **Story:** AIAD-36 · **Requirement IDs:** REQ-024, REQ-027, REQ-071, REQ-036 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
 **Risk:** risk:high — Query API over per-person metrics, the same class as AIAD-182 and AIAD-184 (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-146, AIAD-140, AIAD-142
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred (REQ-019). The metric allowlist holds only metrics in scope: hours and billable ratio (and pipeline and delivery health when AIAD-152 adds them). The curated views of AIAD-140 for utilization and budget burn stay in the database, but the compiler does not allow them.
 **Branch:** `feat/AIAD-147-query-compiler` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 
@@ -32,6 +33,7 @@
 
 ## Done when
 - [ ] Given a spec with an unknown dimension or metric, when compiled, then AIAD returns 422.
+- [ ] Given a spec with a deferred metric (utilization or budget burn), when compiled, then AIAD returns 422 (REQ-019 partial deferral).
 - [ ] Given a date range and client filter, when the batch runs, then each query applies them where the dimension exists and flags `filter_not_applicable` otherwise (REQ-027).
 - [ ] Given an unchanged last sync time, when the same request repeats with `If-None-Match`, then AIAD returns 304.
 - [ ] Tests: Unit tests for compilation; integration tests for RLS and ETag; names contain REQ-024, REQ-027. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-024")`, or `REQ-024` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.

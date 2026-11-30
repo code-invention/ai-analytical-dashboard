@@ -3,11 +3,12 @@
 **Story:** AIAD-51 · **Requirement IDs:** REQ-039 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:high — Live access to personal data in sources. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-166, AIAD-153, AIAD-133
+**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. MOCO contacts are an excluded area. `live_lookup_moco` covers time entry descriptions only (the existing `MocoConnector.live_lookup("time_entry_description", ...)`). A live lookup of MOCO contact details waits until the scope widens (AIAD-265). HubSpot is not affected.
 **Branch:** `feat/AIAD-167-live-lookup-moco-hubspot` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 
 ## Goal
-`live_lookup_moco` (time entry descriptions, contact details) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework; MOCO through the API (OQ-26 default until the MCP check says otherwise).
+`live_lookup_moco` (time entry descriptions only; MOCO contact details wait for the wider MOCO scope) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework; MOCO through the API (OQ-26 default until the MCP check says otherwise).
 
 ## Context
 - Files to change or add:

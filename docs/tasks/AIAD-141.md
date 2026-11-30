@@ -2,7 +2,8 @@
 
 **Story:** AIAD-31 · **Requirement IDs:** REQ-019, REQ-053 · **Labels:** backend · **Estimate:** M · **Sprint:** 1
 **Risk:** risk:high — Financial and cost-rate data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-140, AIAD-133
+**Depends on:** AIAD-140, AIAD-133, AIAD-265 (placeholder: widen the MOCO scope)
+**Status:** Parked 2026-11-30: blocked by MOCO scope (Management 2026-11-30). Invoices, planned billing and internal cost rates are not synced, and revenue, revenue forecast, project margin and unbilled hours are deferred (REQ-019). The task stays parked until Management widens the MOCO scope (AIAD-265). Draft PR #117 keeps the branch.
 **Branch:** `feat/AIAD-141-curated-revenue-margin` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 

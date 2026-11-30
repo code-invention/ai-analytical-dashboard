@@ -12,7 +12,7 @@ estimate: S
 rank: 2170
 ---
 ## Goal
-`live_lookup_moco` (time entry descriptions, contact details) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework; MOCO through the API (OQ-26 default until the MCP check says otherwise).
+`live_lookup_moco` (time entry descriptions only; MOCO contact details wait for the wider MOCO scope) and `live_lookup_hubspot` (contacts, notes, emails, activity) on the same framework; MOCO through the API (OQ-26 default until the MCP check says otherwise).
 
 Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-039 · Sprint: 2 · Branch: `feat/AIAD-167-live-lookup-moco-hubspot`
 
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-167.md.
