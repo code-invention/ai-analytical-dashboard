@@ -61,6 +61,7 @@ class Route:
 ROUTES = (
     Route("index.update", "high"),
     Route("aggregate.refresh", "high"),
+    Route("people.match", "high"),
     Route("link.suggest", "low"),
 )
 

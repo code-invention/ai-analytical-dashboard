@@ -977,10 +977,10 @@ paths:
   /api/admin/people/unmatched:
     get:
       tags: [admin-mapping]
-      summary: People without a match across Entra ID, MOCO and Jira (REQ-018)
+      summary: People linked to fewer than two sources of Entra ID, MOCO and Jira (REQ-018)
       responses:
         "200":
-          description: Unmatched identities
+          description: Unmatched people (name and email only)
           content:
             application/json:
               schema:
@@ -988,29 +988,51 @@ paths:
                 items:
                   type: object
                   properties:
-                    source: { type: string }
-                    externalId: { type: string }
+                    id: { type: string, format: uuid }
                     name: { type: string }
-                    email: { type: string }
+                    email: { type: string, nullable: true }
+                    sources: { type: array, items: { type: string }, description: Sources of the person's identities }
   /api/admin/people/{personId}/identities:
     parameters: [{ name: personId, in: path, required: true, schema: { type: string, format: uuid } }]
     put:
       tags: [admin-mapping]
-      summary: Manual override of a person's linked identities
+      summary: Manual override of a person's linked identities (REQ-018)
+      description: >
+        Links exactly these identities to the person and marks them as manual. Later syncs keep
+        them. Manual identities of the person that are not listed return to automatic matching.
+        All or nothing: an unknown identity changes nothing.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: array
-              items:
+              type: object
+              additionalProperties: false
+              properties:
+                identities:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      source: { type: string }
+                      externalId: { type: string }
+                    required: [source, externalId]
+              required: [identities]
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
                 type: object
                 properties:
-                  source: { type: string }
-                  externalId: { type: string }
-      responses:
-        "200": { description: Saved }
+                  personId: { type: string, format: uuid }
+                  identities: { type: integer }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 
   /api/admin/ai-usage:
     get:
