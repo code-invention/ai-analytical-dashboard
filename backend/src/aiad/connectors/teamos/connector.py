@@ -1,0 +1,216 @@
+"""TeamOS (Notion) connector (REQ-005, REQ-057, REQ-077): read-only, pages shared with the app.
+
+Entities: project and client (pages of the two configured databases) and document (metadata of
+every page, for the index). Notion search returns only pages shared with the integration, so
+an unshared page never reaches AIAD. A page is skipped before any record is built when it, or
+any ancestor, is on the excluded list; an ancestor that cannot be read fails closed. The list is
+loaded at the start of each run, so a page added to it takes effect on the next run. The cursor
+is the Notion search cursor; an incremental run stops at pages older than `INCREMENTAL_WINDOW`.
+
+Setup rules for the worker: send the header `Notion-Version: NOTION_VERSION` (2022-06-28, the
+model where a page in a database has a `database_id` parent; newer versions use
+`data_source_id`, which this code does not read). Connect the integration at a workspace-root
+page, so every ancestor of a shared page stays readable (see docs/runbook.md).
+"""
+
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from aiad.admin.excluded_pages import normalize_page_id
+from aiad.connectors.teamos import mapping
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
+from aiad.sync.http import SourceClient
+
+SOURCE = "notion"
+NOTION_VERSION = "2022-06-28"
+SEARCH = "/v1/search"
+POST_ALLOWLIST = frozenset({SEARCH})
+PAGE_SIZE = 100
+INCREMENTAL_WINDOW = timedelta(days=2)
+MAX_DEPTH = 10
+MAX_LIVE_BLOCK_PAGES = 5
+_PARENT_PATHS = {
+    "page_id": "/v1/pages",
+    "database_id": "/v1/databases",
+    "block_id": "/v1/blocks",
+}
+
+
+class TeamOsConnector:
+    def __init__(
+        self,
+        client: SourceClient,
+        load_excluded: Callable[[], Awaitable[Collection[str]]],
+        *,
+        projects_database_id: str,
+        clients_database_id: str,
+    ) -> None:
+        self._client = client
+        self._load_excluded = load_excluded
+        self._projects_db = normalize_page_id(projects_database_id)
+        self._clients_db = normalize_page_id(clients_database_id)
+        self._excluded: frozenset[str] = frozenset()
+        self._verdicts: dict[str, bool] = {}
+
+    def describe(self) -> ConnectorDescription:
+        return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
+
+    async def test_connection(self) -> bool:
+        return (await self._client.get("/v1/users/me")).status_code == 200
+
+    def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        return self._run(cursor, since=None)
+
+    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        return self._run(cursor, since=datetime.now(UTC) - INCREMENTAL_WINDOW)
+
+    async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        ids: dict[str, set[str]] = {name: set() for name in mapping.ALLOWLISTS}
+        async for page in self._run(None, since=None):
+            for record in page.records:
+                ids[record.entity].add(record.source_id)
+        return {name: frozenset(values) for name, values in ids.items()}
+
+    async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
+        """Latest page text is fetched, never stored; excluded pages answer nothing."""
+        page_id = mapping.source_id(ref)
+        if kind != "page" or page_id is None:
+            return {}
+        await self._refresh()
+        if page_id in self._excluded:
+            return {}
+        response = await self._client.get(f"/v1/pages/{page_id}")
+        if response.status_code in (403, 404):
+            return {}
+        response.raise_for_status()
+        page = response.json()
+        if await self._is_excluded(page):
+            return {}
+        lines: list[str] = []
+        cursor: str | None = None
+        truncated = False
+        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
+            params: dict[str, Any] = {"page_size": PAGE_SIZE}
+            if cursor:
+                params["start_cursor"] = cursor
+            blocks = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
+            blocks.raise_for_status()
+            body = blocks.json()
+            lines.extend(self._block_text(b) for b in body.get("results", []))
+            cursor = body.get("next_cursor")
+            if not body.get("has_more") or not cursor:
+                break
+            truncated = fetched == MAX_LIVE_BLOCK_PAGES
+        return {
+            "title": mapping.title_of(page),
+            "last_edited": page.get("last_edited_time"),
+            "text": "\n".join(line for line in lines if line),
+            "truncated": truncated,
+        }
+
+    @staticmethod
+    def _block_text(block: Mapping[str, Any]) -> str:
+        body = block.get(str(block.get("type")))
+        parts = body.get("rich_text") if isinstance(body, Mapping) else None
+        return mapping.plain_text(parts) or ""
+
+    async def _refresh(self) -> None:
+        loaded = await self._load_excluded()
+        # An unparseable ID raises: a silent drop on the exclusion list would be unsafe.
+        self._excluded = frozenset(normalize_page_id(raw) for raw in loaded)
+        self._verdicts = {}
+
+    async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        await self._refresh()
+        token = cursor or None
+        while True:
+            body: dict[str, Any] = {
+                "filter": {"property": "object", "value": "page"},
+                "sort": {"direction": "descending", "timestamp": "last_edited_time"},
+                "page_size": PAGE_SIZE,
+            }
+            if token:
+                body["start_cursor"] = token
+            response = await self._client.request("POST", SEARCH, json=body)
+            response.raise_for_status()
+            data = response.json()
+            records: list[RawRecord] = []
+            done = not data.get("has_more")
+            for page in data.get("results", []):
+                if since is not None and self._edited(page) < since:
+                    done = True
+                    break
+                records.extend(await self._records(page))
+            token = None if done else data.get("next_cursor")
+            yield SyncPage(records, token)
+            if token is None:
+                return
+
+    @staticmethod
+    def _edited(page: Mapping[str, Any]) -> datetime:
+        raw = str(page.get("last_edited_time", "")).replace("Z", "+00:00")
+        try:
+            edited = datetime.fromisoformat(raw)
+        except ValueError:
+            return datetime.max.replace(tzinfo=UTC)  # unknown age: keep it
+        return edited if edited.tzinfo else edited.replace(tzinfo=UTC)
+
+    async def _records(self, page: Mapping[str, Any]) -> list[RawRecord]:
+        page_id = mapping.source_id(page.get("id"))
+        gone = page.get("in_trash") or page.get("archived")
+        if page_id is None or page.get("object") != "page" or gone:
+            return []
+        # The exclusion check comes first: nothing below runs for an excluded page.
+        if await self._is_excluded(page):
+            return []
+        parent = page.get("parent")
+        database = (
+            mapping.source_id(parent.get("database_id")) if isinstance(parent, Mapping) else None
+        )
+        kind = "page"
+        records: list[RawRecord] = []
+        if database == self._projects_db:
+            kind = "project"
+            records.append(RawRecord(kind, page_id, mapping.map_project(page, self._excluded)))
+        elif database == self._clients_db:
+            kind = "client"
+            records.append(RawRecord(kind, page_id, mapping.map_client(page)))
+        records.append(RawRecord("document", page_id, mapping.map_document(page, kind)))
+        return records
+
+    async def _is_excluded(self, page: Mapping[str, Any]) -> bool:
+        page_id = mapping.source_id(page.get("id"))
+        if page_id is None or page_id in self._excluded:
+            return True
+        return await self._parent_excluded(page.get("parent"))
+
+    async def _parent_excluded(self, parent: Any) -> bool:
+        """Walk the ancestors; a page that cannot be verified counts as excluded (fail closed)."""
+        trail: list[str] = []
+        result = True
+        for _ in range(MAX_DEPTH):
+            kind = parent.get("type") if isinstance(parent, Mapping) else None
+            if kind == "workspace":
+                result = False
+                break
+            path = _PARENT_PATHS.get(str(kind))
+            ref = (
+                mapping.source_id(parent.get(kind))
+                if path and isinstance(parent, Mapping)
+                else None
+            )
+            if ref is None or ref in self._excluded:
+                break
+            if ref in self._verdicts:
+                result = self._verdicts[ref]
+                break
+            trail.append(ref)
+            response = await self._client.get(f"{path}/{ref}")
+            if response.status_code in (403, 404):
+                break
+            response.raise_for_status()
+            parent = response.json().get("parent")
+        for ref in trail:
+            self._verdicts[ref] = result
+        return result

@@ -2,7 +2,7 @@
 key: AIAD-145
 type: task
 title: "Index TeamOS pages: chunk, embed and tag, with update and delete on change"
-status: backlog
+status: ready
 parent: AIAD-33
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-145.md](../../tasks/AIAD-145.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (orchestrator): backlog -> ready (dependencies done)

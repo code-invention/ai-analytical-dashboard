@@ -296,6 +296,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Issue summaries and descriptions (free text, may name people) | Jira (Could) | `core.document_chunk` | Management (through search and AI answers) | While the source has it; deselected projects removed nightly |
 | TeamOS page text (may name client contacts) | Notion | `core.document`, `core.document_chunk` | Management | While shared and not excluded; excluded pages removed nightly |
 | Raw source payloads (may hold names, emails, free text) | Jira, TeamOS (Notion), HubSpot, MOCO | `raw.record` | Management of the tenant (through curated views only) | Only for stored entities; removed with the source record |
+| TeamOS project team (Notion user IDs, roles) | Notion | `raw.record` (later `core.team_member`) | Management | While shared and not excluded |
 | TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management | While shared and not excluded |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management | Until the suggestion is confirmed or rejected, then follows the link |
 | Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
