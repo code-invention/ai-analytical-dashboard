@@ -42,11 +42,16 @@ _NEW_IDENTITY = _sql(
     " VALUES ({T}, :person_id, :source, :external_id, :email)"
 )
 _GROUPS = text(
-    "SELECT array_agg(id) AS ids, array_agg(person_id) AS people FROM core.person_identity"
+    "SELECT array_agg(id) AS ids, array_agg(person_id) AS people, array_agg(source) AS sources"
+    " FROM core.person_identity"
     " WHERE NOT manual_override AND btrim(COALESCE(email, '')) <> ''"
     " GROUP BY lower(btrim(email)) HAVING count(DISTINCT person_id) > 1"
 )
-_MOVE = text("UPDATE core.person_identity SET person_id = :target WHERE id = ANY(:ids)")
+# A manual override that an Admin set while this run was working must not move.
+_MOVE = text(
+    "UPDATE core.person_identity SET person_id = :target WHERE id = :id AND NOT manual_override"
+)
+_MOVE_RECORDS = text("SELECT core.move_source_records(:source, :target, :record_source)")
 _MERGE = text("SELECT core.merge_orphan_person(:source, :target)")
 
 
@@ -71,10 +76,18 @@ async def match_people(session: AsyncSession) -> int:
     merged = 0
     for group in (await session.execute(_GROUPS)).all():
         target: uuid.UUID = min(group.people)
-        moving = [i for i, p in zip(group.ids, group.people, strict=True) if p != target]
-        await session.execute(_MOVE, {"target": target, "ids": moving})
-        for source in {p for p in group.people if p != target}:
-            await session.execute(_MERGE, {"source": source, "target": target})
+        orphaned: set[uuid.UUID] = set()
+        for ident, person, source in zip(group.ids, group.people, group.sources, strict=True):
+            if person == target:
+                continue
+            moved = await session.execute(_MOVE, {"target": target, "id": ident})
+            if moved.rowcount:  # type: ignore[attr-defined]
+                # The records of this source follow the identity; the rest stays with the person.
+                args = {"source": person, "target": target}
+                await session.execute(_MOVE_RECORDS, {**args, "record_source": source})
+                orphaned.add(person)
+        for person in orphaned:
+            await session.execute(_MERGE, {"source": person, "target": target})
             merged += 1
     return merged
 

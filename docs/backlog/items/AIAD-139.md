@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-139.md](../../tasks/AIAD-139.md) · Requirements: REQ-01
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
 - 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30 (backend-engineer): Sync-finish trigger deferred from AIAD-139: when a MOCO or Jira sync run finishes, enqueue the people.match job with a tenant-wide dedupe key (for example people.match:tenant). Until this is wired, matching does not run on its own; the outbox route people.match stays in place.

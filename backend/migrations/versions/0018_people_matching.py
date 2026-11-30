@@ -23,7 +23,7 @@ _TENANT = "NULLIF(current_setting('app.tenant_id', true), '')"
 
 def _require(role: str) -> str:
     return (
-        f"IF {_TENANT} IS NULL OR NOT ('{role}' = ANY({_ROLE})) THEN\n"
+        f"IF {_TENANT} IS NULL OR ('{role}' = ANY({_ROLE})) IS NOT TRUE THEN\n"
         f"    RAISE EXCEPTION 'role {role} required' USING ERRCODE = '42501';\n  END IF;"
     )
 
@@ -72,7 +72,7 @@ AS $$
 DECLARE
   v_tenant text := {_TENANT};
 BEGIN
-  IF v_tenant IS NULL OR NOT (ARRAY['admin', 'worker'] && {_ROLE}) THEN
+  IF v_tenant IS NULL OR (ARRAY['admin', 'worker'] && {_ROLE}) IS NOT TRUE THEN
     RAISE EXCEPTION 'role admin or worker required' USING ERRCODE = '42501';
   END IF;
   IF p_from = p_into
@@ -103,6 +103,36 @@ END
 $$;
 """  # noqa: S608
 
+# An identity of one source moved to another person: the records of that source follow it.
+_MOVE_RECORDS = f"""
+CREATE FUNCTION core.move_source_records(p_from uuid, p_into uuid, p_source text)
+RETURNS void
+{_HEAD.format(lang="plpgsql", volatility="VOLATILE")}
+AS $$
+DECLARE
+  v_tenant text := {_TENANT};
+BEGIN
+  IF v_tenant IS NULL OR (ARRAY['admin', 'worker'] && {_ROLE}) IS NOT TRUE THEN
+    RAISE EXCEPTION 'role admin or worker required' USING ERRCODE = '42501';
+  END IF;
+  IF p_from = p_into
+     OR NOT EXISTS (SELECT 1 FROM core.person WHERE tenant_id = v_tenant AND id = p_into) THEN
+    RETURN;
+  END IF;
+  UPDATE core.employment_contract SET person_id = p_into
+    WHERE tenant_id = v_tenant AND person_id = p_from AND source = p_source;
+  UPDATE core.absence SET person_id = p_into
+    WHERE tenant_id = v_tenant AND person_id = p_from AND source = p_source;
+  UPDATE core.time_entry SET person_id = p_into
+    WHERE tenant_id = v_tenant AND person_id = p_from AND source = p_source;
+  UPDATE core.deal SET owner_id = p_into
+    WHERE tenant_id = v_tenant AND owner_id = p_from AND source = p_source;
+  UPDATE core.issue SET assignee_id = p_into
+    WHERE tenant_id = v_tenant AND assignee_id = p_from AND source = p_source;
+END
+$$;
+"""  # noqa: S608
+
 # Returns -1 for an unknown person, else how many of the pairs exist; it changes nothing
 # unless all of them exist.
 _SET = f"""
@@ -119,6 +149,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM core.person WHERE tenant_id = v_tenant AND id = p_person) THEN
     RETURN -1;
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('aiad.people.match:' || v_tenant));
   SELECT count(*) INTO v_found FROM core.person_identity i
     JOIN unnest(p_sources, p_ids) AS u (s, e) ON i.source = u.s AND i.external_id = u.e
     WHERE i.tenant_id = v_tenant;
@@ -129,10 +160,11 @@ BEGIN
     WHERE i.tenant_id = v_tenant AND i.person_id = p_person AND i.manual_override
       AND NOT EXISTS (SELECT 1 FROM unnest(p_sources, p_ids) AS u (s, e)
                       WHERE u.s = i.source AND u.e = i.external_id);
-  FOR r IN SELECT i.id, i.person_id FROM core.person_identity i
+  FOR r IN SELECT i.id, i.person_id, i.source FROM core.person_identity i
            JOIN unnest(p_sources, p_ids) AS u (s, e) ON i.source = u.s AND i.external_id = u.e
            WHERE i.tenant_id = v_tenant LOOP
     UPDATE core.person_identity SET person_id = p_person, manual_override = true WHERE id = r.id;
+    PERFORM core.move_source_records(r.person_id, p_person, r.source);
     PERFORM core.merge_orphan_person(r.person_id, p_person);
   END LOOP;
   RETURN v_found;
@@ -143,13 +175,14 @@ $$;
 _GRANTS = (
     ("app.worker_entra_users()", "aiad_worker"),
     ("core.merge_orphan_person(uuid, uuid)", "aiad_worker"),
+    ("core.move_source_records(uuid, uuid, text)", "aiad_worker"),
     ("core.admin_unmatched_people()", "aiad_app"),
     ("core.admin_set_identities(uuid, text[], text[])", "aiad_app"),
 )
 
 
 def upgrade() -> None:
-    for sql in (_ENTRA, _UNMATCHED, _MERGE, _SET):
+    for sql in (_ENTRA, _UNMATCHED, _MERGE, _MOVE_RECORDS, _SET):
         op.execute(sql)
     for signature, role in _GRANTS:
         op.execute(f"REVOKE ALL ON FUNCTION {signature} FROM PUBLIC")

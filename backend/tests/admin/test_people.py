@@ -1,6 +1,7 @@
 # ruff: noqa: F811
 """People matching and the Admin people mapping with synthetic people (AIAD-139, REQ-018)."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
@@ -15,8 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
+from aiad.connectors.moco.mapping import map_people_time
 from aiad.main import create_app
+from aiad.model import people_matching
 from aiad.model.people_matching import handle_people_match, match_people
+from aiad.sync.contract import RawRecord
 from aiad.sync.queue import Job
 from aiad.tenancy.worker import run_job
 from db.conftest import migrated_url, owner_url  # noqa: F401
@@ -44,7 +48,7 @@ def clean_rows(migrated_url: str) -> Iterator[None]:
     yield
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
-        for table in ("time_entry", "person_identity", "person", "project"):
+        for table in ("time_entry", "issue", "person_identity", "person", "project"):
             conn.execute(
                 text("DELETE FROM core.{} WHERE tenant_id = ANY(:t)".replace("{}", table)),
                 {"t": [A, B]},
@@ -224,6 +228,12 @@ async def test_req018_a_manual_override_stays_after_the_next_sync(
         )
     assert response.status_code == 200
 
+    user = RawRecord(
+        "user",
+        "m1",
+        {"id": "m1", "firstname": "A", "lastname": "Person", "email": EMAIL, "active": True},
+    )
+    await run_job(worker, A, lambda s: map_people_time(s, A, [user]))  # the MOCO sync step
     await _match(worker)
     await _match(worker)
 
@@ -351,3 +361,107 @@ async def test_req018_the_job_queues_one_aggregate_refresh_after_a_merge(
     assert _sql(migrated_url, "SELECT tenant_id FROM app.job WHERE kind = 'aggregate.refresh'") == [
         (A,)
     ]
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_a_run_with_a_stale_group_does_not_move_a_new_override(
+    worker: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _person(migrated_url, P1, "Person One")
+    _person(migrated_url, P2, "Person Two")
+    _identity(migrated_url, P1, "moco", "m1", EMAIL)
+    _identity(migrated_url, P2, "jira", "j1", EMAIL)
+    _sql(
+        migrated_url, "UPDATE core.person_identity SET manual_override = true WHERE source = 'jira'"
+    )
+    # The group the run read before the Admin saved the override.
+    stale = text(
+        "SELECT array_agg(id) AS ids, array_agg(person_id) AS people, array_agg(source) AS sources"
+        " FROM core.person_identity"
+    )
+    monkeypatch.setattr(people_matching, "_GROUPS", stale)
+
+    await _match(worker)
+
+    assert _people(migrated_url)["jira:j1"] == P2
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_an_override_waits_for_a_running_match_job(
+    worker: AsyncEngine, app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _person(migrated_url, P1, "Person One")
+    _identity(migrated_url, P1, "moco", "m1", EMAIL)
+    held, release = asyncio.Event(), asyncio.Event()
+
+    async def hold(session: Any) -> None:
+        await session.execute(people_matching._LOCK)
+        held.set()
+        await release.wait()
+
+    holder = asyncio.create_task(run_job(worker, A, hold))
+    await held.wait()
+    async with _client(_app(app_engine)) as client:
+        put = asyncio.create_task(
+            client.put(f"/api/admin/people/{P1}/identities", json={"identities": []})
+        )
+        await asyncio.sleep(0.5)
+        blocked = not put.done()
+        release.set()
+        await holder
+        response = await put
+    assert blocked
+    assert response.status_code == 200
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_an_identity_takes_only_the_records_of_its_source(
+    worker: AsyncEngine, migrated_url: str
+) -> None:
+    _sql(
+        migrated_url,
+        "INSERT INTO core.project (id, tenant_id, source, source_id, name)"
+        " VALUES (:p, :t, 'moco', 'p1', 'Synthetic project')",
+        p=PROJECT,
+        t=A,
+    )
+    _person(migrated_url, P1, "Person One")
+    _person(migrated_url, P2, "Person Two")
+    _identity(migrated_url, P1, "moco", "m1", EMAIL)
+    _identity(migrated_url, P2, "jira", "j1", EMAIL)
+    _identity(migrated_url, P2, "entra", "o2", "person.two@example.test")
+    for source, sid in (("jira", "w1"), ("moco", "w2")):
+        _sql(
+            migrated_url,
+            "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id,"
+            " entry_date, hours, billable) VALUES (:t, :s, :i, :p, :j, '2026-01-05', 2, true)",
+            t=A,
+            s=source,
+            i=sid,
+            p=P2,
+            j=PROJECT,
+        )
+    _sql(
+        migrated_url,
+        "INSERT INTO core.issue (tenant_id, source, source_id, assignee_id, issue_key, status,"
+        " created_at) VALUES (:t, 'jira', 'i1', :p, 'SYN-1', 'open', now())",
+        t=A,
+        p=P2,
+    )
+
+    await _match(worker)
+
+    moved = dict(_sql(migrated_url, "SELECT source, person_id::text FROM core.time_entry"))
+    assert moved == {"jira": P1, "moco": P2}
+    assert _sql(migrated_url, "SELECT assignee_id::text FROM core.issue") == [(P1,)]
+    assert _people(migrated_url)["entra:o2"] == P2  # the person with the Entra identity stays
+
+
+@pytest.mark.req("REQ-018")
+async def test_req018_the_functions_refuse_a_session_without_roles(
+    app_engine: AsyncEngine,
+) -> None:
+    async with app_engine.begin() as conn:
+        await conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": A})
+        with pytest.raises(Exception, match="role admin required"):
+            await conn.execute(text("SELECT * FROM core.admin_unmatched_people()"))
