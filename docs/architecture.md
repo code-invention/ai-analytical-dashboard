@@ -216,7 +216,7 @@ Management decided the MOCO scope on 2026-11-30: users, absences and time entrie
 - **Storage:** key `areas` in `app.connector.config` (jsonb), row `(tenant_id, 'moco')`. No new table and no migration. Shape: `{"areas": {"users": true, "absences": true, "time_entries": true, "employments": false, "clients": false, "projects": false, "invoices": false, "planned_billing": false, "cost_rates": false}}`.
 - **Defaults:** a missing row, a missing `areas` key or a missing area uses the default (table below). The connector constructor also defaults to the restricted set, so a factory without config reads only users, absences and time entries.
 - **Fail closed:** an unknown area name or a value that is not a boolean stops the run before the first request. `app.sync_run` records the error class. The connector never falls back to "all on". Logs hold no config of another tenant and no record content.
-- **Off area:** the backfill, the incremental sync and the reconciliation send no request for it and store no record of it in `raw`, `core` or `curated`. A resumed cursor on an off entity continues with the next entity that is on. Deletion of records that an off area stored earlier is AIAD-269 (OQ-47 b).
+- **Off area:** the backfill, the incremental sync and the reconciliation send no request for it and store no record of it in `raw`, `core` or `curated`. A resumed cursor on an off entity continues with the next entity that is on. Switching an area off stops the fetch and deletes nothing: records that the area stored earlier stay, because the project needs all MOCO data later (OQ-47 b, Tech Lead 2026-11-30). The reconciliation does not touch them.
 - **Time entries without the `projects` area:** the time entry allowlist holds `project.id`, `project.name`, `task.id` and `task.name`, and no other project or task field. The mapping upserts a `core.project` and `core.task` row with source ID and name only (OQ-46). On conflict it updates only `name`, so a full record from the `projects` area keeps its other columns.
 - **Who changes it (OQ-47 a):** no Admin screen and no API in v1. The Admin connector API does not expose `config.areas`. The delivery team runs `aiad moco-areas set <tenant> --on <areas> --off <areas>` as `aiad_owner` after a Management decision, through a reviewed `risk:high` change. `aiad moco-areas show <tenant>` lists every area with `on` or `off`. The next MOCO run of that tenant uses the new state; other tenants do not change.
 
@@ -225,14 +225,14 @@ Management decided the MOCO scope on 2026-11-30: users, absences and time entrie
 | `users` | `user` | `raw.record`, `core.person`, `core.person_identity`, `core.team`, `core.team_member` | on |
 | `absences` | `absence` | `raw.record`, `core.absence` ("absent" and dates only) | on |
 | `time_entries` | `time_entry` | `raw.record`, `core.time_entry`, `core.project` and `core.task` (ID and name only), `curated.agg_hours_daily` | on |
-| `employments` | `employment` | `raw.record`, `core.employment_contract` | off |
+| `employments` | `employment` | `raw.record`, `core.employment_contract`, `curated.agg_capacity_daily` (built from contracts and absences; stays empty while this area is off, so utilization stays deferred) | off |
 | `clients` | `customer` | `raw.record`, `core.client` | off |
 | `projects` | `project`, derived `task` and `budget` | `raw.record`, `core.project`, `core.task` (full records), `core.budget` | off |
-| `invoices` | `invoice` | `raw.record`, `core.invoice`, `curated.agg_invoice_monthly` | off |
+| `invoices` | `invoice` | `raw.record`, `core.invoice`, `curated.agg_invoice_monthly` (AIAD-141, parked) | off |
 | `planned_billing` | `planned_billing` | `raw.record`, `core.planned_billing` | off |
 | `cost_rates` | `cost_rate` | `core.internal_cost_rate` | off |
 
-Contacts, planning, deals and offers, and expenses and purchases have no connector code. AIAD never reads them.
+Contacts, planning, deals and offers, and expenses and purchases have no sync code, and AIAD stores none of them. Only the live lookup tool reads MOCO contacts on demand and stores nothing (AIAD-167).
 
 ## 6. AI agent design
 
