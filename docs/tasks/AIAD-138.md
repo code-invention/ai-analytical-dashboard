@@ -5,6 +5,7 @@
 **Depends on:** AIAD-137
 **Branch:** `feat/AIAD-138-hourly-incremental` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
+**Scope note (Tech Lead 2026-11-30, review option b):** "from the last successful cursor" here means the last committed page cursor of a failed run. The `since` value from the last successful run moves to AIAD-269, and the worker registration to AIAD-270.
 
 ## Goal
 The scheduler queues one high-lane incremental job per enabled connector every `SYNC_POLL_INTERVAL_MINUTES` after its backfill finished; a failed run keeps the last successful cursor and records the failure.
