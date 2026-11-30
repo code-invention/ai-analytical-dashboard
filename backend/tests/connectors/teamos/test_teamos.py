@@ -74,6 +74,7 @@ def make_responder(
     nodes: dict[str, dict[str, Any]] | None = None,
     per_page: int = 100,
     block_pages: int = 1,
+    block_text: list[dict[str, Any]] | None = None,
 ) -> Callable[[httpx.Request], httpx.Response]:
     workspace = {"parent": {"type": "workspace", "workspace": True}}
     nodes = {
@@ -96,7 +97,10 @@ def make_responder(
                 json={"results": chunk, "has_more": more, "next_cursor": str(start + per_page)},
             )
         if path.endswith("/children"):
-            block = {"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": "live text"}]}}
+            block = {
+                "type": "paragraph",
+                "paragraph": {"rich_text": block_text or [{"plain_text": "live text"}]},
+            }
             n = int(request.url.params.get("start_cursor") or 1)
             more = n < block_pages
             return httpx.Response(
@@ -123,9 +127,11 @@ def build(
     nodes: dict[str, dict[str, Any]] | None = None,
     per_page: int = 100,
     block_pages: int = 1,
+    block_text: list[dict[str, Any]] | None = None,
 ) -> tuple[TeamOsConnector, CallRecorder]:
     recorder = CallRecorder(
-        make_responder(pages, nodes, per_page, block_pages), allowed_posts=POST_ALLOWLIST
+        make_responder(pages, nodes, per_page, block_pages, block_text),
+        allowed_posts=POST_ALLOWLIST,
     )
     recorder.install(router)
     client = SourceClient(
@@ -377,3 +383,32 @@ async def test_req005_live_lookup_follows_blocks_and_flags_truncation(
     result = await conn.live_lookup("page", uid(1))
     assert result["text"].count("live text") == MAX_LIVE_BLOCK_PAGES
     assert result["truncated"] is True
+
+
+def _mention(target: str, text: str) -> dict[str, Any]:
+    return {
+        "type": "mention",
+        "plain_text": text,
+        "mention": {"type": "page", "page": {"id": target}},
+    }
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_mention_of_excluded_page_is_redacted_in_titles_and_live_text(
+    router: respx.MockRouter,
+) -> None:
+    title = [
+        {"plain_text": "Plan for "},
+        _mention(HR, "Secret HR Title"),
+        _mention(uid(2), "Open Page"),
+    ]
+    doc = page(1, {"type": "workspace"})
+    doc["properties"]["Name"]["title"] = title
+    nodes = {uid(1).replace("-", ""): doc}
+    conn, _ = build(router, [doc], excluded=[HR], nodes=nodes, block_text=title)
+    dumped = json.dumps([dict(r.payload) for r in await collect(conn)])
+    assert "Secret HR Title" not in dumped
+    assert "Plan for [excluded page]Open Page" in dumped
+    live = await conn.live_lookup("page", uid(1))
+    assert "Secret HR Title" not in json.dumps(live)
+    assert "[excluded page]" in live["text"]
