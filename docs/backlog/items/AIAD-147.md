@@ -3,7 +3,7 @@ key: AIAD-147
 type: task
 title: Compile widget queries to SQL on curated views with allowlists, batching
   and ETag
-status: ready
+status: in_progress
 parent: AIAD-36
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-147.md](../../tasks/AIAD-147.md) · Requirements: REQ-02
 - 2026-11-26 (orchestrator): From AIAD-142 (PR #106 review): the query API must return the definition status (REQ-019); aiad_ai has no grant on app.metric_definition. See the note in docs/tasks/AIAD-147.md.
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-147.md.
+- 2026-11-30 (backend-engineer): ready -> in_progress
