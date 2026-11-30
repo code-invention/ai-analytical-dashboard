@@ -22,9 +22,14 @@ from sqlalchemy.orm import InstrumentedAttribute
 from aiad.connectors.moco.connector import DESCRIPTION, SOURCE
 from aiad.model.core import (
     Absence,
+    Budget,
+    Client,
     EmploymentContract,
+    InternalCostRate,
+    Invoice,
     Person,
     PersonIdentity,
+    PlannedBilling,
     Project,
     Task,
     Team,
@@ -49,7 +54,7 @@ Row = dict[str, Any]
 class CoreCounts:
     upserted: int = 0
     # Rows whose person, project or task is not in core yet. A later run maps a deferred time entry
-    # again from `raw.record` once its project and task exist (projects and tasks: AIAD-133).
+    # again from `raw.record` once its project and task exist (map_projects_finance writes them).
     deferred: int = 0
 
 
@@ -100,6 +105,7 @@ def _entry_row(p: Payload, people: Ids, projects: Ids, tasks: Ids) -> Row | None
     }
 
 
+_PEOPLE_TIME = ("user", "employment", "absence", "time_entry")
 Builder = Callable[[Payload, Ids, Ids, Ids], Row | None]
 # entity, model, row builder, columns refreshed on conflict
 _TARGETS: tuple[tuple[str, Any, Builder, tuple[str, ...]], ...] = (
@@ -123,9 +129,9 @@ async def map_people_time(
     session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
 ) -> CoreCounts:
     """Write one page of records into core; people are written before anything that needs them."""
-    items: dict[str, list[Item]] = {entity: [] for entity in DESCRIPTION.entities}
+    items: dict[str, list[Item]] = {entity: [] for entity in _PEOPLE_TIME}
     for record in records:
-        allowlist = DESCRIPTION.entities.get(record.entity)
+        allowlist = DESCRIPTION.entities.get(record.entity) if record.entity in items else None
         if allowlist is None:
             raise ValueError(f"moco does not map entity {record.entity!r}")
         items[record.entity].append(
@@ -335,3 +341,230 @@ async def _upsert_user(
             .values(tenant_id=tenant_id, team_id=team.scalar_one(), person_id=person_id)
             .on_conflict_do_nothing()
         )
+
+
+# Projects and finance (AIAD-133). A builder gets the payload and the resolved core IDs by kind.
+Refs = Mapping[str, Ids]
+FinanceBuilder = Callable[[Payload, Refs], Row | None]
+
+
+def _links(p: Payload, refs: Refs, **required: str) -> Row | None:
+    """Core IDs for the payload's references; None if a referenced record is not in core yet."""
+    row: Row = {}
+    for column, kind in required.items():
+        ref = _ref(p, kind)
+        found = refs[kind].get(ref) if ref else None
+        if ref and found is None:
+            return None
+        row[column] = found
+    return row
+
+
+def _required_link(p: Payload, refs: Refs, **required: str) -> Row | None:
+    row = _links(p, refs, **required)
+    return row if row and all(v is not None for v in row.values()) else None
+
+
+def _money(value: Any) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+def _day(value: Any) -> date | None:
+    return date.fromisoformat(value) if value else None
+
+
+def _client_row(p: Payload, refs: Refs) -> Row | None:
+    return {"name": p["name"], "active": bool(p.get("active", True))}
+
+
+def _project_row(p: Payload, refs: Refs) -> Row | None:
+    link = _links(p, refs, client_id="customer")
+    if link is None:
+        return None
+    return link | {
+        "name": p["name"],
+        "status": "active" if p.get("active", True) else "inactive",
+        "billable": bool(p.get("billable", True)),
+        "start_date": _day(p.get("start_date")),
+        "end_date": _day(p.get("finish_date")),
+    }
+
+
+def _task_row(p: Payload, refs: Refs) -> Row | None:
+    link = _required_link(p, refs, project_id="project")
+    if link is None:
+        return None
+    return link | {"name": p["name"], "billable": bool(p.get("billable", True))}
+
+
+def _budget_row(p: Payload, refs: Refs) -> Row | None:
+    link = _required_link(p, refs, project_id="project")
+    if link is None:
+        return None
+    return link | {"budget_amount": _money(p.get("amount")), "currency": p.get("currency") or "EUR"}
+
+
+def _invoice_row(p: Payload, refs: Refs) -> Row | None:
+    link = _links(p, refs, client_id="customer", project_id="project")
+    if link is None:
+        return None
+    return link | {
+        "invoice_date": date.fromisoformat(p["date"]),
+        "due_date": _day(p.get("due_date")),
+        "status": p.get("status"),
+        "net_amount": _money(p["net_total"]),
+        "currency": p.get("currency") or "EUR",
+    }
+
+
+def _planned_row(p: Payload, refs: Refs) -> Row | None:
+    link = _required_link(p, refs, project_id="project")
+    if link is None:
+        return None
+    return link | {
+        "period_month": date.fromisoformat(p["date"]).replace(day=1),
+        "amount": _money(p["net_total"]),
+        "currency": p.get("currency") or "EUR",
+    }
+
+
+def _cost_row(p: Payload, refs: Refs) -> Row | None:
+    link = _required_link(p, refs, person_id="user")
+    if link is None:
+        return None
+    return link | {
+        "valid_from": date.fromisoformat(p["from"]),
+        "valid_to": _day(p.get("to")),
+        "hourly_cost": _money(p["hourly_cost"]),
+        "currency": p.get("currency") or "EUR",
+    }
+
+
+_SOURCE_KEY = ["tenant_id", "source", "source_id"]
+_COST_KEY = ["tenant_id", "person_id", "valid_from"]
+# entity, model, row builder, conflict key, columns refreshed on conflict; parents come first
+_FINANCE: tuple[tuple[str, Any, FinanceBuilder, list[str], tuple[str, ...]], ...] = (
+    ("customer", Client, _client_row, _SOURCE_KEY, ("name", "active")),
+    (
+        "project",
+        Project,
+        _project_row,
+        _SOURCE_KEY,
+        ("client_id", "name", "status", "billable", "start_date", "end_date"),
+    ),
+    ("task", Task, _task_row, _SOURCE_KEY, ("project_id", "name", "billable")),
+    ("budget", Budget, _budget_row, _SOURCE_KEY, ("project_id", "budget_amount", "currency")),
+    (
+        "invoice",
+        Invoice,
+        _invoice_row,
+        _SOURCE_KEY,
+        ("client_id", "project_id", "invoice_date", "due_date", "status", "net_amount", "currency"),
+    ),
+    (
+        "planned_billing",
+        PlannedBilling,
+        _planned_row,
+        _SOURCE_KEY,
+        ("project_id", "period_month", "amount", "currency"),
+    ),
+    # Internal cost rates have no source ID: a person has one rate per start date (REQ-053).
+    ("cost_rate", InternalCostRate, _cost_row, _COST_KEY, ("valid_to", "hourly_cost", "currency")),
+)
+
+
+async def map_projects_finance(
+    session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
+) -> CoreCounts:
+    """Write clients, projects, tasks, budgets, invoices, planned billing and cost rates.
+
+    Parents are written first within the call, so a project page maps its tasks and budget.
+    A row whose client, project or person is not in core yet is counted as deferred.
+    """
+    items: dict[str, list[Item]] = {entity: [] for entity, *_ in _FINANCE}
+    for record in records:
+        allowlist = DESCRIPTION.entities.get(record.entity) if record.entity in items else None
+        if allowlist is None:
+            raise ValueError(f"moco does not map entity {record.entity!r}")
+        items[record.entity].append(
+            (record.source_id, filter_payload(allowlist, dict(record.payload)))
+        )
+
+    counts = CoreCounts()
+    for entity, model, build, conflict, columns in _FINANCE:
+        if not items[entity]:
+            continue
+        refs = await _resolve_refs(session, tenant_id, [p for _, p in items[entity]])
+        rows: dict[tuple[Any, ...], Row] = {}
+        for source_id, payload in items[entity]:
+            row = build(payload, refs)
+            if row is None:
+                counts.deferred += 1
+                continue
+            key = {"tenant_id": tenant_id}
+            if conflict is _SOURCE_KEY:
+                key |= {"source": SOURCE, "source_id": source_id}
+            full = key | row
+            # One row per conflict key in a statement, or PostgreSQL rejects the upsert.
+            rows[tuple(full[k] for k in conflict)] = full
+        if rows:
+            stmt = insert(model).values(list(rows.values()))
+            await session.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=conflict, set_={c: getattr(stmt.excluded, c) for c in columns}
+                )
+            )
+        counts.upserted += len(rows)
+    if counts.deferred:
+        logger.info("moco_records_deferred", deferred=counts.deferred)
+    return counts
+
+
+async def _resolve_refs(session: AsyncSession, tenant_id: str, payloads: Sequence[Payload]) -> Refs:
+    """Core IDs of the customers, projects and people the payloads point to."""
+
+    def refs(kind: str) -> set[str]:
+        return {r for p in payloads if (r := _ref(p, kind))}
+
+    return {
+        "customer": await _resolve(
+            session, tenant_id, Client.source_id, Client.id, Client.source, refs("customer")
+        ),
+        "project": await _resolve(
+            session, tenant_id, Project.source_id, Project.id, Project.source, refs("project")
+        ),
+        "user": await _resolve(
+            session,
+            tenant_id,
+            PersonIdentity.external_id,
+            PersonIdentity.person_id,
+            PersonIdentity.source,
+            refs("user"),
+        ),
+    }
+
+
+_PROJECT_BASE = frozenset({"customer", "project", "task", "budget"})
+
+
+async def map_moco(
+    session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
+) -> CoreCounts:
+    """Map any mix of MOCO records, ordered so each row finds the rows it points to.
+
+    Clients and projects come first (time entries need them), then people and time, then the
+    rows that need people or projects: invoices, planned billing and internal cost rates.
+    """
+    first = [r for r in records if r.entity in _PROJECT_BASE]
+    people = [r for r in records if r.entity in _PEOPLE_TIME]
+    last = [r for r in records if r.entity not in _PROJECT_BASE and r.entity not in _PEOPLE_TIME]
+    counts = CoreCounts()
+    for mapper, group in (
+        (map_projects_finance, first),
+        (map_people_time, people),
+        (map_projects_finance, last),
+    ):
+        done = await mapper(session, tenant_id, group)
+        counts.upserted += done.upserted
+        counts.deferred += done.deferred
+    return counts

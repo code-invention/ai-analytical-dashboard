@@ -46,15 +46,31 @@ async def test_req003_req007_backfill_reads_every_entity_in_order_and_ends(
     pages = await _collect(connector.backfill(None))
     assert [p.next_cursor for p in pages] == [
         "user:2:2024-11-26:2026-11-26",
+        "customer:1:2024-11-26:2026-11-26",
+        "project:1:2024-11-26:2026-11-26",
         "employment:1:2024-11-26:2026-11-26",
         "employment:2:2024-11-26:2026-11-26",
         "absence:1:2024-11-26:2026-11-26",
         "time_entry:1:2024-11-26:2026-11-26",
         "time_entry:2:2024-11-26:2026-11-26",
+        "invoice:1:2024-11-26:2026-11-26",
+        "planned_billing:1:2024-11-26:2026-11-26",
         None,
     ]
     counts = {e: sum(r.entity == e for r in _records(pages)) for e in DESCRIPTION.entities}
-    assert counts == {"user": 2, "employment": 2, "absence": 1, "time_entry": 2}
+    assert counts == {
+        "user": 2,
+        "employment": 2,
+        "absence": 1,
+        "time_entry": 2,
+        "customer": 1,
+        "project": 1,
+        "task": 1,
+        "budget": 1,
+        "invoice": 1,
+        "planned_billing": 1,
+        "cost_rate": 1,
+    }
 
 
 @pytest.mark.req("REQ-007")
@@ -62,8 +78,12 @@ async def test_req007_backfill_resumes_at_the_checkpointed_page(
     connector: MocoConnector, recorder: CallRecorder
 ) -> None:
     pages = await _collect(connector.backfill(f"time_entry:1:{WINDOW}"))
-    assert {r.entity for r in _records(pages)} == {"time_entry"}
-    assert {c.url.path for c in recorder.calls} == {"/api/v1/activities"}
+    assert {r.entity for r in _records(pages)} == {"time_entry", "invoice", "planned_billing"}
+    assert {c.url.path for c in recorder.calls} == {
+        "/api/v1/activities",
+        "/api/v1/invoices",
+        "/api/v1/projects/payment_schedules",
+    }
     for bad in ("nope:1", "time_entry:0", "time_entry:1:garbage", "time_entry:1:2024-01-01:x:y"):
         with pytest.raises(ValueError, match="cursor"):
             await _collect(connector.backfill(bad))
@@ -103,6 +123,10 @@ async def test_req008_incremental_selects_by_modification_time_not_record_date(
         "/api/v1/users/employments",
         "/api/v1/schedules",
         "/api/v1/activities",
+        "/api/v1/customers",
+        "/api/v1/projects",
+        "/api/v1/invoices",
+        "/api/v1/projects/payment_schedules",
     }
     for call in recorder.calls:
         assert call.url.params["updated_after"] == "2026-10-22T00:00:00Z"
@@ -157,6 +181,13 @@ async def test_req003_reconcile_returns_source_ids_per_entity(connector: MocoCon
         "employment": {"7001", "7002"},
         "absence": {"5001"},
         "time_entry": {"3001", "3002"},
+        "customer": {"1"},
+        "project": {"2001"},
+        "task": {"4001"},
+        "budget": {"2001"},
+        "invoice": {"6001"},
+        "planned_billing": {"8001"},
+        "cost_rate": {"7001"},
     }
 
 
@@ -218,7 +249,12 @@ WIPE = (
 
 
 async def _sync(engine: AsyncEngine, connector: MocoConnector) -> CoreCounts:
-    records = _records(await _collect(connector.backfill(None)))
+    # These tests cover people and time; test_projects_finance.py maps the rest.
+    records = [
+        r
+        for r in _records(await _collect(connector.backfill(None)))
+        if r.entity in ("user", "employment", "absence", "time_entry")
+    ]
 
     async def job(session: AsyncSession) -> CoreCounts:
         await write_raw(session, TENANT, DESCRIPTION, records)

@@ -1,6 +1,6 @@
 [
   {"id": 7001, "user": {"id": 9001, "firstname": "Ada"}, "weekly_target_hours": 40.0,
-   "from": "2025-01-01", "to": null, "pattern": {"am": [4, 4, 4, 4, 4]}, "salary": 987654321},
+   "from": "2025-01-01", "to": null, "pattern": {"am": [4, 4, 4, 4, 4]}, "salary": 987654321, "hourly_cost": 55.5, "currency": "EUR"},
   {"id": 7002, "user": {"id": 9002}, "weekly_target_hours": 20.5,
    "from": "2025-02-01", "to": "2026-01-31"}
 ]

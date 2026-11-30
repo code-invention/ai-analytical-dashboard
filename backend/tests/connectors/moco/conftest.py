@@ -33,12 +33,22 @@ NEVER_STORE = (
     "SYN-ABSENCE-COMMENT",
     "SYN-DESCRIPTION-secret",
     "SYN-DESC-2",
+    "SYN-CLIENT-MAIL",
+    "SYN-CLIENT-PHONE",
+    "SYN-CLIENT-ADDRESS",
+    "SYN-CONTACT",
+    "SYN-INVOICE-ADDRESS",
+    "SYN-PLAN-TITLE",
 )
 _FILES = {
     "/api/v1/users": "users",
     "/api/v1/users/employments": "employments",
     "/api/v1/schedules": "schedules",
     "/api/v1/activities": "activities",
+    "/api/v1/customers": "customers",
+    "/api/v1/projects": "projects",
+    "/api/v1/invoices": "invoices",
+    "/api/v1/projects/payment_schedules": "payment_schedules",
 }
 
 

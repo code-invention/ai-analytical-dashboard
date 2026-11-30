@@ -1,4 +1,4 @@
-"""MOCO connector for people, contracts, absences and time entries (REQ-003, REQ-007, REQ-008).
+"""MOCO connector for people, time, projects and finance (REQ-003, REQ-007, REQ-008, REQ-053).
 
 Read-only: every call is a GET through `SourceClient`. The allowlists below are the only fields
 that reach `raw` (REQ-077): no birthday, IBAN, address, salary, absence type or description.
@@ -38,19 +38,60 @@ DESCRIPTION = ConnectorDescription(
         "time_entry": frozenset(
             {"id", "date", "hours", "billable", "project.id", "task.id", "user.id"}
         ),
+        # No contact details (REQ-039): customer name only.
+        "customer": frozenset({"id", "name", "active"}),
+        "project": frozenset(
+            {"id", "name", "active", "billable", "start_date", "finish_date", "customer.id"}
+        ),
+        "invoice": frozenset(
+            {
+                "id",
+                "date",
+                "due_date",
+                "status",
+                "net_total",
+                "currency",
+                "customer.id",
+                "project.id",
+            }
+        ),
+        "planned_billing": frozenset({"id", "date", "net_total", "currency", "project.id"}),
+        # Derived from a project's task list, its budget and an employment's internal cost.
+        "task": frozenset({"id", "name", "billable", "project.id"}),
+        "budget": frozenset({"id", "amount", "currency", "project.id"}),
+        # The only home of internal cost rates (REQ-053); employment records never carry them.
+        "cost_rate": frozenset({"id", "hourly_cost", "currency", "from", "to", "user.id"}),
     },
 )
-# Entity order is the order of a run: people first, so later entities can reference them.
-# Time entries also need core projects and tasks (AIAD-133); until those exist, mapping defers them.
-_ENTITIES = tuple(DESCRIPTION.entities)
+# Run order: people, customers and projects first, so later entities can reference them.
+# Task, budget and cost_rate have no endpoint of their own; `_derive` builds them.
+_ENTITIES = (
+    "user",
+    "customer",
+    "project",
+    "employment",
+    "absence",
+    "time_entry",
+    "invoice",
+    "planned_billing",
+)
 _PATHS = {
     "user": "/users",
+    "customer": "/customers",
+    "project": "/projects",
     "employment": "/users/employments",
     "absence": "/schedules",
     "time_entry": "/activities",
+    "invoice": "/invoices",
+    "planned_billing": "/projects/payment_schedules",
 }
-_DATED = frozenset({"absence", "time_entry"})
-_RETAINED = frozenset({"employment", "absence", "time_entry"})
+# Date filter parameter names; planned billing has no source-side filter.
+_RANGE = {
+    "absence": ("from", "to"),
+    "time_entry": ("from", "to"),
+    "invoice": ("date_from", "date_to"),
+}
+_RETAINED = frozenset({"employment", "absence", "time_entry", "invoice", "planned_billing"})
 
 
 @dataclass(frozen=True)
@@ -94,14 +135,13 @@ class MocoConnector:
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         today = self._today()
         window = _Window(_months_back(today, BACKFILL_MONTHS), today)
-        ids: dict[str, set[str]] = {entity: set() for entity in _ENTITIES}
+        ids: dict[str, set[str]] = {entity: set() for entity in DESCRIPTION.entities}
         for entity in _ENTITIES:
             page = 1
             while True:
                 items = await self._fetch(entity, page, window)
-                ids[entity].update(
-                    str(item["id"]) for item in self._retained(entity, items, window)
-                )
+                for record in self._records(entity, self._retained(entity, items, window)):
+                    ids[record.entity].add(record.source_id)
                 if len(items) < self._page_size:
                     break
                 page += 1
@@ -126,7 +166,7 @@ class MocoConnector:
                 items = await self._fetch(entity, page, window)
                 logger.info("moco_page_fetched", entity=entity, page=page, records=len(items))
                 kept = self._retained(entity, items, window)
-                records = [RawRecord(entity, str(item["id"]), item) for item in kept]
+                records = self._records(entity, kept)
                 more = len(items) >= self._page_size
                 if more:
                     next_cursor: str | None = f"{entity}:{page + 1}:{tail}"
@@ -140,6 +180,12 @@ class MocoConnector:
                 page += 1
             page = 1
 
+    def _records(self, entity: str, items: list[dict[str, Any]]) -> list[RawRecord]:
+        records = [RawRecord(entity, str(item["id"]), item) for item in items]
+        for item in items:
+            records.extend(_derive(entity, item))
+        return records
+
     def _retained(
         self, entity: str, items: list[dict[str, Any]], window: _Window
     ) -> list[dict[str, Any]]:
@@ -152,7 +198,13 @@ class MocoConnector:
         else:
             start, end = window.start, window.end
         first = start.isoformat()
-        last = end.isoformat() if entity == "time_entry" else date(end.year, 12, 31).isoformat()
+        if entity == "planned_billing":  # Future months are the point of a plan.
+            return [i for i in items if str(i.get("date", "")) >= first]
+        last = (
+            end.isoformat()
+            if entity in ("time_entry", "invoice")
+            else date(end.year, 12, 31).isoformat()
+        )
         if entity == "employment":
             # A contract counts while it overlaps the window; no end date means it is still open.
             return [
@@ -170,10 +222,11 @@ class MocoConnector:
             # All four endpoints take MOCO's global `updated_after` filter (UTC).
             since = datetime.combine(window.start, time.min, UTC)
             params["updated_after"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
-        elif entity in _DATED:
+        elif entity in _RANGE:
             # Absences are kept for the rolling window plus the current year (architecture).
             end = date(window.end.year, 12, 31) if entity == "absence" else window.end
-            params |= {"from": window.start.isoformat(), "to": end.isoformat()}
+            lower, upper = _RANGE[entity]
+            params |= {lower: window.start.isoformat(), upper: end.isoformat()}
         response = await self._client.get(f"{API}{_PATHS[entity]}", params=params)
         response.raise_for_status()
         items = response.json()
@@ -182,11 +235,42 @@ class MocoConnector:
         return items
 
 
+def _derive(entity: str, item: dict[str, Any]) -> list[RawRecord]:
+    """Records with no endpoint: tasks and budget of a project, cost rate of a contract."""
+    if entity == "project":
+        project = {"id": item["id"]}
+        derived = [
+            RawRecord(
+                "task",
+                str(task["id"]),
+                {**task, "project": project},
+            )
+            for task in item.get("tasks") or []
+        ]
+        if item.get("budget") is not None:
+            derived.append(
+                RawRecord(
+                    "budget",
+                    str(item["id"]),
+                    {
+                        "id": item["id"],
+                        "amount": item["budget"],
+                        "currency": item.get("currency"),
+                        "project": project,
+                    },
+                )
+            )
+        return derived
+    if entity == "employment" and item.get("hourly_cost") is not None:
+        return [RawRecord("cost_rate", str(item["id"]), item)]
+    return []
+
+
 def _parse_cursor(cursor: str | None) -> tuple[str, int, _Window | None]:
     if cursor is None:
         return _ENTITIES[0], 1, None
     entity, page, *rest = cursor.split(":")
-    if entity not in DESCRIPTION.entities or not (page.isascii() and page.isdigit()):
+    if entity not in _ENTITIES or not (page.isascii() and page.isdigit()):
         raise ValueError("invalid cursor")
     if int(page) < 1:
         raise ValueError("invalid cursor")
