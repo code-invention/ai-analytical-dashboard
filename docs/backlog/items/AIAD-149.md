@@ -3,7 +3,7 @@ key: AIAD-149
 type: task
 title: "External: IT Operations memory review after the first Sprint 1 backfill
   (Gate 2 decision 1)"
-status: backlog
+status: ready
 parent: AIAD-96
 labels:
   - devops
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-149.md](../../tasks/AIAD-149.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-11-30 (orchestrator): backlog -> ready (dependencies done)

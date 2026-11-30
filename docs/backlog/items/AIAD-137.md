@@ -3,7 +3,7 @@ key: AIAD-137
 type: task
 title: Run 24-month backfills on the low lane with checkpoint resume and the
   manual sync trigger
-status: in_review
+status: done
 parent: AIAD-19
 labels:
   - backend
@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-137.md](../../tasks/AIAD-137.md) · Requirements: REQ-00
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
 - 2026-11-30 (orchestrator): in_progress -> in_review
+- 2026-11-30 (orchestrator): Follow-up (review): (1) validate BACKFILL_QUIET_HOURS with parse_quiet_hours in a Settings field_validator, so a bad value stops startup instead of a 500 per trigger. (2) sync.backfill is not in worker REGISTRY: the task that adds the connector factories (worker wiring, AIAD-138) registers make_backfill_handler. (4) The outer job session stays idle during a long backfill; let a handler skip the job session if idle_in_transaction_session_timeout is ever set.
+- 2026-11-30 (orchestrator): in_review -> done
