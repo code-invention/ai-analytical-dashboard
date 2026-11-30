@@ -1,9 +1,10 @@
-"""Hourly incremental sync from the last saved cursor (REQ-008, REQ-075, REQ-015).
+"""Hourly incremental sync (REQ-008, REQ-075, REQ-015).
 
 Each page is written and its cursor saved in one transaction, as in a backfill. A failed run
-leaves the last committed cursor and a 'failed' run row, so the next run continues there and
-the sync status shows the failure. A finished run clears the cursor: the next poll starts at
-the connector's own change window, and the idempotent raw upsert absorbs any overlap.
+leaves its last committed page cursor and a 'failed' run row, so the next run resumes at that
+page and the sync status shows the failure. A finished run clears the cursor: the next poll
+uses the connector's default change window, not the last successful run, until AIAD-269
+passes `since` from the last successful run.
 """
 
 import json
