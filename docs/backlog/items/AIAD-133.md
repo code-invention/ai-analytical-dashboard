@@ -3,7 +3,7 @@ key: AIAD-133
 type: task
 title: Sync MOCO clients, projects, tasks, budgets, invoices, planned billing
   and internal cost rates
-status: in_progress
+status: in_review
 parent: AIAD-15
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1300
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/113
 ---
 ## Goal
 The MOCO connector adds clients, projects, tasks, budgets, invoices, planned billing and internal cost rates, mapped into `core`, with backfill and incremental.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-133.md](../../tasks/AIAD-133.md) · Requirements: REQ-00
 - 2026-11-24 (orchestrator): From AIAD-130 (PR #89): SourceClient raises RateLimitedError after MAX_RETRIES 429 answers; treat it as 'retry later' and never fail the run (REQ-011). Share one RequestBudget per (tenant, source) across backfill and incremental, built with budget_for(settings, ...).
 - 2026-11-27 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30: ready -> in_progress
+- 2026-11-30 (orchestrator): in_progress -> in_review
