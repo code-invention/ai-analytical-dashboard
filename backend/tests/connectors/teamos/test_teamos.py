@@ -1,0 +1,315 @@
+"""TeamOS connector tests on synthetic Notion payloads; the recorder fails on any write call."""
+
+import json
+from collections.abc import Callable, Collection, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from aiad.connectors.teamos.connector import POST_ALLOWLIST, TeamOsConnector
+from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.sync.budget import RequestBudget
+from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.http import SourceClient
+from aiad.sync.raw_writer import filter_payload
+from sync.recorder import CallRecorder
+
+BASE = "https://api.notion.com"
+PROJECTS_DB = "aaaaaaaa-0000-0000-0000-000000000001"
+CLIENTS_DB = "aaaaaaaa-0000-0000-0000-000000000002"
+HR = "bbbbbbbb-0000-0000-0000-000000000001"
+HR_PLAIN = HR.replace("-", "")
+NOW = datetime.now(UTC)
+
+
+def uid(n: int) -> str:
+    return f"cccccccc-0000-0000-0000-{n:012d}"
+
+
+def page(
+    n: int, parent: dict[str, Any], props: dict[str, Any] | None = None, edited: datetime = NOW
+) -> dict[str, Any]:
+    return {
+        "object": "page",
+        "id": uid(n),
+        "url": f"https://notion.example.test/p{n}",
+        "last_edited_time": edited.isoformat(),
+        "parent": parent,
+        "properties": {
+            "Name": {"type": "title", "title": [{"plain_text": f"Synthetic {n}"}]},
+            **(props or {}),
+        },
+    }
+
+
+def in_db(db: str) -> dict[str, Any]:
+    return {"type": "database_id", "database_id": db}
+
+
+PROJECT_PROPS = {
+    "Client": {"type": "relation", "relation": [{"id": uid(2)}, {"id": HR}]},
+    "Status": {"type": "status", "status": {"name": "Active"}},
+    "Team": {"type": "people", "people": [{"id": "u-1", "name": "Synthetic Person"}]},
+    "Roles": {"type": "multi_select", "multi_select": [{"name": "Lead"}]},
+    "Notes": {"type": "rich_text", "rich_text": [{"plain_text": "free text secret"}]},
+}
+CLIENT_PROPS = {
+    "Status": {"type": "select", "select": {"name": "Customer"}},
+    "Website": {"type": "url", "url": "https://client.example.test"},
+    "Industry": {"type": "select", "select": {"name": "Retail"}},
+    "Contact": {"type": "email", "email": "contact@example.test"},
+}
+
+
+def make_responder(
+    pages: list[dict[str, Any]],
+    nodes: dict[str, dict[str, Any]] | None = None,
+    per_page: int = 100,
+) -> Callable[[httpx.Request], httpx.Response]:
+    workspace = {"parent": {"type": "workspace", "workspace": True}}
+    nodes = {
+        PROJECTS_DB.replace("-", ""): workspace,
+        CLIENTS_DB.replace("-", ""): workspace,
+        **(nodes or {}),
+    }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/users/me":
+            return httpx.Response(200, json={"id": "bot"})
+        if path == "/v1/search":
+            body = json.loads(request.content)
+            start = int(body.get("start_cursor") or 0)
+            chunk = pages[start : start + per_page]
+            more = start + per_page < len(pages)
+            return httpx.Response(
+                200,
+                json={"results": chunk, "has_more": more, "next_cursor": str(start + per_page)},
+            )
+        if path.endswith("/children"):
+            block = {"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": "live text"}]}}
+            return httpx.Response(200, json={"results": [block]})
+        node = nodes.get(path.rsplit("/", 1)[1].replace("-", ""))
+        if node is None:
+            return httpx.Response(404)
+        return httpx.Response(200, json=node)
+
+    return respond
+
+
+@pytest.fixture
+def router() -> Iterator[respx.MockRouter]:
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        yield router
+
+
+def build(
+    router: respx.MockRouter,
+    pages: list[dict[str, Any]],
+    excluded: Collection[str] = (),
+    nodes: dict[str, dict[str, Any]] | None = None,
+    per_page: int = 100,
+) -> tuple[TeamOsConnector, CallRecorder]:
+    recorder = CallRecorder(make_responder(pages, nodes, per_page), allowed_posts=POST_ALLOWLIST)
+    recorder.install(router)
+    client = SourceClient(
+        "notion",
+        BASE,
+        RequestBudget(limit=10_000, window_seconds=60),
+        post_allowlist=POST_ALLOWLIST,
+    )
+
+    async def load() -> Collection[str]:
+        return excluded
+
+    return TeamOsConnector(
+        client, load, projects_database_id=PROJECTS_DB, clients_database_id=CLIENTS_DB
+    ), recorder
+
+
+async def collect(conn: TeamOsConnector, mode: str = "backfill") -> list[RawRecord]:
+    return [record async for p in getattr(conn, mode)(None) for record in p.records]
+
+
+def stored(records: list[RawRecord]) -> list[dict[str, Any]]:
+    return [filter_payload(ALLOWLISTS[r.entity], dict(r.payload)) for r in records]
+
+
+def ids(records: list[RawRecord]) -> set[str]:
+    return {r.source_id for r in records}
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_projects_clients_and_documents_are_stored(router: respx.MockRouter) -> None:
+    pages = [
+        page(1, in_db(PROJECTS_DB), PROJECT_PROPS),
+        page(2, in_db(CLIENTS_DB), CLIENT_PROPS),
+        page(3, {"type": "workspace", "workspace": True}),
+    ]
+    conn, _ = build(router, pages, excluded=[HR])
+    records = await collect(conn)
+    by_key = {(r.entity, r.source_id): r for r in records}
+    assert stored([by_key["project", uid(1).replace("-", "")]])[0] == {
+        "name": "Synthetic 1",
+        "client_ids": [uid(2).replace("-", "")],
+        "status": "Active",
+        "team_ids": ["u-1"],
+        "roles": ["Lead"],
+        "last_edited": pages[0]["last_edited_time"],
+    }
+    client = stored([by_key["client", uid(2).replace("-", "")]])[0]
+    assert (client["name"], client["status"], client["industry"]) == (
+        "Synthetic 2",
+        "Customer",
+        "Retail",
+    )
+    docs = {r.source_id for r in records if r.entity == "document"}
+    assert docs == {uid(n).replace("-", "") for n in (1, 2, 3)}
+    assert isinstance(conn, Connector)
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_free_text_names_and_emails_are_not_stored(router: respx.MockRouter) -> None:
+    pages = [page(1, in_db(PROJECTS_DB), PROJECT_PROPS), page(2, in_db(CLIENTS_DB), CLIENT_PROPS)]
+    conn, _ = build(router, pages)
+    dumped = json.dumps(stored(await collect(conn)))
+    for text in ("free text secret", "Synthetic Person", "contact@example.test"):
+        assert text not in dumped
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_excluded_page_stores_nothing_and_links_are_dropped(
+    router: respx.MockRouter,
+) -> None:
+    hr_page = page(9, in_db(CLIENTS_DB), CLIENT_PROPS)
+    hr_page["id"] = HR
+    pages = [hr_page, page(1, in_db(PROJECTS_DB), PROJECT_PROPS)]
+    conn, _ = build(router, pages, excluded=[HR_PLAIN.upper()])
+    records = await collect(conn)
+    assert HR_PLAIN not in json.dumps([dict(r.payload) for r in records])
+    assert HR_PLAIN not in ids(records)
+    assert all(
+        r.payload["name" if r.entity != "document" else "title"] != "Synthetic 9" for r in records
+    )
+    assert ids(records) == {uid(1).replace("-", "")}
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_child_of_excluded_page_is_skipped(router: respx.MockRouter) -> None:
+    child = page(4, {"type": "page_id", "page_id": HR})
+    deep = page(5, {"type": "page_id", "page_id": uid(4)})
+    in_block = page(6, {"type": "block_id", "block_id": "dddddddd-0000-0000-0000-000000000001"})
+    nodes = {
+        uid(4).replace("-", ""): child,
+        "dddddddd000000000000000000000001": {"parent": {"type": "page_id", "page_id": HR}},
+    }
+    conn, _ = build(router, [child, deep, in_block, page(7, {"type": "workspace"})], [HR], nodes)
+    assert ids(await collect(conn)) == {uid(7).replace("-", "")}
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_unverifiable_ancestor_fails_closed(router: respx.MockRouter) -> None:
+    orphan = page(4, {"type": "page_id", "page_id": uid(40)})  # parent not readable: 404
+    odd = page(5, {"type": "teamspace", "teamspace_id": uid(41)})
+    conn, _ = build(router, [orphan, odd])
+    assert await collect(conn) == []
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_clean_ancestor_chain_is_kept_and_cached(router: respx.MockRouter) -> None:
+    parent = {"parent": {"type": "workspace", "workspace": True}}
+    nodes = {uid(40).replace("-", ""): parent}
+    pages = [page(n, {"type": "page_id", "page_id": uid(40)}) for n in (1, 2)]
+    conn, recorder = build(router, pages, nodes=nodes)
+    assert len(await collect(conn)) == 2
+    assert sum(c.url.path.startswith("/v1/pages/") for c in recorder.calls) == 1
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_list_is_reloaded_on_each_run(router: respx.MockRouter) -> None:
+    pages = [page(1, {"type": "workspace"})]
+    conn, _ = build(router, pages)
+    assert len(await collect(conn)) == 1
+    conn._load_excluded = _loader([uid(1)])  # noqa: SLF001
+    assert await collect(conn) == []
+    assert all(not v for v in (await conn.reconcile()).values())
+
+
+def _loader(values: list[str]) -> Callable[[], Any]:
+    async def load() -> Collection[str]:
+        return values
+
+    return load
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_unshared_page_is_never_requested_or_stored(router: respx.MockRouter) -> None:
+    # Notion search returns shared pages only; the connector never reads a page by ID in a run.
+    conn, recorder = build(router, [page(1, {"type": "workspace"})])
+    records = await collect(conn)
+    assert ids(records) == {uid(1).replace("-", "")}
+    assert {c.url.path for c in recorder.calls} == {"/v1/search"}
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_trashed_pages_are_skipped_and_paging_follows_cursor(
+    router: respx.MockRouter,
+) -> None:
+    trashed = {**page(3, {"type": "workspace"}), "in_trash": True}
+    pages = [page(1, {"type": "workspace"}), trashed, page(2, {"type": "workspace"})]
+    conn, recorder = build(router, pages, per_page=1)
+    cursors = [p.next_cursor async for p in conn.backfill(None)]
+    assert cursors == ["1", "2", None]
+    assert len([c for c in recorder.calls if c.url.path == "/v1/search"]) == 3
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_incremental_stops_at_old_pages(router: respx.MockRouter) -> None:
+    old = NOW - timedelta(days=30)
+    pages = [page(1, {"type": "workspace"}), page(2, {"type": "workspace"}, edited=old)]
+    conn, _ = build(router, pages)
+    assert ids(await collect(conn, "incremental")) == {uid(1).replace("-", "")}
+    assert len(await collect(conn, "backfill")) == 2
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_reconcile_lists_only_kept_pages(router: respx.MockRouter) -> None:
+    pages = [page(1, in_db(PROJECTS_DB), PROJECT_PROPS), page(2, {"type": "workspace"})]
+    conn, _ = build(router, pages, excluded=[uid(2)])
+    result = await conn.reconcile()
+    assert result["project"] == {uid(1).replace("-", "")}
+    assert result["document"] == {uid(1).replace("-", "")}
+    assert result["client"] == frozenset()
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_live_lookup_answers_nothing_for_excluded_pages(
+    router: respx.MockRouter,
+) -> None:
+    ok = page(1, {"type": "workspace"})
+    child = page(4, {"type": "page_id", "page_id": HR})
+    nodes = {uid(1).replace("-", ""): ok, uid(4).replace("-", ""): child}
+    conn, _ = build(router, [], excluded=[HR], nodes=nodes)
+    assert (await conn.live_lookup("page", uid(1)))["text"] == "live text"
+    assert await conn.live_lookup("page", HR) == {}
+    assert await conn.live_lookup("page", uid(4)) == {}
+    assert await conn.live_lookup("page", uid(99)) == {}
+    assert await conn.live_lookup("page", "not-an-id") == {}
+    assert await conn.live_lookup("comments", uid(1)) == {}
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_connection_check_and_bad_database_id(router: respx.MockRouter) -> None:
+    conn, _ = build(router, [])
+    assert await conn.test_connection() is True
+    assert conn.describe().entities == ALLOWLISTS
+    with pytest.raises(ValueError, match="page ID"):
+        TeamOsConnector(
+            conn._client,  # noqa: SLF001
+            _loader([]),
+            projects_database_id="nope",
+            clients_database_id=CLIENTS_DB,
+        )
