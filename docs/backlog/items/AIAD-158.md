@@ -2,7 +2,7 @@
 key: AIAD-158
 type: task
 title: Build hybrid knowledge search on v_knowledge_chunk with filters
-status: in_review
+status: done
 parent: AIAD-34
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-158.md](../../tasks/AIAD-158.md) · Requirements: REQ-02
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
