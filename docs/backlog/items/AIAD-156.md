@@ -3,7 +3,7 @@ key: AIAD-156
 type: task
 title: "Show sync status and data freshness: GET /api/freshness and the header
   indicator"
-status: backlog
+status: in_progress
 parent: AIAD-25
 labels:
   - frontend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-156.md](../../tasks/AIAD-156.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (backend-engineer): backlog -> in_progress
