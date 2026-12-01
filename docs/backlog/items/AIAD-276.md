@@ -3,13 +3,14 @@ key: AIAD-276
 type: task
 title: Wire the outbox and the index.update handler so TeamOS pages are indexed
   from real syncs
-status: in_progress
+status: in_review
 parent: AIAD-20
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/146
 ---
 ## Goal
 A TeamOS sync that inserts or changes a `core.document` row publishes an outbox event in the same transaction; the dispatcher runs and routes the event only to the `index.update` handler, which the worker registers with the AI provider and a per-tenant TeamOS page fetcher; the chunks of the page are in `core.document_chunk`. A finished MOCO run queues `aggregate.refresh`.
@@ -39,3 +40,4 @@ Brief: [docs/tasks/AIAD-276.md](../../tasks/AIAD-276.md) · Requirements: REQ-02
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> in_review
