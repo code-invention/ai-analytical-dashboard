@@ -1,5 +1,6 @@
 """Hybrid knowledge search with fixed synthetic embeddings (REQ-022, REQ-066)."""
 
+import random
 from collections.abc import AsyncIterator, Iterator
 from datetime import date
 
@@ -107,6 +108,13 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
 
 
 @pytest.fixture
+async def superuser(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+    engine = create_async_engine(migrated_url)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
 async def app(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
     engine = create_async_engine(role_url(migrated_url, "aiad_app"), pool_size=2)
     yield engine
@@ -139,9 +147,9 @@ async def test_req022_keyword_only_and_meaning_only_matches_both_rank_in_top_res
 async def test_req022_hit_has_text_source_link_and_date(owner: Engine, app: AsyncEngine) -> None:
     async with tenant_session(app, TenantContext(TENANT, "u1", ("management",))) as session:
         [hit] = await search(session, "zebrafish", QUERY_VEC, limit=1)
-    assert hit.source_id in {"k:0", "m:0"}
+    assert hit.source_id in {"k:0", "m:0", "j:0"}
     assert hit.text and hit.source_url == f"https://example.test/{hit.source_id}"
-    assert hit.doc_date in {date(2026, 1, 10), date(2026, 2, 10)}
+    assert hit.doc_date in {date(2026, 1, 10), date(2026, 2, 10), date(2026, 4, 10)}
 
 
 @pytest.mark.req("REQ-022")
@@ -177,3 +185,61 @@ async def test_req066_search_without_management_role_returns_nothing(
     owner: Engine, app: AsyncEngine
 ) -> None:
     assert await run(app, roles=()) == []
+
+
+# 400 chunks of two other tenants, closer to the query than m:0 of the searching tenant.
+# Random noise around the query, like real embeddings: identical vectors make an HNSW graph
+# that cannot reach the other points.
+_CROWD = (
+    "INSERT INTO core.document_chunk (tenant_id, source, source_id, chunk_index, content,"
+    " embedding, doc_date) VALUES (:t, 'notion', :sid, 0, 'crowd chunk', CAST(:e AS vector),"
+    " '2026-01-01')"
+)
+
+
+def crowd_vec(rng: random.Random) -> str:
+    values = [rng.gauss(0, 0.002) for _ in range(DIM)]
+    values[0] += 1.0
+    return "[" + ",".join(map(str, values)) + "]"
+
+
+class _Rollback(Exception):
+    pass
+
+
+@pytest.mark.req("REQ-022")
+@pytest.mark.req("REQ-066")
+async def test_req022_req066_meaning_match_survives_closer_chunks_of_other_tenants(
+    owner: Engine, superuser: AsyncEngine
+) -> None:
+    with owner.begin() as conn:
+        rng = random.Random(158)  # noqa: S311 - fixed synthetic data
+        rows = [
+            {"t": tenant, "sid": f"crowd:{n}", "e": crowd_vec(rng)}
+            for tenant in (OTHER_TENANT, "futurebrains")
+            for n in range(200)
+        ]
+        conn.execute(text(_CROWD), rows)
+        conn.execute(text("ANALYZE core.document_chunk"))
+    context = TenantContext(TENANT, "u1", ("management",))
+    ids: list[str] = []
+    with pytest.raises(_Rollback):
+        async with tenant_session(superuser, context) as session:
+            # The planner prefers the tenant B-tree on this small table. Drop those indexes in a
+            # transaction that is rolled back, so the HNSW index is the only way to order by
+            # distance, as on real data volume.
+            for index in ("client", "document", "project"):
+                await session.execute(text(f"DROP INDEX core.document_chunk_{index}_idx"))
+            await session.execute(
+                text(
+                    "ALTER TABLE core.document_chunk"
+                    " DROP CONSTRAINT document_chunk_tenant_id_source_source_id_key"
+                )
+            )
+            # A fresh build gives the same graph on every run, whatever earlier tests inserted.
+            await session.execute(text("REINDEX INDEX core.document_chunk_embedding_idx"))
+            await session.execute(text("SET LOCAL enable_seqscan = off"))
+            await session.execute(text("SET LOCAL ROLE aiad_app"))
+            ids = [h.source_id for h in await search(session, "?!", QUERY_VEC, limit=3)]
+            raise _Rollback
+    assert ids[0] == "m:0"

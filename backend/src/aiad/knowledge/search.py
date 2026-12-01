@@ -29,10 +29,13 @@ _FILTERS = (
 _SEARCH = text(
     f"""
 WITH semantic AS (
-  SELECT source, source_id, row_number() OVER (ORDER BY distance) AS rank
-  FROM curated.v_knowledge_chunk
-  WHERE distance IS NOT NULL AND {_FILTERS}
-  ORDER BY distance LIMIT :candidates
+  SELECT source, source_id, row_number() OVER (ORDER BY distance, source_id) AS rank
+  FROM (
+    -- Only a plain ORDER BY distance can use the HNSW index; the tiebreak is applied above it.
+    SELECT source, source_id, distance FROM curated.v_knowledge_chunk
+    WHERE distance IS NOT NULL AND {_FILTERS}
+    ORDER BY distance LIMIT :candidates
+  ) top
 ), keyword AS (
   SELECT source, source_id,
          row_number() OVER (ORDER BY ts_rank(tsv, q.query) DESC, source_id) AS rank
@@ -108,6 +111,10 @@ async def search(
     # aiad_ai cannot call set_config or see the vector type, so the view reads the embedding
     # from a setting that is set before the role switch. Both end with the transaction.
     await session.execute(_SET_EMBEDDING, {"embedding": params.pop("embedding")})
+    # The HNSW index spans all tenants and RLS filters after it. Iterative scan keeps reading the
+    # index until enough rows of this tenant pass, in distance order; ef_search covers CANDIDATES.
+    await session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
+    await session.execute(text(f"SET LOCAL hnsw.ef_search = {CANDIDATES}"))
     await session.execute(text("SET LOCAL ROLE aiad_ai"))
     rows = (await session.execute(_SEARCH, params)).mappings().all()
     await session.execute(text("RESET ROLE"))
