@@ -31,7 +31,16 @@ DESCRIPTION = ConnectorDescription(
     SOURCE,
     {
         "user": frozenset(
-            {"id", "firstname", "lastname", "email", "active", "unit.id", "unit.name"}
+            {
+                "id",
+                "firstname",
+                "lastname",
+                "email",
+                "active",
+                "unit.id",
+                "unit.name",
+                "role.name",
+            }
         ),
         "employment": frozenset({"id", "user.id", "weekly_target_hours", "from", "to"}),
         # The schedule's assignment (absence type) and comment are not listed on purpose.

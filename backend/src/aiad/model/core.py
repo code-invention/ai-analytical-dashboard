@@ -103,6 +103,7 @@ class Person(Base):
     name: Mapped[str] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(server_default=text("true"))
+    role: Mapped[str | None] = mapped_column(Text)
 
 
 class PersonIdentity(Base):
