@@ -3,7 +3,7 @@ key: AIAD-280
 type: task
 title: "Freshness: pick the last finished run, test real run sequences,
   60-minute edge and role gate"
-status: ready
+status: in_progress
 parent: AIAD-25
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-280.md](../../tasks/AIAD-280.md) · Requirements: REQ-01
 - 2026-12-01 (orchestrator): created
 - 2026-12-01: re-keyed from AIAD-279
 - 2026-12-01 (orchestrator): backlog -> ready
+- 2026-12-01 (backend-engineer): ready -> in_progress
