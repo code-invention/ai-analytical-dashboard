@@ -203,6 +203,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # diff-cover compares with the base branch
+      # The container runs as root, but the runner user owns the checkout, so git refuses
+      # the repository ("dubious ownership") and diff-cover fails.
+      - name: Trust the checkout for git inside the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
