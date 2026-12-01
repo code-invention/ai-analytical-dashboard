@@ -6,8 +6,10 @@ from datetime import date
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.knowledge import search as search_module
 from aiad.knowledge.search import KnowledgeFilters, search
 from aiad.tenancy.context import TenantContext, tenant_session
 from db.conftest import migrated_url, owner_url  # noqa: F401
@@ -20,34 +22,51 @@ CLIENT_A, CLIENT_B = (f"00000000-0000-0000-0000-{n:012d}" for n in (1, 2))
 QUERY_VEC = [1.0] + [0.0] * (DIM - 1)
 
 
-def vec(axis: int, tilt: float = 0.0) -> str:
-    """A vector on one axis, tilted toward axis 5 so that distances differ."""
+def vec(w0: float, axis: int = 5, w: float = 0.0) -> str:
+    """Weight w0 on the query axis and w on another axis: a fixed cosine distance to QUERY_VEC."""
     values = [0.0] * DIM
-    values[axis] = 1.0
-    values[5] = tilt
+    values[0] = w0
+    values[axis] = w
     return "[" + ",".join(map(str, values)) + "]"
 
 
-# source_id, content, embedding, client, source, doc_date
+# source_id, content, embedding, client, source, doc_date. Cosine distance to the query:
+# m 0.005, j 0.713, f 0.900, k 1.000. Only k and j contain the word "zebrafish" (k twice).
+# Expected fusion order for "zebrafish": j (keyword 2, meaning 2), k (keyword 1, meaning 4),
+# m (meaning 1 only), f (meaning 3 only).
 CHUNKS = (
     (
         "k:0",
-        "The quarterly zebrafish review mentions invoices.",
-        vec(3),
+        "The zebrafish review: zebrafish mentions invoices.",  # keyword-only: no meaning match
+        vec(0.0, 3, 1.0),
         CLIENT_A,
         "notion",
         "2026-01-10",
     ),
     (
         "m:0",
-        "Planning notes about the onboarding of new staff.",
-        vec(0, 0.1),
+        "Planning notes about the onboarding of new staff.",  # meaning-only: no keyword
+        vec(1.0, 5, 0.1),
         CLIENT_A,
         "notion",
         "2026-02-10",
     ),
-    ("f:0", "Unrelated lunch menu for the office.", vec(7), CLIENT_B, "notion", "2026-03-10"),
-    ("j:0", "Issue text with zebrafish in the title.", vec(8), CLIENT_B, "jira", "2026-04-10"),
+    (
+        "f:0",
+        "Unrelated lunch menu for the office.",
+        vec(0.1, 7, 1.0),
+        CLIENT_B,
+        "notion",
+        "2026-03-10",
+    ),
+    (
+        "j:0",
+        "Issue text with zebrafish in the title.",
+        vec(0.3, 8, 1.0),
+        CLIENT_B,
+        "jira",
+        "2026-04-10",
+    ),
 )
 _CLIENT = (
     "INSERT INTO core.client (id, tenant_id, source, source_id, name)"
@@ -101,7 +120,7 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
                 },
             )
         # The other tenant holds a chunk that matches the query by words and by meaning.
-        conn.execute(text(_OTHER_CHUNK), {"t": OTHER_TENANT, "e": vec(0)})
+        conn.execute(text(_OTHER_CHUNK), {"t": OTHER_TENANT, "e": vec(1.0)})
     yield engine
     clean()
     engine.dispose()
@@ -138,18 +157,18 @@ async def run(
 async def test_req022_keyword_only_and_meaning_only_matches_both_rank_in_top_results(
     owner: Engine, app: AsyncEngine
 ) -> None:
-    ids = await run(app)
-    assert {"k:0", "m:0"} <= set(ids[:3])
-    assert ids[-1] == "f:0"
+    # k matches by keyword only, m by meaning only; both come before the filler f.
+    assert await run(app) == ["j:0", "k:0", "m:0", "f:0"]
 
 
 @pytest.mark.req("REQ-022")
 async def test_req022_hit_has_text_source_link_and_date(owner: Engine, app: AsyncEngine) -> None:
     async with tenant_session(app, TenantContext(TENANT, "u1", ("management",))) as session:
         [hit] = await search(session, "zebrafish", QUERY_VEC, limit=1)
-    assert hit.source_id in {"k:0", "m:0", "j:0"}
-    assert hit.text and hit.source_url == f"https://example.test/{hit.source_id}"
-    assert hit.doc_date in {date(2026, 1, 10), date(2026, 2, 10), date(2026, 4, 10)}
+    assert hit.source_id == "j:0"
+    assert hit.text == "Issue text with zebrafish in the title."
+    assert hit.source_url == "https://example.test/j:0"
+    assert hit.doc_date == date(2026, 4, 10)
 
 
 @pytest.mark.req("REQ-022")
@@ -243,3 +262,30 @@ async def test_req022_req066_meaning_match_survives_closer_chunks_of_other_tenan
             ids = [h.source_id for h in await search(session, "?!", QUERY_VEC, limit=3)]
             raise _Rollback
     assert ids[0] == "m:0"
+
+
+@pytest.mark.req("REQ-022")
+async def test_req022_bad_embedding_or_client_id_is_rejected_before_any_sql(
+    owner: Engine, app: AsyncEngine
+) -> None:
+    async with tenant_session(app, TenantContext(TENANT, "u1", ("management",))) as session:
+        with pytest.raises(ValueError, match="embedding"):
+            await search(session, "zebrafish", [1.0, 0.0])
+        with pytest.raises(ValueError, match="embedding"):
+            await search(session, "zebrafish", [float("nan")] + [0.0] * (DIM - 1))
+        with pytest.raises(ValueError, match="embedding"):
+            await search(session, "zebrafish", [float("inf")] + [0.0] * (DIM - 1))
+        with pytest.raises(ValueError, match="client_id"):
+            await search(session, "zebrafish", QUERY_VEC, KnowledgeFilters(client_id="x' OR 1=1"))
+        assert (await session.execute(text("SELECT current_user"))).scalar_one() == "aiad_app"
+
+
+@pytest.mark.req("REQ-066")
+async def test_req066_session_is_not_left_as_aiad_ai_after_a_failed_query(
+    owner: Engine, app: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(search_module, "_SEARCH", text("SELECT 1 / 0"))
+    async with tenant_session(app, TenantContext(TENANT, "u1", ("management",))) as session:
+        with pytest.raises(DBAPIError):
+            await search(session, "zebrafish", QUERY_VEC)
+        assert (await session.execute(text("SELECT current_user"))).scalar_one() == "aiad_app"

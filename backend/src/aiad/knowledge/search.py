@@ -5,7 +5,9 @@ inside the caller's tenant transaction, so the user's RLS settings decide which 
 it. Tenant, user and roles never come from the arguments. The caller embeds the query text.
 """
 
+import math
 import re
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -17,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 RRF_K = 60
 CANDIDATES = 50
 MAX_LIMIT = 50
+EMBEDDING_DIM = 1536
 _WORD = re.compile(r"\w+")
 
 # Both rankings use the same filters; NULL means "no filter".
@@ -96,11 +99,20 @@ async def search(
     """Return the best chunks for the query, as the `aiad_ai` role in the session's tenant."""
     if not 1 <= limit <= MAX_LIMIT:
         raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+    if len(embedding) != EMBEDDING_DIM or not all(math.isfinite(v) for v in embedding):
+        raise ValueError(f"embedding must have {EMBEDDING_DIM} finite values")
     f = filters or KnowledgeFilters()
+    if f.client_id is not None:
+        try:
+            client_id: str | None = str(uuid.UUID(str(f.client_id)))
+        except ValueError:
+            raise ValueError("client_id must be a UUID") from None
+    else:
+        client_id = None
     params: dict[str, Any] = {
         "embedding": _vector(embedding),
         "tsquery": _tsquery(query),
-        "client_id": f.client_id,
+        "client_id": client_id,
         "source": f.source,
         "date_from": f.date_from,
         "date_to": f.date_to,
@@ -115,9 +127,11 @@ async def search(
     # index until enough rows of this tenant pass, in distance order; ef_search covers CANDIDATES.
     await session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
     await session.execute(text(f"SET LOCAL hnsw.ef_search = {CANDIDATES}"))
-    await session.execute(text("SET LOCAL ROLE aiad_ai"))
-    rows = (await session.execute(_SEARCH, params)).mappings().all()
-    await session.execute(text("RESET ROLE"))
+    # The savepoint undoes the role switch if the query fails and the caller keeps the session.
+    async with session.begin_nested():
+        await session.execute(text("SET LOCAL ROLE aiad_ai"))
+        rows = (await session.execute(_SEARCH, params)).mappings().all()
+        await session.execute(text("RESET ROLE"))
     return [
         KnowledgeHit(
             r["content"],
