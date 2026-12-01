@@ -3,7 +3,7 @@ key: AIAD-272
 type: task
 title: Record a failed app.sync_run row when the connector setup fails before
   the run starts
-status: in_review
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -32,3 +32,4 @@ Setup failures (no credentials, undecryptable credential, bad area config, bad b
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
