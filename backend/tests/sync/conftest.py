@@ -1,11 +1,14 @@
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.sync.backfill import OpenConnector
+from aiad.sync.contract import Connector
 from db.conftest import ROLE_PASSWORD_ENV, migrated_url, owner_url  # noqa: F401
 
 TENANT = "code-invention"
@@ -35,3 +38,13 @@ async def worker_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noq
     engine = create_async_engine(role_url(migrated_url, "aiad_worker"), pool_size=1)
     yield engine
     await engine.dispose()
+
+
+def opened(connector: Connector) -> OpenConnector:
+    """An open_connector that yields a ready connector, for tests of the run functions."""
+
+    @asynccontextmanager
+    async def open_it(_tenant_id: str, _source: str) -> AsyncIterator[Connector]:
+        yield connector
+
+    return open_it
