@@ -254,9 +254,10 @@ paths:
       description: >
         Management only. One dimension per query. Metrics in scope: hours and billable_ratio;
         deferred metrics (REQ-019) and unknown names or dimensions return 422. The ETag covers
-        tenant, request, last sync time and definition status; a repeat with If-None-Match
-        returns 304. A filter the query cannot apply is listed in filterNotes as
-        filter_not_applicable:<dimension> (REQ-027).
+        tenant, request, last sync time, aggregate refresh state and definition status; a repeat
+        with If-None-Match returns 304. A widget filter on a dimension other than the grouping
+        dimension, or filters on more than one dimension, return 422. A global filter the query
+        cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
       parameters:
         - { $ref: "#/components/parameters/Csrf" }
         - { name: If-None-Match, in: header, schema: { type: string } }

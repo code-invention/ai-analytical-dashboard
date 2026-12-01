@@ -214,7 +214,8 @@ async def test_req071_etag_changes_when_an_aggregate_refresh_rebuilds_the_data_a
     with owner.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO app.job (tenant_id, lane, kind) VALUES (:t, 'high', 'aggregate.refresh')"
+                "INSERT INTO app.job (tenant_id, lane, kind)"
+                " VALUES (:t, 'high', 'aggregate.refresh')"
             ),
             {"t": T},
         )
