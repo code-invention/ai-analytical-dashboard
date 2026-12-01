@@ -38,11 +38,20 @@ _CLEAR_CURSOR = text(
 )
 # Covers clock skew with the source and records that change while a page is read.
 SYNC_SINCE_SAFETY_MARGIN = timedelta(minutes=10)
-# started_at, not ended_at: a record may change after the run read it.
+# started_at, not ended_at: a record may change after the run read it. The latest success S
+# may have resumed from the cursor of failed runs before it, whose earlier pages S did not read.
+# So the mark is the first start in the chain of runs of S's job type after the previous success.
 _HIGH_WATER_MARK = text(
-    "SELECT max(started_at) FROM app.sync_run"
+    "WITH s AS ("
+    " SELECT job_type, started_at FROM app.sync_run"
     " WHERE tenant_id = :t AND source = :s AND status = 'success'"
-    " AND job_type IN ('backfill', 'incremental')"
+    " AND job_type IN ('backfill', 'incremental') ORDER BY started_at DESC LIMIT 1)"
+    " SELECT min(r.started_at) FROM app.sync_run r, s"
+    " WHERE r.tenant_id = :t AND r.source = :s AND r.job_type = s.job_type"
+    " AND r.started_at <= s.started_at"
+    " AND r.started_at > coalesce((SELECT max(p.started_at) FROM app.sync_run p"
+    " WHERE p.tenant_id = :t AND p.source = :s AND p.job_type = s.job_type"
+    " AND p.status = 'success' AND p.started_at < s.started_at), '-infinity'::timestamptz)"
 )
 # A killed worker never closes its run row; the new claim is the only incremental for the source.
 _CLOSE_ORPHANS = text(

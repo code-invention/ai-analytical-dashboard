@@ -16,7 +16,7 @@ from aiad.sync.incremental import (
 from aiad.sync.queue import Job
 from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules, enqueue_due
 from aiad.tenancy.worker import run_job
-from sync.conftest import TENANT
+from sync.conftest import OTHER_TENANT, TENANT
 from sync.fake import ALLOWLIST
 
 PAGES = 4
@@ -262,6 +262,25 @@ async def test_req075_since_is_the_last_success_start_minus_margin_and_a_failure
         ("backfill", "failed", T + timedelta(hours=2)),
     ):
         _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt=job_type, st=status, at=at)
+    # Later successes of another tenant and of another source must not move the mark.
+    _exec(
+        migrated_url,
+        RUN_AT,
+        t=OTHER_TENANT,
+        s=source,
+        jt="incremental",
+        st="success",
+        at=T + timedelta(hours=3),
+    )
+    _exec(
+        migrated_url,
+        RUN_AT,
+        t=TENANT,
+        s="other-src",
+        jt="incremental",
+        st="success",
+        at=T + timedelta(hours=3),
+    )
     connector = PagedConnector(source)
     await run_incremental(worker_engine, TENANT, source, connector)
     assert connector.sinces == [T - SYNC_SINCE_SAFETY_MARGIN]
@@ -289,3 +308,22 @@ async def test_req008_without_a_successful_run_since_is_none(
     connector = PagedConnector(source)
     await run_incremental(worker_engine, TENANT, source, connector)
     assert connector.sinces == [None]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-075")
+@pytest.mark.parametrize("job_type", ["incremental", "backfill"])
+async def test_req075_success_that_resumed_after_a_failure_reaches_back_to_the_failed_start(
+    worker_engine: AsyncEngine, migrated_url: str, source: str, job_type: str
+) -> None:
+    _connector(migrated_url, source, backfilled=False)
+    rows = (
+        (job_type, "success", T - timedelta(hours=5)),
+        (job_type, "failed", T),
+        (job_type, "success", T + timedelta(hours=1)),
+    )
+    for jt, status, at in rows:
+        _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt=jt, st=status, at=at)
+    connector = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, connector)
+    assert connector.sinces == [T - SYNC_SINCE_SAFETY_MARGIN]
