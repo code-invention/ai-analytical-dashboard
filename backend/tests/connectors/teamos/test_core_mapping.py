@@ -1,16 +1,18 @@
 """TeamOS raw-to-core mapping on synthetic pages, on the tenant session (RLS)."""
 
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, cast
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.connectors.teamos.connector import SOURCE
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
 from aiad.connectors.teamos.mapping import ALLOWLISTS
-from aiad.sync.contract import ConnectorDescription, RawRecord
+from aiad.sync.backfill import run_backfill
+from aiad.sync.contract import Connector, ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.hooks import HOOKS
 from aiad.sync.raw_writer import write_raw
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -190,19 +192,87 @@ async def test_req016_projects_that_cannot_link_do_not_use_up_the_run_end_limit(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-016")
-async def test_req016_a_mapping_error_rolls_back_the_raw_and_core_rows_of_the_page(
+async def test_req016_an_error_after_the_core_rows_are_written_rolls_back_all_of_them(
     db: AsyncEngine,
 ) -> None:
-    page = [*FULL_PAGE, RawRecord("deal", "1", {})]
-
     async def job(session: AsyncSession) -> None:
         await write_raw(session, TENANT, DESCRIPTION, FULL_PAGE)
-        await map_teamos(session, TENANT, page)
+        await map_teamos(session, TENANT, FULL_PAGE)
+        assert (await session.execute(text("SELECT count(*) FROM core.document"))).scalar() == 2
+        raise RuntimeError("synthetic failure")
 
-    with pytest.raises(ValueError, match="does not map"):
+    with pytest.raises(RuntimeError):
         await run_job(db, TENANT, job)
     assert await _count(db, "raw.record", "source = 'notion'") == 0
-    assert await _count(db, "core.client") == 0
+    assert [await _count(db, t) for t in TABLES] == [0, 0, 0]
+
+
+class _TwoPages:
+    """Page 1 maps; page 2 holds an entity the TeamOS mapper rejects."""
+
+    def __init__(self) -> None:
+        self._description = ConnectorDescription(SOURCE, {**ALLOWLISTS, "deal": frozenset({"x"})})
+
+    def describe(self) -> ConnectorDescription:
+        return self._description
+
+    async def _pages(self) -> AsyncIterator[SyncPage]:
+        yield SyncPage(list(FULL_PAGE), "p2")
+        yield SyncPage([_client("Other"), RawRecord("deal", "1", {"x": 1})], None)
+
+    def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        return self._pages()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_a_mapping_error_on_page_2_keeps_the_cursor_and_page_1(
+    db: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    owner = create_engine(migrated_url)
+    clean = ("app.sync_run", "app.sync_cursor", "app.connector")
+    with owner.begin() as conn:
+        for table in clean:
+            conn.execute(text(f"DELETE FROM {table} WHERE source = 'notion'"))  # noqa: S608
+        conn.execute(
+            text("INSERT INTO app.connector (tenant_id, source) VALUES (:t, 'notion')"),
+            {"t": TENANT},
+        )
+    try:
+        with pytest.raises(ValueError, match="does not map"):
+            await run_backfill(db, TENANT, SOURCE, cast(Connector, _TwoPages()))
+        with owner.connect() as conn:
+            cursor = conn.execute(
+                text("SELECT cursor_value FROM app.sync_cursor WHERE source = 'notion'")
+            ).scalar()
+        assert cursor == "p2"
+        assert await _count(db, "core.client", "name = 'Other'") == 0
+        assert await _count(db, "core.client", "name = 'Synthetic Client'") == 1
+    finally:
+        with owner.begin() as conn:
+            for table in clean:
+                conn.execute(text(f"DELETE FROM {table} WHERE source = 'notion'"))  # noqa: S608
+        owner.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+async def test_req005_a_repeated_key_in_one_page_keeps_the_last_record(db: AsyncEngine) -> None:
+    page = [_client("First"), _client("Last"), _document("ffff", "page", "Doc")]
+    counts = await _page(db, page)
+    assert counts.upserted == 2
+    assert await _scalars(db, "SELECT name FROM core.client") == ["Last"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+async def test_req005_an_edit_time_without_a_zone_is_stored_as_utc(db: AsyncEngine) -> None:
+    doc = RawRecord("document", "ffff", {"title": "Doc", "last_edited": "2026-11-30T10:15:00"})
+    await _page(db, [doc])
+    stored = await _scalars(db, "SELECT last_edited_at FROM core.document")
+    assert stored[0].utcoffset() == timedelta(0)
+    assert stored[0].replace(tzinfo=None) == datetime(2026, 11, 30, 10, 15)
 
 
 @pytest.mark.integration

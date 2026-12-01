@@ -9,7 +9,7 @@ later page stays NULL; `map_deferred_links` sets it at run end.
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -49,10 +49,11 @@ def _edited(payload: Payload) -> datetime | None:
     if not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value)
+        edited = datetime.fromisoformat(value)
     except ValueError:
         # A bad timestamp is unknown, not a reason to fail every retry of the page.
         return None
+    return edited if edited.tzinfo else edited.replace(tzinfo=UTC)
 
 
 async def _upsert(
@@ -89,27 +90,26 @@ async def map_teamos(
     session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
 ) -> CoreCounts:
     """Write one page into core: clients first, then projects, then documents."""
-    items: dict[str, list[tuple[str, dict[str, Any]]]] = {e: [] for e in ALLOWLISTS}
+    # Keyed by source ID: the last record of a repeated key wins, as in write_raw.
+    items: dict[str, dict[str, dict[str, Any]]] = {e: {} for e in ALLOWLISTS}
     for record in records:
         allowlist = ALLOWLISTS.get(record.entity)
         if allowlist is None:
             raise ValueError(f"teamos does not map entity {record.entity!r}")
-        items[record.entity].append(
-            (record.source_id, filter_payload(allowlist, dict(record.payload)))
-        )
+        items[record.entity][record.source_id] = filter_payload(allowlist, dict(record.payload))
 
     counts = CoreCounts()
     key = {"tenant_id": tenant_id, "source": SOURCE}
 
     client_rows = [
         {**key, "source_id": i, "name": name}
-        for i, p in items["client"]
+        for i, p in items["client"].items()
         if (name := _text(p, "name"))
     ]
     counts.skipped += len(items["client"]) - len(client_rows)
     await _upsert(session, Client, client_rows, ["name"])
 
-    refs = {c for _, p in items["project"] for c in p.get("client_ids") or [] if c}
+    refs = {c for p in items["project"].values() for c in p.get("client_ids") or [] if c}
     clients = await _ids(session, tenant_id, Client, refs)
     project_rows = [
         {
@@ -119,14 +119,14 @@ async def map_teamos(
             "status": p.get("status"),
             "client_id": _first(p.get("client_ids"), clients),
         }
-        for i, p in items["project"]
+        for i, p in items["project"].items()
         if (name := _text(p, "name"))
     ]
     counts.skipped += len(items["project"]) - len(project_rows)
     await _upsert(session, Project, project_rows, ["name", "status", "client_id"])
 
     # A document of a client or project page links to that page's own row.
-    wanted = {i for i, _ in items["document"]}
+    wanted = set(items["document"])
     clients = await _ids(session, tenant_id, Client, wanted)
     projects = await _ids(session, tenant_id, Project, wanted)
     document_rows = [
@@ -139,7 +139,7 @@ async def map_teamos(
             "client_id": clients.get(i) if p.get("kind") == "client" else None,
             "project_id": projects.get(i) if p.get("kind") == "project" else None,
         }
-        for i, p in items["document"]
+        for i, p in items["document"].items()
         if (title := _text(p, "title"))
     ]
     counts.skipped += len(items["document"]) - len(document_rows)
