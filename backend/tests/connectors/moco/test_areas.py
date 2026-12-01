@@ -71,7 +71,7 @@ async def test_req086_default_runs_send_requests_only_to_the_three_default_paths
         default = MocoConnector(moco._client, today=moco._today, page_size=2)
         assert await default.test_connection()
         await _records(default.backfill(None))
-        await _records(default.incremental(None))
+        await _records(default.incremental(None, None))
         reconciled = await default.reconcile()
     assert _paths(recorder) == DEFAULT_PATHS
     assert set(reconciled) == DEFAULT_ENTITIES

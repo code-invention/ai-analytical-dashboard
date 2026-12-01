@@ -151,7 +151,8 @@ def build(
 
 
 async def collect(conn: TeamOsConnector, mode: str = "backfill") -> list[RawRecord]:
-    return [record async for p in getattr(conn, mode)(None) for record in p.records]
+    args = (None, None) if mode == "incremental" else (None,)
+    return [record async for p in getattr(conn, mode)(*args) for record in p.records]
 
 
 def stored(records: list[RawRecord]) -> list[dict[str, Any]]:
@@ -441,3 +442,20 @@ async def test_req057_mentions_never_carry_a_target_title(
 def test_req057_date_mentions_are_kept() -> None:
     date = {"type": "mention", "plain_text": "2026-01-05", "mention": {"type": "date"}}
     assert mapping.plain_text([date]) == "2026-01-05"
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_incremental_stops_at_the_first_page_edited_before_since(
+    router: respx.MockRouter,
+) -> None:
+    pages = [
+        page(1, {"type": "workspace"}, edited=NOW - timedelta(hours=1)),
+        page(2, {"type": "workspace"}, edited=NOW - timedelta(hours=3)),
+        page(3, {"type": "workspace"}, edited=NOW - timedelta(hours=1)),
+    ]
+    conn, _ = build(router, pages)
+    since = NOW - timedelta(hours=2)
+    found = [r async for p in conn.incremental(None, since) for r in p.records]
+    assert ids(found) == {uid(1).replace("-", "")}
+    with pytest.raises(ValueError, match="timezone-aware"):
+        conn.incremental(None, datetime(2026, 11, 30, 10, 0))

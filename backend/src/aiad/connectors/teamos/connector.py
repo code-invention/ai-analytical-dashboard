@@ -5,7 +5,7 @@ every page, for the index). Notion search returns only pages shared with the int
 an unshared page never reaches AIAD. A page is skipped before any record is built when it, or
 any ancestor, is on the excluded list; an ancestor that cannot be read fails closed. The list is
 loaded at the start of each run, so a page added to it takes effect on the next run. The cursor
-is the Notion search cursor; an incremental run stops at pages older than `INCREMENTAL_WINDOW`.
+is the Notion search cursor; an incremental run stops at pages edited before `since`.
 
 Setup rules for the worker: send the header `Notion-Version: NOTION_VERSION` (2022-06-28, the
 model where a page in a database has a `database_id` parent; newer versions use
@@ -19,7 +19,7 @@ from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.connectors.teamos import mapping
-from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
 SOURCE = "notion"
@@ -62,8 +62,9 @@ class TeamOsConnector:
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
-        return self._run(cursor, since=datetime.now(UTC) - INCREMENTAL_WINDOW)
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        start = require_utc(since) or datetime.now(UTC) - INCREMENTAL_WINDOW
+        return self._run(cursor, since=start)
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         ids: dict[str, set[str]] = {name: set() for name in mapping.ALLOWLISTS}

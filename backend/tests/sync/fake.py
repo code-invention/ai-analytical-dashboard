@@ -1,6 +1,7 @@
 """A synthetic connector for the sync tests: fixed pages, no network."""
 
 from collections.abc import AsyncIterator, Mapping
+from datetime import datetime
 from typing import Any
 
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
@@ -28,7 +29,7 @@ class FakeConnector:
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._pages(cursor)
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
         return self._pages(cursor)
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:

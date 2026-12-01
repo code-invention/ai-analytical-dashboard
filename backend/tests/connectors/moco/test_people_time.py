@@ -1,7 +1,7 @@
 import json
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, cast
 
 import httpx
@@ -12,7 +12,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.connectors.moco.areas import ALL_ENTITIES
-from aiad.connectors.moco.connector import DESCRIPTION, MocoConnector, _months_back
+from aiad.connectors.moco.connector import (
+    DESCRIPTION,
+    MocoConnector,
+    _months_back,
+    _parse_cursor,
+    _Window,
+)
 from aiad.connectors.moco.mapping import (
     CoreCounts,
     map_deferred_time_entries,
@@ -123,7 +129,7 @@ async def test_req007_backfill_window_is_24_months(
 async def test_req008_incremental_selects_by_modification_time_not_record_date(
     connector: MocoConnector, recorder: CallRecorder
 ) -> None:
-    pages = await _collect(connector.incremental(None))
+    pages = await _collect(connector.incremental(None, None))
     assert {c.url.path for c in recorder.calls} == {
         "/api/v1/users",
         "/api/v1/users/employments",
@@ -142,12 +148,12 @@ async def test_req008_incremental_selects_by_modification_time_not_record_date(
         assert "from" not in call.url.params
         assert "to" not in call.url.params
     # The window is kept in the cursor, in the incremental shape.
-    assert pages[0].next_cursor == "user:2:2026-10-22"
+    assert pages[0].next_cursor == "user:2:20261022T000000Z"
     recorder.calls.clear()
     later = MocoConnector(
         connector._client, today=lambda: date(2026, 12, 20), page_size=2, areas=ALL_ENTITIES
     )
-    await _collect(later.incremental("time_entry:1:2026-10-22"))
+    await _collect(later.incremental("time_entry:1:2026-10-22", None))
     assert recorder.calls[0].url.params["updated_after"] == "2026-10-22T00:00:00Z"
 
 
@@ -577,7 +583,7 @@ async def test_req077_records_stay_inside_the_retention_window() -> None:
         await _collect(moco.backfill("absence:1"))
         # Backfill asks for the rolling window plus the current year only.
         assert recorder.calls[0].url.params["to"] == "2026-12-31"
-        incremental = _records(await _collect(moco.incremental(None)))
+        incremental = _records(await _collect(moco.incremental(None, None)))
         backfill = _records(await _collect(moco.backfill(None)))
         reconciled = await moco.reconcile()
     # Employments and incremental runs have no date filter, so the connector drops the rest.
@@ -691,3 +697,41 @@ async def test_req003_a_user_without_a_role_object_keeps_a_null_role(
 
     await run_job(moco_db, TENANT, change)
     assert await _scalars(moco_db, "SELECT role FROM core.person") == [None, None]
+
+
+SINCE = datetime(2026, 11, 30, 10, 15, tzinfo=UTC)
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_incremental_sends_the_exact_since_on_every_request_and_after_a_resume(
+    connector: MocoConnector, recorder: CallRecorder
+) -> None:
+    pages = await _collect(connector.incremental(None, SINCE))
+    assert pages[0].next_cursor == "user:2:20261130T101500Z"
+    filtered = [c for c in recorder.calls if not c.url.path.endswith("internal_hourly_rates")]
+    assert {c.url.params["updated_after"] for c in filtered} == {"2026-11-30T10:15:00Z"}
+    recorder.calls.clear()
+    # A resume keeps the window of the cursor, not a later since.
+    later = SINCE.replace(hour=12)
+    await _collect(connector.incremental("time_entry:2:20261130T101500Z", later))
+    assert recorder.calls[0].url.params["updated_after"] == "2026-11-30T10:15:00Z"
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_naive_since_is_rejected(connector: MocoConnector) -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        connector.incremental(None, datetime(2026, 11, 30, 10, 15))
+
+
+@pytest.mark.req("REQ-008")
+def test_req008_cursor_round_trip_for_incremental_and_backfill_windows() -> None:
+    assert _parse_cursor("time_entry:2:20261130T101500Z") == ("time_entry", 2, _Window(SINCE))
+    assert _Window(SINCE).encode() == "20261130T101500Z"
+    old = datetime(2026, 11, 30, tzinfo=UTC)
+    assert _parse_cursor("time_entry:2:2026-11-30") == ("time_entry", 2, _Window(old))
+    backfill = _Window(date(2024, 11, 1), date(2026, 11, 30))
+    assert _parse_cursor("time_entry:2:2024-11-01:2026-11-30") == ("time_entry", 2, backfill)
+    assert backfill.encode() == "2024-11-01:2026-11-30"
+    for bad in ("time_entry:2:2026-11-30T10:15:00Z", "time_entry:2:2024-11-01:2026-11-30:x"):
+        with pytest.raises(ValueError, match="invalid cursor"):
+            _parse_cursor(bad)

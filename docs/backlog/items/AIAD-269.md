@@ -3,7 +3,7 @@ key: AIAD-269
 type: task
 title: Pass the high-water mark of the last successful sync run as since to the
   MOCO, Jira and TeamOS incremental syncs
-status: ready
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-269.md](../../tasks/AIAD-269.md) · Requirements: REQ-00
 ## Log
 - 2026-11-30 (planner): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-01 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> done

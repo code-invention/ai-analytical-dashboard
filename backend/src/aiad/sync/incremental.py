@@ -2,13 +2,16 @@
 
 Each page is written and its cursor saved in one transaction, as in a backfill. A failed run
 leaves its last committed page cursor and a 'failed' run row, so the next run resumes at that
-page and the sync status shows the failure. A finished run clears the cursor: the next poll
-uses the connector's default change window, not the last successful run, until AIAD-269
-passes `since` from the last successful run.
+page and the sync status shows the failure. A finished run clears the cursor. The next run
+reads changes since the first start in the chain of runs that led to the last success
+(backfill or incremental) minus a safety margin; a failed run after that success does not move
+the mark, so its gap is read next time. With no successful run, `since` is None and the
+connector uses its default window.
 """
 
 import json
 from collections import defaultdict
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -34,6 +37,23 @@ _SAVE_CURSOR = text(
 _CLEAR_CURSOR = text(
     "DELETE FROM app.sync_cursor WHERE tenant_id = :t AND source = :s AND job_type = 'incremental'"
 )
+# Covers clock skew with the source and records that change while a page is read.
+SYNC_SINCE_SAFETY_MARGIN = timedelta(minutes=10)
+# started_at, not ended_at: a record may change after the run read it. The latest success S
+# may have resumed from the cursor of failed runs before it, whose earlier pages S did not read.
+# So the mark is the first start in the chain of runs of S's job type after the previous success.
+_HIGH_WATER_MARK = text(
+    "WITH s AS ("
+    " SELECT job_type, started_at FROM app.sync_run"
+    " WHERE tenant_id = :t AND source = :s AND status = 'success'"
+    " AND job_type IN ('backfill', 'incremental') ORDER BY started_at DESC LIMIT 1)"
+    " SELECT min(r.started_at) FROM app.sync_run r, s"
+    " WHERE r.tenant_id = :t AND r.source = :s AND r.job_type = s.job_type"
+    " AND r.started_at <= s.started_at"
+    " AND r.started_at > coalesce((SELECT max(p.started_at) FROM app.sync_run p"
+    " WHERE p.tenant_id = :t AND p.source = :s AND p.job_type = s.job_type"
+    " AND p.status = 'success' AND p.started_at < s.started_at), '-infinity'::timestamptz)"
+)
 # A killed worker never closes its run row; the new claim is the only incremental for the source.
 _CLOSE_ORPHANS = text(
     "UPDATE app.sync_run SET status = 'failed', error = 'Interrupted', ended_at = now()"
@@ -46,15 +66,17 @@ async def run_incremental(
 ) -> None:
     key = {"t": tenant_id, "s": source}
 
-    async def start(session: AsyncSession) -> str | None:
+    async def start(session: AsyncSession) -> tuple[str | None, datetime | None]:
         await session.execute(_CLOSE_ORPHANS, key)
         value = (await session.execute(_READ_CURSOR, key)).scalar_one_or_none()
-        return value if isinstance(value, str) else None
+        mark = (await session.execute(_HIGH_WATER_MARK, key)).scalar_one_or_none()
+        since = mark.astimezone(UTC) - SYNC_SINCE_SAFETY_MARGIN if mark else None
+        return (value if isinstance(value, str) else None), since
 
-    cursor = await run_job(engine, tenant_id, start)
+    cursor, since = await run_job(engine, tenant_id, start)
     description = connector.describe()
     async with record_run(engine, tenant_id, source, "incremental") as counts:
-        async for page in connector.incremental(cursor):
+        async for page in connector.incremental(cursor, since):
             by_entity: dict[str, list[RawRecord]] = defaultdict(list)
             for record in page.records:
                 by_entity[record.entity].append(record)
