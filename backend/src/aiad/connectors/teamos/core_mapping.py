@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,7 +46,13 @@ def _text(payload: Payload, field: str) -> str | None:
 
 def _edited(payload: Payload) -> datetime | None:
     value = payload.get("last_edited")
-    return datetime.fromisoformat(value) if isinstance(value, str) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        # A bad timestamp is unknown, not a reason to fail every retry of the page.
+        return None
 
 
 async def _upsert(
@@ -161,7 +167,15 @@ async def map_deferred_links(
             & (Record.entity == "project"),
         )
         .where(
-            Project.tenant_id == tenant_id, Project.source == SOURCE, Project.client_id.is_(None)
+            Project.tenant_id == tenant_id,
+            Project.source == SOURCE,
+            Project.client_id.is_(None),
+            # Only projects that can link now, so the others never use up the limit.
+            exists().where(
+                Client.tenant_id == tenant_id,
+                Client.source == SOURCE,
+                Record.payload["client_ids"].contains(func.to_jsonb(Client.source_id)),
+            ),
         )
         .order_by(Project.source_id)
         .limit(limit)

@@ -152,11 +152,40 @@ async def test_req005_a_record_without_a_name_is_skipped_and_counted(db: AsyncEn
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-077")
-async def test_req077_a_field_outside_the_allowlist_does_not_reach_core(db: AsyncEngine) -> None:
-    raw = RawRecord("client", CLIENT, {"name": "Synthetic Client", "phone": "SYN-SECRET"})
+async def test_req077_a_value_the_allowlist_filter_drops_does_not_reach_core(
+    db: AsyncEngine,
+) -> None:
+    # The filter drops a list that holds an object; without it the client lookup would fail.
+    raw = RawRecord(
+        "project", PROJECT, {"name": "Synthetic Project", "client_ids": [{"id": CLIENT}]}
+    )
     counts = await run_job(db, TENANT, lambda s: map_teamos(s, TENANT, [raw]))
     assert counts.upserted == 1
-    assert await _scalars(db, "SELECT name FROM core.client") == ["Synthetic Client"]
+    assert await _count(db, "core.project", "client_id IS NULL") == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+async def test_req005_a_malformed_edit_time_is_stored_as_unknown(db: AsyncEngine) -> None:
+    doc = RawRecord("document", "ffff", {"title": "Synthetic Doc", "last_edited": "not-a-date"})
+    await _page(db, [doc])
+    assert await _count(db, "core.document", "last_edited_at IS NULL") == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_projects_that_cannot_link_do_not_use_up_the_run_end_limit(
+    db: AsyncEngine,
+) -> None:
+    lost = RawRecord(
+        "project", "00000000000000000000000000000001", {"name": "Lost", "client_ids": []}
+    )
+    await _page(db, [lost, _project([CLIENT])])
+    await _page(db, [_client()])
+    assert await run_job(db, TENANT, lambda s: map_deferred_links(s, TENANT, limit=1)) == 1
+    assert (
+        await _count(db, "core.project", f"source_id = '{PROJECT}' AND client_id IS NOT NULL") == 1
+    )
 
 
 @pytest.mark.integration
