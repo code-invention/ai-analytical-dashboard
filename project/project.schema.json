@@ -144,6 +144,37 @@
         }
       ]
     },
+    "design": {
+      "description": "Design system every UI task follows. Optional; Gate 2 flags it if a frontend project has none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider"],
+      "properties": {
+        "provider": { "enum": ["claude-design", "none"] },
+        "url": {
+          "description": "Claude Design artifact with the UI boards (brand, components, layouts, themes). Share links must not contain a query string or a fragment.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://claude\\.ai/[^?#\\s]+$"
+        },
+        "design_system_url": {
+          "description": "Claude Design System artifact with the tokens and component rules. Share links must not contain a query string or a fragment.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://claude\\.ai/[^?#\\s]+$"
+        }
+      },
+      "if": { "properties": { "provider": { "const": "claude-design" } } },
+      "then": { "required": ["url", "design_system_url"] },
+      "else": {
+        "not": {
+          "anyOf": [
+            { "required": ["url"] },
+            { "required": ["design_system_url"] }
+          ]
+        }
+      }
+    },
     "commands": {
       "description": "Shell commands for this project's stack; filled in after Gate 2. Used by scripts/setup.sh and the verification hook.",
       "type": "object",
