@@ -32,7 +32,7 @@ from aiad.tenancy.context import MissingTenantContextError
 from aiad.tenancy.worker import run_job
 from aiad.worker import build_registry
 from db.conftest import migrated_url, owner_url  # noqa: F401
-from sync.conftest import TENANT, worker_engine  # noqa: F401
+from sync.conftest import TENANT, opened, worker_engine  # noqa: F401
 from sync.recorder import CallRecorder
 
 pytestmark = pytest.mark.integration
@@ -224,10 +224,59 @@ async def test_req070_a_bad_setup_fails_closed_and_sends_no_request(
         seed(owner, "moco", {**MOCO_CONFIG, "areas": {"nope": True}})
     elif case == "bad-base-url":
         seed(owner, "moco", {"baseUrl": "https://evil.example.com"})
-    with pytest.raises(error) as raised:
-        await run(worker_engine, "sync.backfill", source)
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(error) as raised:
+            await run(worker_engine, "sync.backfill", source)
     assert "synthetic-token" not in str(raised.value)
+    assert "synthetic-token" not in str(logs)
     assert not recorder.calls
+    runs = rows(owner, "SELECT job_type, status, error FROM app.sync_run WHERE tenant_id = :t")
+    assert [tuple(r) for r in runs] == [("backfill", "failed", type(raised.value).__name__)]
+
+
+@pytest.mark.req("REQ-058")
+async def test_req058_an_incremental_without_credentials_records_one_failed_run(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    with pytest.raises(CredentialError):
+        await run(worker_engine, "sync.incremental", "moco")
+    runs = rows(owner, "SELECT job_type, status, error FROM app.sync_run WHERE tenant_id = :t")
+    assert [tuple(r) for r in runs] == [("incremental", "failed", "CredentialError")]
+    assert not recorder.calls
+
+
+@pytest.mark.req("REQ-058")
+async def test_req058_a_setup_failure_closes_an_older_running_row_but_not_its_own(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.sync_run (tenant_id, source, job_type)"
+                " VALUES (:t, 'moco', 'incremental')"
+            ),
+            {"t": TENANT},
+        )
+    with pytest.raises(CredentialError):
+        await run(worker_engine, "sync.incremental", "moco")
+    runs = rows(owner, "SELECT error FROM app.sync_run WHERE tenant_id = :t ORDER BY started_at")
+    assert [r[0] for r in runs] == ["Interrupted", "CredentialError"]
+
+
+@pytest.mark.req("REQ-058")
+async def test_req058_a_successful_run_writes_exactly_one_success_row(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+    await run(worker_engine, "sync.incremental", "moco")
+    runs = rows(owner, "SELECT status FROM app.sync_run WHERE tenant_id = :t")
+    assert [r[0] for r in runs] == ["success"]
 
 
 @pytest.mark.req("REQ-057")
@@ -246,7 +295,7 @@ async def test_req057_teamos_run_without_tenant_context_for_the_loader_stops_bef
     )
     async with FACTORIES["notion"](setup) as connector:
         with pytest.raises(MissingTenantContextError):
-            await run_backfill(worker_engine, TENANT, "notion", connector)
+            await run_backfill(worker_engine, TENANT, "notion", opened(connector))
     assert not recorder.calls
     runs = rows(owner, "SELECT status, error FROM app.sync_run WHERE tenant_id = :t")
     assert [tuple(r) for r in runs] == [("failed", "MissingTenantContextError")]

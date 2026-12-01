@@ -19,7 +19,7 @@ from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.queue import Job
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
-from sync.conftest import TENANT, role_url
+from sync.conftest import TENANT, opened, role_url
 from sync.fake import ALLOWLIST
 
 PAGES = 5
@@ -104,16 +104,18 @@ async def test_req007_backfill_killed_after_page_3_resumes_at_page_4_without_dup
 ) -> None:
     _connector_row(migrated_url, source)
     with pytest.raises(Killed):
-        await run_backfill(worker_engine, TENANT, source, PagedConnector(source, kill_after=3))
+        await run_backfill(
+            worker_engine, TENANT, source, opened(PagedConnector(source, kill_after=3))
+        )
     assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, source)] == ["p4"]
 
     resumed = PagedConnector(source)
-    await run_backfill(worker_engine, TENANT, source, resumed)
+    await run_backfill(worker_engine, TENANT, source, opened(resumed))
     assert resumed.cursors == ["p4"]
 
     clean = f"{source}-clean"
     _connector_row(migrated_url, clean)
-    await run_backfill(worker_engine, TENANT, clean, PagedConnector(clean))
+    await run_backfill(worker_engine, TENANT, clean, opened(PagedConnector(clean)))
     got = [(r["entity"], r["source_id"]) for r in _rows(migrated_url, RECORDS, source)]
     want = [(r["entity"], r["source_id"]) for r in _rows(migrated_url, RECORDS, clean)]
     assert len(got) == 2 * PAGES
@@ -128,7 +130,7 @@ async def test_req007_finished_backfill_is_complete_with_counts_per_entity(
     worker_engine: AsyncEngine, migrated_url: str, source: str
 ) -> None:
     _connector_row(migrated_url, source)
-    await run_backfill(worker_engine, TENANT, source, PagedConnector(source))
+    await run_backfill(worker_engine, TENANT, source, opened(PagedConnector(source)))
     (run,) = _rows(migrated_url, RUNS, source)
     assert (run["job_type"], run["status"], run["error"]) == ("backfill", "success", None)
     expected = {"read": PAGES, "written": PAGES, "unchanged": 0}
@@ -151,8 +153,10 @@ async def test_req007_failed_attempt_is_recorded_and_a_crashed_run_row_is_closed
         s=source,
     )
     with pytest.raises(Killed):
-        await run_backfill(worker_engine, TENANT, source, PagedConnector(source, kill_after=1))
-    await run_backfill(worker_engine, TENANT, source, PagedConnector(source))
+        await run_backfill(
+            worker_engine, TENANT, source, opened(PagedConnector(source, kill_after=1))
+        )
+    await run_backfill(worker_engine, TENANT, source, opened(PagedConnector(source)))
     runs = _rows(migrated_url, RUNS, source)
     assert [(r["status"], r["error"]) for r in runs] == [
         ("failed", "Interrupted"),
@@ -286,7 +290,7 @@ async def test_req007_run_without_a_final_page_clears_the_cursor_and_finishes_on
     _stale_cursor(migrated_url, source)
     calls = _count_finish(monkeypatch)
     connector = _NoPage(source)
-    await run_backfill(worker_engine, TENANT, source, connector)
+    await run_backfill(worker_engine, TENANT, source, opened(connector))
     assert connector.cursors == ["p3"]
     assert _rows(migrated_url, CURSOR, source) == []
     assert calls == [source]
@@ -303,7 +307,7 @@ async def test_req007_run_with_a_final_page_finishes_exactly_once(
 ) -> None:
     _connector_row(migrated_url, source)
     calls = _count_finish(monkeypatch)
-    await run_backfill(worker_engine, TENANT, source, PagedConnector(source))
+    await run_backfill(worker_engine, TENANT, source, opened(PagedConnector(source)))
     assert calls == [source]
 
 
@@ -319,6 +323,6 @@ async def test_req007_failing_finish_keeps_the_cursor_and_fails_the_run(
     _stale_cursor(migrated_url, source)
     _count_finish(monkeypatch, Killed("finish"))
     with pytest.raises(Killed):
-        await run_backfill(worker_engine, TENANT, source, _NoPage(source))
+        await run_backfill(worker_engine, TENANT, source, opened(_NoPage(source)))
     assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, source)] == ["p3"]
     assert [r["status"] for r in _rows(migrated_url, RUNS, source)] == ["failed"]

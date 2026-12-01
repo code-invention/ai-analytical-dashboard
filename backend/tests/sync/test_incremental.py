@@ -17,7 +17,7 @@ from aiad.sync.incremental import (
 from aiad.sync.queue import Job
 from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules, enqueue_due
 from aiad.tenancy.worker import run_job
-from sync.conftest import OTHER_TENANT, TENANT
+from sync.conftest import OTHER_TENANT, TENANT, opened
 from sync.fake import ALLOWLIST
 
 PAGES = 4
@@ -112,13 +112,15 @@ async def test_req008_run_after_a_failure_resumes_from_the_last_cursor_and_shows
 ) -> None:
     _connector(migrated_url, source)
     with pytest.raises(Killed):
-        await run_incremental(worker_engine, TENANT, source, PagedConnector(source, kill_after=2))
+        await run_incremental(
+            worker_engine, TENANT, source, opened(PagedConnector(source, kill_after=2))
+        )
     (failed,) = _rows(migrated_url, RUNS, s=source)
     assert (failed["status"], failed["error"]) == ("failed", "Killed")
     assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, s=source)] == ["p3"]
 
     resumed = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, resumed)
+    await run_incremental(worker_engine, TENANT, source, opened(resumed))
     assert resumed.cursors == ["p3"]
     assert [r["status"] for r in _rows(migrated_url, RUNS, s=source)] == ["failed", "success"]
     assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES
@@ -130,10 +132,10 @@ async def test_req008_finished_run_clears_the_cursor_and_the_next_poll_starts_fr
     worker_engine: AsyncEngine, migrated_url: str, source: str
 ) -> None:
     _connector(migrated_url, source)
-    await run_incremental(worker_engine, TENANT, source, PagedConnector(source))
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
     assert _rows(migrated_url, CURSOR, s=source) == []
     again = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, again)
+    await run_incremental(worker_engine, TENANT, source, opened(again))
     assert again.cursors == [None]
     assert len(_rows(migrated_url, RECORDS, s=source)) == PAGES  # the replay adds no duplicate
 
@@ -150,7 +152,7 @@ async def test_req008_killed_run_is_closed_as_interrupted_by_the_next_run(
         t=TENANT,
         s=source,
     )
-    await run_incremental(worker_engine, TENANT, source, PagedConnector(source))
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
     runs = _rows(migrated_url, RUNS, s=source)
     assert sorted((r["status"], r["error"] or "") for r in runs) == [
         ("failed", "Interrupted"),
@@ -283,7 +285,7 @@ async def test_req075_since_is_the_last_success_start_minus_margin_and_a_failure
         at=T + timedelta(hours=3),
     )
     connector = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, connector)
+    await run_incremental(worker_engine, TENANT, source, opened(connector))
     assert connector.sinces == [T - SYNC_SINCE_SAFETY_MARGIN]
     assert connector.sinces[0] is not None and connector.sinces[0].tzinfo is not None
 
@@ -296,7 +298,7 @@ async def test_req008_first_incremental_after_a_backfill_starts_at_the_backfill_
     _connector(migrated_url, source, backfilled=False)
     _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt="backfill", st="success", at=T)
     connector = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, connector)
+    await run_incremental(worker_engine, TENANT, source, opened(connector))
     assert connector.sinces == [T - timedelta(minutes=10)]
 
 
@@ -307,7 +309,7 @@ async def test_req008_without_a_successful_run_since_is_none(
 ) -> None:
     _connector(migrated_url, source, backfilled=False)
     connector = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, connector)
+    await run_incremental(worker_engine, TENANT, source, opened(connector))
     assert connector.sinces == [None]
 
 
@@ -326,7 +328,7 @@ async def test_req075_success_that_resumed_after_a_failure_reaches_back_to_the_f
     for jt, status, at in rows:
         _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt=jt, st=status, at=at)
     connector = PagedConnector(source)
-    await run_incremental(worker_engine, TENANT, source, connector)
+    await run_incremental(worker_engine, TENANT, source, opened(connector))
     assert connector.sinces == [T - SYNC_SINCE_SAFETY_MARGIN]
 
 
@@ -376,7 +378,7 @@ async def test_req008_run_without_a_final_page_clears_the_cursor_and_finishes_on
     _stale_cursor(migrated_url, source)
     calls = _count_finish(monkeypatch)
     connector = _NoPage(source)
-    await run_incremental(worker_engine, TENANT, source, connector)
+    await run_incremental(worker_engine, TENANT, source, opened(connector))
     assert connector.cursors == ["p3"]
     assert _rows(migrated_url, CURSOR, s=source) == []
     assert calls == [source]
@@ -393,7 +395,7 @@ async def test_req008_run_with_a_final_page_finishes_exactly_once(
 ) -> None:
     _connector(migrated_url, source)
     calls = _count_finish(monkeypatch)
-    await run_incremental(worker_engine, TENANT, source, PagedConnector(source))
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
     assert calls == [source]
 
 
@@ -409,6 +411,6 @@ async def test_req008_failing_finish_keeps_the_cursor_and_fails_the_run(
     _stale_cursor(migrated_url, source)
     _count_finish(monkeypatch, Killed("finish"))
     with pytest.raises(Killed):
-        await run_incremental(worker_engine, TENANT, source, _NoPage(source))
+        await run_incremental(worker_engine, TENANT, source, opened(_NoPage(source)))
     assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, s=source)] == ["p3"]
     assert [r["status"] for r in _rows(migrated_url, RUNS, s=source)] == ["failed"]

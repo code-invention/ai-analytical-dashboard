@@ -1,8 +1,8 @@
 """Per-source steps around the generic run loop (AIAD-270, REQ-007, REQ-086).
 
-Only MOCO maps into `core` today, so the loop stays source-free: it calls the hooks the source
-registered. A hook runs in the same transaction as the page's raw write, so a mapping error
-rolls the page back and the run fails with its cursor unchanged.
+MOCO and TeamOS map into `core` today, so the loop stays source-free: it calls the hooks the
+source registered. A hook runs in the same transaction as the page raw write, so a mapping
+error rolls the page back and the run fails with its cursor unchanged.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -12,6 +12,7 @@ from sqlalchemy import TextClause
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
+from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
 from aiad.sync.contract import RawRecord
 from aiad.sync.queue import enqueue
 
@@ -27,7 +28,8 @@ class SourceHooks:
 
 
 HOOKS: Mapping[str, SourceHooks] = {
-    "moco": SourceHooks(after_page=map_moco, after_run=map_deferred_time_entries)
+    "moco": SourceHooks(after_page=map_moco, after_run=map_deferred_time_entries),
+    "notion": SourceHooks(after_page=map_teamos, after_run=map_deferred_links),
 }
 
 
