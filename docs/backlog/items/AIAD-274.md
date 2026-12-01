@@ -2,7 +2,7 @@
 key: AIAD-274
 type: task
 title: Map Jira and TeamOS records from raw into core after each sync page
-status: ready
+status: in_progress
 parent: AIAD-20
 labels:
   - backend
@@ -26,3 +26,4 @@ Gap found in AIAD-270: only MOCO pages are mapped from `raw` into `core` (`sync/
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-01 (backend-engineer): ready -> in_progress
