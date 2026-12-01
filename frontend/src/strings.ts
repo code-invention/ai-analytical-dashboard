@@ -19,6 +19,10 @@ export const strings = {
   signOutFailed: 'Could not sign out. Try again.',
   loadFailed: 'Could not load your account. Reload the page to try again.',
   signIn: 'Sign in again',
+  freshnessLabel: 'Data freshness',
+  freshnessNever: 'never synced',
+  freshnessWarning: 'Warning',
+  freshnessLoadFailed: 'Could not load the sync status.',
 };
 
 export const widgetStrings = {
