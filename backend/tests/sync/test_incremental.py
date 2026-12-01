@@ -8,7 +8,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
-from aiad.sync.incremental import make_incremental_handler, run_incremental
+from aiad.sync.incremental import (
+    SYNC_SINCE_SAFETY_MARGIN,
+    make_incremental_handler,
+    run_incremental,
+)
 from aiad.sync.queue import Job
 from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules, enqueue_due
 from aiad.tenancy.worker import run_job
@@ -39,6 +43,7 @@ class PagedConnector:
         self._description = ConnectorDescription(source, {"issue": ALLOWLIST})
         self.kill_after = kill_after
         self.cursors: list[str | None] = []
+        self.sinces: list[datetime | None] = []
 
     def describe(self) -> ConnectorDescription:
         return self._description
@@ -49,8 +54,11 @@ class PagedConnector:
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         raise NotImplementedError
 
-    async def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+    async def incremental(
+        self, cursor: str | None, since: datetime | None
+    ) -> AsyncIterator[SyncPage]:
         self.cursors.append(cursor)
+        self.sinces.append(since)
         for n in range(int(cursor[1:]) if cursor else 1, PAGES + 1):
             if self.kill_after is not None and n > self.kill_after:
                 raise Killed
@@ -233,3 +241,51 @@ async def test_req075_first_incremental_tick_is_due_at_startup_not_one_interval_
         assert job.next_run_time - datetime.now(UTC) < timedelta(seconds=5)
     finally:
         scheduler.shutdown(wait=False)
+
+
+RUN_AT = (
+    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, started_at, ended_at, error)"
+    " VALUES (:t, :s, :jt, :st, :at, :at, CASE WHEN :st = 'failed' THEN 'Boom' END)"
+)
+T = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-075")
+async def test_req075_since_is_the_last_success_start_minus_margin_and_a_failure_does_not_move_it(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source, backfilled=False)
+    for job_type, status, at in (
+        ("incremental", "success", T),
+        ("incremental", "failed", T + timedelta(hours=1)),
+        ("backfill", "failed", T + timedelta(hours=2)),
+    ):
+        _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt=job_type, st=status, at=at)
+    connector = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, connector)
+    assert connector.sinces == [T - SYNC_SINCE_SAFETY_MARGIN]
+    assert connector.sinces[0] is not None and connector.sinces[0].tzinfo is not None
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+async def test_req008_first_incremental_after_a_backfill_starts_at_the_backfill_start(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source, backfilled=False)
+    _exec(migrated_url, RUN_AT, t=TENANT, s=source, jt="backfill", st="success", at=T)
+    connector = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, connector)
+    assert connector.sinces == [T - timedelta(minutes=10)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-008")
+async def test_req008_without_a_successful_run_since_is_none(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source, backfilled=False)
+    connector = PagedConnector(source)
+    await run_incremental(worker_engine, TENANT, source, connector)
+    assert connector.sinces == [None]

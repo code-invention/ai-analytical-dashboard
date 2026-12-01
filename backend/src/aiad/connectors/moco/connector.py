@@ -2,8 +2,9 @@
 
 Read-only: every call is a GET through `SourceClient`. The allowlists below are the only fields
 that reach `raw` (REQ-077): no birthday, IBAN, address, salary, absence type or description.
-A cursor is `<entity>:<page>:<window>`. The window (backfill `<from>:<to>`, incremental `<since>`)
-is fixed when the run starts, so a restart on a later day resumes with the same window.
+A cursor is `<entity>:<page>:<window>`. The window (backfill `<from>:<to>` as ISO dates,
+incremental `<since>` as `%Y%m%dT%H%M%SZ`, without colons) is fixed when the run starts, so a
+restart on a later day resumes with the same window.
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -14,7 +15,7 @@ from typing import Any
 import structlog
 
 from aiad.connectors.moco.areas import DEFAULT_ENTITIES
-from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
 logger = structlog.get_logger()
@@ -23,7 +24,7 @@ SOURCE = "moco"
 API = "/api/v1"
 PAGE_SIZE = 100
 BACKFILL_MONTHS = 24
-# The sync core keeps no watermark yet: re-read what changed in the last N days (by modification
+# Fallback with no successful run yet: re-read what changed in the last N days (by modification
 # time, so an edit to an old record is found); hashes skip unchanged rows.
 INCREMENTAL_DAYS = 35
 
@@ -122,14 +123,19 @@ _RANGE = {
 _RETAINED = frozenset({"employment", "absence", "time_entry", "invoice", "planned_billing"})
 
 
+_SINCE_FORMAT = "%Y%m%dT%H%M%SZ"
+
+
 @dataclass(frozen=True)
 class _Window:
-    """Backfill: dated `start`..`end`. Incremental (`end` is None): changed after `start`."""
+    """Backfill: dated `start`..`end`. Incremental (`end` is None): changed after `start` (UTC)."""
 
-    start: date
+    start: date | datetime
     end: date | None = None
 
     def encode(self) -> str:
+        if isinstance(self.start, datetime):
+            return self.start.strftime(_SINCE_FORMAT)
         return self.start.isoformat() + (f":{self.end.isoformat()}" if self.end else "")
 
 
@@ -159,9 +165,12 @@ class MocoConnector:
         today = self._today()
         return self._run(cursor, _Window(_months_back(today, BACKFILL_MONTHS), today))
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
-        today = self._today()
-        return self._run(cursor, _Window(today - timedelta(days=INCREMENTAL_DAYS)))
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        start = require_utc(since)
+        if start is None:
+            day = self._today() - timedelta(days=INCREMENTAL_DAYS)
+            start = datetime.combine(day, time.min, UTC)
+        return self._run(cursor, _Window(start.replace(microsecond=0)))
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         today = self._today()
@@ -274,7 +283,7 @@ class MocoConnector:
             params["years"] = ",".join(str(y) for y in range(last - 2, last + 1))
         elif window.end is None:
             # All four endpoints take MOCO's global `updated_after` filter (UTC).
-            since = datetime.combine(window.start, time.min, UTC)
+            since = _as_utc(window.start)
             params["updated_after"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         elif entity in _RANGE:
             # Absences are kept for the rolling window plus the current year (architecture).
@@ -350,12 +359,17 @@ def _parse_cursor(cursor: str | None) -> tuple[str, int, _Window | None]:
     if not rest:  # Cursor from before windows were stored: the caller uses a fresh window.
         return entity, int(page), None
     try:
+        if len(rest) == 1 and "-" not in rest[0]:
+            since = datetime.strptime(rest[0], _SINCE_FORMAT).replace(tzinfo=UTC)
+            return entity, int(page), _Window(since)
         dates = [date.fromisoformat(part) for part in rest]
     except ValueError:
         raise ValueError("invalid cursor") from None
-    if len(dates) > 2:
+    if len(dates) == 1:  # Old incremental form: that day, 00:00 UTC.
+        return entity, int(page), _Window(datetime.combine(dates[0], time.min, UTC))
+    if len(dates) != 2:
         raise ValueError("invalid cursor")
-    return entity, int(page), _Window(dates[0], dates[1] if len(dates) == 2 else None)
+    return entity, int(page), _Window(dates[0], dates[1])
 
 
 def _months_back(today: date, months: int) -> date:
@@ -365,3 +379,7 @@ def _months_back(today: date, months: int) -> date:
     # Clamp the day, for example 31 March minus one month.
     next_month = date(year + (month == 11), (month + 1) % 12 + 1, 1)
     return first.replace(day=min(today.day, (next_month - first).days))
+
+
+def _as_utc(start: date | datetime) -> datetime:
+    return start if isinstance(start, datetime) else datetime.combine(start, time.min, UTC)

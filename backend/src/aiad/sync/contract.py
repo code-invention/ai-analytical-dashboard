@@ -6,6 +6,7 @@ core owns scheduling, cursors, run logs and the single raw write path (`write_ra
 
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -43,6 +44,15 @@ class SyncPage:
     next_cursor: str | None
 
 
+def require_utc(since: datetime | None) -> datetime | None:
+    """Fail fast on a naive `since`: a wrong window would silently miss changes."""
+    if since is None:
+        return None
+    if since.tzinfo is None or since.utcoffset() is None:
+        raise ValueError("since must be timezone-aware")
+    return since.astimezone(UTC)
+
+
 @runtime_checkable
 class Connector(Protocol):
     def describe(self) -> ConnectorDescription: ...
@@ -51,7 +61,9 @@ class Connector(Protocol):
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]: ...
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]: ...
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        """Changes since `since` (timezone-aware UTC); None means the default window."""
+        ...
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         """Source IDs that still exist in the source, per entity."""

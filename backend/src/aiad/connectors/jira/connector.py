@@ -1,21 +1,25 @@
 """Jira Cloud connector (REQ-004, REQ-010, REQ-077): read-only, selected projects, never TAL.
 
-Entities: issue, sprint, issue_status_change. The cursor of a page is `issues:<token>`; the
-first page of a run holds the sprints and its cursor is `issues:`. An incremental run reads
-issues updated in the last `INCREMENTAL_WINDOW` and relies on the idempotent upsert, so the
-hourly schedule overlaps on purpose.
+Entities: issue, sprint, issue_status_change. The cursor of a backfill page is `issues:<token>`;
+the first page of a run holds the sprints and its cursor is `issues:`. An incremental run reads
+issues updated since `since` (default: the last `INCREMENTAL_MINUTES`) with a relative JQL clause
+in minutes, because an absolute date would use the time zone of the API user. Its cursor is
+`issues:<minutes>:<token>`, so a resumed run keeps the JQL its token belongs to. The idempotent
+upsert absorbs the overlap.
 """
 
 import re
-from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from math import ceil
 from typing import Any
 
 from aiad.connectors.jira import mapping
-from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
 SOURCE = "jira"
-INCREMENTAL_WINDOW = "-2h"
+INCREMENTAL_MINUTES = 120
 DEFAULT_SPRINT_FIELD = "customfield_10020"
 PAGE_SIZE = 100
 MAX_COMMENT_PAGES = 20
@@ -43,8 +47,10 @@ class JiraConnector:
         projects: Sequence[str],
         *,
         sprint_field: str = DEFAULT_SPRINT_FIELD,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._client = client
+        self._clock = clock
         self._projects = selected_projects(projects)
         self._sprint_field = sprint_field
 
@@ -55,10 +61,10 @@ class JiraConnector:
         return (await self._client.get("/rest/api/3/myself")).status_code == 200
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
-        return self._run(cursor, since=None)
+        return self._run(cursor, incremental=False, since=None)
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
-        return self._run(cursor, since=INCREMENTAL_WINDOW)
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        return self._run(cursor, incremental=True, since=require_utc(since))
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         if not self._projects:
@@ -107,20 +113,27 @@ class JiraConnector:
         clause = f" AND updated >= {since}" if since else ""
         return f"project in ({projects}){clause} ORDER BY id ASC"
 
-    async def _run(self, cursor: str | None, since: str | None) -> AsyncIterator[SyncPage]:
+    async def _run(
+        self, cursor: str | None, *, incremental: bool, since: datetime | None
+    ) -> AsyncIterator[SyncPage]:
         if not self._projects:
             yield SyncPage([], None)
             return
         resume = cursor is not None and cursor.startswith(_CURSOR)
+        token = cursor[len(_CURSOR) :] if resume and cursor else None
+        minutes: int | None = None
+        if incremental:
+            # Fixed once per run: the page token belongs to the JQL that produced it.
+            minutes, token = self._incremental_window(token, since)
         if not resume:
             sprints = [
                 RawRecord("sprint", str(s["id"]), mapping.map_sprint(s))
                 async for s in self._sprints()
             ]
             yield SyncPage(sprints, _CURSOR)
-        token = cursor[len(_CURSOR) :] if resume and cursor else None
+        clause = None if minutes is None else f"-{minutes}m"
         async for page_issues, next_token in self._issue_pages(
-            token, since, self._fields(), expand=True
+            token, clause, self._fields(), expand=True
         ):
             records: list[RawRecord] = []
             for raw in page_issues:
@@ -130,7 +143,24 @@ class JiraConnector:
                     RawRecord("issue_status_change", source_id, fields)
                     for source_id, fields in mapping.status_changes(full)
                 )
-            yield SyncPage(records, None if next_token is None else f"{_CURSOR}{next_token}")
+            prefix = _CURSOR if minutes is None else f"{_CURSOR}{minutes}:"
+            yield SyncPage(records, None if next_token is None else f"{prefix}{next_token}")
+
+    def _incremental_window(
+        self, stored: str | None, since: datetime | None
+    ) -> tuple[int, str | None]:
+        """Minutes back and the page token to use. A stored window is kept while it reaches
+        `since`; an old cursor without one, or a window that no longer reaches, starts again."""
+        now = self._clock()
+        fresh = INCREMENTAL_MINUTES
+        if since is not None:
+            fresh = max(1, ceil((now - since).total_seconds() / 60))
+        minutes, _, token = (stored or "").partition(":")
+        if minutes.isascii() and minutes.isdigit() and token:
+            kept = int(minutes)
+            if since is None or now - timedelta(minutes=kept) <= since:
+                return kept, token
+        return fresh, None
 
     async def _with_full_changelog(self, raw: Mapping[str, Any]) -> Mapping[str, Any]:
         """Search results cap the embedded changelog; page the rest and merge by history id."""

@@ -62,7 +62,7 @@ class PagedConnector:
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._pages(cursor)
 
-    def incremental(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
         return self._pages(cursor)
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:

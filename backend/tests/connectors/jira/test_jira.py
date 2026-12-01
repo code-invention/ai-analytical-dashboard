@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -23,6 +24,7 @@ USER = {
     "emailAddress": "s@example.test",
 }
 ISO = "2026-01-05T09:00:00.000+0000"
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 Data = dict[str, list[dict[str, Any]]]
 
@@ -109,16 +111,21 @@ def router() -> Iterator[respx.MockRouter]:
 
 
 def build(
-    router: respx.MockRouter, projects: list[str], data: Data, pages: int = 1
+    router: respx.MockRouter,
+    projects: list[str],
+    data: Data,
+    pages: int = 1,
+    now: datetime = NOW,
 ) -> tuple[JiraConnector, CallRecorder]:
     recorder = CallRecorder(make_responder(data, pages))
     recorder.install(router)
     client = SourceClient("jira", BASE, RequestBudget(limit=10_000, window_seconds=60))
-    return JiraConnector(client, projects), recorder
+    return JiraConnector(client, projects, clock=lambda: now), recorder
 
 
 async def collect(conn: JiraConnector, mode: str = "backfill") -> list[RawRecord]:
-    return [record async for page in getattr(conn, mode)(None) for record in page.records]
+    args = (None, None) if mode == "incremental" else (None,)
+    return [record async for page in getattr(conn, mode)(*args) for record in page.records]
 
 
 def stored(records: list[RawRecord]) -> list[dict[str, Any]]:
@@ -219,7 +226,7 @@ async def test_req004_paging_and_resume_cursor(router: respx.MockRouter) -> None
 async def test_req004_incremental_filters_by_updated(router: respx.MockRouter) -> None:
     conn, recorder = build(router, ["ABC"], {"ABC": [issue(2, "ABC")]})
     await collect(conn, "incremental")
-    assert any("updated >= -2h" in c.url.params.get("jql", "") for c in recorder.calls)
+    assert any("updated >= -120m" in c.url.params.get("jql", "") for c in recorder.calls)
 
 
 @pytest.mark.req("REQ-004")
@@ -460,3 +467,67 @@ async def test_req004_live_lookup_pages_all_comments(router: respx.MockRouter) -
     client = SourceClient("jira", BASE, RequestBudget(limit=100, window_seconds=60))
     result = await JiraConnector(client, ["ABC"]).live_lookup("comments", "ABC-2")
     assert [c["body"] for c in result["comments"]] == ["c1", "c2", "c3"]
+
+
+def _search(recorder: CallRecorder) -> list[httpx.Request]:
+    return [c for c in recorder.calls if c.url.path == "/rest/api/3/search/jql"]
+
+
+def _two_issues() -> Data:
+    return {"ABC": [issue(2, "ABC"), issue(3, "ABC")]}
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_incremental_sends_a_relative_clause_in_minutes_on_every_page(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router, ["ABC"], _two_issues(), pages=2)
+    since = NOW - timedelta(hours=3, minutes=5)
+    pages = [p async for p in conn.incremental(None, since)]
+    assert [p.next_cursor for p in pages] == ["issues:", "issues:185:t2", None]
+    jql = [c.url.params["jql"] for c in _search(recorder)]
+    assert len(jql) == 2
+    assert all("updated >= -185m" in q for q in jql)
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_resume_inside_the_window_keeps_the_jql_and_the_token(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router, ["ABC"], _two_issues(), pages=2)
+    since = NOW - timedelta(minutes=185)  # now - 185 min == since: still reaches back
+    _ = [p async for p in conn.incremental("issues:185:t2", since)]
+    (call,) = _search(recorder)
+    assert "updated >= -185m" in call.url.params["jql"]
+    assert call.url.params["nextPageToken"] == "t2"
+    assert not any("agile" in c.url.path for c in recorder.calls)
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_late_resume_starts_again_from_the_first_page(
+    router: respx.MockRouter,
+) -> None:
+    since = NOW - timedelta(minutes=185)
+    late, recorder = build(router, ["ABC"], _two_issues(), pages=2, now=NOW + timedelta(minutes=10))
+    _ = [p async for p in late.incremental("issues:185:t2", since)]
+    first = _search(recorder)[0]
+    assert "nextPageToken" not in first.url.params
+    assert "updated >= -195m" in first.url.params["jql"]
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_old_incremental_cursor_starts_again_from_the_first_page(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router, ["ABC"], _two_issues(), pages=2)
+    _ = [p async for p in conn.incremental("issues:t2", NOW - timedelta(minutes=185))]
+    first = _search(recorder)[0]
+    assert "nextPageToken" not in first.url.params
+    assert "updated >= -185m" in first.url.params["jql"]
+
+
+@pytest.mark.req("REQ-008")
+async def test_req008_naive_since_is_rejected(router: respx.MockRouter) -> None:
+    conn, _ = build(router, ["ABC"], {})
+    with pytest.raises(ValueError, match="timezone-aware"):
+        conn.incremental(None, datetime(2026, 11, 30, 10, 0))
