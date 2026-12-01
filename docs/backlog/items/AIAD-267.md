@@ -2,7 +2,7 @@
 key: AIAD-267
 type: task
 title: Add the aiad moco-areas CLI to show and set the per-tenant MOCO area config
-status: in_review
+status: done
 parent: AIAD-264
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-267.md](../../tasks/AIAD-267.md) · Requirements: REQ-08
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01: ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
