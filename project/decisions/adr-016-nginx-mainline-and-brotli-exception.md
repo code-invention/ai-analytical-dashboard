@@ -30,3 +30,12 @@ ADR-001 says that `web` (nginx) serves the static frontend build. The image was 
 - The frontend image is on nginx mainline. Future moves between nginx lines need a Tech Lead decision (AIAD-236 keeps them manual).
 - One critical CVE is open in the frontend image until AIAD-252 is done, at the latest until 2026-12-18.
 - If the image scan moves into CI later, this exception goes into that gate with the same expiry date, like the picomatch exception in `scripts/audit-gate.mjs` (AIAD-249).
+
+## Amendment 2026-12-01: brotli-libs upgrade layer; the exception ends
+The Tech Lead chose option (a) on 2026-12-01 and moved its start forward from 2026-12-11 (AIAD-252). Sprint 1 can then close without an open critical CVE.
+- **Why the layer exists:** the upstream `1.31-alpine` digest (`sha256:b5047b9b…`, pushed 2026-10-19) still ships brotli-libs 1.2.0-r1. No fixed upstream image and no Dependabot PR exist. Alpine 3.24 `main` has brotli-libs 1.2.1-r0.
+- **What changed:** `frontend/Dockerfile` keeps the upstream digest pin. It runs `apk upgrade --no-cache brotli-libs` as root and fails the build if the installed version is lower than 1.2.1-r0. Then it returns to the unprivileged user (uid 101).
+- **Removal:** remove the layer as soon as the upstream image ships brotli-libs >= 1.2.1-r0. A Dependabot digest PR is the trigger. The code-reviewer of that PR checks the version on the built image.
+- **Exception ends:** the CVE-2026-111497 exception in this ADR ends with this change, before its expiry date of 2026-12-18. The Trivy scan of the built image shows no CVE-2026-111497. No allowlist entry exists in CI or in the scanner configuration, so nothing needs removal there. Any new critical CVE in the image needs a new Tech Lead decision.
+- **Trade-off accepted:** the image differs from the official digest by one package layer. This is the drift that the alternatives table lists for option 3.
+- Checks 1 to 4 of "How the expiry gets checked" no longer apply.

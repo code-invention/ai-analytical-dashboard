@@ -7,6 +7,14 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
+# ADR-016 (AIAD-252): upstream still ships brotli-libs 1.2.0-r1 (CVE-2026-111497).
+# Remove this layer once the upstream digest ships brotli-libs >= 1.2.1-r0.
+USER root
+RUN apk upgrade --no-cache brotli-libs \
+    && v="$(apk list --installed brotli-libs | sed -E 's/^brotli-libs-([^ ]+) .*/\1/')" \
+    && echo "brotli-libs $v" \
+    && [ "$(apk version -t "$v" 1.2.1-r0)" != "<" ]
+USER 101
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
