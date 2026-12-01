@@ -1,0 +1,191 @@
+"""TeamOS raw-to-core mapping on synthetic pages, on the tenant session (RLS)."""
+
+from collections.abc import AsyncIterator, Sequence
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from aiad.connectors.teamos.connector import SOURCE
+from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
+from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.sync.contract import ConnectorDescription, RawRecord
+from aiad.sync.hooks import HOOKS
+from aiad.sync.raw_writer import write_raw
+from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.tenancy.worker import run_job
+from db.conftest import migrated_url, owner_url  # noqa: F401
+from sync.conftest import OTHER_TENANT, TENANT, worker_engine  # noqa: F401
+
+DESCRIPTION = ConnectorDescription(SOURCE, ALLOWLISTS)
+CLIENT = "cccccccc000000000000000000000001"
+PROJECT = "dddddddd000000000000000000000001"
+TABLES = ("core.document", "core.project", "core.client")
+
+
+def _client(name: str | None = "Synthetic Client") -> RawRecord:
+    return RawRecord("client", CLIENT, {"name": name, "status": "Active", "industry": "SYN"})
+
+
+def _project(client_ids: list[str], name: str | None = "Synthetic Project") -> RawRecord:
+    payload = {"name": name, "client_ids": client_ids, "status": "Running", "team_ids": ["u-1"]}
+    return RawRecord("project", PROJECT, payload)
+
+
+def _document(source_id: str, kind: str, title: str | None = "Synthetic Doc") -> RawRecord:
+    payload = {
+        "title": title,
+        "url": f"https://example.invalid/{source_id}",
+        "last_edited": "2026-11-30T10:15:00.000Z",
+        "kind": kind,
+    }
+    return RawRecord("document", source_id, payload)
+
+
+FULL_PAGE = (
+    _client(),
+    _project([CLIENT]),
+    _document(CLIENT, "client"),
+    _document(PROJECT, "project"),
+)
+
+
+async def _page(engine: AsyncEngine, records: Sequence[RawRecord]) -> Any:
+    async def job(session: AsyncSession) -> Any:
+        await write_raw(session, TENANT, DESCRIPTION, records)
+        return await map_teamos(session, TENANT, records)
+
+    return await run_job(engine, TENANT, job)
+
+
+async def _end(engine: AsyncEngine) -> int:
+    return await run_job(engine, TENANT, lambda s: map_deferred_links(s, TENANT))
+
+
+async def _scalars(engine: AsyncEngine, sql: str) -> list[Any]:
+    async with tenant_session(engine, TenantContext(TENANT, "test", ("worker",))) as session:
+        return list((await session.execute(text(sql))).scalars())
+
+
+async def _count(engine: AsyncEngine, table: str, where: str = "true") -> int:
+    sql = f"SELECT count(*) FROM {table} WHERE {where}"  # noqa: S608
+    return int((await _scalars(engine, sql))[0])
+
+
+@pytest.fixture
+async def db(worker_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+    async def wipe(session: AsyncSession) -> None:
+        for table in TABLES:
+            await session.execute(text(f"DELETE FROM {table} WHERE source = 'notion'"))  # noqa: S608
+        await session.execute(text("DELETE FROM raw.record WHERE source = 'notion'"))
+
+    await run_job(worker_engine, TENANT, wipe)
+    yield worker_engine
+    await run_job(worker_engine, TENANT, wipe)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+@pytest.mark.req("REQ-016")
+async def test_req005_a_page_maps_client_project_and_both_documents(db: AsyncEngine) -> None:
+    counts = await _page(db, FULL_PAGE)
+    assert (counts.upserted, counts.skipped) == (4, 0)
+    assert await _scalars(db, "SELECT name FROM core.client") == ["Synthetic Client"]
+    linked = await _scalars(
+        db,
+        "SELECT p.name || '|' || p.status || '|' || c.name FROM core.project p"
+        " JOIN core.client c ON c.id = p.client_id",
+    )
+    assert linked == ["Synthetic Project|Running|Synthetic Client"]
+    assert await _count(db, "core.document") == 2
+    assert (
+        await _count(db, "core.document", f"source_id = '{CLIENT}' AND client_id IS NOT NULL") == 1
+    )
+    assert (
+        await _count(db, "core.document", f"source_id = '{PROJECT}' AND project_id IS NOT NULL")
+        == 1
+    )
+    edited = await _scalars(db, "SELECT DISTINCT last_edited_at::text FROM core.document")
+    assert edited == ["2026-11-30 10:15:00+00"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_a_project_before_its_client_is_linked_at_run_end(db: AsyncEngine) -> None:
+    await _page(db, [_project([CLIENT]), _document(CLIENT, "client")])
+    assert await _count(db, "core.project", "client_id IS NOT NULL") == 0
+    await _page(db, [_client()])
+    assert await _end(db) == 2
+    assert await _count(db, "core.project", "client_id IS NOT NULL") == 1
+    assert await _count(db, "core.document", "client_id IS NOT NULL") == 1
+    assert await _end(db) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_the_first_existing_client_wins_and_unknown_ones_are_ignored(
+    db: AsyncEngine,
+) -> None:
+    await _page(db, [_client(), _project(["eeeeeeee000000000000000000000009", CLIENT])])
+    assert await _count(db, "core.project", "client_id IS NOT NULL") == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+async def test_req005_the_same_page_twice_creates_no_duplicates(db: AsyncEngine) -> None:
+    await _page(db, FULL_PAGE)
+    before = [await _count(db, t) for t in TABLES]
+    await _page(db, FULL_PAGE)
+    after = [await _count(db, t) for t in TABLES]
+    assert before == after == [2, 1, 1]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+async def test_req005_a_record_without_a_name_is_skipped_and_counted(db: AsyncEngine) -> None:
+    page = [_client(None), _project([], name="  "), _document("ffff", "page", title=None)]
+    counts = await _page(db, page)
+    assert (counts.upserted, counts.skipped) == (0, 3)
+    assert [await _count(db, t) for t in TABLES] == [0, 0, 0]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-077")
+async def test_req077_a_field_outside_the_allowlist_does_not_reach_core(db: AsyncEngine) -> None:
+    raw = RawRecord("client", CLIENT, {"name": "Synthetic Client", "phone": "SYN-SECRET"})
+    counts = await run_job(db, TENANT, lambda s: map_teamos(s, TENANT, [raw]))
+    assert counts.upserted == 1
+    assert await _scalars(db, "SELECT name FROM core.client") == ["Synthetic Client"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_a_mapping_error_rolls_back_the_raw_and_core_rows_of_the_page(
+    db: AsyncEngine,
+) -> None:
+    page = [*FULL_PAGE, RawRecord("deal", "1", {})]
+
+    async def job(session: AsyncSession) -> None:
+        await write_raw(session, TENANT, DESCRIPTION, FULL_PAGE)
+        await map_teamos(session, TENANT, page)
+
+    with pytest.raises(ValueError, match="does not map"):
+        await run_job(db, TENANT, job)
+    assert await _count(db, "raw.record", "source = 'notion'") == 0
+    assert await _count(db, "core.client") == 0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_another_tenant_sees_no_teamos_rows(db: AsyncEngine) -> None:
+    await _page(db, FULL_PAGE)
+    async with tenant_session(db, TenantContext(OTHER_TENANT, "test", ("worker",))) as session:
+        assert (await session.execute(text("SELECT count(*) FROM core.client"))).scalar() == 0
+
+
+@pytest.mark.req("REQ-016")
+def test_req016_the_notion_source_registers_the_page_and_run_end_steps() -> None:
+    hooks = HOOKS[SOURCE]
+    assert hooks.after_page is map_teamos
+    assert hooks.after_run is map_deferred_links
