@@ -27,6 +27,7 @@ from aiad.sync.factories import (
 )
 from aiad.sync.hooks import SourceHooks
 from aiad.sync.queue import Job, claim, enqueue
+from aiad.sync.scheduler import OUTBOX_DISPATCH, build_scheduler, build_schedules
 from aiad.sync.worker import ALL_LANES, process
 from aiad.tenancy.context import MissingTenantContextError
 from aiad.tenancy.worker import run_job
@@ -517,3 +518,12 @@ async def test_req086_moco_with_every_area_off_clears_the_stale_cursor_and_finis
     status = "SELECT status FROM app.sync_run WHERE tenant_id = :t AND source = 'moco'"
     assert [r[0] for r in rows(owner, status)] == ["success"]
     assert not recorder.calls
+
+
+@pytest.mark.req("REQ-021")
+async def test_req021_the_worker_registry_with_valid_ai_settings_starts_the_outbox_dispatch(
+    worker_engine: AsyncEngine,  # noqa: F811
+) -> None:
+    registry = build_registry(worker_engine, SETTINGS)
+    scheduler = build_scheduler(worker_engine, registry, build_schedules(60))
+    assert OUTBOX_DISPATCH in [job.id for job in scheduler.get_jobs()]
