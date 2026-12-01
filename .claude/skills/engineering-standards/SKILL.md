@@ -27,6 +27,11 @@ description: Code-invention coding standards - style and comments, design princi
 ## Accessibility
 - Frontends meet WCAG 2.1 AA: semantic HTML, keyboard navigation, contrast. Checked in review and by automated axe/Playwright checks.
 
+## Design system
+- When `design.provider` in `project/project.yaml` is `claude-design`, the artifacts at `design.url` (UI boards) and `design.design_system_url` (tokens and component rules) are the design source of truth. Agents read them with the Artifact tool. UI uses the semantic tokens. No raw hex colors, fonts or arbitrary spacing in components.
+- If the Artifact tool is unavailable or a read fails, UI work stops and the item gets a comment with the failed link. Never guess a style.
+- A design change is made in the artifact first; never change a design value in code only.
+
 ## Required docs
 - README and `docs/runbook.md`; ADRs for key choices; API docs from the OpenAPI spec; at release `docs/user-guide.md` and `docs/handover.md`.
 - Update docs in the same PR when behaviour changes.
