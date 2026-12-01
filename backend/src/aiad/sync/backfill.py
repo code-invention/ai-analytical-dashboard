@@ -7,7 +7,7 @@ idempotent, so a replayed page creates no duplicate. The connector decides the 2
 
 import json
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
@@ -17,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.hooks import HOOKS, SourceHooks, finish_run
 from aiad.sync.queue import Job, enqueue
 from aiad.sync.raw_writer import write_raw
 from aiad.sync.runs import record_run
@@ -102,6 +103,7 @@ async def run_backfill(
 
     cursor = await run_job(engine, tenant_id, start)
     description = connector.describe()
+    hooks = HOOKS.get(source, SourceHooks())
     async with record_run(engine, tenant_id, source, "backfill") as counts:
         async for page in connector.backfill(cursor):
             by_entity: dict[str, list[RawRecord]] = defaultdict(list)
@@ -112,16 +114,20 @@ async def run_backfill(
                 session: AsyncSession,
                 groups: dict[str, list[RawRecord]] = by_entity,
                 after: str | None = page.next_cursor,
+                page_records: Sequence[RawRecord] = page.records,
             ) -> None:
                 for entity, records in groups.items():
                     result = await write_raw(session, tenant_id, description, records)
                     counts.add(result, len(records), entity)
+                if hooks.after_page is not None:
+                    await hooks.after_page(session, tenant_id, page_records)
                 if after is None:
                     await session.execute(_CLEAR_CURSOR, key)
                 else:
                     await session.execute(_SAVE_CURSOR, {**key, "v": json.dumps(after)})
 
             await run_job(engine, tenant_id, checkpoint)
+    await finish_run(engine, tenant_id, source)
 
 
 def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

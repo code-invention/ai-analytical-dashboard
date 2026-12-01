@@ -3,7 +3,7 @@ key: AIAD-270
 type: task
 title: "Wire the sync worker: register sync.backfill and sync.incremental with
   per-source connector factories"
-status: ready
+status: in_progress
 parent: AIAD-20
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-270.md](../../tasks/AIAD-270.md) · Requirements: REQ-00
 ## Log
 - 2026-11-30 (planner): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-01 (backend-engineer): ready -> in_progress

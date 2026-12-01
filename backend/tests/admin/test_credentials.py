@@ -10,13 +10,13 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aiad.admin.connectors import ConnectorFactory, ConnectorSetup
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, parse_key, seal, unseal
+from aiad.sync.factories import ConnectorFactory, ConnectorSetup
 from aiad.sync.http import RateLimitedError
 from sync.fake import FakeConnector
 
@@ -300,8 +300,18 @@ async def test_req002_test_without_credentials_is_409_and_without_a_connector_50
 ) -> None:
     async with _client(_app(app_engine, factories={"moco": _Factory(True)})) as client:
         assert (await client.post(TEST)).status_code == 409
-    async with _client(_app(app_engine)) as client:
+    async with _client(_app(app_engine, factories={})) as client:
         assert (await client.post(TEST)).status_code == 501
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_app_without_factory_argument_has_the_source_factories(
+    app_engine: AsyncEngine,
+) -> None:
+    # As the container starts it: create_app() gets no factories, so test-connection is not 501.
+    async with _client(_app(app_engine)) as client:
+        assert (await client.post(TEST)).status_code == 409
 
 
 @pytest.mark.integration

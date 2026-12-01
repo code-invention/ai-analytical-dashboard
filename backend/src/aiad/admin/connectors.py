@@ -5,9 +5,6 @@ stored credentials in memory, runs `test_connection()` and returns a fixed messa
 exception text could echo a request and with it a secret, so only the class name is shown.
 """
 
-from collections.abc import Callable, Mapping
-from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -26,8 +23,14 @@ from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
 from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
-from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
+from aiad.sync.factories import (
+    DEFAULT_LIMIT,
+    DEFAULT_WINDOW_SECONDS,
+    ConnectorFactory,
+    ConnectorSetup,
+    fixed_base_url,
+)
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
@@ -36,22 +39,8 @@ from aiad.tenancy.deps import TenantSession
 
 log = structlog.get_logger()
 
-# Until a source documents its limits, the budget starts conservative: 30 requests a minute.
-DEFAULT_LIMIT = 60
-DEFAULT_WINDOW_SECONDS = 60
 NOT_CONFIGURED = "Credential storage is not configured."
 
-
-@dataclass(frozen=True)
-class ConnectorSetup:
-    source: str
-    base_url: str
-    credentials: Mapping[str, str]
-    budget: RequestBudget
-
-
-# A connector module registers one factory per source; the context manager closes its client.
-ConnectorFactory = Callable[[ConnectorSetup], AbstractAsyncContextManager[Connector]]
 
 router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
 
@@ -75,12 +64,6 @@ def _known_source(source: str) -> str:
     if source not in API_SOURCES:
         raise HTTPException(status_code=404, detail="Unknown source.")
     return API_TO_INTERNAL.get(source, source)
-
-
-def _fixed_base_url(source: str) -> str | None:
-    """Sources with one API host (Notion, HubSpot) need no base URL from the Admin."""
-    host = SOURCE_HOSTS[source][0]
-    return None if host.startswith("*.") else f"https://{host}"
 
 
 def _key(settings: Settings) -> bytes | None:
@@ -127,7 +110,7 @@ async def put_credentials(
     key = _key(request.app.state.settings)
     if key is None:
         return problem(503, "Not configured", NOT_CONFIGURED, path)
-    if _fixed_base_url(source) is None:
+    if fixed_base_url(source) is None:
         try:
             base_url = validate_base_url(source, body.baseUrl or "")
         except InvalidBaseUrlError:
@@ -180,7 +163,7 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
         ).scalar_one_or_none()
     if credentials is None:
         return problem(409, "No credentials", "Save credentials for this source first.", path)
-    base_url = _fixed_base_url(source) or (config or {}).get("baseUrl", "")
+    base_url = fixed_base_url(source) or (config or {}).get("baseUrl", "")
     # One budget per (tenant, source) in this API process; the worker keeps its own.
     budgets: dict[tuple[str, str], RequestBudget] = state.budgets
     budget = budgets.setdefault(
@@ -188,7 +171,9 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
         budget_for(settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
     )
     try:
-        async with factory(ConnectorSetup(source, base_url, credentials, budget)) as connector:
+        async with factory(
+            ConnectorSetup(source, base_url, credentials, budget, config or {})
+        ) as connector:
             ok = await connector.test_connection()
     except RateLimitedError:
         # Retry later, not a failed run (REQ-011).
