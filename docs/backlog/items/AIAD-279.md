@@ -1,0 +1,27 @@
+---
+key: AIAD-279
+type: task
+title: Register the HubSpot connector in the sync worker factories
+status: backlog
+parent: AIAD-18
+labels:
+  - backend
+  - risk:high
+  - sprint-2
+estimate: S
+---
+## Goal
+Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the worker can run the HubSpot connector from AIAD-153. Without it, `open_connector(..., "hubspot")` raises `UnknownSourceError` and REQ-006 is not met end to end. From the PR #136 review. Planner: write the brief.
+
+## Areas likely touched
+- `backend/src/aiad/sync/factories.py` (`hubspot_factory`: Bearer private app token, `SourceClient("hubspot", ..., post_allowlist=POST_ALLOWLIST)`, `HubSpotConnector`)
+- `backend/tests/sync/test_factories.py`
+
+## Acceptance checks
+- The worker opens the HubSpot connector with the stored credential; a factory test proves the Bearer header and the POST allow-list.
+
+## Dependencies
+- AIAD-153
+
+## Log
+- 2026-12-01 (orchestrator): created

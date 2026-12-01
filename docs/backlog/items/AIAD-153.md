@@ -2,7 +2,7 @@
 key: AIAD-153
 type: task
 title: Sync HubSpot companies, deals, owners and deal-company links
-status: in_progress
+status: in_review
 parent: AIAD-18
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2030
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/136
 ---
 ## Goal
 The HubSpot connector syncs companies, deals (pipeline, stage, amount, close date, owner), deal-to-company links and owners with backfill and incremental; built and tested on synthetic fixtures; the real sync starts when access exists (OQ-04).
@@ -30,3 +31,4 @@ Brief: [docs/tasks/AIAD-153.md](../../tasks/AIAD-153.md) · Requirements: REQ-00
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (backend-engineer): backlog -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> in_review
