@@ -13,6 +13,7 @@ from typing import Any
 
 import structlog
 
+from aiad.connectors.moco.areas import DEFAULT_ENTITIES
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.http import SourceClient
 
@@ -36,7 +37,17 @@ DESCRIPTION = ConnectorDescription(
         # The schedule's assignment (absence type) and comment are not listed on purpose.
         "absence": frozenset({"id", "date", "user.id"}),
         "time_entry": frozenset(
-            {"id", "date", "hours", "billable", "project.id", "task.id", "user.id"}
+            {
+                "id",
+                "date",
+                "hours",
+                "billable",
+                "project.id",
+                "project.name",
+                "task.id",
+                "task.name",
+                "user.id",
+            }
         ),
         # No contact details (REQ-039): customer name only.
         "customer": frozenset({"id", "name", "active"}),
@@ -120,8 +131,11 @@ class MocoConnector:
         *,
         today: Callable[[], date] = lambda: datetime.now(UTC).date(),
         page_size: int = PAGE_SIZE,
+        areas: frozenset[str] = DEFAULT_ENTITIES,
     ) -> None:
         self._client = client
+        # Entities that are on; a request goes out only for these (REQ-086).
+        self._entities = tuple(e for e in _ENTITIES if e in areas)
         self._today = today
         self._page_size = page_size
 
@@ -143,8 +157,14 @@ class MocoConnector:
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         today = self._today()
         window = _Window(_months_back(today, BACKFILL_MONTHS), today)
-        ids: dict[str, set[str]] = {entity: set() for entity in DESCRIPTION.entities}
-        for entity in _ENTITIES:
+        # Keys only for entities that are on: an off entity must not read as "all deleted".
+        wanted = set(self._entities) | (
+            {"task", "budget"} if "project" in self._entities else set()
+        )
+        ids: dict[str, set[str]] = {
+            entity: set() for entity in DESCRIPTION.entities if entity in wanted
+        }
+        for entity in self._entities:
             page = 1
             while True:
                 items = await self._fetch(entity, page, window)
@@ -165,11 +185,17 @@ class MocoConnector:
 
     async def _run(self, cursor: str | None, fresh: _Window) -> AsyncIterator[SyncPage]:
         entity, page, resumed = _parse_cursor(cursor)
+        entities = self._entities
+        if entity not in entities:  # The cursor's area is off: continue with the next one on.
+            later = [e for e in entities if _ENTITIES.index(e) > _ENTITIES.index(entity)]
+            if not later:
+                return
+            entity, page = later[0], 1
         # Keep the cursor's window only if it has the shape of this run (backfill vs incremental).
         window = resumed if resumed and (resumed.end is None) == (fresh.end is None) else fresh
         tail = window.encode()
-        for index in range(_ENTITIES.index(entity), len(_ENTITIES)):
-            entity = _ENTITIES[index]
+        for index in range(entities.index(entity), len(entities)):
+            entity = entities[index]
             while True:
                 items = await self._fetch(entity, page, window)
                 logger.info("moco_page_fetched", entity=entity, page=page, records=len(items))
@@ -178,8 +204,8 @@ class MocoConnector:
                 more = len(items) >= self._page_size and entity not in _UNPAGED
                 if more:
                     next_cursor: str | None = f"{entity}:{page + 1}:{tail}"
-                elif index + 1 < len(_ENTITIES):
-                    next_cursor = f"{_ENTITIES[index + 1]}:1:{tail}"
+                elif index + 1 < len(entities):
+                    next_cursor = f"{entities[index + 1]}:1:{tail}"
                 else:
                     next_cursor = None
                 yield SyncPage(records, next_cursor)

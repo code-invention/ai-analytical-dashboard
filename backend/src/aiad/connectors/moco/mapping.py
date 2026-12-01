@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 import structlog
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -53,8 +53,8 @@ Row = dict[str, Any]
 @dataclass
 class CoreCounts:
     upserted: int = 0
-    # Rows whose person, project or task is not in core yet. A later run maps a deferred time entry
-    # again from `raw.record` once its project and task exist (map_projects_finance writes them).
+    # Rows whose person is not in core yet. A later run maps a deferred time entry again from
+    # `raw.record` once the person exists.
     deferred: int = 0
 
 
@@ -153,6 +153,7 @@ async def map_people_time(
         PersonIdentity.source,
         {r for _, p in dependants if (r := _ref(p, "user"))},
     )
+    await _upsert_stubs(session, tenant_id, [p for _, p in entries])
     projects = await _resolve(
         session,
         tenant_id,
@@ -210,10 +211,12 @@ async def map_deferred_time_entries(
 ) -> CoreCounts:
     """Map time entries an earlier run deferred; call once per run, not once per page.
 
-    Only entries whose person, project and task now exist are selected, so entries that cannot be
-    mapped yet never use up the limit and starve the rest. Each mapped entry leaves the backlog.
+    Only entries whose person now exists are selected (the project and task rows come from the
+    entry itself), so entries that cannot be mapped yet never use up the limit.
+    Each mapped entry leaves the backlog.
     """
-    project, task, person = (Record.payload[k]["id"].astext for k in ("project", "task", "user"))
+    person = Record.payload["user"]["id"].astext
+    project = Record.payload["project"]["id"].astext
     query = (
         select(Record.source_id, Record.payload)
         .where(
@@ -225,21 +228,11 @@ async def map_deferred_time_entries(
                 TimeEntry.source == SOURCE,
                 TimeEntry.source_id == Record.source_id,
             ),
-            exists().where(
-                Project.tenant_id == tenant_id,
-                Project.source == SOURCE,
-                Project.source_id == project,
-            ),
+            project.is_not(None),
             exists().where(
                 PersonIdentity.tenant_id == tenant_id,
                 PersonIdentity.source == SOURCE,
                 PersonIdentity.external_id == person,
-            ),
-            or_(
-                task.is_(None),
-                exists().where(
-                    Task.tenant_id == tenant_id, Task.source == SOURCE, Task.source_id == task
-                ),
             ),
         )
         .order_by(Record.source_id)
@@ -250,6 +243,57 @@ async def map_deferred_time_entries(
         for source_id, payload in (await session.execute(query)).all()
     ]
     return await map_people_time(session, tenant_id, pending)
+
+
+async def _upsert_stubs(session: AsyncSession, tenant_id: str, entries: Sequence[Payload]) -> None:
+    """Write the ID-and-name project and task rows a time entry points to (REQ-003, OQ-46).
+
+    On conflict only the name changes, and only when the entry carries one, so a full project
+    from the `projects` area keeps its other columns and its name.
+    """
+    projects: dict[str, str | None] = {}
+    tasks: dict[str, tuple[str, str | None]] = {}
+    for p in entries:
+        if project := _ref(p, "project"):
+            projects[project] = p["project"].get("name") or projects.get(project)
+            if task := _ref(p, "task"):
+                tasks[task] = (project, p["task"].get("name") or None)
+    if not projects:
+        return
+    await _upsert_named(session, tenant_id, Project, [(i, n, {}) for i, n in projects.items()])
+    if tasks:
+        ids = await _resolve(
+            session, tenant_id, Project.source_id, Project.id, Project.source, set(projects)
+        )
+        await _upsert_named(
+            session,
+            tenant_id,
+            Task,
+            [(i, n, {"project_id": ids[p]}) for i, (p, n) in tasks.items()],
+        )
+
+
+async def _upsert_named(
+    session: AsyncSession,
+    tenant_id: str,
+    model: type[Project] | type[Task],
+    rows: Sequence[tuple[str, str | None, Row]],
+) -> None:
+    for named in (True, False):
+        values = [
+            {"tenant_id": tenant_id, "source": SOURCE, "source_id": i, "name": n or i} | extra
+            for i, n, extra in rows
+            if bool(n) is named
+        ]
+        if not values:
+            continue
+        stmt = insert(model).values(values)
+        key = ["tenant_id", "source", "source_id"]
+        await session.execute(
+            stmt.on_conflict_do_update(index_elements=key, set_={"name": stmt.excluded.name})
+            if named
+            else stmt.on_conflict_do_nothing(index_elements=key)
+        )
 
 
 async def _resolve(
