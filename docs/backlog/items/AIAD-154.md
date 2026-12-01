@@ -3,7 +3,7 @@ key: AIAD-154
 type: task
 title: Reconcile deleted, deselected and excluded records nightly across raw,
   core, aggregates and index
-status: backlog
+status: ready
 parent: AIAD-21
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-154.md](../../tasks/AIAD-154.md) · Requirements: REQ-00
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-154.md.
 - 2026-11-30 (planner): Dependency AIAD-270 added: the sync.reconcile handler uses its open_connector factory. OQ-47b decided (Tech Lead 2026-11-30): off MOCO areas keep their earlier records; AIAD-269 purge task deleted (key reused for the since task).
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)

@@ -2,7 +2,7 @@
 key: AIAD-152
 type: task
 title: Create curated pipeline and delivery health with agg_issue_daily
-status: backlog
+status: ready
 parent: AIAD-31
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-152.md](../../tasks/AIAD-152.md) · Requirements: REQ-01
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)

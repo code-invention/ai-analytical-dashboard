@@ -3,7 +3,7 @@ key: AIAD-276
 type: task
 title: Wire the outbox and the index.update handler so TeamOS pages are indexed
   from real syncs
-status: backlog
+status: ready
 parent: AIAD-20
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-276.md](../../tasks/AIAD-276.md) · Requirements: REQ-02
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)

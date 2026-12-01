@@ -1,0 +1,29 @@
+---
+key: AIAD-281
+type: task
+title: Map Jira records from raw into core after each sync page (AIAD-274 Part B)
+status: backlog
+parent: AIAD-20
+labels:
+  - backend
+  - risk:high
+  - sprint-2
+estimate: M
+---
+## Goal
+Part B of AIAD-274: map Jira sprints, issues and issue status changes from `raw.record` into `core` after each sync page, through a `jira` entry in `HOOKS`. Part A (TeamOS) merged as PR #138 and closed AIAD-274. Jira is optional and not used now (Tech Lead 2026-11-26).
+
+Brief: [docs/tasks/AIAD-274.md](../../tasks/AIAD-274.md), section "Part B: Jira" · Sprint: 2
+
+## Areas likely touched
+- `backend/src/aiad/connectors/jira/core_mapping.py` (new), `backend/src/aiad/sync/hooks.py`
+- `backend/tests/connectors/jira/test_core_mapping.py` (new)
+
+## Acceptance checks
+- The Part B checks in the AIAD-274 brief. Apply the PR #138 review lessons: run-end links select only rows whose target exists; de-duplicate by source_id per page; tolerate malformed timestamps.
+
+## Dependencies
+- AIAD-274
+
+## Log
+- 2026-12-01 (orchestrator): created
