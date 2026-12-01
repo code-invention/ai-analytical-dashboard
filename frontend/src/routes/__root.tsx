@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { createRootRoute, Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { hasNoAccess, useMe } from '@/api/me';
+import { FreshnessIndicator } from '@/components/FreshnessIndicator';
 import { SignOutButton } from '@/components/SignOutButton';
 import { NoAccessPage } from '@/components/NoAccessPage';
 import { TenantSwitch } from '@/components/TenantSwitch';
@@ -33,6 +34,7 @@ function Shell({ children }: { children: ReactNode }) {
             </li>
           </ul>
         </nav>
+        {user && (user.roles.includes('admin') || user.roles.includes('management')) && <FreshnessIndicator />}
         {user && (
           <div className="ml-auto flex items-center gap-4">
             <TenantSwitch me={user} />
