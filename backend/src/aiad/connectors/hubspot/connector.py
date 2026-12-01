@@ -1,0 +1,181 @@
+"""HubSpot connector (REQ-006, REQ-077): read-only, private app token.
+
+Entities: owner, company, deal and deal_company (one record per deal-to-company link).
+Contacts, notes, emails and activity history are never requested, so none can be stored; the
+live lookup of that detail is a separate task. A run reads owners, then companies, then deals.
+The cursor is `<stage>:<after>` (`owners:`, `companies:`, `deals:`); a resumed run continues at
+that stage. An incremental run reads companies and deals through the read-only CRM search
+endpoints, filtered on last modified since `since` (default: the last `INCREMENTAL_WINDOW`),
+and the owner list in full because it is small and has no filter. The idempotent upsert
+absorbs the overlap. CRM search returns at most 10,000 results per query, so the incremental
+search pages by ID (`hs_object_id` GT the last ID, never `after`) and its cursor is
+`<stage>:<last_id>`.
+"""
+
+from collections.abc import AsyncIterator, Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from aiad.connectors.hubspot import mapping
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
+from aiad.sync.http import SourceClient
+
+SOURCE = "hubspot"
+OWNERS = "/crm/v3/owners"
+COMPANIES = "/crm/v3/objects/companies"
+DEALS = "/crm/v3/objects/deals"
+POST_ALLOWLIST = frozenset({f"{COMPANIES}/search", f"{DEALS}/search"})
+PAGE_SIZE = 100
+INCREMENTAL_WINDOW = timedelta(days=2)
+_STAGES = ("owners", "companies", "deals")
+_PATHS = {"owners": OWNERS, "companies": COMPANIES, "deals": DEALS}
+
+
+class HubSpotConnector:
+    def __init__(
+        self,
+        client: SourceClient,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._client = client
+        self._clock = clock
+
+    def describe(self) -> ConnectorDescription:
+        return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
+
+    async def test_connection(self) -> bool:
+        return (await self._client.get(OWNERS, params={"limit": 1})).status_code == 200
+
+    def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        return self._run(cursor, since=None)
+
+    def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        start = require_utc(since) or self._clock() - INCREMENTAL_WINDOW
+        return self._run(cursor, since=start)
+
+    async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        ids: dict[str, set[str]] = {name: set() for name in mapping.ALLOWLISTS}
+        async for page in self._run(None, since=None):
+            for record in page.records:
+                ids[record.entity].add(record.source_id)
+        return {name: frozenset(values) for name, values in ids.items()}
+
+    async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
+        return {}  # contacts and notes are fetched live by a separate task
+
+    async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+        stage, _, after = (cursor or "").partition(":")
+        if stage not in _STAGES:
+            stage, after = _STAGES[0], ""
+        for name in _STAGES[_STAGES.index(stage) :]:
+            token: str | None = after or None
+            after = ""
+            while True:
+                rows, token = await self._fetch(name, token, since)
+                listed = name == "owners" or since is None
+                records = [r for row in rows for r in await self._records(name, row, listed)]
+                yield SyncPage(records, self._next(name, token))
+                if token is None:
+                    break
+
+    @staticmethod
+    def _next(stage: str, token: str | None) -> str | None:
+        if token is not None:
+            return f"{stage}:{token}"
+        later = _STAGES.index(stage) + 1
+        return f"{_STAGES[later]}:" if later < len(_STAGES) else None
+
+    async def _fetch(
+        self, stage: str, token: str | None, since: datetime | None
+    ) -> tuple[list[Mapping[str, Any]], str | None]:
+        if stage == "owners" or since is None:
+            params: dict[str, Any] = {"limit": PAGE_SIZE}
+            if stage != "owners":
+                params["properties"] = ",".join(_properties(stage))
+            if stage == "deals":
+                params["associations"] = "companies"
+            if token:
+                params["after"] = token
+            response = await self._client.get(_PATHS[stage], params=params)
+        else:
+            stamp = str(int(since.timestamp() * 1000))
+            body: dict[str, Any] = {
+                "filterGroups": [
+                    {
+                        "filters": [
+                            {
+                                "propertyName": "hs_lastmodifieddate",
+                                "operator": "GTE",
+                                "value": stamp,
+                            },
+                            {
+                                "propertyName": "hs_object_id",
+                                "operator": "GT",
+                                "value": token or "0",
+                            },
+                        ]
+                    }
+                ],
+                "sorts": [{"propertyName": "hs_object_id", "direction": "ASCENDING"}],
+                "properties": list(_properties(stage)),
+                "limit": PAGE_SIZE,
+            }
+            response = await self._client.request("POST", f"{_PATHS[stage]}/search", json=body)
+            response.raise_for_status()
+            rows = list(response.json().get("results", []))
+            # Paged by ID, never by `after`: search stops at 10,000 results per query.
+            last = str(rows[-1].get("id", "")) if len(rows) >= PAGE_SIZE else ""
+            return rows, last if last.isascii() and last.isdigit() else None
+        response.raise_for_status()
+        data = response.json()
+        after = ((data.get("paging") or {}).get("next") or {}).get("after")
+        return list(data.get("results", [])), str(after) if after else None
+
+    async def _records(
+        self, stage: str, row: Mapping[str, Any], listed: bool = True
+    ) -> list[RawRecord]:
+        source_id = str(row.get("id", ""))
+        # A non-numeric id would go into the associations URL path, so skip it.
+        if not (source_id.isascii() and source_id.isdigit()) or row.get("archived"):
+            return []
+        if stage == "owners":
+            return [RawRecord("owner", source_id, mapping.map_owner(row))]
+        if stage == "companies":
+            return [RawRecord("company", source_id, mapping.map_company(row))]
+        records = [RawRecord("deal", source_id, mapping.map_deal(row))]
+        for company_id in await self._deal_companies(source_id, row, listed):
+            link_id, fields = mapping.link(source_id, company_id)
+            records.append(RawRecord("deal_company", link_id, fields))
+        return records
+
+    async def _deal_companies(
+        self, deal_id: str, row: Mapping[str, Any], listed: bool
+    ) -> list[str]:
+        """List results carry the links (the key is absent for a deal with none); search
+        results do not, so those are read per deal."""
+        if listed:
+            return list(mapping.company_ids(row.get("associations")))
+        found: list[str] = []
+        after: str | None = None
+        while True:
+            params: dict[str, Any] = {"limit": PAGE_SIZE}
+            if after:
+                params["after"] = after
+            response = await self._client.get(
+                f"/crm/v4/objects/deals/{deal_id}/associations/companies", params=params
+            )
+            if response.status_code == 404:
+                return found
+            response.raise_for_status()
+            data = response.json()
+            found.extend(mapping.company_ids(data.get("results")))
+            after = ((data.get("paging") or {}).get("next") or {}).get("after")
+            if not after:
+                return found
+
+
+def _properties(stage: str) -> tuple[str, ...]:
+    if stage == "owners":
+        return ()
+    return mapping.COMPANY_PROPERTIES if stage == "companies" else mapping.DEAL_PROPERTIES
