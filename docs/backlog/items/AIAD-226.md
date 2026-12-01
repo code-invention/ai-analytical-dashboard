@@ -26,8 +26,10 @@ Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-02
 - Given TAL, when the index runs, then nothing from it is indexed.
 
 ## Dependencies
+- AIAD-276
 - AIAD-145
 - AIAD-134
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)

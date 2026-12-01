@@ -27,6 +27,7 @@ Brief: [docs/tasks/AIAD-186.md](../../tasks/AIAD-186.md) · Requirements: REQ-07
 - Given the captured logs of the sync and one chat, when searched for credential values, then none is found (REQ-070).
 
 ## Dependencies
+- AIAD-276
 - AIAD-133
 - AIAD-134
 - AIAD-136
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-186.md](../../tasks/AIAD-186.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-186.md.
+- 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)

@@ -8,6 +8,8 @@ parent: AIAD-20
 labels:
   - backend
   - risk:medium
+  - sprint-2
+estimate: S
 ---
 ## Goal
 After AIAD-270, `finish_run` runs only in the transaction of the page with no next cursor. A MOCO run that yields no page (the cursor's area and all later areas are off, or all areas are off) is marked `success`, skips `map_deferred_time_entries` and `people.match`, and keeps its stale cursor, so every later run of that job type is a no-op. From the AIAD-270 re-review, new finding 2.

@@ -25,8 +25,10 @@ Brief: [docs/tasks/AIAD-152.md](../../tasks/AIAD-152.md) · Requirements: REQ-01
 - Given no HubSpot data, when `v_pipeline` is queried, then it returns 0 rows without error.
 
 ## Dependencies
+- AIAD-274
 - AIAD-140
 - AIAD-134
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)

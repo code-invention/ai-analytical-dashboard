@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1355
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/129
 ---
 ## Goal
 The worker registers `sync.backfill` and `sync.incremental` with one `open_connector(tenant_id, source)` that builds the MOCO (with `load_areas`), Jira or TeamOS connector from the stored credentials and config; MOCO pages map into `core` after the raw write; a finished MOCO or Jira run queues `people.match`; the API test-connection call uses the same factories.
