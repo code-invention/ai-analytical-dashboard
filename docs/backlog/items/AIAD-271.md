@@ -3,7 +3,7 @@ key: AIAD-271
 type: task
 title: Align the connector config keys with the OpenAPI filters field of PUT
   /connectors/{source}
-status: backlog
+status: ready
 parent: AIAD-20
 labels:
   - backend
@@ -27,3 +27,4 @@ Owner: solution architect, then the planner writes the brief. AIAD-270 reads the
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
