@@ -2,7 +2,7 @@
 key: AIAD-153
 type: task
 title: Sync HubSpot companies, deals, owners and deal-company links
-status: done
+status: in_review
 parent: AIAD-18
 labels:
   - backend
@@ -33,4 +33,3 @@ Brief: [docs/tasks/AIAD-153.md](../../tasks/AIAD-153.md) · Requirements: REQ-00
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): backlog -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
-- 2026-12-01 (orchestrator): in_review -> done
