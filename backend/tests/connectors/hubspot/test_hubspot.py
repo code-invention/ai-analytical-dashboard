@@ -1,0 +1,232 @@
+"""HubSpot connector tests on synthetic payloads; the recorder fails on any write call."""
+
+import json
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from aiad.connectors.hubspot.connector import POST_ALLOWLIST, HubSpotConnector
+from aiad.connectors.hubspot.mapping import ALLOWLISTS
+from aiad.sync.budget import RequestBudget
+from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.http import SourceClient
+from aiad.sync.raw_writer import filter_payload
+from sync.recorder import CallRecorder
+
+BASE = "https://api.hubapi.com"
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+STAMP = "2026-11-01T09:00:00.000Z"
+
+OWNER = {
+    "id": "501",
+    "firstName": "Synthetic",
+    "lastName": "Owner",
+    "email": "owner@example.test",
+    "userId": 9001,
+    "archived": False,
+}
+COMPANY = {
+    "id": "11",
+    "updatedAt": STAMP,
+    "properties": {
+        "name": "Synthetic Co",
+        "domain": "synthetic.example.test",
+        "industry": "SOFTWARE",
+        "phone": "+00 000 0000",
+        "description": "free text",
+    },
+}
+DEAL = {
+    "id": "21",
+    "updatedAt": STAMP,
+    "properties": {
+        "dealname": "Synthetic Deal",
+        "pipeline": "default",
+        "dealstage": "proposal",
+        "amount": "12000.50",
+        "closedate": "2026-12-15T00:00:00.000Z",
+        "hubspot_owner_id": "501",
+        "description": "free text",
+    },
+    "associations": {"companies": {"results": [{"id": "11", "type": "deal_to_company"}]}},
+    # Never requested, but a real payload could carry them.
+    "contacts": [{"email": "contact@example.test", "phone": "+00 111"}],
+    "notes": [{"body": "private note"}],
+    "emails": [{"subject": "private subject"}],
+}
+
+
+def page(rows: list[dict[str, Any]], after: str | None = None) -> httpx.Response:
+    body: dict[str, Any] = {"results": rows}
+    if after:
+        body["paging"] = {"next": {"after": after}}
+    return httpx.Response(200, json=body)
+
+
+def respond(request: httpx.Request) -> httpx.Response:
+    path, params = request.url.path, dict(request.url.params)
+    if path == "/crm/v3/owners":
+        return page([OWNER])
+    if path == "/crm/v3/objects/companies":
+        return page([COMPANY])
+    if path == "/crm/v3/objects/deals":
+        if "after" not in params:
+            return page([DEAL], after="p2")
+        second = {**DEAL, "id": "22", "associations": {}}
+        return page([second])
+    if path in ("/crm/v3/objects/companies/search", "/crm/v3/objects/deals/search"):
+        row = (
+            COMPANY
+            if "companies" in path
+            else {k: v for k, v in DEAL.items() if k != "associations"}
+        )
+        return page([row])
+    if path.startswith("/crm/v4/objects/deals/") and path.endswith("/associations/companies"):
+        return page([{"toObjectId": 11}])
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def router() -> Iterator[respx.MockRouter]:
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        yield router
+
+
+def build(router: respx.MockRouter) -> tuple[HubSpotConnector, CallRecorder]:
+    recorder = CallRecorder(respond, allowed_posts=POST_ALLOWLIST)
+    recorder.install(router)
+    client = SourceClient(
+        "hubspot",
+        BASE,
+        RequestBudget(limit=10_000, window_seconds=60),
+        post_allowlist=POST_ALLOWLIST,
+    )
+    return HubSpotConnector(client, clock=lambda: NOW), recorder
+
+
+async def collect(conn: HubSpotConnector, mode: str = "backfill") -> list[RawRecord]:
+    args = (None, None) if mode == "incremental" else (None,)
+    return [r async for p in getattr(conn, mode)(*args) for r in p.records]
+
+
+def stored(records: list[RawRecord]) -> list[dict[str, Any]]:
+    return [filter_payload(ALLOWLISTS[r.entity], dict(r.payload)) for r in records]
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_satisfies_the_connector_contract(router: respx.MockRouter) -> None:
+    conn, _ = build(router)
+    assert isinstance(conn, Connector)
+    assert conn.describe().source == "hubspot"
+    assert await conn.test_connection()
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_backfill_stores_owners_companies_deals_and_links(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router)
+    records = await collect(conn)
+    by_entity: dict[str, list[RawRecord]] = {}
+    for r in records:
+        by_entity.setdefault(r.entity, []).append(r)
+    assert stored(by_entity["owner"]) == [
+        {"name": "Synthetic Owner", "email": "owner@example.test", "archived": False}
+    ]
+    assert stored(by_entity["company"])[0] == {
+        "name": "Synthetic Co",
+        "domain": "synthetic.example.test",
+        "industry": "SOFTWARE",
+        "updated": STAMP,
+    }
+    first_deal = stored(by_entity["deal"])[0]
+    assert first_deal == {
+        "name": "Synthetic Deal",
+        "pipeline": "default",
+        "stage": "proposal",
+        "amount": "12000.50",
+        "close_date": "2026-12-15T00:00:00.000Z",
+        "owner_id": "501",
+        "updated": STAMP,
+    }
+    assert [(r.source_id, dict(r.payload)) for r in by_entity["deal_company"]] == [
+        ("21-11", {"deal_id": "21", "company_id": "11"})
+    ]
+    assert {r.source_id for r in by_entity["deal"]} == {"21", "22"}
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_contacts_notes_emails_are_not_stored(router: respx.MockRouter) -> None:
+    conn, recorder = build(router)
+    dumped = json.dumps(stored(await collect(conn)) + stored(await collect(conn, "incremental")))
+    for text in ("contact@example.test", "+00 111", "private note", "private subject", "free text"):
+        assert text not in dumped
+    assert "+00 000 0000" not in dumped
+    paths = {c.url.path for c in recorder.calls}
+    assert not any(
+        seg in p for p in paths for seg in ("contacts", "notes", "emails", "engagements")
+    )
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_only_read_calls_are_sent(router: respx.MockRouter) -> None:
+    conn, recorder = build(router)
+    await collect(conn)
+    await collect(conn, "incremental")
+    assert {c.method for c in recorder.calls} == {"GET", "POST"}
+    assert {c.url.path for c in recorder.calls if c.method == "POST"} <= POST_ALLOWLIST
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_incremental_searches_since_and_reads_links(router: respx.MockRouter) -> None:
+    conn, recorder = build(router)
+    since = NOW - timedelta(hours=3)
+    records = [r async for p in conn.incremental(None, since) for r in p.records]
+    search = next(c for c in recorder.calls if c.url.path.endswith("/deals/search"))
+    filt = json.loads(search.content)["filterGroups"][0]["filters"][0]
+    assert filt["value"] == str(int(since.timestamp() * 1000))
+    assert [r.source_id for r in records if r.entity == "deal_company"] == ["21-11"]
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_cursor_resumes_at_the_stage_and_token(router: respx.MockRouter) -> None:
+    conn, recorder = build(router)
+    pages = [p async for p in conn.backfill("deals:p2")]
+    assert [r.source_id for r in pages[0].records if r.entity == "deal"] == ["22"]
+    assert pages[-1].next_cursor is None
+    assert {c.url.path for c in recorder.calls} == {"/crm/v3/objects/deals"}
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_page_cursors_chain_across_stages(router: respx.MockRouter) -> None:
+    conn, _ = build(router)
+    cursors = [p.next_cursor async for p in conn.backfill(None)]
+    assert cursors == ["companies:", "deals:", "deals:p2", None]
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_archived_rows_are_skipped_and_reconcile_lists_ids(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router)
+    assert await conn.reconcile() == {
+        "owner": frozenset({"501"}),
+        "company": frozenset({"11"}),
+        "deal": frozenset({"21", "22"}),
+        "deal_company": frozenset({"21-11"}),
+    }
+    assert await conn._records("deals", {"id": "9", "archived": True}) == []
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_naive_since_fails_fast_and_live_lookup_is_empty(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router)
+    with pytest.raises(ValueError):
+        conn.incremental(None, datetime(2026, 1, 1))
+    assert await conn.live_lookup("contacts", "1") == {}
