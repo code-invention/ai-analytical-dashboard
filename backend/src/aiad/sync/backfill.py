@@ -92,7 +92,7 @@ async def queue_backfill(
 
 
 async def run_backfill(
-    engine: AsyncEngine, tenant_id: str, source: str, connector: Connector
+    engine: AsyncEngine, tenant_id: str, source: str, open_connector: OpenConnector
 ) -> None:
     key = {"t": tenant_id, "s": source}
 
@@ -102,10 +102,14 @@ async def run_backfill(
         return value if isinstance(value, str) else None
 
     cursor = await run_job(engine, tenant_id, start)
-    description = connector.describe()
     hooks = HOOKS.get(source, SourceHooks())
     finished = False
-    async with record_run(engine, tenant_id, source, "backfill") as counts:
+    # The connector opens inside the run row, so a setup failure is recorded as a failed run.
+    async with (
+        record_run(engine, tenant_id, source, "backfill") as counts,
+        open_connector(tenant_id, source) as connector,
+    ):
+        description = connector.describe()
         async for page in connector.backfill(cursor):
             by_entity: dict[str, list[RawRecord]] = defaultdict(list)
             for record in page.records:
@@ -147,7 +151,6 @@ def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) ->
 
     async def handle(_: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
-        async with open_connector(job.tenant_id, source) as connector:
-            await run_backfill(engine, job.tenant_id, source, connector)
+        await run_backfill(engine, job.tenant_id, source, open_connector)
 
     return handle
