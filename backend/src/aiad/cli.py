@@ -1,5 +1,5 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
-`aiad excluded-pages import` (REQ-057)."""
+`aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086)."""
 
 import argparse
 import asyncio
@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.excluded_pages import add_pages, parse_import
 from aiad.config import get_settings
+from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import create_worker_engine
@@ -95,6 +96,56 @@ async def _excluded_pages_import(tenant: str, pages: list[str]) -> int:
     return 0
 
 
+def _split_areas(value: str) -> list[str]:
+    return [name.strip() for name in value.split(",") if name.strip()]
+
+
+async def _moco_areas(tenant: str, changes: dict[str, bool] | None) -> int:
+    # aiad_owner is the only writer of config.areas; the API never writes it (AIAD-155).
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        async with engine.begin() as conn:
+            known = await conn.scalar(
+                text("SELECT 1 FROM app.tenant WHERE tenant_id = :t"), {"t": tenant}
+            )
+            if known is None:
+                sys.stderr.write(f"unknown tenant: {tenant}\n")
+                return 1
+            if changes is None:
+                states = await read_area_states(conn, tenant)
+            else:
+                states = await write_area_states(conn, tenant, changes)
+    except ValueError as error:
+        sys.stderr.write(f"cannot read the config of {tenant}: {error}\n")
+        return 1
+    finally:
+        await engine.dispose()
+    for name, on in states.items():
+        sys.stdout.write(f"{name}: {'on' if on else 'off'}\n")
+    return 0
+
+
+def _reject(message: str) -> None:
+    sys.stderr.write(f"{message}\n")
+
+
+def _area_changes(on: str, off: str) -> dict[str, bool] | None:
+    """The requested states, or None after a message on stderr."""
+    turn_on, turn_off = _split_areas(on), _split_areas(off)
+    if not turn_on and not turn_off:
+        _reject("give --on or --off")
+        return None
+    unknown = sorted({*turn_on, *turn_off} - AREAS.keys())
+    if unknown:
+        _reject(f"unknown areas: {', '.join(unknown)} (known: {', '.join(AREAS)})")
+        return None
+    both = sorted(set(turn_on) & set(turn_off))
+    if both:
+        _reject(f"areas in both --on and --off: {', '.join(both)}")
+        return None
+    return {**dict.fromkeys(turn_on, True), **dict.fromkeys(turn_off, False)}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aiad")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -117,7 +168,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     import_pages.add_argument("tenant")
     import_pages.add_argument("file", type=Path)
+    moco = commands.add_parser("moco-areas", help="show or set the MOCO areas of a tenant")
+    moco_commands = moco.add_subparsers(dest="action", required=True)
+    moco_show = moco_commands.add_parser("show", help="list every area with on or off")
+    moco_show.add_argument("tenant")
+    moco_set = moco_commands.add_parser("set", help="switch areas on or off")
+    moco_set.add_argument("tenant")
+    moco_set.add_argument("--on", default="", help="comma-separated areas to switch on")
+    moco_set.add_argument("--off", default="", help="comma-separated areas to switch off")
     args = parser.parse_args(argv)
+    if args.command == "moco-areas":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
+        changes = _area_changes(args.on, args.off) if args.action == "set" else None
+        if args.action == "set" and changes is None:
+            return 1
+        return asyncio.run(_moco_areas(args.tenant, changes))
     if args.command == "tenant-groups" and not args.group_object_id.strip():
         parser.error("group_object_id must not be empty")
     if args.command == "excluded-pages":
