@@ -63,11 +63,16 @@ def area_states(config: Any) -> dict[str, bool]:
     return {name: bool(areas.get(name, name in DEFAULT_ON)) for name in AREAS}
 
 
-async def read_area_states(conn: AsyncConnection, tenant_id: str) -> dict[str, bool]:
-    config = await conn.scalar(
-        text("SELECT config FROM app.connector WHERE tenant_id = :t AND source = 'moco'"),
-        {"t": tenant_id},
+async def read_area_states(
+    conn: AsyncConnection, tenant_id: str, *, lock: bool = False
+) -> dict[str, bool]:
+    # FOR UPDATE makes a concurrent set wait, so it cannot lose this update.
+    query = (
+        "SELECT config FROM app.connector WHERE tenant_id = :t AND source = 'moco' FOR UPDATE"
+        if lock
+        else "SELECT config FROM app.connector WHERE tenant_id = :t AND source = 'moco'"
     )
+    config = await conn.scalar(text(query), {"t": tenant_id})
     return area_states(config)
 
 
@@ -75,7 +80,7 @@ async def write_area_states(
     conn: AsyncConnection, tenant_id: str, changes: Mapping[str, bool]
 ) -> dict[str, bool]:
     """Store the full areas object for one tenant; other config keys stay. For aiad_owner only."""
-    states = {**await read_area_states(conn, tenant_id), **changes}
+    states = {**await read_area_states(conn, tenant_id, lock=True), **changes}
     await conn.execute(
         text(
             "INSERT INTO app.connector (tenant_id, source, config)"

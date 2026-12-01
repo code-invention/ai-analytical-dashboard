@@ -125,16 +125,24 @@ async def _moco_areas(tenant: str, changes: dict[str, bool] | None) -> int:
     return 0
 
 
-def _area_changes(parser: argparse.ArgumentParser, on: str, off: str) -> dict[str, bool]:
+def _reject(message: str) -> None:
+    sys.stderr.write(f"{message}\n")
+
+
+def _area_changes(on: str, off: str) -> dict[str, bool] | None:
+    """The requested states, or None after a message on stderr."""
     turn_on, turn_off = _split_areas(on), _split_areas(off)
     if not turn_on and not turn_off:
-        parser.error("give --on or --off")
+        _reject("give --on or --off")
+        return None
     unknown = sorted({*turn_on, *turn_off} - AREAS.keys())
     if unknown:
-        parser.error(f"unknown areas: {', '.join(unknown)} (known: {', '.join(AREAS)})")
+        _reject(f"unknown areas: {', '.join(unknown)} (known: {', '.join(AREAS)})")
+        return None
     both = sorted(set(turn_on) & set(turn_off))
     if both:
-        parser.error(f"areas in both --on and --off: {', '.join(both)}")
+        _reject(f"areas in both --on and --off: {', '.join(both)}")
+        return None
     return {**dict.fromkeys(turn_on, True), **dict.fromkeys(turn_off, False)}
 
 
@@ -172,7 +180,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "moco-areas":
         if not args.tenant.strip():
             parser.error("tenant must not be empty")
-        changes = _area_changes(moco_set, args.on, args.off) if args.action == "set" else None
+        changes = _area_changes(args.on, args.off) if args.action == "set" else None
+        if args.action == "set" and changes is None:
+            return 1
         return asyncio.run(_moco_areas(args.tenant, changes))
     if args.command == "tenant-groups" and not args.group_object_id.strip():
         parser.error("group_object_id must not be empty")

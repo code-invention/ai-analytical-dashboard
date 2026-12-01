@@ -131,12 +131,10 @@ async def test_req086_a_broken_stored_config_exits_1(
         [],
     ],
 )
-def test_req086_set_rejects_bad_input_with_exit_code_2_before_any_connection(
+def test_req086_set_rejects_bad_input_with_exit_code_1_and_a_message_before_any_connection(
     args: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main(["moco-areas", "set", TENANT, *args])
-    assert exit_info.value.code == 2
+    assert cli.main(["moco-areas", "set", TENANT, *args]) == 1
     assert capsys.readouterr().err
 
 
