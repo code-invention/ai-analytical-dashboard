@@ -206,9 +206,9 @@ async def test_req066_search_without_management_role_returns_nothing(
     assert await run(app, roles=()) == []
 
 
-# 400 chunks of two other tenants, closer to the query than m:0 of the searching tenant.
-# Random noise around the query, like real embeddings: identical vectors make an HNSW graph
-# that cannot reach the other points.
+# 400 chunks of two other tenants, all closer to the query (cosine distance about 0.1) than the
+# searching tenant's far:0 (0.257). Each has its own random direction, like real embeddings, so the
+# HNSW graph stays connected: near-identical vectors make a graph that cannot reach far:0.
 _CROWD = (
     "INSERT INTO core.document_chunk (tenant_id, source, source_id, chunk_index, content,"
     " embedding, doc_date) VALUES (:t, 'notion', :sid, 0, 'crowd chunk', CAST(:e AS vector),"
@@ -216,8 +216,15 @@ _CROWD = (
 )
 
 
+_FAR = (
+    "INSERT INTO core.document_chunk (tenant_id, source, source_id, chunk_index, content,"
+    " embedding, doc_date) VALUES (:t, 'notion', 'far:0', 0, 'distant meaning match',"
+    " CAST(:e AS vector), '2026-01-01')"
+)
+
+
 def crowd_vec(rng: random.Random) -> str:
-    values = [rng.gauss(0, 0.002) for _ in range(DIM)]
+    values = [rng.gauss(0, 0.012) for _ in range(DIM)]
     values[0] += 1.0
     return "[" + ",".join(map(str, values)) + "]"
 
@@ -239,9 +246,11 @@ async def test_req022_req066_meaning_match_survives_closer_chunks_of_other_tenan
             for n in range(200)
         ]
         conn.execute(text(_CROWD), rows)
+        conn.execute(text(_FAR), {"t": TENANT, "e": vec(1.0, 5, 0.9)})
         conn.execute(text("ANALYZE core.document_chunk"))
     context = TenantContext(TENANT, "u1", ("management",))
     ids: list[str] = []
+    used_hnsw = False
     with pytest.raises(_Rollback):
         async with tenant_session(superuser, context) as session:
             # The planner prefers the tenant B-tree on this small table. Drop those indexes in a
@@ -255,13 +264,23 @@ async def test_req022_req066_meaning_match_survives_closer_chunks_of_other_tenan
                     " DROP CONSTRAINT document_chunk_tenant_id_source_source_id_key"
                 )
             )
-            # A fresh build gives the same graph on every run, whatever earlier tests inserted.
+            # REINDEX builds the index from the current rows only, without earlier dead entries.
             await session.execute(text("REINDEX INDEX core.document_chunk_embedding_idx"))
             await session.execute(text("SET LOCAL enable_seqscan = off"))
+            plan = await session.execute(
+                text(
+                    "EXPLAIN SELECT source_id FROM core.document_chunk"
+                    " ORDER BY embedding <=> CAST(:e AS vector) LIMIT 50"
+                ),
+                {"e": "[" + ",".join(map(str, QUERY_VEC)) + "]"},
+            )
+            used_hnsw = any("document_chunk_embedding_idx" in r[0] for r in plan)
             await session.execute(text("SET LOCAL ROLE aiad_app"))
             ids = [h.source_id for h in await search(session, "?!", QUERY_VEC, limit=3)]
             raise _Rollback
-    assert ids[0] == "m:0"
+    assert used_hnsw
+    # m:0 (0.005) is nearer than the crowd; far:0 lies behind all 400 chunks of other tenants.
+    assert ids[:2] == ["m:0", "far:0"]
 
 
 @pytest.mark.req("REQ-022")
