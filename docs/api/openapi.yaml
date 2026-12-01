@@ -819,7 +819,7 @@ paths:
                     server returns 422. TeamOS (Notion) and HubSpot use fixed API hosts,
                     so the server ignores baseUrl for them.
                 secret: { type: string, writeOnly: true }
-                account: { type: string }
+                account: { type: string, description: "Jira: the account email, used with the API token in secret. MOCO and TeamOS ignore it." }
               required: [secret]
       responses:
         "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }

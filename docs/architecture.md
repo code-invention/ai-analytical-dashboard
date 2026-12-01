@@ -209,6 +209,16 @@ Details in ADR-007.
 - **Webhooks (REQ-014, REQ-015, Could):** verify the HMAC signature or secret, then enqueue a fetch job; 401 on failure; never trust the payload. Hourly polling stays. Dev does not expose webhook paths.
 - **Freshness and status (REQ-013, REQ-058, REQ-075):** `GET /api/freshness` reads the last successful run per source; the UI shows a text warning when it is older than 60 minutes or failed.
 
+### 5.0 Connector config keys (AIAD-270)
+
+`app.connector.config` (jsonb) and the stored credential set (`secret`, `account`) feed `open_connector` in `sync/factories.py`. Keys per source:
+
+- **MOCO:** `baseUrl` (string), `areas` (see 5.1). Credentials: `secret` is the API key.
+- **Jira:** `baseUrl` (string), `projects` (list of project keys), `sprintField` (string, default `customfield_10020`). Credentials: `account` is the email, `secret` is the API token.
+- **TeamOS (internal source `notion`):** `projectsDatabaseId` and `clientsDatabaseId` (Notion IDs). Credentials: `secret` is the integration token. Test-connection does not need the database IDs; a sync does.
+
+Open point for the solution architect: OpenAPI `PUT /connectors/{source}` uses `filters`; align it with these keys. Today no API writes `projects`, `sprintField` or the database IDs.
+
 ### 5.1 MOCO area config (REQ-086, REQ-003)
 
 Management decided the MOCO scope on 2026-11-30: users, absences and time entries only. The code of the other areas stays and is switched off per tenant.

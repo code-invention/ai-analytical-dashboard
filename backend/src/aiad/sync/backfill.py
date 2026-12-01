@@ -123,11 +123,11 @@ async def run_backfill(
                     await hooks.after_page(session, tenant_id, page_records)
                 if after is None:
                     await session.execute(_CLEAR_CURSOR, key)
+                    await finish_run(session, tenant_id, source)
                 else:
                     await session.execute(_SAVE_CURSOR, {**key, "v": json.dumps(after)})
 
             await run_job(engine, tenant_id, checkpoint)
-    await finish_run(engine, tenant_id, source)
 
 
 def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

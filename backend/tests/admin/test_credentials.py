@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 import pytest
+import respx
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
@@ -368,3 +369,19 @@ async def test_req002_the_api_says_teamos_and_stores_notion(
     assert tested.json()["ok"] is True
     assert factory.setups[0].source == "notion"
     assert _stored(migrated_url, "SELECT source FROM app.connector_credential") == [("notion",)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_teamos_test_connection_with_default_factories_is_ok(
+    app_engine: AsyncEngine,
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://api.notion.com/v1/users/me").respond(200, json={})
+        async with _client(_app(app_engine)) as client:
+            saved = await client.put(
+                "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
+            )
+            body = (await client.post("/api/admin/connectors/teamos/test")).json()
+    assert saved.status_code == 204
+    assert body["ok"] is True

@@ -46,6 +46,8 @@ class ConnectorSetup:
     budget: RequestBudget
     config: Mapping[str, Any] = field(default_factory=dict)
     load_excluded: Callable[[], Awaitable[Collection[str]]] | None = None
+    # A test-connection needs no database IDs; a sync does.
+    for_sync: bool = True
 
 
 # A connector module registers one factory per source; the context manager closes its client.
@@ -94,8 +96,10 @@ async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
 @asynccontextmanager
 async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     ids = [setup.config.get("projectsDatabaseId"), setup.config.get("clientsDatabaseId")]
-    if setup.load_excluded is None or not all(isinstance(i, str) for i in ids):
-        raise ValueError("notion config needs both database IDs and an excluded-pages loader")
+    if setup.load_excluded is None:
+        raise ValueError("notion needs an excluded-pages loader")
+    if setup.for_sync and not all(isinstance(i, str) for i in ids):
+        raise ValueError("notion config needs both database IDs")
     headers = {"Authorization": f"Bearer {_secret(setup)}", "Notion-Version": NOTION_VERSION}
     async with SourceClient(
         "notion", setup.base_url, setup.budget, post_allowlist=POST_ALLOWLIST, headers=headers
@@ -103,8 +107,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         yield TeamOsConnector(
             client,
             setup.load_excluded,
-            projects_database_id=str(ids[0]),
-            clients_database_id=str(ids[1]),
+            projects_database_id=ids[0] if isinstance(ids[0], str) else "0" * 32,
+            clients_database_id=ids[1] if isinstance(ids[1], str) else "0" * 32,
         )
 
 
@@ -151,10 +155,11 @@ def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnecto
         credentials, config = await run_job(engine, tenant_id, read)
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
-        budget = budgets.setdefault(
-            (tenant_id, source),
-            budget_for(settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
-        )
+        if (tenant_id, source) not in budgets:
+            budgets[(tenant_id, source)] = budget_for(
+                settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS
+            )
+        budget = budgets[(tenant_id, source)]
         setup = ConnectorSetup(
             source,
             fixed_base_url(source) or str(config.get("baseUrl", "")),

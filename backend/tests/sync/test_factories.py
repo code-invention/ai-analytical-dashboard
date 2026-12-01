@@ -1,28 +1,33 @@
 import base64
 import json
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
 
 import httpx
 import pytest
 import respx
+import structlog.testing
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
-from aiad.sync.budget import RequestBudget
+from aiad.sync.backfill import run_backfill
+from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.credentials import CredentialError, seal
 from aiad.sync.factories import (
     FACTORIES,
     ConnectorSetup,
     UnknownSourceError,
     load_excluded_pages,
-    make_open_connector,
 )
-from aiad.sync.queue import Job
+from aiad.sync.hooks import SourceHooks
+from aiad.sync.queue import Job, claim, enqueue
+from aiad.sync.worker import ALL_LANES, process
 from aiad.tenancy.context import MissingTenantContextError
+from aiad.tenancy.worker import run_job
 from aiad.worker import build_registry
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from sync.conftest import TENANT, worker_engine  # noqa: F401
@@ -223,13 +228,25 @@ async def test_req070_a_bad_setup_fails_closed_and_sends_no_request(
 
 
 @pytest.mark.req("REQ-057")
-async def test_req057_teamos_excluded_loader_without_tenant_stops_before_any_request(
+async def test_req057_teamos_run_without_tenant_context_for_the_loader_stops_before_any_request(
+    owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
     recorder: CallRecorder,
 ) -> None:
-    with pytest.raises(MissingTenantContextError):
-        await load_excluded_pages(worker_engine, "")
+    async def no_tenant() -> frozenset[str]:
+        return await load_excluded_pages(worker_engine, "")
+
+    seed(owner, "notion", NOTION_CONFIG)
+    budget = RequestBudget(limit=10, window_seconds=60)
+    setup = ConnectorSetup(
+        "notion", "https://api.notion.com", {"secret": "s"}, budget, NOTION_CONFIG, no_tenant
+    )
+    async with FACTORIES["notion"](setup) as connector:
+        with pytest.raises(MissingTenantContextError):
+            await run_backfill(worker_engine, TENANT, "notion", connector)
     assert not recorder.calls
+    runs = rows(owner, "SELECT status, error FROM app.sync_run WHERE tenant_id = :t")
+    assert [tuple(r) for r in runs] == [("failed", "MissingTenantContextError")]
 
 
 @pytest.mark.req("REQ-057")
@@ -247,49 +264,66 @@ async def test_req057_teamos_excluded_loader_reads_the_tenant_list_and_empty_is_
 
 
 @pytest.mark.req("REQ-011")
-async def test_req011_backfill_and_incremental_share_one_budget_per_tenant_and_source(
+async def test_req011_backfill_and_incremental_handlers_share_one_budget(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    built: list[RequestBudget] = []
+
+    def counting(*args: Any, **kwargs: Any) -> RequestBudget:
+        built.append(budget_for(*args, **kwargs))
+        return built[-1]
+
+    monkeypatch.setattr("aiad.sync.factories.budget_for", counting)
     seed(owner, "moco", MOCO_CONFIG)
-    open_connector = make_open_connector(worker_engine, SETTINGS)
-    budgets = []
-    for _ in range(2):
-        async with open_connector(TENANT, "moco") as connector:
-            budgets.append(connector._client._budget)  # type: ignore[attr-defined]  # noqa: SLF001
-    assert budgets[0] is budgets[1]
+    registry = build_registry(worker_engine, SETTINGS)
+    for kind in ("sync.backfill", "sync.incremental"):
+        job = Job(None, TENANT, "low", kind, {"source": "moco"}, 1, 5, "w")  # type: ignore[arg-type]
+        await registry[kind](cast(AsyncSession, None), job)
+    assert len(built) == 1
 
 
-def _setup(source: str, config: dict[str, Any], **credentials: str) -> ConnectorSetup:
-    base = f"https://acme.{'mocoapp.com' if source == 'moco' else 'atlassian.net'}"
-    budget = RequestBudget(limit=10, window_seconds=60)
-    return ConnectorSetup(source, base, credentials, budget, config)
-
-
-@pytest.mark.req("REQ-070")
-@pytest.mark.parametrize(
-    ("source", "config", "credentials", "error"),
-    [
-        ("moco", {}, {"account": "a"}, CredentialError),
-        ("jira", {}, {"secret": "s"}, CredentialError),
-        ("jira", {"projects": "SYN"}, {"secret": "s", "account": "a"}, ValueError),
-        ("jira", {"sprintField": 1}, {"secret": "s", "account": "a"}, ValueError),
-        ("notion", {"projectsDatabaseId": "a" * 32}, {"secret": "s"}, ValueError),
-    ],
-)
-async def test_req070_a_factory_rejects_a_bad_setup_before_any_client_exists(
-    source: str, config: dict[str, Any], credentials: dict[str, str], error: type[Exception]
-) -> None:
-    with pytest.raises(error):
-        async with FACTORIES[source](_setup(source, config, **credentials)):
-            pass
-
-
-@pytest.mark.req("REQ-070")
-async def test_req070_without_a_configured_key_the_job_fails_before_reading_anything(
+@pytest.mark.req("REQ-007")
+async def test_req007_a_failing_run_end_keeps_the_cursor_fails_the_run_and_queues_nothing(
+    owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    open_connector = make_open_connector(worker_engine, Settings(aiad_env="dev"))
-    with pytest.raises(CredentialError):
-        async with open_connector(TENANT, "moco"):
-            pass
+    async def boom(session: AsyncSession, tenant_id: str) -> None:
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr("aiad.sync.hooks.HOOKS", {"moco": SourceHooks(after_run=boom)})
+    seed(owner, "moco", MOCO_CONFIG)
+    with pytest.raises(RuntimeError):
+        await run(worker_engine, "sync.backfill", "moco")
+    runs = rows(owner, "SELECT status, error FROM app.sync_run WHERE tenant_id = :t")
+    assert [tuple(r) for r in runs] == [("failed", "RuntimeError")]
+    assert rows(owner, "SELECT 1 FROM app.sync_cursor WHERE tenant_id = :t")
+    assert not rows(owner, JOBS)
+
+
+@pytest.mark.req("REQ-070")
+async def test_req070_a_bad_setup_in_the_worker_records_only_the_error_class(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    seed(owner, "moco", {"baseUrl": "https://evil.example.com"})
+    registry = build_registry(worker_engine, SETTINGS)
+
+    async def queue(session: AsyncSession) -> None:
+        await enqueue(session, TENANT, "sync.backfill", "low", payload={"source": "moco"})
+
+    await run_job(worker_engine, TENANT, queue)
+    job = await claim(worker_engine, "w", ALL_LANES, timedelta(minutes=5))
+    assert job is not None
+    with structlog.testing.capture_logs() as logs:
+        await process(worker_engine, registry, job, timedelta(minutes=5))
+    assert [r[0] for r in rows(owner, "SELECT last_error FROM app.job WHERE tenant_id = :t")] == [
+        "InvalidBaseUrlError"
+    ]
+    assert "evil.example.com" not in str(logs)
+    assert not recorder.calls

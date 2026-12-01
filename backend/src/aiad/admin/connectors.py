@@ -30,6 +30,7 @@ from aiad.sync.factories import (
     ConnectorFactory,
     ConnectorSetup,
     fixed_base_url,
+    load_excluded_pages,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
 from aiad.sync.queue import Lane, enqueue
@@ -172,7 +173,15 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     )
     try:
         async with factory(
-            ConnectorSetup(source, base_url, credentials, budget, config or {})
+            ConnectorSetup(
+                source,
+                base_url,
+                credentials,
+                budget,
+                config or {},
+                lambda: load_excluded_pages(engine, context.tenant_id),
+                for_sync=False,
+            )
         ) as connector:
             ok = await connector.test_connection()
     except RateLimitedError:

@@ -8,12 +8,11 @@ rolls the page back and the run fails with its cursor unchanged.
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
 from aiad.sync.contract import RawRecord
 from aiad.sync.queue import enqueue
-from aiad.tenancy.worker import run_job
 
 PEOPLE_MATCH = "people.match"
 # Sources whose people feed the identity matching (AIAD-139).
@@ -31,17 +30,16 @@ HOOKS: Mapping[str, SourceHooks] = {
 }
 
 
-async def finish_run(engine: AsyncEngine, tenant_id: str, source: str) -> None:
-    """After a successful run: map what pages deferred, then queue one `people.match`."""
-    hooks = HOOKS.get(source, SourceHooks())
-    after_run = hooks.after_run
+async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None:
+    """In the transaction of the last page: map what pages deferred, then queue `people.match`.
+
+    It shares the transaction with the cursor clear, so a failure here keeps the cursor, fails
+    the run and queues nothing.
+    """
+    after_run = HOOKS.get(source, SourceHooks()).after_run
     if after_run is not None:
-        await run_job(engine, tenant_id, lambda s: after_run(s, tenant_id))
+        await after_run(session, tenant_id)
     if source in MATCH_SOURCES:
-
-        async def queue_match(session: AsyncSession) -> None:
-            await enqueue(
-                session, tenant_id, PEOPLE_MATCH, "high", dedupe_key=f"{PEOPLE_MATCH}:{tenant_id}"
-            )
-
-        await run_job(engine, tenant_id, queue_match)
+        await enqueue(
+            session, tenant_id, PEOPLE_MATCH, "high", dedupe_key=f"{PEOPLE_MATCH}:{tenant_id}"
+        )
