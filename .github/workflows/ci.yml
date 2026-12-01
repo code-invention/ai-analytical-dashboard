@@ -42,6 +42,9 @@ jobs:
       - name: Check backlog items
         if: hashFiles('docs/backlog/items/*.md') != ''
         run: node scripts/backlog.mjs check
+      # AIAD-286: the Playwright image tag in the frontend job must equal the locked @playwright/test.
+      - name: Check the Playwright image version
+        run: node scripts/check-playwright-image.mjs .github/workflows/ci.yml frontend/package-lock.json
       # REQ-084: no published port, CPU and memory limits, restart policy, network rules.
       # The env file holds placeholders only; --profile '*' also checks the one-off migrate service.
       - name: Check deploy/compose.yaml
@@ -179,11 +182,19 @@ jobs:
           uv run coverage xml -o coverage.xml
           uvx --from diff-cover==11.0.1 diff-cover coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
 
+  # AIAD-286: the browsers and their OS libraries come from the Playwright image, so the job
+  # needs no apt call and an Ubuntu mirror outage cannot fail it. The tag must equal the
+  # @playwright/test version in frontend/package-lock.json (checked in validate-project); bump
+  # tag and digest together by hand. HOME=/root is the Playwright CI setting for Firefox as root.
   frontend:
     name: frontend
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    env:
+      HOME: /root
     defaults:
       run:
         working-directory: frontend
@@ -209,8 +220,6 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: uvx --from diff-cover==11.0.1 diff-cover coverage/cobertura-coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=80
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium firefox
       - name: End-to-end tests (Chromium and Firefox)
         run: npm run e2e
 
@@ -244,11 +253,34 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install frontend dependencies and Chromium
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Read the Playwright version
+        id: playwright
+        working-directory: frontend
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      # AIAD-286: a cache hit skips the browser download from the Playwright CDN.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npx playwright install chromium
+      # The OS libraries are never cached; apt retries a short outage and fails fast on a long one.
+      - name: Install Chromium OS dependencies
         working-directory: frontend
         run: |
-          npm ci --ignore-scripts
-          npx playwright install --with-deps chromium
+          sudo tee /etc/apt/apt.conf.d/80-ci-retries >/dev/null <<'APT'
+          Acquire::Retries "3";
+          Acquire::http::Timeout "20";
+          Acquire::https::Timeout "20";
+          APT
+          sudo env "PATH=$PATH" npx playwright install-deps chromium
       - name: Build, migrate and start web, api and db
         run: |
           docker network create edge
