@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1352
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/128
 ---
 ## Goal
 `run_incremental` passes `since` = start of the last successful backfill or incremental run of the tenant and source minus a 10-minute safety margin (read from `app.sync_run`) to `Connector.incremental(cursor, since)`; the MOCO, Jira and TeamOS connectors read changes from `since` on. With no successful run, each connector keeps its default window. From AIAD-138 decision 2, option (b) (Tech Lead 2026-11-30).

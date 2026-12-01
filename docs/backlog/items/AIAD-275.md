@@ -1,0 +1,26 @@
+---
+key: AIAD-275
+type: task
+title: "Persist the worker request budget: wire on_budget to save_budget for the
+  sync overview"
+status: backlog
+parent: AIAD-20
+labels:
+  - backend
+  - risk:low
+---
+## Goal
+Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and source, but `on_budget` is not wired to `save_budget`, so worker runs do not update the budget row of the sync overview (REQ-011). Planner: write the brief and set the sprint.
+
+## Areas likely touched
+- `backend/src/aiad/sync/factories.py`
+- `backend/tests/sync/`
+
+## Acceptance checks
+- Given a sync run that spends budget, when it ends, then the sync overview shows the remaining budget for that tenant and source.
+
+## Dependencies
+- AIAD-270
+
+## Log
+- 2026-12-01 (orchestrator): created
