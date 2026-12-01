@@ -3,7 +3,7 @@ key: AIAD-266
 type: task
 title: Restrict the MOCO sync to users, absences and time entries with a
   per-tenant area config
-status: in_progress
+status: done
 parent: AIAD-264
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1050
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/120
 ---
 ## Goal
 The MOCO connector reads and stores only the MOCO areas that are on for the tenant (`app.connector.config.areas`); with no config, only users, absences and time entries. Time entries keep project and task ID and name only, and map without a synced MOCO project. The code of the other areas stays.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-266.md](../../tasks/AIAD-266.md) · Requirements: REQ-08
 - 2026-11-30 (planner): Ranked first in Sprint 1: the Tech Lead enters the read-only MOCO API key only after this task is merged (Management MOCO scope, 2026-11-30).
 - 2026-11-30 (planner): OQ-45, OQ-46 and OQ-47 decided (Tech Lead 2026-11-30): proposed defaults confirmed, and OQ-47b: an off area stops the fetch and deletes nothing; reconcile does not touch earlier records. The purge task is deleted (its key AIAD-269 now names the since task). Brief updated.
 - 2026-11-30 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> done
