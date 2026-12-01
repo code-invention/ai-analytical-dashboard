@@ -82,7 +82,7 @@ async def test_req016_api_role_reads_own_tenant_runs_for_admin_only(
         assert await count(TENANT, ("admin",)) == 1
         assert await count(TENANT, ("management",)) == 1
         assert await count(OTHER_TENANT, ("admin",)) == 1
-        assert await count(TENANT, ("employee",)) == 0
+        assert await count(TENANT, ("guest",)) == 0
         async with tenant_session(app_engine, TenantContext(TENANT, "u", ("admin",))) as session:
             with pytest.raises(DBAPIError, match="permission denied"):
                 await session.execute(text("DELETE FROM app.sync_run"))
