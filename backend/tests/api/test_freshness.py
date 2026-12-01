@@ -1,6 +1,6 @@
 """GET /api/freshness: status per source and tenant isolation (REQ-013, REQ-075)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -118,54 +118,68 @@ async def test_req013_other_roles_get_403(roles: tuple[str, ...]) -> None:
         assert (await http.get("/api/freshness")).status_code == 403
 
 
+_SEEDED = ((_TENANT, "moco"), ("ew-tec", "jira"))
+_PAIRS = "(tenant_id, source) IN (('code-invention', 'moco'), ('ew-tec', 'jira'))"
+
+
+def _remove_seeded(conn: Any) -> None:
+    conn.execute(text(f"DELETE FROM app.sync_run WHERE {_PAIRS}"))  # noqa: S608
+    conn.execute(text(f"DELETE FROM app.connector WHERE {_PAIRS}"))  # noqa: S608
+
+
+@pytest.fixture
+def seeded_sources(migrated_url: str) -> Iterator[str]:  # noqa: F811
+    owner = create_engine(migrated_url)
+    try:
+        with owner.begin() as conn:
+            _remove_seeded(conn)
+            for tenant, source in _SEEDED:
+                conn.execute(
+                    text(
+                        "INSERT INTO app.connector (tenant_id, source, enabled)"
+                        " VALUES (:t, :s, true)"
+                    ),
+                    {"t": tenant, "s": source},
+                )
+                conn.execute(
+                    text(
+                        "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
+                        " VALUES (:t, :s, 'incremental', now(), 'success')"
+                    ),
+                    {"t": tenant, "s": source},
+                )
+        yield migrated_url
+    finally:
+        with owner.begin() as conn:
+            _remove_seeded(conn)
+        owner.dispose()
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-013")
 async def test_req013_a_user_sees_only_the_sources_of_the_active_tenant(
-    migrated_url: str,  # noqa: F811
+    seeded_sources: str,
 ) -> None:
-    other = "ew-tec"
-    owner = create_engine(migrated_url)
-    with owner.begin() as conn:
-        conn.execute(text("DELETE FROM app.sync_run"))
-        conn.execute(text("DELETE FROM app.connector"))
-        for tenant, source in ((_TENANT, "moco"), (other, "jira")):
-            conn.execute(
-                text(
-                    "INSERT INTO app.connector (tenant_id, source, enabled) VALUES (:t, :s, true)"
-                ),
-                {"t": tenant, "s": source},
-            )
-            conn.execute(
-                text(
-                    "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
-                    " VALUES (:t, :s, 'incremental', now(), 'success')"
-                ),
-                {"t": tenant, "s": source},
-            )
-    owner.dispose()
-
     async def lookup(_: bytes) -> SessionInfo:
         return SessionInfo(_TENANT, "u-1", ("management",))
 
-    engine = create_async_engine(role_url(migrated_url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    engine = create_async_engine(role_url(seeded_sources, "aiad_app", "AIAD_APP_DB_PASSWORD"))
     settings = Settings(
         aiad_env="dev",
         session_secret=SecretStr(_SECRET),
         entra_redirect_uri="http://test/api/auth/callback",
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
-        cookies={SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN},
-        headers={"Origin": "http://test", CSRF_HEADER: _TOKEN},
-    ) as http:
-        body = (await http.get("/api/freshness")).json()
-    await engine.dispose()
-    with owner.begin() as conn:
-        conn.execute(text("DELETE FROM app.sync_run"))
-        conn.execute(text("DELETE FROM app.connector"))
-    owner.dispose()
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            cookies={SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN},
+            headers={"Origin": "http://test", CSRF_HEADER: _TOKEN},
+        ) as http:
+            body = (await http.get("/api/freshness")).json()
+    finally:
+        await engine.dispose()
 
     assert [e["source"] for e in body] == ["moco"]
     assert body[0]["status"] == "ok"

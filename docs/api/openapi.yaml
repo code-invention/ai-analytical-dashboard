@@ -176,6 +176,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Freshness" }
+        "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
   /api/metrics:
@@ -1297,7 +1298,7 @@ components:
         lastSuccessAt: { type: [string, "null"], format: date-time }
         status: { type: string, enum: [ok, stale, failed, not_connected] }
         message: { type: string }
-      required: [source, lastSuccessAt, status]
+      required: [source, lastSuccessAt, status, message]
     MetricVersion:
       type: object
       properties:
