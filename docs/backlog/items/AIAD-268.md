@@ -2,7 +2,7 @@
 key: AIAD-268
 type: task
 title: Keep the MOCO user role on the person (OQ-45)
-status: in_review
+status: done
 parent: AIAD-15
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-268.md](../../tasks/AIAD-268.md) · Requirements: REQ-00
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01: ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
