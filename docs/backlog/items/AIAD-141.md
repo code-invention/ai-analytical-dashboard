@@ -7,7 +7,7 @@ parent: AIAD-31
 labels:
   - backend
   - risk:high
-  - sprint-1
+  - sprint-2
 estimate: M
 rank: 1380
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/117
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-141.md](../../tasks/AIAD-141.md) · Requirements: REQ-01
 - 2026-11-30 (orchestrator): ready -> backlog
 - 2026-11-30 (orchestrator): Parked: blocked by MOCO scope (Management 2026-11-30). Invoices, planned billing and internal cost rates are not synced for now; revenue and margin metrics are deferred until the scope widens (Tech Lead decision 3a/3d). Draft PR #117 keeps the branch.
 - 2026-11-30 (planner): blocked by MOCO scope (Management 2026-11-30). Dependency on the placeholder story AIAD-265 (Widen the MOCO sync scope) added, so promote cannot move it back to ready.
+- 2026-12-01 (orchestrator): Tech Lead moved this task from sprint 1 to sprint 2 on 2026-12-01 while the MOCO scope is reduced. Draft PR #117 stays as it is.

@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 - Given an unconfirmed suggestion, when loaded, then its records are not included (REQ-017).
 
 ## Dependencies
+- AIAD-274
 - AIAD-152
 - AIAD-157
 - AIAD-158
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-182.md.
+- 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)

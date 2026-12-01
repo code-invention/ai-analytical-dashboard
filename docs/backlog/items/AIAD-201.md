@@ -26,7 +26,9 @@ Brief: [docs/tasks/AIAD-201.md](../../tasks/AIAD-201.md) · Requirements: REQ-05
 - Given a connector, when its history is requested, then recent runs return with results.
 
 ## Dependencies
+- AIAD-275
 - AIAD-138
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (orchestrator): added dependency AIAD-275 (follow-up from the AIAD-270 reviews)

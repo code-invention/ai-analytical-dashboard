@@ -7,6 +7,8 @@ parent: AIAD-20
 labels:
   - backend
   - risk:high
+  - sprint-2
+estimate: L
 ---
 ## Goal
 Gap found in AIAD-270: only MOCO pages are mapped from `raw` into `core` (`sync/hooks.py`). No backlog item maps Jira issues, sprints and status changes or TeamOS project and client pages into `core`, so these records stay in `raw`. Planner: check the plan and the curated views that need them, write the brief and set the sprint.

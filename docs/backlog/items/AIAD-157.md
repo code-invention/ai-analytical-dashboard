@@ -26,6 +26,8 @@ Brief: [docs/tasks/AIAD-157.md](../../tasks/AIAD-157.md) · Requirements: REQ-01
 - Given an unconfirmed suggestion, when a query uses the client, then only confirmed links count.
 
 ## Dependencies
+- AIAD-276
+- AIAD-274
 - AIAD-133
 - AIAD-134
 - AIAD-136
@@ -36,3 +38,5 @@ Brief: [docs/tasks/AIAD-157.md](../../tasks/AIAD-157.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-11-19 (backend-engineer): From AIAD-118 review: core.link_suggestion has the standard policy, so only Management reads it. The mapping screen (REQ-017, architecture 3.2) needs Admin to read and confirm suggestions. Add an Admin-readable path (curated view or policy) in this task.
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-157.md.
+- 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
+- 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)

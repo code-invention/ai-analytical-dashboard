@@ -8,6 +8,8 @@ parent: AIAD-20
 labels:
   - backend
   - risk:low
+  - sprint-3
+estimate: S
 ---
 ## Goal
 Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and source, but `on_budget` is not wired to `save_budget`, so worker runs do not update the budget row of the sync overview (REQ-011). Planner: write the brief and set the sprint.

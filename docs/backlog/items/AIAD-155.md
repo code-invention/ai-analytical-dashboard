@@ -26,6 +26,7 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - Given a MOCO config update, when it tries to set or remove `areas`, then the stored `config.areas` does not change (REQ-086, OQ-47a).
 
 ## Dependencies
+- AIAD-271
 - AIAD-131
 - AIAD-134
 
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - 2026-11-30 (orchestrator): From the AIAD-137 review: the enable route must call queue_backfill when enabled changes from false to true (AIAD-137 goal).
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-155.md.
 - 2026-11-30 (planner): Done-when added: a config update cannot set or remove config.areas (REQ-086, OQ-47a).
+- 2026-12-01 (orchestrator): added dependency AIAD-271 (follow-up from the AIAD-270 reviews)
