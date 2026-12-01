@@ -69,7 +69,7 @@ function MetricDetail({
         <dt className="font-medium">{s.status}</dt>
         <dd>{m.definition_status === 'approved' ? s.approved : s.draft}</dd>
         <dt className="font-medium">{s.approver}</dt>
-        <dd>{m.approvedBy ?? s.none}</dd>
+        <dd>{m.approverName ?? (m.approvedBy ? s.unknownApprover : s.none)}</dd>
         <dt className="font-medium">{s.approvalDate}</dt>
         <dd>{m.approvedAt ? m.approvedAt.slice(0, 10) : s.none}</dd>
       </dl>

@@ -82,6 +82,7 @@ def _v(version: int, status: str, approved: bool = False) -> Version:
         when,
         "u-2" if approved else None,
         when if approved else None,
+        "Synthetic Approver" if approved else None,
     )
 
 
@@ -106,6 +107,27 @@ def reset_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
                 "UPDATE app.metric_definition SET status = 'draft', approver = NULL,"
                 " approved_at = NULL"
             )
+        )
+    engine.dispose()
+
+
+@pytest.fixture
+def approver(migrated_url: str) -> Iterator[str]:  # noqa: F811
+    """A synthetic user of tenant A; the id is the approver text the API stores."""
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        user_id = conn.execute(
+            text(
+                "INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email,"
+                " roles) VALUES (:t, 'synthetic-approver-oid', 'Synthetic Approver',"
+                " 'approver@example.invalid', ARRAY['management']) RETURNING user_id::text"
+            ),
+            {"t": A},
+        ).scalar_one()
+    yield str(user_id)
+    with engine.begin() as conn:
+        conn.execute(
+            text("DELETE FROM app.user_account WHERE entra_object_id = 'synthetic-approver-oid'")
         )
     engine.dispose()
 
@@ -173,6 +195,18 @@ def test_req020_version_and_summary_serialise_to_json_with_iso_dates() -> None:
     assert draft["approvedAt"] is None
 
 
+@pytest.mark.req("REQ-020")
+def test_req020_version_and_summary_carry_the_approver_name_and_null_for_a_draft() -> None:
+    approved, draft = _v(2, "approved", True), _v(1, "draft")
+    assert approved.to_json()["approverName"] == "Synthetic Approver"
+    assert summarize("revenue", [approved, draft])["approverName"] == "Synthetic Approver"
+    assert (draft.to_json()["approverName"], summarize("revenue", [draft])["approverName"]) == (
+        None,
+        None,
+    )
+    assert summarize("revenue", [])["approverName"] is None
+
+
 @pytest.mark.req("REQ-019")
 def test_req019_key_without_stored_version_is_a_draft_with_no_text() -> None:
     summary = summarize("pipeline", [])
@@ -220,6 +254,7 @@ async def test_req019_list_returns_nine_draft_metrics_for_admin_and_management(
     assert [m["key"] for m in metrics] == list(METRIC_KEYS)
     assert {m["definition_status"] for m in metrics} == {"draft"}
     assert all(m["version"] == 1 and m["approvedBy"] is None for m in metrics)
+    assert all(m["approverName"] is None for m in metrics)  # drafts and seed rows
 
 
 @pytest.mark.integration
@@ -237,6 +272,27 @@ async def test_req020_management_approval_saves_approver_date_and_version(
     assert detail["definition_status"] == "approved"
     assert (detail["approvedBy"], detail["approvedAt"]) == ("u-2", body["approvedAt"])
     assert [v["status"] for v in detail["versions"]] == ["approved"]
+    # "u-2" has no app.user_account row: the name is null and the request still succeeds.
+    assert (body["approverName"], detail["approverName"]) == (None, None)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-020")
+async def test_req020_approver_display_name_comes_from_the_user_account_of_the_tenant(
+    app_engine: AsyncEngine, approver: str
+) -> None:
+    async with _client(_app(app_engine, roles=MANAGEMENT, user=approver)) as client:
+        approved = (await _approve(client, "utilization", 1)).json()
+        listed = {m["key"]: m for m in (await client.get("/api/metrics")).json()}
+        detail = (await client.get("/api/metrics/utilization")).json()
+    assert (approved["approvedBy"], approved["approverName"]) == (approver, "Synthetic Approver")
+    assert (listed["utilization"]["approvedBy"], listed["utilization"]["approverName"]) == (
+        approver,
+        "Synthetic Approver",
+    )
+    assert detail["approverName"] == "Synthetic Approver"
+    assert [v["approverName"] for v in detail["versions"]] == ["Synthetic Approver"]
+    assert listed["revenue"]["approverName"] is None
 
 
 @pytest.mark.integration
@@ -300,9 +356,9 @@ async def test_req020_unknown_metric_is_404_and_a_bad_draft_is_422(
 @pytest.mark.integration
 @pytest.mark.req("REQ-020")
 async def test_req020_one_tenant_cannot_see_or_approve_the_definitions_of_another(
-    app_engine: AsyncEngine,
+    app_engine: AsyncEngine, approver: str
 ) -> None:
-    async with _client(_app(app_engine, A, MANAGEMENT, "u-2")) as client:
+    async with _client(_app(app_engine, A, MANAGEMENT, approver)) as client:
         await _approve(client, "pipeline", 1)
     async with _client(_app(app_engine, B, ADMIN)) as client:
         await _draft(client, "pipeline")
@@ -312,6 +368,11 @@ async def test_req020_one_tenant_cannot_see_or_approve_the_definitions_of_anothe
     async with _client(_app(app_engine, A, ADMIN)) as client:
         theirs = (await client.get("/api/metrics/pipeline")).json()
     assert (theirs["definition_status"], len(theirs["versions"])) == ("approved", 1)
+    assert theirs["approverName"] == "Synthetic Approver"
+    async with _client(_app(app_engine, B, MANAGEMENT)) as client:
+        listed_b = (await client.get("/api/metrics")).json()
+    assert "Synthetic Approver" not in json.dumps(listed_b)
+    assert next(m for m in listed_b if m["key"] == "pipeline")["approverName"] is None
 
 
 async def _count(session: AsyncSession, sql: str) -> list[Any]:
