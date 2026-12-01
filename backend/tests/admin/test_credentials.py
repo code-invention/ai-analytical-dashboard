@@ -5,18 +5,19 @@ from typing import Any
 
 import httpx
 import pytest
+import respx
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aiad.admin.connectors import ConnectorFactory, ConnectorSetup
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, parse_key, seal, unseal
+from aiad.sync.factories import ConnectorFactory, ConnectorSetup
 from aiad.sync.http import RateLimitedError
 from sync.fake import FakeConnector
 
@@ -300,8 +301,18 @@ async def test_req002_test_without_credentials_is_409_and_without_a_connector_50
 ) -> None:
     async with _client(_app(app_engine, factories={"moco": _Factory(True)})) as client:
         assert (await client.post(TEST)).status_code == 409
-    async with _client(_app(app_engine)) as client:
+    async with _client(_app(app_engine, factories={})) as client:
         assert (await client.post(TEST)).status_code == 501
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_app_without_factory_argument_has_the_source_factories(
+    app_engine: AsyncEngine,
+) -> None:
+    # As the container starts it: create_app() gets no factories, so test-connection is not 501.
+    async with _client(_app(app_engine)) as client:
+        assert (await client.post(TEST)).status_code == 409
 
 
 @pytest.mark.integration
@@ -358,3 +369,19 @@ async def test_req002_the_api_says_teamos_and_stores_notion(
     assert tested.json()["ok"] is True
     assert factory.setups[0].source == "notion"
     assert _stored(migrated_url, "SELECT source FROM app.connector_credential") == [("notion",)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_teamos_test_connection_with_default_factories_is_ok(
+    app_engine: AsyncEngine,
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://api.notion.com/v1/users/me").respond(200, json={})
+        async with _client(_app(app_engine)) as client:
+            saved = await client.put(
+                "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
+            )
+            body = (await client.post("/api/admin/connectors/teamos/test")).json()
+    assert saved.status_code == 204
+    assert body["ok"] is True

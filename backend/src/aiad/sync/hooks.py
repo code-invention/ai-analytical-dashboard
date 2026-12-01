@@ -1,0 +1,45 @@
+"""Per-source steps around the generic run loop (AIAD-270, REQ-007, REQ-086).
+
+Only MOCO maps into `core` today, so the loop stays source-free: it calls the hooks the source
+registered. A hook runs in the same transaction as the page's raw write, so a mapping error
+rolls the page back and the run fails with its cursor unchanged.
+"""
+
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
+from aiad.sync.contract import RawRecord
+from aiad.sync.queue import enqueue
+
+PEOPLE_MATCH = "people.match"
+# Sources whose people feed the identity matching (AIAD-139).
+MATCH_SOURCES = frozenset({"moco", "jira"})
+
+
+@dataclass(frozen=True)
+class SourceHooks:
+    after_page: Callable[[AsyncSession, str, Sequence[RawRecord]], Awaitable[object]] | None = None
+    after_run: Callable[[AsyncSession, str], Awaitable[object]] | None = None
+
+
+HOOKS: Mapping[str, SourceHooks] = {
+    "moco": SourceHooks(after_page=map_moco, after_run=map_deferred_time_entries)
+}
+
+
+async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None:
+    """In the transaction of the last page: map what pages deferred, then queue `people.match`.
+
+    It shares the transaction with the cursor clear, so a failure here keeps the cursor, fails
+    the run and queues nothing.
+    """
+    after_run = HOOKS.get(source, SourceHooks()).after_run
+    if after_run is not None:
+        await after_run(session, tenant_id)
+    if source in MATCH_SOURCES:
+        await enqueue(
+            session, tenant_id, PEOPLE_MATCH, "high", dedupe_key=f"{PEOPLE_MATCH}:{tenant_id}"
+        )
