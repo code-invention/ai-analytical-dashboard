@@ -9,6 +9,7 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 
 | Period | Change lead time (median) | Deployment frequency (Dev / Staging / Prod) | Change fail rate | Failed deployment recovery time | Deployment rework rate |
 | --- | --- | --- | --- | --- | --- |
+| Sprint 1 (2026-11-11 to 2026-12-01) | 0.6 h PR open → merge (median, 110 PRs); no production yet | Dev 94 successful runs (≈31/week) / Staging 11 (≈4/week) / Prod 0 | Dev: 12 failed deploy runs of 106 (≈11%); not an incident measure | not measured | 0 (no production) |
 
 - **Change lead time:** time from a change being committed to it being deployed (to production; to Staging until production exists). Median, hours.
   `gh pr list --state merged --base development --search "merged:>=<start>" --json number,createdAt,mergedAt`, plus the deploy run that shipped it.
@@ -23,6 +24,7 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 
 | Period | Merged PRs | Median changed lines | PRs over 400 lines |
 | --- | --- | --- | --- |
+| Sprint 1 (2026-11-11 to 2026-12-01) | 110 | 265 | 41 |
 
 `gh pr list --state merged --base development --search "merged:>=<start>" --json additions,deletions` (changed lines = additions + deletions).
 
@@ -32,6 +34,14 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 | --- | --- | --- | --- | --- | --- |
 | 2026-11-10 | 1 Discovery | product-analyst | futurebrains became a third tenant; rollout order (Code Invention first, then EW-Tec and futurebrains); legal-basis check for per-person data confirmed (OQ-22); spend recorded in tokens only | Business decisions of the Tech Lead | ≈170k (subagent) |
 | 2026-11-10 | 1 Discovery | product-analyst | Answered OQ-01 (no written agreements), OQ-03, OQ-04, OQ-22 (lawful basis confirmed), OQ-43, OQ-44 (no change request, no dates); authorised PRD sections 6, 7, 9 | Business decisions of the Tech Lead | ≈201k (subagent) |
+| 2026-11-16 | 4 Build (Sprint 1) | backend-engineer | OpenAI EU projects with the EU endpoint in every environment (ADR-005 amendment, AIAD-144) | EU-only AI processing | not measured |
+| 2026-11-26 | 4 Build (Sprint 1) | planner | AIAD-102 no longer blocks the code of AIAD-132/134/136 (synthetic fixtures); Jira connector built but off | Unblock the sync work | not measured |
+| 2026-11-26 | 4 Build (Sprint 1) | orchestrator | Metric rules for AIAD-140/142 (client booked hours = all hours; burn per project and client) | Business decisions of the Tech Lead | not measured |
+| 2026-11-30 | 4 Build (Sprint 1) | orchestrator | Build-sprint cap 17M → 60M, then Sprint 1 only 80M (pause 64M) | Measured spend above the cap | not measured |
+| 2026-11-30 | 4 Build (Sprint 1) | planner | MOCO scope narrowed to users, absences and time entries, per-tenant area config (Management) | Management decision | not measured |
+| 2026-12-01 | 4 Build (Sprint 1) | orchestrator | Accepted the high-water mark rule for incremental syncs (AIAD-269) | Review finding on #122 | not measured |
+| 2026-12-01 | 4 Build (Sprint 1) | devops-engineer | AIAD-252 option (a) started at once; AIAD-141 moved to Sprint 2 | Close Sprint 1 before the CVE exception expires | not measured |
+| 2026-12-01 | 4 Build (Sprint 1) | planner | AIAD-276: the worker fails at start without valid AI settings | Fail fast | not measured |
 
 ## Token usage per phase and agent
 
@@ -99,6 +109,7 @@ The team records spend as token counts per phase and per agent. The project runs
 | 4 Build (Sprint 1) | orchestrator (Opus) | 1 | ≈1.97M (measured, uncached input + output) | /sprint runs from 2026-11-23 15:41 to 2026-11-24. The window starts where the ≈350k estimate of 2026-11-23 ends. Work: merges of #74 and #71, close steps of #62, #64, #72, #79, #80 to #84, the #70 e2e-stack gate and branch docs/metrics-sprint-1-2026-11-24 |
 | 4 Build (Sprint 1) | all agents and main sessions | all | ≈35.26M (measured from session logs: input 13,076 + cache writes 30,863,303 + output 4,381,508) | Sprint 1 total from 2026-11-12 to 2026-11-26, counted from the Claude Code session logs on the Tech Lead's machine. Subagents ≈30.04M, main sessions ≈5.22M. Opus ≈23.92M, Sonnet ≈11.25M, Haiku ≈0.08M. Cache reads (≈582.8M) are not counted. CI review runs on GitHub are not counted. This row replaces the Sprint 1 rows above for the cap check |
 | 4 Build (Sprint 1) | all agents and main sessions | all | ≈1.77M (measured from session logs, same basis) | 2026-11-26 after the first measurement to 2026-11-30: review rounds 1 to 4 on PR #110 (AIAD-132) and rounds 1 to 3 on PR #111 (AIAD-134), the Sprint 1 budget check and this metrics PR. Sprint 1 total: ≈37.03M |
+| 4 Build (Sprint 1) | all agents and main sessions | all | ≈13.9M (Orchestrator running estimate, same basis; not re-measured from the logs) | 2026-11-30 to 2026-12-01: AIAD-133, 136, 137, 139, 138, 266, 263, 145, 147, 268, 267, 269, 270, 252 and the tracker PRs. **Sprint 1 total: ≈50.9M of the 80M cap (≈64%)** (sprint review, 2026-12-01) |
 
 **Total:** sum of the recorded token counts per phase. Phase 1 Discovery: ≈633k tokens (product-analyst ≈531k, orchestrator ≈102k). Phase 2 Architecture: ≈655k tokens (solution-architect ≈371k, devops-engineer 54,722, orchestrator ≈230k). Phase 3 Planning: at least ≈492k tokens (planner 296,682, orchestrator ≈195k), 25% of the 2M cap. This is a **lower bound**: the main-session work (Gate 2 record, PR #6 review rounds 2 and 3, Gate 3 approval) is not measured, so the real Phase 3 share is higher than 25% (PR #6 review, 2026-11-11, finding 7). Phase 4 Build: ≈1.75M tokens so far (Sprint 0 preparation, PR #7/#8 review fixes, AIAD-110 and AIAD-114, and on 2026-11-17 AIAD-116, AIAD-144 and AIAD-246 with ≈1.25M) of the 17M Sprint 1 cap, about 10%. On 2026-11-18 Sprint 1 added ≈1.41M (three runs), so Phase 4 is at ≈3.16M, about 19% of the cap. Main-session work on PRs #13 to #27 and on 2026-11-17 is not measured, and PRs #28 to #46 have no rows yet. From 2026-11-19 to 2026-11-23 Sprint 1 added ≈2.77M (the rows above), so Phase 4 is at ≈5.93M, about 35% of the 17M Sprint 1 cap, below the 80% pause. The session transcripts show a higher use for the same five days: ≈5.7M uncached input and output tokens, plus ≈90M cache reads. The subagent counts in this table are lower than that use. Thus the real share of the cap is higher than 35%. From 2026-11-23 15:40 to 2026-11-24 Sprint 1 added ≈3.18M (the six rows above), so Phase 4 is at ≈9.11M, about 54% of the 17M Sprint 1 cap, below the 80% pause. The subagent rows count only the first call of each agent. Resumed agents (review fix rounds and re-checks) are not in the rows. The session transcripts show ≈5.2M uncached input and output tokens for the same period. The rows record less than this use. Thus the real share of the cap is higher than 54%. Total so far: at least ≈10.89M tokens. USD is not measured. **Cap:** `budget.token_cap_usd` in `project/project.yaml` is a USD value. The team cannot measure USD in this setup, so it cannot compare spend with the cap in USD. The Orchestrator reports the token totals per phase and pauses at 80% of a phase cap in tokens (Gate 2 decision 14).
 
