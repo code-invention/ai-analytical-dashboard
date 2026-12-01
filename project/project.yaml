@@ -52,6 +52,11 @@ budget:
   token_cap_usd: 500
   pause_at_percent: 80
 
+design:                # Code Invention design system (Tech Lead 2026-12-01); every UI task reads it
+  provider: claude-design
+  url: https://claude.ai/artifact/K34L6AoAmeGeGj2UJEPXwc                 # Code Invention UI Design System (UI boards)
+  design_system_url: https://claude.ai/artifact/7kAm8MGCYCuF18kU8MLb2U   # Code Invention design system (tokens, components)
+
 stack:                 # Solution Architect, 2026-11-10 (proposed at Gate 2; ADR-001 to ADR-013)
   frontend: "React + TypeScript, Vite (static build served by nginx), TanStack Router/Query/Table, shadcn/ui (Tailwind), ECharts, react-grid-layout; Node 22 LTS for the build only"
   backend: "Python 3.12, FastAPI (BFF, REST + SSE), Pydantic v2, SQLAlchemy 2 async + Alembic; worker with APScheduler and a Postgres job queue + outbox"

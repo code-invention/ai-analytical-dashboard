@@ -69,7 +69,8 @@ def _row(source: str, minutes_ago: int | None, status: str | None) -> SimpleName
     ("minutes_ago", "status", "expected"),
     [
         (5, "success", "ok"),
-        (60, "success", "ok"),
+        (59, "success", "ok"),
+        (60, "success", "stale"),
         (70, "success", "stale"),
         (5, "failed", "failed"),
         (None, "failed", "failed"),
@@ -112,9 +113,9 @@ async def test_req013_a_source_without_a_sync_has_no_time() -> None:
 
 
 @pytest.mark.req("REQ-013")
-@pytest.mark.parametrize("roles", [("employee",), ()])
-async def test_req013_other_roles_get_403(roles: tuple[str, ...]) -> None:
-    async with _client(roles, []) as http:
+async def test_req013_a_user_without_an_active_role_gets_403() -> None:
+    # Employee, team lead and client fail earlier, when the tenant context is built (REQ-054).
+    async with _client((), []) as http:
         assert (await http.get("/api/freshness")).status_code == 403
 
 
@@ -183,3 +184,106 @@ async def test_req013_a_user_sees_only_the_sources_of_the_active_tenant(
 
     assert [e["source"] for e in body] == ["moco"]
     assert body[0]["status"] == "ok"
+
+
+# source: (enabled, runs); a run is (job_type, started min ago, ended min ago or None, status)
+_SEQUENCES: dict[str, tuple[bool, list[tuple[str, int, int | None, str]]]] = {
+    "seq-last-failed": (True, [("incremental", 30, 29, "failed")]),
+    "seq-success-then-failure": (
+        True,
+        [("incremental", 40, 39, "success"), ("incremental", 20, 19, "failed")],
+    ),
+    # The reconcile starts first and ends last, so the later-started success must not win.
+    "seq-overlap": (
+        True,
+        [("reconcile", 50, 10, "failed"), ("incremental", 45, 44, "success")],
+    ),
+    "seq-running-after-success": (
+        True,
+        [("incremental", 30, 29, "success"), ("incremental", 5, None, "running")],
+    ),
+    "seq-disabled": (False, [("incremental", 30, 29, "success")]),
+    "seq-no-runs": (True, []),
+}
+_SEQ_SOURCES = ", ".join(f"'{name}'" for name in _SEQUENCES)
+_SEQ_PAIRS = f"tenant_id = '{_TENANT}' AND source IN ({_SEQ_SOURCES})"
+
+
+def _remove_sequences(conn: Any) -> None:
+    conn.execute(text(f"DELETE FROM app.sync_run WHERE {_SEQ_PAIRS}"))  # noqa: S608
+    conn.execute(text(f"DELETE FROM app.connector WHERE {_SEQ_PAIRS}"))  # noqa: S608
+
+
+@pytest.fixture
+def seeded_sequences(migrated_url: str) -> Iterator[str]:  # noqa: F811
+    owner = create_engine(migrated_url)
+    try:
+        with owner.begin() as conn:
+            _remove_sequences(conn)
+            for source, (enabled, runs) in _SEQUENCES.items():
+                conn.execute(
+                    text(
+                        "INSERT INTO app.connector (tenant_id, source, enabled) VALUES (:t, :s, :e)"
+                    ),
+                    {"t": _TENANT, "s": source, "e": enabled},
+                )
+                for job_type, started, ended, status in runs:
+                    conn.execute(
+                        text(
+                            "INSERT INTO app.sync_run"
+                            " (tenant_id, source, job_type, started_at, ended_at, status, error)"
+                            " VALUES (:t, :s, :j, now() - make_interval(mins => :st),"
+                            " CASE WHEN CAST(:en AS int) IS NULL THEN NULL"
+                            " ELSE now() - make_interval(mins => CAST(:en AS int)) END,"
+                            " :status, CASE WHEN :status = 'failed' THEN 'Boom' END)"
+                        ),
+                        {
+                            "t": _TENANT,
+                            "s": source,
+                            "j": job_type,
+                            "st": started,
+                            "en": ended,
+                            "status": status,
+                        },
+                    )
+        yield migrated_url
+    finally:
+        with owner.begin() as conn:
+            _remove_sequences(conn)
+        owner.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-013")
+async def test_req013_status_follows_the_last_finished_run_for_real_run_sequences(
+    seeded_sequences: str,
+) -> None:
+    async def lookup(_: bytes) -> SessionInfo:
+        return SessionInfo(_TENANT, "u-1", ("management",))
+
+    engine = create_async_engine(role_url(seeded_sequences, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SecretStr(_SECRET),
+        entra_redirect_uri="http://test/api/auth/callback",
+    )
+    app = create_app(settings, engine=engine, session_lookup=lookup)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            cookies={SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN},
+            headers={"Origin": "http://test", CSRF_HEADER: _TOKEN},
+        ) as http:
+            body = (await http.get("/api/freshness")).json()
+    finally:
+        await engine.dispose()
+
+    statuses = {e["source"]: e["status"] for e in body if e["source"].startswith("seq-")}
+    assert statuses == {
+        "seq-last-failed": "failed",
+        "seq-success-then-failure": "failed",
+        "seq-overlap": "failed",
+        "seq-running-after-success": "ok",
+        "seq-no-runs": "not_connected",
+    }

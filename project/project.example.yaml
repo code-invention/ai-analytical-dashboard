@@ -57,6 +57,12 @@ budget:
   token_cap_usd: null        # absolute override; set per project after the pilot (wins over percent)
   pause_at_percent: 80
 
+design:                # design system for every UI task; use provider: none for a project without a frontend
+  # These are the Code Invention values that /setup-project offers. They are not a default.
+  provider: claude-design
+  url: https://claude.ai/artifact/K34L6AoAmeGeGj2UJEPXwc                 # Code Invention UI Design System (14 UI boards)
+  design_system_url: https://claude.ai/artifact/7kAm8MGCYCuF18kU8MLb2U   # Code Invention design system (tokens, components)
+
 stack: {}              # filled by the Solution Architect after Gate 2
 
 commands:              # filled by the DevOps Engineer after Gate 2; empty = skipped
