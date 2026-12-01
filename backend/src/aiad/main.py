@@ -6,7 +6,6 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from aiad.admin.connectors import ConnectorFactory
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.people import router as people_router
@@ -24,6 +23,7 @@ from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
 from aiad.health import router as health_router
 from aiad.logging import RequestIdMiddleware, configure_logging
+from aiad.sync.factories import FACTORIES, ConnectorFactory
 
 
 def create_app(
@@ -60,7 +60,9 @@ def create_app(
     app.state.probe_engine = probe_engine
     app.state.session_secret = secret
     app.state.settings = settings
-    app.state.connector_factories = dict(connector_factories or {})
+    app.state.connector_factories = dict(
+        FACTORIES if connector_factories is None else connector_factories
+    )
     app.state.budgets = {}
     app.state.oidc = oidc or EntraOidc(settings)
     app.add_middleware(

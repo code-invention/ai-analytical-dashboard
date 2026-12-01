@@ -1,0 +1,26 @@
+---
+key: AIAD-272
+type: task
+title: Record a failed app.sync_run row when the connector setup fails before
+  the run starts
+status: backlog
+parent: AIAD-20
+labels:
+  - backend
+  - risk:medium
+---
+## Goal
+Setup failures (no credentials, undecryptable credential, bad area config, bad base URL) raise in `open_connector` before `record_run`, so no `app.sync_run` row is written. The Admin sync-runs view (REQ-058) and the failed-sync alert (architecture §9) do not see a revoked or broken credential; only `app.job.last_error` records it. From the AIAD-270 review, finding 8.
+
+## Areas likely touched
+- `backend/src/aiad/sync/factories.py`, `sync/backfill.py`, `sync/incremental.py`
+- `backend/tests/sync/`
+
+## Acceptance checks
+- Given a bad or missing credential, when a sync job runs, then a `failed` sync_run row with the error class only is written and no request is sent (REQ-058).
+
+## Dependencies
+- AIAD-270
+
+## Log
+- 2026-12-01 (orchestrator): created
