@@ -3,7 +3,7 @@ key: AIAD-151
 type: task
 title: Add the inactive employee, team lead and client RLS policies and prove
   they stay inactive
-status: in_review
+status: done
 parent: AIAD-66
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-151.md](../../tasks/AIAD-151.md) · Requirements: REQ-05
 - 2026-11-30 (planner): Dependency on the parked AIAD-141 replaced (docs review 2026-11-30); see the Scope note in docs/tasks/AIAD-151.md.
 - 2026-12-01 (backend-engineer): backlog -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
