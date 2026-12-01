@@ -3,9 +3,10 @@
 Each page is written and its cursor saved in one transaction, as in a backfill. A failed run
 leaves its last committed page cursor and a 'failed' run row, so the next run resumes at that
 page and the sync status shows the failure. A finished run clears the cursor. The next run
-reads changes since the start of the last successful run (backfill or incremental) minus a
-safety margin; a failed run does not move that mark, so its gap is read next time. With no
-successful run, `since` is None and the connector uses its default window.
+reads changes since the first start in the chain of runs that led to the last success
+(backfill or incremental) minus a safety margin; a failed run after that success does not move
+the mark, so its gap is read next time. With no successful run, `since` is None and the
+connector uses its default window.
 """
 
 import json
