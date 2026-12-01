@@ -7,8 +7,9 @@ The cursor is `<stage>:<after>` (`owners:`, `companies:`, `deals:`); a resumed r
 that stage. An incremental run reads companies and deals through the read-only CRM search
 endpoints, filtered on last modified since `since` (default: the last `INCREMENTAL_WINDOW`),
 and the owner list in full because it is small and has no filter. The idempotent upsert
-absorbs the overlap. CRM search returns at most 10,000 results per query; if an incremental
-run fails with a 400 on the `after` token, an operator runs a backfill (docs/runbook.md).
+absorbs the overlap. CRM search returns at most 10,000 results per query, so the incremental
+search pages by ID (`hs_object_id` GT the last ID, never `after`) and its cursor is
+`<stage>:<last_id>`.
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -72,7 +73,8 @@ class HubSpotConnector:
             after = ""
             while True:
                 rows, token = await self._fetch(name, token, since)
-                records = [r for row in rows for r in await self._records(name, row)]
+                listed = name == "owners" or since is None
+                records = [r for row in rows for r in await self._records(name, row, listed)]
                 yield SyncPage(records, self._next(name, token))
                 if token is None:
                     break
@@ -106,7 +108,12 @@ class HubSpotConnector:
                                 "propertyName": "hs_lastmodifieddate",
                                 "operator": "GTE",
                                 "value": stamp,
-                            }
+                            },
+                            {
+                                "propertyName": "hs_object_id",
+                                "operator": "GT",
+                                "value": token or "0",
+                            },
                         ]
                     }
                 ],
@@ -114,33 +121,41 @@ class HubSpotConnector:
                 "properties": list(_properties(stage)),
                 "limit": PAGE_SIZE,
             }
-            if token:
-                body["after"] = token
             response = await self._client.request("POST", f"{_PATHS[stage]}/search", json=body)
+            response.raise_for_status()
+            rows = list(response.json().get("results", []))
+            # Paged by ID, never by `after`: search stops at 10,000 results per query.
+            last = str(rows[-1].get("id", "")) if len(rows) >= PAGE_SIZE else ""
+            return rows, last if last.isascii() and last.isdigit() else None
         response.raise_for_status()
         data = response.json()
         after = ((data.get("paging") or {}).get("next") or {}).get("after")
         return list(data.get("results", [])), str(after) if after else None
 
-    async def _records(self, stage: str, row: Mapping[str, Any]) -> list[RawRecord]:
+    async def _records(
+        self, stage: str, row: Mapping[str, Any], listed: bool = True
+    ) -> list[RawRecord]:
         source_id = str(row.get("id", ""))
         # A non-numeric id would go into the associations URL path, so skip it.
-        if not source_id.isdigit() or row.get("archived"):
+        if not (source_id.isascii() and source_id.isdigit()) or row.get("archived"):
             return []
         if stage == "owners":
             return [RawRecord("owner", source_id, mapping.map_owner(row))]
         if stage == "companies":
             return [RawRecord("company", source_id, mapping.map_company(row))]
         records = [RawRecord("deal", source_id, mapping.map_deal(row))]
-        for company_id in await self._deal_companies(source_id, row):
+        for company_id in await self._deal_companies(source_id, row, listed):
             link_id, fields = mapping.link(source_id, company_id)
             records.append(RawRecord("deal_company", link_id, fields))
         return records
 
-    async def _deal_companies(self, deal_id: str, row: Mapping[str, Any]) -> list[str]:
-        """List results carry the links; search results do not, so read them per deal."""
-        if "associations" in row:
-            return list(mapping.company_ids(row["associations"]))
+    async def _deal_companies(
+        self, deal_id: str, row: Mapping[str, Any], listed: bool
+    ) -> list[str]:
+        """List results carry the links (the key is absent for a deal with none); search
+        results do not, so those are read per deal."""
+        if listed:
+            return list(mapping.company_ids(row.get("associations")))
         found: list[str] = []
         after: str | None = None
         while True:

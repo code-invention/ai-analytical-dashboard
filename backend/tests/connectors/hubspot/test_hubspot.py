@@ -232,3 +232,79 @@ async def test_req006_naive_since_fails_fast_and_live_lookup_is_empty(
     with pytest.raises(ValueError):
         conn.incremental(None, datetime(2026, 1, 1))
     assert await conn.live_lookup("contacts", "1") == {}
+
+
+def build_with(router: respx.MockRouter, responder: Any) -> tuple[HubSpotConnector, CallRecorder]:
+    recorder = CallRecorder(responder, allowed_posts=POST_ALLOWLIST)
+    recorder.install(router)
+    client = SourceClient(
+        "hubspot",
+        BASE,
+        RequestBudget(limit=10_000, window_seconds=60),
+        post_allowlist=POST_ALLOWLIST,
+    )
+    return HubSpotConnector(client, clock=lambda: NOW), recorder
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_incremental_search_pages_by_id_past_the_10000_limit(
+    router: respx.MockRouter,
+) -> None:
+    total = 250
+
+    def respond_search(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/crm/v3/objects/companies/search":
+            return page([])
+        body = json.loads(request.content)
+        if "after" in body:  # the real API fails an offset of 10,000 or more
+            return httpx.Response(400)
+        last = int(
+            next(f for f in body["filterGroups"][0]["filters"] if f["operator"] == "GT")["value"]
+        )
+        ids = range(last + 1, min(last + 100, total) + 1)
+        return page([{**COMPANY, "id": str(i)} for i in ids], after="x")
+
+    conn, _ = build_with(router, respond_search)
+    pages = [p async for p in conn.incremental(None, NOW - timedelta(days=1))]
+    companies = [r.source_id for p in pages for r in p.records if r.entity == "company"]
+    assert companies == [str(i) for i in range(1, total + 1)]
+    assert [p.next_cursor for p in pages][:4] == [
+        "companies:",
+        "companies:100",
+        "companies:200",
+        "deals:",
+    ]
+    resumed = [p async for p in conn.incremental("companies:200", NOW - timedelta(days=1))]
+    first = [r.source_id for r in resumed[0].records if r.entity == "company"]
+    assert first[0] == "201"
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_list_deal_without_associations_key_makes_no_v4_call(
+    router: respx.MockRouter,
+) -> None:
+    bare = {k: v for k, v in DEAL.items() if k != "associations"}
+
+    def respond_list(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/crm/v3/objects/deals":
+            return page([bare])
+        return page([])
+
+    conn, recorder = build_with(router, respond_list)
+    records = await collect(conn)
+    assert [r.entity for r in records] == ["deal"]
+    assert not any("/crm/v4/" in c.url.path for c in recorder.calls)
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_v4_associations_page_and_tolerate_404(router: respx.MockRouter) -> None:
+    def respond_v4(request: httpx.Request) -> httpx.Response:
+        if "/deals/21/" in request.url.path:
+            if "after" not in request.url.params:
+                return page([{"toObjectId": 11}], after="n2")
+            return page([{"toObjectId": 12}])
+        return httpx.Response(404)
+
+    conn, _ = build_with(router, respond_v4)
+    assert await conn._deal_companies("21", {}, listed=False) == ["11", "12"]
+    assert await conn._deal_companies("99", {}, listed=False) == []
