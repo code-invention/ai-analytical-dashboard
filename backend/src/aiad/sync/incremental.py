@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.contract import Connector, RawRecord
-from aiad.sync.hooks import HOOKS, SourceHooks, finish_run
+from aiad.sync.hooks import HOOKS, SourceHooks, close_run
 from aiad.sync.queue import Job
 from aiad.sync.raw_writer import write_raw
 from aiad.sync.runs import record_run
@@ -78,6 +78,7 @@ async def run_incremental(
     cursor, since = await run_job(engine, tenant_id, start)
     description = connector.describe()
     hooks = HOOKS.get(source, SourceHooks())
+    finished = False
     async with record_run(engine, tenant_id, source, "incremental") as counts:
         async for page in connector.incremental(cursor, since):
             by_entity: dict[str, list[RawRecord]] = defaultdict(list)
@@ -96,12 +97,21 @@ async def run_incremental(
                 if hooks.after_page is not None:
                     await hooks.after_page(session, tenant_id, page_records)
                 if after is None:
-                    await session.execute(_CLEAR_CURSOR, key)
-                    await finish_run(session, tenant_id, source)
+                    await close_run(session, tenant_id, source, _CLEAR_CURSOR)
                 else:
                     await session.execute(_SAVE_CURSOR, {**key, "v": json.dumps(after)})
 
             await run_job(engine, tenant_id, checkpoint)
+            finished = finished or page.next_cursor is None
+
+        # The connector ended without a final page (for example, its areas are now off):
+        # the cursor is stale, so clear it and run the run-end steps once.
+        if not finished:
+
+            async def close(session: AsyncSession) -> None:
+                await close_run(session, tenant_id, source, _CLEAR_CURSOR)
+
+            await run_job(engine, tenant_id, close)
 
 
 def make_incremental_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

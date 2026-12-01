@@ -3,7 +3,7 @@ key: AIAD-156
 type: task
 title: "Show sync status and data freshness: GET /api/freshness and the header
   indicator"
-status: backlog
+status: done
 parent: AIAD-25
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2060
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/137
 ---
 ## Goal
 Vertical slice: `GET /api/freshness` returns the last successful sync time and last status per source of the active tenant; a header indicator on every data page shows them and a text warning when a source failed or is older than 60 minutes.
@@ -31,3 +32,7 @@ Brief: [docs/tasks/AIAD-156.md](../../tasks/AIAD-156.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-01 (backend-engineer): backlog -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done

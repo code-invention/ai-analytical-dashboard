@@ -8,6 +8,7 @@ rolls the page back and the run fails with its cursor unchanged.
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from sqlalchemy import TextClause
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
@@ -43,3 +44,14 @@ async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None
         await enqueue(
             session, tenant_id, PEOPLE_MATCH, "high", dedupe_key=f"{PEOPLE_MATCH}:{tenant_id}"
         )
+
+
+async def close_run(
+    session: AsyncSession, tenant_id: str, source: str, clear_cursor: TextClause
+) -> None:
+    """End a run: clear its cursor and run `finish_run` in one transaction.
+
+    Used for the last page and for a run whose iteration ends without one (AIAD-273).
+    """
+    await session.execute(clear_cursor, {"t": tenant_id, "s": source})
+    await finish_run(session, tenant_id, source)

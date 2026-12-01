@@ -3,7 +3,7 @@ key: AIAD-188
 type: task
 title: "External: Tech Lead decides after Sprint 1 whether the Claude and GitHub
   connectors ship"
-status: backlog
+status: ready
 parent: AIAD-56
 labels:
   - backend
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-188.md](../../tasks/AIAD-188.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
