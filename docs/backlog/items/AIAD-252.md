@@ -2,7 +2,7 @@
 key: AIAD-252
 type: task
 title: Remove the brotli-libs CVE-2026-111497 exception by 2026-12-18
-status: in_progress
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-252.md](../../tasks/AIAD-252.md) · Sprint: 1 · Branch:
 - 2026-11-19 (orchestrator): created (Tech Lead decision 2026-11-19)
 - 2026-11-23 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (devops-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> done
