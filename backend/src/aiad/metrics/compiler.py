@@ -1,0 +1,162 @@
+"""Compile a widget query to parameterised SQL on `curated` views (AIAD-147, REQ-024, REQ-027).
+
+Every identifier in the SQL comes from the allowlists below. User values only travel as bind
+parameters, never inside the statement text (OWASP A03).
+"""
+
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from aiad.dashboards.spec import WidgetQuery
+
+# Metrics in scope after the MOCO scope decision of 2026-11-30 (REQ-019). The curated views of
+# utilization and budget burn stay in the database, but the compiler does not allow them.
+DEFERRED = frozenset(
+    {
+        "utilization",
+        "budget_burn",
+        "revenue",
+        "revenue_forecast",
+        "project_margin",
+        "unbilled_hours",
+    }
+)
+DIMENSIONS = ("person", "team", "client", "project")
+MAX_FILTER_IDS = 100
+_VIEW = "curated.v_billable_ratio"
+_RATIO = "round(sum(billable_hours) / NULLIF(sum(booked_hours), 0), 4)"
+
+
+@dataclass(frozen=True)
+class Metric:
+    columns: tuple[tuple[str, str], ...]  # (output name, aggregate SQL constant)
+    definition_key: str | None  # app.metric_definition key; None = no stored definition (draft)
+    sources: tuple[str, ...]
+
+
+METRICS = {
+    "hours": Metric(
+        (
+            ("booked_hours", "COALESCE(sum(booked_hours), 0)"),
+            ("billable_hours", "COALESCE(sum(billable_hours), 0)"),
+        ),
+        None,
+        ("moco",),
+    ),
+    "billable_ratio": Metric((("billable_ratio", _RATIO),), "billable_ratio", ("moco",)),
+}
+_PERIOD = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])(?:/(\d{4})-(0[1-9]|1[0-2]))?$")
+
+
+class CompileError(ValueError):
+    """The query is not allowed or cannot be compiled; the API answers 422."""
+
+
+@dataclass(frozen=True)
+class GlobalFilters:
+    date_from: date | None = None
+    date_to: date | None = None
+    client_ids: tuple[uuid.UUID, ...] = ()
+
+
+@dataclass(frozen=True)
+class Compiled:
+    metric: str
+    sql: str
+    params: dict[str, Any]
+    columns: list[dict[str, str]]
+    notes: list[str] = field(default_factory=list)
+
+
+def _ids(name: str, value: Any) -> list[str]:
+    values = value if isinstance(value, list) else [value]
+    if not values or len(values) > MAX_FILTER_IDS:
+        raise CompileError(f"filter {name} needs 1 to {MAX_FILTER_IDS} ids")
+    try:
+        return [str(uuid.UUID(v)) for v in values]
+    except (ValueError, TypeError, AttributeError):
+        raise CompileError(f"filter {name} takes UUID values") from None
+
+
+def _month(year: str, month: str) -> date:
+    try:
+        return date(int(year), int(month), 1)
+    except ValueError:
+        raise CompileError("time_range holds an invalid month") from None
+
+
+def compile_query(
+    query: WidgetQuery, tenant_id: str, global_filters: GlobalFilters | None = None
+) -> Compiled:
+    g = global_filters or GlobalFilters()
+    if query.metric is None:
+        raise CompileError("datasets are not supported yet; set a metric")
+    if query.metric in DEFERRED:
+        raise CompileError(f"metric {query.metric} is deferred (REQ-019)")
+    metric = METRICS.get(query.metric)
+    if metric is None:
+        raise CompileError(f"unknown metric {query.metric}")
+    if len(query.dimensions) > 1:
+        raise CompileError("one dimension per query")
+    dimension = query.dimensions[0] if query.dimensions else None
+    if dimension is not None and dimension not in DIMENSIONS:
+        raise CompileError(f"unknown dimension {dimension}")
+    if query.compare_to is not None:
+        raise CompileError("compare_to is not supported yet")
+
+    # A widget's own filters are never dropped: they must match the grouping dimension, or
+    # (without grouping) name the one dimension whose rows are summed.
+    wanted = [(name, _ids(name, value)) for name, value in query.filters.items()]
+    for name, _ in wanted:
+        if name not in DIMENSIONS:
+            raise CompileError(f"unknown filter {name}")
+        if dimension is not None and name != dimension:
+            raise CompileError(f"filter {name} needs dimension {name}, not {dimension}")
+    if len({name for name, _ in wanted}) > 1:
+        raise CompileError("filters on one dimension per query")
+    # Without grouping, sum the rows of the filtered dimension; every hours row has a project.
+    source = dimension or (wanted[0][0] if wanted else "client" if g.client_ids else "project")
+    params: dict[str, Any] = {"tenant_id": tenant_id, "dimension": source}
+    where = ["tenant_id = :tenant_id", "dimension = :dimension"]
+    notes: list[str] = []
+
+    if query.time_range is not None:
+        match = _PERIOD.match(query.time_range)
+        if match is None:
+            raise CompileError("time_range must be YYYY-MM or YYYY-MM/YYYY-MM")
+        start = _month(*match.group(1, 2))
+        end = _month(*match.group(3, 4)) if match.group(3) else start
+        if end < start:
+            raise CompileError("time_range ends before it starts")
+        params["range_from"], params["range_to"] = start, end
+        where += ["period_month >= :range_from", "period_month <= :range_to"]
+    if g.date_from and g.date_to and g.date_from > g.date_to:
+        raise CompileError("dateFrom is after dateTo")
+    if g.date_from:
+        params["date_from"] = g.date_from.replace(day=1)
+        where.append("period_month >= :date_from")
+    if g.date_to:
+        params["date_to"] = g.date_to
+        where.append("period_month <= :date_to")
+
+    # The global client filter applies when the rows are client rows (REQ-027); else it is flagged.
+    wanted += [("client", [str(i) for i in g.client_ids])] if g.client_ids else []
+    for n, (name, ids) in enumerate(wanted):
+        if name == source:
+            params[f"ids{n}"] = ids
+            where.append(f"dimension_id = ANY(CAST(:ids{n} AS uuid[]))")
+        else:
+            notes.append(f"filter_not_applicable:{name}")
+
+    select = ", ".join(f"{sql} AS {name}" for name, sql in metric.columns)
+    columns = [{"name": name, "type": "number"} for name, _ in metric.columns]
+    tail = ""
+    if dimension is not None:
+        select = f"dimension_id, {select}"
+        tail = " GROUP BY dimension_id ORDER BY dimension_id"
+        columns.insert(0, {"name": dimension, "type": "uuid"})
+    sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
+    return Compiled(query.metric, sql, params, columns, notes)

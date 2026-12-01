@@ -1,0 +1,136 @@
+"""Batch widget query endpoint (AIAD-147, REQ-024, REQ-027, REQ-036, REQ-071).
+
+Management only. Each query compiles to parameterised SQL on `curated` and runs in the user's
+RLS context. The ETag covers the tenant, the request, the last sync time and the metric
+definition status, so a repeat with `If-None-Match` skips the queries.
+
+The draft label comes from an API-side lookup of `app.metric_definition`, run as `aiad_app`
+with the Management role. `aiad_ai` never reads definitions: AI answers (AIAD-15x) call this
+lookup from the API process and pass the label on.
+"""
+
+import hashlib
+import json
+from datetime import date
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Header, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+
+from aiad.auth.guards import ManagementContext
+from aiad.auth.session import problem
+from aiad.dashboards.spec import WidgetQuery
+from aiad.metrics import definitions
+from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
+from aiad.tenancy.deps import TenantSession
+
+router = APIRouter(prefix="/api/query", tags=["query"])
+
+# RLS limits sync_run to Admin and Management of the tenant; the filter repeats it.
+_SYNCS = text(
+    "SELECT source, max(ended_at) FILTER (WHERE status = 'success') AS last_success"
+    " FROM app.sync_run WHERE tenant_id = :tenant_id GROUP BY source"
+)
+# The aggregates are rebuilt by `aggregate.refresh` jobs, also without a sync (identity
+# overrides, people merges), so the ETag follows the last finished job and any open one.
+_AGGREGATES = text(
+    "SELECT max(finished_at) FILTER (WHERE status = 'done') AS last_done,"
+    " count(*) FILTER (WHERE status IN ('queued', 'running')) AS open_jobs"
+    " FROM app.job WHERE tenant_id = :tenant_id AND kind = 'aggregate.refresh'"
+)
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class QueryItem(_Strict):
+    widgetId: str = Field(min_length=1, max_length=64)  # noqa: N815
+    query: WidgetQuery
+
+
+class GlobalFiltersBody(_Strict):
+    dateFrom: date | None = None  # noqa: N815
+    dateTo: date | None = None  # noqa: N815
+    clientIds: list[UUID] = Field(default_factory=list, max_length=100)  # noqa: N815
+
+
+class QueryBatch(_Strict):
+    items: list[QueryItem] = Field(min_length=1, max_length=50)
+    globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
+
+
+def _etag(tenant_id: str, batch: QueryBatch, state: dict[str, Any]) -> str:
+    body = json.dumps(
+        [tenant_id, batch.model_dump(mode="json"), state], sort_keys=True, default=str
+    )
+    return '"' + hashlib.sha256(body.encode()).hexdigest()[:32] + '"'
+
+
+def _matches(header: str | None, etag: str) -> bool:
+    return header is not None and any(t.strip() in (etag, "*") for t in header.split(","))
+
+
+@router.post("", response_model=None)
+async def run_queries(
+    batch: QueryBatch,
+    request: Request,
+    context: ManagementContext,
+    session: TenantSession,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    g = batch.globalFilters
+    filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
+    compiled: list[Compiled] = []
+    for n, item in enumerate(batch.items):
+        try:
+            compiled.append(compile_query(item.query, context.tenant_id, filters))
+        except CompileError as error:
+            return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
+
+    tenant = {"tenant_id": context.tenant_id}
+    syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
+    refresh = (await session.execute(_AGGREGATES, tenant)).one()
+    versions = await definitions.list_versions(session, context.tenant_id, None)
+    summaries: dict[str, dict[str, object]] = {}
+    for c in compiled:
+        key = METRICS[c.metric].definition_key
+        by_key = [v for v in versions if v.key == key]
+        summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
+    state = {
+        "sync": {s: syncs.get(s) for c in compiled for s in METRICS[c.metric].sources},
+        "aggregates": [refresh.last_done, refresh.open_jobs],
+        "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
+    }
+    etag = _etag(context.tenant_id, batch, state)
+    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    if _matches(if_none_match, etag):
+        return Response(status_code=304, headers=headers)
+
+    results = []
+    for item, c in zip(batch.items, compiled, strict=True):
+        rows = (await session.execute(text(c.sql), c.params)).all()
+        summary = summaries[c.metric]
+        results.append(
+            {
+                "widgetId": item.widgetId,
+                "columns": c.columns,
+                "rows": jsonable_encoder([list(r) for r in rows]),
+                "freshness": [
+                    {
+                        "source": s,
+                        "lastSuccessAt": syncs[s].isoformat() if syncs.get(s) else None,
+                        "status": "ok" if syncs.get(s) else "not_connected",
+                    }
+                    for s in METRICS[c.metric].sources
+                ],
+                "metricVersion": summary["version"],
+                "draftDefinition": summary["definition_status"] != definitions.APPROVED,
+                "filterNotes": c.notes,
+            }
+        )
+    return JSONResponse({"results": results}, headers=headers)
