@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: S
 rank: 1350
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/122
 ---
 ## Goal
 The scheduler queues one high-lane incremental job per enabled connector every `SYNC_POLL_INTERVAL_MINUTES` after its backfill finished; a failed run keeps its last committed page cursor, resumes there and records the failure. After a finished run the next poll uses the connector's default change window; `since` from the last successful run is AIAD-269.
