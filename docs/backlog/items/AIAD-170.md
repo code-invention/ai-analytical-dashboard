@@ -25,8 +25,10 @@ Brief: [docs/tasks/AIAD-170.md](../../tasks/AIAD-170.md) · Requirements: REQ-03
 - Given an `error` event after 30 s, when shown, then the user sees a clear message (REQ-072).
 
 ## Dependencies
+- AIAD-279
 - AIAD-162
 - AIAD-148
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).

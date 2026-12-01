@@ -25,8 +25,10 @@ Brief: [docs/tasks/AIAD-183.md](../../tasks/AIAD-183.md) · Requirements: REQ-03
 - Given the page, when axe-core runs, then no serious or critical violation.
 
 ## Dependencies
+- AIAD-279
 - AIAD-182
 - AIAD-148
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).
