@@ -37,7 +37,23 @@ from sync.recorder import CallRecorder
 
 pytestmark = pytest.mark.integration
 KEY = base64.b64encode(bytes(range(32))).decode()
-SETTINGS = Settings(aiad_env="dev", credentials_encryption_key=SecretStr(KEY))
+PRICES = json.dumps(
+    {
+        "chat-new": {"input_per_1m": 2, "output_per_1m": 10, "released": "2026-03-05"},
+        "embed-old": {"input_per_1m": 0.02, "released": "2024-01-25"},
+    }
+)
+SETTINGS = Settings(
+    aiad_env="dev",
+    credentials_encryption_key=SecretStr(KEY),
+    ai_provider="openai",
+    openai_base_url="https://example.invalid/v1",
+    openai_api_key=SecretStr("test-key"),
+    ai_chat_model="chat-new",
+    ai_small_model="chat-new",
+    ai_embedding_model="embed-old",
+    ai_price_table=PRICES,
+)
 MOCO_FIXTURES = Path(__file__).parents[1] / "connectors" / "moco" / "fixtures"
 MOCO_FILES = {
     "/api/v1/users": "users",
@@ -186,6 +202,28 @@ async def test_req007_a_successful_run_queues_one_people_match_without_duplicate
     await run(worker_engine, "sync.backfill", source)
     await run(worker_engine, "sync.incremental", source)
     assert [r[0] for r in rows(owner, JOBS)] == [f"people.match:{TENANT}"]
+
+
+@pytest.mark.req("REQ-007")
+@pytest.mark.parametrize(
+    ("source", "config", "queued"),
+    [("moco", MOCO_CONFIG, 1), ("jira", JIRA_CONFIG, 0), ("notion", NOTION_CONFIG, 0)],
+)
+async def test_req007_only_a_moco_run_queues_one_aggregate_refresh_without_duplicates(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    source: str,
+    config: dict[str, Any],
+    queued: int,
+) -> None:
+    seed(owner, source, config)
+    await run(worker_engine, "sync.backfill", source)
+    await run(worker_engine, "sync.incremental", source)
+    sql = "SELECT dedupe_key, lane FROM app.job WHERE tenant_id = :t AND kind = 'aggregate.refresh'"
+    assert [tuple(r) for r in rows(owner, sql)] == [
+        (f"aggregate.refresh:{TENANT}", "high")
+    ] * queued
 
 
 @pytest.mark.req("REQ-007")

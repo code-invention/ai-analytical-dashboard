@@ -8,6 +8,7 @@ share one transaction, so a failed embedding leaves the old chunks. Page text is
 
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime
 from typing import Any, Protocol
 
@@ -35,6 +36,9 @@ class Embedder(Protocol):
 # integration. It must also be empty for a page with an excluded ancestor, so the wiring must
 # use TeamOsConnector.live_lookup, which checks the ancestors (REQ-057).
 PageFetcher = Callable[[str], Awaitable[Mapping[str, Any]]]
+
+# Opens the fetcher of one tenant; a setup failure (no credentials) raises before any fetch.
+OpenFetcher = Callable[[str], AbstractAsyncContextManager[PageFetcher]]
 
 _LOCK = text(
     "SELECT pg_advisory_xact_lock(hashtext('aiad.index:' || current_setting('app.tenant_id')"
@@ -125,14 +129,23 @@ async def index_page(
 
 
 def make_index_handler(
-    provider: Embedder, fetch: PageFetcher
+    provider: Embedder, open_fetch: OpenFetcher
 ) -> Callable[[AsyncSession, Job], Awaitable[None]]:
-    """Build the `index.update` handler; the worker registers it with its provider and fetcher."""
+    """Build the `index.update` handler; the worker registers it with its provider and fetcher.
+
+    The fetcher belongs to the job's tenant and opens only when the page is read, so a deleted
+    or excluded page never opens a connector.
+    """
 
     async def handle(session: AsyncSession, job: Job) -> None:
         # Only a TeamOS document event is ours; the outbox also carries other sources.
         if job.payload.get("source") != SOURCE or job.payload.get("entity") != "document":
             return
+
+        async def fetch(page_id: str) -> Mapping[str, Any]:
+            async with open_fetch(job.tenant_id) as fetcher:
+                return await fetcher(page_id)
+
         count, truncated = await index_page(
             session,
             provider,

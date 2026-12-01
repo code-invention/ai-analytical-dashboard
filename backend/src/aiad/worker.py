@@ -3,15 +3,21 @@
 import asyncio
 import contextlib
 import signal
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.ai_provider import build_provider
 from aiad.config import Settings, get_settings
+from aiad.knowledge.index_job import KIND as INDEX_UPDATE
+from aiad.knowledge.index_job import OpenFetcher, PageFetcher, make_index_handler
 from aiad.logging import configure_logging
 from aiad.metrics.refresh import handle_refresh
 from aiad.model.people_matching import handle_people_match
-from aiad.sync.backfill import BACKFILL, make_backfill_handler
+from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
 from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules
@@ -22,10 +28,30 @@ POLL_INTERVAL_SECONDS = 5.0
 LEASE = timedelta(minutes=15)
 
 
+def make_open_fetcher(open_connector: OpenConnector) -> OpenFetcher:
+    """The tenant's TeamOS connector reads the page text; its live lookup applies the exclusions."""
+
+    @asynccontextmanager
+    async def open_fetcher(tenant_id: str) -> AsyncIterator[PageFetcher]:
+        async with open_connector(tenant_id, "notion") as connector:
+
+            async def fetch(page_id: str) -> Mapping[str, Any]:
+                return await connector.live_lookup("page", page_id)
+
+            yield fetch
+
+    return open_fetcher
+
+
 def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
-    """Job handlers by kind; the connector handlers need the engine and the settings."""
+    """Job handlers by kind; the connector handlers need the engine and the settings.
+
+    The AI provider is built here, so invalid AI settings stop the worker at start-up.
+    """
     open_connector = make_open_connector(engine, settings)
+    open_fetcher = make_open_fetcher(open_connector)
     return {
+        INDEX_UPDATE: make_index_handler(build_provider(settings), open_fetcher),
         "aggregate.refresh": handle_refresh,
         "people.match": handle_people_match,
         BACKFILL: make_backfill_handler(engine, open_connector),

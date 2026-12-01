@@ -338,6 +338,7 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_engine(
     monkeypatch.setattr(worker_module, "get_settings", lambda: settings)
     monkeypatch.setattr(worker_module, "configure_logging", lambda _level: None)
     monkeypatch.setattr(worker_module, "create_worker_engine", lambda _s: FakeEngine())
+    monkeypatch.setattr(worker_module, "build_registry", lambda _e, _s: {})
     monkeypatch.setattr(worker_module, "build_scheduler", lambda _e, _r, _s: FakeScheduler())
     monkeypatch.setattr(worker_module, "run_worker", fake_run_worker)
     await worker_module.main()
