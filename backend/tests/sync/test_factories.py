@@ -392,3 +392,41 @@ async def test_req070_without_a_configured_key_the_job_fails_before_reading_anyt
     with pytest.raises(CredentialError):
         async with open_connector(TENANT, "moco"):
             pass
+
+
+@pytest.mark.req("REQ-086")
+async def test_req086_moco_with_every_area_off_clears_the_stale_cursor_and_finishes(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    areas = {
+        name: False
+        for name in (
+            "users",
+            "absences",
+            "time_entries",
+            "employments",
+            "clients",
+            "projects",
+            "invoices",
+            "planned_billing",
+            "cost_rates",
+        )
+    }
+    seed(owner, "moco", {**MOCO_CONFIG, "areas": areas})
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.sync_cursor (tenant_id, source, job_type, cursor_value)"
+                " VALUES (:t, 'moco', 'incremental', CAST(:v AS jsonb))"
+            ),
+            {"t": TENANT, "v": '"user:2"'},
+        )
+    await run(worker_engine, "sync.incremental", "moco")
+    cursor = "SELECT 1 FROM app.sync_cursor WHERE tenant_id = :t AND source = 'moco'"
+    assert rows(owner, cursor) == []
+    assert [r[0] for r in rows(owner, JOBS)] == [f"people.match:{TENANT}"]
+    status = "SELECT status FROM app.sync_run WHERE tenant_id = :t AND source = 'moco'"
+    assert [r[0] for r in rows(owner, status)] == ["success"]
+    assert not recorder.calls

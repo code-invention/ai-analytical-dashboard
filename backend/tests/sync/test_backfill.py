@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from aiad.sync import hooks
 from aiad.sync.backfill import (
     BACKFILL,
     make_backfill_handler,
@@ -239,3 +240,85 @@ def test_req012_backfill_avoids_business_hours_in_berlin_time(
 def test_req012_invalid_quiet_hours_are_rejected(value: str) -> None:
     with pytest.raises(ValueError):  # noqa: PT011
         parse_quiet_hours(value)
+
+
+class _NoPage(PagedConnector):
+    """A connector that ends its iteration without any page."""
+
+    async def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        self.cursors.append(cursor)
+        return
+        yield
+
+
+def _stale_cursor(url: str, source: str) -> None:
+    _exec(
+        url,
+        "INSERT INTO app.sync_cursor (tenant_id, source, job_type, cursor_value)"
+        " VALUES (:t, :s, 'backfill', CAST(:v AS jsonb))",
+        t=TENANT,
+        s=source,
+        v='"p3"',
+    )
+
+
+def _count_finish(monkeypatch: pytest.MonkeyPatch, error: Exception | None = None) -> list[str]:
+    calls: list[str] = []
+
+    async def fake(session: AsyncSession, tenant_id: str, source: str) -> None:
+        calls.append(source)
+        if error:
+            raise error
+
+    monkeypatch.setattr(hooks, "finish_run", fake)
+    return calls
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-007")
+async def test_req007_run_without_a_final_page_clears_the_cursor_and_finishes_once(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _connector_row(migrated_url, source)
+    _stale_cursor(migrated_url, source)
+    calls = _count_finish(monkeypatch)
+    connector = _NoPage(source)
+    await run_backfill(worker_engine, TENANT, source, connector)
+    assert connector.cursors == ["p3"]
+    assert _rows(migrated_url, CURSOR, source) == []
+    assert calls == [source]
+    assert [r["status"] for r in _rows(migrated_url, RUNS, source)] == ["success"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-007")
+async def test_req007_run_with_a_final_page_finishes_exactly_once(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _connector_row(migrated_url, source)
+    calls = _count_finish(monkeypatch)
+    await run_backfill(worker_engine, TENANT, source, PagedConnector(source))
+    assert calls == [source]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-007")
+async def test_req007_failing_finish_keeps_the_cursor_and_fails_the_run(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _connector_row(migrated_url, source)
+    _stale_cursor(migrated_url, source)
+    _count_finish(monkeypatch, Killed("finish"))
+    with pytest.raises(Killed):
+        await run_backfill(worker_engine, TENANT, source, _NoPage(source))
+    assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, source)] == ["p3"]
+    assert [r["status"] for r in _rows(migrated_url, RUNS, source)] == ["failed"]

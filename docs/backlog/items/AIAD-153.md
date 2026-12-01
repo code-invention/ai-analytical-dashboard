@@ -30,5 +30,6 @@ Brief: [docs/tasks/AIAD-153.md](../../tasks/AIAD-153.md) · Requirements: REQ-00
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): backlog -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
