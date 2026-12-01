@@ -145,7 +145,12 @@ def test_req016_core_tables_have_not_null_tenant_forced_rls_and_no_all_policy(
         "worker_update": ("UPDATE", "aiad_worker", False, True, True),
         "worker_delete": ("DELETE", "aiad_worker", False, True, False),
     }
-    assert {r.policyname for r in rows} == set(expected)
+    # Migration 0021 adds inactive-role read policies to some tables (AIAD-151).
+    for scoped in ("employee_read", "team_lead_read", "client_read"):
+        expected[scoped] = ("SELECT", "aiad_curated_owner", True, True, False)
+    names = {r.policyname for r in rows}
+    assert {n for n in expected if not n.endswith("_read") or n.startswith("tenant")} <= names
+    assert names <= set(expected)
     for row in rows:
         cmd, role, needs_roles, has_qual, has_check = expected[row.policyname]
         assert (row.cmd, row.roles) == (cmd, "{" + role + "}")

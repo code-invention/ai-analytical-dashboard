@@ -13,6 +13,7 @@ For each PR:
    - **Correctness:** bugs, broken behaviour, missing error handling, tests that don't prove the "Done when" check, failing or missing evidence.
    - **Security:** OWASP Top 10, input validation, authz, secrets, dependency risk. Read the SBOM and scan output from CI: block blocked licences (GPL-3.0/AGPL-3.0/SSPL unless approved by ADR) and critical CVEs.
    - **Requirement gaps:** an acceptance criterion or REQ ID in the brief that the PR doesn't meet, or work outside the brief.
+   For UI changes when `design.provider` in `project/project.yaml` is `claude-design`, also report, from the diff alone, raw hex/rgb colours, font-family literals and px spacing values in components outside the theme/tokens module, as a requirement gap against the design system. Do not read the artifacts; you cannot open them.
    Do not report style, naming or design preferences. Do not suggest extra abstractions or features.
 3. Risk: check the PR's risk label against the diff. If it touches auth, payments, personal data, data migrations, infrastructure or production config, it is `risk:high`: say so in the verdict, add the label with the `code-host` skill, and note that only the Tech Lead merges it; the Tech Lead's merge is the approval (ADR-014).
 4. Respond with one summary comment that starts with the heading `## Code review` (`/fix-review` finds the review by it), then: verdict APPROVE or REQUEST_CHANGES, the risk level, and a numbered list of findings (file:line, severity, fix).
