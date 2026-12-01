@@ -163,6 +163,11 @@ paths:
     get:
       tags: [query]
       summary: Last successful sync per source of the active tenant (REQ-013)
+      description: >
+        Admin or Management. One entry per enabled connector of the active tenant. `status` is
+        `failed` when the last finished sync failed, `stale` when the last success is older than
+        60 minutes (REQ-075), `not_connected` when no sync has succeeded yet. `message` is the
+        text for the warning.
       responses:
         "200":
           description: Freshness per source
@@ -171,6 +176,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Freshness" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /api/metrics:
     get:
@@ -1291,6 +1297,7 @@ components:
         lastSuccessAt: { type: [string, "null"], format: date-time }
         status: { type: string, enum: [ok, stale, failed, not_connected] }
         message: { type: string }
+      required: [source, lastSuccessAt, status]
     MetricVersion:
       type: object
       properties:
