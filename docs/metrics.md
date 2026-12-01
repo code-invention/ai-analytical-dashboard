@@ -9,7 +9,7 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 
 | Period | Change lead time (median) | Deployment frequency (Dev / Staging / Prod) | Change fail rate | Failed deployment recovery time | Deployment rework rate |
 | --- | --- | --- | --- | --- | --- |
-| Sprint 1 (2026-11-11 to 2026-12-01) | 0.6 h PR open → merge (median, 110 PRs); no production yet | Dev 94 successful runs (≈31/week) / Staging 11 (≈4/week) / Prod 0 | Dev: 12 failed deploy runs of 106 (≈11%); not an incident measure | not measured | 0 (no production) |
+| Sprint 1 (2026-11-11 to 2026-12-01) | 0.6 h PR open → merge (median, 110 PRs); no production yet | Dev 95 successful runs (≈32/week) / Staging 11 (≈4/week) / Prod 0 | Dev: 12 failed of 107 completed runs (≈11%); Staging: 3 failed of 14 (≈21%); failed runs, not an incident measure | not measured | 0 (no production) |
 
 - **Change lead time:** time from a change being committed to it being deployed (to production; to Staging until production exists). Median, hours.
   `gh pr list --state merged --base development --search "merged:>=<start>" --json number,createdAt,mergedAt`, plus the deploy run that shipped it.

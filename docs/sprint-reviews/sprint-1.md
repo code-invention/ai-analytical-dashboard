@@ -12,7 +12,7 @@ Open sprint-1 items, all external: AIAD-112 (IT Ops: Dev and Staging `.env`, in 
 - **Platform:** the backend (FastAPI, package `aiad`) and the frontend (React shell) exist. CI runs lint, types, tests, coverage, secret scan, audits, a Compose check and a Compose e2e job. Dev deploys on every merge over the SSH forced command. Staging deploys from `main`.
 - **Database:** 20 Alembic migrations (0001 to 0020). They add the roles, the schemas `raw`/`core`/`curated`/`app`, row-level security per tenant, and a tenant isolation test suite.
 - **Auth:** Entra ID login through the BFF, an httpOnly session cookie, CSRF double-submit, roles from Entra groups, a tenant switch and route role guards.
-- **Sync:** a connector contract, a GET-only source HTTP client with rate budgets, a Postgres job queue with fair lanes, a scheduler, an outbox dispatcher, 24-month backfill with resume, and hourly incremental syncs from a high-water mark. The MOCO and TeamOS connectors are live in the worker (AIAD-270). The Jira connector is built but off. The MOCO scope is now users, absences and time entries, with a per-tenant area config (Management, 2026-11-30).
+- **Sync:** a connector contract, a GET-only source HTTP client with rate budgets, a Postgres job queue with fair lanes, a scheduler, 24-month backfill with resume, and hourly incremental syncs from a high-water mark. The MOCO and TeamOS connectors are live in the worker (AIAD-270). The outbox dispatcher and the TeamOS index handler are built but not wired, so they do not run yet (AIAD-276, Sprint 2). The Jira connector is built but off. The MOCO scope is now users, absences and time entries, with a per-tenant area config (Management, 2026-11-30).
 - **Metrics and widgets:** curated views for hours and billable ratio, versioned metric definitions with Management approval, a widget spec with a JSON Schema, a renderer (KPI, line, bar, table) and a query compiler (`POST /api/query`) with allowlists.
 - **AI:** only the provider-agnostic model layer (OpenAI EU projects, Azure OpenAI EU as fallback). There is no agent, chat or upload code yet.
 
@@ -34,7 +34,7 @@ Open sprint-1 items, all external: AIAD-112 (IT Ops: Dev and Staging `.env`, in 
 | #16 | AIAD-106 | REQ-070, REQ-078, REQ-066 | CI: stack lint, tests, coverage gate, secret scan, audits | Merge gate | high |
 | #26 | AIAD-235 | REQ-079 | Stop committing the generated board; bookkeeping for #16 to #18 | Fewer merge conflicts | high |
 | #27 | AIAD-236 | none (CI) | Dependabot: runtime major upgrades stay under review | Avoid unreviewed major bumps | high |
-| #28 | AIAD-110 | REQ-084 | Forced-command deploy script for the VM | ADR-011 deploy contract | high |
+| #28 | AIAD-110 | REQ-084, REQ-062, REQ-041 | Forced-command deploy script for the VM | ADR-011 deploy contract | high |
 | #29 | AIAD-114 | REQ-066, REQ-067, REQ-016 | DB roles, schemas, `set_config` revoke (migration 0001) | Tenant isolation base | high |
 | #30 | AIAD-114 | — | Follow-ups after #28 and #29 | Review follow-up | high |
 | #31 | AIAD-109 | REQ-084 | CI check of `deploy/compose.yaml` and deploy scripts | Catch broken deploy config | high |
@@ -141,13 +141,15 @@ flowchart LR
   subgraph VM["EU VM, Docker Compose per environment"]
     WEB["web (nginx 1.31 + brotli fix)<br/>React shell, login, tenant switch,<br/>metrics screen, WidgetRenderer"]:::new
     API["api (FastAPI BFF)<br/>/health, /api/auth/*, /api/me,<br/>/api/metrics, /api/query, /api/widgets/validate,<br/>/api/admin: credentials, excluded pages,<br/>people overrides, sync trigger"]:::new
-    WRK["worker<br/>job queue (fair lanes), scheduler (hourly),<br/>backfill + resume, outbox dispatcher,<br/>connector factories, TeamOS index"]:::new
+    WRK["worker<br/>job queue (fair lanes), scheduler (hourly),<br/>backfill + resume, connector factories,<br/>aggregate refresh, people match"]:::new
+    OBX["outbox dispatcher + TeamOS index handler<br/>(built, not wired: AIAD-276)"]:::off
     DB[("db: PostgreSQL 16 + pgvector<br/>raw · core · curated · app, RLS<br/>migrations 0001–0020")]:::new
     AGENT["AI agent, chat, uploads,<br/>dashboards (not built yet)"]:::off
   end
   WEB -- "/api/*" --> API
   API --> DB
   WRK --> DB
+  WRK -. "after AIAD-276" .-> OBX
   API -- "OIDC code flow + PKCE" --> ENTRA["Entra ID"]
   WRK -- "GET only, rate budgets" --> MOCO["MOCO<br/>users, absences, time entries"]:::new
   WRK -- "GET only" --> NOTION["TeamOS (Notion)"]:::new
@@ -158,22 +160,23 @@ flowchart LR
 Green = built or changed in Sprint 1. Grey dashed = planned, off, or not built.
 
 Changes since last review (first review, so everything since Gate 3):
-- **Components:** `api`, `worker`, `web` and `db` exist and deploy to Dev on every merge. The worker runs the MOCO and TeamOS connectors. The AI agent, chat, uploads and dashboards are not built.
+- **Components:** `api`, `worker`, `web` and `db` exist and deploy to Dev on every merge. The worker runs the MOCO and TeamOS connectors. The outbox dispatcher and the TeamOS index handler are built but not wired (AIAD-276). The AI agent, chat, uploads and dashboards are not built.
 - **Endpoints:** `/health`, `/api/auth/login|callback|logout`, `/api/me`, tenant switch, `/api/metrics` (list, versions, approve), `POST /api/query`, widget spec validation, Admin connector credentials and test connection, Admin TeamOS excluded pages, people-matching overrides, manual sync trigger.
 - **Data model:** migrations 0001 to 0020: roles and schemas, app tenancy and sessions, core people/time/finance, raw and core CRM/issue/document tables, sync tables, source budgets, job queue, connector credentials, outbox, excluded pages (title dropped), curated hours, request ID on jobs, metric definitions, sync run counts, people matching, MOCO person role.
 - **Integrations:** Entra ID login. MOCO (narrowed scope, per-tenant area config, `aiad moco-areas` CLI). TeamOS. Jira built but off. OpenAI EU projects through the model layer.
-- **CLI:** `aiad tenant-groups`, `aiad seed-synthetic`, `aiad moco-areas`.
+- **CLI:** `aiad tenant-groups`, `aiad seed-synthetic`, `aiad excluded-pages import`, `aiad moco-areas`.
 
 **Code vs `docs/architecture.md`:** the document is mostly current (§5.0 connector config keys and §5.1 MOCO area config were updated in Sprint 1). Two points do not match:
 1. The context diagram (§1.1) still labels the AI provider "OpenAI API (standard endpoint; EU endpoint or Azure OpenAI EU by configuration)". Since the ADR-005 amendment (2026-11-16) the EU endpoint is required in every environment, as §7 and §12 already say.
-2. The container diagram (§1.2) shows the worker with "connectors, index, outbox". The outbox dispatcher and the TeamOS index pipeline exist, but no code calls `outbox.publish()` (`backend/src/aiad/sync/outbox.py`) and there is no `index.update` handler. So the TeamOS index does not run on real data yet. AIAD-276 (Sprint 2) tracks this. The diagram should show it as planned until AIAD-276 merges.
+2. The container diagram (§1.2) shows the worker with "connectors, index, outbox". The outbox dispatcher and the TeamOS index handler (`make_index_handler`, `backend/src/aiad/knowledge/index_job.py`) exist, but they are not wired. No code calls `outbox.publish()` (`backend/src/aiad/sync/outbox.py`). `build_registry` (`backend/src/aiad/worker.py`) does not register `index.update` or `link.suggest`. `build_scheduler` (`backend/src/aiad/sync/scheduler.py`) starts the dispatch only when every route in `ROUTES` has a handler, so the dispatch never starts. Thus the TeamOS index does not run on real data yet. AIAD-276 (Sprint 2) tracks this. The diagram should show it as planned until AIAD-276 merges.
 
 **Request to the solution-architect:** update the §1.1 OpenAI label and mark the worker's index/outbox path in §1.2 as pending AIAD-276.
 
 ## New ADRs
+- **ADR-014** Tech Lead approval on GitHub Free (proposed 2026-11-11 in PR #8, accepted in PR #9): GitHub Free has no branch protection and agents use the Tech Lead's account, so the Tech Lead's own merge is the approval of a `risk:high` PR.
 - **ADR-015** WCAG Reflow exception (2026-11-12): the app supports desktop widths of 1280 px and more. Reflow at 320 px (WCAG 1.4.10) is a recorded exception.
 - **ADR-016** nginx mainline and brotli exception (2026-11-24): the frontend image moves to nginx mainline 1.31. The brotli-libs CVE-2026-111497 had a time-limited exception, which PR #131 (AIAD-252) ended with an `apk upgrade` layer.
-- ADR-014 (Tech Lead approval on GitHub Free) was accepted in the period (PRs #8, #9). The file existed before as a draft.
+- Amendments in the period: ADR-005 amendment (OpenAI EU projects in every environment, PR #43, 2026-11-16) and a draft ADR-004 amendment (group names `AIAD-<Tenant>-<Role>`, PR #99, awaits the Tech Lead's signature).
 
 ## Requirement coverage
 `node scripts/trace.mjs --phase 4`: **86 requirements, 45 ok, 41 with gaps.** Every requirement has a design element and at least one task. All 41 gaps are **tests only**. This is expected while the build is in progress.
@@ -273,9 +276,9 @@ Rule: every `risk:high` PR (74), plus every 5th of the other 36 PRs in merge ord
 
 ## Notes
 - **Rework this sprint (PRs reopened or follow-up fixes): 13.** No PR was reopened. Follow-up fix PRs: #7, #9, #10, #12 (review fixes on planning and ADR-014 PRs), #30, #44 (merge follow-ups), #56 (redaction gaps after #46), #73 (two Alembic heads after #63), #81 (request ID after #46), #101 (placeholder secrets), #107 (drop the stored page title after #100), #121 (approver name after #108), #128 (stale cursor after #122). Open follow-ups from #129: AIAD-271 to AIAD-275, AIAD-276, AIAD-278.
-- **Tech Lead interventions logged in `docs/metrics.md`: 0 before this review.** The Sprint 1 decisions were recorded in gate files, briefs and PRs, but not in the metrics table. This review adds 8 rows for the main ones (2026-11-16 to 2026-12-01). It also adds the Sprint 1 DORA, PR size and token rows.
+- **Tech Lead interventions logged in `docs/metrics.md`: 0 Sprint 1 rows before this review.** The Sprint 1 decisions were recorded in gate files, briefs and PRs, but not in the metrics table. This review adds 8 rows for the main ones (2026-11-16 to 2026-12-01). It also adds the Sprint 1 DORA, PR size and token rows.
 - **Budget:** Sprint 1 passed the original 17M cap on 2026-11-24. The Tech Lead raised it to 60M and then to 80M (2026-11-30). Sprint 1 ended at ≈50.9M, about 64% of 80M. Sprints 2 and 3 keep 60M.
 - **PR size:** 110 PRs, median 265 changed lines, 41 PRs over 400 lines (mostly migrations with tests and the planning PR).
-- **Deploys:** Dev 94 successful runs and 12 failed runs. Staging (promote-staging) 11 successful runs.
+- **Deploys:** Dev (`deploy-dev.yml`) 95 successful, 12 failed and 3 cancelled runs. Staging (`promote-staging.yml`) 11 successful, 3 failed (2026-11-18 to 2026-11-20) and 1 skipped run.
 - **Carry to Sprint 2:** AIAD-141, 271 to 274, 276, 278. AIAD-275 in Sprint 3, AIAD-277 in the backlog. The reviewer asked that no release PR go to `main` before AIAD-278 (CI image scan) is in the backlog. PR #132 put it there, so a release PR is now allowed.
 - **Housekeeping:** stale worktrees under `.worktrees/` (269, 270, 252, briefs, chore) can be removed.
