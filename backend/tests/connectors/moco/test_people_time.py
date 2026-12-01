@@ -656,3 +656,38 @@ async def test_req003_a_moved_entry_follows_its_new_id_and_name_project(
         " JOIN core.project p ON p.id = e.project_id WHERE e.source_id = '3001'",
     )
     assert projects == ["2002|Moved To"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+@pytest.mark.req("REQ-077")
+async def test_req003_req077_role_name_reaches_person_and_raw_holds_only_the_name(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _sync(moco_db, connector)
+    roles = await _scalars(moco_db, "SELECT coalesce(role, '-') FROM core.person ORDER BY name")
+    assert roles == ["Synthetic Engineer", "-"]
+    raw = await _scalars(
+        moco_db,
+        "SELECT payload->'role'::text FROM raw.record"
+        " WHERE source = 'moco' AND entity = 'user' AND source_id = '9001'",
+    )
+    assert raw == [{"name": "Synthetic Engineer"}]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-003")
+async def test_req003_a_user_without_a_role_object_keeps_a_null_role(
+    moco_db: AsyncEngine, connector: MocoConnector
+) -> None:
+    await _sync(moco_db, connector)
+    stripped = [
+        RawRecord(r.entity, r.source_id, {k: v for k, v in r.payload.items() if k != "role"})
+        for r in await _user_records(connector)
+    ]
+
+    async def change(session: AsyncSession) -> None:
+        await map_people_time(session, TENANT, stripped)
+
+    await run_job(moco_db, TENANT, change)
+    assert await _scalars(moco_db, "SELECT role FROM core.person") == [None, None]

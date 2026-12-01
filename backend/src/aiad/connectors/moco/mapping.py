@@ -314,7 +314,12 @@ async def _resolve(
 async def _upsert_user(
     session: AsyncSession, tenant_id: str, source_id: str, user: Payload
 ) -> None:
-    fields = {"name": person_name(user), "email": user.get("email"), "active": user["active"]}
+    fields = {
+        "name": person_name(user),
+        "email": user.get("email"),
+        "active": user["active"],
+        "role": (user.get("role") or {}).get("name"),
+    }
     found = await session.execute(
         select(PersonIdentity.person_id).where(
             PersonIdentity.tenant_id == tenant_id,

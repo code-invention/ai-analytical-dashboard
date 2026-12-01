@@ -1,6 +1,7 @@
 [
   {"id": 9001, "firstname": "Ada", "lastname": "Synthetic", "email": "ada@example.invalid",
    "active": true, "unit": {"id": 11, "name": "Team Alpha"},
+   "role": {"id": 5, "name": "Synthetic Engineer", "edit_all": true},
    "birthday": "1900-01-01", "iban": "SYN-IBAN-0001", "address": "1 Synthetic Street",
    "salary": 987654321, "credit_number": "SYN-CC-0001"},
   {"id": 9002, "firstname": "Bo", "lastname": "Fixture", "email": "bo@example.invalid",
