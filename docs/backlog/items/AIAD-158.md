@@ -2,7 +2,7 @@
 key: AIAD-158
 type: task
 title: Build hybrid knowledge search on v_knowledge_chunk with filters
-status: backlog
+status: ready
 parent: AIAD-34
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-158.md](../../tasks/AIAD-158.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-19 (backend-engineer): From AIAD-118 review: the HNSW index on core.document_chunk.embedding spans all tenants, and RLS filters after the vector search, so results can be too few. Set hnsw.iterative_scan or test recall with three tenants in this task.
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
