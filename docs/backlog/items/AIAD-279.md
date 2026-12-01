@@ -3,7 +3,7 @@ key: AIAD-279
 type: task
 title: "Apply the Code Invention design tokens: theme module, fonts and
   token-based colours in existing components"
-status: backlog
+status: ready
 parent: AIAD-88
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-279.md](../../tasks/AIAD-279.md) · Requirements: REQ-07
 ## Log
 - 2026-12-01 (planner): created
 - 2026-12-01 (planner): Created before the Sprint 2 frontend tasks (Tech Lead 2026-12-01). chart-6 uses neutral-500, not neutral-400, for the REQ-076 3:1 check (Tech Lead decision).
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)

@@ -3,7 +3,7 @@ key: AIAD-283
 type: task
 title: "Fix the red development build: pass open_connector to run_backfill in
   the TeamOS core-mapping test"
-status: in_review
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -32,3 +32,4 @@ pr: https://github.com/code-invention/ai-analytical-dashboard/pull/144
 - 2026-12-01 (orchestrator): backlog -> ready
 - 2026-12-01 (orchestrator): ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done
