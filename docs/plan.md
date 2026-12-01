@@ -12,13 +12,13 @@
 | --- | --- | --- | --- | --- | --- |
 | Sprint 0 (before Sprint 1) | 0 | 5 | 5 | 0 | 0 |
 | Sprint 1: foundation | 50 | 4 | 46 | 2 | 6 |
-| Sprint 2: AI chat and dashboards | 39 | 1 | 23 | 7 | 10 |
+| Sprint 2: AI chat and dashboards | 40 | 1 | 23 | 7 | 11 |
 | Sprint 3: uploads, admin, release readiness | 35 | 4 | 18 | 7 | 14 |
-| **Total** | **124** | **14** | **92** | **16** | **30** |
+| **Total** | **125** | **14** | **92** | **16** | **31** |
 
 Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). AIAD-235 and AIAD-236 (devops, risk:high) were added after PR #16 (Tech Lead, 2026-11-12). This table is the current state.
 
-Lanes (agent tasks): Sprint 1 backend 31, devops 9, frontend 4, qa 2, docs 4. Sprint 2 backend 25, frontend 10, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
+Lanes (agent tasks): Sprint 1 backend 31, devops 9, frontend 4, qa 2, docs 4. Sprint 2 backend 25, frontend 11, qa 3, devops 1. Sprint 3 backend 17, frontend 10, qa 3, docs 3, devops 2.
 
 Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a day to one day, < 400 lines). No task is L.
 
@@ -48,7 +48,7 @@ Agents work in parallel lanes. A task starts when all its dependencies are `done
 | devops | AIAD-106, 108, 109, 110, 111, 113 (then supports) | AIAD-174 | AIAD-214, 215 |
 | backend A (data) | AIAD-114, 115, 116, 117, 118, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138, 266, 267, 268, 269, 270 | AIAD-152, 153, 154, 155, 157, 158, 151 | AIAD-196, 197, 198, 200, 226, 227 |
 | backend B (auth, metrics, AI) | AIAD-104, 121, 122, 123, 124, 125, 131, 139, 140, 141, 142, 144, 145, 146, 147 | AIAD-159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 172, 175, 176, 178, 182, 189, 190 | AIAD-193, 194, 201, 204, 205, 207, 208, 209, 210, 211, 213 |
-| frontend | AIAD-105, 126, 143, 148 | AIAD-156, 170, 171, 177, 179, 180, 181, 183, 184, 185 | AIAD-191, 192, 195, 199, 202, 203, 206, 212, 228, 229 |
+| frontend | AIAD-105, 126, 143, 148 | AIAD-279 (first), 156, 170, 171, 177, 179, 180, 181, 183, 184, 185 | AIAD-191, 192, 195, 199, 202, 203, 206, 212, 228, 229 |
 | qa / docs | AIAD-107, 119, 120, 230 | AIAD-173, 186, 187 | AIAD-217, 218, 220, 221, 222, 223 |
 
 ## 5. Critical path

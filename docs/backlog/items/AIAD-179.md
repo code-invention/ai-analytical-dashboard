@@ -26,8 +26,10 @@ Brief: [docs/tasks/AIAD-179.md](../../tasks/AIAD-179.md) · Requirements: REQ-02
 - Given a shared (view-only) dashboard, when opened, then no move or resize control is shown.
 
 ## Dependencies
+- AIAD-279
 - AIAD-178
 - AIAD-148
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).
