@@ -4,11 +4,27 @@ Roles are written at login (migration 0006). These calls read them and rotate th
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from aiad.auth.session import SessionInfo
+if TYPE_CHECKING:
+    from aiad.auth.session import SessionInfo
+
+
+class Role(StrEnum):
+    MANAGEMENT = "management"
+    ADMIN = "admin"
+    # Policies exist (migration 0021) but v1 never grants these: no Entra group maps to them
+    # and tenant_session() rejects them (REQ-054). Only the DB test fixture sets them.
+    EMPLOYEE = "employee"
+    TEAM_LEAD = "team_lead"
+    CLIENT = "client"
+
+
+INACTIVE_ROLES = frozenset({Role.EMPLOYEE, Role.TEAM_LEAD, Role.CLIENT})
 
 
 @dataclass(frozen=True)
@@ -59,7 +75,7 @@ async def load_me(engine: AsyncEngine, session_hash: bytes) -> Me | None:
 
 async def switch_tenant(
     engine: AsyncEngine, old_hash: bytes, new_hash: bytes, tenant_id: str
-) -> SessionInfo | None:
+) -> "SessionInfo | None":
     """Move the session to another tenant of the same user; the old session ID dies."""
     async with engine.begin() as conn:
         row = (
@@ -70,4 +86,6 @@ async def switch_tenant(
         ).first()
     if row is None:
         return None
+    from aiad.auth.session import SessionInfo  # noqa: PLC0415  (session imports tenancy)
+
     return SessionInfo(str(row.out_tenant_id), str(row.out_user_id), tuple(row.out_roles))

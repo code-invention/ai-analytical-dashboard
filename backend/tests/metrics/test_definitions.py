@@ -175,7 +175,7 @@ def test_req020_highest_approved_version_stays_in_use_while_a_draft_is_pending()
 @pytest.mark.req("REQ-020")
 async def test_req020_roles_decide_who_reads_drafts_and_approves() -> None:
     reads = ["/api/metrics", "/api/metrics/revenue"]
-    async with _client(_app(roles=("employee",))) as client:
+    async with _client(_app(roles=("guest",))) as client:
         assert [(await client.get(u)).status_code for u in reads] == [403, 403]
     async with _client(_app(roles=MANAGEMENT)) as client:
         assert (await _draft(client, "revenue")).status_code == 403
