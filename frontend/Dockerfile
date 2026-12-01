@@ -13,7 +13,7 @@ USER root
 RUN apk upgrade --no-cache brotli-libs \
     && v="$(apk list --installed brotli-libs | sed -E 's/^brotli-libs-([^ ]+) .*/\1/')" \
     && echo "brotli-libs $v" \
-    && [ "$(apk version -t "$v" 1.2.1-r0)" != "<" ]
+    && case "$(apk version -t "$v" 1.2.1-r0)" in '>'|'=') ;; *) echo "brotli-libs $v < 1.2.1-r0" >&2; exit 1 ;; esac
 USER 101
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf

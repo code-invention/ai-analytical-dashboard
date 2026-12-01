@@ -39,3 +39,5 @@ The Tech Lead chose option (a) on 2026-12-01 and moved its start forward from 20
 - **Exception ends:** the CVE-2026-111497 exception in this ADR ends with this change, before its expiry date of 2026-12-18. The Trivy scan of the built image shows no CVE-2026-111497. No allowlist entry exists in CI or in the scanner configuration, so nothing needs removal there. Any new critical CVE in the image needs a new Tech Lead decision.
 - **Trade-off accepted:** the image differs from the official digest by one package layer. This is the drift that the alternatives table lists for option 3.
 - Checks 1 to 4 of "How the expiry gets checked" no longer apply.
+- **Regression guard:** the Dockerfile version check is the guard against CVE-2026-111497. It runs in every Dev and Staging build.
+- **Gap:** CI does not scan the runtime image, so no CI job finds any other new critical CVE in the image. A follow-up work item adds that scan.
