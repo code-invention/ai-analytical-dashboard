@@ -2,7 +2,7 @@
 key: AIAD-145
 type: task
 title: "Index TeamOS pages: chunk, embed and tag, with update and delete on change"
-status: ready
+status: done
 parent: AIAD-33
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1420
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/123
 ---
 ## Goal
 An outbox-driven job fetches in-scope page text, chunks it, embeds it with `AI_EMBEDDING_MODEL` (`text-embedding-3-small`) and stores `core.document_chunk` with embedding, `tsvector` and client, project, source and date tags; a changed page replaces its chunks; a deleted or excluded page has no chunks.
@@ -33,3 +34,5 @@ Brief: [docs/tasks/AIAD-145.md](../../tasks/AIAD-145.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (orchestrator): backlog -> ready (dependencies done)
+- 2026-11-30 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> done

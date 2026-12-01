@@ -306,6 +306,16 @@ async def test_req057_reconcile_lists_only_kept_pages(router: respx.MockRouter) 
 
 
 @pytest.mark.req("REQ-057")
+@pytest.mark.parametrize("flag", ["in_trash", "archived"])
+async def test_req057_live_lookup_answers_nothing_for_trashed_pages(
+    router: respx.MockRouter, flag: str
+) -> None:
+    gone = {**page(1, {"type": "workspace"}), flag: True}
+    conn, _ = build(router, [], nodes={uid(1).replace("-", ""): gone})
+    assert await conn.live_lookup("page", uid(1)) == {}
+
+
+@pytest.mark.req("REQ-057")
 async def test_req057_live_lookup_answers_nothing_for_excluded_pages(
     router: respx.MockRouter,
 ) -> None:
