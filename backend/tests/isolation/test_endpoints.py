@@ -25,7 +25,7 @@ async def test_req066_query_returns_only_the_signed_in_tenants_rows(
 
 
 @pytest.mark.req("REQ-053")
-@pytest.mark.parametrize("roles", [("admin",), ("employee",), ()])
+@pytest.mark.parametrize("roles", [("admin",), ("guest",), ()])
 async def test_req053_query_needs_the_management_role(
     query_db: str,  # noqa: F811
     roles: tuple[str, ...],

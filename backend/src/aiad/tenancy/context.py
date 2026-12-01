@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.auth.roles import INACTIVE_ROLES
+
 _SET_CONTEXT = text(
     "SELECT set_config('app.tenant_id', :tenant_id, true),"
     " set_config('app.user_id', :user_id, true),"
@@ -34,6 +36,8 @@ class TenantContext:
         # RLS policies split app.roles on commas.
         if any(not role or "," in role for role in self.roles):
             raise MissingTenantContextError("roles must be non-empty and contain no comma")
+        if inactive := INACTIVE_ROLES.intersection(self.roles):
+            raise MissingTenantContextError(f"roles are inactive in v1: {sorted(inactive)}")
 
 
 @asynccontextmanager

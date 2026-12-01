@@ -96,7 +96,7 @@ def test_registry_check_reports_a_route_without_a_guard() -> None:
 
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize("path", _management_route_paths())
-@pytest.mark.parametrize("roles", [("admin",), ("employee",), ()])
+@pytest.mark.parametrize("roles", [("admin",), ("guest",), ()])
 async def test_management_route_returns_403_without_management(
     path: str, roles: tuple[str, ...]
 ) -> None:
@@ -168,7 +168,7 @@ def test_health_exemption_matches_exactly() -> None:
 @pytest.mark.req("REQ-053")
 @pytest.mark.parametrize(
     ("roles", "expected"),
-    [(("admin",), 200), (("management",), 200), (("employee",), 403), ((), 403)],
+    [(("admin",), 200), (("management",), 200), (("guest",), 403), ((), 403)],
 )
 async def test_admin_or_management_guard_admits_either_role(
     roles: tuple[str, ...], expected: int
