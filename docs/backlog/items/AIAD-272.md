@@ -3,13 +3,14 @@ key: AIAD-272
 type: task
 title: Record a failed app.sync_run row when the connector setup fails before
   the run starts
-status: in_progress
+status: in_review
 parent: AIAD-20
 labels:
   - backend
   - risk:medium
   - sprint-2
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/140
 ---
 ## Goal
 Setup failures (no credentials, undecryptable credential, bad area config, bad base URL) raise in `open_connector` before `record_run`, so no `app.sync_run` row is written. The Admin sync-runs view (REQ-058) and the failed-sync alert (architecture §9) do not see a revoked or broken credential; only `app.job.last_error` records it. From the AIAD-270 review, finding 8.
@@ -30,3 +31,4 @@ Setup failures (no credentials, undecryptable credential, bad area config, bad b
 - 2026-12-01 (orchestrator): added dependency AIAD-273 (follow-up from the AIAD-270 reviews)
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> in_review
