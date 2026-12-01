@@ -3,7 +3,7 @@ key: AIAD-147
 type: task
 title: Compile widget queries to SQL on curated views with allowlists, batching
   and ETag
-status: in_progress
+status: done
 parent: AIAD-36
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-1
 estimate: M
 rank: 1440
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/125
 ---
 ## Goal
 `POST /api/query` takes a batch of widget queries, compiles each to parameterised SQL on `curated` only (allowlisted metrics, dimensions, filters, date and client filters), runs them under the user's RLS context, and returns rows plus freshness and metric definition version, with an ETag keyed by tenant, spec and last sync time.
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-147.md](../../tasks/AIAD-147.md) · Requirements: REQ-02
 - 2026-11-26 (orchestrator): backlog -> ready (dependencies done)
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-147.md.
 - 2026-11-30 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> done
