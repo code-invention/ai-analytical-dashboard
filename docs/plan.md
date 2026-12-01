@@ -16,7 +16,7 @@
 | Sprint 3: uploads, admin, release readiness | 36 | 4 | 18 | 7 | 15 |
 | **Total** | **162** | **16** | **120** | **22** | **36** |
 
-Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). AIAD-235 and AIAD-236 (devops, risk:high) were added after PR #16 (Tech Lead, 2026-11-12). Recount from `docs/backlog/items` on 2026-12-01 (PR #143): every item with a `sprint-<n>` label, done items included; `external` items count as external, all others as agent tasks. Later items are added to the table when they are created.
+Counts after AIAD-230 (2026-11-11). AIAD-144, AIAD-147, AIAD-193, AIAD-194 and AIAD-197 moved from risk:medium to risk:high, and AIAD-230 (risk:high, because its PR also closes AIAD-103) was added. The approved Gate 3 pack shows the counts at approval (131 items; 79 high, 21 medium, 31 low). AIAD-231 (docs), AIAD-232 (devops) and AIAD-233 (docs), all Sprint 1 and risk:high, were added after the PR #8 merge. AIAD-234 (external, Tech Lead, risk:high) was added by the AIAD-107 review, and AIAD-107 became risk:high (PR #15 review). AIAD-235 and AIAD-236 (devops, risk:high) were added after PR #16 (Tech Lead, 2026-11-12). Recount from `docs/backlog/items` on 2026-12-01 (PR #143): every item with a `sprint-<n>` label, done items included; `external` items count as external, all others as agent tasks. The counts include follow-up items created during the sprints. The §11 order tables list the planned tasks and some later items; follow-up items that are not listed there are ordered by their `rank` in the backlog.
 
 Lanes (agent tasks, recount 2026-12-01): Sprint 1 backend 42, devops 21, frontend 5, docs 6, qa 2. Sprint 2 backend 34, frontend 11, qa 3, devops 2. Sprint 3 backend 18, frontend 10, qa 3, docs 3, devops 2.
 
@@ -139,7 +139,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 
 ## 11. Task order per sprint
 
-Order is the build order inside the sprint (equal to `rank`). "Lane" is the area tag; `external` marks non-agent items.
+Order is the build order inside the sprint (equal to `rank`). Follow-up items that are not listed here are ordered by their `rank` in the backlog. "Lane" is the area tag; `external` marks non-agent items.
 
 ### Sprint 0: before Sprint 1 (external)
 
