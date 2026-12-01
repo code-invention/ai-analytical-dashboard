@@ -1,5 +1,5 @@
 ---
-key: AIAD-279
+key: AIAD-282
 type: task
 title: Register the HubSpot connector in the sync worker factories
 status: backlog
@@ -25,3 +25,5 @@ Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-01: re-keyed from AIAD-279
+- 2026-12-01 (orchestrator): Re-keyed from AIAD-279 because the design-tokens item on docs/design-tokens-theme-brief uses AIAD-279 (Tech Lead approved).
