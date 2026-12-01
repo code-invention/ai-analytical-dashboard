@@ -7,7 +7,8 @@ The cursor is `<stage>:<after>` (`owners:`, `companies:`, `deals:`); a resumed r
 that stage. An incremental run reads companies and deals through the read-only CRM search
 endpoints, filtered on last modified since `since` (default: the last `INCREMENTAL_WINDOW`),
 and the owner list in full because it is small and has no filter. The idempotent upsert
-absorbs the overlap.
+absorbs the overlap. CRM search returns at most 10,000 results per query; if an incremental
+run fails with a 400 on the `after` token, an operator runs a backfill (docs/runbook.md).
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -123,7 +124,8 @@ class HubSpotConnector:
 
     async def _records(self, stage: str, row: Mapping[str, Any]) -> list[RawRecord]:
         source_id = str(row.get("id", ""))
-        if not source_id or row.get("archived"):
+        # A non-numeric id would go into the associations URL path, so skip it.
+        if not source_id.isdigit() or row.get("archived"):
             return []
         if stage == "owners":
             return [RawRecord("owner", source_id, mapping.map_owner(row))]

@@ -160,6 +160,7 @@ async def test_req006_backfill_stores_owners_companies_deals_and_links(
 
 
 @pytest.mark.req("REQ-006")
+@pytest.mark.req("REQ-077")
 async def test_req006_contacts_notes_emails_are_not_stored(router: respx.MockRouter) -> None:
     conn, recorder = build(router)
     dumped = json.dumps(stored(await collect(conn)) + stored(await collect(conn, "incremental")))
@@ -220,6 +221,7 @@ async def test_req006_archived_rows_are_skipped_and_reconcile_lists_ids(
         "deal_company": frozenset({"21-11"}),
     }
     assert await conn._records("deals", {"id": "9", "archived": True}) == []
+    assert await conn._records("deals", {"id": "../9"}) == []
 
 
 @pytest.mark.req("REQ-006")

@@ -16,3 +16,9 @@ The Admin API stores `secret` and `account` encrypted. The worker builds the req
 - **MOCO:** `secret` is the API key. The worker sends `Authorization: Token token=<secret>`.
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
 - **TeamOS (Notion):** `secret` is the integration token. The worker sends `Authorization: Bearer <secret>` and `Notion-Version`.
+
+## HubSpot incremental sync limit (AIAD-153)
+
+HubSpot CRM search returns at most 10,000 results per query. If a HubSpot incremental run fails
+with a 400 error on the `after` token, run a backfill for the tenant. The backfill uses the list
+endpoints, which have no such limit.
