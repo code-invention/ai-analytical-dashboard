@@ -1,6 +1,7 @@
 import base64
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -22,6 +23,7 @@ from aiad.sync.factories import (
     ConnectorSetup,
     UnknownSourceError,
     load_excluded_pages,
+    make_open_connector,
 )
 from aiad.sync.hooks import SourceHooks
 from aiad.sync.queue import Job, claim, enqueue
@@ -44,6 +46,7 @@ MOCO_FILES = {
 }
 NOTION_CONFIG = {"projectsDatabaseId": "a" * 32, "clientsDatabaseId": "b" * 32}
 JIRA_CONFIG = {"baseUrl": "https://acme.atlassian.net", "projects": ["SYN"]}
+CREDS = {"secret": "s"}  # noqa: S105
 MOCO_CONFIG = {"baseUrl": "https://acme.mocoapp.com"}
 WIPE = (
     "core.time_entry",
@@ -327,3 +330,65 @@ async def test_req070_a_bad_setup_in_the_worker_records_only_the_error_class(
     ]
     assert "evil.example.com" not in str(logs)
     assert not recorder.calls
+
+
+def _setup(
+    source: str,
+    config: dict[str, Any],
+    credentials: dict[str, str],
+    *,
+    for_sync: bool = True,
+) -> ConnectorSetup:
+    base = {"moco": "acme.mocoapp.com", "jira": "acme.atlassian.net", "notion": "api.notion.com"}
+    budget = RequestBudget(limit=10, window_seconds=60)
+
+    async def no_pages() -> frozenset[str]:
+        return frozenset()
+
+    return ConnectorSetup(
+        source, f"https://{base[source]}", credentials, budget, config, no_pages, for_sync
+    )
+
+
+@pytest.mark.req("REQ-070")
+@pytest.mark.parametrize(
+    ("source", "config", "credentials", "error"),
+    [
+        ("moco", {}, {"account": "a"}, CredentialError),
+        ("jira", {}, {"secret": "s"}, CredentialError),
+        ("jira", {"projects": "SYN"}, {"secret": "s", "account": "a"}, ValueError),
+        ("jira", {"sprintField": 1}, {"secret": "s", "account": "a"}, ValueError),
+        ("notion", {}, {"secret": "s"}, ValueError),
+        ("notion", {"projectsDatabaseId": "a" * 32}, {"secret": "s"}, ValueError),
+    ],
+)
+async def test_req070_a_factory_rejects_a_bad_setup_before_any_client_exists(
+    source: str, config: dict[str, Any], credentials: dict[str, str], error: type[Exception]
+) -> None:
+    with pytest.raises(error):
+        async with FACTORIES[source](_setup(source, config, credentials)):
+            pass
+
+
+@pytest.mark.req("REQ-070")
+async def test_req070_notion_without_a_loader_is_rejected() -> None:
+    setup = replace(_setup("notion", NOTION_CONFIG, CREDS), load_excluded=None)
+    with pytest.raises(ValueError, match="loader"):
+        async with FACTORIES["notion"](setup):
+            pass
+
+
+@pytest.mark.req("REQ-070")
+async def test_req070_notion_test_connection_opens_without_database_ids() -> None:
+    async with FACTORIES["notion"](_setup("notion", {}, CREDS, for_sync=False)) as connector:
+        assert connector is not None
+
+
+@pytest.mark.req("REQ-070")
+async def test_req070_without_a_configured_key_the_job_fails_before_reading_anything(
+    worker_engine: AsyncEngine,  # noqa: F811
+) -> None:
+    open_connector = make_open_connector(worker_engine, Settings(aiad_env="dev"))
+    with pytest.raises(CredentialError):
+        async with open_connector(TENANT, "moco"):
+            pass
