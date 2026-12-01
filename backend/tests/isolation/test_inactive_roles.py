@@ -69,6 +69,7 @@ class Fixture:
     team_people: set[str]
     client: str
     client_projects: set[str]
+    client_people: set[str]
 
 
 @pytest.fixture(scope="module")
@@ -109,9 +110,14 @@ def fx(seeded: list[str], owner_engine: Engine) -> Iterator[Fixture]:
         )
         client = sorted(clients)[0]
         mine = ids("SELECT id FROM core.project WHERE tenant_id = :t AND client_id = :c", c=client)
+        booked = ids(
+            "SELECT h.person_id FROM curated.agg_hours_daily h JOIN core.project p"
+            " ON p.id = h.project_id WHERE h.tenant_id = :t AND p.client_id = :c",
+            c=client,
+        )
     assert 1 < len(people) < 8
     assert len(clients) > 1
-    yield Fixture(person, team, people, client, mine & worked)
+    yield Fixture(person, team, people, client, mine & worked, booked)
     with owner_engine.begin() as conn:
         conn.execute(text("DELETE FROM curated.agg_hours_daily"))
         conn.execute(text("DELETE FROM curated.agg_capacity_daily"))
@@ -145,6 +151,8 @@ def test_req054_team_lead_sees_only_team_members(
     assert dimension(app, scope, "curated.v_utilization", "team") == {fx.team}
     assert dimension(app, scope, "curated.v_billable_ratio", "team") == {fx.team}
     assert dimension(app, scope, "curated.v_billable_ratio", "person") <= fx.team_people
+    # No policy gives a team lead the budget table, so the burn view is empty.
+    assert read(app, scope, "SELECT 1 FROM curated.v_budget_burn") == []
 
 
 @integration
@@ -159,6 +167,9 @@ def test_req054_client_sees_only_its_projects(
     assert projects <= fx.client_projects
     for view in ("curated.v_billable_ratio", "curated.v_budget_burn"):
         assert dimension(app, scope, view, "client") <= {fx.client}
+    # Person rows only for people who booked on the client's projects; no team rows.
+    assert dimension(app, scope, "curated.v_utilization", "person") <= fx.client_people
+    assert dimension(app, scope, "curated.v_utilization", "team") == set()
 
 
 @integration
@@ -180,6 +191,7 @@ def test_req054_scoped_roles_read_only_their_rows_in_the_tables(
     assert table(client, "SELECT client_id FROM core.invoice") <= {fx.client}
     assert table(client, "SELECT id FROM core.client") == {fx.client}
     assert table(client, "SELECT project_id FROM core.budget") <= fx.client_projects
+    assert table(client, "SELECT project_id FROM core.planned_billing") <= fx.client_projects
     for sql in ("SELECT 1 FROM core.time_entry", "SELECT 1 FROM core.internal_cost_rate"):
         for scope in (employee, lead, client):
             assert table(scope, sql) == set()
@@ -240,7 +252,7 @@ def test_req054_new_policies_are_select_only_for_the_view_owner(owner_engine: En
     )
     with owner_engine.connect() as conn:
         rows = conn.execute(sql).all()
-    assert len(rows) == 11
+    assert len(rows) == 12
     for cmd, roles, qual in rows:
         assert (cmd, roles) == ("SELECT", "{aiad_curated_owner}")
         assert "app.tenant_id" in qual
@@ -268,7 +280,7 @@ def test_req054_tenant_context_rejects_an_inactive_role(role: str) -> None:
 
 
 @pytest.mark.req("REQ-054")
-async def test_req054_tenant_session_never_opens_for_an_inactive_role() -> None:
+async def test_req054_an_employee_context_cannot_be_built_for_a_session() -> None:
     with pytest.raises(MissingTenantContextError):
         async with tenant_session(None, TenantContext("t", "u", ("employee",))):  # type: ignore[arg-type]
             pytest.fail("session opened")

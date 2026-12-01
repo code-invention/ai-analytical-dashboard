@@ -56,6 +56,7 @@ POLICIES = {
     ),
     "core.project": (("client_read", f"{CLIENT} AND {IN_CLIENTS}"),),
     "core.budget": (("client_read", f"{CLIENT} AND {CLIENT_PROJECTS}"),),
+    "core.planned_billing": (("client_read", f"{CLIENT} AND {CLIENT_PROJECTS}"),),
     "core.invoice": (("client_read", f"{CLIENT} AND {IN_CLIENTS}"),),
     "core.client": (("client_read", f"{CLIENT} AND id = ANY({_ids('app.client_ids')})"),),
 }
