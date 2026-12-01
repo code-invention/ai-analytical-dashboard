@@ -3,7 +3,7 @@ key: AIAD-272
 type: task
 title: Record a failed app.sync_run row when the connector setup fails before
   the run starts
-status: backlog
+status: ready
 parent: AIAD-20
 labels:
   - backend
@@ -28,3 +28,4 @@ Setup failures (no credentials, undecryptable credential, bad area config, bad b
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): added dependency AIAD-273 (follow-up from the AIAD-270 reviews)
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)

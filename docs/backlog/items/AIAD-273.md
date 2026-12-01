@@ -3,7 +3,7 @@ key: AIAD-273
 type: task
 title: "Finish a sync run that yields no final page: clear the stale cursor and
   run finish_run"
-status: in_review
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -29,3 +29,4 @@ After AIAD-270, `finish_run` runs only in the transaction of the page with no ne
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (backend-engineer): backlog -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
+- 2026-12-01 (orchestrator): in_review -> done

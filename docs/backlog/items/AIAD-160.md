@@ -2,7 +2,7 @@
 key: AIAD-160
 type: task
 title: Create the append-only audit log and the agent audit callback
-status: backlog
+status: ready
 parent: AIAD-67
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-160.md](../../tasks/AIAD-160.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-26 (orchestrator): From AIAD-142 (Tech Lead decision 2026-11-26): the audit log must also record metric definition approvals. See the note in docs/tasks/AIAD-160.md.
+- 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
