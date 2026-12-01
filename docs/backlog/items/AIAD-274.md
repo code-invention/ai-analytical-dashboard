@@ -2,13 +2,14 @@
 key: AIAD-274
 type: task
 title: Map Jira and TeamOS records from raw into core after each sync page
-status: in_progress
+status: in_review
 parent: AIAD-20
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: L
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/138
 ---
 ## Goal
 Gap found in AIAD-270: only MOCO pages are mapped from `raw` into `core` (`sync/hooks.py`). No backlog item maps Jira issues, sprints and status changes or TeamOS project and client pages into `core`, so these records stay in `raw`. Planner: check the plan and the curated views that need them, write the brief and set the sprint.
@@ -27,3 +28,4 @@ Gap found in AIAD-270: only MOCO pages are mapped from `raw` into `core` (`sync/
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-01 (backend-engineer): ready -> in_progress
+- 2026-12-01 (orchestrator): in_progress -> in_review
