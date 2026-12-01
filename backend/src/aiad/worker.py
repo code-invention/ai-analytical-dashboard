@@ -9,7 +9,7 @@ from aiad.config import get_settings
 from aiad.logging import configure_logging
 from aiad.metrics.refresh import handle_refresh
 from aiad.model.people_matching import handle_people_match
-from aiad.sync.scheduler import build_scheduler
+from aiad.sync.scheduler import build_scheduler, build_schedules
 from aiad.sync.worker import Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
 
@@ -32,7 +32,9 @@ async def main() -> None:
         # Windows has no loop signal handlers; the container runs Linux.
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
-    scheduler = build_scheduler(engine, REGISTRY)
+    scheduler = build_scheduler(
+        engine, REGISTRY, build_schedules(settings.sync_poll_interval_minutes)
+    )
     scheduler.start()
     try:
         await run_worker(
