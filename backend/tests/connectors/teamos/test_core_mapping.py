@@ -18,7 +18,7 @@ from aiad.sync.raw_writer import write_raw
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 from db.conftest import migrated_url, owner_url  # noqa: F401
-from sync.conftest import OTHER_TENANT, TENANT, worker_engine  # noqa: F401
+from sync.conftest import OTHER_TENANT, TENANT, opened, worker_engine  # noqa: F401
 
 DESCRIPTION = ConnectorDescription(SOURCE, ALLOWLISTS)
 CLIENT = "cccccccc000000000000000000000001"
@@ -241,7 +241,7 @@ async def test_req016_a_mapping_error_on_page_2_keeps_the_cursor_and_page_1(
         )
     try:
         with pytest.raises(ValueError, match="does not map"):
-            await run_backfill(db, TENANT, SOURCE, cast(Connector, _TwoPages()))
+            await run_backfill(db, TENANT, SOURCE, opened(cast(Connector, _TwoPages())))
         with owner.connect() as conn:
             cursor = conn.execute(
                 text("SELECT cursor_value FROM app.sync_cursor WHERE source = 'notion'")
