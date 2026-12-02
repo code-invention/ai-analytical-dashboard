@@ -120,3 +120,49 @@ def map_comment(raw: Mapping[str, Any]) -> dict[str, Any]:
         "created": raw.get("created"),
         "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
     }
+
+
+def map_attachment(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Live lookup only: the list entry without author and without the download URL."""
+    return {
+        "filename": raw.get("filename"),
+        "size": raw.get("size"),
+        "mime_type": raw.get("mimeType"),
+        "created": raw.get("created"),
+    }
+
+
+def map_history(raw: Mapping[str, Any], limit: int = 500) -> dict[str, Any]:
+    """Live lookup only: one changelog entry with text values cut to `limit` characters."""
+    author = raw.get("author")
+
+    def cut(value: Any) -> str | None:
+        return None if value is None else str(value)[:limit]
+
+    return {
+        "created": raw.get("created"),
+        "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
+        "items": [
+            {
+                "field": i.get("field"),
+                "from": cut(i.get("fromString")),
+                "to": cut(i.get("toString")),
+            }
+            for i in raw.get("items") or []
+        ],
+    }
+
+
+def map_link(raw: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Live lookup only: key, relation and status of the linked issue; None for a TAL issue."""
+    kind = raw.get("type") or {}
+    for side, relation in (("outwardIssue", "outward"), ("inwardIssue", "inward")):
+        linked = raw.get(side)
+        if not isinstance(linked, Mapping):
+            continue
+        key = str(linked.get("key", ""))
+        if is_excluded(key.rpartition("-")[0]):
+            return None
+        status = ((linked.get("fields") or {}).get("status") or {}).get("name")
+        return {"key": key, "relation": kind.get(relation), "status": status}
+    return None

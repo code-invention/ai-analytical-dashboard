@@ -23,6 +23,14 @@ INCREMENTAL_MINUTES = 120
 DEFAULT_SPRINT_FIELD = "customfield_10020"
 PAGE_SIZE = 100
 MAX_COMMENT_PAGES = 20
+MAX_HISTORY_ENTRIES = 500
+# Extra issue fields each live lookup kind needs besides the project.
+_LIVE_FIELDS = {
+    "comments": "",
+    "attachments": ",attachment",
+    "history": "",
+    "links": ",issuelinks",
+}
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 _ISSUE_KEY = re.compile(r"([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}")
 _CURSOR = "issues:"
@@ -91,16 +99,42 @@ class JiraConnector:
         }
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
-        """Comments are fetched, never stored. Only selected, non-TAL projects answer."""
+        """Comments, attachments list, history and links are fetched, never stored.
+
+        Only selected, non-TAL projects answer; links to TAL issues are dropped.
+        """
         match = _ISSUE_KEY.fullmatch(ref)
-        if kind != "comments" or match is None or match[1] not in self._projects:
+        if kind not in _LIVE_FIELDS or match is None or match[1] not in self._projects:
             return {}
         # Jira resolves old keys of moved issues, so check the current project first.
-        issue = await self._client.get(f"/rest/api/3/issue/{ref}", params={"fields": "project"})
+        issue = await self._client.get(
+            f"/rest/api/3/issue/{ref}", params={"fields": f"project{_LIVE_FIELDS[kind]}"}
+        )
         issue.raise_for_status()
-        project = str((issue.json().get("fields") or {}).get("project", {}).get("key", ""))
+        fields = issue.json().get("fields") or {}
+        project = str((fields.get("project") or {}).get("key", ""))
         if mapping.is_excluded(project) or project.strip().upper() not in self._projects:
             return {}
+        if kind == "attachments":
+            return {
+                "attachments": [mapping.map_attachment(a) for a in fields.get("attachment") or []]
+            }
+        if kind == "links":
+            links = (mapping.map_link(link) for link in fields.get("issuelinks") or [])
+            return {"links": [link for link in links if link is not None]}
+        if kind == "history":
+            return {"history": await self._live_history(ref)}
+        return {"comments": await self._live_comments(ref)}
+
+    async def _live_history(self, ref: str) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
+        async for entry in self._paged(f"/rest/api/3/issue/{ref}/changelog", {}):
+            entries.append(mapping.map_history(entry))
+            if len(entries) >= MAX_HISTORY_ENTRIES:
+                break
+        return entries
+
+    async def _live_comments(self, ref: str) -> list[dict[str, Any]]:
         comments: list[Mapping[str, Any]] = []
         for _ in range(MAX_COMMENT_PAGES):
             response = await self._client.get(
@@ -113,7 +147,7 @@ class JiraConnector:
             comments.extend(values)
             if not values or len(comments) >= int(body.get("total") or 0):
                 break
-        return {"comments": [mapping.map_comment(c) for c in comments]}
+        return [mapping.map_comment(c) for c in comments]
 
     def _jql(self, since: str | None) -> str:
         projects = ", ".join(f'"{p}"' for p in self._projects)

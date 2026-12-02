@@ -26,6 +26,7 @@ from langgraph.prebuilt import ToolNode
 
 from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from aiad.agent.state import AgentState
+from aiad.agent.tools.live_lookup import purge_results
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
@@ -117,4 +118,7 @@ async def ask(
             result = await graph.ainvoke({"messages": [HumanMessage(question)]}, config)
     except TimeoutError:
         return STOP_MESSAGE
+    finally:
+        # Live lookup results are data, not history (REQ-039); a stopped turn is purged too.
+        await purge_results(graph, thread)
     return str(result["messages"][-1].content)
