@@ -234,7 +234,7 @@ Details in ADR-007.
 - **Jira:** `baseUrl` (string), `projects` (list of project keys), `sprintField` (string, default `customfield_10020`). Credentials: `account` is the email, `secret` is the API token.
 - **TeamOS (internal source `notion`):** `projectsDatabaseId` and `clientsDatabaseId` (Notion IDs). Credentials: `secret` is the integration token. Test-connection does not need the database IDs; a sync does.
 
-Open point for the solution architect: OpenAPI `PUT /connectors/{source}` uses `filters`; align it with these keys. Today no API writes `projects`, `sprintField` or the database IDs.
+**Decision (solution architect, 2026-12-02, AIAD-271):** the top-level keys stay in storage. The OpenAPI body of `PUT /api/admin/connectors/{source}` has typed per-source properties with the same names (`projects`, `sprintField` for Jira; `projectsDatabaseId`, `clientsDatabaseId` for TeamOS) in place of `filters`. `parse_config` in `sync/connector_config.py` is the one parser; the factories and AIAD-155 use it. Rules: `areas` is not an API field (only the `aiad_owner` CLI changes it); `baseUrl` is written by the credentials endpoint only; an update keeps the keys it does not name; TAL is dropped from `projects`.
 
 ### 5.1 MOCO area config (REQ-086, REQ-003)
 
