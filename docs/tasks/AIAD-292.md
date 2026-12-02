@@ -2,8 +2,8 @@
 
 **Labels:** devops · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:high — Changes deploy configuration (Dockerfile, scan allowlist). The Tech Lead merges the PR.
-**Branch:** `fix/AIAD-291-image-critical-cves` (created before the rekey) off `development`
-**ADRs:** ADR-016 (apk-upgrade layer), ADR-014
+**Branch:** `fix/AIAD-292-image-critical-cves` off `development`
+**ADRs:** ADR-001 (api runtime amendment), ADR-016 (apk-upgrade layer), ADR-014
 **Workflows (`.github/workflows/`):** no
 
 ## Why

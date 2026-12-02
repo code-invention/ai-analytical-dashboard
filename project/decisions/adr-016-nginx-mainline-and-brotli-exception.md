@@ -46,4 +46,3 @@ The Tech Lead chose option (a) on 2026-12-01 and moved its start forward from 20
 The Grype gate (AIAD-278) found 8 critical CVEs in the `web` image. Alpine ships fixes, so the layer upgrades more packages. The image drifts further from the official digest; this is the trade-off accepted in the 2026-12-01 amendment.
 - **Packages and minimum versions:** brotli-libs 1.2.1-r0, curl 8.23.0-r0, libcurl 8.23.0-r0, zlib 1.4-r0. The Dockerfile fails the build below these versions.
 - **Removal rule:** remove a package from the layer when the upstream digest ships a version at or above its minimum. A Dependabot digest PR is the trigger; its reviewer checks each version on the built image.
-- **api image (no accepted CVE):** the `api` CVEs CVE-2026-5450 and CVE-2025-7458 have no Debian bookworm fix. The Tech Lead chose on 2026-12-02 to move the `api` base to `python:3.12-slim-trixie` (digest pinned), so the allowlist stays empty.
