@@ -42,3 +42,4 @@ Brief: [docs/tasks/AIAD-276.md](../../tasks/AIAD-276.md) · Requirements: REQ-02
 - 2026-12-01 (backend-engineer): ready -> in_progress
 - 2026-12-01 (orchestrator): in_progress -> in_review
 - 2026-12-01 (backend-engineer): AI token metering of embeddings is not covered by this task or by a known task. The index job calls the provider's embed but records no usage. Open a task if the cap should count index tokens (out of scope here).
+- 2026-12-02 (backend-engineer): Tech Lead accepted the PR size (+524/-25, over the 400 target) on 2026-12-02.

@@ -1,7 +1,8 @@
 """Rebuild the curated hours aggregates for the job's tenant (REQ-019, REQ-066).
 
-Runs as the `aggregate.refresh` job that the outbox dispatcher enqueues after a sync. A full
-rebuild per tenant is idempotent, so a duplicate or reordered job leaves the same rows.
+Runs as the `aggregate.refresh` job that `finish_run` (`aiad.sync.hooks`) queues at the end of a
+MOCO run. A full rebuild per tenant is idempotent, so a duplicate or reordered job leaves the
+same rows.
 """
 
 from datetime import date, datetime

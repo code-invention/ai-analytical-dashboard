@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-154.md](../../tasks/AIAD-154.md) · Requirements: REQ-00
 - 2026-11-30 (planner): Dependency AIAD-270 added: the sync.reconcile handler uses its open_connector factory. OQ-47b decided (Tech Lead 2026-11-30): off MOCO areas keep their earlier records; AIAD-269 purge task deleted (key reused for the since task).
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): Note from AIAD-276: when a page is un-excluded after reconcile deleted it, the code must call `enqueue_reindex`. The outbox `event_id` is `uuid5(tenant:page:last_edited_at)`, and `ON CONFLICT DO NOTHING` drops the event of a recreated row (see `backend/src/aiad/connectors/teamos/core_mapping.py:172`).
