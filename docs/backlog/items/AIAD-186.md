@@ -3,7 +3,7 @@ key: AIAD-186
 type: task
 title: Add the never-store scan after a full synthetic sync and the PII
   inventory check
-status: ready
+status: done
 parent: AIAD-89
 labels:
   - qa
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2360
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/157
 ---
 ## Goal
 A test runs a full synthetic sync of all four connectors with payloads that contain every never-store field (IBAN, credit number, home address, birthday, absence type, salary, worklogs, TAL data, excluded pages, HubSpot contact details) and then scans `raw`, `core`, the index and the captured logs; a second test compares personal columns in the schema with the PII inventory in architecture §9.
@@ -41,3 +42,6 @@ Brief: [docs/tasks/AIAD-186.md](../../tasks/AIAD-186.md) · Requirements: REQ-07
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-186.md.
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
 - 2026-12-02: backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
