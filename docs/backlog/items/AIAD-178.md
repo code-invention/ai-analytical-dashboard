@@ -19,7 +19,7 @@ Brief: [docs/tasks/AIAD-178.md](../../tasks/AIAD-178.md) · Requirements: REQ-03
 
 ## Areas likely touched
 - `backend/src/aiad/api/dashboards.py`, `backend/src/aiad/dashboards/service.py`
-- `backend/migrations/versions/0023_dashboards.py`
+- `backend/migrations/versions/0026_dashboards.py`
 - `backend/tests/api/test_dashboards.py`
 
 ## Acceptance checks
