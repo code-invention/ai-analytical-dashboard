@@ -57,7 +57,7 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 | No separate token (agents keep the full `orges-ci` login) | No setup | Agents can start `deploy-prod.yml` and change workflows; the actor guard has no effect |
 
 ## Consequences
-- The GitHub "approvals" check in the `code-host` skill gives no result on this project. The merge by the Tech Lead replaces it, after the rule edits above.
+- The GitHub "approvals" check in the `code-host` skill gives no result on this project. The merge by the Tech Lead replaces it, after the rule edits above. *(Replaced on 2026-12-02: the merge checklist replaces it, see Amendment 2026-12-02.)*
 - **Residual risk (accepted by the Tech Lead, Gate 3 decision 8, and with this ADR).** The rules forbid each path below. Each path has a named control, or the ADR states that none exists.
   - **Merge of a `risk:high` PR by an agent.** An agent with the restricted token can technically merge a `risk:high` PR. There is no detective control: every actor is `orges-ci`, so neither the merge record nor the history can tell an agent merge from a Tech Lead merge. The only control is the rule that only the Tech Lead merges `risk:high` PRs. *(Replaced on 2026-12-02: agents merge them after the merge checklist, see Amendment 2026-12-02.)*
   - **Direct push to `development` or `main`.** Contents write lets an agent push to both branches, because GitHub Free has no branch protection for private repositories (ADR-010). There is no detective control for the same reason.
@@ -77,7 +77,7 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 ## Amendment 2026-12-02 (AIAD-294): agents merge PRs of every risk label
 Decision of the Tech Lead, 2026-12-02. The history above stays as it was decided.
 - **Approval of a `risk:high` PR = the merge checklist, all green.** The Orchestrator merges PRs of every risk label, `risk:high` included. The Tech Lead no longer merges `risk:high` PRs. The checklist is in the `code-host` skill:
-  1. The latest code-reviewer verdict is APPROVE and comes after the last code commit. After it, only tracker or docs files changed.
+  1. The latest code-reviewer verdict is APPROVE and comes after the last code commit. After it, the branch has only tracker or `docs/` changes and merge commits of `origin/development`.
   2. The close step is done: `origin/development` is merged into the branch (a merge commit, never a rebase or force-push), and the `done` move and `promote` are the last tracker commit.
   3. The AIAD-285 check passes (or the AIAD-293 merge train checks): the head contains the current `origin/development`, all CI checks are green on that exact `headRefOid`, `headRefOid` is read again just before the merge, and the merge uses `--squash --match-head-commit <sha>`.
   4. The brief's "Done when" items and the acceptance checks are met, with evidence in the tests or the review.

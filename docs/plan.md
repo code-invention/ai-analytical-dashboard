@@ -119,7 +119,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Sprint 1 is large (45 agent tasks, 37 of them risk:high) | Sprint 1 token cap (17M) and Tech Lead review load | Strict order (set-up → deploy → skeleton → foundation); AIAD-149 and HubSpot stay out of the critical path; move AIAD-139, AIAD-143 or AIAD-145 to Sprint 2 if the 80% pause triggers |
-| Many risk:high PRs need Tech Lead approval | Review queue | Batch reviews daily; risk:high briefs list the threat in the PR template (AIAD-106) |
+| Many risk:high PRs need Tech Lead approval | Review queue | Batch reviews daily; risk:high briefs list the threat in the PR template (AIAD-106). Closed on 2026-12-02 (AIAD-294): agents merge risk:high PRs after the merge checklist (ADR-014) |
 | External items late (AIAD-100, AIAD-102, AIAD-112) | No Dev deploy, no real backfill | Synthetic fixtures and the local Compose stack let the code proceed; the Orchestrator tracks the items daily |
 | Shared VM memory (architecture §14 item 7) | OOM during backfills | Low-lane backfill outside 08:00–18:00; AIAD-149 review |
 | GitHub Free Actions minutes | Workflows stop | Caches and one image build per SHA (AIAD-106, AIAD-111) |

@@ -8,7 +8,7 @@ Record the Tech Lead decision of 2026-12-02: the Orchestrator merges PRs of ever
 ## Scope
 - ADR-014: a dated amendment section; mark the replaced decision text.
 - `.claude/skills/code-host/SKILL.md`: the merge checklist, in one place.
-- `CLAUDE.md`, `.claude/commands/sprint.md`, `.claude/commands/fix-review.md`, `.claude/agents/*.md`, `.claude/commands/status.md`, `.claude/commands/setup-project.md`, `.claude/commands/sprint-review.md`, `.claude/skills/work-tracker/adapters/markdown.md`, `docs/ai-usage-policy.md`, `docs/architecture.md`: replace the old rule text.
+- `CLAUDE.md`, `.claude/commands/sprint.md`, `.claude/commands/fix-review.md`, `.claude/agents/*.md`, `.claude/commands/status.md`, `.claude/commands/setup-project.md`, `.claude/commands/sprint-review.md`, `.claude/skills/work-tracker/adapters/markdown.md`, `docs/ai-usage-policy.md`, `docs/architecture.md`, `docs/plan.md` (risk register): replace the old rule text.
 
 ## Out of scope
 - Old task briefs, backlog items, sprint reviews and gate files (history).
