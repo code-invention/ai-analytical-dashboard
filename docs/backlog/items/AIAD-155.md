@@ -2,7 +2,7 @@
 key: AIAD-155
 type: task
 title: Add the connector config API with Jira project selection and sync filters
-status: in_progress
+status: in_review
 parent: AIAD-22
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2050
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/153
 ---
 ## Goal
 `PUT /api/admin/connectors/{source}` saves enable flag and filters; `GET /api/admin/connectors/jira/projects` lists projects with TAL marked not selectable; saving changed filters queues a reconciliation for the removed scope.
@@ -39,3 +40,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - 2026-12-02 (backend-engineer): AIAD-271: validate the request body against the OpenAPI schema and the per-source allowed keys before parse_config, return 422 for TAL in projects, then merge, parse, write (see architecture.md §5.0)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
