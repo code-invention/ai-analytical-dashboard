@@ -120,7 +120,9 @@ class JiraConnector:
                 "attachments": [mapping.map_attachment(a) for a in fields.get("attachment") or []]
             }
         if kind == "links":
-            links = (mapping.map_link(link) for link in fields.get("issuelinks") or [])
+            links = (
+                mapping.map_link(link, self._projects) for link in fields.get("issuelinks") or []
+            )
             return {"links": [link for link in links if link is not None]}
         if kind == "history":
             return {"history": await self._live_history(ref)}

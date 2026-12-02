@@ -1,19 +1,19 @@
 """Live lookup tools for Jira and TeamOS (REQ-039, REQ-069, ADR-006).
 
 The caller opens the connectors with the tenant's read-only credentials, so no tool argument
-names a tenant or a user. A result goes to the model as a quoted data block. `purge_results`
-removes it from the saved checkpoint after the turn; the answer text stays. Nothing here writes
-to `raw`, `core` or `curated`.
+names a tenant or a user. A result goes to the model as a quoted data block. It never
+enters the saved state: the tools node swaps it for a note before any checkpoint is written, and
+the raw text stays in process memory until the turn ends. The answer text stays in the history.
+The tools take no database handle, so nothing here writes to `raw`, `core` or `curated`.
 """
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Protocol
 
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
-from langgraph.graph.state import CompiledStateGraph
 
 log = logging.getLogger(__name__)
 
@@ -62,16 +62,33 @@ def build_live_lookup_tools(jira: LiveSource, teamos: LiveSource) -> list[BaseTo
     return [live_lookup_jira, live_lookup_teamos]
 
 
-async def purge_results(graph: CompiledStateGraph[Any, Any, Any, Any], thread: str) -> None:
-    """Replace every live lookup result in the saved state with a short note."""
-    config: Any = {"configurable": {"thread_id": thread}}
-    snapshot = await graph.aget_state(config)
-    messages = (snapshot.values or {}).get("messages", [])
-    stale = [
-        ToolMessage(REMOVED, tool_call_id=m.tool_call_id, name=m.name, id=m.id)
-        for m in messages
-        if isinstance(m, ToolMessage) and m.name in LOOKUP_TOOLS and m.content != REMOVED
-    ]
-    if stale:
-        # The same message ID makes the reducer replace the message in place.
-        await graph.aupdate_state(config, {"messages": stale}, as_node="answer")
+# Raw results of the running turns, by (thread, tool call). Never persisted.
+_RAW: dict[tuple[str, str], Any] = {}
+
+
+def hide_results(messages: Sequence[AnyMessage], thread: str) -> list[AnyMessage]:
+    """Keep each lookup result in memory and return the messages with a note in its place."""
+    hidden: list[AnyMessage] = []
+    for m in messages:
+        if isinstance(m, ToolMessage) and m.name in LOOKUP_TOOLS:
+            _RAW[(thread, m.tool_call_id)] = m.content
+            m = ToolMessage(REMOVED, tool_call_id=m.tool_call_id, name=m.name, id=m.id)
+        hidden.append(m)
+    return hidden
+
+
+def restore_results(messages: Sequence[AnyMessage], thread: str) -> list[AnyMessage]:
+    """The messages as the model of the running turn sees them: results of this turn restored."""
+    restored: list[AnyMessage] = []
+    for m in messages:
+        raw = _RAW.get((thread, m.tool_call_id)) if isinstance(m, ToolMessage) else None
+        if isinstance(m, ToolMessage) and raw is not None:
+            m = ToolMessage(raw, tool_call_id=m.tool_call_id, name=m.name, id=m.id)
+        restored.append(m)
+    return restored
+
+
+def forget_results(thread: str) -> None:
+    """Drop the in-memory results when the turn ends, however it ends."""
+    for key in [k for k in _RAW if k[0] == thread]:
+        del _RAW[key]

@@ -5,7 +5,7 @@ issue links, the changelog beyond status transitions and every display name or e
 enter the result, and `ALLOWLISTS` repeats the same names for the single raw write path.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from typing import Any
 
 # Constant, not configuration: the TAL project is never synced (REQ-004, REQ-077).
@@ -153,15 +153,19 @@ def map_history(raw: Mapping[str, Any], limit: int = 500) -> dict[str, Any]:
     }
 
 
-def map_link(raw: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Live lookup only: key, relation and status of the linked issue; None for a TAL issue."""
+def map_link(raw: Mapping[str, Any], selected: Collection[str]) -> dict[str, Any] | None:
+    """Live lookup only: key, relation and status of the linked issue.
+
+    None unless the linked issue is in a selected, non-TAL project.
+    """
     kind = raw.get("type") or {}
     for side, relation in (("outwardIssue", "outward"), ("inwardIssue", "inward")):
         linked = raw.get(side)
         if not isinstance(linked, Mapping):
             continue
         key = str(linked.get("key", ""))
-        if is_excluded(key.rpartition("-")[0]):
+        project = key.rpartition("-")[0].upper()
+        if is_excluded(project) or project not in selected:
             return None
         status = ((linked.get("fields") or {}).get("status") or {}).get("name")
         return {"key": key, "relation": kind.get(relation), "status": status}

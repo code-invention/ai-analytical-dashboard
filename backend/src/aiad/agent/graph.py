@@ -18,6 +18,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
@@ -26,7 +27,7 @@ from langgraph.prebuilt import ToolNode
 
 from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from aiad.agent.state import AgentState
-from aiad.agent.tools.live_lookup import purge_results
+from aiad.agent.tools.live_lookup import forget_results, hide_results, restore_results
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
@@ -42,6 +43,10 @@ def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     ]
 
 
+def _thread(config: RunnableConfig) -> str:
+    return str(config["configurable"]["thread_id"])
+
+
 def build_graph(
     model: BaseChatModel,
     tools: Sequence[BaseTool],
@@ -51,6 +56,7 @@ def build_graph(
     guard_check: GuardCheck | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     with_tools = model.bind_tools(list(tools))
+    tool_node = ToolNode(list(tools))
 
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
@@ -67,8 +73,14 @@ def build_graph(
         # A refusal is an AI message after the question; a normal turn still ends on the question.
         return "agent" if isinstance(state["messages"][-1], HumanMessage) else "answer"
 
-    async def agent(state: AgentState) -> dict[str, Any]:
-        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+    async def run_tools(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        # Lookup results never reach a checkpoint; agent and answer restore them for the model.
+        out = await tool_node.ainvoke(state, config)
+        return {"messages": hide_results(out["messages"], _thread(config))}
+
+    async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        history = restore_results(state["messages"], _thread(config))
+        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *history])
         return {
             "messages": [response],
             "tool_calls": state["tool_calls"] + len(response.tool_calls),
@@ -79,12 +91,13 @@ def build_graph(
         wants_tools = isinstance(last, AIMessage) and bool(last.tool_calls)
         return "tools" if wants_tools and state["tool_calls"] <= max_tool_calls else "answer"
 
-    async def answer(state: AgentState) -> dict[str, Any]:
+    async def answer(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         last = state["messages"][-1]
         if not (isinstance(last, AIMessage) and last.tool_calls):
             return {}  # the agent already wrote the answer
         # Over the call limit: drop the unrun calls and ask for an answer without tools.
-        history = [m for m in state["messages"] if m.id != last.id]
+        kept = [m for m in state["messages"] if m.id != last.id]
+        history = restore_results(kept, _thread(config))
         final = await model.ainvoke(
             [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
         )
@@ -93,7 +106,7 @@ def build_graph(
     builder = StateGraph(AgentState)
     builder.add_node("guard", guard)
     builder.add_node("agent", agent)
-    builder.add_node("tools", ToolNode(list(tools)))
+    builder.add_node("tools", run_tools)
     builder.add_node("answer", answer)
     builder.add_edge(START, "guard")
     builder.add_conditional_edges("guard", after_guard)
@@ -119,6 +132,5 @@ async def ask(
     except TimeoutError:
         return STOP_MESSAGE
     finally:
-        # Live lookup results are data, not history (REQ-039); a stopped turn is purged too.
-        await purge_results(graph, thread)
+        forget_results(thread)  # lookup results live only for the turn (REQ-039)
     return str(result["messages"][-1].content)
