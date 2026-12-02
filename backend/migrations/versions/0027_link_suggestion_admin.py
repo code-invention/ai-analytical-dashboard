@@ -4,14 +4,14 @@ aiad_app has no grant on the core tables, so the mapping screen reaches the sugg
 two SECURITY DEFINER functions. Each takes the tenant from app.tenant_id and needs the admin role.
 Confirming a suggestion writes the link to core.source_ref in the same transaction.
 
-Revision ID: 0025
-Revises: 0024
+Revision ID: 0027
+Revises: 0025
 """
 
 from alembic import op
 
-revision = "0025"
-down_revision = "0024"
+revision = "0027"
+down_revision = "0025"
 branch_labels = None
 depends_on = None
 

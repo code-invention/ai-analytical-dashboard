@@ -1,7 +1,7 @@
 """Client and project link suggestions for the Admin mapping screen (AIAD-157, REQ-017).
 
 Both routes call database functions, because aiad_app has no grant on the core tables
-(migration 0025). Confirming writes the link to core.source_ref; rejecting is final.
+(migration 0027). Confirming writes the link to core.source_ref; rejecting is final.
 """
 
 import uuid
