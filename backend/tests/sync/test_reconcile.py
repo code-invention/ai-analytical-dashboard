@@ -1,5 +1,6 @@
 """Nightly reconciliation (AIAD-154, REQ-009, REQ-010, REQ-057, REQ-075). Synthetic data only."""
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator, Mapping
 from typing import Any
 
@@ -224,10 +225,23 @@ async def test_req009_other_tenant_is_untouched(
 ) -> None:
     _raw(migrated_url, "moco", "time_entry", "x")
     _exec(migrated_url, RAW_INSERT, t=OTHER, s="moco", e="time_entry", i="x")
+    _exec(
+        migrated_url,
+        "INSERT INTO core.person (id, tenant_id, name) VALUES (:p, :o, 'Other');"
+        "INSERT INTO core.project (id, tenant_id, source, source_id, name)"
+        " VALUES (:p1, :o, 'moco', 'x', 'Other');"
+        "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id,"
+        " entry_date, hours, billable) VALUES (:o, 'moco', 'x', :p, :p1, '2026-01-05', 1, true)",
+        o=OTHER,
+        p=PERSON,
+        p1=P1,
+    )
     listing = Listing("moco", ("time_entry",), {"time_entry": set()})
     await run_reconcile(worker_engine, T, "moco", opened(listing))
     raw = "SELECT tenant_id FROM raw.record WHERE source_id = 'x'"
     assert _col(migrated_url, raw) == [OTHER]
+    core = "SELECT tenant_id FROM core.time_entry WHERE source_id = 'x'"
+    assert _col(migrated_url, core) == [OTHER]
 
 
 @pytest.mark.integration
@@ -249,6 +263,8 @@ async def test_req010_deselected_jira_project_issues_are_removed(
     await run_reconcile(worker_engine, T, "jira", opened(listing))
     keys = "SELECT issue_key FROM core.issue WHERE tenant_id = :t"
     assert _col(migrated_url, keys, t=T) == ["SYN-1"]
+    raw = "SELECT source_id FROM raw.record WHERE source = 'jira' AND tenant_id = :t"
+    assert _col(migrated_url, raw, t=T) == ["1"]
 
 
 def _seed_pages(url: str) -> None:
@@ -319,3 +335,27 @@ async def test_req075_undeclared_entity_stops_the_run_and_deletes_nothing(
         await run_reconcile(worker_engine, T, "moco", opened(listing))
     raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
     assert _col(migrated_url, raw, t=T) == ["x"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_purge_waits_for_an_index_job_that_holds_the_page_lock(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_pages(migrated_url)
+    listing = Listing("notion", ("document",), {"document": {PAGE_B}})
+    engine = create_engine(migrated_url)
+    with engine.connect() as conn:  # stands for an index.update job in flight for page A
+        conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext('aiad.index:' || :t || ':' || :p))"),
+            {"t": T, "p": PAGE_A},
+        )
+        task = asyncio.create_task(run_reconcile(worker_engine, T, "notion", opened(listing)))
+        await asyncio.sleep(1.5)
+        assert not task.done()
+        conn.commit()
+    await asyncio.wait_for(task, 10)
+    engine.dispose()
+    docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
+    assert _col(migrated_url, docs, t=T) == [PAGE_B]

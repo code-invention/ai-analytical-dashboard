@@ -78,6 +78,11 @@ _DELETE_CHUNKS = text(
     " AND source = :s AND (source_id = ANY(CAST(:ids AS text[]))"
     " OR split_part(source_id, ':', 1) = ANY(CAST(:ids AS text[])))"
 )
+# The same lock as index_page: an index job in flight for the page finishes first.
+_PAGE_LOCK = text(
+    "SELECT pg_advisory_xact_lock(hashtext('aiad.index:' || current_setting('app.tenant_id')"
+    " || ':' || :page_id))"
+)
 _PERSONS = text(
     "DELETE FROM core.person_identity WHERE tenant_id = current_setting('app.tenant_id')"
     " AND source = :s AND external_id = ANY(CAST(:ids AS text[])) RETURNING person_id"
@@ -181,6 +186,9 @@ async def _purge(
         ids = sorted(found)
         done = purged.setdefault(entity, Purged())
         if (source, entity) in CHUNKED:
+            if source == TEAMOS_SOURCE:
+                for page_id in ids:  # sorted: one lock order for all jobs
+                    await session.execute(_PAGE_LOCK, {"page_id": page_id})
             await session.execute(_DELETE_CHUNKS, {"s": source, "ids": ids})
         table = CORE_TABLES.get((source, entity))
         if table is not None:
