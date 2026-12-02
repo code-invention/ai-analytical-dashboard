@@ -1,7 +1,7 @@
 # AIAD-178: Add dashboards and widgets CRUD with layout save, view-only sharing and copy
 
 **Story:** AIAD-45 · **Requirement IDs:** REQ-033, REQ-026, REQ-024 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:high — Data migration (`0023_dashboards`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Data migration (`0026_dashboards`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-146, AIAD-125
 **Branch:** `feat/AIAD-178-dashboards-crud-share` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
@@ -12,7 +12,7 @@
 ## Context
 - Files to change or add:
   - `backend/src/aiad/api/dashboards.py`, `backend/src/aiad/dashboards/service.py`
-  - `backend/migrations/versions/0023_dashboards.py`
+  - `backend/migrations/versions/0026_dashboards.py`
   - `backend/tests/api/test_dashboards.py`
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-033`, `### REQ-026`, `### REQ-024`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.

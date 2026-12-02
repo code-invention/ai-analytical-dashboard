@@ -76,6 +76,8 @@ markers = [
 [tool.coverage.run]
 source = ["aiad", "migrations"]
 branch = true
+# SQLAlchemy async runs the driver in greenlets; without this, lines after an await go untraced.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 fail_under = 80
