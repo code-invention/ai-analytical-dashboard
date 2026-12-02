@@ -412,7 +412,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 ```mermaid
 flowchart LR
   PR["PR into development"] --> CI["ci.yml: lint, types, unit, API, isolation,<br/>contract, a11y, SBOM, licences,<br/>secret scan, compose check"]
-  CI --> MRG["merge (reviewer APPROVE;<br/>risk:high: Tech Lead)"]
+  CI --> MRG["merge by the Orchestrator<br/>(merge checklist, every risk label)"]
   MRG --> DD["deploy-dev.yml: build web+api images<br/>→ ghcr.io → SSH deploy-dev"]
   DD --> VMD["VM: pull, migrate, up -d,<br/>health, eval smoke (10)"]
   REL["release PR development → main<br/>(Tech Lead merges)"] --> PS["promote-staging.yml (Mon–Fri 05:00 UTC)<br/>build → SSH deploy-staging"]

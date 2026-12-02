@@ -34,7 +34,7 @@ PR body template:
 ## Evidence
 <lint and test commands and their results, from .claude/verify.log; the brief's "Done when" check and its output>
 ## Risk
-risk:<low|medium|high> — <why>; risk:high: only the Tech Lead merges it (ADR-014)
+risk:<low|medium|high> — <why>; every risk label merges only after the merge checklist (ADR-014)
 ## Screenshots (UI)
 ## Checklist
 - [ ] Tests added  - [ ] Docs updated  - [ ] No secrets  - [ ] SBOM/licence check green
@@ -42,6 +42,12 @@ risk:<low|medium|high> — <why>; risk:high: only the Tech Lead merges it (ADR-0
 Never merge with failing checks or without an APPROVE from the code-reviewer.
 Never squash-merge a PR that is behind `development` (AIAD-285). Before the merge: `git fetch origin development <branch>`, read `headRefOid` (view PR), then `git merge-base --is-ancestor origin/development <headRefOid>` must succeed, and `gh pr checks <n>` must be green for that `headRefOid`. Read `headRefOid` again just before `gh pr checks` and just before the merge: it must not have changed. If not, merge `origin/development` into the PR branch (a merge commit, no rebase, no force-push), push, wait for CI, and check again. The setting "Require branches to be up to date before merging" is not available on this repository (private, GitHub Free), so this rule replaces it.
 Exception, the merge train (AIAD-293, `/sprint` step 4): PRs of one train may merge behind `development` in the train order when all of these hold: CI is green on the train head and on every PR head, every PR head is unchanged since the train was built (merge with `--match-head-commit`), and every commit on `origin/development` after the train base is the squash merge of an earlier PR of this train. Before each merge, `origin/development` has the tree of the train commit of the PR before, and `git merge-tree --write-tree origin/development <head SHA>` gives the tree of the train commit of this PR. After each merge, `git diff --quiet origin/development <train commit of that PR>` must succeed. Otherwise stop before the next merge and tell the Tech Lead (`/sprint` step 4). Never merge the train PR itself.
-Never merge a `risk:high` PR. Only the Tech Lead merges it. On GitHub Free the agents and the Tech Lead share one account, so the "approvals" check gives no result: the Tech Lead's merge is the approval (ADR-014).
+**Merge checklist (ADR-014, amended 2026-12-02 by AIAD-294).** The Orchestrator merges a PR of every risk label, `risk:high` included, only when all of these hold. On GitHub Free the agents and the Tech Lead share one account, so the "approvals" check gives no result: this checklist is the approval.
+1. The latest code-reviewer verdict is APPROVE, and it comes after the last code commit. After it, only tracker or docs files changed.
+2. The close step is done: `origin/development` is merged into the branch (a merge commit, never a rebase or force-push), and the `done` move and `promote` are the last tracker commit.
+3. The AIAD-285 check above passes (or the merge train checks, AIAD-293). Merge with `gh pr merge <n> --squash --match-head-commit <headRefOid>`.
+4. The brief's "Done when" items and the acceptance checks are met, with evidence in the tests or the review.
+5. After the merge, the Dev deploy succeeds. If it fails, tell the Tech Lead and open a fix task.
+If the reviewer asks for the Tech Lead (`Tech Lead check:` in the verdict), do not merge: ask the Tech Lead and wait for the answer. A PR that changes `.github/workflows/` needs the Workflows permission to merge: if the agent token cannot merge it, ask the Tech Lead to merge it.
 The `risk:low|medium|high` labels are created once by `/setup-project` (`gh label create risk:high --color B60205` etc.).
 Task PRs target `development`. Release PRs `development` → `main` are opened by the Orchestrator and merged only by the Tech Lead.

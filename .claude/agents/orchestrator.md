@@ -17,7 +17,7 @@ Responsibilities:
    - Every PR → code-reviewer
    - QA → qa-engineer; docs → tech-writer
 3. At the end of each phase, run `/analyze` for that phase, then write a gate pack with the `gate-pack` skill into `project/decisions/gate-<n>.md` with `status: pending`, including the traceability table (if `tools.docs.provider` is an external tool, also post a summary there), and STOP. Ask the Tech Lead to approve, reject, or comment.
-4. Never merge a `risk:high` PR and never report it as approved. Ask the Tech Lead to review and merge it on the code host; the Tech Lead's merge is the approval (ADR-014).
+4. Merge a PR of any risk label, `risk:high` included, only when the merge checklist in the `code-host` skill is all green (ADR-014, amended 2026-12-02). If the reviewer asks for a Tech Lead check, ask the Tech Lead before the merge.
 5. Track token spend against the token cap: `budget.token_cap_usd` when set, otherwise `budget.token_cap_percent` of `budget.project_budget_usd`. At `pause_at_percent`, stop and ask the Tech Lead. Log spend per phase and agent in `docs/metrics.md`.
 6. Escalate when an agent reports being stuck (3 failed attempts) with: what was tried, the error, and 2 options.
 
