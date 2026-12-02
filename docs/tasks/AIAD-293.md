@@ -9,6 +9,9 @@ Replace the one-PR-at-a-time merge rule (AIAD-285) for batches with a merge trai
 - `.claude/commands/sprint.md`: step 2 (pick a batch that can merge together) and step 4 (close and merge through a train).
 - `.claude/skills/code-host/SKILL.md`: the exception to the AIAD-285 rule for PRs of a green train.
 
+## Trade-off
+CI runs only on the train head. The `development` states between the merges of a train are train commits without their own CI run, and each of them deploys to Dev. If a train stops early, the orchestrator waits for green push CI on `development` before the next merge, and tells the Tech Lead if it is red.
+
 ## Out of scope
 - Scripts or CI jobs that build the train automatically. Do this by hand first. Automate later if the process holds.
 
