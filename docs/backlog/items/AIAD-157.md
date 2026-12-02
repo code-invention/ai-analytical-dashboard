@@ -2,7 +2,7 @@
 key: AIAD-157
 type: task
 title: Suggest client and project links across sources and add confirm and reject APIs
-status: ready
+status: done
 parent: AIAD-29
 labels:
   - backend
@@ -41,3 +41,7 @@ Brief: [docs/tasks/AIAD-157.md](../../tasks/AIAD-157.md) · Requirements: REQ-01
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
 - 2026-12-02: backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
+- 2026-12-02: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/158
+- 2026-12-02 (orchestrator): in_review -> done

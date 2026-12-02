@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
+from aiad.model.link_suggestions import KIND as LINK_SUGGEST
 from aiad.sync.contract import RawRecord
 from aiad.sync.queue import enqueue
 
@@ -20,6 +21,8 @@ PEOPLE_MATCH = "people.match"
 AGGREGATE_REFRESH = "aggregate.refresh"
 # Sources whose people feed the identity matching (AIAD-139).
 MATCH_SOURCES = frozenset({"moco", "jira"})
+# Sources whose clients and projects feed the link suggestions (AIAD-157).
+LINK_SOURCES = frozenset({"moco", "jira", "notion", "hubspot"})
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,10 @@ async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None
             AGGREGATE_REFRESH,
             "high",
             dedupe_key=f"{AGGREGATE_REFRESH}:{tenant_id}",
+        )
+    if source in LINK_SOURCES:
+        await enqueue(
+            session, tenant_id, LINK_SUGGEST, "low", dedupe_key=f"{LINK_SUGGEST}:{tenant_id}"
         )
     if source in MATCH_SOURCES:
         await enqueue(

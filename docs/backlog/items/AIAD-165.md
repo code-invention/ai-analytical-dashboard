@@ -2,7 +2,7 @@
 key: AIAD-165
 type: task
 title: Add search_knowledge and resolve_entity tools with data blocks
-status: backlog
+status: ready
 parent: AIAD-50
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-165.md](../../tasks/AIAD-165.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)

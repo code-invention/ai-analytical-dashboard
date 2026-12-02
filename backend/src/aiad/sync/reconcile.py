@@ -108,6 +108,15 @@ _UNLINK = (
     text("DELETE FROM core.source_ref WHERE entity_id = ANY(CAST(:ids AS uuid[]))"),
     text("DELETE FROM core.link_suggestion WHERE entity_id = ANY(CAST(:ids AS uuid[]))"),
 )
+# Link suggestions (AIAD-157) hold the source record as (source, source_id), not as entity_id.
+_LINKED_ENTITY = {"core.client": "client", "core.company": "client", "core.project": "project"}
+_UNLINK_SOURCE = tuple(
+    text(
+        f"DELETE FROM core.{table} WHERE entity_type = :entity_type AND (source, source_id) IN"  # noqa: S608
+        " (SELECT * FROM unnest(CAST(:sources AS text[]), CAST(:source_ids AS text[])))"
+    )
+    for table in ("source_ref", "link_suggestion")
+)
 
 
 @dataclass
@@ -144,6 +153,21 @@ async def delete_core_rows(session: AsyncSession, table: str, ids: list[uuid.UUI
             await session.execute(text(f"DELETE FROM {ref['tbl']} WHERE {where}"), {"ids": ids})  # noqa: S608
     for statement in _UNLINK:
         await session.execute(statement, {"ids": ids})
+    if table in _LINKED_ENTITY:
+        rows = await session.execute(
+            text(f"SELECT source, source_id FROM {table} WHERE id = ANY(CAST(:ids AS uuid[]))"),  # noqa: S608
+            {"ids": ids},
+        )
+        pairs = rows.all()
+        for statement in _UNLINK_SOURCE:
+            await session.execute(
+                statement,
+                {
+                    "entity_type": _LINKED_ENTITY[table],
+                    "sources": [r.source for r in pairs],
+                    "source_ids": [r.source_id for r in pairs],
+                },
+            )
     result = await session.execute(
         text(f"DELETE FROM {table} WHERE id = ANY(CAST(:ids AS uuid[]))"),  # noqa: S608
         {"ids": ids},
