@@ -2,7 +2,7 @@
 key: AIAD-161
 type: task
 title: "Build the LangGraph agent graph: guard, agent loop, answer, 30 s deadline"
-status: ready
+status: in_progress
 parent: AIAD-47
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-161.md](../../tasks/AIAD-161.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
