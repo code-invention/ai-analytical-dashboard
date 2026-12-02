@@ -4,13 +4,13 @@ A null cap means no limit. Every role of the tenant reads its row, because the a
 for each user; only an Admin writes.
 
 Revision ID: 0029
-Revises: 0026
+Revises: 0028
 """
 
 from alembic import op
 
 revision = "0029"
-down_revision = "0026"
+down_revision = "0028"
 branch_labels = None
 depends_on = None
 

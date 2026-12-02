@@ -2,7 +2,7 @@
 key: AIAD-170
 type: task
 title: Build the chat panel with streamed answers, sessions and inline widgets
-status: backlog
+status: ready
 parent: AIAD-47
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-170.md](../../tasks/AIAD-170.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
