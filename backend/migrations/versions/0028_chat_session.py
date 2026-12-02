@@ -4,13 +4,13 @@ The questions and answers live in the agent checkpointer tables (0024); this tab
 session list and the ownership record.
 
 Revision ID: 0028
-Revises: 0026
+Revises: 0027
 """
 
 from alembic import op
 
 revision = "0028"
-down_revision = "0026"
+down_revision = "0027"
 branch_labels = None
 depends_on = None
 
