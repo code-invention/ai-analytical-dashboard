@@ -5,6 +5,7 @@ stored credentials in memory, runs `test_connection()` and returns a fixed messa
 exception text could echo a request and with it a secret, so only the class name is shown.
 """
 
+import re
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -19,10 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
+from aiad.connectors.jira.mapping import is_excluded
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
 from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
+from aiad.sync.connector_config import parse_config
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -72,6 +75,11 @@ def _key(settings: Settings) -> bytes | None:
     return parse_key(value) if value else None
 
 
+def _filters(source: str, config: dict[str, Any]) -> dict[str, Any]:
+    """The saved selection only: `baseUrl` and `areas` never leave the database."""
+    return {k: v for k, v in config.items() if k in CONFIG_KEYS.get(source, frozenset())}
+
+
 @router.get("")
 async def list_connectors(context: AdminContext, session: TenantSession) -> list[dict[str, Any]]:
     tenant = context.tenant_id
@@ -92,7 +100,7 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
             "source": INTERNAL_TO_API.get(source, source),
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in with_secret,
-            "filters": by_source[source].filters if source in by_source else {},
+            "filters": _filters(source, by_source[source].config) if source in by_source else {},
         }
         for source in SOURCE_HOSTS
     ]
@@ -134,9 +142,10 @@ async def put_credentials(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{source}/test")
-async def test_connector(source: str, request: Request, context: AdminContext) -> Response:
-    source = _known_source(source)
+async def _connector_setup(
+    request: Request, context: AdminContext, source: str
+) -> tuple[ConnectorFactory, ConnectorSetup] | Response:
+    """Factory and setup from the stored credentials, or the problem response to return."""
     state = request.app.state
     settings: Settings = state.settings
     path = request.url.path
@@ -147,7 +156,7 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     if factory is None:
         return problem(501, "Not implemented", "No connector exists for this source yet.", path)
     engine: AsyncEngine = state.engine
-    # Read in a short transaction; the network call below holds no database connection.
+    # Read in a short transaction; the network call of the caller holds no database connection.
     async with tenant_session(engine, context) as session:
         try:
             credentials = await load_credentials(session, key, context.tenant_id, source)
@@ -171,18 +180,27 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
         (context.tenant_id, source),
         budget_for(settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
     )
+    setup = ConnectorSetup(
+        source,
+        base_url,
+        credentials,
+        budget,
+        config or {},
+        lambda: load_excluded_pages(engine, context.tenant_id),
+        for_sync=False,
+    )
+    return factory, setup
+
+
+@router.post("/{source}/test")
+async def test_connector(source: str, request: Request, context: AdminContext) -> Response:
+    source = _known_source(source)
+    prepared = await _connector_setup(request, context, source)
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
     try:
-        async with factory(
-            ConnectorSetup(
-                source,
-                base_url,
-                credentials,
-                budget,
-                config or {},
-                lambda: load_excluded_pages(engine, context.tenant_id),
-                for_sync=False,
-            )
-        ) as connector:
+        async with factory(setup) as connector:
             ok = await connector.test_connection()
     except RateLimitedError:
         # Retry later, not a failed run (REQ-011).
@@ -243,3 +261,136 @@ async def queue_sync(
             dedupe_key=f"{body.kind}:{source}",
         )
     return JSONResponse({"queued": queued}, status_code=status.HTTP_202_ACCEPTED)
+
+
+# Config keys each source accepts besides `enabled`. MOCO has none: only the aiad_owner CLI
+# sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
+CONFIG_KEYS: dict[str, frozenset[str]] = {
+    "jira": frozenset({"projects", "sprintField"}),
+    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId"}),
+}
+_PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
+
+
+class ConfigBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool | None = None
+    projects: list[str] | None = Field(None, max_length=500)
+    sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
+    projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+    clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+
+
+def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
+    """The config keys to merge, or the 422 detail."""
+    keys = body.model_fields_set - {"enabled"}
+    if not keys <= CONFIG_KEYS.get(source, frozenset()):
+        return "A key does not belong to this source."
+    values = body.model_dump(include=keys)
+    if any(value is None for value in values.values()):
+        return "A key cannot be null."
+    projects = values.get("projects")
+    if projects is not None:
+        if any(is_excluded(key) for key in projects):
+            return "The TAL project cannot be selected."
+        if not all(_PROJECT_KEY.fullmatch(key) for key in projects):
+            return "A project key is invalid."
+        values["projects"] = list(dict.fromkeys(projects))
+    return values
+
+
+@router.put("/{source}")
+async def put_config(
+    source: str,
+    body: ConfigBody,
+    request: Request,
+    context: AdminContext,
+    session: TenantSession,
+) -> Response:
+    """Save the enable flag and the filters; changed filters queue a reconcile (REQ-010)."""
+    source = _known_source(source)
+    path = request.url.path
+    new = _new_config(source, body)
+    if isinstance(new, str):
+        return problem(422, "Invalid config", new, path)
+    tenant = context.tenant_id
+    row = (
+        await session.execute(
+            select(ConnectorRow)
+            .where(ConnectorRow.tenant_id == tenant, ConnectorRow.source == source)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    # Merge into the stored config: `areas` and `baseUrl` stay as they are.
+    stored: dict[str, Any] = dict(row.config) if row else {}
+    merged = {**stored, **new}
+    if source in CONFIG_KEYS:
+        try:
+            parse_config(source, merged)
+        except ValueError:
+            return problem(422, "Invalid config", "The config is invalid.", path)
+    changed = any(stored.get(key) != value for key, value in new.items())
+    enabled = body.enabled if body.enabled is not None else (row.enabled if row else False)
+    stmt = insert(ConnectorRow).values(
+        tenant_id=tenant, source=source, enabled=enabled, config=merged
+    )
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["tenant_id", "source"],
+            set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
+        )
+    )
+    queued = False
+    # Without credentials the job would only record a failed run (POST /sync answers 409 too).
+    has_credentials = (
+        await session.execute(
+            select(ConnectorCredential.source).where(
+                ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
+            )
+        )
+    ).first()
+    if changed and has_credentials is not None:
+        kind, lane = SYNC_JOBS["reconcile"]
+        queued = await enqueue(
+            session,
+            tenant,
+            kind,
+            lane,
+            payload={"source": source},
+            dedupe_key=f"reconcile:{source}",
+        )
+    return JSONResponse({"reconcileQueued": queued})
+
+
+@router.get("/jira/projects")
+async def list_jira_projects(request: Request, context: AdminContext) -> Response:
+    """Projects of the Jira account; TAL is listed but not selectable (REQ-010)."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "jira")
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
+    try:
+        selected = set(parse_config("jira", setup.config).projects)
+    except ValueError:
+        return problem(409, "Invalid config", "The stored Jira config is invalid.", path)
+    try:
+        async with factory(setup) as connector:
+            projects = await connector.list_projects()  # type: ignore[attr-defined]
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("jira_projects_failed", error_type=type(exc).__name__)
+        return problem(502, "Source error", "The project list could not be read.", path)
+    return JSONResponse(
+        [
+            {
+                "key": key,
+                "name": name,
+                "selected": key in selected,
+                "selectable": not is_excluded(key),
+            }
+            for key, name in projects
+        ]
+    )
