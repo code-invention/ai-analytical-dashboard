@@ -2,7 +2,7 @@
 key: AIAD-175
 type: task
 title: Add the propose_widget tool with interrupt and the proposal SSE event
-status: backlog
+status: ready
 parent: AIAD-54
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-175.md](../../tasks/AIAD-175.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
