@@ -18,7 +18,7 @@ pytestmark = pytest.mark.integration
 
 TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations")
 THREAD_TABLES = TABLES[:3]
-PINNED_VERSION = "3.0.0"
+PINNED_VERSION = "3.2.1"
 TENANT_A, TENANT_B = "tenant-one", "tenant-two"
 USER_A, USER_B = "user-a", "user-b"
 

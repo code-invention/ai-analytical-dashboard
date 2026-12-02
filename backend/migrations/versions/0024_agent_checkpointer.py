@@ -1,7 +1,7 @@
 """LangGraph checkpointer tables in schema agent, owned by aiad_owner, with RLS on thread_id.
 
 REQ-040, REQ-066, REQ-016; ADR-003, ADR-006. The DDL is copied from the migrations of the pinned
-langgraph-checkpoint-postgres (3.0.0, MIT). The application never calls setup(): a library
+langgraph-checkpoint-postgres (3.2.1, MIT). The application never calls setup(): a library
 upgrade needs a new Alembic migration, and a drift test compares both. checkpoint_migrations
 lists the library versions 0 to 9 as applied, so a stray setup() would change nothing.
 aiad_app has no access to checkpoint_migrations.
