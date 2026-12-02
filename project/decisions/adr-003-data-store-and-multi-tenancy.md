@@ -15,7 +15,7 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 - Database roles: `aiad_owner` (migrations only, owns the objects), `aiad_app` (API), `aiad_worker` (sync and jobs), `aiad_ai` (SELECT on `curated` views only), `aiad_curated_owner` (owns the curated views; no BYPASSRLS). No application role is superuser or has BYPASSRLS.
 - `curated` holds views and aggregate tables, not materialized views, because materialized views do not support row-level security. The worker refreshes the aggregate tables after each sync.
 - The audit log table is append-only for `aiad_app` (INSERT, SELECT). Only the function `app.purge_audit()` deletes entries older than 12 months.
-- The LangGraph checkpointer tables live in a separate schema `agent` (library-managed, no `tenant_id` column). A policy on the `thread_id` prefix (`<tenant_id>:<user_id>:<session_id>`) gives them row-level security too.
+- The LangGraph checkpointer tables live in a separate schema `agent` (DDL copied from the pinned library into Alembic migration 0024, owned by `aiad_owner`, no `tenant_id` column; the application never calls `setup()`). A policy on the `thread_id` prefix (`<tenant_id>:<user_id>:<session_id>`) gives them row-level security too.
 
 ## Alternatives considered
 | Option | Pros | Cons |
