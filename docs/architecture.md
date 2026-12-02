@@ -234,7 +234,23 @@ Details in ADR-007.
 - **Jira:** `baseUrl` (string), `projects` (list of project keys), `sprintField` (string, default `customfield_10020`). Credentials: `account` is the email, `secret` is the API token.
 - **TeamOS (internal source `notion`):** `projectsDatabaseId` and `clientsDatabaseId` (Notion IDs). Credentials: `secret` is the integration token. Test-connection does not need the database IDs; a sync does.
 
-**Decision (solution architect, 2026-12-02, AIAD-271):** the top-level keys stay in storage. The OpenAPI body of `PUT /api/admin/connectors/{source}` has typed per-source properties with the same names (`projects`, `sprintField` for Jira; `projectsDatabaseId`, `clientsDatabaseId` for TeamOS) in place of `filters`. `parse_config` in `sync/connector_config.py` is the one parser; the factories and AIAD-155 use it. Rules: `areas` is not an API field (only the `aiad_owner` CLI changes it); `baseUrl` is written by the credentials endpoint only; an update keeps the keys it does not name; TAL is dropped from `projects`.
+**Decision (solution architect, 2026-12-02, AIAD-271): option (a), top-level keys.** The keys above stay top-level in `app.connector.config`. The OpenAPI body of `PUT /api/admin/connectors/{source}` replaces the untyped `filters` object with typed properties that have the same names as the stored keys (`projects`, `sprintField` for Jira; `projectsDatabaseId`, `clientsDatabaseId` for TeamOS) and `additionalProperties: false`. `parse_config` in `sync/connector_config.py` is the one parser for the stored config; the factories use it now and AIAD-155 reuses it.
+
+Reasons:
+
+- `areas` and `baseUrl` must stay top-level (5.1, credentials endpoint). Option (b) puts the selection one level down under `filters` and leaves these keys at the top. One config then has two levels with no rule for which key goes where.
+- The API names and the storage names are the same. AIAD-155 merges the body into the stored row key by key and needs no mapping layer.
+- Option (a) changes no stored data. Option (b) needs a data step for stored config, which makes the task `risk:high` (data migration) for no user-visible gain.
+- `filters` with `additionalProperties: true` gives no contract: the API accepts any key and the client cannot know the valid keys. Typed properties make the contract testable.
+- It keeps the Tech Lead decision of 2026-12-01 (AIAD-270: keep the top-level keys).
+
+Rules: `areas` is not an API field (only the `aiad_owner` CLI changes it, OQ-47a); `baseUrl` is written by `PUT /api/admin/connectors/{source}/credentials` only; an update keeps the keys it does not name; TAL is never a stored Jira project key (`parse_config` drops it).
+
+Consequence for AIAD-155 (the write path):
+
+1. **Validate the request body against the OpenAPI schema first, then call `parse_config`.** The pydantic models in `connector_config.py` ignore extra keys (pydantic default), because the stored row also holds `baseUrl` and, for MOCO, `areas`. So `parse_config` alone accepts `areas`, `baseUrl`, a misspelt key or a key of another source without an error. The schema check must return 422 for any key that is not in the body schema, for `areas` and `baseUrl`, and for a key that does not belong to the `{source}` of the path. The body schema is one object for all sources (the source is a path parameter), so the server enforces the per-source key list: Jira accepts `enabled`, `projects`, `sprintField`; TeamOS accepts `enabled`, `projectsDatabaseId`, `clientsDatabaseId`; MOCO accepts `enabled` only.
+2. Return 422 for `TAL` in `projects` (the OpenAPI text says "never accepted"). `parse_config` drops TAL silently; that is a guard for stored data, not the API answer.
+3. Merge the validated keys into the stored config, then run `parse_config(source, merged)` before the write. A merged config that does not parse is not stored (422).
 
 ### 5.1 MOCO area config (REQ-086, REQ-003)
 
