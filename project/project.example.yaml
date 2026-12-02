@@ -7,7 +7,7 @@ project:
   mode: poc            # poc | full
   prd: docs/prd.md     # PRD written from templates/prd-template.md
   tech_lead: "Name Surname"
-  tech_lead_account: tech-lead-github-user   # must approve risk:high PRs
+  tech_lead_account: tech-lead-github-user   # merges release PRs, answers Tech Lead checks
 
 tools:
   tracker:

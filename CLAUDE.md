@@ -39,7 +39,8 @@ Never start a phase whose gate is not approved. Every gate pack includes the `/a
 ## Risk
 - Every task carries `risk:low|medium|high`. High = auth, payments, personal data, data migrations, infrastructure, production config.
 - The Orchestrator merges PRs of every risk label, `risk:high` included, only when the merge checklist in the
-  `code-host` skill is all green (ADR-014, amended 2026-12-02). If the reviewer asks for a Tech Lead check, ask the Tech Lead first.
+  `code-host` skill is all green (ADR-014, amended 2026-12-02). A `Tech Lead check:` holds the merge until the Tech Lead answers;
+  PRs that change workflows, `deploy/`, `scripts/`, Dockerfiles, `.claude/` settings or hooks, or `CLAUDE.md` always get one.
 
 ## Safety
 - Never deploy to production. Only the `deploy-prod` workflow does that, after Tech Lead approval.

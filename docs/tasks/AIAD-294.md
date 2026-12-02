@@ -8,11 +8,14 @@ Record the Tech Lead decision of 2026-12-02: the Orchestrator merges PRs of ever
 ## Scope
 - ADR-014: a dated amendment section; mark the replaced decision text.
 - `.claude/skills/code-host/SKILL.md`: the merge checklist, in one place.
-- `CLAUDE.md`, `.claude/commands/sprint.md`, `.claude/commands/fix-review.md`, `.claude/agents/*.md`, `.claude/commands/status.md`, `.claude/commands/setup-project.md`, `.claude/commands/sprint-review.md`, `.claude/skills/work-tracker/adapters/markdown.md`, `docs/ai-usage-policy.md`, `docs/architecture.md`, `docs/plan.md` (risk register): replace the old rule text.
+- `CLAUDE.md`, `.claude/commands/sprint.md`, `.claude/commands/fix-review.md`, `.claude/agents/*.md`, `.claude/commands/status.md`, `.claude/commands/setup-project.md`, `.claude/commands/sprint-review.md`, `.claude/skills/work-tracker/adapters/markdown.md`, `docs/ai-usage-policy.md`, `docs/architecture.md`, `docs/plan.md` (risk register), `docs/requirements.md`, `project/project.yaml`, `project/project.example.yaml`, `project/project.schema.json`: replace the old rule text.
+
+- `project/decisions/gate-3.md`: a dated post-approval note on decision 8 and the AIAD-99 control.
 
 ## Out of scope
 - Old task briefs, backlog items, sprint reviews and gate files (history).
-- `docs/prd.md` (owned by the Tech Lead) and `docs/open-questions.md` (answered history).
+- `docs/prd.md` (owned by the Tech Lead): lines 44, 390, 393 and 395 still state the old rule. The Tech Lead updates the PRD.
+- `docs/open-questions.md` (answered history).
 - `.github/workflows/`.
 
 ## Done when

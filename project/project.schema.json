@@ -21,7 +21,7 @@
         },
         "tech_lead": { "type": "string", "minLength": 1 },
         "tech_lead_account": {
-          "description": "Tech Lead's code-host username; their PR approval is required for risk:high PRs",
+          "description": "Tech Lead's code-host username; merges release PRs and answers Tech Lead checks on PRs",
           "type": "string"
         }
       }
