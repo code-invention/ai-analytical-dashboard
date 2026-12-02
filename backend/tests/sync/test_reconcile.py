@@ -1,0 +1,321 @@
+"""Nightly reconciliation (AIAD-154, REQ-009, REQ-010, REQ-057, REQ-075). Synthetic data only."""
+
+from collections.abc import AsyncIterator, Iterator, Mapping
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from aiad.sync.contract import ConnectorDescription, SyncPage
+from aiad.sync.reconcile import run_reconcile
+from db.conftest import migrated_url, owner_url  # noqa: F401
+from sync.conftest import opened
+
+T = "futurebrains"
+OTHER = "ew-tec"
+P1, P2, PERSON = (f"00000000-0000-0000-0000-{n:012d}" for n in (1, 2, 3))
+PAGE_A, PAGE_B = "a" * 32, "b" * 32
+FIELDS = frozenset({"name"})
+TABLES = (
+    "curated.agg_hours_daily",
+    "core.source_ref",
+    "core.document_chunk",
+    "core.document",
+    "core.time_entry",
+    "core.project",
+    "core.person_identity",
+    "core.person",
+    "core.issue",
+    "raw.record",
+    "app.excluded_page",
+    "app.sync_run",
+)
+RAW_INSERT = (
+    "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash,"
+    " synced_at) VALUES (:t, :s, :e, :i, '{}', 'h', now() - interval '1 hour')"
+)
+
+
+class Listing:
+    def __init__(self, source: str, entities: tuple[str, ...], listed: Mapping[str, set[str]]):
+        self._d = ConnectorDescription(source, {e: FIELDS for e in entities})
+        self._listed = listed
+        self.on_reconcile: Any = None
+
+    def describe(self) -> ConnectorDescription:
+        return self._d
+
+    async def test_connection(self) -> bool:
+        return True
+
+    def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
+        raise NotImplementedError
+
+    def incremental(self, cursor: str | None, since: Any) -> AsyncIterator[SyncPage]:
+        raise NotImplementedError
+
+    async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        if self.on_reconcile:
+            self.on_reconcile()
+        return {k: frozenset(v) for k, v in self._listed.items()}
+
+    async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
+        return {}
+
+
+def _exec(url: str, sql: str, **params: Any) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for statement in sql.split(";"):
+            if statement.strip():
+                conn.execute(text(statement), params)
+    engine.dispose()
+
+
+def _col(url: str, sql: str, **params: Any) -> list[Any]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        rows = list(conn.execute(text(sql), params).scalars())
+    engine.dispose()
+    return rows
+
+
+def _raw(url: str, source: str, entity: str, *ids: str) -> None:
+    for i in ids:
+        _exec(url, RAW_INSERT, t=T, s=source, e=entity, i=i)
+
+
+@pytest.fixture(autouse=True)
+def _clean(migrated_url: str) -> Iterator[None]:  # noqa: F811
+    def wipe() -> None:
+        for table in TABLES:
+            sql = f"DELETE FROM {table} WHERE tenant_id IN (:t, :o)"  # noqa: S608
+            _exec(migrated_url, sql, t=T, o=OTHER)
+
+    wipe()
+    yield
+    wipe()
+
+
+def _seed_moco(url: str) -> None:
+    _exec(
+        url,
+        "INSERT INTO core.person (id, tenant_id, name) VALUES (:p, :t, 'Person');"
+        "INSERT INTO core.person_identity (tenant_id, person_id, source, external_id)"
+        " VALUES (:t, :p, 'moco', 'u1');"
+        "INSERT INTO core.project (id, tenant_id, source, source_id, name) VALUES"
+        " (:p1, :t, 'moco', 'p1', 'Keep'), (:p2, :t, 'moco', 'p2', 'Gone');"
+        "INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id,"
+        " entry_date, hours, billable) VALUES"
+        " (:t, 'moco', 't1', :p, :p1, '2026-01-05', 8, true),"
+        " (:t, 'moco', 't2', :p, :p2, '2026-01-05', 2, true),"
+        " (:t, 'moco', 't3', :p, :p1, '2026-01-06', 1, true);"
+        "INSERT INTO curated.agg_hours_daily (tenant_id, day, person_id, project_id, booked_hours,"
+        " billable_hours) VALUES (:t, '2026-01-05', :p, :p2, 2, 2)",
+        t=T,
+        p=PERSON,
+        p1=P1,
+        p2=P2,
+    )
+    _raw(url, "moco", "project", "p1", "p2")
+    _raw(url, "moco", "time_entry", "t1", "t2", "t3")
+    _raw(url, "moco", "user", "u1")
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_deleted_records_leave_raw_core_and_aggregates(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_moco(migrated_url)
+    listing = Listing(
+        "moco",
+        ("project", "time_entry", "user"),
+        {"project": {"p1"}, "time_entry": {"t1", "t3"}, "user": {"u1"}},
+    )
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    raw = "SELECT source_id FROM raw.record WHERE source = 'moco' AND tenant_id = :t ORDER BY 1"
+    assert _col(migrated_url, raw, t=T) == ["p1", "t1", "t3", "u1"]
+    projects = "SELECT source_id FROM core.project WHERE tenant_id = :t ORDER BY 1"
+    entries = "SELECT source_id FROM core.time_entry WHERE tenant_id = :t ORDER BY 1"
+    assert _col(migrated_url, projects, t=T) == ["p1"]
+    assert _col(migrated_url, entries, t=T) == ["t1", "t3"]
+    # The curated rows are rebuilt from the kept time entries: 8 + 1 hours.
+    agg = "SELECT sum(booked_hours)::int FROM curated.agg_hours_daily WHERE tenant_id = :t"
+    assert _col(migrated_url, agg, t=T) == [9]
+    run = "SELECT status || ':' || (counts->'project'->>'deleted') FROM app.sync_run"
+    assert _col(migrated_url, run + " WHERE job_type = 'reconcile'") == ["success:1"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_deleted_user_removes_the_person_and_their_time(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_moco(migrated_url)
+    listing = Listing("moco", ("user",), {"user": set()})
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    assert _col(migrated_url, "SELECT id FROM core.person WHERE tenant_id = :t", t=T) == []
+    assert _col(migrated_url, "SELECT 1 FROM core.time_entry WHERE tenant_id = :t", t=T) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_off_moco_area_keeps_its_stored_records(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_moco(migrated_url)
+    # Projects are off: the connector returns no "project" key, only time entries.
+    listing = Listing("moco", ("project", "time_entry"), {"time_entry": {"t1", "t3"}})
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    core = "SELECT source_id FROM core.project WHERE tenant_id = :t ORDER BY 1"
+    assert _col(migrated_url, core, t=T) == ["p1", "p2"]
+    raw = "SELECT source_id FROM raw.record WHERE entity = 'project' AND tenant_id = :t ORDER BY 1"
+    assert _col(migrated_url, raw, t=T) == ["p1", "p2"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_failed_listing_deletes_nothing(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_moco(migrated_url)
+    listing = Listing("moco", ("time_entry",), {"time_entry": set()})
+
+    def boom() -> None:
+        raise RuntimeError("source down")
+
+    listing.on_reconcile = boom
+    with pytest.raises(RuntimeError):
+        await run_reconcile(worker_engine, T, "moco", opened(listing))
+    assert len(_col(migrated_url, "SELECT 1 FROM core.time_entry WHERE tenant_id = :t", t=T)) == 3
+    status = "SELECT status FROM app.sync_run WHERE job_type = 'reconcile' AND tenant_id = :t"
+    assert _col(migrated_url, status, t=T) == ["failed"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_record_synced_during_the_listing_is_kept(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    listing = Listing("moco", ("time_entry",), {"time_entry": set()})
+    listing.on_reconcile = lambda: _exec(
+        migrated_url,
+        "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash)"
+        " VALUES (:t, 'moco', 'time_entry', 'new', '{}', 'h')",
+        t=T,
+    )
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
+    assert _col(migrated_url, raw, t=T) == ["new"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_other_tenant_is_untouched(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _raw(migrated_url, "moco", "time_entry", "x")
+    _exec(migrated_url, RAW_INSERT, t=OTHER, s="moco", e="time_entry", i="x")
+    listing = Listing("moco", ("time_entry",), {"time_entry": set()})
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    raw = "SELECT tenant_id FROM raw.record WHERE source_id = 'x'"
+    assert _col(migrated_url, raw) == [OTHER]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-010")
+async def test_req010_deselected_jira_project_issues_are_removed(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _exec(
+        migrated_url,
+        "INSERT INTO core.issue (tenant_id, source, source_id, issue_key, status, created_at)"
+        " VALUES (:t, 'jira', '1', 'SYN-1', 'Open', now()),"
+        " (:t, 'jira', '2', 'OLD-1', 'Open', now())",
+        t=T,
+    )
+    _raw(migrated_url, "jira", "issue", "1", "2")
+    # The connector lists only the selected project's issue.
+    listing = Listing("jira", ("issue",), {"issue": {"1"}})
+    await run_reconcile(worker_engine, T, "jira", opened(listing))
+    keys = "SELECT issue_key FROM core.issue WHERE tenant_id = :t"
+    assert _col(migrated_url, keys, t=T) == ["SYN-1"]
+
+
+def _seed_pages(url: str) -> None:
+    for page in (PAGE_A, PAGE_B):
+        _exec(
+            url,
+            "INSERT INTO core.document (tenant_id, source, source_id, title)"
+            " VALUES (:t, 'notion', :p, 'Page');"
+            "INSERT INTO core.document_chunk (tenant_id, source, source_id, document_id,"
+            " chunk_index, content) SELECT :t, 'notion', :p || CAST(chr(58) || '0' AS text), id,"
+            " 0, 'text'"
+            " FROM core.document WHERE source_id = :p AND tenant_id = :t",
+            t=T,
+            p=page,
+        )
+        _raw(url, "notion", "document", page)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_excluded_page_leaves_raw_core_and_index(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_pages(migrated_url)
+    # The connector skips excluded pages, so it lists only page B.
+    listing = Listing("notion", ("document",), {"document": {PAGE_B}})
+    await run_reconcile(worker_engine, T, "notion", opened(listing))
+    docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
+    chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
+    assert _col(migrated_url, docs, t=T) == [PAGE_B]
+    assert _col(migrated_url, chunks, t=T) == [f"{PAGE_B}:0"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_page_excluded_while_the_job_runs_is_purged(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_pages(migrated_url)
+    # The listing still names both pages; page A is excluded after the job started.
+    listing = Listing("notion", ("document",), {"document": {PAGE_A, PAGE_B}})
+    listing.on_reconcile = lambda: _exec(
+        migrated_url,
+        "INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)",
+        t=T,
+        p=PAGE_A,
+    )
+    await run_reconcile(worker_engine, T, "notion", opened(listing))
+    docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
+    chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
+    raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
+    assert _col(migrated_url, docs, t=T) == [PAGE_B]
+    assert _col(migrated_url, chunks, t=T) == [f"{PAGE_B}:0"]
+    assert _col(migrated_url, raw, t=T) == [PAGE_B]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-075")
+async def test_req075_undeclared_entity_stops_the_run_and_deletes_nothing(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _raw(migrated_url, "moco", "time_entry", "x")
+    listing = Listing("moco", ("time_entry",), {"time_entry": set(), "bogus": set()})
+    with pytest.raises(ValueError, match="undeclared"):
+        await run_reconcile(worker_engine, T, "moco", opened(listing))
+    raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
+    assert _col(migrated_url, raw, t=T) == ["x"]
