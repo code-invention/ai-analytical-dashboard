@@ -2,7 +2,7 @@
 key: AIAD-155
 type: task
 title: Add the connector config API with Jira project selection and sync filters
-status: ready
+status: in_progress
 parent: AIAD-22
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - 2026-12-01 (orchestrator): added dependency AIAD-271 (follow-up from the AIAD-270 reviews)
 - 2026-12-02 (backend-engineer): AIAD-271: validate the request body against the OpenAPI schema and the per-source allowed keys before parse_config, return 422 for TAL in projects, then merge, parse, write (see architecture.md §5.0)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
