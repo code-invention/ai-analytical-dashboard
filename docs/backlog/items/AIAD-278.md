@@ -3,7 +3,7 @@ key: AIAD-278
 type: task
 title: "CI: scan the web and api runtime images with Trivy or Grype, fail on
   CRITICAL, allowlist with expiry dates"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-278.md](../../tasks/AIAD-278.md) · Sprint: 2 · Branch:
 - 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
