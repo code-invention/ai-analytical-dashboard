@@ -16,6 +16,8 @@ from aiad.knowledge.index_job import KIND as INDEX_UPDATE
 from aiad.knowledge.index_job import OpenFetcher, PageFetcher, make_index_handler
 from aiad.logging import configure_logging
 from aiad.metrics.refresh import handle_refresh
+from aiad.model.link_suggestions import KIND as LINK_SUGGEST
+from aiad.model.link_suggestions import make_link_handler
 from aiad.model.people_matching import handle_people_match
 from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
@@ -51,8 +53,11 @@ def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
     """
     open_connector = make_open_connector(engine, settings)
     open_fetcher = make_open_fetcher(open_connector)
+    # The reason text of a link suggestion comes from the small model (ADR-005).
+    small = settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
     return {
         INDEX_UPDATE: make_index_handler(build_provider(settings), open_fetcher),
+        LINK_SUGGEST: make_link_handler(build_provider(small)),
         "aggregate.refresh": handle_refresh,
         "people.match": handle_people_match,
         BACKFILL: make_backfill_handler(engine, open_connector),

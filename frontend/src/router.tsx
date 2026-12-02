@@ -3,9 +3,10 @@ import { rootRoute } from './routes/__root';
 import { indexRoute } from './routes/index';
 import { noAccessRoute } from './routes/no-access';
 import { metricsRoute } from './routes/metrics';
+import { dashboardRoute } from './routes/dashboards/$id';
 
 export function makeRouter(history?: RouterHistory) {
-  return createRouter({ routeTree: rootRoute.addChildren([indexRoute, metricsRoute, noAccessRoute]), history });
+  return createRouter({ routeTree: rootRoute.addChildren([indexRoute, metricsRoute, dashboardRoute, noAccessRoute]), history });
 }
 
 declare module '@tanstack/react-router' {
