@@ -3,7 +3,7 @@ key: AIAD-287
 type: task
 title: "CI: make the deploy-dev late-entry case safe (tip re-check or documented
   manual run)"
-status: backlog
+status: ready
 parent: AIAD-96
 labels:
   - devops
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-287.md](../../tasks/AIAD-287.md) (option 2 chosen) · Sp
 ## Log
 - 2026-12-02 (orchestrator): created
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-287.md)
+- 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)

@@ -3,7 +3,7 @@ key: AIAD-154
 type: task
 title: Reconcile deleted, deselected and excluded records nightly across raw,
   core, aggregates and index
-status: in_review
+status: done
 parent: AIAD-21
 labels:
   - backend
@@ -44,3 +44,4 @@ Brief: [docs/tasks/AIAD-154.md](../../tasks/AIAD-154.md) · Requirements: REQ-00
 - 2026-12-02 (backend-engineer): Note from AIAD-276: when a page is un-excluded after reconcile deleted it, the code must call `enqueue_reindex`. The outbox `event_id` is `uuid5(tenant:page:last_edited_at)`, and `ON CONFLICT DO NOTHING` drops the event of a recreated row (see `backend/src/aiad/connectors/teamos/core_mapping.py:172`).
 - 2026-12-02: ready -> in_progress
 - 2026-12-02: in_progress -> in_review
+- 2026-12-02 (backend-engineer): in_review -> done
