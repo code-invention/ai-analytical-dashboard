@@ -78,7 +78,8 @@ jobs:
     # cancels the older one. A run whose gate skips must never enter a group, or it could cancel
     # the pending run for the tip. Only a run that passed the gate (it was the tip then) queues here.
     # Build, scan and deploy use three groups so a run's deploy never waits behind the next run's build.
-    # Entry order follows gate order, so a newer pending run replaces an older one, never the reverse.
+    # Entry order normally follows gate order, so a newer pending run replaces an older one.
+    # If GitHub delays an older run's build by minutes, it can cancel the tip's pending build; docs/runbook.md has the recovery.
     concurrency:
       group: deploy-dev-build
       cancel-in-progress: false
