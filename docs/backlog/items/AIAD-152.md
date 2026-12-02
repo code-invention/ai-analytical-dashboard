@@ -2,7 +2,7 @@
 key: AIAD-152
 type: task
 title: Create curated pipeline and delivery health with agg_issue_daily
-status: ready
+status: in_review
 parent: AIAD-31
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2020
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/148
 ---
 ## Goal
 `curated.agg_issue_daily` and the views `v_pipeline` (HubSpot deals per stage, client, owner) and `v_delivery_health` (overdue share, sprint completion, open bugs count and age per project).
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-152.md](../../tasks/AIAD-152.md) · Requirements: REQ-01
 - 2026-11-10 (planner): created
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_review
