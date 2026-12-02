@@ -1,0 +1,68 @@
+"""One typed connector config per source (AIAD-271, REQ-010, REQ-001).
+
+The factories and the Admin API (AIAD-155) read `app.connector.config` through `parse_config`.
+A bad shape raises `ValueError` before any request. `areas` (MOCO) and `baseUrl` are not API
+fields: `areas` is parsed by `parse_areas`, `baseUrl` is read by the factory setup.
+"""
+
+from collections.abc import Mapping
+from typing import Any, Literal, overload
+
+from pydantic import BaseModel, ConfigDict, StrictStr, ValidationError, field_validator
+
+from aiad.connectors.jira.connector import DEFAULT_SPRINT_FIELD
+from aiad.connectors.jira.mapping import is_excluded
+from aiad.connectors.moco.areas import parse_areas
+
+
+class MocoConfig(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    areas: frozenset[str]
+
+
+class JiraConfig(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    projects: list[StrictStr] = []
+    sprintField: StrictStr = DEFAULT_SPRINT_FIELD
+
+    @field_validator("projects")
+    @classmethod
+    def _drop_excluded(cls, keys: list[str]) -> list[str]:
+        # TAL is never a valid project key (REQ-004, REQ-010).
+        return [key for key in keys if not is_excluded(key)]
+
+
+class TeamOsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    projectsDatabaseId: StrictStr | None = None
+    clientsDatabaseId: StrictStr | None = None
+
+
+SourceConfig = MocoConfig | JiraConfig | TeamOsConfig
+
+
+@overload
+def parse_config(source: Literal["moco"], raw: Mapping[str, Any]) -> MocoConfig: ...
+@overload
+def parse_config(source: Literal["jira"], raw: Mapping[str, Any]) -> JiraConfig: ...
+@overload
+def parse_config(source: Literal["notion"], raw: Mapping[str, Any]) -> TeamOsConfig: ...
+@overload
+def parse_config(source: str, raw: Mapping[str, Any]) -> SourceConfig: ...
+def parse_config(source: str, raw: Mapping[str, Any]) -> SourceConfig:
+    """Typed config for a source; ValueError on a bad shape or an unknown source."""
+    if source == "moco":
+        return MocoConfig(areas=parse_areas(raw))
+    model: type[JiraConfig] | type[TeamOsConfig]
+    if source == "jira":
+        model = JiraConfig
+    elif source == "notion":
+        model = TeamOsConfig
+    else:
+        raise ValueError("no connector config for this source")
+    try:
+        return model.model_validate(dict(raw))
+    except ValidationError as exc:
+        # Field names only: a config value never reaches the message (REQ-070).
+        fields = ", ".join(sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]}))
+        raise ValueError(f"invalid {source} config: {fields}") from None

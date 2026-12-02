@@ -16,13 +16,14 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
-from aiad.connectors.jira.connector import DEFAULT_SPRINT_FIELD, JiraConnector
+from aiad.connectors.jira.connector import JiraConnector
 from aiad.connectors.moco.areas import parse_areas
 from aiad.connectors.moco.connector import MocoConnector
 from aiad.connectors.teamos.connector import NOTION_VERSION, POST_ALLOWLIST, TeamOsConnector
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.budget import RequestBudget, budget_for
+from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key
 from aiad.sync.http import SOURCE_HOSTS, SourceClient
@@ -80,25 +81,20 @@ async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     account = setup.credentials.get("account")
     if not account:
         raise CredentialError("stored credentials have no account")
-    projects = setup.config.get("projects", [])
-    if not isinstance(projects, list) or not all(isinstance(p, str) for p in projects):
-        raise ValueError("jira config 'projects' must be a list of project keys")
-    sprint_field = setup.config.get("sprintField", DEFAULT_SPRINT_FIELD)
-    if not isinstance(sprint_field, str):
-        raise ValueError("jira config 'sprintField' must be a string")
+    config = parse_config("jira", setup.config)
     basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
     async with SourceClient(
         "jira", setup.base_url, setup.budget, headers={"Authorization": f"Basic {basic}"}
     ) as client:
-        yield JiraConnector(client, projects, sprint_field=sprint_field)
+        yield JiraConnector(client, config.projects, sprint_field=config.sprintField)
 
 
 @asynccontextmanager
 async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
-    ids = [setup.config.get("projectsDatabaseId"), setup.config.get("clientsDatabaseId")]
+    config = parse_config("notion", setup.config)
     if setup.load_excluded is None:
         raise ValueError("notion needs an excluded-pages loader")
-    if setup.for_sync and not all(isinstance(i, str) for i in ids):
+    if setup.for_sync and not (config.projectsDatabaseId and config.clientsDatabaseId):
         raise ValueError("notion config needs both database IDs")
     headers = {"Authorization": f"Bearer {_secret(setup)}", "Notion-Version": NOTION_VERSION}
     async with SourceClient(
@@ -107,8 +103,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         yield TeamOsConnector(
             client,
             setup.load_excluded,
-            projects_database_id=ids[0] if isinstance(ids[0], str) else "0" * 32,
-            clients_database_id=ids[1] if isinstance(ids[1], str) else "0" * 32,
+            projects_database_id=config.projectsDatabaseId or "0" * 32,
+            clients_database_id=config.clientsDatabaseId or "0" * 32,
         )
 
 
