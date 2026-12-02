@@ -1151,13 +1151,13 @@ paths:
   /api/admin/ai-caps:
     get:
       tags: [admin-ai]
-      summary: Monthly AI caps of the tenant (REQ-060)
+      summary: Monthly AI caps of the tenant with month-to-date usage (REQ-060)
       responses:
         "200":
-          description: Caps
+          description: Caps, usage and the warning flag (80% of a cap or more, below 100%)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AiCaps" }
+              schema: { $ref: "#/components/schemas/AiCapsStatus" }
     put:
       tags: [admin-ai]
       summary: Set monthly AI caps
@@ -1168,7 +1168,12 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/AiCaps" }
       responses:
-        "200": { description: Saved }
+        "200":
+          description: Saved; a null cap means no limit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiCaps" }
+        "422": { description: A cap is not a positive number }
 
   /api/admin/audit:
     get:
@@ -1597,6 +1602,14 @@ components:
       properties:
         monthlyTokenCap: { type: [integer, "null"] }
         monthlyCostCapUsd: { type: [number, "null"] }
+    AiCapsStatus:
+      allOf:
+        - { $ref: "#/components/schemas/AiCaps" }
+        - type: object
+          properties:
+            monthToDateTokens: { type: integer }
+            monthToDateCostUsd: { type: number }
+            warning: { type: boolean }
     AuditEvent:
       type: object
       properties:
