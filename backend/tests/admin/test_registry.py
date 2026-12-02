@@ -293,3 +293,43 @@ async def test_req017_only_an_admin_reaches_the_registry_and_only_in_its_tenant(
     assert _sql(migrated_url, "SELECT name FROM core.client WHERE tenant_id = :t", t=B) == [
         ("Northwind Traders",)
     ]
+
+
+async def test_req017_a_rejected_suggestion_survives_create_from_source_and_delete(
+    app_engine: AsyncEngine, worker: AsyncEngine, migrated_url: str
+) -> None:
+    _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+    _company(migrated_url, "h1", "Northwind Traders GmbH")
+    assert await _suggest(worker, FakeModel()) == 1
+    suggestion = _sql(migrated_url, "SELECT id::text FROM core.link_suggestion")[0][0]
+    async with _client(_app(app_engine)) as client:
+        await client.post(f"/api/admin/link-suggestions/{suggestion}/reject")
+        created = (
+            await client.post(f"{BASE}/clients", json={"source": "hubspot", "sourceId": "h1"})
+        ).json()
+        await client.delete(f"{BASE}/clients/{created['id']}")
+
+    assert _sql(migrated_url, "SELECT status FROM core.link_suggestion") == [("rejected",)]
+    assert await _suggest(worker, FakeModel()) == 0  # the rejected pair is not suggested again
+
+
+async def test_req017_patch_rejects_a_null_name(app_engine: AsyncEngine) -> None:
+    async with _client(_app(app_engine)) as client:
+        created = (await client.post(f"{BASE}/clients", json={"name": "C"})).json()
+        null_name = await client.patch(f"{BASE}/clients/{created['id']}", json={"name": None})
+
+    assert null_name.status_code == 422
+
+
+async def test_req017_create_response_returns_the_full_source_name(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    long_name = "N" * 250
+    _jira_project(migrated_url, "J-9", long_name)
+    async with _client(_app(app_engine)) as client:
+        created = await client.post(f"{BASE}/projects", json={"source": "jira", "sourceId": "J-9"})
+        listed = (await client.get(f"{BASE}/projects")).json()
+
+    assert created.json()["links"][0]["name"] == long_name
+    assert created.json()["links"] == listed[0]["links"]
+    assert created.json()["name"] == "N" * 200

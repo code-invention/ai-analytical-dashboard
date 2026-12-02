@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-291.md](../../tasks/AIAD-291.md) · Requirements: REQ-01
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (orchestrator): ready -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-02 (orchestrator): Follow-up: advisory lock against concurrent link confirm and create-from-source (also in 0027), review #180 finding 3
+- 2026-12-02 (orchestrator): Size exception accepted by the Orchestrator: about 870 lines, migration and router are one security unit (review #180 finding 5)

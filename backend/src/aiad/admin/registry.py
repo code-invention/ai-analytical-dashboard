@@ -57,6 +57,8 @@ class UpdateBody(BaseModel):
 
     @model_validator(mode="after")
     def _something_to_change(self) -> "UpdateBody":
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null")
         if not self.model_fields_set:
             raise ValueError("send a name or a clientId")
         return self
@@ -139,7 +141,7 @@ async def create(
         dedupe_key=f"{LINK_SUGGEST}:{context.tenant_id}",
     )
     links = (
-        [{"source": body.source, "sourceId": body.sourceId, "name": row.out_name}]
+        [{"source": body.source, "sourceId": body.sourceId, "name": row.out_source_name}]
         if body.source
         else []
     )

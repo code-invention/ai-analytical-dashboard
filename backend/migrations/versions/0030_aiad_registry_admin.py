@@ -105,12 +105,13 @@ $$;
 _CREATE = f"""
 CREATE FUNCTION core.admin_create_registry_record(
   p_type text, p_name text, p_source text, p_source_id text, p_client_id uuid)
-RETURNS TABLE (out_code integer, out_id uuid, out_name text)
+RETURNS TABLE (out_code integer, out_id uuid, out_name text, out_source_name text)
 {_HEAD.format(volatility="VOLATILE")}
 AS $$
 DECLARE
   v_tenant text := {_TENANT};
   v_name text := btrim(p_name);
+  v_source_name text;
   v_id uuid := gen_random_uuid();
 BEGIN
   {_REQUIRE_ADMIN}
@@ -128,25 +129,26 @@ BEGIN
         AND p.source = p_source AND p.source_id = p_source_id AND p.source <> 'aiad';
     END IF;
     IF NOT FOUND THEN
-      RETURN QUERY SELECT -1, NULL::uuid, NULL::text;
+      RETURN QUERY SELECT -1, NULL::uuid, NULL::text, NULL::text;
       RETURN;
     END IF;
     IF EXISTS (SELECT 1 FROM core.source_ref r WHERE r.tenant_id = v_tenant
                AND r.entity_type = p_type AND r.source = p_source
                AND r.source_id = p_source_id) THEN
-      RETURN QUERY SELECT -2, NULL::uuid, NULL::text;
+      RETURN QUERY SELECT -2, NULL::uuid, NULL::text, NULL::text;
       RETURN;
     END IF;
+    v_source_name := v_name;
     v_name := left(btrim(v_name), 200);
   END IF;
   IF v_name IS NULL OR v_name = '' THEN
-    RETURN QUERY SELECT -5, NULL::uuid, NULL::text;
+    RETURN QUERY SELECT -5, NULL::uuid, NULL::text, NULL::text;
     RETURN;
   END IF;
   IF p_client_id IS NOT NULL AND NOT EXISTS (
        SELECT 1 FROM core.client c WHERE c.tenant_id = v_tenant AND c.id = p_client_id
        AND c.source = 'aiad') THEN
-    RETURN QUERY SELECT -4, NULL::uuid, NULL::text;
+    RETURN QUERY SELECT -4, NULL::uuid, NULL::text, NULL::text;
     RETURN;
   END IF;
   BEGIN
@@ -158,16 +160,16 @@ BEGIN
         VALUES (v_id, v_tenant, 'aiad', v_id::text, v_name, p_client_id);
     END IF;
   EXCEPTION WHEN unique_violation THEN
-    RETURN QUERY SELECT -3, NULL::uuid, NULL::text;
+    RETURN QUERY SELECT -3, NULL::uuid, NULL::text, NULL::text;
     RETURN;
   END;
   IF p_source IS NOT NULL THEN
     INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id)
       VALUES (v_tenant, p_source, p_source_id, p_type, v_id);
     DELETE FROM core.link_suggestion s WHERE s.tenant_id = v_tenant AND s.entity_type = p_type
-      AND s.source = p_source AND s.source_id = p_source_id;
+      AND s.source = p_source AND s.source_id = p_source_id AND s.status = 'pending';
   END IF;
-  RETURN QUERY SELECT 0, v_id, v_name;
+  RETURN QUERY SELECT 0, v_id, v_name, v_source_name;
 END
 $$;
 """  # noqa: S608
