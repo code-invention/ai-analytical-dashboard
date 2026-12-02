@@ -1,5 +1,5 @@
 ---
-key: AIAD-294
+key: AIAD-295
 type: bug
 title: Find the root cause of the Firefox content-process crash in the axe scan
   after a widget renders and remove the e2e exclude
@@ -18,6 +18,8 @@ Environment: CI and local, Firefox (Playwright project `firefox`); found in PR #
 
 ## Expected / Actual
 Expected: the axe scan finishes on Firefox like on Chromium. Actual: the content process crashes. It needs the live page after a widget rendered. A static copy of the DOM and CSS does not crash. Several axe rules crash on their own (for example `aria-allowed-attr`).
+
+Note: on Firefox the e2e exclude covers the whole chat panel section (`main section`), not only the widget, because excluding the widget alone still crashed. The page header is still scanned.
 
 ## Work
 - Get a crash dump and find the root cause.

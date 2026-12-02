@@ -69,7 +69,7 @@ test('[REQ-035] streams the answer text and a widget into the conversation', asy
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   // Firefox only: the content process crashes in the axe scan once a widget has rendered (PR #178).
   // Excluding only the widget section does not avoid the crash, so the chat panel is excluded; the header
-  // is still scanned. Chromium scans everything. Remove this exclude when AIAD-294 finds the root cause.
+  // is still scanned. Chromium scans everything. Remove this exclude when AIAD-295 finds the root cause.
   if (browserName === 'firefox') axe.exclude('main section');
   const { violations } = await axe.analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
