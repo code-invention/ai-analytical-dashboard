@@ -41,7 +41,7 @@ After each Jira sync page is written to `raw`, the mapped `core` rows are upsert
 ## Constraints
 - No migration. If a column is missing, stop and tell the Orchestrator.
 - Only allowlisted fields reach `core`: filter each payload through `ALLOWLISTS` again (REQ-077). An unknown entity raises (like Part A).
-- TAL never reaches `core` (REQ-004): skip every issue whose `project` passes `mapping.is_excluded`, and every status change whose `issue_key` starts with an excluded project key. Never create a `core.project` for TAL.
+- TAL never reaches `core` (REQ-004): skip every issue whose `project` passes `mapping.is_excluded`, and every status change whose project part of `issue_key` (the text before the last `-`) passes `mapping.is_excluded`. Do not match on a bare text prefix: project `TALX` (`TALX-1`) is not TAL. Never create a `core.project` for TAL.
 - De-duplicate by `source_id` per entity per page; the last record wins, as in `write_raw` (PR #138 finding 2). Without it, `on_conflict_do_update` fails with "cannot affect row a second time".
 - Idempotent: the same page mapped twice gives the same rows.
 - No record content, key, name or account ID in logs (REQ-070, REQ-077): counts and exception classes only.
@@ -57,7 +57,7 @@ After each Jira sync page is written to `raw`, the mapped `core` rows are upsert
 ## Done when
 - [ ] Given a synthetic sprint page and an issue page with status changes, when the run ends, then `core.project` (key as name), `core.sprint` (with `project_id`), `core.issue` (with `project_id`, `sprint_id`) and `core.issue_status_change` rows exist (REQ-016, REQ-004).
 - [ ] Given a resumed run whose issue page comes before its sprint exists in `core`, when the sprint arrives and the run ends, then the issue's `sprint_id` is set; issues that can never link do not use up the run-end limit (test with `limit=1` and the unlinkable row sorted first) (REQ-016).
-- [ ] Given a raw issue of project TAL and its status change, when the page is mapped, then no `core` row for either exists and no `core.project` for TAL exists (REQ-004).
+- [ ] Given a raw issue of project TAL and its status change, when the page is mapped, then no `core` row for either exists and no `core.project` for TAL exists; an issue `TALX-1` of project `TALX` and its status change are mapped (REQ-004).
 - [ ] Given an assignee with a `jira` identity, when the issue is mapped, then `assignee_id` is that person; without one, it is `NULL`.
 - [ ] Given the same page twice, or one page with a repeated `source_id`, when it is mapped, then the row counts do not change and the last record wins.
 - [ ] Given a mapping error on page 2 of a `run_backfill`, when the run fails, then the cursor stays at page 2, page 1 stays in `core`, and no `raw` or `core` row of page 2 exists.
