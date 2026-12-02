@@ -2,13 +2,14 @@
 key: AIAD-282
 type: task
 title: Register the HubSpot connector in the sync worker factories
-status: in_progress
+status: in_review
 parent: AIAD-18
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/160
 ---
 ## Goal
 Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the worker can run the HubSpot connector from AIAD-153. Without it, `open_connector(..., "hubspot")` raises `UnknownSourceError` and REQ-006 is not met end to end. From the PR #136 review.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-282.md](../../tasks/AIAD-282.md) · Requirements: REQ-00
 - 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): Out of scope, for the Orchestrator: no raw-to-core mapping and no HOOKS entry for hubspot yet; no backlog item covers it.
+- 2026-12-02 (backend-engineer): in_progress -> in_review
