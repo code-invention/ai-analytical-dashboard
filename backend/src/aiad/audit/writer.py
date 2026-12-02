@@ -1,5 +1,6 @@
 """Append one row to app.audit_event as aiad_app (REQ-055, ADR-003)."""
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -7,10 +8,14 @@ from typing import Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.logging import get_request_id
+
 StepType = Literal["question", "model_call", "tool_call", "sql", "approval"]
 Status = Literal["ok", "failed", "stopped"]
 
 MAX_SUMMARY = 2000
+# Same shape as the request ID filter in aiad.logging; anything else is stored as NULL.
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 _SET_CONTEXT = text(
     "SELECT set_config('app.tenant_id', :tenant_id, true),"
@@ -22,6 +27,10 @@ _INSERT = text(
     " VALUES (:tenant_id, :user_id, :request_id, :step_type, :tool_name, :input_summary,"
     " :tokens_in, :tokens_out, :cost_usd, :duration_ms, :status)"
 )
+
+
+def _safe_request_id(value: str | None) -> str | None:
+    return value if value and _REQUEST_ID.fullmatch(value) else None
 
 
 @dataclass(frozen=True)
@@ -49,7 +58,7 @@ class AuditWriter:
         params = {
             "tenant_id": event.tenant_id,
             "user_id": event.user_id,
-            "request_id": event.request_id,
+            "request_id": _safe_request_id(event.request_id or get_request_id()),
             "step_type": event.step_type,
             "tool_name": event.tool_name,
             "input_summary": event.input_summary[:MAX_SUMMARY],
