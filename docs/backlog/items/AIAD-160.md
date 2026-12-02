@@ -2,7 +2,7 @@
 key: AIAD-160
 type: task
 title: Create the append-only audit log and the agent audit callback
-status: in_progress
+status: in_review
 parent: AIAD-67
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2100
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/156
 ---
 ## Goal
 `app.audit_event` (user, tenant, time, request ID, step type question|model_call|tool_call|sql|approval, tool name, input summary, tokens in/out, cost, duration, status) with INSERT and SELECT only for `aiad_app`; a LangGraph callback writes one row per question, model call, tool call and SQL query, including failed and stopped answers.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-160.md](../../tasks/AIAD-160.md) · Requirements: REQ-05
 - 2026-11-26 (orchestrator): From AIAD-142 (Tech Lead decision 2026-11-26): the audit log must also record metric definition approvals. See the note in docs/tasks/AIAD-160.md.
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
