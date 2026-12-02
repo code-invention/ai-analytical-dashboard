@@ -2,7 +2,7 @@
 key: AIAD-170
 type: task
 title: Build the chat panel with streamed answers, sessions and inline widgets
-status: in_review
+status: done
 parent: AIAD-47
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-170.md](../../tasks/AIAD-170.md) · Requirements: REQ-03
 - 2026-12-02 (orchestrator): ready -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
 - 2026-12-02 (orchestrator): Size exception accepted by the Orchestrator: about 650 lines, about 280 are tests (review #178 finding 3)
+- 2026-12-02 (orchestrator): in_review -> done
