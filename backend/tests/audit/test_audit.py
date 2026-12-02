@@ -62,6 +62,9 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
             )
         conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id LIKE 'audit-%'"))
     yield engine
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id LIKE 'audit-%'"))
+        conn.execute(text("DELETE FROM app.tenant WHERE tenant_id LIKE 'audit-%'"))
     engine.dispose()
 
 
