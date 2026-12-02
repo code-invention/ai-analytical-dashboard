@@ -3,7 +3,7 @@ key: AIAD-271
 type: task
 title: Align the connector config keys with the OpenAPI filters field of PUT
   /connectors/{source}
-status: in_review
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -30,3 +30,5 @@ Owner: solution architect, then the planner writes the brief. AIAD-270 reads the
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
+- 2026-12-02 (orchestrator): Done after code-reviewer APPROVE on a727e45. The item went from ready to in_review without in_progress; history is kept as is.
