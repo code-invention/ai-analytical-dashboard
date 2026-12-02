@@ -2,7 +2,7 @@
 key: AIAD-285
 type: task
 title: Stop PRs merging while behind development
-status: ready
+status: in_progress
 parent: AIAD-76
 labels:
   - devops
@@ -26,3 +26,4 @@ Brief: [docs/tasks/AIAD-285.md](../../tasks/AIAD-285.md) · Sprint: 2
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
