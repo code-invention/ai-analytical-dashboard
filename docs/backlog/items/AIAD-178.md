@@ -2,7 +2,7 @@
 key: AIAD-178
 type: task
 title: Add dashboards and widgets CRUD with layout save, view-only sharing and copy
-status: in_progress
+status: in_review
 parent: AIAD-45
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2280
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/159
 ---
 ## Goal
 `GET/POST /api/dashboards`, `GET/PUT/DELETE /api/dashboards/{id}`, `PUT /api/dashboards/{id}/layout`, `POST /api/dashboards/{id}/shares` (Management users of the same tenant, view only), `POST /api/dashboards/{id}/copy`, `POST /api/dashboards/{id}/widgets`, `PUT/DELETE /api/widgets/{id}`; every save validates the spec.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-178.md](../../tasks/AIAD-178.md) · Requirements: REQ-03
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
