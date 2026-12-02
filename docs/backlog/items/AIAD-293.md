@@ -2,13 +2,14 @@
 key: AIAD-293
 type: task
 title: Merge PR batches through a merge train instead of one update round per PR
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - devops
   - risk:medium
   - sprint-2
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/176
 ---
 ## Goal
 On 2026-12-02, 8 approved PRs waited about 10 minutes of CI each, one after the other: every merge put the other PRs behind `development` (AIAD-285). The Tech Lead asked for a faster process that keeps the protection.
@@ -31,3 +32,4 @@ Brief: [docs/tasks/AIAD-293.md](../../tasks/AIAD-293.md) · Sprint: 2 · Branch:
 ## Log
 - 2026-12-02 (orchestrator): created
 - 2026-12-02 (orchestrator): backlog -> in_progress
+- 2026-12-02 (orchestrator): in_progress -> in_review
