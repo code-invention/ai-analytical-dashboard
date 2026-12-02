@@ -7,6 +7,7 @@ enter the result, and `ALLOWLISTS` repeats the same names for the single raw wri
 
 import re
 from collections.abc import Collection, Iterator, Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 # Constant, not configuration: the TAL project is never synced (REQ-004, REQ-077).
@@ -136,7 +137,8 @@ def map_attachment(raw: Mapping[str, Any]) -> dict[str, Any]:
 _KEY = re.compile(r"\b([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}\b", re.IGNORECASE)
 # Link and move items name other issues or projects; person items carry display names.
 # Atlassian account IDs: user-picker fields carry them in `from`/`to` and names in the text.
-_ACCOUNT_ID = re.compile(r"[0-9a-f]{24}|[0-9]+:[0-9a-f-]{36}")
+# `search`, not `fullmatch`: a multi-user picker lists several IDs in one value.
+_ACCOUNT_ID = re.compile(r"[0-9a-f]{24}|[0-9]+:[0-9a-f-]{36}|qm:[0-9a-f-]{36}:[0-9a-f-]{36}")
 _HISTORY_DROPPED_FIELDS = frozenset({"link", "key", "project", "assignee", "reporter", "creator"})
 
 
@@ -157,6 +159,29 @@ def history_moved_in(raw: Mapping[str, Any], selected: Collection[str]) -> bool:
         and _names_foreign_issue([i.get("fromString")], selected)
         for i in raw.get("items") or []
     )
+
+
+def _when(value: Any) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def created_after(
+    rows: Collection[Mapping[str, Any]], since: str | None
+) -> list[Mapping[str, Any]]:
+    """Rows created after `since`; with no `since` all rows. An unreadable time is dropped."""
+    if since is None:
+        return list(rows)
+    cut = _when(since)
+    kept = []
+    for row in rows:
+        made = _when(row.get("created"))
+        if cut is not None and made is not None and made > cut:
+            kept.append(row)
+    return kept
 
 
 def map_history(
@@ -180,7 +205,7 @@ def map_history(
         }
         for i in raw.get("items") or []
         if str(i.get("field", "")).lower() not in _HISTORY_DROPPED_FIELDS
-        and not any(_ACCOUNT_ID.fullmatch(str(i.get(k) or "")) for k in ("from", "to"))
+        and not any(_ACCOUNT_ID.search(str(i.get(k) or "")) for k in ("from", "to"))
         and not _names_foreign_issue([i.get("fromString"), i.get("toString")], selected)
     ]
     return {

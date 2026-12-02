@@ -371,6 +371,52 @@ async def test_req039_history_drops_user_picker_items_with_account_ids(
 
 
 @pytest.mark.req("REQ-039")
+async def test_req039_history_drops_multi_user_picker_and_jsm_ids(
+    router: respx.MockRouter,
+) -> None:
+    multi = {
+        "field": "Watchers",
+        "from": "[5b10ac8d82e05b22cc7d4ef5, 712020:0a1b2c3d-0000-4000-8000-123456789abc]",
+        "fromString": "Ann Example, Bob Example",
+        "to": "qm:0a1b2c3d-0000-4000-8000-123456789abc:0a1b2c3d-0000-4000-8000-123456789abd",
+        "toString": "Cy Example",
+    }
+    conn, _ = jira(router, [entry(1, multi), entry(2, change("status", "Open", "Done"))])
+    result = await conn.live_lookup("history", "ABC-2")
+    assert len(result["history"]) == 1
+    assert "Example" not in json.dumps(result)
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_comments_and_attachments_from_before_a_move_out_of_tal_are_dropped(
+    router: respx.MockRouter,
+) -> None:
+    moved = entry(2, change("Key", "TAL-5", "ABC-2"))
+    moved["created"] = "2026-01-06T09:00:00.000+0000"
+    old, new = "2026-01-05T09:00:00.000+0000", "2026-01-07T09:00:00.000+0000"
+    conn, _ = jira(router, [moved])
+    comments = [
+        {"body": "tal text", "created": old, "author": USER},
+        {"body": "abc text", "created": new, "author": USER},
+    ]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/comment"):
+            return httpx.Response(200, json={"total": 2, "comments": comments})
+        if request.url.params.get("fields") == "attachment":
+            files = [{**ATTACHMENT, "filename": "tal.pdf", "created": old}]
+            files.append({**ATTACHMENT, "filename": "abc.pdf", "created": new})
+            return httpx.Response(200, json={"fields": {"attachment": files}})
+        return jira_responder(request, [moved])
+
+    router.route(host="synthetic.atlassian.net").mock(side_effect=respond)
+    result = await conn.live_lookup("comments", "ABC-2")
+    assert [c["body"] for c in result["comments"]] == ["abc text"]
+    result = await conn.live_lookup("attachments", "ABC-2")
+    assert [a["filename"] for a in result["attachments"]] == ["abc.pdf"]
+
+
+@pytest.mark.req("REQ-039")
 async def test_req039_moved_issue_is_refused_before_any_detail_field_is_requested(
     router: respx.MockRouter,
 ) -> None:
