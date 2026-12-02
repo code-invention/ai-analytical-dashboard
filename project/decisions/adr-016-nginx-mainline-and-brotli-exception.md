@@ -41,3 +41,8 @@ The Tech Lead chose option (a) on 2026-12-01 and moved its start forward from 20
 - Checks 1 to 4 of "How the expiry gets checked" no longer apply.
 - **Regression guard:** the Dockerfile version check is the guard against CVE-2026-111497. It runs in every Dev and Staging build.
 - **Gap:** CI does not scan the runtime image, so no CI job finds any other new critical CVE in the image. AIAD-278 closes this gap: a `scan` job in `deploy-dev.yml` and `promote-staging.yml` scans both images by digest with Grype and fails on CRITICAL unless `deploy/image-scan-allowlist.json` has a valid entry.
+
+## Amendment 2026-12-02: curl, libcurl and zlib in the upgrade layer (AIAD-292)
+The Grype gate (AIAD-278) found 8 critical CVEs in the `web` image. Alpine ships fixes, so the layer upgrades more packages. The image drifts further from the official digest; this is the trade-off accepted in the 2026-12-01 amendment.
+- **Packages and minimum versions:** brotli-libs 1.2.1-r0, curl 8.23.0-r0, libcurl 8.23.0-r0, zlib 1.4-r0. The Dockerfile fails the build below these versions.
+- **Removal rule:** remove a package from the layer when the upstream digest ships a version at or above its minimum. A Dependabot digest PR is the trigger; its reviewer checks each version on the built image.
