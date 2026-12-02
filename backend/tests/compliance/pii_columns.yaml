@@ -8,6 +8,7 @@ personal:
   agent.checkpoints.checkpoint: "`agent` checkpointer tables"
   agent.checkpoints.metadata: "`agent` checkpointer tables"
   app.audit_event.input_summary: "`app.audit_event`"
+  app.chat_session.title: "`app.chat_session`"
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
