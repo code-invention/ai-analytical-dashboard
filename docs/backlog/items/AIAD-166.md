@@ -2,7 +2,7 @@
 key: AIAD-166
 type: task
 title: Add live lookup tools for Jira and TeamOS and drop results from saved state
-status: in_progress
+status: in_review
 parent: AIAD-51
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2160
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/167
 ---
 ## Goal
 `live_lookup_jira` (comments, attachments list, history, linked issues) and `live_lookup_teamos` (latest page text) call the connector `live_lookup()` with the tenant's read-only credentials; TAL and excluded pages return nothing; results are wrapped as data blocks and removed from the saved checkpoint state after the turn (answer text stays).
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-166.md](../../tasks/AIAD-166.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
