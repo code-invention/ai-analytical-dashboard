@@ -3,7 +3,7 @@ key: AIAD-179
 type: task
 title: Build the dashboard grid with drag, resize and keyboard move and resize
   controls
-status: in_review
+status: done
 parent: AIAD-38
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-179.md](../../tasks/AIAD-179.md) · Requirements: REQ-02
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (frontend-engineer): ready -> in_progress
 - 2026-12-02 (frontend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done

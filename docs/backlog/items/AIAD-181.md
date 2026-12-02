@@ -2,7 +2,7 @@
 key: AIAD-181
 type: task
 title: Add global date range and client filters to every dashboard
-status: backlog
+status: ready
 parent: AIAD-39
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-181.md](../../tasks/AIAD-181.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
