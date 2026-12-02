@@ -9,7 +9,10 @@ import pytest
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from aiad.agent.tools import get_metric as tool_module
 from aiad.agent.tools.get_metric import build_get_metric_tool, get_metric
+from aiad.metrics import compiler
+from aiad.metrics.compiler import Compiled
 from aiad.metrics.refresh import refresh_hours
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
@@ -177,4 +180,39 @@ async def test_req037_a_bad_filter_is_refused_and_the_session_stays_usable(
         good = await get_metric(session, T, "hours", period="2026-01", now=NOW)
 
     assert "error" in bad
+    assert "rows" in good
+
+
+async def _current_user(session: AsyncSession) -> str:
+    return str((await session.execute(text("SELECT current_user"))).scalar_one())
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_the_role_is_aiad_app_after_a_success_and_after_a_sql_failure(
+    app: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = compiler.compile_query
+
+    def failing(*args: Any, **kwargs: Any) -> Compiled:
+        compiled = real(*args, **kwargs)
+        return Compiled(
+            compiled.metric,
+            "SELECT 1 FROM curated.no_such_view",
+            {},
+            compiled.columns,
+            compiled.notes,
+        )
+
+    async with _opener(app)() as session:
+        await get_metric(session, T, "hours", period="2026-01", now=NOW)
+        after_success = await _current_user(session)
+        monkeypatch.setattr(tool_module, "compile_query", failing, raising=True)
+        with pytest.raises(Exception, match="no_such_view"):
+            await get_metric(session, T, "hours", period="2026-01", now=NOW)
+        after_failure = await _current_user(session)
+        monkeypatch.setattr(tool_module, "compile_query", real)
+        good = await get_metric(session, T, "hours", period="2026-01", now=NOW)
+
+    assert after_success == "aiad_app"
+    assert after_failure == "aiad_app"  # the savepoint rollback undid SET LOCAL ROLE
     assert "rows" in good
