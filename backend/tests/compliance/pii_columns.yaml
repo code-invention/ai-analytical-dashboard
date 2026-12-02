@@ -1,0 +1,48 @@
+# Columns that can hold personal data (REQ-077). The reviewer keeps this list in sync with the
+# PII inventory in docs/architecture.md section 9: each value is a text that section 9 must
+# contain. A new column whose name suggests personal data fails test_pii_inventory.py until
+# it is listed here (personal) or under reviewed_not_personal, with the reviewer's decision.
+personal:
+  agent.checkpoint_blobs.blob: "`agent` checkpointer tables"
+  agent.checkpoint_writes.blob: "`agent` checkpointer tables"
+  agent.checkpoints.checkpoint: "`agent` checkpointer tables"
+  agent.checkpoints.metadata: "`agent` checkpointer tables"
+  app.audit_event.input_summary: "`app.audit_event`"
+  app.metric_definition.approver: "name as metric approver"
+  app.metric_definition.created_by: "name as metric approver"
+  app.user_account.display_name: "`app.user_account`"
+  app.user_account.email: "`app.user_account`"
+  app.user_account.roles: "`app.user_account`"
+  core.dataset_row.data: "`core.dataset_row`"
+  core.document.title: "`core.document`"
+  core.document_chunk.content: "`core.document_chunk`"
+  core.document_chunk.embedding: "`core.document_chunk`"
+  core.document_chunk.tsv: "`core.document_chunk`"
+  core.internal_cost_rate.hourly_cost: "`core.internal_cost_rate`"
+  core.link_suggestion.reason: "`core.link_suggestion`"
+  core.person.email: "`core.person`"
+  core.person.name: "`core.person`"
+  core.person.role: "`core.person`"
+  core.person_identity.email: "`core.person_identity`"
+  curated.v_knowledge_chunk.content: "`core.document_chunk`"
+  curated.v_knowledge_chunk.embedding: "`core.document_chunk`"
+  curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
+  raw.record.payload: "`raw.record`"
+reviewed_not_personal:
+  - app.audit_event.cost_usd
+  - app.audit_event.tool_name
+  - app.connector_credential.ciphertext
+  - app.job.last_error
+  - app.job.payload
+  - app.metric_definition.text
+  - app.sync_run.error
+  - app.tenant.display_name
+  - app.tenant_group_map.role
+  - core.client.name
+  - core.company.name
+  - core.dataset.name
+  - core.deal.name
+  - core.project.name
+  - core.sprint.name
+  - core.task.name
+  - core.team.name
