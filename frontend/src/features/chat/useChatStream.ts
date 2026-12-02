@@ -1,26 +1,20 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/api/client';
-import type { WidgetSpec } from '@/generated/widget-spec';
-import type { QueryResult } from '@/widgets/types';
 import { chatStrings as s } from './strings';
-
-export interface WidgetPayload {
-  spec: WidgetSpec;
-  data: QueryResult;
-}
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   steps: string[];
-  widgets: WidgetPayload[];
+  widgets: unknown[];
   error?: string;
 }
 
 interface ChatEvent {
   event: string;
   text?: string;
-  widget?: WidgetPayload;
+  widget?: unknown;
 }
 
 function parseFrame(frame: string): ChatEvent | null {
@@ -65,6 +59,7 @@ const failureText = (status: number) =>
 export function useChatStream(sessionId: string, history: ChatMessage[]) {
   const [messages, setMessages] = useState<ChatMessage[]>(history);
   const [streaming, setStreaming] = useState(false);
+  const client = useQueryClient();
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
@@ -114,10 +109,14 @@ export function useChatStream(sessionId: string, history: ChatMessage[]) {
       } catch {
         if (!controller.signal.aborted) patchAnswer((a) => ({ ...a, error: s.requestFailed }));
       } finally {
-        if (!controller.signal.aborted) setStreaming(false);
+        if (!controller.signal.aborted) {
+          setStreaming(false);
+          // The first answer sets the session title; refresh the list.
+          void client.invalidateQueries({ queryKey: ['chat', 'sessions'] });
+        }
       }
     },
-    [sessionId, patchAnswer],
+    [sessionId, patchAnswer, client],
   );
 
   return { messages, streaming, send };

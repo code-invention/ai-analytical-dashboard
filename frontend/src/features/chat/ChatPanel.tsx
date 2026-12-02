@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { WidgetRenderer } from '@/widgets/WidgetRenderer';
+import { ChatWidget } from './ChatWidget';
 import { useCreateSession, useHistory, useSessions } from './api';
 import { SessionList } from './SessionList';
 import { chatStrings as s } from './strings';
@@ -19,7 +19,7 @@ function Message({ message, busy }: { message: ChatMessage; busy: boolean }) {
       )}
       {message.widgets.map((widget, i) => (
         <div key={i} className="mt-2">
-          <WidgetRenderer spec={widget.spec} data={widget.data} />
+          <ChatWidget spec={widget} />
         </div>
       ))}
       {message.error && (

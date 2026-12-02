@@ -4,6 +4,7 @@ export const strings = {
   skipToContent: 'Skip to main content',
   navLabel: 'Main',
   navHome: 'Home',
+  navDashboards: 'Dashboards',
   navMetrics: 'Metrics',
   navChat: 'Chat',
   homeTitle: 'Welcome to AIAD',

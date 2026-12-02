@@ -22,6 +22,7 @@ const sessions = [
 function stubApi(
   options: {
     messageStatus?: number;
+    queryStatus?: number;
     history?: { role: string; text: string }[];
   } = {},
 ) {
@@ -40,6 +41,11 @@ function stubApi(
         status,
         json: async () => body,
       });
+      if (path === '/api/query')
+        return json(
+          { results: [{ widgetId: 'chat', columns: ['team', 'hours'], rows: [['Alpha', 120]] }] },
+          options.queryStatus ?? 200,
+        );
       if (path === '/api/chat/sessions' && method === 'GET') return json(sessions);
       if (path === '/api/chat/sessions' && method === 'POST') return json({ ...sessions[1], id: 's3' }, 201);
       if (path.endsWith('/messages')) {
@@ -88,7 +94,7 @@ describe('chat panel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('[REQ-035] renders a widget event with the widget renderer', async () => {
+  it('[REQ-035] fetches the data of a widget event and renders it with the widget renderer', async () => {
     const api = stubApi();
     const user = userEvent.setup();
     const input = await openSession(user);
@@ -96,21 +102,41 @@ describe('chat panel', () => {
     api.controller().enqueue(
       frame({
         event: 'widget',
-        widget: {
-          spec: {
-            spec_version: 1,
-            type: 'table',
-            title: 'Hours by team',
-            query: {},
-          },
-          data: { columns: ['team', 'hours'], rows: [['Alpha', 120]] },
-        },
+        widget: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Hours by team' })).toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveTextContent('Alpha');
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
+    expect(api.calls.find((c) => c.path === '/api/query')).toBeDefined();
+  });
+
+  it('[REQ-035] shows a message for an invalid widget spec and when the data fails to load', async () => {
+    const api = stubApi({ queryStatus: 500 });
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Show hours{Enter}');
+    api.controller().enqueue(frame({ event: 'widget', widget: { type: 'pie' } }));
+    expect(await screen.findByText('The answer contained a chart that could not be shown.')).toBeInTheDocument();
+    api
+      .controller()
+      .enqueue(frame({ event: 'widget', widget: { spec_version: 1, type: 'bar', title: 'Hours', query: {} } }));
+    expect(await screen.findByText('The chart data could not be loaded.')).toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+  });
+
+  it('[REQ-040] refreshes the session list when an answer finishes', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    const lists = () => api.calls.filter((c) => c.path === '/api/chat/sessions' && c.method === 'GET').length;
+    const before = lists();
+    await user.type(input, 'Question{Enter}');
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+    await waitFor(() => expect(lists()).toBeGreaterThan(before));
   });
 
   it('[REQ-072] shows the stop message of an error event', async () => {

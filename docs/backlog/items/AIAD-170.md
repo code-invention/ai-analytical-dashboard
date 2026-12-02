@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-170.md](../../tasks/AIAD-170.md) · Requirements: REQ-03
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (orchestrator): ready -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-02 (orchestrator): Size exception accepted by the Orchestrator: about 650 lines, about 280 are tests (review #178 finding 3)

@@ -16,6 +16,11 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'csrf' } }));
+  await page.route('**/api/query', (route) =>
+    route.fulfill({
+      json: { results: [{ widgetId: 'chat', columns: ['team', 'hours'], rows: [['Alpha', 120]] }] },
+    }),
+  );
   await page.route('**/api/chat/sessions', (route) =>
     route.fulfill({
       json: [
@@ -53,15 +58,7 @@ test('[REQ-035] streams the answer text and a widget into the conversation', asy
       { event: 'token', text: '120 hours.' },
       {
         event: 'widget',
-        widget: {
-          spec: {
-            spec_version: 1,
-            type: 'table',
-            title: 'Hours by team',
-            query: {},
-          },
-          data: { columns: ['team', 'hours'], rows: [['Alpha', 120]] },
-        },
+        widget: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
       },
       { event: 'done' },
     ),

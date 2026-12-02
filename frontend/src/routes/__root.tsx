@@ -28,6 +28,12 @@ function Shell({ children }: { children: ReactNode }) {
               </Link>
             </li>
             <li>
+              {/* A plain link: the /dashboards route arrives with AIAD-180, so the typed Link has no target yet. */}
+              <a href="/dashboards" className="rounded-xs px-2 py-1 underline-offset-4 hover:underline">
+                {strings.navDashboards}
+              </a>
+            </li>
+            <li>
               <Link to="/metrics" className="rounded-xs px-2 py-1 underline-offset-4 hover:underline">
                 {strings.navMetrics}
               </Link>
