@@ -1,6 +1,6 @@
 """Per-source steps around the generic run loop (AIAD-270, REQ-007, REQ-086).
 
-MOCO and TeamOS map into `core` today, so the loop stays source-free: it calls the hooks the
+MOCO, TeamOS and Jira map into `core` today, so the loop stays source-free: it calls the hooks the
 source registered. A hook runs in the same transaction as the page raw write, so a mapping
 error rolls the page back and the run fails with its cursor unchanged.
 """
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy import TextClause
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.connectors.jira.core_mapping import map_deferred_jira_links, map_jira
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
 from aiad.sync.contract import RawRecord
@@ -20,6 +21,8 @@ PEOPLE_MATCH = "people.match"
 AGGREGATE_REFRESH = "aggregate.refresh"
 # Sources whose people feed the identity matching (AIAD-139).
 MATCH_SOURCES = frozenset({"moco", "jira"})
+# Sources whose core rows feed the aggregates (AIAD-152).
+REFRESH_SOURCES = frozenset({"moco", "jira"})
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,7 @@ class SourceHooks:
 HOOKS: Mapping[str, SourceHooks] = {
     "moco": SourceHooks(after_page=map_moco, after_run=map_deferred_time_entries),
     "notion": SourceHooks(after_page=map_teamos, after_run=map_deferred_links),
+    "jira": SourceHooks(after_page=map_jira, after_run=map_deferred_jira_links),
 }
 
 
@@ -43,7 +47,7 @@ async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None
     after_run = HOOKS.get(source, SourceHooks()).after_run
     if after_run is not None:
         await after_run(session, tenant_id)
-    if source == "moco":
+    if source in REFRESH_SOURCES:
         await enqueue(
             session,
             tenant_id,
