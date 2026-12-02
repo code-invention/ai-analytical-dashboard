@@ -11,7 +11,9 @@ labels:
 estimate: S
 ---
 ## Goal
-Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the worker can run the HubSpot connector from AIAD-153. Without it, `open_connector(..., "hubspot")` raises `UnknownSourceError` and REQ-006 is not met end to end. From the PR #136 review. Planner: write the brief.
+Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the worker can run the HubSpot connector from AIAD-153. Without it, `open_connector(..., "hubspot")` raises `UnknownSourceError` and REQ-006 is not met end to end. From the PR #136 review.
+
+Brief: [docs/tasks/AIAD-282.md](../../tasks/AIAD-282.md) · Requirements: REQ-006, REQ-007, REQ-070 · Sprint: 2 · Branch: `feat/AIAD-282-hubspot-factory`
 
 ## Areas likely touched
 - `backend/src/aiad/sync/factories.py` (`hubspot_factory`: Bearer private app token, `SourceClient("hubspot", ..., post_allowlist=POST_ALLOWLIST)`, `HubSpotConnector`)
@@ -27,3 +29,4 @@ Register `hubspot` in `FACTORIES` in `backend/src/aiad/sync/factories.py` so the
 - 2026-12-01 (orchestrator): created
 - 2026-12-01: re-keyed from AIAD-279
 - 2026-12-01 (orchestrator): Re-keyed from AIAD-279 because the design-tokens item on docs/design-tokens-theme-brief uses AIAD-279 (Tech Lead approved).
+- 2026-12-02 (planner): brief written (docs/tasks/AIAD-282.md)

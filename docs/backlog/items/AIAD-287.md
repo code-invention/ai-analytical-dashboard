@@ -9,6 +9,7 @@ labels:
   - devops
   - risk:low
   - sprint-2
+estimate: S
 ---
 ## Goal
 Follow-up to the non-blocking low finding in the AIAD-284 review (PR #150, https://github.com/code-invention/ai-analytical-dashboard/pull/150#issuecomment-7340700715).
@@ -20,7 +21,7 @@ Choose one of the two options from the review:
 1. Code: in `build`, before the checkout, read the tip of `development` again (`gh api repos/$REPO/commits/development --jq .sha`). If the tip is not the gate SHA, either stop with a warning (the runbook tells the operator to start a manual run), or deploy the tip after the same green-ci query that the manual path uses (this needs `actions: read` on `build`).
 2. No code: change the comment to say "normally", and add one line to `docs/runbook.md`: if Dev is not on the tip after a deploy, start a manual run of `deploy-dev` from `development`.
 
-No brief yet. The planner writes `docs/tasks/AIAD-287.md` before this task moves to `ready`.
+Brief: [docs/tasks/AIAD-287.md](../../tasks/AIAD-287.md) (option 2 chosen) · Sprint: 2 · Branch: `ci/AIAD-287-deploy-dev-late-entry`
 
 ## Areas likely touched
 - `.github/workflows/deploy-dev.yml`, `docs/runbook.md`
@@ -34,3 +35,4 @@ No brief yet. The planner writes `docs/tasks/AIAD-287.md` before this task moves
 
 ## Log
 - 2026-12-02 (orchestrator): created
+- 2026-12-02 (planner): brief written (docs/tasks/AIAD-287.md)
