@@ -65,3 +65,21 @@ export const metricStrings = {
   newDraftLabel: 'New draft definition',
   createDraft: 'Create draft',
 };
+
+export const gridStrings = {
+  gridLabel: 'Dashboard widgets',
+  controlsLabel: (title: string) => `Layout controls for ${title}`,
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  moveLeft: 'Move left',
+  moveRight: 'Move right',
+  wider: 'Make wider',
+  narrower: 'Make narrower',
+  taller: 'Make taller',
+  shorter: 'Make shorter',
+  placed: (title: string, x: number, y: number, w: number, h: number) =>
+    `${title} is at column ${x + 1}, row ${y + 1}, ${w} wide, ${h} high.`,
+  saved: 'Layout saved.',
+  saveFailed: 'Could not save the layout. Try again.',
+  empty: 'This dashboard has no widgets yet.',
+};

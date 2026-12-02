@@ -1,0 +1,92 @@
+import { useState, type ReactNode } from 'react';
+import { GridLayout, useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
+import { gridStrings as s } from '@/strings';
+import { useSaveLayout, type DashboardWidget } from './api';
+import { applyAction, compactLayout, sameLayout, COLS, type LayoutAction } from './layout';
+import { WidgetFrame } from './WidgetFrame';
+
+const ROW_HEIGHT = 80;
+const DEFAULT_SIZE = { w: 4, h: 3 };
+
+interface Props {
+  dashboardId: string;
+  widgets: DashboardWidget[];
+  // False on a dashboard shared view-only: no drag, resize or keyboard control.
+  editable: boolean;
+  renderWidget: (widget: DashboardWidget) => ReactNode;
+}
+
+function initialLayout(widgets: DashboardWidget[]): Layout {
+  return compactLayout(
+    widgets.map((w) => ({
+      i: w.id,
+      x: w.x,
+      y: w.y,
+      w: w.spec.layout?.w ?? DEFAULT_SIZE.w,
+      h: w.spec.layout?.h ?? DEFAULT_SIZE.h,
+    })),
+  );
+}
+
+export function DashboardGrid({ dashboardId, widgets, editable, renderWidget }: Props) {
+  const { width, containerRef } = useContainerWidth();
+  const [layout, setLayout] = useState(() => initialLayout(widgets));
+  const [announcement, setAnnouncement] = useState('');
+  const save = useSaveLayout(dashboardId);
+
+  const titleOf = (id: string) => widgets.find((w) => w.id === id)?.spec.title ?? '';
+
+  const commit = (next: Layout, changedId?: string) => {
+    if (sameLayout(layout, next)) return;
+    setLayout(next);
+    const item = next.find((l) => l.i === changedId);
+    const placed = item ? s.placed(titleOf(item.i), item.x, item.y, item.w, item.h) : '';
+    setAnnouncement(placed);
+    save.mutate(next, {
+      onSuccess: () => setAnnouncement(`${placed} ${s.saved}`.trim()),
+      onError: () => setAnnouncement(s.saveFailed),
+    });
+  };
+
+  const onAction = (id: string) => (action: LayoutAction) => commit(applyAction(layout, id, action), id);
+
+  if (widgets.length === 0) return <p>{s.empty}</p>;
+
+  return (
+    <div ref={containerRef} role="region" aria-label={s.gridLabel}>
+      <GridLayout
+        width={width}
+        layout={layout}
+        compactor={verticalCompactor}
+        gridConfig={{
+          cols: COLS,
+          rowHeight: ROW_HEIGHT,
+          margin: [24, 24],
+          containerPadding: [0, 0],
+          maxRows: Infinity,
+        }}
+        dragConfig={{
+          enabled: editable,
+          handle: '.widget-drag-handle',
+          cancel: 'button',
+          bounded: false,
+          threshold: 3,
+        }}
+        resizeConfig={{ enabled: editable, handles: ['se'] }}
+        onDragStop={(next, item) => commit(next as Layout, item?.i)}
+        onResizeStop={(next, item) => commit(next as Layout, item?.i)}
+      >
+        {widgets.map((widget) => (
+          <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
+            <WidgetFrame title={widget.spec.title} onAction={editable ? onAction(widget.id) : undefined}>
+              {renderWidget(widget)}
+            </WidgetFrame>
+          </div>
+        ))}
+      </GridLayout>
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </div>
+  );
+}
