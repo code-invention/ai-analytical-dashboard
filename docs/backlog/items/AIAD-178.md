@@ -2,7 +2,7 @@
 key: AIAD-178
 type: task
 title: Add dashboards and widgets CRUD with layout save, view-only sharing and copy
-status: in_review
+status: done
 parent: AIAD-45
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-178.md](../../tasks/AIAD-178.md) · Requirements: REQ-03
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_progress
 - 2026-12-02: in_progress -> in_review
+- 2026-12-02 (orchestrator): Follow-up (PR #159 review, low): check x + w <= 12 in LayoutBody; map IntegrityError between owner check and insert to 404/409 instead of 500.
+- 2026-12-02 (orchestrator): in_review -> done
