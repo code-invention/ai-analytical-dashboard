@@ -803,7 +803,7 @@ paths:
                   type: array
                   items: { type: string }
                   description: "Jira only: the selected project keys. TAL is never accepted (REQ-004)."
-                sprintField: { type: string, description: "Jira only: the sprint custom field. Default customfield_10020." }
+                sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the clients database." }
               additionalProperties: false
@@ -924,7 +924,7 @@ paths:
                     name: { type: string }
                     selected: { type: boolean }
                     selectable: { type: boolean }
-        "409": { description: No credentials saved for Jira }
+        "409": { description: No credentials saved for Jira, or the stored Jira config is invalid }
         "502": { description: The project list could not be read }
         "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/sync-runs:

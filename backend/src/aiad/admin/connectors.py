@@ -75,6 +75,11 @@ def _key(settings: Settings) -> bytes | None:
     return parse_key(value) if value else None
 
 
+def _filters(source: str, config: dict[str, Any]) -> dict[str, Any]:
+    """The saved selection only: `baseUrl` and `areas` never leave the database."""
+    return {k: v for k, v in config.items() if k in CONFIG_KEYS.get(source, frozenset())}
+
+
 @router.get("")
 async def list_connectors(context: AdminContext, session: TenantSession) -> list[dict[str, Any]]:
     tenant = context.tenant_id
@@ -95,7 +100,7 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
             "source": INTERNAL_TO_API.get(source, source),
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in with_secret,
-            "filters": by_source[source].filters if source in by_source else {},
+            "filters": _filters(source, by_source[source].config) if source in by_source else {},
         }
         for source in SOURCE_HOSTS
     ]
@@ -272,7 +277,7 @@ class ConfigBody(BaseModel):
 
     enabled: bool | None = None
     projects: list[str] | None = Field(None, max_length=500)
-    sprintField: str | None = Field(None, max_length=64)  # noqa: N815
+    sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
 
@@ -320,7 +325,7 @@ async def put_config(
     # Merge into the stored config: `areas` and `baseUrl` stay as they are.
     stored: dict[str, Any] = dict(row.config) if row else {}
     merged = {**stored, **new}
-    if source != "moco":
+    if source in CONFIG_KEYS:
         try:
             parse_config(source, merged)
         except ValueError:
@@ -337,7 +342,15 @@ async def put_config(
         )
     )
     queued = False
-    if changed:
+    # Without credentials the job would only record a failed run (POST /sync answers 409 too).
+    has_credentials = (
+        await session.execute(
+            select(ConnectorCredential.source).where(
+                ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
+            )
+        )
+    ).first()
+    if changed and has_credentials is not None:
         kind, lane = SYNC_JOBS["reconcile"]
         queued = await enqueue(
             session,
@@ -358,7 +371,10 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
     if isinstance(prepared, Response):
         return prepared
     factory, setup = prepared
-    selected = set(parse_config("jira", setup.config).projects)
+    try:
+        selected = set(parse_config("jira", setup.config).projects)
+    except ValueError:
+        return problem(409, "Invalid config", "The stored Jira config is invalid.", path)
     try:
         async with factory(setup) as connector:
             projects = await connector.list_projects()  # type: ignore[attr-defined]
