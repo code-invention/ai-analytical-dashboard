@@ -52,6 +52,36 @@ async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> Non
     await session.execute(_CAPACITY, {"as_of": as_of or datetime.now(ZoneInfo(TIMEZONE)).date()})
 
 
+# State at the end of each day since a project's first issue, one row per project and day.
+# The LEFT JOIN keeps days with no open issue, so the latest row is always current.
+_ISSUES = text(
+    "INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues,"
+    " overdue_issues, open_bugs, open_bug_age_days_sum, oldest_open_bug_age_days)"
+    " SELECT s.tenant_id, d::date, s.project_id, count(i.id),"
+    " count(i.id) FILTER (WHERE sp.end_date < d::date),"
+    " count(i.id) FILTER (WHERE lower(i.issue_type) = 'bug'),"
+    " COALESCE(sum(d::date - i.created_at::date) FILTER (WHERE lower(i.issue_type) = 'bug'), 0),"
+    " max(d::date - i.created_at::date) FILTER (WHERE lower(i.issue_type) = 'bug')"
+    " FROM (SELECT tenant_id, project_id, min(created_at::date) AS first_day FROM core.issue"
+    " WHERE project_id IS NOT NULL GROUP BY tenant_id, project_id) s"
+    " CROSS JOIN LATERAL generate_series(s.first_day::timestamp, CAST(:as_of AS timestamp),"
+    " interval '1 day') AS d"
+    " LEFT JOIN core.issue i ON i.tenant_id = s.tenant_id AND i.project_id = s.project_id"
+    " AND i.created_at::date <= d::date"
+    " AND (i.resolved_at IS NULL OR i.resolved_at::date > d::date)"
+    " LEFT JOIN core.sprint sp ON sp.tenant_id = i.tenant_id AND sp.id = i.sprint_id"
+    " GROUP BY s.tenant_id, d::date, s.project_id"
+)
+
+
+async def refresh_issues(session: AsyncSession, as_of: date | None = None) -> None:
+    """Replace the tenant's issue snapshots up to `as_of` (default: today, Berlin time)."""
+    await session.execute(_LOCK)
+    await session.execute(text("DELETE FROM curated.agg_issue_daily"))
+    await session.execute(_ISSUES, {"as_of": as_of or datetime.now(ZoneInfo(TIMEZONE)).date()})
+
+
 async def handle_refresh(session: AsyncSession, job: Job) -> None:
     """Handler for the `aggregate.refresh` job kind."""
     await refresh_hours(session)
+    await refresh_issues(session)
