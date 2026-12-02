@@ -3,7 +3,7 @@ key: AIAD-186
 type: task
 title: Add the never-store scan after a full synthetic sync and the PII
   inventory check
-status: ready
+status: in_progress
 parent: AIAD-89
 labels:
   - qa
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-186.md](../../tasks/AIAD-186.md) · Requirements: REQ-07
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-186.md.
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
 - 2026-12-02: backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
