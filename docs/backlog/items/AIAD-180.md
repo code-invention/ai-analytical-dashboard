@@ -2,7 +2,7 @@
 key: AIAD-180
 type: task
 title: Build the dashboard list, create, add-widget and share screens
-status: ready
+status: in_review
 parent: AIAD-45
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2300
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/179
 ---
 ## Goal
 Management users list their own and shared dashboards, create one, add a widget from a metric (and later a dataset), and share it view-only with Management users of the tenant.
@@ -30,3 +31,4 @@ Brief: [docs/tasks/AIAD-180.md](../../tasks/AIAD-180.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_review
