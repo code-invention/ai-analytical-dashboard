@@ -2,13 +2,14 @@
 key: AIAD-294
 type: task
 title: Let agents merge PRs of every risk level after the full merge checklist
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - devops
   - risk:high
   - sprint-2
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/181
 ---
 ## Goal
 The Tech Lead decided on 2026-12-02 that agents (the Orchestrator) merge PRs of every risk label, `risk:high` included. The approval of a `risk:high` PR is the merge checklist that the Orchestrator already runs before it reports "ready to merge". The Tech Lead no longer has to merge `risk:high` PRs.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-294.md](../../tasks/AIAD-294.md) · Sprint: 2 · Branch:
 ## Log
 - 2026-12-02 (orchestrator): created
 - 2026-12-02 (orchestrator): backlog -> in_progress
+- 2026-12-02 (orchestrator): in_progress -> in_review
