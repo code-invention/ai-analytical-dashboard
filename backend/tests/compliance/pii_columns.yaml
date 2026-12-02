@@ -7,8 +7,10 @@ personal:
   agent.checkpoint_writes.blob: "`agent` checkpointer tables"
   agent.checkpoints.checkpoint: "`agent` checkpointer tables"
   agent.checkpoints.metadata: "`agent` checkpointer tables"
+  app.audit_event.input_summary: "`app.audit_event`"
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
+  app.dashboard.title: "Dashboard title (free text"
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
@@ -28,6 +30,8 @@ personal:
   curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
   raw.record.payload: "`raw.record`"
 reviewed_not_personal:
+  - app.audit_event.cost_usd
+  - app.audit_event.tool_name
   - app.connector_credential.ciphertext
   - app.job.last_error
   - app.job.payload
@@ -35,6 +39,7 @@ reviewed_not_personal:
   - app.sync_run.error
   - app.tenant.display_name
   - app.tenant_group_map.role
+  - app.widget.created_by
   - core.client.name
   - core.company.name
   - core.dataset.name
