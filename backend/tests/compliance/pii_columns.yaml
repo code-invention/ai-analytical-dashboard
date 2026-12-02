@@ -13,7 +13,6 @@ personal:
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
-  app.widget.created_by: "widget author (`created_by`"
   core.dataset_row.data: "`core.dataset_row`"
   core.document.title: "`core.document`"
   core.document_chunk.content: "`core.document_chunk`"
@@ -37,6 +36,7 @@ reviewed_not_personal:
   - app.sync_run.error
   - app.tenant.display_name
   - app.tenant_group_map.role
+  - app.widget.created_by
   - core.client.name
   - core.company.name
   - core.dataset.name
