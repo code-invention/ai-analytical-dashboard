@@ -2,7 +2,7 @@
 key: AIAD-166
 type: task
 title: Add live lookup tools for Jira and TeamOS and drop results from saved state
-status: in_review
+status: done
 parent: AIAD-51
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-166.md](../../tasks/AIAD-166.md) · Requirements: REQ-03
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): in_progress -> in_review
 - 2026-12-02 (backend-engineer): Tech Lead accepted the PR size overrun (about +800 lines against the 400 target) on 2026-12-02; no split. Live lookup rule recorded in docs/tasks/AIAD-166.md.
+- 2026-12-02 (orchestrator): in_review -> done
