@@ -1,0 +1,95 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const tenants = [{ id: 't1', name: 'Tenant One', roles: ['management'] }];
+const widget = (id: string, title: string, x: number) => ({
+  id,
+  x,
+  y: 0,
+  createdBy: 'u1',
+  spec: {
+    spec_version: 1,
+    type: 'kpi',
+    title,
+    query: {},
+    layout: { w: 4, h: 3 },
+  },
+});
+const widgets = [widget('w1', 'Hours billed', 0), widget('w2', 'Open projects', 4)];
+
+// Serves a dashboard and records the body of every layout save.
+async function mockDashboard(page: Page, editable: boolean) {
+  const saves: Record<string, number | string>[][] = [];
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        userId: 'u1',
+        activeTenant: tenants[0],
+        roles: ['management'],
+        tenants,
+      },
+    }),
+  );
+  await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/dashboards/d1', (route) =>
+    route.fulfill({
+      json: { id: 'd1', title: 'Delivery', kind: 'own', editable, widgets },
+    }),
+  );
+  await page.route('**/api/dashboards/d1/layout', (route) => {
+    saves.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  return saves;
+}
+
+const moved = (saves: Record<string, number | string>[][]) => saves.at(-1)?.find((l) => l.widgetId === 'w1');
+
+test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves the same layout as the mouse', async ({
+  page,
+}) => {
+  const saves = await mockDashboard(page, true);
+  await page.goto('/dashboards/d1');
+  const controls = page.getByRole('group', {
+    name: 'Layout controls for Hours billed',
+  });
+
+  // Keyboard: Tab to the first control, then Enter and Space activate buttons.
+  await controls.getByRole('button', { name: 'Move right' }).focus();
+  await expect(controls.getByRole('button', { name: 'Move right' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0, w: 4, h: 3 });
+  await controls.getByRole('button', { name: 'Make taller' }).focus();
+  await page.keyboard.press('Space');
+  await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0, w: 4, h: 4 });
+  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('status')).toContainText(
+    'Layout saved.',
+  );
+  const keyboardResult = moved(saves);
+
+  // Mouse: reload and drag the widget one column right, then resize it one row taller.
+  saves.length = 0;
+  await page.reload();
+  const frame = page.getByRole('article', { name: 'Hours billed' });
+  const box = (await frame.boundingBox())!;
+  const colWidth = (box.width + 24) / 4; // 4 columns plus one gutter
+  await page.mouse.move(box.x + 20, box.y + box.height - 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20 + colWidth / 2 + 5, box.y + box.height - 20, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0 });
+  const handle = page.locator('.react-grid-item', { has: frame }).locator('.react-resizable-handle');
+  const hb = (await handle.boundingBox())!;
+  await page.mouse.move(hb.x + 10, hb.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(hb.x + 10, hb.y + 10 + 52, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => moved(saves)).toEqual(keyboardResult);
+});
+
+test('[REQ-026] a view-only dashboard shows no move or resize control', async ({ page }) => {
+  await mockDashboard(page, false);
+  await page.goto('/dashboards/d1');
+  await expect(page.getByRole('heading', { level: 2, name: 'Hours billed' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.react-resizable-handle').first()).toBeHidden();
+});

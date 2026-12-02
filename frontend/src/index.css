@@ -176,3 +176,46 @@
     outline-offset: 2px;
   }
 }
+
+/* react-grid-layout needs its own positioning rules; the design tokens style the rest (AIAD-179). */
+.react-grid-layout {
+  position: relative;
+}
+.react-grid-item.react-grid-placeholder {
+  background: var(--bg-brand-subtle);
+  border-radius: var(--radius-lg);
+  z-index: 2;
+}
+.widget-drag-handle {
+  cursor: grab;
+}
+.react-grid-item > .react-resizable-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: se-resize;
+}
+.react-grid-item > .react-resizable-handle::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--border-control);
+  border-bottom: 2px solid var(--border-control);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .react-grid-item {
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .react-grid-item.react-draggable-dragging,
+  .react-grid-item.resizing {
+    transition: none;
+  }
+}
+.react-resizable-hide > .react-resizable-handle {
+  display: none;
+}
