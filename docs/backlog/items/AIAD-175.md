@@ -2,7 +2,7 @@
 key: AIAD-175
 type: task
 title: Add the propose_widget tool with interrupt and the proposal SSE event
-status: ready
+status: in_progress
 parent: AIAD-54
 labels:
   - backend
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-175.md](../../tasks/AIAD-175.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
+- 2026-12-02: Scope note: the tool pauses with interrupt(); the pending proposal is in the checkpoint and in the graph result under __interrupt__. Mapping that interrupt to the SSE proposal event and resuming on approve/reject belongs to backend/src/aiad/agent/stream.py (AIAD-162, PR #169) and to AIAD-176 (approvals). Not duplicated here.
