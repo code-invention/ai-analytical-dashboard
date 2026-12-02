@@ -5,6 +5,7 @@ export const strings = {
   navLabel: 'Main',
   navHome: 'Home',
   navMetrics: 'Metrics',
+  navChat: 'Chat',
   homeTitle: 'Welcome to AIAD',
   homeIntro: 'Your analytical dashboards will appear here.',
   dbChecking: 'Checking database',

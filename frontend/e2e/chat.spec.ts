@@ -1,0 +1,81 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const tenant = { id: 't1', name: 'Tenant One', roles: ['management'] };
+
+// No backend: /api/me, the session routes and the SSE message route are mocked.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        userId: 'u1',
+        activeTenant: tenant,
+        roles: ['management'],
+        tenants: [tenant],
+      },
+    }),
+  );
+  await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'csrf' } }));
+  await page.route('**/api/chat/sessions', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 's1',
+          title: 'Team hours',
+          createdAt: '2026-11-01T10:00:00+00:00',
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/chat/sessions/s1', (route) =>
+    route.fulfill({ json: { session: { id: 's1' }, messages: [] } }),
+  );
+});
+
+const sse = (...events: object[]) => events.map((e) => `event: e\ndata: ${JSON.stringify(e)}\n\n`).join('');
+
+async function ask(page: import('@playwright/test').Page, body: string) {
+  await page.route('**/api/chat/sessions/s1/messages', (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body }),
+  );
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Team hours' }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('How many hours?');
+  await page.keyboard.press('Enter');
+}
+
+test('[REQ-035] streams the answer text and a widget into the conversation', async ({ page }) => {
+  await ask(
+    page,
+    sse(
+      { event: 'status', text: 'run_curated_sql' },
+      { event: 'token', text: 'The team logged ' },
+      { event: 'token', text: '120 hours.' },
+      {
+        event: 'widget',
+        widget: {
+          spec: {
+            spec_version: 1,
+            type: 'table',
+            title: 'Hours by team',
+            query: {},
+          },
+          data: { columns: ['team', 'hours'], rows: [['Alpha', 120]] },
+        },
+      },
+      { event: 'done' },
+    ),
+  );
+  const log = page.getByRole('log', { name: 'Conversation' });
+  await expect(log).toContainText('The team logged 120 hours.');
+  await expect(log.getByRole('table')).toContainText('Alpha');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+});
+
+test('[REQ-072] shows the stop message when the stream ends with an error event', async ({ page }) => {
+  await ask(page, sse({ event: 'error', text: 'The answer took too long and was stopped.' }, { event: 'done' }));
+  await expect(page.getByRole('alert')).toContainText('The answer took too long and was stopped.');
+});

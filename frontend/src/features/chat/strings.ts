@@ -1,0 +1,23 @@
+// Chat copy (REQ-083: English only).
+export const chatStrings = {
+  title: 'Ask AIAD',
+  sessionsLabel: 'Chat sessions',
+  newChat: 'New chat',
+  untitled: 'New chat',
+  noSessions: 'No chats yet. Start a new chat to ask a question.',
+  sessionsFailed: 'Could not load your chats. Reload the page to try again.',
+  createFailed: 'Could not start a chat. Try again.',
+  historyFailed: 'Could not load this chat. Pick it again from the list.',
+  pickSession: 'Pick a chat or start a new one.',
+  logLabel: 'Conversation',
+  you: 'You',
+  assistant: 'AIAD',
+  inputLabel: 'Your question',
+  send: 'Send question',
+  sending: 'Waiting for the answer',
+  working: (step: string) => `Working: ${step}`,
+  interrupted: 'The answer stopped before it was complete. Send your question again.',
+  requestFailed: 'The question could not be sent. Check your connection and send it again.',
+  capReached: 'The monthly AI limit is reached. Ask an administrator.',
+  unavailable: 'The AI assistant is not available. Try again later.',
+};
