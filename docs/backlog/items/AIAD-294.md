@@ -23,7 +23,7 @@ Brief: [docs/tasks/AIAD-294.md](../../tasks/AIAD-294.md) · Sprint: 2 · Branch:
 
 ## Acceptance checks
 - ADR-014 has a dated amendment section (2026-12-02). The old decision text stays and is marked as replaced.
-- The `code-host` skill has one merge checklist with the 5 conditions (APPROVE after the last code commit; close step; AIAD-285 or train check with `--match-head-commit`; done-when items met; Dev deploy confirmed, fix task on failure). Other files refer to it.
+- The `code-host` skill has one merge checklist with 6 conditions (APPROVE on the reviewed SHA from the review job; only `docs/backlog/items/` changes after it, checked against `git merge-tree`; close step, also for a train; AIAD-285 or train check with `--match-head-commit`; done-when items met; no open `Tech Lead check:`) and the duty to confirm the Dev deploy after the merge. Other files refer to it.
 - The `code-reviewer` can ask for the Tech Lead with a `Tech Lead check:` line; the Orchestrator then asks the Tech Lead before the merge.
 - No file outside history (old briefs, backlog items, sprint reviews, gate files) still says that only the Tech Lead merges `risk:high` PRs.
 - Unchanged: no merge into `main`, no Production deploy, gates need the Tech Lead, release PRs stay with the Tech Lead, no force-push.
