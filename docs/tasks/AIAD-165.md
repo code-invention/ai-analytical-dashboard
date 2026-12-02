@@ -5,6 +5,7 @@
 **Depends on:** AIAD-161, AIAD-158, AIAD-157
 **Branch:** `feat/AIAD-165-tools-search-resolve` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`)
+**Tech Lead decision (2026-12-02, option (a)):** `aiad_app` cannot read names in `core.client` and `core.project`, and no curated view exposes them. This task adds migration `0031` (`down_revision` `0030`, after AIAD-291 / PR #180 merges): a view such as `curated.v_entity_name(tenant_id, kind, id, name, client_id)` over `core.client` and `core.project`, with the same management-role RLS as the other curated views and `GRANT SELECT` to `aiad_app` and `aiad_ai`. `resolve_entity` uses trigram matching only; this replaces "trigram + embedding" in the Goal, because AIAD stores no name embeddings. Start the work only after PR #180 merges, so that only one migration head is in flight.
 
 ## Goal
 `search_knowledge` wraps the hybrid search; `resolve_entity(name)` maps a name to an AIAD client or project by trigram + embedding and returns candidates when ambiguous so the agent asks back; tool results enter the model only as `<data source=… id=…>` blocks.
