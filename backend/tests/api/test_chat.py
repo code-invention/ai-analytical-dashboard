@@ -197,3 +197,76 @@ async def test_req035_message_validation_and_unconfigured_agent(db: str) -> None
         unconfigured = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
     assert empty.status_code == 422
     assert unconfigured.status_code == 503
+
+
+@pytest.fixture
+def cap_rows(db: str) -> Any:  # noqa: F811
+    owner = create_engine(db)
+
+    def setup(token_cap: int | None, used: int) -> None:
+        with owner.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO app.ai_cap (tenant_id, monthly_token_cap) VALUES (:t, :c)"
+                    " ON CONFLICT (tenant_id) DO UPDATE SET monthly_token_cap = :c"
+                ),
+                {"t": T, "c": token_cap},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO app.audit_event (tenant_id, user_id, step_type, tokens_in,"
+                    " tokens_out, cost_usd, status) VALUES (:t, :u, 'model_call', :n, 0, 0, 'ok')"
+                ),
+                {"t": T, "u": OWNER, "n": used},
+            )
+
+    yield setup
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id = :t"), {"t": T})
+        conn.execute(text("DELETE FROM app.ai_cap WHERE tenant_id = :t"), {"t": T})
+    owner.dispose()
+
+
+def counting_turns(provider: Any) -> TurnFactory:
+    @asynccontextmanager
+    async def factory(_: Any) -> AsyncIterator[Turn]:
+        yield Turn(build_graph(provider, [get_metric], InMemorySaver()))
+
+    return factory
+
+
+@pytest.mark.req("REQ-060")
+@pytest.mark.req("REQ-081")
+async def test_req060_req081_question_at_the_cap_gets_429_and_no_provider_call(
+    db: str,  # noqa: F811
+    cap_rows: Any,
+) -> None:
+    cap_rows(1000, 1000)
+    provider = model(AIMessage("never"))
+    async with chat_as(db, OWNER, counting_turns(provider)) as http:
+        sid = await _create(http)
+        response = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+    assert response.status_code == 429
+    assert response.headers["content-type"] == "application/problem+json"
+    assert "monthly AI limit" in response.json()["detail"]
+    assert provider.calls == 0
+
+
+@pytest.mark.req("REQ-060")
+async def test_req060_a_saved_cap_applies_to_the_next_question(
+    db: str,  # noqa: F811
+    cap_rows: Any,
+) -> None:
+    cap_rows(None, 500)
+    provider = model(AIMessage("answer"))
+    admin = ("admin", "management")
+    async with chat_as(db, OWNER, counting_turns(provider), roles=admin) as http:
+        sid = await _create(http)
+        url = f"/api/chat/sessions/{sid}/messages"
+        assert (await http.post(url, json={"text": "Hi"})).status_code == 200
+        assert (
+            await http.put("/api/admin/ai-caps", json={"monthlyTokenCap": 400})
+        ).status_code == 200
+        blocked = await http.post(url, json={"text": "Again"})
+    assert blocked.status_code == 429
+    assert provider.calls == 1

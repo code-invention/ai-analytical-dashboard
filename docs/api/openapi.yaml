@@ -1166,6 +1166,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiCapsStatus" }
+        "403": { $ref: "#/components/responses/Problem" }
     put:
       tags: [admin-ai]
       summary: Set monthly AI caps
@@ -1181,6 +1182,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiCaps" }
+        "403": { $ref: "#/components/responses/Problem" }
         "422": { description: A cap is not a positive number }
 
   /api/admin/audit:
@@ -1608,8 +1610,8 @@ components:
     AiCaps:
       type: object
       properties:
-        monthlyTokenCap: { type: [integer, "null"] }
-        monthlyCostCapUsd: { type: [number, "null"] }
+        monthlyTokenCap: { type: [integer, "null"], exclusiveMinimum: 0, maximum: 10000000000000 }
+        monthlyCostCapUsd: { type: [number, "null"], exclusiveMinimum: 0, maximum: 1000000000, multipleOf: 0.01 }
     AiCapsStatus:
       allOf:
         - { $ref: "#/components/schemas/AiCaps" }

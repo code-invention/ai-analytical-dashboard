@@ -121,11 +121,6 @@ def _app(engine: AsyncEngine, tenant: str = A, roles: tuple[str, ...] = ("admin"
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
 
-    @app.get("/api/test-ask")
-    async def ask_route() -> dict[str, str]:
-        await app.state.cap_guard.ensure_under_cap(ctx(tenant, roles))
-        return {"answer": "ok"}
-
     return app
 
 
@@ -203,25 +198,18 @@ async def test_req081_usage_is_cached_for_one_minute_but_a_new_cap_applies_at_on
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-060")
-async def test_req060_admin_saves_caps_and_the_next_check_uses_them(
+async def test_req060_admin_saves_caps_reads_them_and_clears_them(
     app_engine: AsyncEngine, owner: Engine
 ) -> None:
     usage(owner, A, 500, "1")
     async with _client(_app(app_engine)) as client:
-        assert (await client.get("/api/test-ask")).status_code == 200  # no cap yet
         saved = await client.put(URL, json={"monthlyTokenCap": 400, "monthlyCostCapUsd": 20.5})
-        blocked = await client.get("/api/test-ask")
         read = (await client.get(URL)).json()
         cleared = await client.put(URL, json={})
-        after = await client.get("/api/test-ask")
     assert saved.json() == {"monthlyTokenCap": 400, "monthlyCostCapUsd": 20.5}
-    assert blocked.status_code == 429
-    assert blocked.headers["content-type"] == "application/problem+json"
-    assert "monthly AI limit" in blocked.json()["detail"]
     assert read["monthlyTokenCap"] == 400
     assert read["monthToDateTokens"] == 500
-    assert cleared.status_code == 200
-    assert after.status_code == 200
+    assert cleared.json() == {"monthlyTokenCap": None, "monthlyCostCapUsd": None}
 
 
 @pytest.mark.integration
@@ -249,19 +237,63 @@ async def test_req060_only_admin_changes_caps_and_bad_values_are_refused(
             assert (await client.put(URL, json=bad)).status_code == 422
 
 
+def stored(owner: Engine, tenant: str) -> int | None:
+    with owner.begin() as conn:
+        row = conn.execute(
+            text("SELECT monthly_token_cap FROM app.ai_cap WHERE tenant_id = :t"), {"t": tenant}
+        ).first()
+    return None if row is None else row[0]
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-060")
-async def test_req060_row_level_security_limits_ai_cap_writes_to_the_own_tenant_admin(
+@pytest.mark.parametrize(
+    ("roles", "tenant"), [(("management",), A), (("admin",), B)], ids=["non-admin", "cross-tenant"]
+)
+async def test_req060_rls_refuses_an_insert_for_a_tenant_without_a_row(
+    app_engine: AsyncEngine, owner: Engine, roles: tuple[str, ...], tenant: str
+) -> None:
+    insert = text("INSERT INTO app.ai_cap (tenant_id, monthly_token_cap) VALUES (:t, 5)")
+    with pytest.raises(DBAPIError) as raised:
+        async with tenant_session(app_engine, ctx(roles=roles)) as session:
+            await session.execute(insert, {"t": tenant})
+    assert getattr(raised.value.orig, "sqlstate", None) == "42501"
+    assert stored(owner, tenant) is None
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-060")
+async def test_req060_rls_blocks_non_admin_and_cross_tenant_updates_and_hides_other_rows(
     app_engine: AsyncEngine, owner: Engine
 ) -> None:
+    set_caps(owner, A, 100, None)
     set_caps(owner, B, 7, None)
-    insert = text("INSERT INTO app.ai_cap (tenant_id, monthly_token_cap) VALUES (:t, 5)")
-    with pytest.raises(DBAPIError):
+    update = text("UPDATE app.ai_cap SET monthly_token_cap = 999")
+    try:
         async with tenant_session(app_engine, ctx(roles=("management",))) as session:
-            await session.execute(insert, {"t": A})
-    with pytest.raises(DBAPIError):
-        async with tenant_session(app_engine, ctx()) as session:
-            await session.execute(insert, {"t": B})  # another tenant
-    async with tenant_session(app_engine, ctx(roles=("management",))) as session:
-        rows = (await session.execute(text("SELECT tenant_id FROM app.ai_cap"))).all()
-    assert rows == []  # B's cap is invisible
+            await session.execute(update)  # a blocked UPDATE changes no rows, without an error
+    except DBAPIError as exc:
+        assert getattr(exc.orig, "sqlstate", None) == "42501"
+    assert stored(owner, A) == 100
+    async with tenant_session(app_engine, ctx(roles=("admin",))) as session:
+        changed = await session.execute(
+            text("UPDATE app.ai_cap SET monthly_token_cap = 999 WHERE tenant_id = :t RETURNING 1"),
+            {"t": B},
+        )
+        visible = (await session.execute(text("SELECT tenant_id FROM app.ai_cap"))).all()
+    assert changed.all() == []
+    assert stored(owner, B) == 7
+    assert [r[0] for r in visible] == [A]  # B's cap is invisible
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-081")
+async def test_req081_cache_is_skipped_at_80_percent_so_the_cap_is_hit_at_once(
+    app_engine: AsyncEngine, owner: Engine
+) -> None:
+    guard = CapGuard(app_engine, clock=lambda: 0.0)
+    set_caps(owner, A, 100, None)
+    usage(owner, A, 85, "0")
+    assert (await guard.status(ctx())).warning
+    usage(owner, A, 20, "0")  # within the minute: a stale read would show 85
+    assert (await guard.status(ctx())).blocked

@@ -1,9 +1,11 @@
 """Monthly AI cap check for the guard node (REQ-060, REQ-081, ADR-006).
 
 Month-to-date usage comes from app.audit_event (UTC calendar month) and is cached per tenant for
-one minute, so a burst of questions does not run a sum each time. The caps are read on every
-check, so a saved cap applies to the next question. In-flight requests can pass the cap by their
-own cost: the cap is checked before a question, not during it (REQ-081).
+one minute, so a burst of questions does not run a sum each time. The cache is skipped once the
+cached usage is at 80% of a cap or more, so the cap is hit within the requests already in
+progress (REQ-081). The caps are read on every check, so a saved cap applies to the next
+question. In-flight requests can pass the cap by their own cost: the cap is checked before a
+question, not during it.
 """
 
 import time
@@ -49,19 +51,19 @@ class CapStatus:
         return None if self.cost_cap_usd is None else self.cost_usd / self.cost_cap_usd
 
     @property
-    def _top_share(self) -> Decimal:
+    def top_share(self) -> Decimal:
         return max(
             (s for s in (self.token_share, self.cost_share) if s is not None), default=Decimal(0)
         )
 
     @property
     def blocked(self) -> bool:
-        return self._top_share >= 1
+        return self.top_share >= 1
 
     @property
     def warning(self) -> bool:
         """80% of a cap or more, and not yet at it; the Admin sees this flag."""
-        return WARN_SHARE <= self._top_share < 1
+        return WARN_SHARE <= self.top_share < 1
 
 
 class CapGuard:
@@ -73,14 +75,16 @@ class CapGuard:
     async def status(self, context: TenantContext) -> CapStatus:
         async with tenant_session(self._engine, context) as session:
             row = (await session.execute(_CAPS)).first()
+            token_cap, cost_cap = (row[0], row[1]) if row else (None, None)
             now = self._clock()
             cached = self._usage.get(context.tenant_id)
-            if cached is None or now - cached[0] >= CACHE_SECONDS:
-                tokens, cost = (await session.execute(_USAGE)).one()
-                cached = (now, int(tokens), Decimal(cost))
-                self._usage[context.tenant_id] = cached
-        token_cap, cost_cap = (row[0], row[1]) if row else (None, None)
-        return CapStatus(cached[1], cached[2], token_cap, cost_cap)
+            if cached is not None and now - cached[0] < CACHE_SECONDS:
+                status = CapStatus(cached[1], cached[2], token_cap, cost_cap)
+                if status.top_share < WARN_SHARE:
+                    return status
+            tokens, cost = (await session.execute(_USAGE)).one()
+            self._usage[context.tenant_id] = (now, int(tokens), Decimal(cost))
+        return CapStatus(int(tokens), Decimal(cost), token_cap, cost_cap)
 
     async def ensure_under_cap(self, context: TenantContext) -> CapStatus:
         status = await self.status(context)
