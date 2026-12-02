@@ -1,6 +1,9 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID
 
 import httpx
 import pytest
@@ -33,7 +36,10 @@ _HEADERS = {"Origin": "http://test", CSRF_HEADER: _TOKEN}
 async def _no_rows_session() -> AsyncIterator[Any]:
     """A stub session that finds no rows, so routes past the guard need no database."""
     session = MagicMock()
-    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [], first=lambda: None))
+    created = SimpleNamespace(id=UUID(int=0), title="", created_at=datetime(2026, 1, 1, tzinfo=UTC))
+    result = MagicMock(all=lambda: [], first=lambda: None, one=lambda: created)
+    result.__iter__.return_value = iter([])
+    session.execute = AsyncMock(return_value=result)
     yield session
 
 
