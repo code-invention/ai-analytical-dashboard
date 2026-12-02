@@ -3,7 +3,7 @@ key: AIAD-179
 type: task
 title: Build the dashboard grid with drag, resize and keyboard move and resize
   controls
-status: in_progress
+status: in_review
 parent: AIAD-38
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2290
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/166
 ---
 ## Goal
 react-grid-layout renders the dashboard; editors drag and resize widgets; each widget has keyboard controls (move up/down/left/right, grow, shrink) with visible focus and announcements; the layout saves through `PUT /api/dashboards/{id}/layout`.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-179.md](../../tasks/AIAD-179.md) · Requirements: REQ-02
 - 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (frontend-engineer): ready -> in_progress
+- 2026-12-02 (frontend-engineer): in_progress -> in_review
