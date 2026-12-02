@@ -9,7 +9,7 @@ labels:
   - risk:high
   - sprint-2
 estimate: S
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/171
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/174
 ---
 ## Goal
 The Grype image gate passes for the `web` and `api` images. No finding is accepted when a fix exists. Brief: `docs/tasks/AIAD-292.md`.
