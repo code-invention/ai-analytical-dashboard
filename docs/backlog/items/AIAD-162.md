@@ -2,7 +2,7 @@
 key: AIAD-162
 type: task
 title: Add chat session endpoints and the SSE message stream
-status: in_review
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-162.md](../../tasks/AIAD-162.md) · Requirements: REQ-03
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
