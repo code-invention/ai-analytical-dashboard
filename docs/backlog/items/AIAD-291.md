@@ -3,19 +3,27 @@ key: AIAD-291
 type: task
 title: Fix critical CVEs in the web and api images (curl, zlib, libc6, sqlite)
 status: in_review
+parent: AIAD-76
 labels:
   - devops
   - risk:high
   - sprint-2
+estimate: S
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/171
 ---
 ## Goal
+The Grype image gate passes for the `web` and `api` images. No finding is accepted when a fix exists. Brief: `docs/tasks/AIAD-291.md`.
 
 ## Areas likely touched
+`frontend/Dockerfile`, `deploy/image-scan-allowlist.json`, `docs/runbook.md`, `project/decisions/adr-016-nginx-mainline-and-brotli-exception.md`.
 
 ## Acceptance checks
+- Grype on the built `web` image: no CRITICAL.
+- Grype on the built `api` image: no CRITICAL outside a decided, dated allowlist entry.
+- `deploy/tests` pass; `nginx -t` passes in the new image.
 
 ## Dependencies
+AIAD-278 (image scan gate), AIAD-252 (apk-upgrade layer).
 
 ## Log
 - 2026-12-02 (devops-engineer): created
