@@ -9,6 +9,7 @@ upsert absorbs the overlap.
 """
 
 import re
+from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from math import ceil
@@ -129,12 +130,18 @@ class JiraConnector:
         return {"comments": await self._live_comments(ref)}
 
     async def _live_history(self, ref: str) -> list[dict[str, Any]]:
-        entries: list[dict[str, Any]] = []
+        # /changelog pages oldest first: keep the newest entries, then drop what came before a
+        # move out of TAL or an unselected project.
+        newest: deque[Mapping[str, Any]] = deque(maxlen=MAX_HISTORY_ENTRIES)
         async for entry in self._paged(f"/rest/api/3/issue/{ref}/changelog", {}):
-            entries.append(mapping.map_history(entry))
-            if len(entries) >= MAX_HISTORY_ENTRIES:
-                break
-        return entries
+            newest.append(entry)
+        raw = list(newest)
+        start = max(
+            (i + 1 for i, e in enumerate(raw) if mapping.history_moved_in(e, self._projects)),
+            default=0,
+        )
+        mapped = (mapping.map_history(e, self._projects) for e in raw[start:])
+        return [e for e in mapped if e["items"]]
 
     async def _live_comments(self, ref: str) -> list[dict[str, Any]]:
         comments: list[Mapping[str, Any]] = []

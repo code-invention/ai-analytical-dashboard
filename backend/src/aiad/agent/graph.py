@@ -7,6 +7,7 @@ caller passes the checkpointer, the model and the tools, so tests need no databa
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Literal
+from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -47,6 +48,12 @@ def _thread(config: RunnableConfig) -> str:
     return str(config["configurable"]["thread_id"])
 
 
+def _run(config: RunnableConfig) -> str:
+    """The ID of this turn: two turns on one thread must not share lookup results."""
+    configurable = config["configurable"]
+    return str(configurable.get("run_id") or configurable["thread_id"])
+
+
 def build_graph(
     model: BaseChatModel,
     tools: Sequence[BaseTool],
@@ -76,10 +83,10 @@ def build_graph(
     async def run_tools(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         # Lookup results never reach a checkpoint; agent and answer restore them for the model.
         out = await tool_node.ainvoke(state, config)
-        return {"messages": hide_results(out["messages"], _thread(config))}
+        return {"messages": hide_results(out["messages"], _run(config))}
 
     async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
-        history = restore_results(state["messages"], _thread(config))
+        history = restore_results(state["messages"], _run(config))
         response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *history])
         return {
             "messages": [response],
@@ -97,7 +104,7 @@ def build_graph(
             return {}  # the agent already wrote the answer
         # Over the call limit: drop the unrun calls and ask for an answer without tools.
         kept = [m for m in state["messages"] if m.id != last.id]
-        history = restore_results(kept, _thread(config))
+        history = restore_results(kept, _run(config))
         final = await model.ainvoke(
             [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
         )
@@ -125,12 +132,16 @@ async def ask(
     timeout_seconds: float = 30,
 ) -> str:
     """Run one turn and return the answer text; at the deadline return the stop message."""
-    config: Any = {"configurable": {"thread_id": thread}, "callbacks": list(callbacks)}
+    run = uuid4().hex
+    config: Any = {
+        "configurable": {"thread_id": thread, "run_id": run},
+        "callbacks": list(callbacks),
+    }
     try:
         async with asyncio.timeout(timeout_seconds):
             result = await graph.ainvoke({"messages": [HumanMessage(question)]}, config)
     except TimeoutError:
         return STOP_MESSAGE
     finally:
-        forget_results(thread)  # lookup results live only for the turn (REQ-039)
+        forget_results(run)  # lookup results live only for the turn (REQ-039)
     return str(result["messages"][-1].content)

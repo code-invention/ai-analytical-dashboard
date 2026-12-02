@@ -5,6 +5,7 @@ issue links, the changelog beyond status transitions and every display name or e
 enter the result, and `ALLOWLISTS` repeats the same names for the single raw write path.
 """
 
+import re
 from collections.abc import Collection, Iterator, Mapping
 from typing import Any
 
@@ -132,24 +133,57 @@ def map_attachment(raw: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def map_history(raw: Mapping[str, Any], limit: int = 500) -> dict[str, Any]:
-    """Live lookup only: one changelog entry with text values cut to `limit` characters."""
+_KEY = re.compile(r"\b([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}\b", re.IGNORECASE)
+# Link and move items name other issues or projects; person items carry display names.
+_HISTORY_DROPPED_FIELDS = frozenset({"link", "key", "project", "assignee", "reporter", "creator"})
+
+
+def _names_foreign_issue(values: Collection[Any], selected: Collection[str]) -> bool:
+    """True when a text names an issue of TAL or of a project that is not selected."""
+    for value in values:
+        for match in _KEY.finditer(str(value or "")):
+            project = match[1].upper()
+            if is_excluded(project) or project not in selected:
+                return True
+    return False
+
+
+def history_moved_in(raw: Mapping[str, Any], selected: Collection[str]) -> bool:
+    """True when the entry renamed the issue key away from TAL or an unselected project."""
+    return any(
+        str(i.get("field", "")).lower() == "key"
+        and _names_foreign_issue([i.get("fromString")], selected)
+        for i in raw.get("items") or []
+    )
+
+
+def map_history(
+    raw: Mapping[str, Any], selected: Collection[str], limit: int = 500
+) -> dict[str, Any]:
+    """Live lookup only: one changelog entry with text values cut to `limit` characters.
+
+    Link, key, project and person items are dropped, and so is any item that names an issue of
+    TAL or of an unselected project.
+    """
     author = raw.get("author")
 
     def cut(value: Any) -> str | None:
         return None if value is None else str(value)[:limit]
 
+    items = [
+        {
+            "field": i.get("field"),
+            "from": cut(i.get("fromString")),
+            "to": cut(i.get("toString")),
+        }
+        for i in raw.get("items") or []
+        if str(i.get("field", "")).lower() not in _HISTORY_DROPPED_FIELDS
+        and not _names_foreign_issue([i.get("fromString"), i.get("toString")], selected)
+    ]
     return {
         "created": raw.get("created"),
         "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
-        "items": [
-            {
-                "field": i.get("field"),
-                "from": cut(i.get("fromString")),
-                "to": cut(i.get("toString")),
-            }
-            for i in raw.get("items") or []
-        ],
+        "items": items,
     }
 
 

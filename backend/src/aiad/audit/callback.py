@@ -16,7 +16,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.outputs import LLMResult
 
 from aiad.audit.writer import MAX_SUMMARY, AuditEvent, AuditWriter, Status, StepType
@@ -38,6 +38,15 @@ class _Open:
 def _summarize(value: object) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str, ensure_ascii=False)
     return text[:MAX_SUMMARY]
+
+
+def _last_summarizable(messages: list[BaseMessage]) -> Any:
+    """The last message that is not a live lookup result: those hold personal source text."""
+    for m in reversed(messages):
+        if isinstance(m, ToolMessage) and str(m.content).startswith("<data"):
+            continue
+        return m.content
+    return ""
 
 
 def _status(error: BaseException) -> Status:
@@ -134,7 +143,7 @@ class AuditCallback(AsyncCallbackHandler):
     ) -> None:
         model = str((kwargs.get("invocation_params") or {}).get("model") or "unknown")
         self._models[run_id] = model
-        last = messages[-1][-1].content if messages and messages[-1] else ""
+        last = _last_summarizable(messages[-1]) if messages else ""
         self._begin(run_id, "model_call", _summarize(last), model)
 
     async def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:

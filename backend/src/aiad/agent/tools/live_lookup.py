@@ -62,33 +62,41 @@ def build_live_lookup_tools(jira: LiveSource, teamos: LiveSource) -> list[BaseTo
     return [live_lookup_jira, live_lookup_teamos]
 
 
-# Raw results of the running turns, by (thread, tool call). Never persisted.
+# Raw results of the running turns, by (run ID, tool call). Never persisted.
 _RAW: dict[tuple[str, str], Any] = {}
 
 
-def hide_results(messages: Sequence[AnyMessage], thread: str) -> list[AnyMessage]:
+def _rebuilt(m: ToolMessage, content: Any) -> ToolMessage:
+    return ToolMessage(content, tool_call_id=m.tool_call_id, name=m.name, id=m.id, status=m.status)
+
+
+def hide_results(messages: Sequence[AnyMessage], run: str) -> list[AnyMessage]:
     """Keep each lookup result in memory and return the messages with a note in its place."""
     hidden: list[AnyMessage] = []
     for m in messages:
         if isinstance(m, ToolMessage) and m.name in LOOKUP_TOOLS:
-            _RAW[(thread, m.tool_call_id)] = m.content
-            m = ToolMessage(REMOVED, tool_call_id=m.tool_call_id, name=m.name, id=m.id)
+            _RAW[(run, m.tool_call_id)] = m.content
+            m = _rebuilt(m, REMOVED)
         hidden.append(m)
     return hidden
 
 
-def restore_results(messages: Sequence[AnyMessage], thread: str) -> list[AnyMessage]:
-    """The messages as the model of the running turn sees them: results of this turn restored."""
+def restore_results(messages: Sequence[AnyMessage], run: str) -> list[AnyMessage]:
+    """The messages as the model of the running turn sees them: results of this run restored."""
     restored: list[AnyMessage] = []
     for m in messages:
-        raw = _RAW.get((thread, m.tool_call_id)) if isinstance(m, ToolMessage) else None
+        raw = _RAW.get((run, m.tool_call_id)) if isinstance(m, ToolMessage) else None
         if isinstance(m, ToolMessage) and raw is not None:
-            m = ToolMessage(raw, tool_call_id=m.tool_call_id, name=m.name, id=m.id)
+            m = _rebuilt(m, raw)
         restored.append(m)
     return restored
 
 
-def forget_results(thread: str) -> None:
-    """Drop the in-memory results when the turn ends, however it ends."""
-    for key in [k for k in _RAW if k[0] == thread]:
+def forget_results(run: str) -> None:
+    """Drop the in-memory results of a run when it ends, however it ends.
+
+    Every caller that runs the graph must call this in a `finally` with the run ID it put in
+    `config["configurable"]["run_id"]`, or the results stay in memory. `ask` does it.
+    """
+    for key in [k for k in _RAW if k[0] == run]:
         del _RAW[key]

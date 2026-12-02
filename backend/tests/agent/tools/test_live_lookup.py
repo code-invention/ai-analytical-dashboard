@@ -1,8 +1,10 @@
 """Live lookup tools with real connectors on synthetic payloads and a GET-only recorder."""
 
+import asyncio
 import inspect
 import json
 from collections.abc import Iterator
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -17,6 +19,7 @@ from aiad.agent.checkpointer import open_checkpointer, thread_id
 from aiad.agent.graph import ask, build_graph
 from aiad.agent.prompts import STOP_MESSAGE
 from aiad.agent.tools.live_lookup import (
+    _RAW,
     JIRA_TOOL,
     NO_RESULT,
     REMOVED,
@@ -24,7 +27,12 @@ from aiad.agent.tools.live_lookup import (
     LiveSource,
     build_live_lookup_tools,
     data_block,
+    forget_results,
+    hide_results,
+    restore_results,
 )
+from aiad.audit.callback import AuditCallback
+from aiad.audit.writer import AuditEvent
 from aiad.connectors.jira.connector import JiraConnector
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
@@ -57,11 +65,17 @@ HISTORY = {
 }
 
 
-def jira_responder(request: httpx.Request) -> httpx.Response:
+def jira_responder(
+    request: httpx.Request, changelog: list[dict[str, Any]] | None = None
+) -> httpx.Response:
     path = request.url.path
     base = make_responder({})
     if path.endswith("/changelog"):
-        return httpx.Response(200, json={"isLast": True, "values": [HISTORY]})
+        rows = [HISTORY] if changelog is None else changelog
+        start = int(request.url.params["startAt"])
+        size = int(request.url.params["maxResults"])
+        page = rows[start : start + size]
+        return httpx.Response(200, json={"isLast": start + size >= len(rows), "values": page})
     if path.startswith("/rest/api/3/issue/") and "fields" in request.url.params:
         fields = base(request).json().get("fields", {})
         fields.update(attachment=[ATTACHMENT], issuelinks=LINKS)
@@ -75,8 +89,10 @@ def router() -> Iterator[respx.MockRouter]:
         yield router
 
 
-def jira(router: respx.MockRouter) -> tuple[JiraConnector, CallRecorder]:
-    recorder = CallRecorder(jira_responder)
+def jira(
+    router: respx.MockRouter, changelog: list[dict[str, Any]] | None = None
+) -> tuple[JiraConnector, CallRecorder]:
+    recorder = CallRecorder(lambda request: jira_responder(request, changelog))
     router.route(host="synthetic.atlassian.net").mock(side_effect=recorder)
     client = SourceClient("jira", BASE, RequestBudget(limit=10_000, window_seconds=60))
     return JiraConnector(client, ["ABC", "TAL"]), recorder
@@ -117,6 +133,64 @@ async def test_req039_links_keep_only_selected_non_tal_projects(router: respx.Mo
     conn, _ = jira(router)
     result = await conn.live_lookup("links", "ABC-2")
     assert result == {"links": [{"key": "ABC-9", "relation": "blocks", "status": "Open"}]}
+
+
+def entry(n: int, *items: dict[str, Any]) -> dict[str, Any]:
+    return {"id": str(n), "created": ISO, "author": USER, "items": list(items)}
+
+
+def change(field: str, old: str | None, new: str | None) -> dict[str, Any]:
+    return {"field": field, "fromString": old, "toString": new}
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_history_drops_tal_links_moves_and_person_names(
+    router: respx.MockRouter,
+) -> None:
+    rows = [
+        entry(1, change("Link", None, "This issue blocks TAL-4")),
+        entry(2, change("Link", None, "This issue relates to ABC-9")),
+        entry(3, change("summary", "see OTH-3", "new")),
+        entry(4, change("assignee", "Ann Example", "Bob Example")),
+        entry(5, change("status", "Open", "Done"), change("reporter", "Cy Example", None)),
+    ]
+    conn, _ = jira(router, rows)
+    result = await conn.live_lookup("history", "ABC-2")
+    assert [h["items"] for h in result["history"]] == [
+        [{"field": "status", "from": "Open", "to": "Done"}]
+    ]
+    text = json.dumps(result)
+    for leaked in ("TAL", "OTH", "Example", "ABC-9"):
+        assert leaked not in text
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_history_before_a_move_out_of_tal_is_dropped(
+    router: respx.MockRouter,
+) -> None:
+    rows = [
+        entry(1, change("status", "Open", "In progress")),
+        entry(2, change("Key", "TAL-5", "ABC-2"), change("project", "Secret", "Abc")),
+        entry(3, change("status", "In progress", "Done")),
+    ]
+    conn, _ = jira(router, rows)
+    result = await conn.live_lookup("history", "ABC-2")
+    assert [h["items"] for h in result["history"]] == [
+        [{"field": "status", "from": "In progress", "to": "Done"}]
+    ]
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_history_cap_keeps_the_newest_entries_and_cuts_long_values(
+    router: respx.MockRouter,
+) -> None:
+    rows = [entry(n, change("description", None, f"v{n}")) for n in range(1, 701)]
+    rows[-1] = entry(700, change("description", None, "x" * 900))
+    conn, _ = jira(router, rows)
+    history = (await conn.live_lookup("history", "ABC-2"))["history"]
+    assert len(history) == 500
+    assert history[0]["items"][0]["to"] == "v201"
+    assert history[-1]["items"][0]["to"] == "x" * 500
 
 
 @pytest.mark.req("REQ-039")
@@ -195,6 +269,62 @@ async def test_req039_result_reaches_the_model_but_not_the_saved_state(
     state = (await graph.aget_state({"configurable": {"thread_id": "t1"}})).values["messages"]
     assert [x.content for x in state if isinstance(x, ToolMessage)] == [REMOVED]
     assert state[-1].content == "The comment says live."
+
+
+class ListWriter:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    async def write(self, event: AuditEvent) -> None:
+        self.events.append(event)
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_audit_rows_hold_no_lookup_result(router: respx.MockRouter) -> None:
+    conn, _ = jira(router)
+    tools = build_live_lookup_tools(conn, conn)
+    m = model(
+        lookup_call(JIRA_TOOL, {"kind": "comments", "issue_key": "ABC-2"}),
+        AIMessage("The comment says live."),
+    )
+    writer = ListWriter()
+    callback = AuditCallback(writer, lambda *_: Decimal(0), "tenant-one", "user-a")  # type: ignore[arg-type]
+    graph = build_graph(m, tools, InMemorySaver())
+    await ask(graph, "What is the comment?", "t1", callbacks=[callback])
+    assert any('"body": "live"' in str(x.content) for x in m.seen[1])  # the model saw it
+    assert writer.events
+    stored = " ".join(e.input_summary for e in writer.events)
+    assert "<data" not in stored
+    assert '"body"' not in stored
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_two_turns_on_one_thread_do_not_share_results(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = jira(router)
+    tools = build_live_lookup_tools(conn, conn)
+    call = lookup_call(JIRA_TOOL, {"kind": "comments", "issue_key": "ABC-2"})
+    m = model(call, AIMessage("a"), delay=0.05)
+    graph = build_graph(m, tools, InMemorySaver())
+    first = asyncio.create_task(ask(graph, "q1", "t1"))
+    await asyncio.sleep(0.01)
+    await ask(graph, "q2", "t1")  # ends first and forgets its own results only
+    await first
+    assert not _RAW
+
+
+@pytest.mark.req("REQ-039")
+def test_req039_rebuilt_tool_messages_keep_their_status() -> None:
+    failed = ToolMessage("boom", tool_call_id="c1", name=JIRA_TOOL, status="error")
+    hidden = hide_results([failed], "r1")
+    assert isinstance(hidden[0], ToolMessage)
+    assert (hidden[0].content, hidden[0].status) == (REMOVED, "error")
+    restored = restore_results(hidden, "r1")
+    assert isinstance(restored[0], ToolMessage)
+    assert (restored[0].content, restored[0].status) == ("boom", "error")
+    forget_results("r1")
+    assert not _RAW
 
 
 @pytest.mark.req("REQ-039")
