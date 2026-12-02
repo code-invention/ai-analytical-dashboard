@@ -15,6 +15,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
+from aiad.connectors.hubspot.connector import POST_ALLOWLIST as HUBSPOT_POSTS
 from aiad.sync.backfill import run_backfill
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.credentials import CredentialError, seal
@@ -91,6 +92,14 @@ def respond(request: httpx.Request) -> httpx.Response:
     if path in MOCO_FILES and request.url.params.get("page", "1") == "1":
         data = json.loads((MOCO_FIXTURES / f"{MOCO_FILES[path]}.json").read_text())
         return httpx.Response(200, json=data)
+    if path == "/crm/v3/owners":
+        owner = {
+            "id": "1",
+            "email": "owner@example.invalid",
+            "firstName": "Ada",
+            "lastName": "Test",
+        }
+        return httpx.Response(200, json={"results": [owner]})
     if path == "/v1/search":
         return httpx.Response(200, json={"results": [], "has_more": False})
     return httpx.Response(200, json=[] if path.startswith("/api/") else {})
@@ -144,7 +153,7 @@ def rows(owner: Engine, sql: str, **params: Any) -> list[Any]:
 
 @pytest.fixture
 def recorder() -> Iterator[CallRecorder]:
-    recorder = CallRecorder(respond, allowed_posts={"/v1/search"})
+    recorder = CallRecorder(respond, allowed_posts={"/v1/search", *HUBSPOT_POSTS})
     with respx.mock(assert_all_called=False) as router:
         recorder.install(router)
         yield recorder
@@ -154,7 +163,12 @@ def recorder() -> Iterator[CallRecorder]:
 @pytest.mark.req("REQ-008")
 @pytest.mark.parametrize(
     ("source", "config"),
-    [("moco", MOCO_CONFIG), ("jira", JIRA_CONFIG), ("notion", NOTION_CONFIG)],
+    [
+        ("moco", MOCO_CONFIG),
+        ("jira", JIRA_CONFIG),
+        ("notion", NOTION_CONFIG),
+        ("hubspot", {}),
+    ],
 )
 async def test_req007_req008_backfill_then_incremental_succeed_for_each_source(
     owner: Engine,
@@ -208,7 +222,12 @@ async def test_req007_a_successful_run_queues_one_people_match_without_duplicate
 @pytest.mark.req("REQ-007")
 @pytest.mark.parametrize(
     ("source", "config", "queued"),
-    [("moco", MOCO_CONFIG, 1), ("jira", JIRA_CONFIG, 1), ("notion", NOTION_CONFIG, 0)],
+    [
+        ("moco", MOCO_CONFIG, 1),
+        ("jira", JIRA_CONFIG, 1),
+        ("notion", NOTION_CONFIG, 0),
+        ("hubspot", {}, 0),
+    ],
 )
 async def test_req007_moco_and_jira_runs_queue_one_aggregate_refresh_without_duplicates(
     owner: Engine,
@@ -228,14 +247,30 @@ async def test_req007_moco_and_jira_runs_queue_one_aggregate_refresh_without_dup
 
 
 @pytest.mark.req("REQ-007")
-async def test_req007_teamos_run_queues_no_people_match(
+@pytest.mark.parametrize(("source", "config"), [("notion", NOTION_CONFIG), ("hubspot", {})])
+async def test_req007_teamos_and_hubspot_runs_queue_no_people_match(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    source: str,
+    config: dict[str, Any],
+) -> None:
+    seed(owner, source, config)
+    await run(worker_engine, "sync.backfill", source)
+    assert not rows(owner, JOBS)
+
+
+@pytest.mark.req("REQ-006")
+@pytest.mark.req("REQ-007")
+async def test_req006_a_hubspot_backfill_writes_owner_rows_to_raw(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
     recorder: CallRecorder,
 ) -> None:
-    seed(owner, "notion", NOTION_CONFIG)
-    await run(worker_engine, "sync.backfill", "notion")
-    assert not rows(owner, JOBS)
+    seed(owner, "hubspot", {})
+    await run(worker_engine, "sync.backfill", "hubspot")
+    sql = "SELECT entity, source_id FROM raw.record WHERE tenant_id = :t AND source = 'hubspot'"
+    assert [tuple(r) for r in rows(owner, sql)] == [("owner", "1")]
 
 
 @pytest.mark.req("REQ-070")
@@ -427,7 +462,12 @@ def _setup(
     *,
     for_sync: bool = True,
 ) -> ConnectorSetup:
-    base = {"moco": "acme.mocoapp.com", "jira": "acme.atlassian.net", "notion": "api.notion.com"}
+    base = {
+        "moco": "acme.mocoapp.com",
+        "jira": "acme.atlassian.net",
+        "notion": "api.notion.com",
+        "hubspot": "api.hubapi.com",
+    }
     budget = RequestBudget(limit=10, window_seconds=60)
 
     async def no_pages() -> frozenset[str]:
@@ -448,6 +488,7 @@ def _setup(
         ("jira", {"sprintField": 1}, {"secret": "s", "account": "a"}, ValueError),
         ("notion", {}, {"secret": "s"}, ValueError),
         ("notion", {"projectsDatabaseId": "a" * 32}, {"secret": "s"}, ValueError),
+        ("hubspot", {}, {"account": "a"}, CredentialError),
     ],
 )
 async def test_req070_a_factory_rejects_a_bad_setup_before_any_client_exists(
@@ -456,6 +497,20 @@ async def test_req070_a_factory_rejects_a_bad_setup_before_any_client_exists(
     with pytest.raises(error):
         async with FACTORIES[source](_setup(source, config, credentials)):
             pass
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_hubspot_requests_carry_the_bearer_token_and_refuse_other_posts(
+    recorder: CallRecorder,
+) -> None:
+    async with FACTORIES["hubspot"](_setup("hubspot", {}, CREDS)) as connector:
+        assert [p async for p in connector.backfill(None)]
+        client = connector._client  # type: ignore[attr-defined]
+        with pytest.raises(Exception, match="allow"):
+            await client.request("POST", "/crm/v3/objects/contacts/search", json={})
+    assert recorder.calls
+    assert {c.headers["Authorization"] for c in recorder.calls} == {"Bearer s"}
+    assert all(c.url.path != "/crm/v3/objects/contacts/search" for c in recorder.calls)
 
 
 @pytest.mark.req("REQ-070")
