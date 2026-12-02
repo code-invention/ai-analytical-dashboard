@@ -3,7 +3,7 @@ key: AIAD-286
 type: task
 title: "CI: cache the Playwright browsers or retry apt so an Ubuntu mirror
   outage does not fail CI"
-status: ready
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -27,3 +27,6 @@ Brief: [docs/tasks/AIAD-286.md](../../tasks/AIAD-286.md) · Sprint: 2
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-01 (devops-engineer): ready -> in_progress
+- 2026-12-01: in_progress -> in_review
+- 2026-12-01: in_review -> done
