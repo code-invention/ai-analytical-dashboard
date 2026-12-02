@@ -2,7 +2,7 @@
 key: AIAD-292
 type: task
 title: Fix critical CVEs in the web and api images (curl, zlib, libc6, sqlite)
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -31,3 +31,4 @@ AIAD-278 (image scan gate), AIAD-252 (apk-upgrade layer).
 - 2026-12-02: re-keyed from AIAD-291
 - 2026-12-02 (devops-engineer): Local Grype (anchore/grype:latest, 2026-12-02) on the built images: web image 11baea01f0cc 0 CRITICAL; api image f4db9e49812a 0 CRITICAL (python:3.12-slim-trixie). deploy/tests: 37 passed, 27 skipped.
 - 2026-12-02 (devops-engineer): nginx -t on the built web image with frontend/nginx.conf: syntax ok, test successful.
+- 2026-12-02 (devops-engineer): in_review -> done
