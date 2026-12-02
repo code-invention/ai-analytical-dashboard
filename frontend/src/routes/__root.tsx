@@ -32,6 +32,11 @@ function Shell({ children }: { children: ReactNode }) {
                 {strings.navMetrics}
               </Link>
             </li>
+            <li>
+              <Link to="/chat" className="rounded-xs px-2 py-1 underline-offset-4 hover:underline">
+                {strings.navChat}
+              </Link>
+            </li>
           </ul>
         </nav>
         {user && (user.roles.includes('admin') || user.roles.includes('management')) && <FreshnessIndicator />}
