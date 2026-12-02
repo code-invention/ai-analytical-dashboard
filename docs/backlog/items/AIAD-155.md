@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-155.md](../../tasks/AIAD-155.md) · Requirements: REQ-01
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-155.md.
 - 2026-11-30 (planner): Done-when added: a config update cannot set or remove config.areas (REQ-086, OQ-47a).
 - 2026-12-01 (orchestrator): added dependency AIAD-271 (follow-up from the AIAD-270 reviews)
+- 2026-12-02 (backend-engineer): AIAD-271: validate the request body against the OpenAPI schema and the per-source allowed keys before parse_config, return 422 for TAL in projects, then merge, parse, write (see architecture.md §5.0)
