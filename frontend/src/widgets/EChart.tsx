@@ -3,13 +3,12 @@ import { BarChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
+import { chartColors, chartTextStyle } from '@/lib/theme';
 import type { QueryResult } from './types';
 
 echarts.use([LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, AriaComponent, SVGRenderer]);
 
 const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow'];
-// Each colour has at least 3:1 contrast on white (WCAG 1.4.11).
-export const SERIES_COLORS = ['#0b5cad', '#b45309', '#047857', '#7c3aed', '#be123c', '#475569'];
 const MAX_DESCRIBED_POINTS = 20;
 const SIZE = { width: 560, height: 320 };
 
@@ -26,22 +25,25 @@ function describe(label: string, data: QueryResult): string {
 
 export function buildOption(type: 'line' | 'bar', data: QueryResult, label: string): echarts.EChartsCoreOption {
   const series = data.columns.slice(1);
+  const text = chartTextStyle();
   return {
     animation: false,
+    textStyle: text.textStyle,
     // Decal patterns keep series apart without colour (REQ-076).
-    color: SERIES_COLORS,
+    color: chartColors(),
     aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
     tooltip: { trigger: 'axis' },
     // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
-    legend: { show: series.length > 1, top: 0 },
+    legend: { show: series.length > 1, top: 0, ...text.legend },
     grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },
     xAxis: {
       type: 'category',
       axisTick: { show: true },
       data: data.rows.map((r) => String(r[0] ?? '')),
       name: data.columns[0],
+      ...text.xAxis,
     },
-    yAxis: { type: 'value' },
+    yAxis: { type: 'value', ...text.yAxis },
     series: series.map((name, i) => ({
       name,
       type,

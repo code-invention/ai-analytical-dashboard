@@ -28,7 +28,7 @@ function NewDraftForm({ metricKey }: { metricKey: string }) {
         onChange={(e) => setText(e.target.value)}
         maxLength={4000}
         rows={4}
-        className="w-full rounded border border-slate-400 p-2"
+        className="w-full rounded-xs border border-border-control p-2"
       />
       <Button type="submit" variant="outline" disabled={!text.trim() || add.isPending}>
         {s.createDraft}
@@ -74,7 +74,7 @@ function MetricDetail({
         <dd>{m.approvedAt ? m.approvedAt.slice(0, 10) : s.none}</dd>
       </dl>
       {draft && m.pendingDraft && (
-        <div className="mt-4 rounded border border-slate-300 p-3">
+        <div className="mt-4 rounded-xs border border-border-default p-3">
           <h3 className="font-medium">{s.pendingDraftTitle(draft.version)}</h3>
           <p className="mt-1">{draft.definitionText}</p>
         </div>
@@ -114,10 +114,10 @@ export function MetricsScreen() {
                   type="button"
                   aria-pressed={selected === m.key}
                   onClick={() => setSelected(m.key)}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-slate-100 aria-pressed:bg-slate-200"
+                  className="flex w-full items-center justify-between rounded-xs px-2 py-1 text-left hover:bg-bg-subtle aria-pressed:bg-bg-muted"
                 >
                   <span>{metricLabel(m.key)}</span>
-                  <span className="text-sm text-slate-700">
+                  <span className="text-sm text-text-secondary">
                     {m.definition_status === 'approved' ? s.approved : s.draft}
                   </span>
                 </button>

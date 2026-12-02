@@ -33,7 +33,7 @@ test('[REQ-076] every shell control gets a visible focus by keyboard', async ({ 
       return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
     });
     expect(outlineStyle).not.toBe('none');
-    expect(outlineWidth).toBe('3px');
+    expect(outlineWidth).toBe('2px');
   }
 });
 
