@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from psycopg import AsyncConnection, sql
 
@@ -32,7 +32,7 @@ from aiad.agent.tools.live_lookup import (
     hide_results,
     restore_results,
 )
-from aiad.audit.callback import AuditCallback
+from aiad.audit.callback import AuditCallback, _last_summarizable
 from aiad.audit.writer import AuditEvent
 from aiad.connectors.jira.connector import JiraConnector
 from aiad.sync.budget import RequestBudget
@@ -166,20 +166,67 @@ async def test_req039_history_drops_tal_links_moves_and_person_names(
         assert leaked not in text
 
 
+def tal_move() -> dict[str, Any]:
+    return entry(2, change("Key", "TAL-5", "ABC-2"), change("project", "Secret", "Abc"))
+
+
 @pytest.mark.req("REQ-039")
-async def test_req039_history_before_a_move_out_of_tal_is_dropped(
+@pytest.mark.parametrize("kind", ["history", "comments", "attachments"])
+async def test_req039_issue_that_was_ever_in_tal_returns_nothing(
+    router: respx.MockRouter, kind: str
+) -> None:
+    rows = [entry(1, change("status", "Open", "Done")), tal_move()]
+    conn, _ = jira(router, rows)
+    assert await conn.live_lookup(kind, "ABC-2") == {}
+
+
+@pytest.mark.req("REQ-039")
+@pytest.mark.parametrize("kind", ["history", "comments", "attachments"])
+async def test_req039_changelog_over_the_page_cap_returns_nothing(
+    router: respx.MockRouter, kind: str
+) -> None:
+    rows = [entry(n, change("description", None, "x")) for n in range(1, 2501)]
+    conn, _ = jira(router, rows)
+    assert await conn.live_lookup(kind, "ABC-2") == {}
+
+
+@pytest.mark.req("REQ-039")
+@pytest.mark.parametrize("kind", ["history", "comments", "attachments"])
+async def test_req039_empty_or_unreadable_changelog_page_returns_nothing(
+    router: respx.MockRouter, kind: str
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/changelog"):
+            start = int(request.url.params["startAt"])
+            page = [entry(n, change("status", "A", "B")) for n in range(100)]
+            values = page if start == 0 else []
+            return httpx.Response(200, json={"total": 300, "values": values})
+        return jira_responder(request)
+
+    conn, _ = jira(router)
+    router.route(host="synthetic.atlassian.net").mock(side_effect=respond)
+    assert await conn.live_lookup(kind, "ABC-2") == {}
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_unparseable_changelog_total_returns_nothing(
     router: respx.MockRouter,
 ) -> None:
-    rows = [
-        entry(1, change("status", "Open", "In progress")),
-        entry(2, change("Key", "TAL-5", "ABC-2"), change("project", "Secret", "Abc")),
-        entry(3, change("status", "In progress", "Done")),
-    ]
-    conn, _ = jira(router, rows)
-    result = await conn.live_lookup("history", "ABC-2")
-    assert [h["items"] for h in result["history"]] == [
-        [{"field": "status", "from": "In progress", "to": "Done"}]
-    ]
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/changelog"):
+            return httpx.Response(200, json={"total": "many", "values": [HISTORY]})
+        return jira_responder(request)
+
+    conn, _ = jira(router)
+    router.route(host="synthetic.atlassian.net").mock(side_effect=respond)
+    assert await conn.live_lookup("comments", "ABC-2") == {}
+
+
+@pytest.mark.req("REQ-039")
+def test_req039_audit_summary_of_only_data_blocks_is_empty() -> None:
+    block = data_block("jira", "comments", "ABC-2", {"body": "x"})
+    blocks: list[BaseMessage] = [ToolMessage(block, tool_call_id="c")]
+    assert _last_summarizable(blocks) == ""
 
 
 @pytest.mark.req("REQ-039")
@@ -388,35 +435,6 @@ async def test_req039_history_drops_multi_user_picker_and_jsm_ids(
 
 
 @pytest.mark.req("REQ-039")
-async def test_req039_comments_and_attachments_from_before_a_move_out_of_tal_are_dropped(
-    router: respx.MockRouter,
-) -> None:
-    moved = entry(2, change("Key", "TAL-5", "ABC-2"))
-    moved["created"] = "2026-01-06T09:00:00.000+0000"
-    old, new = "2026-01-05T09:00:00.000+0000", "2026-01-07T09:00:00.000+0000"
-    conn, _ = jira(router, [moved])
-    comments = [
-        {"body": "tal text", "created": old, "author": USER},
-        {"body": "abc text", "created": new, "author": USER},
-    ]
-
-    def respond(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/comment"):
-            return httpx.Response(200, json={"total": 2, "comments": comments})
-        if request.url.params.get("fields") == "attachment":
-            files = [{**ATTACHMENT, "filename": "tal.pdf", "created": old}]
-            files.append({**ATTACHMENT, "filename": "abc.pdf", "created": new})
-            return httpx.Response(200, json={"fields": {"attachment": files}})
-        return jira_responder(request, [moved])
-
-    router.route(host="synthetic.atlassian.net").mock(side_effect=respond)
-    result = await conn.live_lookup("comments", "ABC-2")
-    assert [c["body"] for c in result["comments"]] == ["abc text"]
-    result = await conn.live_lookup("attachments", "ABC-2")
-    assert [a["filename"] for a in result["attachments"]] == ["abc.pdf"]
-
-
-@pytest.mark.req("REQ-039")
 async def test_req039_moved_issue_is_refused_before_any_detail_field_is_requested(
     router: respx.MockRouter,
 ) -> None:
@@ -424,15 +442,6 @@ async def test_req039_moved_issue_is_refused_before_any_detail_field_is_requeste
     assert await conn.live_lookup("attachments", "ABC-77") == {}
     fields = [c.url.params.get("fields") for c in recorder.calls if "fields" in c.url.params]
     assert fields == ["project"]
-
-
-@pytest.mark.req("REQ-039")
-async def test_req039_history_reads_only_the_newest_pages(router: respx.MockRouter) -> None:
-    rows = [entry(n, change("description", None, f"v{n}")) for n in range(1, 2001)]
-    conn, recorder = jira(router, rows)
-    await conn.live_lookup("history", "ABC-2")
-    starts = [int(c.url.params["startAt"]) for c in recorder.calls if "changelog" in c.url.path]
-    assert min(starts[1:]) == 1500
 
 
 @pytest.mark.req("REQ-069")

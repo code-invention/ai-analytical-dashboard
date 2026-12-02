@@ -24,6 +24,8 @@ DEFAULT_SPRINT_FIELD = "customfield_10020"
 PAGE_SIZE = 100
 MAX_COMMENT_PAGES = 20
 MAX_HISTORY_ENTRIES = 500
+# Pages of the changelog read to prove an issue was never in TAL; beyond it nothing is served.
+MAX_CHANGELOG_PAGES = 20
 # Extra issue fields each live lookup kind needs besides the project.
 _LIVE_FIELDS = {
     "comments": "",
@@ -120,49 +122,54 @@ class JiraConnector:
             )
             detail.raise_for_status()
             fields = detail.json().get("fields") or {}
-        if kind == "attachments":
-            since = await self._moved_in_at(ref)
-            attachments = mapping.created_after(fields.get("attachment") or [], since)
-            return {"attachments": [mapping.map_attachment(a) for a in attachments]}
         if kind == "links":
             links = (
                 mapping.map_link(link, self._projects) for link in fields.get("issuelinks") or []
             )
             return {"links": [link for link in links if link is not None]}
+        # History, comments and attachments: nothing unless the whole changelog shows an issue
+        # that was never in TAL or an unselected project (Tech Lead decision, fail closed).
+        changelog = await self._clean_changelog(ref)
+        if changelog is None:
+            return {}
         if kind == "history":
-            return {"history": await self._live_history(ref)}
+            mapped = (
+                mapping.map_history(e, self._projects) for e in changelog[-MAX_HISTORY_ENTRIES:]
+            )
+            return {"history": [e for e in mapped if e["items"]]}
+        if kind == "attachments":
+            return {
+                "attachments": [mapping.map_attachment(a) for a in fields.get("attachment") or []]
+            }
         return {"comments": await self._live_comments(ref)}
 
-    async def _history_after_move(self, ref: str) -> tuple[list[Mapping[str, Any]], int]:
-        """The newest changelog entries and the index after the last move out of TAL."""
-        # /changelog pages oldest first: read `total` and start so that the newest entries remain.
+    async def _clean_changelog(self, ref: str) -> list[Mapping[str, Any]] | None:
+        """The whole changelog, or None when it cannot be read fully within the page cap or the
+        issue was ever in TAL or in a project that is not selected."""
         path = f"/rest/api/3/issue/{ref}/changelog"
-        head = await self._client.get(path, params={"startAt": 0, "maxResults": 1})
-        head.raise_for_status()
-        total = int(head.json().get("total") or 0)
-        first = max(0, total - MAX_HISTORY_ENTRIES)
-        raw: list[Mapping[str, Any]] = []
-        while first + len(raw) < total:
+        entries: list[Mapping[str, Any]] = []
+        total: int | None = None
+        for _ in range(MAX_CHANGELOG_PAGES):
             response = await self._client.get(
-                path, params={"startAt": first + len(raw), "maxResults": PAGE_SIZE}
+                path, params={"startAt": len(entries), "maxResults": PAGE_SIZE}
             )
             response.raise_for_status()
-            values = response.json().get("values", [])
+            body = response.json()
+            try:
+                total = int(body.get("total"))
+            except (TypeError, ValueError):
+                return None
+            values = body.get("values") or []
             if not values:
                 break
-            raw.extend(values)
-        moves = (i + 1 for i, e in enumerate(raw) if mapping.history_moved_in(e, self._projects))
-        return raw, max(moves, default=0)
-
-    async def _live_history(self, ref: str) -> list[dict[str, Any]]:
-        raw, start = await self._history_after_move(ref)
-        mapped = (mapping.map_history(e, self._projects) for e in raw[start:])
-        return [e for e in mapped if e["items"]]
-
-    async def _moved_in_at(self, ref: str) -> str | None:
-        """Time of the last move out of TAL or an unselected project; older text is not served."""
-        raw, start = await self._history_after_move(ref)
-        return str(raw[start - 1].get("created")) if start else None
+            entries.extend(values)
+            if len(entries) >= total:
+                break
+        if total is None or len(entries) != total:
+            return None
+        if any(mapping.history_moved_in(e, self._projects) for e in entries):
+            return None
+        return entries
 
     async def _live_comments(self, ref: str) -> list[dict[str, Any]]:
         comments: list[Mapping[str, Any]] = []
@@ -177,8 +184,7 @@ class JiraConnector:
             comments.extend(values)
             if not values or len(comments) >= int(body.get("total") or 0):
                 break
-        since = await self._moved_in_at(ref)
-        return [mapping.map_comment(c) for c in mapping.created_after(comments, since)]
+        return [mapping.map_comment(c) for c in comments]
 
     def _jql(self, since: str | None) -> str:
         projects = ", ".join(f'"{p}"' for p in self._projects)

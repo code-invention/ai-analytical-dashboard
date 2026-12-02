@@ -22,6 +22,8 @@
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+- Tech Lead decision (2026-12-02): live lookups return no history, comments or attachments for an issue that was ever in TAL or in a project that is not selected (any Key or project move from such a project), or whose changelog cannot be read fully within `MAX_CHANGELOG_PAGES` (an empty or unreadable page counts as unreadable). The model gets a neutral "No result.". Otherwise they are returned, history capped to the newest 500 entries, with person and account-ID items filtered.
+- Tech Lead decision (2026-12-02): the PR size overrun (about +800 lines against 400) is accepted.
 
 ## Out of scope
 - Anything not named in the Goal; note it as a comment on the item instead.

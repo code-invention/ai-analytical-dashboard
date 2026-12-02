@@ -7,7 +7,6 @@ enter the result, and `ALLOWLISTS` repeats the same names for the single raw wri
 
 import re
 from collections.abc import Collection, Iterator, Mapping
-from datetime import UTC, datetime
 from typing import Any
 
 # Constant, not configuration: the TAL project is never synced (REQ-004, REQ-077).
@@ -159,29 +158,6 @@ def history_moved_in(raw: Mapping[str, Any], selected: Collection[str]) -> bool:
         and _names_foreign_issue([i.get("fromString")], selected)
         for i in raw.get("items") or []
     )
-
-
-def _when(value: Any) -> datetime | None:
-    try:
-        parsed = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def created_after(
-    rows: Collection[Mapping[str, Any]], since: str | None
-) -> list[Mapping[str, Any]]:
-    """Rows created after `since`; with no `since` all rows. An unreadable time is dropped."""
-    if since is None:
-        return list(rows)
-    cut = _when(since)
-    kept = []
-    for row in rows:
-        made = _when(row.get("created"))
-        if cut is not None and made is not None and made > cut:
-            kept.append(row)
-    return kept
 
 
 def map_history(

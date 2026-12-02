@@ -45,10 +45,6 @@ def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     ]
 
 
-def _thread(config: RunnableConfig) -> str:
-    return str(config["configurable"]["thread_id"])
-
-
 def _run(config: RunnableConfig) -> str:
     """The ID of this turn: two turns on one thread must not share lookup results."""
     run_id = config["configurable"].get("run_id")
