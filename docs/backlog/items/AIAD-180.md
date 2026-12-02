@@ -2,7 +2,7 @@
 key: AIAD-180
 type: task
 title: Build the dashboard list, create, add-widget and share screens
-status: backlog
+status: ready
 parent: AIAD-45
 labels:
   - frontend
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-180.md](../../tasks/AIAD-180.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
