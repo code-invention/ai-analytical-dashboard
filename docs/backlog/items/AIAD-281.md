@@ -2,13 +2,14 @@
 key: AIAD-281
 type: task
 title: Map Jira records from raw into core after each sync page (AIAD-274 Part B)
-status: in_progress
+status: in_review
 parent: AIAD-20
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/161
 ---
 ## Goal
 Part B of AIAD-274: map Jira sprints, issues and issue status changes from `raw.record` into `core` after each sync page, through a `jira` entry in `HOOKS`. Part A (TeamOS) merged as PR #138 and closed AIAD-274. Jira is optional and not used now (Tech Lead 2026-11-26).
@@ -31,3 +32,4 @@ Brief: [docs/tasks/AIAD-281.md](../../tasks/AIAD-281.md) (restates the Part B se
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-281.md)
 - 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
