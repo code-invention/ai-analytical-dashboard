@@ -41,6 +41,26 @@ A manual run (`gh workflow run deploy-dev.yml --ref development`) deploys the ti
 
 To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.
 
+## Image scan (AIAD-278)
+
+The `scan` job runs between `build` and `deploy` in `deploy-dev` and `promote-staging`. It scans the `web` and `api` images that the run built. It scans by digest, not by tag. It runs Grype and checks the report with the gate step.
+
+The run fails before `deploy` when:
+
+- an image has a CRITICAL finding that no valid allowlist entry covers;
+- an allowlist entry is past its expiry date, even when no finding uses it;
+- the allowlist or the Grype report is missing or malformed.
+
+HIGH findings do not fail the run.
+
+To accept a finding, the Tech Lead decides first. Then add one object to `deploy/image-scan-allowlist.json` in a reviewed PR:
+
+```json
+{"id": "CVE-2026-0000", "package": "brotli-libs", "image": "web", "expires": "2026-12-18", "decision": "ADR-016"}
+```
+
+An entry covers a finding only when `id`, `package` and `image` all match. `expires` is a UTC date. The entry is valid up to and including that day. Set a short expiry. Remove the entry when the image no longer has the finding. The job shows each covered finding as a warning with its expiry date.
+
 ## Nightly reconciliation (AIAD-154)
 
 The `sync.reconcile` job runs at 02:00 (Europe/Berlin) for each enabled connector. It also runs when an Admin excludes a TeamOS page.
