@@ -40,3 +40,16 @@ Dev deploys a `development` commit only after the `ci` workflow succeeded on the
 A manual run (`gh workflow run deploy-dev.yml --ref development`) deploys the tip of `development`. The run fails if `ci` has no successful push run on that SHA. To deploy after a red `ci`, fix the cause and merge. Do not bypass the gate.
 
 To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.
+
+## Nightly reconciliation (AIAD-154)
+
+The `sync.reconcile` job runs at 02:00 (Europe/Berlin) for each enabled connector. It also runs when an Admin excludes a TeamOS page.
+
+1. The job asks the source which records still exist.
+2. It deletes the records that are missing from `raw`, `core`, the document chunks and the curated aggregates. A deselected Jira project and an excluded TeamOS page are deleted the same way.
+3. It does not touch a source entity that the connector did not list, for example a MOCO area that is off.
+4. If the source call fails, the job deletes nothing and the run shows as failed.
+
+The counts are in `app.sync_run` (`job_type = 'reconcile'`): `counts -> <entity> ->> 'deleted'` is the number of deleted raw records.
+
+To recover from a wrong listing, run the backfill for the source again. The backfill rebuilds `raw` and `core` from the source. The index job rebuilds the chunks of TeamOS pages.

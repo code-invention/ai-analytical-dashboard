@@ -531,3 +531,17 @@ async def test_req008_naive_since_is_rejected(router: respx.MockRouter) -> None:
     conn, _ = build(router, ["ABC"], {})
     with pytest.raises(ValueError, match="timezone-aware"):
         conn.incremental(None, datetime(2026, 11, 30, 10, 0))
+
+
+@pytest.mark.req("REQ-010")
+async def test_req010_list_projects_reads_every_page_of_the_project_search(
+    router: respx.MockRouter,
+) -> None:
+    first = {"values": [{"key": "ABC", "name": "Synthetic"}], "isLast": False}
+    last = {"values": [{"key": "TAL", "name": "Excluded"}, {"key": "XYZ"}], "isLast": True}
+    router.get("/rest/api/3/project/search").mock(
+        side_effect=[httpx.Response(200, json=first), httpx.Response(200, json=last)]
+    )
+    client = SourceClient("jira", BASE, RequestBudget(limit=10_000, window_seconds=60))
+    conn = JiraConnector(client, [])
+    assert await conn.list_projects() == [("ABC", "Synthetic"), ("TAL", "Excluded"), ("XYZ", "XYZ")]

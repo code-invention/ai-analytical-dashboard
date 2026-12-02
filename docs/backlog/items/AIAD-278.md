@@ -30,4 +30,4 @@ Brief: [docs/tasks/AIAD-278.md](../../tasks/AIAD-278.md) · Sprint: 2 · Branch:
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-278.md)
-- 2026-12-02 (devops-engineer): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)

@@ -105,7 +105,7 @@ The `web` UI uses the Code Invention design system in Claude Design (Tech Lead, 
 
 ### 3.1 Schemas and main tables
 
-Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (REQ-016). The `agent` schema holds the library-managed LangGraph checkpointer tables (see 3.3). Sizes are planning estimates per tenant with 24 months of history.
+Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (REQ-016). The `agent` schema holds the LangGraph checkpointer tables. Alembic migration 0024 creates them as `aiad_owner` from the DDL of the pinned library version (see 3.3); the application never calls `setup()`. Sizes are planning estimates per tenant with 24 months of history.
 
 | Schema | Tables (planning level) | Notes |
 | --- | --- | --- |

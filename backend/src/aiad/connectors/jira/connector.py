@@ -60,6 +60,13 @@ class JiraConnector:
     async def test_connection(self) -> bool:
         return (await self._client.get("/rest/api/3/myself")).status_code == 200
 
+    async def list_projects(self) -> list[tuple[str, str]]:
+        """(key, name) of every project the account sees, for the Admin selection (REQ-010)."""
+        return [
+            (str(p["key"]), str(p.get("name", p["key"])))
+            async for p in self._paged("/rest/api/3/project/search", {})
+        ]
+
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, incremental=False, since=None)
 

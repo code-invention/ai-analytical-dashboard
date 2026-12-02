@@ -20,7 +20,8 @@ from aiad.model.people_matching import handle_people_match
 from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
-from aiad.sync.scheduler import INCREMENTAL, build_scheduler, build_schedules
+from aiad.sync.reconcile import make_reconcile_handler
+from aiad.sync.scheduler import INCREMENTAL, RECONCILE, build_scheduler, build_schedules
 from aiad.sync.worker import Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
 
@@ -56,6 +57,7 @@ def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
         "people.match": handle_people_match,
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
+        RECONCILE: make_reconcile_handler(engine, open_connector),
     }
 
 
