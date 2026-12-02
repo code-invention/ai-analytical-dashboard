@@ -2,7 +2,7 @@
 key: AIAD-247
 type: task
 title: Store the request ID on audit entries
-status: in_review
+status: done
 parent: AIAD-82
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-247.md](../../tasks/AIAD-247.md) · Requirements: REQ-07
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_progress
 - 2026-12-02: in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
