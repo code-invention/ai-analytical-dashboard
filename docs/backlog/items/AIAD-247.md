@@ -2,7 +2,7 @@
 key: AIAD-247
 type: task
 title: Store the request ID on audit entries
-status: backlog
+status: ready
 parent: AIAD-82
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-247.md](../../tasks/AIAD-247.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-18 (planner): created; split from AIAD-244 (PR #53 review, finding 1). Sprint 2 because it depends on AIAD-160 (sprint-2), which builds app.audit_event.
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)

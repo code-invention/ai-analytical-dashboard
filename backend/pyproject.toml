@@ -20,6 +20,7 @@ dependencies = [
     "cryptography>=43",
     "httpx>=0.27",
     "apscheduler>=3.11,<4",
+    "langgraph==1.2.25",
     "langgraph-checkpoint-postgres==3.2.1",
 ]
 
@@ -76,6 +77,8 @@ markers = [
 [tool.coverage.run]
 source = ["aiad", "migrations"]
 branch = true
+# SQLAlchemy async runs the driver in greenlets; without this, lines after an await go untraced.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 fail_under = 80
