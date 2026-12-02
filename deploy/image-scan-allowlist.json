@@ -1,1 +1,5 @@
-[]
+[
+  {"id": "CVE-2026-5450", "package": "libc6", "image": "api", "expires": "2026-12-16", "decision": "AIAD-291: Debian bookworm marks it won't fix, no fixed version exists; Tech Lead review needed (option: move api base to trixie)"},
+  {"id": "CVE-2026-5450", "package": "libc-bin", "image": "api", "expires": "2026-12-16", "decision": "AIAD-291: Debian bookworm marks it won't fix, no fixed version exists; Tech Lead review needed (option: move api base to trixie)"},
+  {"id": "CVE-2025-7458", "package": "libsqlite3-0", "image": "api", "expires": "2026-12-16", "decision": "AIAD-291: Debian bookworm marks it won't fix, no fixed version exists; api uses PostgreSQL, SQLite library is not called; Tech Lead review needed"}
+]
