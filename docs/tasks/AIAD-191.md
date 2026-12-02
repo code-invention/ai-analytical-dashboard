@@ -2,7 +2,7 @@
 
 **Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-018 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
-**Depends on:** AIAD-157, AIAD-139
+**Depends on:** AIAD-157, AIAD-139, AIAD-291 (registry endpoints: the mapping screen must include the "create AIAD record" actions: create by name, create from an unlinked source record, rename, delete)
 **Scope note (MOCO scope, Management 2026-11-30):** Narrowed. MOCO appears on the mapping screen only as project rows with ID and name from time entries; there are no MOCO clients (REQ-017 partial deferral, OQ-46 decided, Tech Lead 2026-11-30: the mapping screen may use the project ID and name from time entries).
 **Branch:** `feat/AIAD-191-mapping-screens` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
