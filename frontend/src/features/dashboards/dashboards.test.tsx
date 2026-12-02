@@ -145,3 +145,39 @@ it('[REQ-026] move and resize stay inside the 12 column grid', () => {
 it('[REQ-026] an unknown widget id leaves the layout as it is', () => {
   expect(applyAction(base, 'zzz', 'moveDown')).toBe(base);
 });
+
+it('[REQ-026] encodes the dashboard id in the layout path', async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DashboardGrid dashboardId="../x" widgets={widgets} editable renderWidget={(w) => <p>{w.spec.title}</p>} />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(within(group('Hours billed')).getByRole('button', { name: 'Move right' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/dashboards/..%2Fx/layout');
+});
+
+it('[REQ-026] sends layout saves one at a time, in order', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let active = 0;
+  let maxActive = 0;
+  fetchMock.mockImplementation(async () => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    await gate;
+    active--;
+    return new Response(null, { status: 204 });
+  });
+  renderGrid(true);
+  const right = within(group('Hours billed')).getByRole('button', { name: 'Move right' });
+  await userEvent.click(right);
+  await userEvent.click(right);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  expect(maxActive).toBe(1);
+  release();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(savedBody()).toContainEqual({ widgetId: 'w1', x: 2, y: 0, w: 4, h: 3 });
+  expect(maxActive).toBe(1);
+});

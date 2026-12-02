@@ -12,8 +12,10 @@ export interface DashboardWidget {
 
 export function useSaveLayout(dashboardId: string) {
   return useMutation({
+    // Same scope runs saves one after another, so the server ends on the last layout.
+    scope: { id: `layout-${dashboardId}` },
     mutationFn: async (layout: Layout) => {
-      const path = `/api/dashboards/${dashboardId}/layout`;
+      const path = `/api/dashboards/${encodeURIComponent(dashboardId)}/layout`;
       const body = layout.map(({ i, x, y, w, h }) => ({
         widgetId: i,
         x,
@@ -41,7 +43,7 @@ export interface Dashboard {
 export function useDashboard(id: string) {
   return useQuery({
     queryKey: ['dashboards', id],
-    queryFn: () => apiJson<Dashboard>(`/api/dashboards/${id}`),
+    queryFn: () => apiJson<Dashboard>(`/api/dashboards/${encodeURIComponent(id)}`),
     retry: false,
   });
 }

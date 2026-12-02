@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 const tenants = [{ id: 't1', name: 'Tenant One', roles: ['management'] }];
 const widget = (id: string, title: string, x: number) => ({
@@ -42,6 +42,14 @@ async function mockDashboard(page: Page, editable: boolean) {
   return saves;
 }
 
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 30; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
 const moved = (saves: Record<string, number | string>[][]) => saves.at(-1)?.find((l) => l.widgetId === 'w1');
 
 test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves the same layout as the mouse', async ({
@@ -53,12 +61,11 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
     name: 'Layout controls for Hours billed',
   });
 
-  // Keyboard: Tab to the first control, then Enter and Space activate buttons.
-  await controls.getByRole('button', { name: 'Move right' }).focus();
-  await expect(controls.getByRole('button', { name: 'Move right' })).toBeFocused();
+  // Keyboard: real Tab presses reach the controls, then Enter and Space activate buttons.
+  await tabTo(page, controls.getByRole('button', { name: 'Move right' }));
   await page.keyboard.press('Enter');
   await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0, w: 4, h: 3 });
-  await controls.getByRole('button', { name: 'Make taller' }).focus();
+  await tabTo(page, controls.getByRole('button', { name: 'Make taller' }));
   await page.keyboard.press('Space');
   await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0, w: 4, h: 4 });
   await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('status')).toContainText(
