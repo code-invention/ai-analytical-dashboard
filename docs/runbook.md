@@ -39,4 +39,4 @@ Dev deploys a `development` commit only after the `ci` workflow succeeded on the
 
 A manual run (`gh workflow run deploy-dev.yml --ref development`) deploys the tip of `development`. The run fails if `ci` has no successful push run on that SHA. To deploy after a red `ci`, fix the cause and merge. Do not bypass the gate.
 
-To redeploy a commit whose deploy failed, re-run the failed `deploy-dev` run. The re-run keeps the same SHA.
+To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.

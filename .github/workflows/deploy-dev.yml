@@ -11,10 +11,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: deploy-dev
-  cancel-in-progress: false
-
 # Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
 # The deploy job checks out no repository code, so the deploy key never meets code that agents can change.
 jobs:
@@ -78,6 +74,14 @@ jobs:
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    # Concurrency sits on the jobs, not the workflow: GitHub keeps one pending run per group and
+    # cancels the older one. A run whose gate skips must never enter a group, or it could cancel
+    # the pending run for the tip. Only a run that passed the gate (it was the tip then) queues here.
+    # Build and deploy use two groups so a run's deploy never waits behind the next run's build.
+    # Entry order follows gate order, so a newer pending run replaces an older one, never the reverse.
+    concurrency:
+      group: deploy-dev-build
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -120,9 +124,12 @@ jobs:
     name: deploy
     needs: [gate, build]
     runs-on: ubuntu-latest
-    # A hung VPN or VM must not hold the concurrency group for GitHub's 6-hour default.
+    # A hung VPN or VM must not hold the deploy group for GitHub's 6-hour default.
     timeout-minutes: 45
     environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     permissions: {}
     steps:
       # The forced command accepts only "deploy <40-hex SHA>" (AIAD-100, ADR-011) and prints one JSON line.
