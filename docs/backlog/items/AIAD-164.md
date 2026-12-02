@@ -3,7 +3,7 @@ key: AIAD-164
 type: task
 title: "Add run_curated_sql: sqlglot check, aiad_ai role, read-only, timeout,
   row cap, single statement"
-status: ready
+status: in_progress
 parent: AIAD-49
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-164.md](../../tasks/AIAD-164.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Dependency on the parked AIAD-141 replaced (docs review 2026-11-30); see the Scope note in docs/tasks/AIAD-164.md.
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
