@@ -812,8 +812,16 @@ paths:
                 does not belong to the source, and for areas or baseUrl (the credentials endpoint
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
-        "200": { description: Saved }
-        "422": { description: A key is invalid for this source }
+        "200":
+          description: Saved; reconcileQueued is true when changed filters queued a reconcile job
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reconcileQueued: { type: boolean }
+        "404": { description: Unknown source }
+        "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     put:
@@ -916,6 +924,9 @@ paths:
                     name: { type: string }
                     selected: { type: boolean }
                     selectable: { type: boolean }
+        "409": { description: No credentials saved for Jira }
+        "502": { description: The project list could not be read }
+        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/sync-runs:
     get:
       tags: [admin-connectors]
