@@ -2,7 +2,7 @@
 key: AIAD-152
 type: task
 title: Create curated pipeline and delivery health with agg_issue_daily
-status: in_review
+status: done
 parent: AIAD-31
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-152.md](../../tasks/AIAD-152.md) · Requirements: REQ-01
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02: ready -> in_review
 - 2026-12-02 (backend-engineer): v_delivery_health has no per-period view (REQ-019 'per period'); the 0016 seeded draft definitions for delivery_health and pipeline do not match the views and need new text before Management approval (REQ-020)
+- 2026-12-02 (orchestrator): in_review -> done
