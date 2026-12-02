@@ -59,7 +59,9 @@ To accept a finding, the Tech Lead decides first. Then add one object to `deploy
 {"id": "CVE-2026-0000", "package": "brotli-libs", "image": "web", "expires": "2026-12-18", "decision": "ADR-016"}
 ```
 
-An entry covers a finding only when `id`, `package` and `image` all match. `expires` is a UTC date. The entry is valid up to and including that day. Set a short expiry. Remove the entry when the image no longer has the finding. The job shows each covered finding as a warning with its expiry date.
+An entry covers a finding only when `id`, `package` and `image` all match. `expires` is a UTC date. The entry is valid up to and including that day. Set a short expiry. Remove the entry when the image no longer has the finding.
+
+Each run reads the allowlist from the commit it deploys. Dev reads it at `development`. Staging reads it at `main`. A new or changed entry unblocks Staging only after a release PR brings it to `main`. The job shows each covered finding as a warning with its expiry date.
 
 ## Nightly reconciliation (AIAD-154)
 

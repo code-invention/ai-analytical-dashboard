@@ -77,7 +77,7 @@ jobs:
     # Concurrency sits on the jobs, not the workflow: GitHub keeps one pending run per group and
     # cancels the older one. A run whose gate skips must never enter a group, or it could cancel
     # the pending run for the tip. Only a run that passed the gate (it was the tip then) queues here.
-    # Build and deploy use two groups so a run's deploy never waits behind the next run's build.
+    # Build, scan and deploy use three groups so a run's deploy never waits behind the next run's build.
     # Entry order follows gate order, so a newer pending run replaces an older one, never the reverse.
     concurrency:
       group: deploy-dev-build
@@ -130,16 +130,23 @@ jobs:
     needs: [gate, build]
     if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    # Own group, so an older run's slow scan cannot reach deploy after a newer run (AIAD-284).
+    concurrency:
+      group: deploy-dev-scan
+      cancel-in-progress: false
     timeout-minutes: 15
     permissions:
       contents: read
       packages: read
     steps:
-      # The allowlist is data in the repository; the gate runs no repository code.
+      # Check out the allowlist file only: Grype auto-loads .grype.yaml from the working directory,
+      # and a config in the tree could ignore CRITICAL matches.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
+          sparse-checkout: deploy/image-scan-allowlist.json
+          sparse-checkout-cone-mode: false
       - id: names
         run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -175,7 +182,7 @@ jobs:
           if ! jq -e 'type == "array" and all(.[]; type == "object"
               and ([.id, .package, .image, .expires, .decision] | all(type == "string" and length > 0))
               and (.expires | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
-              and ((.expires | strptime("%Y-%m-%d") | strftime("%Y-%m-%d")) == .expires))' \
+              and (((.expires + "T00:00:00Z") | fromdateiso8601 | todate[:10]) == .expires))' \
             "$ALLOWLIST" > /dev/null 2>&1; then
             echo "::error::$ALLOWLIST is missing, is not a JSON array, or has an entry with a missing field or a malformed date."
             exit 1

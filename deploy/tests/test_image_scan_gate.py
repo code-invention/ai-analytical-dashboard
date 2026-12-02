@@ -126,11 +126,13 @@ def test_critical_in_api_report_fails(run_gate):
         {"id": "CVE-2026-0000"},
         [entry(expires="18.12.2026")],
         [entry(expires="2026-02-30")],
+        [entry(expires="2026-13-01")],
+        [entry(expires="2027-02-29")],
         [{k: v for k, v in entry().items() if k != "decision"}],
         [entry(id="")],
         ["CVE-2026-0000"],
     ],
-    ids=["missing", "not-json", "not-array", "bad-format", "bad-date", "missing-field", "empty-id", "string-entry"],
+    ids=["missing", "not-json", "not-array", "bad-format", "bad-date", "bad-month", "bad-leap-day", "missing-field", "empty-id", "string-entry"],
 )
 def test_malformed_allowlist_fails(run_gate, allowlist):
     assert run_gate(allowlist).returncode != 0
@@ -139,3 +141,25 @@ def test_malformed_allowlist_fails(run_gate, allowlist):
 @pytest.mark.parametrize("report", ["missing.json", "report-invalid.json"])
 def test_missing_or_invalid_report_fails(run_gate, report):
     assert run_gate([], web=report).returncode != 0
+
+
+def scan_job(workflow):
+    text = workflow.read_text(encoding="utf-8")
+    return text[text.index("\n  scan:\n") : text.index("\n  deploy:\n")]
+
+
+def test_leap_day_is_a_valid_expiry(run_gate):
+    assert run_gate([entry(expires="2028-02-29")]).returncode == 0
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda w: w.name)
+def test_scan_job_checks_out_only_the_allowlist(workflow):
+    job = scan_job(workflow)
+    assert "sparse-checkout: deploy/image-scan-allowlist.json" in job
+    assert "sparse-checkout-cone-mode: false" in job
+
+
+def test_dev_scan_job_has_its_own_concurrency_group():
+    job = scan_job(WORKFLOWS[0])
+    assert "group: deploy-dev-scan" in job
+    assert "cancel-in-progress: false" in job
