@@ -53,24 +53,32 @@ async def refresh_hours(session: AsyncSession, as_of: date | None = None) -> Non
 
 
 # State at the end of each day since a project's first issue, one row per project and day.
-# The LEFT JOIN keeps days with no open issue, so the latest row is always current.
+# Open days are generated per issue (created day up to the day before it is resolved), then
+# counted per project and day. The day grid keeps days with no open issue, so the latest row is
+# always current. Timestamps convert to Berlin time before they become dates.
 _ISSUES = text(
-    "INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues,"
+    "WITH iss AS (SELECT i.tenant_id, i.project_id, i.sprint_id, lower(i.issue_type) AS kind,"
+    " (i.created_at AT TIME ZONE :tz)::date AS created_day,"
+    " (i.resolved_at AT TIME ZONE :tz)::date AS resolved_day"
+    " FROM core.issue i WHERE i.project_id IS NOT NULL),"
+    " open_days AS (SELECT i.tenant_id, i.project_id, d::date AS day,"
+    " COALESCE(sp.end_date < d::date, false) AS overdue, i.kind = 'bug' AS is_bug,"
+    " d::date - i.created_day AS age"
+    " FROM iss i"
+    " CROSS JOIN LATERAL generate_series(i.created_day::timestamp,"
+    " LEAST(COALESCE(i.resolved_day - 1, :as_of), :as_of)::timestamp, interval '1 day') AS d"
+    " LEFT JOIN core.sprint sp ON sp.tenant_id = i.tenant_id AND sp.id = i.sprint_id),"
+    " grid AS (SELECT tenant_id, project_id,"
+    " generate_series(min(created_day)::timestamp, CAST(:as_of AS timestamp),"
+    " interval '1 day')::date AS day FROM iss GROUP BY tenant_id, project_id)"
+    " INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues,"
     " overdue_issues, open_bugs, open_bug_age_days_sum, oldest_open_bug_age_days)"
-    " SELECT s.tenant_id, d::date, s.project_id, count(i.id),"
-    " count(i.id) FILTER (WHERE sp.end_date < d::date),"
-    " count(i.id) FILTER (WHERE lower(i.issue_type) = 'bug'),"
-    " COALESCE(sum(d::date - i.created_at::date) FILTER (WHERE lower(i.issue_type) = 'bug'), 0),"
-    " max(d::date - i.created_at::date) FILTER (WHERE lower(i.issue_type) = 'bug')"
-    " FROM (SELECT tenant_id, project_id, min(created_at::date) AS first_day FROM core.issue"
-    " WHERE project_id IS NOT NULL GROUP BY tenant_id, project_id) s"
-    " CROSS JOIN LATERAL generate_series(s.first_day::timestamp, CAST(:as_of AS timestamp),"
-    " interval '1 day') AS d"
-    " LEFT JOIN core.issue i ON i.tenant_id = s.tenant_id AND i.project_id = s.project_id"
-    " AND i.created_at::date <= d::date"
-    " AND (i.resolved_at IS NULL OR i.resolved_at::date > d::date)"
-    " LEFT JOIN core.sprint sp ON sp.tenant_id = i.tenant_id AND sp.id = i.sprint_id"
-    " GROUP BY s.tenant_id, d::date, s.project_id"
+    " SELECT g.tenant_id, g.day, g.project_id, count(o.day),"
+    " count(o.day) FILTER (WHERE o.overdue), count(o.day) FILTER (WHERE o.is_bug),"
+    " COALESCE(sum(o.age) FILTER (WHERE o.is_bug), 0), max(o.age) FILTER (WHERE o.is_bug)"
+    " FROM grid g LEFT JOIN open_days o ON o.tenant_id = g.tenant_id"
+    " AND o.project_id = g.project_id AND o.day = g.day"
+    " GROUP BY g.tenant_id, g.day, g.project_id"
 )
 
 
@@ -78,7 +86,8 @@ async def refresh_issues(session: AsyncSession, as_of: date | None = None) -> No
     """Replace the tenant's issue snapshots up to `as_of` (default: today, Berlin time)."""
     await session.execute(_LOCK)
     await session.execute(text("DELETE FROM curated.agg_issue_daily"))
-    await session.execute(_ISSUES, {"as_of": as_of or datetime.now(ZoneInfo(TIMEZONE)).date()})
+    today = as_of or datetime.now(ZoneInfo(TIMEZONE)).date()
+    await session.execute(_ISSUES, {"as_of": today, "tz": TIMEZONE})
 
 
 async def handle_refresh(session: AsyncSession, job: Job) -> None:

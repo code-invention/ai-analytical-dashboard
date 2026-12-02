@@ -27,3 +27,4 @@ Brief: [docs/tasks/AIAD-274.md](../../tasks/AIAD-274.md), section "Part B: Jira"
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-02 (backend-engineer): queue aggregate.refresh after Jira sync runs (PR #148 review)

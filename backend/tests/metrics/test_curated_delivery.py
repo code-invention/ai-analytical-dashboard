@@ -267,3 +267,62 @@ def test_req019_app_and_ai_roles_cannot_write_in_curated(
         _as_role(conn, role, T, "management")
         with pytest.raises(DBAPIError, match="permission denied|not automatically updatable"):
             conn.execute(text(statement.format(**_IDS)))
+
+
+@pytest.mark.req("REQ-019")
+@pytest.mark.req("REQ-031")
+async def test_req019_sprint_completion_ignores_a_sprint_that_has_not_started(
+    seeded: Engine, worker: AsyncEngine
+) -> None:
+    with seeded.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.sprint (tenant_id, source, source_id, project_id, name,"
+                " state, start_date, end_date) VALUES (:t, 'jira', 's2', :p, 'Future', 'future',"
+                " '2026-03-01', '2026-03-14')"
+            ),
+            {"t": T, "p": P1},
+        )
+    await _refresh(worker)
+
+    with seeded.connect() as conn:
+        rows = _rows(conn, f"SELECT * FROM curated.v_delivery_health WHERE project_id = '{P1}'")  # noqa: S608
+    assert str(rows[0]["sprint_id"]) == S1  # the future sprint ends later but has not started
+    assert rows[0]["sprint_completion"] == Decimal("0.3333")
+
+
+@pytest.mark.req("REQ-019")
+async def test_req019_issue_days_follow_berlin_time_not_utc(
+    seeded: Engine, worker: AsyncEngine
+) -> None:
+    p3 = "00000000-0000-0000-0000-000000000031"
+    with seeded.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.project (id, tenant_id, source, source_id, name)"
+                " VALUES (:p, :t, 'jira', 'p3', 'Synthetic P3')"
+            ),
+            {"t": T, "p": p3},
+        )
+        # 00:30 Berlin on 02-10 is 23:30 UTC on 02-09; resolved 00:30 Berlin on 02-13.
+        conn.execute(
+            text(
+                "INSERT INTO core.issue (tenant_id, source, source_id, project_id, issue_key,"
+                " issue_type, status, created_at, resolved_at) VALUES (:t, 'jira', 'i9', :p,"
+                " 'P3-1', 'Bug', 'Done', '2026-02-09T23:30:00Z', '2026-02-12T23:30:00Z')"
+            ),
+            {"t": T, "p": p3},
+        )
+    await _refresh(worker)
+
+    with seeded.connect() as conn:
+        by_day = {
+            r["day"]: r
+            for r in conn.execute(
+                text("SELECT * FROM curated.agg_issue_daily WHERE project_id = :p"), {"p": p3}
+            ).mappings()
+        }
+    assert min(by_day) == date(2026, 2, 10)
+    assert by_day[date(2026, 2, 12)]["open_bugs"] == 1
+    assert by_day[date(2026, 2, 12)]["oldest_open_bug_age_days"] == 2
+    assert by_day[date(2026, 2, 13)]["open_bugs"] == 0

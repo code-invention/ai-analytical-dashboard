@@ -50,16 +50,20 @@ GROUP BY d.tenant_id, d.pipeline, d.stage, d.status, c.client_id, d.company_id, 
 """
 
 # Issue figures come from the latest snapshot day of each project. Sprint completion uses the
-# project's latest sprint (by end date): resolved issues / issues in that sprint.
+# project's latest sprint that has started by that day (by end date): resolved issues /
+# issues in that sprint.
 _DELIVERY_VIEW = """
 CREATE VIEW curated.v_delivery_health AS
 WITH latest AS (
   SELECT DISTINCT ON (tenant_id, project_id) *
   FROM curated.agg_issue_daily ORDER BY tenant_id, project_id, day DESC),
 spr AS (
-  SELECT DISTINCT ON (tenant_id, project_id) tenant_id, project_id, id AS sprint_id
-  FROM core.sprint WHERE project_id IS NOT NULL
-  ORDER BY tenant_id, project_id, end_date DESC NULLS LAST, start_date DESC NULLS LAST, id),
+  SELECT DISTINCT ON (sp.tenant_id, sp.project_id) sp.tenant_id, sp.project_id, sp.id AS sprint_id
+  FROM core.sprint sp
+  JOIN latest l ON l.tenant_id = sp.tenant_id AND l.project_id = sp.project_id
+  WHERE sp.start_date <= l.day OR lower(sp.state) IN ('active', 'closed')
+  ORDER BY sp.tenant_id, sp.project_id, sp.end_date DESC NULLS LAST,
+           sp.start_date DESC NULLS LAST, sp.id),
 done AS (
   SELECT s.tenant_id, s.project_id, s.sprint_id, count(i.id) AS sprint_issues,
          count(i.resolved_at) AS sprint_resolved
@@ -78,7 +82,7 @@ LEFT JOIN done d ON d.tenant_id = l.tenant_id AND d.project_id = l.project_id
 _COMMENT = (
     "COMMENT ON VIEW curated.v_delivery_health IS 'Draft definition. Overdue issue: open and "
     "its sprint has ended. overdue_share = overdue / open issues. Sprint completion: resolved "
-    "issues / all issues of the latest sprint of the project. Open bug: issue_type Bug, "
+    "issues / all issues of the latest started sprint of the project. Open bug: issue_type Bug, "
     "unresolved; age in days since creation, as of as_of_day.'"
 )
 
