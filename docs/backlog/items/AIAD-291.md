@@ -3,7 +3,7 @@ key: AIAD-291
 type: task
 title: Create and maintain AIAD registry clients and projects through the
   mapping-screen API
-status: backlog
+status: ready
 parent: AIAD-29
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-291.md](../../tasks/AIAD-291.md) · Requirements: REQ-01
 
 ## Log
 - 2026-12-02 (planner): created from PR #158 review finding 1 (Tech Lead option a); decision in docs/architecture.md 3.1 "AIAD registry"
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
