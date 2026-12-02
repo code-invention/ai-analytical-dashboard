@@ -1,0 +1,93 @@
+"""Parser check for model SQL: exactly one SELECT on `curated`, allow-listed functions (REQ-037).
+
+The check is the first of three controls (ADR-006). The executor still runs one statement only
+and `aiad_ai` has no EXECUTE on set_config, so a gap here is not the only defence.
+"""
+
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+
+# Known functions parse to their own node class; this list names the classes that may appear.
+ALLOWED_FUNCS: frozenset[type] = frozenset(
+    {
+        # aggregate
+        exp.Sum, exp.Count, exp.Avg, exp.Min, exp.Max, exp.Stddev, exp.StddevPop,
+        exp.StddevSamp, exp.Variance, exp.VariancePop, exp.Median, exp.ApproxDistinct,
+        exp.CountIf, exp.AnyValue,
+        # window
+        exp.RowNumber, exp.Rank, exp.DenseRank, exp.Lag, exp.Lead, exp.FirstValue,
+        exp.LastValue, exp.Ntile, exp.PercentRank, exp.CumeDist,
+        # math and conditional
+        exp.Abs, exp.Ceil, exp.Floor, exp.Round, exp.Sqrt, exp.Pow, exp.Ln, exp.Log, exp.Exp,
+        exp.Sign, exp.Greatest, exp.Least, exp.Coalesce, exp.Nullif, exp.Case, exp.If,
+        exp.Cast, exp.TryCast,
+        # date
+        exp.CurrentDate, exp.CurrentTimestamp, exp.Extract, exp.DateTrunc, exp.TimestampTrunc,
+        exp.DateAdd, exp.DateSub, exp.DateDiff, exp.TsOrDsAdd, exp.TsOrDsDiff,
+        exp.TsOrDsToDate, exp.Year, exp.Month, exp.Day, exp.Week, exp.Quarter, exp.DayOfWeek,
+        exp.TimeToStr,
+        # string
+        exp.Lower, exp.Upper, exp.Length, exp.Trim, exp.Substring, exp.Concat, exp.ConcatWs,
+        exp.Replace, exp.Left, exp.Right, exp.Initcap, exp.Pad, exp.StartsWith, exp.SplitPart,
+        # series, for date spines
+        exp.GenerateSeries, exp.ExplodingGenerateSeries, exp.Exists, exp.Array,
+    }
+)  # fmt: skip
+# Functions without a node class; sqlglot keeps them as Anonymous with the written name.
+ALLOWED_ANONYMOUS = frozenset(
+    {
+        "date_part", "date_trunc", "to_char", "generate_series", "ceil", "floor", "round", "abs",
+        "sqrt", "power", "greatest", "least", "initcap", "lpad", "rpad", "btrim", "ltrim",
+        "rtrim", "left", "right", "split_part", "nullif", "age", "make_date", "to_date",
+    }
+)  # fmt: skip
+# Nodes that are never allowed: SELECT INTO, row locks, parameters and raw commands.
+FORBIDDEN_NODES = (exp.Into, exp.Lock, exp.Parameter, exp.Placeholder, exp.Command)
+SCHEMA = "curated"
+
+
+class SqlRejectedError(ValueError):
+    """The model SQL is not one allowed SELECT; the message tells the model why."""
+
+
+def check_sql(sql: str) -> None:
+    """Raise SqlRejectedError unless `sql` is one SELECT over `curated` with allowed functions."""
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
+    except SqlglotError as error:
+        raise SqlRejectedError("the SQL does not parse as PostgreSQL") from error
+    if len(statements) != 1:
+        raise SqlRejectedError("send exactly one SELECT statement")
+    statement = statements[0]
+    if not isinstance(statement, exp.Select | exp.SetOperation):
+        raise SqlRejectedError("only SELECT statements are allowed")
+    for node in statement.walk():
+        if isinstance(node, FORBIDDEN_NODES):
+            raise SqlRejectedError(f"{type(node).__name__} is not allowed")
+        if isinstance(node, exp.Table):
+            _check_table(node)
+        elif isinstance(node, exp.Anonymous):
+            _check_anonymous(node)
+        elif (
+            isinstance(node, exp.Func)
+            and not isinstance(node, exp.Connector)  # AND, OR
+            and type(node) not in ALLOWED_FUNCS
+        ):
+            raise SqlRejectedError(f"function {node.sql_name().lower()} is not allowed")
+
+
+def _check_table(table: exp.Table) -> None:
+    if not isinstance(table.this, exp.Identifier):
+        return  # a table function; the function check covers it
+    if table.args.get("catalog") or (table.db and table.db.lower() != SCHEMA):
+        raise SqlRejectedError(f"only schema {SCHEMA} is allowed")
+    # An unqualified pg_* name would resolve in pg_catalog through the implicit search path.
+    if not table.db and table.name.lower().startswith("pg_"):
+        raise SqlRejectedError(f"only schema {SCHEMA} is allowed")
+
+
+def _check_anonymous(node: exp.Anonymous) -> None:
+    name = node.name.lower()
+    if isinstance(node.parent, exp.Dot) or name not in ALLOWED_ANONYMOUS:
+        raise SqlRejectedError(f"function {name} is not allowed")
