@@ -135,6 +135,8 @@ def map_attachment(raw: Mapping[str, Any]) -> dict[str, Any]:
 
 _KEY = re.compile(r"\b([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}\b", re.IGNORECASE)
 # Link and move items name other issues or projects; person items carry display names.
+# Atlassian account IDs: user-picker fields carry them in `from`/`to` and names in the text.
+_ACCOUNT_ID = re.compile(r"[0-9a-f]{24}|[0-9]+:[0-9a-f-]{36}")
 _HISTORY_DROPPED_FIELDS = frozenset({"link", "key", "project", "assignee", "reporter", "creator"})
 
 
@@ -178,6 +180,7 @@ def map_history(
         }
         for i in raw.get("items") or []
         if str(i.get("field", "")).lower() not in _HISTORY_DROPPED_FIELDS
+        and not any(_ACCOUNT_ID.fullmatch(str(i.get(k) or "")) for k in ("from", "to"))
         and not _names_foreign_issue([i.get("fromString"), i.get("toString")], selected)
     ]
     return {

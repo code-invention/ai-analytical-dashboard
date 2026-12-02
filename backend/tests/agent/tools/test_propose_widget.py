@@ -39,7 +39,7 @@ def graph_for(*script: AIMessage, saver: Any = None) -> Any:
 
 
 def config(thread: str = "t1") -> Any:
-    return {"configurable": {"thread_id": thread}}
+    return {"configurable": {"thread_id": thread, "run_id": thread}}
 
 
 async def pending(graph: Any, cfg: Any) -> dict[str, Any]:

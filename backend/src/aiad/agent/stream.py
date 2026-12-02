@@ -16,6 +16,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import HumanMessage
 from langgraph.graph.state import CompiledStateGraph
 
+from aiad.agent.graph import turn_config
 from aiad.agent.prompts import STOP_MESSAGE
 from aiad.audit.callback import SQL_TOOLS
 
@@ -112,9 +113,8 @@ async def run_events(
     timeout_seconds: float = 30,
 ) -> AsyncIterator[Event]:
     """Yield the events of one turn, ending with `done`; a deadline or failure adds `error`."""
-    config: Any = {"configurable": {"thread_id": thread}, "callbacks": list(callbacks)}
     try:
-        async with asyncio.timeout(timeout_seconds):
+        async with turn_config(thread, callbacks) as config, asyncio.timeout(timeout_seconds):
             async for event in _events(graph, question, config):
                 yield event
     except TimeoutError:

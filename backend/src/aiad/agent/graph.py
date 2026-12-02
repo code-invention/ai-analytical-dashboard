@@ -5,7 +5,8 @@ caller passes the checkpointer, the model and the tools, so tests need no databa
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -50,8 +51,21 @@ def _thread(config: RunnableConfig) -> str:
 
 def _run(config: RunnableConfig) -> str:
     """The ID of this turn: two turns on one thread must not share lookup results."""
-    configurable = config["configurable"]
-    return str(configurable.get("run_id") or configurable["thread_id"])
+    run_id = config["configurable"].get("run_id")
+    if not run_id:
+        raise ValueError("the graph must run inside `turn_config`")
+    return str(run_id)
+
+
+@asynccontextmanager
+async def turn_config(thread: str, callbacks: Sequence[BaseCallbackHandler]) -> AsyncIterator[Any]:
+    """The config of one turn. Every caller that runs the graph must use it: it sets the run ID
+    and drops the in-memory lookup results when the turn ends, however it ends (REQ-039)."""
+    run = uuid4().hex
+    try:
+        yield {"configurable": {"thread_id": thread, "run_id": run}, "callbacks": list(callbacks)}
+    finally:
+        forget_results(run)
 
 
 def build_graph(
@@ -132,16 +146,9 @@ async def ask(
     timeout_seconds: float = 30,
 ) -> str:
     """Run one turn and return the answer text; at the deadline return the stop message."""
-    run = uuid4().hex
-    config: Any = {
-        "configurable": {"thread_id": thread, "run_id": run},
-        "callbacks": list(callbacks),
-    }
     try:
-        async with asyncio.timeout(timeout_seconds):
+        async with turn_config(thread, callbacks) as config, asyncio.timeout(timeout_seconds):
             result = await graph.ainvoke({"messages": [HumanMessage(question)]}, config)
     except TimeoutError:
         return STOP_MESSAGE
-    finally:
-        forget_results(run)  # lookup results live only for the turn (REQ-039)
     return str(result["messages"][-1].content)

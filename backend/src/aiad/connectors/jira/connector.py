@@ -9,7 +9,6 @@ upsert absorbs the overlap.
 """
 
 import re
-from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from math import ceil
@@ -28,9 +27,9 @@ MAX_HISTORY_ENTRIES = 500
 # Extra issue fields each live lookup kind needs besides the project.
 _LIVE_FIELDS = {
     "comments": "",
-    "attachments": ",attachment",
+    "attachments": "attachment",
     "history": "",
-    "links": ",issuelinks",
+    "links": "issuelinks",
 }
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 _ISSUE_KEY = re.compile(r"([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}")
@@ -108,14 +107,19 @@ class JiraConnector:
         if kind not in _LIVE_FIELDS or match is None or match[1] not in self._projects:
             return {}
         # Jira resolves old keys of moved issues, so check the current project first.
-        issue = await self._client.get(
-            f"/rest/api/3/issue/{ref}", params={"fields": f"project{_LIVE_FIELDS[kind]}"}
-        )
+        # Only the project is requested until it passes: no detail of a TAL issue is fetched.
+        issue = await self._client.get(f"/rest/api/3/issue/{ref}", params={"fields": "project"})
         issue.raise_for_status()
-        fields = issue.json().get("fields") or {}
-        project = str((fields.get("project") or {}).get("key", ""))
+        project = str(((issue.json().get("fields") or {}).get("project") or {}).get("key", ""))
         if mapping.is_excluded(project) or project.strip().upper() not in self._projects:
             return {}
+        fields: Mapping[str, Any] = {}
+        if _LIVE_FIELDS[kind]:
+            detail = await self._client.get(
+                f"/rest/api/3/issue/{ref}", params={"fields": _LIVE_FIELDS[kind]}
+            )
+            detail.raise_for_status()
+            fields = detail.json().get("fields") or {}
         if kind == "attachments":
             return {
                 "attachments": [mapping.map_attachment(a) for a in fields.get("attachment") or []]
@@ -130,16 +134,25 @@ class JiraConnector:
         return {"comments": await self._live_comments(ref)}
 
     async def _live_history(self, ref: str) -> list[dict[str, Any]]:
-        # /changelog pages oldest first: keep the newest entries, then drop what came before a
-        # move out of TAL or an unselected project.
-        newest: deque[Mapping[str, Any]] = deque(maxlen=MAX_HISTORY_ENTRIES)
-        async for entry in self._paged(f"/rest/api/3/issue/{ref}/changelog", {}):
-            newest.append(entry)
-        raw = list(newest)
-        start = max(
-            (i + 1 for i, e in enumerate(raw) if mapping.history_moved_in(e, self._projects)),
-            default=0,
-        )
+        # /changelog pages oldest first: read `total` and start so that the newest entries
+        # remain, then drop what came before a move out of TAL or an unselected project.
+        path = f"/rest/api/3/issue/{ref}/changelog"
+        head = await self._client.get(path, params={"startAt": 0, "maxResults": 1})
+        head.raise_for_status()
+        total = int(head.json().get("total") or 0)
+        first = max(0, total - MAX_HISTORY_ENTRIES)
+        raw: list[Mapping[str, Any]] = []
+        while first + len(raw) < total:
+            response = await self._client.get(
+                path, params={"startAt": first + len(raw), "maxResults": PAGE_SIZE}
+            )
+            response.raise_for_status()
+            values = response.json().get("values", [])
+            if not values:
+                break
+            raw.extend(values)
+        moves = (i + 1 for i, e in enumerate(raw) if mapping.history_moved_in(e, self._projects))
+        start = max(moves, default=0)
         mapped = (mapping.map_history(e, self._projects) for e in raw[start:])
         return [e for e in mapped if e["items"]]
 

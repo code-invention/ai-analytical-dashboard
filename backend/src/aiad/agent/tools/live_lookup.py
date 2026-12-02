@@ -10,6 +10,7 @@ The tools take no database handle, so nothing here writes to `raw`, `core` or `c
 import json
 import logging
 from collections.abc import Mapping, Sequence
+from html import escape
 from typing import Any, Literal, Protocol
 
 from langchain_core.messages import AnyMessage, ToolMessage
@@ -32,7 +33,11 @@ class LiveSource(Protocol):
 def data_block(source: str, kind: str, ref: str, result: Mapping[str, Any]) -> str:
     """Quote a result as data. `<` is escaped, so source text cannot close the block."""
     body = json.dumps(result, ensure_ascii=False, default=str).replace("<", r"\u003c")
-    return f'<data source="{source}" kind="{kind}" ref="{json.dumps(ref)[1:-1]}">\n{body}\n</data>'
+    attrs = " ".join(
+        f'{k}="{escape(v, quote=True)}"'
+        for k, v in (("source", source), ("kind", kind), ("ref", ref))
+    )
+    return "\n".join([f"<data {attrs}>", body, "</data>"])
 
 
 async def _lookup(source: LiveSource, name: str, kind: str, ref: str) -> str:
@@ -95,8 +100,8 @@ def restore_results(messages: Sequence[AnyMessage], run: str) -> list[AnyMessage
 def forget_results(run: str) -> None:
     """Drop the in-memory results of a run when it ends, however it ends.
 
-    Every caller that runs the graph must call this in a `finally` with the run ID it put in
-    `config["configurable"]["run_id"]`, or the results stay in memory. `ask` does it.
+    `turn_config` (graph.py) calls this. Every caller that runs the graph must use
+    `turn_config`, or the results stay in memory.
     """
     for key in [k for k in _RAW if k[0] == run]:
         del _RAW[key]
