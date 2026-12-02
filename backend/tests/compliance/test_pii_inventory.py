@@ -17,7 +17,8 @@ SCHEMAS = ["agent", "app", "core", "curated", "raw"]
 PERSONAL_WORDS = frozenset(
     "address answer approver birthday blob body checkpoint ciphertext comment content cost data"
     " display email embedding error iban metadata name payload phone question reason role roles"
-    " salary summary text title tsv created description".split()
+    " salary summary text title tsv created description credit worklog worklogs absence birth dob"
+    " street zip postal city mobile mail contact note notes".split()
 )
 # ... unless its last word marks an ID, a hash or a timestamp.
 NON_PERSONAL_SUFFIX = frozenset({"id", "ns", "hash", "at"})
@@ -92,10 +93,17 @@ def test_req077_every_personal_column_is_covered_by_the_architecture_inventory()
     assert missing == []
 
 
+NEVER_STORE_NAMES = (
+    "iban credit_number home_address birthday birth_date dob salary worklog absence_type street"
+    " zip_code postal_code city mobile mail contact note notes phone"
+).split()
+
+
 @pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("name", NEVER_STORE_NAMES)
 def test_req077_a_new_personal_column_fails_the_inventory_check(
-    conn: Connection,
+    conn: Connection, name: str
 ) -> None:
     """DDL runs in the fixture's transaction, which is rolled back."""
-    conn.execute(text("ALTER TABLE core.person ADD COLUMN birthday date"))
-    assert undecided_columns(conn) == ["core.person.birthday"]
+    conn.execute(text(f"ALTER TABLE core.person ADD COLUMN {name} text"))  # noqa: S608
+    assert undecided_columns(conn) == [f"core.person.{name}"]

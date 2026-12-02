@@ -339,4 +339,5 @@ async def test_req070_chat_logs_hold_no_credential_and_no_question_text(
         with pytest.raises(ModelProviderError):
             await provider.chat(messages)
     logs = capsys.readouterr().out
+    assert logs.strip(), "the chat turn wrote no log line, so the search proves nothing"
     assert [v for v in (OPENAI_KEY, QUESTION) if v in logs] == []
