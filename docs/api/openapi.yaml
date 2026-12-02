@@ -397,18 +397,26 @@ paths:
               type: object
               properties: { title: { type: string } }
       responses:
-        "200": { description: Updated }
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [dashboards]
       summary: Delete an own dashboard
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/dashboards/{dashboardId}/layout:
     parameters: [{ $ref: "#/components/parameters/DashboardId" }]
     put:
       tags: [dashboards]
-      summary: Save grid layout (REQ-026)
+      summary: Save grid layout (REQ-026); 403 on a dashboard shared view-only
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -426,6 +434,9 @@ paths:
                   h: { type: integer }
       responses:
         "204": { description: Saved }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/dashboards/{dashboardId}/shares:
     parameters: [{ $ref: "#/components/parameters/DashboardId" }]
     post:
@@ -442,6 +453,9 @@ paths:
                 userIds: { type: array, items: { type: string } }
       responses:
         "204": { description: Shared }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/dashboards/{dashboardId}/copy:
     parameters: [{ $ref: "#/components/parameters/DashboardId" }]
     post:
@@ -449,7 +463,12 @@ paths:
       summary: Copy a shared or prebuilt dashboard to own dashboards
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
-        "201": { description: Copied }
+        "201":
+          description: Copied, with its widgets and without shares
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/dashboards/{dashboardId}/widgets:
     parameters: [{ $ref: "#/components/parameters/DashboardId" }]
     post:
@@ -467,6 +486,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Widget" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/widgets/{widgetId}:
     parameters: [{ name: widgetId, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -480,7 +501,13 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/WidgetSpec" }
       responses:
-        "200": { description: Updated }
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [dashboards]
@@ -488,6 +515,8 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/widgets/validate:
     post:
       tags: [dashboards]
@@ -1417,6 +1446,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         spec: { $ref: "#/components/schemas/WidgetSpec" }
+        x: { type: integer, minimum: 0 }
+        y: { type: integer, minimum: 0 }
         createdBy: { type: string, enum: [user, ai_approved, prebuilt] }
     DashboardSummary:
       type: object
