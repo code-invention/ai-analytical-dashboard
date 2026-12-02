@@ -1,5 +1,5 @@
 ---
-key: AIAD-291
+key: AIAD-292
 type: task
 title: Fix critical CVEs in the web and api images (curl, zlib, libc6, sqlite)
 status: in_review
@@ -28,3 +28,4 @@ AIAD-278 (image scan gate), AIAD-252 (apk-upgrade layer).
 ## Log
 - 2026-12-02 (devops-engineer): created
 - 2026-12-02 (devops-engineer): backlog -> in_review
+- 2026-12-02: re-keyed from AIAD-291

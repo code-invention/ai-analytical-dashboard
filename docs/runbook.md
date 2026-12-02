@@ -65,7 +65,7 @@ An entry covers a finding only when `id`, `package` and `image` all match. `expi
 
 Each run reads the allowlist from the commit it deploys. Dev reads it at `development`. Staging reads it at `main`. A new or changed entry unblocks Staging only after a release PR brings it to `main`. The job shows each covered finding as a warning with its expiry date.
 
-Open entries (AIAD-291): the `api` image has CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0). Debian bookworm marks both "won't fix". The entries expire on 2026-12-16. Before that day the Tech Lead picks one option: move the `api` base image to Debian trixie (no critical finding in `python:3.12-slim-trixie` on 2026-12-02), or extend the entries. If neither is done by 2026-12-16, every Dev and Staging deploy fails from 2026-12-17. Follow-up item: AIAD-291.
+The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". The allowlist is empty and no CVE is accepted.
 
 ## Nightly reconciliation (AIAD-154)
 

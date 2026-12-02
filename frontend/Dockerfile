@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
-# ADR-016 (AIAD-252, AIAD-291): upstream still ships vulnerable packages. Upgrade them and
+# ADR-016 (AIAD-252, AIAD-292): upstream still ships vulnerable packages. Upgrade them and
 # fail the build when a package stays below the fixed version.
 # brotli-libs CVE-2026-111497, curl and libcurl CVE-2026-86411/86413/86414/87861/87866/92388/94265,
 # zlib CVE-2026-4738. Remove a package from the list once the upstream digest ships the fixed version.
