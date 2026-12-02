@@ -2,7 +2,7 @@
 key: AIAD-162
 type: task
 title: Add chat session endpoints and the SSE message stream
-status: in_progress
+status: in_review
 parent: AIAD-47
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2120
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/169
 ---
 ## Goal
 `GET/POST /api/chat/sessions`, `GET/DELETE /api/chat/sessions/{id}` (owner only) and `POST /api/chat/sessions/{id}/messages` returning `text/event-stream` with events `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done` and a comment heartbeat every 10 s.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-162.md](../../tasks/AIAD-162.md) · Requirements: REQ-03
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
