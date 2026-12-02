@@ -1,0 +1,14 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2026-0002",
+        "severity": "Critical"
+      },
+      "artifact": {
+        "name": "zlib",
+        "version": "1.0"
+      }
+    }
+  ]
+}
