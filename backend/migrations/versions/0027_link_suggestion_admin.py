@@ -5,13 +5,13 @@ two SECURITY DEFINER functions. Each takes the tenant from app.tenant_id and nee
 Confirming a suggestion writes the link to core.source_ref in the same transaction.
 
 Revision ID: 0027
-Revises: 0025
+Revises: 0026
 """
 
 from alembic import op
 
 revision = "0027"
-down_revision = "0025"
+down_revision = "0026"
 branch_labels = None
 depends_on = None
 
