@@ -115,6 +115,12 @@ Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (RE
 | `app` | `tenant` (status `onboarding`/`live`, `is_eval`), `tenant_group_map`, `onboarding_checklist`, `user_account`, `web_session`, `dashboard`, `dashboard_share`, `widget` (spec JSONB), `widget_proposal` (spec hash, status, approver), `metric_definition` (version, status, approver, approved_at), `risk_threshold`, `margin_target`, `connector` (config, filters, Jira project selection, MOCO areas per §5.1), `connector_credential` (encrypted), `excluded_page`, `sync_cursor`, `sync_run`, `source_budget`, `job`, `outbox_event`, `chat_session`, `audit_event`, `ai_cap`, `upload`, `eval_case`, `eval_run`, `alert_log` | App state (REQ-010, REQ-013, REQ-020, REQ-032 to REQ-034, REQ-040, REQ-043, REQ-051, REQ-055 to REQ-060, REQ-085). |
 | `agent` | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` (LangGraph) | `thread_id` = `<tenant_id>:<user_id>:<session_id>`; RLS on the prefix (REQ-040, REQ-066). |
 
+**AIAD registry (REQ-017, AIAD-291):** AIAD registry records are the `core.client` and `core.project` rows with `source = 'aiad'` and an AIAD-generated `source_id`. There is no master system (PRD 4.3), so AIAD never seeds registry records automatically from one source. A tenant Admin creates them through the mapping-screen API in one of two ways:
+- **Create by name:** the Admin creates an AIAD client or project with a name.
+- **Create from a source record:** the Admin selects an unlinked Jira, TeamOS, HubSpot or MOCO time-entry project record. In one transaction, AIAD creates the registry record with the name of that record and a confirmed `core.source_ref` link to it.
+
+The Admin can rename a registry record. When the Admin deletes a registry record, AIAD also deletes its `core.source_ref` and `core.link_suggestion` rows. The link-suggestion job (AIAD-157) suggests links between the other unlinked source records and the registry records. The Admin writes go through SECURITY DEFINER functions (see 3.2).
+
 Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, plus `eval` (synthetic data for the evaluation set, no Entra group; ADR-013). Adding a tenant is configuration only (REQ-051, REQ-085).
 
 ### 3.2 Row-level security
@@ -129,8 +135,9 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
   - Business data (`core`, `curated` aggregates): also `'management' = ANY(string_to_array(current_setting('app.roles', true), ','))`. An Admin without Management sees no business rows (REQ-053). Exception: the write policies on the `raw`, `core` and `curated` aggregate tables apply `TO aiad_worker` with a tenant match only.
   - `core.internal_cost_rate` and margin views: Management only (REQ-019, REQ-053).
   - Inactive roles (REQ-054): policies for `employee` (`person_id = app.person_id`), `team_lead` (`team_id = ANY(app.team_ids)`) and `client` (`client_id = ANY(app.client_ids)`) exist and are tested with synthetic users; no Entra group maps to them.
-  - Config tables (`connector`, `excluded_page`, `sync_run`, `ai_cap`, `link_suggestion`, people mapping): Admin or Management of the tenant.
+  - Config tables (`connector`, `excluded_page`, `sync_run`, `ai_cap`, people mapping): Admin or Management of the tenant.
   - `link_suggestion` and `source_ref` have the standard Management policy. The Admin mapping screen reaches pending suggestions and the confirm or reject decision only through the SECURITY DEFINER functions `core.admin_list_link_suggestions` and `core.admin_decide_link_suggestion` (migration 0025). The functions check the `admin` role and the tenant themselves.
+  - AIAD registry records (3.1) use the same pattern. The Admin has no write policy on `core.client` and `core.project` (REQ-053). The Admin creates, renames and deletes registry records only through SECURITY DEFINER functions (AIAD-291). The functions check the `admin` role and the tenant, and they change only rows with `source = 'aiad'`.
   - `app.job`: `aiad_worker` sees all tenants (it dequeues across tenants and then sets the job's tenant for data work); `aiad_app` sees its tenant only. `app.outbox_event`: both roles see their tenant only; `aiad_worker` has tenant-matched SELECT, INSERT and UPDATE (`dispatched_at`), and the dispatcher works one tenant at a time.
 - **Curated views** are owned by `aiad_curated_owner` (no BYPASSRLS, not the owner of the base tables). Base tables use FORCE RLS and settings-based policies, so the views return only the current tenant's rows even though the AI role has no grant on `core`.
 
