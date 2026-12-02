@@ -2,7 +2,7 @@
 key: AIAD-281
 type: task
 title: Map Jira records from raw into core after each sync page (AIAD-274 Part B)
-status: ready
+status: in_progress
 parent: AIAD-20
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-281.md](../../tasks/AIAD-281.md) (restates the Part B se
 - 2026-12-02 (backend-engineer): queue aggregate.refresh after Jira sync runs (PR #148 review)
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-281.md)
 - 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
