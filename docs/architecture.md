@@ -181,7 +181,7 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Approvals | `GET /api/approvals`, `POST /api/approvals/{id}/approve`, `POST /api/approvals/{id}/reject` | Management | REQ-042, REQ-043 |
 | Uploads | `POST /api/uploads`, `GET /api/uploads/{id}/mapping-proposal`, `PUT /api/uploads/{id}/mapping`, `GET /api/datasets` | Management | REQ-046 to REQ-049 |
 | Admin: connectors and sync | `GET /api/admin/connectors`, `PUT /api/admin/connectors/{source}`, `PUT /api/admin/connectors/{source}/credentials`, `POST /api/admin/connectors/{source}/test`, `POST /api/admin/connectors/{source}/sync`, `GET /api/admin/connectors/jira/projects`, `GET /api/admin/sync-runs` | Admin | REQ-002, REQ-007, REQ-010, REQ-058 |
-| Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
+| Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
 | Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit` | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
 | Admin: onboarding | `GET/PUT /api/admin/onboarding-checklist` | Admin | REQ-085 |
