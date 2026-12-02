@@ -19,7 +19,7 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    add.mutate({ spec_version: 1, type, title: title.trim(), query: { metric } }, { onSuccess: onClose });
+    add.mutate({ spec_version: 1, type, title: title.trim(), query: { metric }, layout: { w: 4, h: 3 } }, { onSuccess: onClose });
   }
 
   return (

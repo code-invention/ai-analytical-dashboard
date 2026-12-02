@@ -112,8 +112,14 @@ it('[REQ-033] a failed create shows an error and stays on the list', async () =>
 });
 
 it('[REQ-033] adding a widget from an approved metric saves it to the dashboard', async () => {
-  routes['GET /api/dashboards/d1'] = () => Response.json(dashboard(true));
-  routes['POST /api/dashboards/d1/widgets'] = () => Response.json({}, { status: 201 });
+  const added: unknown[] = [];
+  routes['GET /api/dashboards/d1'] = () => Response.json({ ...dashboard(true), widgets: added });
+  routes['POST /api/dashboards/d1/widgets'] = (init) => {
+    const widget = { id: 'w1', x: 0, y: 0, spec: JSON.parse(init.body as string) };
+    added.push(widget);
+    return Response.json(widget, { status: 201 });
+  };
+  routes['PUT /api/dashboards/d1/layout'] = () => new Response(null, { status: 204 });
   open('/dashboards/d1');
   await userEvent.click(await screen.findByRole('button', { name: 'Add widget' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
@@ -130,8 +136,15 @@ it('[REQ-033] adding a widget from an approved metric saves it to the dashboard'
     type: 'line',
     title: 'Hours billed',
     query: { metric: 'hours_billed' },
+    layout: { w: 4, h: 3 },
   });
   expect(screen.getByRole('button', { name: 'Add widget' })).toHaveFocus();
+  // The new widget shows up and its layout control works without a reload.
+  const controls = await screen.findByRole('group', { name: 'Layout controls for Hours billed' });
+  await userEvent.click(within(controls).getByRole('button', { name: 'Move right' }));
+  await waitFor(() =>
+    expect(body('/api/dashboards/d1/layout', 'PUT')).toContainEqual(expect.objectContaining({ widgetId: 'w1', x: 1 })),
+  );
 });
 
 it('[REQ-033] a failed widget save keeps the dialog open with an error', async () => {

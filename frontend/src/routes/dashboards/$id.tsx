@@ -34,7 +34,7 @@ function DashboardPage() {
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
       <DashboardGrid
-        key={id}
+        key={`${id}:${dashboard.data.widgets.map((w) => w.id).join(',')}`}
         dashboardId={id}
         widgets={dashboard.data.widgets}
         editable={dashboard.data.editable}
