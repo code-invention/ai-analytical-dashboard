@@ -3,7 +3,7 @@ key: AIAD-169
 type: task
 title: Enforce monthly AI token and cost caps per tenant in the guard node and
   add the caps API
-status: in_review
+status: done
 parent: AIAD-72
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-169.md](../../tasks/AIAD-169.md) · Requirements: REQ-06
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
