@@ -181,6 +181,23 @@ async def test_req039_issue_that_was_ever_in_tal_returns_nothing(
 
 
 @pytest.mark.req("REQ-039")
+@pytest.mark.parametrize(
+    "move",
+    [
+        entry(2, change("project", "Abc", "Other")),
+        entry(2, change("Key", None, "ABC-2")),
+        entry(2, change("Key", "gone", "ABC-2")),
+    ],
+)
+@pytest.mark.parametrize("kind", ["history", "comments", "attachments"])
+async def test_req039_project_only_or_unreadable_key_move_returns_nothing(
+    router: respx.MockRouter, kind: str, move: dict[str, Any]
+) -> None:
+    conn, _ = jira(router, [entry(1, change("status", "Open", "Done")), move])
+    assert await conn.live_lookup(kind, "ABC-2") == {}
+
+
+@pytest.mark.req("REQ-039")
 @pytest.mark.parametrize("kind", ["history", "comments", "attachments"])
 async def test_req039_changelog_over_the_page_cap_returns_nothing(
     router: respx.MockRouter, kind: str

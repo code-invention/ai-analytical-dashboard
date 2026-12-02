@@ -152,12 +152,17 @@ def _names_foreign_issue(values: Collection[Any], selected: Collection[str]) -> 
 
 
 def history_moved_in(raw: Mapping[str, Any], selected: Collection[str]) -> bool:
-    """True when the entry renamed the issue key away from TAL or an unselected project."""
-    return any(
-        str(i.get("field", "")).lower() == "key"
-        and _names_foreign_issue([i.get("fromString")], selected)
-        for i in raw.get("items") or []
-    )
+    """True when the entry moved the issue between projects. Fail closed: any project change,
+    and any key change that is foreign or whose old key cannot be read, counts as a move."""
+    for i in raw.get("items") or []:
+        field = str(i.get("field", "")).lower()
+        if field == "project":
+            return True
+        if field == "key":
+            old = i.get("fromString")
+            if not _KEY.search(str(old or "")) or _names_foreign_issue([old], selected):
+                return True
+    return False
 
 
 def map_history(
