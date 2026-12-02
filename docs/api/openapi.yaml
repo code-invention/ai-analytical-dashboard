@@ -789,7 +789,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     put:
       tags: [admin-connectors]
-      summary: Enable a connector and set its filters (REQ-010)
+      summary: Enable a connector and set its selection (REQ-010)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -799,9 +799,21 @@ paths:
               type: object
               properties:
                 enabled: { type: boolean }
-                filters: { type: object, additionalProperties: true }
+                projects:
+                  type: array
+                  items: { type: string }
+                  description: "Jira only: the selected project keys. TAL is never accepted (REQ-004)."
+                sprintField: { type: string, description: "Jira only: the sprint custom field. Default customfield_10020." }
+                projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
+                clientsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the clients database." }
+              additionalProperties: false
+              description: >-
+                Keys the body does not name stay unchanged. The server returns 422 for a key that
+                does not belong to the source, and for areas or baseUrl (the credentials endpoint
+                writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200": { description: Saved }
+        "422": { description: A key is invalid for this source }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     put:

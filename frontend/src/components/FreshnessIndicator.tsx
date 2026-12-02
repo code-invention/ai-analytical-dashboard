@@ -16,7 +16,7 @@ export function FreshnessIndicator() {
         {data.map((item) => {
           const warn = item.status !== 'ok';
           return (
-            <li key={item.source} className={warn ? 'font-medium text-red-800' : 'text-slate-700'}>
+            <li key={item.source} className={warn ? 'font-medium text-error-fg' : 'text-text-secondary'}>
               <span className="capitalize">{item.source}</span>: {lastSync(item)}
               {warn && (
                 <span>
