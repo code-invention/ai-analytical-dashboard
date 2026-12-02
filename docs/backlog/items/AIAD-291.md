@@ -3,7 +3,7 @@ key: AIAD-291
 type: task
 title: Create and maintain AIAD registry clients and projects through the
   mapping-screen API
-status: in_review
+status: done
 parent: AIAD-29
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-291.md](../../tasks/AIAD-291.md) · Requirements: REQ-01
 - 2026-12-02 (orchestrator): in_progress -> in_review
 - 2026-12-02 (orchestrator): Follow-up: advisory lock against concurrent link confirm and create-from-source (also in 0027), review #180 finding 3
 - 2026-12-02 (orchestrator): Size exception accepted by the Orchestrator: about 870 lines, migration and router are one security unit (review #180 finding 5)
+- 2026-12-02 (orchestrator): in_review -> done
