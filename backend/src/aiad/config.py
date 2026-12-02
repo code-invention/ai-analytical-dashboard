@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     ai_price_table: str = "{}"
     ai_answer_timeout_seconds: int = Field(30, gt=0)
     ai_max_tool_calls: int = Field(8, gt=0)
+    ai_sql_timeout_ms: int = Field(10000, gt=0)
+    ai_sql_row_cap: int = Field(5000, gt=0)
 
     @model_validator(mode="after")
     def _reject_placeholder_secrets(self) -> "Settings":

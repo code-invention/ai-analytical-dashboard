@@ -3,7 +3,7 @@ key: AIAD-176
 type: task
 title: Add the approvals API that applies an AI widget only after a matching
   user approval
-status: backlog
+status: ready
 parent: AIAD-55
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-176.md](../../tasks/AIAD-176.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
