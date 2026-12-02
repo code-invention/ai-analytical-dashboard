@@ -27,3 +27,4 @@ PRD section 7 fixes the stack. This ADR records it. One developer builds AIAD in
 ## Amendments
 - 2026-11-23, ADR-016: the frontend runtime image uses nginx mainline 1.31 (`nginxinc/nginx-unprivileged:1.31-alpine`, pinned by digest), with a time-limited brotli-libs CVE exception until 2026-12-18.
 - 2026-12-01, ADR-016 amendment (AIAD-252): the brotli-libs exception ended; the Dockerfile upgrades brotli-libs to 1.2.1-r0.
+- 2026-12-02, ADR-016 amendment (AIAD-292): the api runtime image moves from `python:3.12-slim-bookworm` to `python:3.12-slim-trixie` (digest pinned) because bookworm has no fix for CVE-2026-5450 and CVE-2025-7458. The Tech Lead decided this on 2026-12-02.
