@@ -2,7 +2,7 @@
 key: AIAD-282
 type: task
 title: Register the HubSpot connector in the sync worker factories
-status: backlog
+status: ready
 parent: AIAD-18
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-282.md](../../tasks/AIAD-282.md) · Requirements: REQ-00
 - 2026-12-01: re-keyed from AIAD-279
 - 2026-12-01 (orchestrator): Re-keyed from AIAD-279 because the design-tokens item on docs/design-tokens-theme-brief uses AIAD-279 (Tech Lead approved).
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-282.md)
+- 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
