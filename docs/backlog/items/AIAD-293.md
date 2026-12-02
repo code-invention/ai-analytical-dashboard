@@ -2,7 +2,7 @@
 key: AIAD-293
 type: task
 title: Merge PR batches through a merge train instead of one update round per PR
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-293.md](../../tasks/AIAD-293.md) · Sprint: 2 · Branch:
 - 2026-12-02 (orchestrator): created
 - 2026-12-02 (orchestrator): backlog -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
