@@ -1,0 +1,120 @@
+"""One LangGraph graph per question: guard, agent (ReAct loop), answer (REQ-035, REQ-072, ADR-006).
+
+The server fixes the scope of every tool, so no tool argument names a tenant or a user. The
+caller passes the checkpointer, the model and the tools, so tests need no database or provider.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+from typing import Any, Literal
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    HumanMessage,
+    RemoveMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode
+
+from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
+from aiad.agent.state import AgentState
+
+# Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
+GuardCheck = Callable[[], Awaitable[str | None]]
+
+
+def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    """AI messages whose tool calls got no result, left by a stopped turn."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    return [
+        m
+        for m in messages
+        if isinstance(m, AIMessage) and any(c["id"] not in answered for c in m.tool_calls)
+    ]
+
+
+def build_graph(
+    model: BaseChatModel,
+    tools: Sequence[BaseTool],
+    checkpointer: BaseCheckpointSaver[Any],
+    *,
+    max_tool_calls: int = 8,
+    guard_check: GuardCheck | None = None,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    with_tools = model.bind_tools(list(tools))
+
+    async def guard(state: AgentState) -> dict[str, Any]:
+        # A stopped turn can leave a tool call without result; the provider rejects such history.
+        update: dict[str, Any] = {
+            "tool_calls": 0,
+            "messages": [RemoveMessage(id=str(m.id)) for m in _dangling_calls(state["messages"])],
+        }
+        refusal = await guard_check() if guard_check else None
+        if refusal is not None:
+            update["messages"].append(AIMessage(refusal))
+        return update
+
+    def after_guard(state: AgentState) -> Literal["agent", "answer"]:
+        # A refusal is an AI message after the question; a normal turn still ends on the question.
+        return "agent" if isinstance(state["messages"][-1], HumanMessage) else "answer"
+
+    async def agent(state: AgentState) -> dict[str, Any]:
+        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+        return {
+            "messages": [response],
+            "tool_calls": state["tool_calls"] + len(response.tool_calls),
+        }
+
+    def after_agent(state: AgentState) -> Literal["tools", "answer"]:
+        last = state["messages"][-1]
+        wants_tools = isinstance(last, AIMessage) and bool(last.tool_calls)
+        return "tools" if wants_tools and state["tool_calls"] <= max_tool_calls else "answer"
+
+    async def answer(state: AgentState) -> dict[str, Any]:
+        last = state["messages"][-1]
+        if not (isinstance(last, AIMessage) and last.tool_calls):
+            return {}  # the agent already wrote the answer
+        # Over the call limit: drop the unrun calls and ask for an answer without tools.
+        history = [m for m in state["messages"] if m.id != last.id]
+        final = await model.ainvoke(
+            [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
+        )
+        return {"messages": [RemoveMessage(id=str(last.id)), final]}
+
+    builder = StateGraph(AgentState)
+    builder.add_node("guard", guard)
+    builder.add_node("agent", agent)
+    builder.add_node("tools", ToolNode(list(tools)))
+    builder.add_node("answer", answer)
+    builder.add_edge(START, "guard")
+    builder.add_conditional_edges("guard", after_guard)
+    builder.add_conditional_edges("agent", after_agent)
+    builder.add_edge("tools", "agent")
+    builder.add_edge("answer", END)
+    return builder.compile(checkpointer=checkpointer)
+
+
+async def ask(
+    graph: CompiledStateGraph[Any, Any, Any, Any],
+    question: str,
+    thread: str,
+    *,
+    callbacks: Sequence[BaseCallbackHandler] = (),
+    timeout_seconds: float = 30,
+) -> str:
+    """Run one turn and return the answer text; at the deadline return the stop message."""
+    config: Any = {"configurable": {"thread_id": thread}, "callbacks": list(callbacks)}
+    try:
+        async with asyncio.timeout(timeout_seconds):
+            result = await graph.ainvoke({"messages": [HumanMessage(question)]}, config)
+    except TimeoutError:
+        return STOP_MESSAGE
+    return str(result["messages"][-1].content)

@@ -2,7 +2,7 @@
 key: AIAD-166
 type: task
 title: Add live lookup tools for Jira and TeamOS and drop results from saved state
-status: backlog
+status: ready
 parent: AIAD-51
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-166.md](../../tasks/AIAD-166.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)

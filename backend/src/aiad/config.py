@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     ai_small_model: str = ""
     ai_embedding_model: str = ""
     ai_price_table: str = "{}"
+    ai_answer_timeout_seconds: int = Field(30, gt=0)
+    ai_max_tool_calls: int = Field(8, gt=0)
 
     @model_validator(mode="after")
     def _reject_placeholder_secrets(self) -> "Settings":
