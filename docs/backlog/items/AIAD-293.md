@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-96
 labels:
   - devops
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: S
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/176
@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-293.md](../../tasks/AIAD-293.md) · Sprint: 2 · Branch:
 
 ## Acceptance checks
 - `/sprint` step 2 tells the orchestrator to avoid shared files in a batch, to give out chained migration numbers at task start, and to have engineers merge `development` and run the full suite before the PR opens.
-- `/sprint` step 4 describes the train: build, draft PR, CI, merge order, the tree check after the last merge, and the rebuild when CI is red or a PR changes.
+- `/sprint` step 4 closes every PR (`done`, `promote`), also in a batch of one, and describes the train: build, draft PR, CI, one merge order with step 2, pinned PR heads, the tree check after every merge, the limit for the wait on the Tech Lead, and the rebuild when CI is red or a PR changes.
 - The code-host skill allows a PR of a green train to merge behind `development` in the train order, and keeps the AIAD-285 check for a batch of one PR.
 - The process was used once by hand on 2026-12-02 (train PR #175: #165, #170, #172; `development` equal to the train tree after the merges).
 

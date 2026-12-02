@@ -1,6 +1,6 @@
 # AIAD-293: Merge PR batches through a merge train
 
-Risk: medium (process text in `.claude/`; the Tech Lead reviews `.claude/` changes). Sprint 2. Parent AIAD-96.
+Risk: high (the text relaxes the AIAD-285 rule, the only control against untested merges on GitHub Free; only the Tech Lead merges it). Sprint 2. Parent AIAD-96.
 
 ## Goal
 Replace the one-PR-at-a-time merge rule (AIAD-285) for batches with a merge train. Keep the protection: no code reaches `development` without CI on the exact combined result.
