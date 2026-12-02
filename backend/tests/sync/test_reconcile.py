@@ -21,6 +21,7 @@ FIELDS = frozenset({"name"})
 TABLES = (
     "curated.agg_hours_daily",
     "core.source_ref",
+    "core.link_suggestion",
     "core.document_chunk",
     "core.document",
     "core.time_entry",
@@ -148,6 +149,31 @@ async def test_req009_deleted_records_leave_raw_core_and_aggregates(
     assert _col(migrated_url, agg, t=T) == [9]
     run = "SELECT status || ':' || (counts->'project'->>'deleted') FROM app.sync_run"
     assert _col(migrated_url, run + " WHERE job_type = 'reconcile'") == ["success:1"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-017")
+async def test_req017_a_deleted_source_project_removes_its_links_and_suggestions(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_moco(migrated_url)
+    registry = "00000000-0000-0000-0000-0000000000aa"  # entity_id is the registry record
+    _exec(
+        migrated_url,
+        "INSERT INTO core.source_ref (tenant_id, entity_type, entity_id, source, source_id)"
+        " VALUES (:t, 'project', :r, 'moco', 'p2'), (:t, 'project', :r, 'moco', 'p1');"
+        "INSERT INTO core.link_suggestion (tenant_id, entity_type, entity_id, source, source_id,"
+        " confidence, reason) VALUES (:t, 'project', :r, 'moco', 'p2', 0.9, 'Synthetic'),"
+        " (:t, 'project', :r, 'moco', 'p1', 0.9, 'Synthetic')",
+        t=T,
+        r=registry,
+    )
+    listing = Listing("moco", ("project",), {"project": {"p1"}})
+    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    for table in ("source_ref", "link_suggestion"):
+        sql = f"SELECT source_id FROM core.{table} WHERE tenant_id = :t"  # noqa: S608
+        assert _col(migrated_url, sql, t=T) == ["p1"]
 
 
 @pytest.mark.integration
