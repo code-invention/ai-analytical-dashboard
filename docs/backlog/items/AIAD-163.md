@@ -2,7 +2,7 @@
 key: AIAD-163
 type: task
 title: Add the get_metric agent tool with definition version and freshness
-status: backlog
+status: ready
 parent: AIAD-49
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-163.md](../../tasks/AIAD-163.md) · Requirements: REQ-03
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
