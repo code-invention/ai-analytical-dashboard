@@ -2,7 +2,7 @@
 key: AIAD-187
 type: task
 title: Run axe-core on every page and the E2E suite on Chromium and Firefox in CI
-status: backlog
+status: ready
 parent: AIAD-88
 labels:
   - qa
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-187.md](../../tasks/AIAD-187.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
