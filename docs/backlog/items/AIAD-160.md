@@ -2,7 +2,7 @@
 key: AIAD-160
 type: task
 title: Create the append-only audit log and the agent audit callback
-status: in_review
+status: done
 parent: AIAD-67
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-160.md](../../tasks/AIAD-160.md) · Requirements: REQ-05
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): Follow-up (PR #156 review, finding 1): approving a metric version (POST /api/metrics/{key}/versions/{version}/approve) does not write an audit event yet; it needs an AuditWriter call in api/metrics.py and a step type decision (allowed: question, model_call, tool_call, sql, approval). Other low findings (on_llm_error test, NUL strip in _summarize, paused tool status) are deferred to the agent graph tasks.
+- 2026-12-02 (orchestrator): in_review -> done
