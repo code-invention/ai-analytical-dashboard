@@ -3,9 +3,10 @@
 One transaction: the user's app.* settings as `aiad_app`, then SET LOCAL ROLE aiad_ai. The
 settings come first because aiad_ai has no EXECUTE on set_config (REQ-067, ADR-003).
 
-Driver: psycopg 3. `cursor.execute(sql, prepare=True)` uses the extended protocol, which the
-server rejects for several statements. Never use the simple protocol for model SQL (review
-finding 3, PR #5), whatever the sqlglot check said.
+Driver: psycopg 3. `cursor.stream(sql)` uses the extended protocol, which the server rejects
+for several statements, and reads one row at a time, so the row cap and the byte cap bound the
+memory of the API. Never use the simple protocol for model SQL (review finding 3, PR #5),
+whatever the sqlglot check said.
 """
 
 import json
@@ -22,6 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from aiad.agent.sql_guard import SqlRejectedError, check_sql
 from aiad.tenancy.context import TenantContext, tenant_session
 
+# Stop reading when the rows hold this many characters (a few huge values must not fill memory).
+MAX_RESULT_BYTES = 2_000_000
+
 # Parameterised SET LOCAL; these run before SET ROLE, while aiad_app may call set_config.
 _LIMITS = text(
     "SELECT set_config('statement_timeout', :timeout_ms, true),"
@@ -37,7 +41,7 @@ class SqlTimeoutError(Exception):
 class QueryResult:
     columns: list[str]
     rows: list[tuple[Any, ...]]
-    truncated: bool  # more rows existed than the row cap
+    truncated: bool  # more rows existed than the row cap, or the byte cap stopped the read
 
 
 async def run_curated_sql(
@@ -47,6 +51,7 @@ async def run_curated_sql(
     *,
     timeout_ms: int,
     row_cap: int,
+    max_bytes: int = MAX_RESULT_BYTES,
     guard: Callable[[str], None] = check_sql,  # tests bypass it to prove the database defences
 ) -> QueryResult:
     guard(sql)
@@ -56,13 +61,34 @@ async def run_curated_sql(
             await session.execute(text("SET TRANSACTION READ ONLY"))
             await session.execute(text("SET LOCAL ROLE aiad_ai"))
             raw = await (await session.connection()).get_raw_connection()
-            async with raw.driver_connection.cursor() as cursor:  # type: ignore[union-attr]
-                await cursor.execute(sql, prepare=True)
-                fetched = await cursor.fetchmany(row_cap + 1)
+            driver: psycopg.AsyncConnection[Any] = raw.driver_connection  # type: ignore[assignment]
+            async with driver.cursor() as cursor:
+                fetched: list[tuple[Any, ...]] = []
+                size = 0
+                over_bytes = stopped = False
+                stream = cursor.stream(sql)
+                try:
+                    async for row in stream:
+                        fetched.append(row)
+                        size += sum(len(str(value)) for value in row)
+                        over_bytes = size > max_bytes
+                        if len(fetched) > row_cap or over_bytes:
+                            # Closing the stream would wait for the rest of the result.
+                            await driver.cancel_safe()
+                            stopped = True
+                            break
+                finally:
+                    try:
+                        await stream.aclose()  # type: ignore[attr-defined]
+                    except psycopg.errors.QueryCanceled:
+                        if not stopped:
+                            raise
                 columns = [column.name for column in cursor.description or ()]
     except psycopg.errors.QueryCanceled as error:
         raise SqlTimeoutError(f"the query ran longer than {timeout_ms} ms") from error
-    return QueryResult(columns, fetched[:row_cap], truncated=len(fetched) > row_cap)
+    if over_bytes:
+        fetched.pop()  # the row that crossed the byte cap is not returned
+    return QueryResult(columns, fetched[:row_cap], truncated=over_bytes or len(fetched) > row_cap)
 
 
 class _Args(BaseModel):

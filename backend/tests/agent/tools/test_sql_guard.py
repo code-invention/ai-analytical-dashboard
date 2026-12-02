@@ -2,7 +2,7 @@
 
 import pytest
 
-from aiad.agent.sql_guard import SqlRejectedError, check_sql
+from aiad.agent.sql_guard import MAX_SQL_LENGTH, SqlRejectedError, check_sql
 
 ALLOWED = [
     "SELECT 1",
@@ -66,6 +66,10 @@ REJECTED = [
     "SELECT * FROM other_db.curated.t",
     'SELECT * FROM "core"."person"',
     "SELECT a FROM curated.t JOIN core.person p ON p.id = t.a",
+    # memory amplifiers and recursion
+    "SELECT lpad('x', 1000000000, 'y')",
+    "SELECT rpad('x', 1000000000, 'y')",
+    "WITH RECURSIVE t(s) AS (SELECT 'x' UNION ALL SELECT s || s FROM t) SELECT s FROM t",
     # parameters
     "SELECT $1",
 ]
@@ -83,3 +87,12 @@ def test_req037_guard_accepts_one_select_with_allowed_functions(sql: str) -> Non
 def test_req037_req067_guard_rejects_hostile_input(sql: str) -> None:
     with pytest.raises(SqlRejectedError):
         check_sql(sql)
+
+
+@pytest.mark.req("REQ-037")
+def test_req037_guard_rejects_oversized_and_deeply_nested_input() -> None:
+    nested = "SELECT " + "(" * 3000 + "1" + ")" * 3000
+    assert len(nested) < MAX_SQL_LENGTH
+    for sql in (nested, "SELECT 1 -- " + "x" * MAX_SQL_LENGTH):
+        with pytest.raises(SqlRejectedError):
+            check_sql(sql)

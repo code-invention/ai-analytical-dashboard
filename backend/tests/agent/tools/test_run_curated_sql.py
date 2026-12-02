@@ -65,7 +65,10 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
 
 @pytest_asyncio.fixture
 async def app_engine(migrated_url: str, owner: Engine) -> AsyncIterator[AsyncEngine]:  # noqa: F811
-    engine = create_async_engine(role_url(migrated_url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    # One pooled connection: a connection left in a bad state would serve the next test.
+    engine = create_async_engine(
+        role_url(migrated_url, "aiad_app", "AIAD_APP_DB_PASSWORD"), pool_size=1, max_overflow=0
+    )
     yield engine
     await engine.dispose()
 
@@ -103,9 +106,18 @@ async def test_req037_two_statements_fail_at_the_driver_and_nothing_runs(
     sql = "SELECT 1; SET ROLE aiad_app"  # sqlglot bypassed
     with pytest.raises(psycopg.Error, match="multiple commands"):
         await _run(app_engine, sql, guard=_no_guard)
-    # The pooled connection kept no role change: the next query still runs as aiad_ai.
-    rows = await _run(app_engine, "SELECT current_user", guard=_no_guard)
-    assert rows == [("aiad_ai",)]
+    await _assert_connection_is_clean(app_engine)
+
+
+async def _assert_connection_is_clean(engine: AsyncEngine) -> None:
+    """The one pooled connection is back as aiad_app with no tenant setting and no open work."""
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT current_user, current_setting('app.tenant_id', true), pg_sleep(0)")
+            )
+        ).one()
+    assert (row[0], row[1] or "") == ("aiad_app", "")
 
 
 @pytest.mark.req("REQ-066")
@@ -185,3 +197,36 @@ async def test_req037_tool_returns_json_and_turns_failures_into_messages(
     assert ok == {"columns": ["deals"], "rows": [[2]], "truncated": False}
     assert "only schema curated" in rejected
     assert "longer than 300 ms" in slow
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_early_stop_ends_cleanly_without_reading_the_whole_result(
+    app_engine: AsyncEngine,
+) -> None:
+    started = time.monotonic()
+    result = await run_curated_sql(
+        app_engine,
+        _context(),
+        "SELECT generate_series(1, 100000000000)",  # a select-list SRF streams; FROM would not
+        timeout_ms=TIMEOUT_MS,
+        row_cap=100,
+    )
+    assert (len(result.rows), result.truncated) == (100, True)
+    assert time.monotonic() - started < 5
+    await _assert_connection_is_clean(app_engine)
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_huge_values_stop_at_the_byte_cap(app_engine: AsyncEngine) -> None:
+    value = "x" * 1000
+    result = await run_curated_sql(
+        app_engine,
+        _context(),
+        f"SELECT g, concat('{value}', g) FROM generate_series(1, 5000) AS g",  # noqa: S608
+        timeout_ms=TIMEOUT_MS,
+        row_cap=ROW_CAP,
+        max_bytes=100_000,
+    )
+    assert result.truncated
+    assert 0 < len(result.rows) < 100
+    await _assert_connection_is_clean(app_engine)

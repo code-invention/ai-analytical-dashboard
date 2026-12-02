@@ -29,7 +29,7 @@ ALLOWED_FUNCS: frozenset[type] = frozenset(
         exp.TimeToStr,
         # string
         exp.Lower, exp.Upper, exp.Length, exp.Trim, exp.Substring, exp.Concat, exp.ConcatWs,
-        exp.Replace, exp.Left, exp.Right, exp.Initcap, exp.Pad, exp.StartsWith, exp.SplitPart,
+        exp.Replace, exp.Left, exp.Right, exp.Initcap, exp.StartsWith, exp.SplitPart,
         # series, for date spines
         exp.GenerateSeries, exp.ExplodingGenerateSeries, exp.Exists, exp.Array,
     }
@@ -38,13 +38,14 @@ ALLOWED_FUNCS: frozenset[type] = frozenset(
 ALLOWED_ANONYMOUS = frozenset(
     {
         "date_part", "date_trunc", "to_char", "generate_series", "ceil", "floor", "round", "abs",
-        "sqrt", "power", "greatest", "least", "initcap", "lpad", "rpad", "btrim", "ltrim",
+        "sqrt", "power", "greatest", "least", "initcap", "btrim", "ltrim",
         "rtrim", "left", "right", "split_part", "nullif", "age", "make_date", "to_date",
     }
 )  # fmt: skip
 # Nodes that are never allowed: SELECT INTO, row locks, parameters and raw commands.
 FORBIDDEN_NODES = (exp.Into, exp.Lock, exp.Parameter, exp.Placeholder, exp.Command)
 SCHEMA = "curated"
+MAX_SQL_LENGTH = 10_000  # also keeps the parser away from the recursion limit
 
 
 class SqlRejectedError(ValueError):
@@ -53,6 +54,15 @@ class SqlRejectedError(ValueError):
 
 def check_sql(sql: str) -> None:
     """Raise SqlRejectedError unless `sql` is one SELECT over `curated` with allowed functions."""
+    if len(sql) > MAX_SQL_LENGTH:
+        raise SqlRejectedError(f"the SQL is longer than {MAX_SQL_LENGTH} characters")
+    try:
+        _check(sql)
+    except RecursionError as error:  # deeply nested input
+        raise SqlRejectedError("the SQL is nested too deeply") from error
+
+
+def _check(sql: str) -> None:
     try:
         statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
     except SqlglotError as error:
@@ -63,6 +73,8 @@ def check_sql(sql: str) -> None:
     if not isinstance(statement, exp.Select | exp.SetOperation):
         raise SqlRejectedError("only SELECT statements are allowed")
     for node in statement.walk():
+        if isinstance(node, exp.With) and node.args.get("recursive"):
+            raise SqlRejectedError("recursive queries are not allowed")
         if isinstance(node, FORBIDDEN_NODES):
             raise SqlRejectedError(f"{type(node).__name__} is not allowed")
         if isinstance(node, exp.Table):
