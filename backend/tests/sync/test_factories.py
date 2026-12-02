@@ -224,12 +224,12 @@ async def test_req007_a_successful_run_queues_one_people_match_without_duplicate
     ("source", "config", "queued"),
     [
         ("moco", MOCO_CONFIG, 1),
-        ("jira", JIRA_CONFIG, 0),
+        ("jira", JIRA_CONFIG, 1),
         ("notion", NOTION_CONFIG, 0),
         ("hubspot", {}, 0),
     ],
 )
-async def test_req007_only_a_moco_run_queues_one_aggregate_refresh_without_duplicates(
+async def test_req007_moco_and_jira_runs_queue_one_aggregate_refresh_without_duplicates(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
     recorder: CallRecorder,

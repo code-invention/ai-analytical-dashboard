@@ -2,7 +2,7 @@
 key: AIAD-163
 type: task
 title: Add the get_metric agent tool with definition version and freshness
-status: ready
+status: done
 parent: AIAD-49
 labels:
   - backend
@@ -31,3 +31,7 @@ Brief: [docs/tasks/AIAD-163.md](../../tasks/AIAD-163.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
+- 2026-12-02: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/168
+- 2026-12-02 (orchestrator): in_review -> done
