@@ -1004,7 +1004,7 @@ paths:
   /api/admin/link-suggestions:
     get:
       tags: [admin-mapping]
-      summary: AI-suggested client and project links (REQ-017)
+      summary: Pending AI-suggested client and project links, best confidence first (REQ-017)
       responses:
         "200":
           description: Suggestions
@@ -1018,9 +1018,12 @@ paths:
     post:
       tags: [admin-mapping]
       summary: Confirm a link
+      description: Writes the link to the source references. Only confirmed links count in dashboards and answers.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Confirmed }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/admin/link-suggestions/{suggestionId}/reject:
     parameters: [{ name: suggestionId, in: path, required: true, schema: { type: string, format: uuid } }]
     post:
@@ -1029,6 +1032,8 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Rejected }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/admin/people/unmatched:
     get:
       tags: [admin-mapping]
