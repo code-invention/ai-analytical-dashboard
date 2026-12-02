@@ -2,7 +2,7 @@
 key: AIAD-282
 type: task
 title: Register the HubSpot connector in the sync worker factories
-status: in_review
+status: done
 parent: AIAD-18
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-282.md](../../tasks/AIAD-282.md) · Requirements: REQ-00
 - 2026-12-02 (backend-engineer): ready -> in_progress
 - 2026-12-02 (backend-engineer): Out of scope, for the Orchestrator: no raw-to-core mapping and no HOOKS entry for hubspot yet; no backlog item covers it.
 - 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
