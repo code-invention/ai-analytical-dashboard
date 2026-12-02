@@ -9,9 +9,12 @@ labels:
   - devops
   - risk:high
   - sprint-2
+estimate: M
 ---
 ## Goal
-CI does not scan the runtime images. After AIAD-252 the Dockerfile version check guards only CVE-2026-111497 (ADR-016 amendment, 2026-12-01); no CI job finds any other new critical CVE in the `web` or `api` image. Add an image scan (Trivy or Grype) of both images in the build of deploy-dev and promote-staging that fails on CRITICAL, with an allowlist whose entries carry an expiry date, like `scripts/audit-gate.mjs`. From the AIAD-252 review, finding 3. Planner: write the brief. The change touches `.github/workflows/`, so it ends with a local commit (ADR-014).
+CI does not scan the runtime images. After AIAD-252 the Dockerfile version check guards only CVE-2026-111497 (ADR-016 amendment, 2026-12-01); no CI job finds any other new critical CVE in the `web` or `api` image. Add an image scan (Trivy or Grype) of both images in the build of deploy-dev and promote-staging that fails on CRITICAL, with an allowlist whose entries carry an expiry date, like `scripts/audit-gate.mjs`. From the AIAD-252 review, finding 3. The change touches `.github/workflows/`, so it ends with a local commit (ADR-014).
+
+Brief: [docs/tasks/AIAD-278.md](../../tasks/AIAD-278.md) · Sprint: 2 · Branch: `ci/AIAD-278-image-scan`
 
 ## Areas likely touched
 - `.github/workflows/deploy-dev.yml`, `.github/workflows/promote-staging.yml`
@@ -26,3 +29,4 @@ CI does not scan the runtime images. After AIAD-252 the Dockerfile version check
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-02 (planner): brief written (docs/tasks/AIAD-278.md)
