@@ -2,7 +2,7 @@
 key: AIAD-178
 type: task
 title: Add dashboards and widgets CRUD with layout save, view-only sharing and copy
-status: ready
+status: in_progress
 parent: AIAD-45
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-178.md](../../tasks/AIAD-178.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
