@@ -10,8 +10,8 @@ function HomePage() {
   return (
     <>
       <h1 className="text-2xl font-semibold">{strings.homeTitle}</h1>
-      <p className="mt-2 text-slate-700">{strings.homeIntro}</p>
-      <p role="status" className="mt-4 text-slate-700">
+      <p className="mt-2 text-text-secondary">{strings.homeIntro}</p>
+      <p role="status" className="mt-4 text-text-secondary">
         {dbStatus}
       </p>
     </>

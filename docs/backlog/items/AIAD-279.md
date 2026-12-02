@@ -3,7 +3,7 @@ key: AIAD-279
 type: task
 title: "Apply the Code Invention design tokens: theme module, fonts and
   token-based colours in existing components"
-status: ready
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2051
+pr: "147"
 ---
 ## Goal
 Map the Code Invention design tokens into one theme module (`frontend/src/index.css`), self-host the design fonts, and replace the hard-coded colours and the default Tailwind palette in the existing components. Every later UI task then builds only with token utilities.
@@ -31,3 +32,7 @@ Brief: [docs/tasks/AIAD-279.md](../../tasks/AIAD-279.md) · Requirements: REQ-07
 - 2026-12-01 (planner): created
 - 2026-12-01 (planner): Created before the Sprint 2 frontend tasks (Tech Lead 2026-12-01). chart-6 uses neutral-500, not neutral-400, for the REQ-076 3:1 check (Tech Lead decision).
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
+- 2026-12-02 (orchestrator): Screenshot item of Done-when waived by the Tech Lead on 2026-12-02 (Dev was unreachable; local screenshots show only the account error state).

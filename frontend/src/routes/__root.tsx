@@ -14,21 +14,21 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-white focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-bg-surface focus:p-2"
       >
         {strings.skipToContent}
       </a>
-      <header className="flex items-center gap-8 border-b border-slate-300 px-6 py-3">
+      <header className="flex items-center gap-8 border-b border-border-default px-6 py-3">
         <span className="text-lg font-semibold">{strings.appName}</span>
         <nav aria-label={strings.navLabel}>
           <ul className="flex gap-4">
             <li>
-              <Link to="/" className="rounded px-2 py-1 underline-offset-4 hover:underline">
+              <Link to="/" className="rounded-xs px-2 py-1 underline-offset-4 hover:underline">
                 {strings.navHome}
               </Link>
             </li>
             <li>
-              <Link to="/metrics" className="rounded px-2 py-1 underline-offset-4 hover:underline">
+              <Link to="/metrics" className="rounded-xs px-2 py-1 underline-offset-4 hover:underline">
                 {strings.navMetrics}
               </Link>
             </li>

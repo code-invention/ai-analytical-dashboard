@@ -6,6 +6,10 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  build: {
+    // The CSP allows font-src 'self' only, so fonts must stay files and never become data: URIs.
+    assetsInlineLimit: (file) => (/.woff2?$/.test(file) ? false : undefined),
+  },
   test: {
     environment: 'jsdom',
     globals: true,

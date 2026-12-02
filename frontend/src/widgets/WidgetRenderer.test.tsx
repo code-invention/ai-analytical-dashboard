@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { WidgetSpec } from '@/generated/widget-spec';
-import { buildOption, SERIES_COLORS } from './EChart';
+import { buildOption } from './EChart';
+import { chartColors } from '@/lib/theme';
 import { WidgetRenderer } from './WidgetRenderer';
 import type { QueryResult } from './types';
 
@@ -178,7 +179,7 @@ describe('WidgetRenderer', () => {
     err.mockRestore();
   });
 
-  it('[REQ-076] uses series colours with at least 3:1 contrast on white', () => {
+  it('[REQ-076] uses series colours with at least 3:1 contrast on bg-surface', () => {
     const lum = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => {
         const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -186,7 +187,8 @@ describe('WidgetRenderer', () => {
       });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    for (const color of SERIES_COLORS) expect(1.05 / (lum(color) + 0.05)).toBeGreaterThanOrEqual(3);
+    const surface = lum(getComputedStyle(document.documentElement).getPropertyValue('--bg-surface').trim());
+    for (const color of chartColors()) expect((surface + 0.05) / (lum(color) + 0.05)).toBeGreaterThanOrEqual(3);
   });
 
   it('[REQ-024] shows "No data" instead of empty axes for an empty chart', () => {
