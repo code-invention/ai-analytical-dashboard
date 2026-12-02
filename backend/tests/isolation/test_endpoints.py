@@ -39,6 +39,7 @@ async def test_req053_query_needs_the_management_role(
 
 @pytest.mark.req("REQ-066")
 @pytest.mark.req("REQ-033")
+@pytest.mark.req("REQ-040")
 @pytest.mark.parametrize(
     ("method", "path"),
     [
@@ -53,9 +54,14 @@ async def test_req053_query_needs_the_management_role(
         ("POST", f"/api/dashboards/{NOBODY}/widgets"),
         ("PUT", f"/api/widgets/{NOBODY}"),
         ("DELETE", f"/api/widgets/{NOBODY}"),
+        ("GET", "/api/chat/sessions"),
+        ("POST", "/api/chat/sessions"),
+        ("GET", f"/api/chat/sessions/{NOBODY}"),
+        ("DELETE", f"/api/chat/sessions/{NOBODY}"),
+        ("POST", f"/api/chat/sessions/{NOBODY}/messages"),
     ],
 )
-async def test_req053_dashboard_endpoints_need_the_management_role(
+async def test_req053_dashboard_and_chat_endpoints_need_the_management_role(
     db: str,  # noqa: F811
     method: str,
     path: str,

@@ -660,6 +660,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       responses:
         "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/chat/sessions/{sessionId}/messages:
     parameters: [{ $ref: "#/components/parameters/SessionId" }]
     post:
@@ -676,7 +677,7 @@ paths:
           application/json:
             schema:
               type: object
-              properties: { text: { type: string, maxLength: 4000 } }
+              properties: { text: { type: string, minLength: 1, maxLength: 4000 } }
               required: [text]
       responses:
         "200":
@@ -686,7 +687,9 @@ paths:
           content:
             text/event-stream:
               schema: { $ref: "#/components/schemas/ChatEvent" }
+        "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 
   /api/approvals:
     get:

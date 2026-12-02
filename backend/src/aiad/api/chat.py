@@ -1,0 +1,173 @@
+"""Chat session endpoints and the SSE message stream (AIAD-162, REQ-035, REQ-036, REQ-040).
+
+Management only. Sessions are private: row-level security hides another user's session, so
+every foreign ID is a 404. The questions and answers live in the agent checkpointer.
+"""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response, status
+from fastapi.responses import JSONResponse, StreamingResponse
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import AIMessage, HumanMessage
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+
+from aiad.agent.checkpointer import thread_id
+from aiad.agent.stream import Graph, run_events, sse_frames
+from aiad.auth.guards import ManagementContext
+from aiad.auth.session import problem
+from aiad.tenancy.context import TenantContext
+from aiad.tenancy.deps import TenantSession
+
+router = APIRouter(tags=["chat"])
+
+TITLE_LENGTH = 60
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What one request needs from the agent: the graph and the callbacks of its question."""
+
+    graph: Graph
+    callbacks: tuple[BaseCallbackHandler, ...] = ()
+
+
+# Set as app.state.chat_turns by the composition root; tests pass a fake model graph.
+TurnFactory = Callable[[TenantContext], AbstractAsyncContextManager[Turn]]
+
+
+class MessageBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, Field(min_length=1, max_length=4000)]
+
+
+def _json(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row.id),
+        "title": row.title,
+        "createdAt": row.created_at.isoformat(),
+        "hasPendingApproval": False,  # widget proposals arrive with their own task
+    }
+
+
+def _factory(request: Request) -> TurnFactory | None:
+    return getattr(request.app.state, "chat_turns", None)
+
+
+def _unavailable(path: str) -> Response:
+    return problem(503, "Service unavailable", "The AI assistant is not configured.", path)
+
+
+def _not_found(path: str) -> Response:
+    return problem(404, "Not found", "The chat session does not exist.", path)
+
+
+def _thread(context: TenantContext, session_id: UUID) -> str:
+    return thread_id(context.tenant_id, context.user_id, str(session_id))
+
+
+_SELECT = "SELECT id, title, created_at FROM app.chat_session"
+
+
+async def _find(session: Any, session_id: UUID) -> Any:
+    result = await session.execute(text(f"{_SELECT} WHERE id = :id"), {"id": session_id})  # noqa: S608
+    return result.one_or_none()
+
+
+@router.get("/api/chat/sessions", response_model=None)
+async def list_sessions(context: ManagementContext, session: TenantSession) -> Response:
+    rows = await session.execute(text(f"{_SELECT} ORDER BY updated_at DESC, id"))  # noqa: S608
+    return JSONResponse([_json(r) for r in rows])
+
+
+@router.post("/api/chat/sessions", status_code=status.HTTP_201_CREATED, response_model=None)
+async def create_session(context: ManagementContext, session: TenantSession) -> Response:
+    row = (
+        await session.execute(
+            text(
+                "INSERT INTO app.chat_session (tenant_id, owner_id) VALUES (:t, :u)"
+                " RETURNING id, title, created_at"
+            ),
+            {"t": context.tenant_id, "u": context.user_id},
+        )
+    ).one()
+    return JSONResponse(_json(row), status_code=201)
+
+
+@router.get("/api/chat/sessions/{session_id}", response_model=None)
+async def get_session(
+    session_id: UUID, request: Request, context: ManagementContext, session: TenantSession
+) -> Response:
+    path = request.url.path
+    row = await _find(session, session_id)
+    if row is None:
+        return _not_found(path)
+    factory = _factory(request)
+    if factory is None:
+        return _unavailable(path)
+    config: Any = {"configurable": {"thread_id": _thread(context, session_id)}}
+    async with factory(context) as turn:
+        state = await turn.graph.aget_state(config)
+    messages = []
+    for message in state.values.get("messages", []):
+        if isinstance(message, HumanMessage):
+            messages.append({"role": "user", "text": str(message.content)})
+        elif isinstance(message, AIMessage) and message.content and not message.tool_calls:
+            messages.append({"role": "assistant", "text": str(message.content)})
+    return JSONResponse({"session": _json(row), "messages": messages})
+
+
+@router.delete("/api/chat/sessions/{session_id}", response_model=None)
+async def delete_session(
+    session_id: UUID, request: Request, context: ManagementContext, session: TenantSession
+) -> Response:
+    if await _find(session, session_id) is None:
+        return _not_found(request.url.path)
+    factory = _factory(request)
+    if factory is not None:
+        async with factory(context) as turn:
+            saver: Any = turn.graph.checkpointer
+            await saver.adelete_thread(_thread(context, session_id))
+    await session.execute(text("DELETE FROM app.chat_session WHERE id = :id"), {"id": session_id})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/api/chat/sessions/{session_id}/messages", response_model=None)
+async def post_message(
+    session_id: UUID,
+    body: MessageBody,
+    request: Request,
+    context: ManagementContext,
+    session: TenantSession,
+) -> Response:
+    path = request.url.path
+    if await _find(session, session_id) is None:
+        return _not_found(path)
+    factory = _factory(request)
+    if factory is None:
+        return _unavailable(path)
+    await session.execute(
+        text(
+            "UPDATE app.chat_session SET updated_at = now(),"
+            " title = CASE WHEN title = '' THEN :title ELSE title END WHERE id = :id"
+        ),
+        {"id": session_id, "title": body.text[:TITLE_LENGTH]},
+    )
+    thread = _thread(context, session_id)
+
+    async def stream() -> AsyncIterator[str]:
+        async with factory(context) as turn:
+            events = run_events(turn.graph, body.text, thread, callbacks=turn.callbacks)
+            async for chunk in sse_frames(events):
+                yield chunk
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
