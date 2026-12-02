@@ -2,7 +2,7 @@
 key: AIAD-161
 type: task
 title: "Build the LangGraph agent graph: guard, agent loop, answer, 30 s deadline"
-status: ready
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2110
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/164
 ---
 ## Goal
 One graph per question: `guard` → `agent` (ReAct loop, at most `AI_MAX_TOOL_CALLS` = 8) → `answer`, with the Postgres checkpointer, the audit callback, a 30 s deadline (`AI_ANSWER_TIMEOUT_SECONDS`) that ends with a clear stop message, a system prompt that answers in the question's language, says "not sure" when no tool result supports a number, and calls `get_metric` before `run_curated_sql`.
@@ -32,3 +33,6 @@ Brief: [docs/tasks/AIAD-161.md](../../tasks/AIAD-161.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
+- 2026-12-02 (orchestrator): in_review -> done
