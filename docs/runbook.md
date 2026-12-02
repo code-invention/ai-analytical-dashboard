@@ -16,3 +16,13 @@ The Admin API stores `secret` and `account` encrypted. The worker builds the req
 - **MOCO:** `secret` is the API key. The worker sends `Authorization: Token token=<secret>`.
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
 - **TeamOS (Notion):** `secret` is the integration token. The worker sends `Authorization: Bearer <secret>` and `Notion-Version`.
+
+## Worker start-up settings (AIAD-276)
+
+The worker builds the AI provider at start-up. It needs these settings:
+
+- `AI_PROVIDER` (`openai` or `azure_openai`) and the provider key or keys.
+- `OPENAI_BASE_URL`, set to the EU endpoint.
+- `AI_PRICE_TABLE`, with an entry for the chat, small and embedding models.
+
+If one setting is missing or wrong, the worker stops at start-up and the container restarts in a loop. `deploy.sh` health-checks only `web`. The deploy still reports ok. After each deploy, check the worker logs (`docker compose logs worker`) and the container state.

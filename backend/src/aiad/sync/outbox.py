@@ -54,15 +54,23 @@ class Event:
 
 @dataclass(frozen=True)
 class Route:
+    """A job kind for events that match; `None` for sources or entities matches all."""
+
     kind: str
     lane: Lane
+    sources: frozenset[str] | None = None
+    entities: frozenset[str] | None = None
+
+    def matches(self, source: str, entity: str) -> bool:
+        return (self.sources is None or source in self.sources) and (
+            self.entities is None or entity in self.entities
+        )
 
 
+# people.match and aggregate.refresh are queued at the end of a run (sync/hooks.py);
+# link.suggest adds its route with its handler (AIAD-157).
 ROUTES = (
-    Route("index.update", "high"),
-    Route("aggregate.refresh", "high"),
-    Route("people.match", "high"),
-    Route("link.suggest", "low"),
+    Route("index.update", "high", sources=frozenset({"notion"}), entities=frozenset({"document"})),
 )
 
 
@@ -96,6 +104,8 @@ async def _dispatch_tenant(
             key: str(event[key]) for key in ("event_id", "source", "entity", "entity_id", "action")
         }
         for route in routes:
+            if not route.matches(event["source"], event["entity"]):
+                continue
             await enqueue(
                 session,
                 tenant,

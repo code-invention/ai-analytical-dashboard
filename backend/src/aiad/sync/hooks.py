@@ -17,6 +17,7 @@ from aiad.sync.contract import RawRecord
 from aiad.sync.queue import enqueue
 
 PEOPLE_MATCH = "people.match"
+AGGREGATE_REFRESH = "aggregate.refresh"
 # Sources whose people feed the identity matching (AIAD-139).
 MATCH_SOURCES = frozenset({"moco", "jira"})
 
@@ -34,7 +35,7 @@ HOOKS: Mapping[str, SourceHooks] = {
 
 
 async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None:
-    """In the transaction of the last page: map what pages deferred, then queue `people.match`.
+    """In the transaction of the last page: map what pages deferred, then queue the follow-up jobs.
 
     It shares the transaction with the cursor clear, so a failure here keeps the cursor, fails
     the run and queues nothing.
@@ -42,6 +43,14 @@ async def finish_run(session: AsyncSession, tenant_id: str, source: str) -> None
     after_run = HOOKS.get(source, SourceHooks()).after_run
     if after_run is not None:
         await after_run(session, tenant_id)
+    if source == "moco":
+        await enqueue(
+            session,
+            tenant_id,
+            AGGREGATE_REFRESH,
+            "high",
+            dedupe_key=f"{AGGREGATE_REFRESH}:{tenant_id}",
+        )
     if source in MATCH_SOURCES:
         await enqueue(
             session, tenant_id, PEOPLE_MATCH, "high", dedupe_key=f"{PEOPLE_MATCH}:{tenant_id}"

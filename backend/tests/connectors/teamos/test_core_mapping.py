@@ -70,21 +70,35 @@ async def _scalars(engine: AsyncEngine, sql: str) -> list[Any]:
         return list((await session.execute(text(sql))).scalars())
 
 
+async def _rows(engine: AsyncEngine, sql: str) -> list[tuple[Any, ...]]:
+    async with tenant_session(engine, TenantContext(TENANT, "test", ("worker",))) as session:
+        return [tuple(row) for row in await session.execute(text(sql))]
+
+
 async def _count(engine: AsyncEngine, table: str, where: str = "true") -> int:
     sql = f"SELECT count(*) FROM {table} WHERE {where}"  # noqa: S608
     return int((await _scalars(engine, sql))[0])
 
 
 @pytest.fixture
-async def db(worker_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+async def db(worker_engine: AsyncEngine, migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
     async def wipe(session: AsyncSession) -> None:
         for table in TABLES:
             await session.execute(text(f"DELETE FROM {table} WHERE source = 'notion'"))  # noqa: S608
         await session.execute(text("DELETE FROM raw.record WHERE source = 'notion'"))
 
+    def wipe_events() -> None:
+        # The worker role cannot delete events; the owner does.
+        owner = create_engine(migrated_url)
+        with owner.begin() as conn:
+            conn.execute(text("DELETE FROM app.outbox_event WHERE source = 'notion'"))
+        owner.dispose()
+
     await run_job(worker_engine, TENANT, wipe)
+    wipe_events()
     yield worker_engine
     await run_job(worker_engine, TENANT, wipe)
+    wipe_events()
 
 
 @pytest.mark.integration
@@ -288,3 +302,54 @@ def test_req016_the_notion_source_registers_the_page_and_run_end_steps() -> None
     hooks = HOOKS[SOURCE]
     assert hooks.after_page is map_teamos
     assert hooks.after_run is map_deferred_links
+
+
+_EVENTS = "SELECT entity_id, action FROM app.outbox_event WHERE source = 'notion' ORDER BY 1"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-021")
+async def test_req021_a_new_document_publishes_one_event_in_the_same_transaction(
+    db: AsyncEngine,
+) -> None:
+    await _page(db, FULL_PAGE)
+    events = await _rows(db, _EVENTS)
+    assert events == [(CLIENT, "created"), (PROJECT, "created")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-021")
+async def test_req021_the_same_edit_time_in_a_second_sync_publishes_nothing(
+    db: AsyncEngine,
+) -> None:
+    await _page(db, FULL_PAGE)
+    await _page(db, FULL_PAGE)
+    assert len(await _rows(db, _EVENTS)) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-021")
+async def test_req021_a_new_edit_time_publishes_an_updated_event_once(db: AsyncEngine) -> None:
+    await _page(db, FULL_PAGE)
+    edited = _document(CLIENT, "client")
+    payload = {**edited.payload, "last_edited": "2026-12-01T08:00:00.000Z"}
+    changed = RawRecord("document", CLIENT, payload)
+    await _page(db, [changed])
+    await _page(db, [changed])
+    assert await _rows(db, _EVENTS) == [
+        (CLIENT, "created"),
+        (CLIENT, "updated"),
+        (PROJECT, "created"),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-021")
+async def test_req021_a_page_rolled_back_after_mapping_leaves_no_event(db: AsyncEngine) -> None:
+    async def job(session: AsyncSession) -> None:
+        await map_teamos(session, TENANT, FULL_PAGE)
+        raise RuntimeError("synthetic failure")
+
+    with pytest.raises(RuntimeError):
+        await run_job(db, TENANT, job)
+    assert await _rows(db, _EVENTS) == []

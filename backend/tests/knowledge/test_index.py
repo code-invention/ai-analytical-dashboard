@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Any
 
@@ -32,11 +33,21 @@ class FakeProvider:
         return EmbedResult(vectors, Usage(1, 0, Decimal(0)))
 
 
+def open_with(fetch: Any) -> Any:
+    """An open_fetch that yields `fetch` for any tenant."""
+
+    @asynccontextmanager
+    async def open_fetch(_tenant_id: str) -> AsyncIterator[Any]:
+        yield fetch
+
+    return open_fetch
+
+
 def make_fetch(pages: dict[str, str]) -> Any:
     async def fetch(page_id: str) -> dict[str, Any]:
         return {"text": pages[page_id]} if page_id in pages else {}
 
-    return fetch
+    return open_with(fetch)
 
 
 def make_job(page: str, source: str = "notion", entity: str = "document") -> Job:
@@ -156,7 +167,7 @@ async def test_req021_excluded_page_has_no_chunks_and_is_not_fetched(
     async def must_not_fetch(page_id: str) -> dict[str, Any]:
         raise AssertionError("an excluded page was fetched")
 
-    handler = make_index_handler(provider, must_not_fetch)
+    handler = make_index_handler(provider, open_with(must_not_fetch))
     job = make_job(DASHED)  # Notion sends dashed IDs
     await run_job(worker, TENANT, lambda s: handler(s, job))
     assert chunks(owner) == [] and provider.calls == []
@@ -236,7 +247,7 @@ async def test_req009_deleted_event_removes_chunks_without_fetch_or_embedding(
     async def must_not_fetch(page_id: str) -> dict[str, Any]:
         raise AssertionError("a deleted page was fetched")
 
-    handler = make_index_handler(provider, must_not_fetch)
+    handler = make_index_handler(provider, open_with(must_not_fetch))
     job = make_job(PAGE)
     job.payload["action"] = "deleted"
     await run_job(worker, TENANT, lambda s: handler(s, job))
@@ -251,8 +262,59 @@ async def test_req021_date_tag_falls_back_to_the_fetched_page_edit_time(
     async def fetch(page_id: str) -> dict[str, Any]:
         return {"text": "No document row yet.", "last_edited": "2026-10-05T08:30:00.000Z"}
 
-    handler = make_index_handler(FakeProvider(), fetch)
+    handler = make_index_handler(FakeProvider(), open_with(fetch))
     job = make_job(PAGE)
     await run_job(worker, TENANT, lambda s: handler(s, job))
     [row] = chunks(owner)
     assert str(row.doc_date) == "2026-10-05" and row.document_id is None
+
+
+@pytest.mark.req("REQ-057")
+@pytest.mark.integration
+async def test_req057_the_fetcher_opens_for_the_job_tenant_and_not_for_excluded_or_deleted_pages(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed_document(owner)
+    opened_for: list[str] = []
+
+    @asynccontextmanager
+    async def open_fetch(tenant_id: str) -> AsyncIterator[Any]:
+        opened_for.append(tenant_id)
+
+        async def fetch(_page_id: str) -> dict[str, Any]:
+            return {"text": "Synthetic text."}
+
+        yield fetch
+
+    handler = make_index_handler(FakeProvider(), open_fetch)
+    await run_job(worker, TENANT, lambda s: handler(s, make_job(PAGE)))
+    assert opened_for == [TENANT]
+    gone = make_job(PAGE)
+    gone.payload["action"] = "deleted"
+    await run_job(worker, TENANT, lambda s: handler(s, gone))
+    with owner.begin() as conn:
+        conn.execute(
+            text("INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)"),
+            {"t": TENANT, "p": OTHER_PAGE},
+        )
+    await run_job(worker, TENANT, lambda s: handler(s, make_job(OTHER_PAGE)))
+    assert opened_for == [TENANT]
+
+
+@pytest.mark.req("REQ-021")
+@pytest.mark.integration
+async def test_req021_a_fetcher_that_cannot_open_fails_the_job_and_keeps_the_chunks(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    seed_document(owner)
+    await run(worker, {PAGE: "Old text."})
+
+    @asynccontextmanager
+    async def no_credentials(_tenant_id: str) -> AsyncIterator[Any]:
+        raise LookupError("no credentials stored for this source")
+        yield
+
+    handler = make_index_handler(FakeProvider(), no_credentials)
+    with pytest.raises(LookupError):
+        await run_job(worker, TENANT, lambda s: handler(s, make_job(PAGE)))
+    assert [c.content for c in chunks(owner)] == ["Old text."]

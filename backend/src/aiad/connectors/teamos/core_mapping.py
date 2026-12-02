@@ -2,7 +2,9 @@
 
 Input is filtered through the connector allowlist again, so an unfiltered payload cannot reach
 `core`. Upserts are keyed on (tenant, source, source_id), so a re-run creates no duplicates.
-Runs in the worker session, which carries the tenant context (RLS). A link to a row of a
+A new document, or one with a new edit time, publishes one outbox event in the same
+transaction (AIAD-276), so the index job runs once per edit. Runs in the worker session, which
+carries the tenant context (RLS). A link to a row of a
 later page stays NULL; `map_deferred_links` sets it at run end.
 """
 
@@ -22,12 +24,15 @@ from aiad.connectors.teamos.mapping import ALLOWLISTS
 from aiad.model.core import Client, Document, Project
 from aiad.model.raw import Record
 from aiad.sync.contract import RawRecord
+from aiad.sync.outbox import Action, Event, publish
 from aiad.sync.raw_writer import filter_payload
 
 logger = structlog.get_logger()
 # Bounds the rows linked per call.
 _LINK_LIMIT = 1000
 _KEY = ["tenant_id", "source", "source_id"]
+# Fixed namespace: the same page and edit time always give the same event ID.
+_EVENT_NAMESPACE = uuid.UUID("5c1d9f0e-6a43-4d0b-9a57-2f6f1b8e7c11")
 
 Payload = Mapping[str, Any]
 
@@ -76,6 +81,18 @@ async def _ids(
         return {}
     query = select(model.source_id, model.id).where(
         model.tenant_id == tenant_id, model.source == SOURCE, model.source_id.in_(refs)
+    )
+    return {k: v for k, v in (await session.execute(query)).all()}
+
+
+async def _edit_times(
+    session: AsyncSession, tenant_id: str, refs: set[str]
+) -> dict[str, datetime | None]:
+    """Edit time of the documents that already exist; a missing key is a new document."""
+    if not refs:
+        return {}
+    query = select(Document.source_id, Document.last_edited_at).where(
+        Document.tenant_id == tenant_id, Document.source == SOURCE, Document.source_id.in_(refs)
     )
     return {k: v for k, v in (await session.execute(query)).all()}
 
@@ -144,7 +161,18 @@ async def map_teamos(
     ]
     counts.skipped += len(items["document"]) - len(document_rows)
     columns = ["title", "url", "last_edited_at", "client_id", "project_id"]
+    known = await _edit_times(
+        session, tenant_id, set(items["document"]) & {str(r["source_id"]) for r in document_rows}
+    )
     await _upsert(session, Document, document_rows, columns)
+    for row in document_rows:
+        page_id = str(row["source_id"])
+        if page_id in known and known[page_id] == row["last_edited_at"]:
+            continue
+        event_id = uuid.uuid5(_EVENT_NAMESPACE, f"{tenant_id}:{page_id}:{row['last_edited_at']}")
+        action: Action = "updated" if page_id in known else "created"
+        event = Event(event_id, tenant_id, SOURCE, "document", page_id, action, datetime.now(UTC))
+        await publish(session, event)
 
     counts.upserted = len(client_rows) + len(project_rows) + len(document_rows)
     if counts.skipped:

@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -42,9 +43,9 @@ def make_event(tenant: str = TENANT) -> Event:
     return Event(
         event_id=uuid.uuid4(),
         tenant_id=tenant,
-        source="fake-source",
-        entity="time_entry",
-        entity_id="123456",
+        source="notion",
+        entity="document",
+        entity_id="0123456789abcdef0123456789abcdef",
         action="updated",
         occurred_at=datetime(2026, 11, 3, 10, 42, tzinfo=UTC),
     )
@@ -94,9 +95,9 @@ async def test_req001_dispatch_turns_one_event_into_one_job_per_route(
     }
     assert by_kind["index.update"]["payload"] == {
         "event_id": str(event.event_id),
-        "source": "fake-source",
-        "entity": "time_entry",
-        "entity_id": "123456",
+        "source": "notion",
+        "entity": "document",
+        "entity_id": "0123456789abcdef0123456789abcdef",
         "action": "updated",
     }
     assert {job["tenant_id"] for job in by_kind.values()} == {TENANT}
@@ -233,7 +234,7 @@ async def test_req021_scheduler_dispatches_only_when_every_route_has_a_handler(
         return [j for j in jobs if j.id == OUTBOX_DISPATCH]
 
     assert dispatch_jobs({}) == []
-    assert dispatch_jobs({"index.update": noop}) == []
+    assert dispatch_jobs({"people.match": noop}) == []
     (job,) = dispatch_jobs({route.kind: noop for route in ROUTES})
     assert job.args[1] == ROUTES
 
@@ -249,3 +250,21 @@ async def test_req021_failed_dispatch_tick_is_logged_and_does_not_raise(
     with structlog.testing.capture_logs() as logs:
         await _dispatch_tick(worker, ROUTES)
     assert [e["event"] for e in logs] == ["outbox_tick_failed"]
+
+
+@pytest.mark.req("REQ-021")
+async def test_req021_dispatch_queues_index_jobs_only_for_teamos_documents(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    other = (("moco", "time_entry"), ("notion", "client"), ("jira", "document"))
+    for source, entity in other:
+        event = replace(make_event(), event_id=uuid.uuid4(), source=source, entity=entity)
+        await publish_as_worker(worker, event)
+    wanted = make_event()
+    await publish_as_worker(worker, wanted)
+
+    assert await dispatch(worker) == 4
+
+    with owner.connect() as conn:
+        queued = conn.execute(text("SELECT payload->>'event_id' FROM app.job")).scalars().all()
+    assert queued == [str(wanted.event_id)]
