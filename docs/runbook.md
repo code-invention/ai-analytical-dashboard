@@ -65,6 +65,8 @@ An entry covers a finding only when `id`, `package` and `image` all match. `expi
 
 Each run reads the allowlist from the commit it deploys. Dev reads it at `development`. Staging reads it at `main`. A new or changed entry unblocks Staging only after a release PR brings it to `main`. The job shows each covered finding as a warning with its expiry date.
 
+The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". The allowlist is empty and no CVE is accepted.
+
 ## Nightly reconciliation (AIAD-154)
 
 The `sync.reconcile` job runs at 02:00 (Europe/Berlin) for each enabled connector. It also runs when an Admin excludes a TeamOS page.
