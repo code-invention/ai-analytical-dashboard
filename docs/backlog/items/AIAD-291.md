@@ -3,7 +3,7 @@ key: AIAD-291
 type: task
 title: Create and maintain AIAD registry clients and projects through the
   mapping-screen API
-status: ready
+status: done
 parent: AIAD-29
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2075
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/180
 ---
 ## Goal
 A tenant Admin creates, renames and deletes AIAD registry clients and projects (`core.client` / `core.project` rows with `source = 'aiad'`) through the mapping-screen API: by name, or from one unlinked source record with a confirmed `core.source_ref` link in the same transaction. No automatic seeding (no master system, PRD 4.3). The `link.suggest` job (AIAD-157) then suggests links against these records.
@@ -34,3 +35,8 @@ Brief: [docs/tasks/AIAD-291.md](../../tasks/AIAD-291.md) · Requirements: REQ-01
 ## Log
 - 2026-12-02 (planner): created from PR #158 review finding 1 (Tech Lead option a); decision in docs/architecture.md 3.1 "AIAD registry"
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02 (orchestrator): ready -> in_progress
+- 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-02 (orchestrator): Follow-up: advisory lock against concurrent link confirm and create-from-source (also in 0027), review #180 finding 3
+- 2026-12-02 (orchestrator): Size exception accepted by the Orchestrator: about 870 lines, migration and router are one security unit (review #180 finding 5)
+- 2026-12-02 (orchestrator): in_review -> done

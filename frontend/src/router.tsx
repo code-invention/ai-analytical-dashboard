@@ -3,12 +3,20 @@ import { rootRoute } from './routes/__root';
 import { indexRoute } from './routes/index';
 import { noAccessRoute } from './routes/no-access';
 import { metricsRoute } from './routes/metrics';
+import { chatRoute } from './routes/chat';
 import { dashboardsRoute } from './routes/dashboards/index';
 import { dashboardRoute } from './routes/dashboards/$id';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, metricsRoute, dashboardsRoute, dashboardRoute, noAccessRoute]),
+    routeTree: rootRoute.addChildren([
+      indexRoute,
+      metricsRoute,
+      chatRoute,
+      dashboardsRoute,
+      dashboardRoute,
+      noAccessRoute,
+    ]),
     history,
   });
 }
