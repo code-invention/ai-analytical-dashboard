@@ -3,7 +3,7 @@ key: AIAD-169
 type: task
 title: Enforce monthly AI token and cost caps per tenant in the guard node and
   add the caps API
-status: ready
+status: in_review
 parent: AIAD-72
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2190
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/173
 ---
 ## Goal
 `app.ai_cap` per tenant; `GET/PUT /api/admin/ai-caps`; the `guard` node reads month-to-date tokens and cost from `app.audit_event` (cached for one minute); at 80% Admins see a warning flag; at 100% the API returns 429 problem details and does not call the provider.
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-169.md](../../tasks/AIAD-169.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02 (backend-engineer): ready -> in_progress
+- 2026-12-02 (backend-engineer): in_progress -> in_review
