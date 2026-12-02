@@ -3,7 +3,7 @@ key: AIAD-159
 type: task
 title: Own the LangGraph checkpointer tables in schema agent through Alembic,
   with RLS on the thread_id prefix
-status: ready
+status: in_review
 parent: AIAD-52
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2090
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/155
 ---
 ## Goal
 Review finding 4 (PR #5), own task. The `agent` schema tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`) are created by an Alembic migration that runs as `aiad_owner`, copied from the DDL of the pinned `langgraph-checkpoint-postgres` version; `aiad_owner` owns them; `aiad_app` has only SELECT, INSERT, UPDATE, DELETE; RLS limits rows to `thread_id LIKE current_setting('app.tenant_id') || ':' || current_setting('app.user_id') || ':%'`.
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-159.md](../../tasks/AIAD-159.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
