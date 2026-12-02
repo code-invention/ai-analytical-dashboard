@@ -3,13 +3,14 @@ key: AIAD-287
 type: task
 title: "CI: make the deploy-dev late-entry case safe (tip re-check or documented
   manual run)"
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - devops
   - risk:low
   - sprint-2
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/163
 ---
 ## Goal
 Follow-up to the non-blocking low finding in the AIAD-284 review (PR #150, https://github.com/code-invention/ai-analytical-dashboard/pull/150#issuecomment-7340700715).
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-287.md](../../tasks/AIAD-287.md) (option 2 chosen) · Sp
 - 2026-12-02 (planner): brief written (docs/tasks/AIAD-287.md)
 - 2026-12-02 (backend-engineer): backlog -> ready (dependencies done)
 - 2026-12-02 (devops-engineer): ready -> in_progress
+- 2026-12-02 (orchestrator): in_progress -> in_review
