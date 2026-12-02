@@ -5,7 +5,8 @@ issue links, the changelog beyond status transitions and every display name or e
 enter the result, and `ALLOWLISTS` repeats the same names for the single raw write path.
 """
 
-from collections.abc import Iterator, Mapping
+import re
+from collections.abc import Collection, Iterator, Mapping
 from typing import Any
 
 # Constant, not configuration: the TAL project is never synced (REQ-004, REQ-077).
@@ -120,3 +121,95 @@ def map_comment(raw: Mapping[str, Any]) -> dict[str, Any]:
         "created": raw.get("created"),
         "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
     }
+
+
+def map_attachment(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Live lookup only: the list entry without author and without the download URL."""
+    return {
+        "filename": raw.get("filename"),
+        "size": raw.get("size"),
+        "mime_type": raw.get("mimeType"),
+        "created": raw.get("created"),
+    }
+
+
+_KEY = re.compile(r"\b([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}\b", re.IGNORECASE)
+# Link and move items name other issues or projects; person items carry display names.
+# Atlassian account IDs: user-picker fields carry them in `from`/`to` and names in the text.
+# `search`, not `fullmatch`: a multi-user picker lists several IDs in one value.
+_ACCOUNT_ID = re.compile(r"[0-9a-f]{24}|[0-9]+:[0-9a-f-]{36}|qm:[0-9a-f-]{36}:[0-9a-f-]{36}")
+_HISTORY_DROPPED_FIELDS = frozenset({"link", "key", "project", "assignee", "reporter", "creator"})
+
+
+def _names_foreign_issue(values: Collection[Any], selected: Collection[str]) -> bool:
+    """True when a text names an issue of TAL or of a project that is not selected."""
+    for value in values:
+        for match in _KEY.finditer(str(value or "")):
+            project = match[1].upper()
+            if is_excluded(project) or project not in selected:
+                return True
+    return False
+
+
+def history_moved_in(raw: Mapping[str, Any], selected: Collection[str]) -> bool:
+    """True when the entry moved the issue between projects. Fail closed: any project change,
+    and any key change that is foreign or whose old key cannot be read, counts as a move."""
+    for i in raw.get("items") or []:
+        field = str(i.get("field", "")).lower()
+        if field == "project":
+            return True
+        if field == "key":
+            old = i.get("fromString")
+            if not _KEY.search(str(old or "")) or _names_foreign_issue([old], selected):
+                return True
+    return False
+
+
+def map_history(
+    raw: Mapping[str, Any], selected: Collection[str], limit: int = 500
+) -> dict[str, Any]:
+    """Live lookup only: one changelog entry with text values cut to `limit` characters.
+
+    Link, key, project and person items are dropped, and so is any item that names an issue of
+    TAL or of an unselected project.
+    """
+    author = raw.get("author")
+
+    def cut(value: Any) -> str | None:
+        return None if value is None else str(value)[:limit]
+
+    items = [
+        {
+            "field": i.get("field"),
+            "from": cut(i.get("fromString")),
+            "to": cut(i.get("toString")),
+        }
+        for i in raw.get("items") or []
+        if str(i.get("field", "")).lower() not in _HISTORY_DROPPED_FIELDS
+        and not any(_ACCOUNT_ID.search(str(i.get(k) or "")) for k in ("from", "to"))
+        and not _names_foreign_issue([i.get("fromString"), i.get("toString")], selected)
+    ]
+    return {
+        "created": raw.get("created"),
+        "author_id": author.get("accountId") if isinstance(author, Mapping) else None,
+        "items": items,
+    }
+
+
+def map_link(raw: Mapping[str, Any], selected: Collection[str]) -> dict[str, Any] | None:
+    """Live lookup only: key, relation and status of the linked issue.
+
+    None unless the linked issue is in a selected, non-TAL project.
+    """
+    kind = raw.get("type") or {}
+    for side, relation in (("outwardIssue", "outward"), ("inwardIssue", "inward")):
+        linked = raw.get(side)
+        if not isinstance(linked, Mapping):
+            continue
+        key = str(linked.get("key", ""))
+        project = key.rpartition("-")[0].upper()
+        if is_excluded(project) or project not in selected:
+            return None
+        status = ((linked.get("fields") or {}).get("status") or {}).get("name")
+        return {"key": key, "relation": kind.get(relation), "status": status}
+    return None

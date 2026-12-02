@@ -91,6 +91,8 @@ def make_responder(data: Data, pages: int = 1) -> Callable[[httpx.Request], http
                 "goal": "free text",
             }
             return httpx.Response(200, json={"isLast": True, "values": [sprint]})
+        if path.endswith("/changelog"):
+            return httpx.Response(200, json={"total": 0, "isLast": True, "values": []})
         if "/comment" in path:
             comment = {"body": "live", "created": ISO, "author": USER}
             return httpx.Response(200, json={"comments": [comment]})

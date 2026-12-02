@@ -23,6 +23,16 @@ INCREMENTAL_MINUTES = 120
 DEFAULT_SPRINT_FIELD = "customfield_10020"
 PAGE_SIZE = 100
 MAX_COMMENT_PAGES = 20
+MAX_HISTORY_ENTRIES = 500
+# Pages of the changelog read to prove an issue was never in TAL; beyond it nothing is served.
+MAX_CHANGELOG_PAGES = 20
+# Extra issue fields each live lookup kind needs besides the project.
+_LIVE_FIELDS = {
+    "comments": "",
+    "attachments": "attachment",
+    "history": "",
+    "links": "issuelinks",
+}
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 _ISSUE_KEY = re.compile(r"([A-Z][A-Z0-9_]{1,9})-[0-9]{1,9}")
 _CURSOR = "issues:"
@@ -91,16 +101,77 @@ class JiraConnector:
         }
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
-        """Comments are fetched, never stored. Only selected, non-TAL projects answer."""
+        """Comments, attachments list, history and links are fetched, never stored.
+
+        Only selected, non-TAL projects answer; links to TAL issues are dropped.
+        """
         match = _ISSUE_KEY.fullmatch(ref)
-        if kind != "comments" or match is None or match[1] not in self._projects:
+        if kind not in _LIVE_FIELDS or match is None or match[1] not in self._projects:
             return {}
         # Jira resolves old keys of moved issues, so check the current project first.
+        # Only the project is requested until it passes: no detail of a TAL issue is fetched.
         issue = await self._client.get(f"/rest/api/3/issue/{ref}", params={"fields": "project"})
         issue.raise_for_status()
-        project = str((issue.json().get("fields") or {}).get("project", {}).get("key", ""))
+        project = str(((issue.json().get("fields") or {}).get("project") or {}).get("key", ""))
         if mapping.is_excluded(project) or project.strip().upper() not in self._projects:
             return {}
+        fields: Mapping[str, Any] = {}
+        if _LIVE_FIELDS[kind]:
+            detail = await self._client.get(
+                f"/rest/api/3/issue/{ref}", params={"fields": _LIVE_FIELDS[kind]}
+            )
+            detail.raise_for_status()
+            fields = detail.json().get("fields") or {}
+        if kind == "links":
+            links = (
+                mapping.map_link(link, self._projects) for link in fields.get("issuelinks") or []
+            )
+            return {"links": [link for link in links if link is not None]}
+        # History, comments and attachments: nothing unless the whole changelog shows an issue
+        # that was never in TAL or an unselected project (Tech Lead decision, fail closed).
+        changelog = await self._clean_changelog(ref)
+        if changelog is None:
+            return {}
+        if kind == "history":
+            mapped = (
+                mapping.map_history(e, self._projects) for e in changelog[-MAX_HISTORY_ENTRIES:]
+            )
+            return {"history": [e for e in mapped if e["items"]]}
+        if kind == "attachments":
+            return {
+                "attachments": [mapping.map_attachment(a) for a in fields.get("attachment") or []]
+            }
+        return {"comments": await self._live_comments(ref)}
+
+    async def _clean_changelog(self, ref: str) -> list[Mapping[str, Any]] | None:
+        """The whole changelog, or None when it cannot be read fully within the page cap or the
+        issue was ever in TAL or in a project that is not selected."""
+        path = f"/rest/api/3/issue/{ref}/changelog"
+        entries: list[Mapping[str, Any]] = []
+        total: int | None = None
+        for _ in range(MAX_CHANGELOG_PAGES):
+            response = await self._client.get(
+                path, params={"startAt": len(entries), "maxResults": PAGE_SIZE}
+            )
+            response.raise_for_status()
+            body = response.json()
+            try:
+                total = int(body.get("total"))
+            except (TypeError, ValueError):
+                return None
+            values = body.get("values") or []
+            if not values:
+                break
+            entries.extend(values)
+            if len(entries) >= total:
+                break
+        if total is None or len(entries) != total:
+            return None
+        if any(mapping.history_moved_in(e, self._projects) for e in entries):
+            return None
+        return entries
+
+    async def _live_comments(self, ref: str) -> list[dict[str, Any]]:
         comments: list[Mapping[str, Any]] = []
         for _ in range(MAX_COMMENT_PAGES):
             response = await self._client.get(
@@ -113,7 +184,7 @@ class JiraConnector:
             comments.extend(values)
             if not values or len(comments) >= int(body.get("total") or 0):
                 break
-        return {"comments": [mapping.map_comment(c) for c in comments]}
+        return [mapping.map_comment(c) for c in comments]
 
     def _jql(self, since: str | None) -> str:
         projects = ", ".join(f'"{p}"' for p in self._projects)

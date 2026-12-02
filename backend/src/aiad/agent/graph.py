@@ -5,8 +5,10 @@ caller passes the checkpointer, the model and the tools, so tests need no databa
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from typing import Any, Literal
+from uuid import uuid4
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -18,6 +20,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
@@ -26,6 +29,7 @@ from langgraph.prebuilt import ToolNode
 
 from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from aiad.agent.state import AgentState
+from aiad.agent.tools.live_lookup import forget_results, hide_results, restore_results
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
@@ -41,6 +45,25 @@ def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     ]
 
 
+def _run(config: RunnableConfig) -> str:
+    """The ID of this turn: two turns on one thread must not share lookup results."""
+    run_id = config["configurable"].get("run_id")
+    if not run_id:
+        raise ValueError("the graph must run inside `turn_config`")
+    return str(run_id)
+
+
+@asynccontextmanager
+async def turn_config(thread: str, callbacks: Sequence[BaseCallbackHandler]) -> AsyncIterator[Any]:
+    """The config of one turn. Every caller that runs the graph must use it: it sets the run ID
+    and drops the in-memory lookup results when the turn ends, however it ends (REQ-039)."""
+    run = uuid4().hex
+    try:
+        yield {"configurable": {"thread_id": thread, "run_id": run}, "callbacks": list(callbacks)}
+    finally:
+        forget_results(run)
+
+
 def build_graph(
     model: BaseChatModel,
     tools: Sequence[BaseTool],
@@ -50,6 +73,7 @@ def build_graph(
     guard_check: GuardCheck | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     with_tools = model.bind_tools(list(tools))
+    tool_node = ToolNode(list(tools))
 
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
@@ -66,8 +90,14 @@ def build_graph(
         # A refusal is an AI message after the question; a normal turn still ends on the question.
         return "agent" if isinstance(state["messages"][-1], HumanMessage) else "answer"
 
-    async def agent(state: AgentState) -> dict[str, Any]:
-        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+    async def run_tools(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        # Lookup results never reach a checkpoint; agent and answer restore them for the model.
+        out = await tool_node.ainvoke(state, config)
+        return {"messages": hide_results(out["messages"], _run(config))}
+
+    async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        history = restore_results(state["messages"], _run(config))
+        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *history])
         return {
             "messages": [response],
             "tool_calls": state["tool_calls"] + len(response.tool_calls),
@@ -78,12 +108,13 @@ def build_graph(
         wants_tools = isinstance(last, AIMessage) and bool(last.tool_calls)
         return "tools" if wants_tools and state["tool_calls"] <= max_tool_calls else "answer"
 
-    async def answer(state: AgentState) -> dict[str, Any]:
+    async def answer(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         last = state["messages"][-1]
         if not (isinstance(last, AIMessage) and last.tool_calls):
             return {}  # the agent already wrote the answer
         # Over the call limit: drop the unrun calls and ask for an answer without tools.
-        history = [m for m in state["messages"] if m.id != last.id]
+        kept = [m for m in state["messages"] if m.id != last.id]
+        history = restore_results(kept, _run(config))
         final = await model.ainvoke(
             [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
         )
@@ -92,7 +123,7 @@ def build_graph(
     builder = StateGraph(AgentState)
     builder.add_node("guard", guard)
     builder.add_node("agent", agent)
-    builder.add_node("tools", ToolNode(list(tools)))
+    builder.add_node("tools", run_tools)
     builder.add_node("answer", answer)
     builder.add_edge(START, "guard")
     builder.add_conditional_edges("guard", after_guard)
@@ -111,9 +142,8 @@ async def ask(
     timeout_seconds: float = 30,
 ) -> str:
     """Run one turn and return the answer text; at the deadline return the stop message."""
-    config: Any = {"configurable": {"thread_id": thread}, "callbacks": list(callbacks)}
     try:
-        async with asyncio.timeout(timeout_seconds):
+        async with turn_config(thread, callbacks) as config, asyncio.timeout(timeout_seconds):
             result = await graph.ainvoke({"messages": [HumanMessage(question)]}, config)
     except TimeoutError:
         return STOP_MESSAGE

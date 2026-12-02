@@ -2,7 +2,7 @@
 key: AIAD-167
 type: task
 title: Add live lookup tools for MOCO and HubSpot
-status: backlog
+status: ready
 parent: AIAD-51
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-167.md.
 - 2026-11-30 (planner): Tech Lead 2026-11-30: live MOCO contact lookups are allowed (not a sync, nothing stored). Prefer the MOCO MCP server if OQ-26 supports it, otherwise the read-only API. Brief updated.
+- 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
