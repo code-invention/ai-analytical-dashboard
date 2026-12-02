@@ -3,7 +3,7 @@ key: AIAD-154
 type: task
 title: Reconcile deleted, deselected and excluded records nightly across raw,
   core, aggregates and index
-status: in_progress
+status: in_review
 parent: AIAD-21
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2040
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/154
 ---
 ## Goal
 At `RECONCILE_CRON` (02:00 Europe/Berlin) each connector's `reconcile()` lists source IDs; the core deletes missing records, deselected Jira projects and excluded TeamOS pages from `raw`, `core`, the curated aggregates and `core.document_chunk`, and logs counts in `app.sync_run`.
@@ -42,3 +43,4 @@ Brief: [docs/tasks/AIAD-154.md](../../tasks/AIAD-154.md) · Requirements: REQ-00
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (backend-engineer): Note from AIAD-276: when a page is un-excluded after reconcile deleted it, the code must call `enqueue_reindex`. The outbox `event_id` is `uuid5(tenant:page:last_edited_at)`, and `ON CONFLICT DO NOTHING` drops the event of a recreated row (see `backend/src/aiad/connectors/teamos/core_mapping.py:172`).
 - 2026-12-02: ready -> in_progress
+- 2026-12-02: in_progress -> in_review
