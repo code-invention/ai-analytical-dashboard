@@ -151,6 +151,8 @@ async def post_message(
     factory = _factory(request)
     if factory is None:
         return _unavailable(path)
+    # Before the stream starts: an error inside the stream cannot become a 429.
+    await request.app.state.cap_guard.ensure_under_cap(context)
     await session.execute(
         text(
             "UPDATE app.chat_session SET updated_at = now(),"

@@ -6,10 +6,12 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.admin.ai_caps import router as ai_caps_router
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
 from aiad.admin.people import router as people_router
+from aiad.agent.guard import CapGuard, CapReachedError
 from aiad.api.chat import router as chat_router
 from aiad.api.dashboards import router as dashboards_router
 from aiad.api.freshness import router as freshness_router
@@ -68,6 +70,7 @@ def create_app(
         FACTORIES if connector_factories is None else connector_factories
     )
     app.state.budgets = {}
+    app.state.cap_guard = CapGuard(engine)
     app.state.clock = clock
     app.state.oidc = oidc or EntraOidc(settings)
     app.add_middleware(
@@ -84,6 +87,7 @@ def create_app(
     app.include_router(connectors_router, dependencies=[Depends(require_admin)])
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
+    app.include_router(ai_caps_router, dependencies=[Depends(require_admin)])
     app.include_router(links_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
@@ -97,4 +101,9 @@ def create_app(
         return problem(403, "Forbidden", str(exc), request.url.path)
 
     app.add_exception_handler(AccessDeniedError, access_denied)
+
+    async def cap_reached(request: Request, exc: Exception) -> Response:
+        return problem(429, "Monthly limit reached", str(exc), request.url.path)
+
+    app.add_exception_handler(CapReachedError, cap_reached)
     return app
