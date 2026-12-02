@@ -1,30 +1,94 @@
 name: deploy-dev
 
+# Dev deploys only after the ci workflow succeeded on the same commit (AIAD-284).
+# workflow_run fires when ci finishes on a development push; a manual run checks the same rule in the gate job.
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [development]
   workflow_dispatch:
 
 permissions: {}
 
-concurrency:
-  group: deploy-dev
-  cancel-in-progress: false
-
 # Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
 # The deploy job checks out no repository code, so the deploy key never meets code that agents can change.
 jobs:
+  # Decides which SHA to deploy and whether to deploy at all. It checks out no code.
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
+          CI_EVENT: ${{ github.event.workflow_run.event }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_run ]; then
+            sha="$CI_SHA"
+            if [ "$CI_EVENT" != push ] || [ "$CI_BRANCH" != development ]; then
+              echo "::notice::ci run is not a development push; no deploy."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if [ "$CI_CONCLUSION" != success ]; then
+              echo "::warning::ci did not succeed on $sha ($CI_CONCLUSION); no deploy to Dev."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          else
+            # A manual run from another branch would build unreviewed code and move the :dev tags.
+            if [ "$REF" != refs/heads/development ]; then
+              echo "::error::Run this workflow from development."; exit 1
+            fi
+            sha="$RUN_SHA"
+            n=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&branch=development&status=success" --jq '.total_count')
+            if [ "$n" -lt 1 ]; then
+              echo "::error::No successful ci run on push for $sha. Refusing to deploy."; exit 1
+            fi
+          fi
+          # An older ci run can finish after a newer one; never deploy a commit that is not the tip.
+          tip=$(gh api "repos/$REPO/commits/development" --jq .sha)
+          if [ "$sha" != "$tip" ]; then
+            echo "::warning::$sha is not the tip of development ($tip); no deploy. The newer commit deploys on its own."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   build:
     name: build
-    # A manual run from another branch would build unreviewed code and move the :dev tags.
-    if: github.ref == 'refs/heads/development'
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    # Concurrency sits on the jobs, not the workflow: GitHub keeps one pending run per group and
+    # cancels the older one. A run whose gate skips must never enter a group, or it could cancel
+    # the pending run for the tip. Only a run that passed the gate (it was the tip then) queues here.
+    # Build and deploy use two groups so a run's deploy never waits behind the next run's build.
+    # Entry order follows gate order, so a newer pending run replaces an older one, never the reverse.
+    concurrency:
+      group: deploy-dev-build
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - id: names
         run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -41,7 +105,7 @@ jobs:
           push: true
           provenance: false
           tags: |
-            ${{ steps.names.outputs.prefix }}/web:${{ github.sha }}
+            ${{ steps.names.outputs.prefix }}/web:${{ needs.gate.outputs.sha }}
             ${{ steps.names.outputs.prefix }}/web:dev
           cache-from: type=gha,scope=dev-web
           cache-to: type=gha,scope=dev-web,mode=max
@@ -51,24 +115,27 @@ jobs:
           push: true
           provenance: false
           tags: |
-            ${{ steps.names.outputs.prefix }}/api:${{ github.sha }}
+            ${{ steps.names.outputs.prefix }}/api:${{ needs.gate.outputs.sha }}
             ${{ steps.names.outputs.prefix }}/api:dev
           cache-from: type=gha,scope=dev-api
           cache-to: type=gha,scope=dev-api,mode=max
 
   deploy:
     name: deploy
-    needs: build
+    needs: [gate, build]
     runs-on: ubuntu-latest
-    # A hung VPN or VM must not hold the concurrency group for GitHub's 6-hour default.
+    # A hung VPN or VM must not hold the deploy group for GitHub's 6-hour default.
     timeout-minutes: 45
     environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     permissions: {}
     steps:
       # The forced command accepts only "deploy <40-hex SHA>" (AIAD-100, ADR-011) and prints one JSON line.
       - name: Deploy over SSH
         env:
-          SHA: ${{ github.sha }}
+          SHA: ${{ needs.gate.outputs.sha }}
           AIAD_HOST: ${{ secrets.AIAD_HOST }}
           AIAD_KNOWN_HOSTS: ${{ secrets.AIAD_KNOWN_HOSTS }}
           AIAD_DEPLOY_KEY: ${{ secrets.AIAD_DEPLOY_KEY_DEV }}

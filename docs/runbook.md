@@ -26,3 +26,17 @@ The worker builds the AI provider at start-up. It needs these settings:
 - `AI_PRICE_TABLE`, with an entry for the chat, small and embedding models.
 
 If one setting is missing or wrong, the worker stops at start-up and the container restarts in a loop. `deploy.sh` health-checks only `web`. The deploy still reports ok. After each deploy, check the worker logs (`docker compose logs worker`) and the container state.
+
+## Dev deploy order (AIAD-284)
+
+Dev deploys a `development` commit only after the `ci` workflow succeeded on the same commit.
+
+1. A push to `development` starts `ci`.
+2. When `ci` finishes, `deploy-dev` starts through `workflow_run`. The `gate` job checks the result.
+3. If `ci` failed, the gate job skips the deploy and shows a warning. Dev keeps the last good commit.
+4. The gate job also skips a commit that is no longer the tip of `development`. The newer commit deploys on its own.
+5. If `ci` passed, `build` and `deploy` use the SHA of the `ci` run, not the branch tip.
+
+A manual run (`gh workflow run deploy-dev.yml --ref development`) deploys the tip of `development`. The run fails if `ci` has no successful push run on that SHA. To deploy after a red `ci`, fix the cause and merge. Do not bypass the gate.
+
+To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.
