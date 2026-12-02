@@ -40,4 +40,4 @@ The Tech Lead chose option (a) on 2026-12-01 and moved its start forward from 20
 - **Trade-off accepted:** the image differs from the official digest by one package layer. This is the drift that the alternatives table lists for option 3.
 - Checks 1 to 4 of "How the expiry gets checked" no longer apply.
 - **Regression guard:** the Dockerfile version check is the guard against CVE-2026-111497. It runs in every Dev and Staging build.
-- **Gap:** CI does not scan the runtime image, so no CI job finds any other new critical CVE in the image. A follow-up work item adds that scan.
+- **Gap:** CI does not scan the runtime image, so no CI job finds any other new critical CVE in the image. AIAD-278 closes this gap: a `scan` job in `deploy-dev.yml` and `promote-staging.yml` scans both images by digest with Grype and fails on CRITICAL unless `deploy/image-scan-allowlist.json` has a valid entry.

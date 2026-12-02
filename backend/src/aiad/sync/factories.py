@@ -16,6 +16,8 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
+from aiad.connectors.hubspot.connector import POST_ALLOWLIST as HUBSPOT_POSTS
+from aiad.connectors.hubspot.connector import HubSpotConnector
 from aiad.connectors.jira.connector import JiraConnector
 from aiad.connectors.moco.areas import parse_areas
 from aiad.connectors.moco.connector import MocoConnector
@@ -108,10 +110,21 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         )
 
 
+@asynccontextmanager
+async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
+    # HubSpot has no connector config; setup.config is ignored.
+    headers = {"Authorization": f"Bearer {_secret(setup)}"}
+    async with SourceClient(
+        "hubspot", setup.base_url, setup.budget, post_allowlist=HUBSPOT_POSTS, headers=headers
+    ) as client:
+        yield HubSpotConnector(client)
+
+
 FACTORIES: Mapping[str, ConnectorFactory] = {
     "moco": moco_factory,
     "jira": jira_factory,
     "notion": notion_factory,
+    "hubspot": hubspot_factory,
 }
 
 

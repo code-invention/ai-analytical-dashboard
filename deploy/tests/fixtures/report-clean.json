@@ -1,0 +1,14 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2026-0001",
+        "severity": "High"
+      },
+      "artifact": {
+        "name": "musl",
+        "version": "1.0"
+      }
+    }
+  ]
+}
