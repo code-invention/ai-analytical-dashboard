@@ -2,7 +2,7 @@
 key: AIAD-171
 type: task
 title: Show metric, definition version, freshness and queries under every answer
-status: in_review
+status: done
 parent: AIAD-48
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-171.md](../../tasks/AIAD-171.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_review
+- 2026-12-03 (orchestrator): in_review -> done
