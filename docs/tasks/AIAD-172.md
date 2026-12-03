@@ -1,8 +1,10 @@
 # AIAD-172: Build the evaluation harness: aiad eval CLI, grading and app.eval_run
 
 **Story:** AIAD-53 · **Requirement IDs:** REQ-041, REQ-080, REQ-072 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:high — Data migration (`0021_eval_tables`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Data migration (`0034_eval_tables`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
 **Depends on:** AIAD-162, AIAD-119, AIAD-301 (PR #194 must not merge before AIAD-301 is done)
+**Merge order and migration:** merge PR #194 after AIAD-301 and AIAD-304. In its merge of `origin/development` (no rebase), rename `0033_eval_tables.py` to `0034_eval_tables.py` with `revision = "0034"` and `down_revision = "0033"` (AIAD-304 owns `0033`). `uv run alembic heads` shows one head. PR #194 needs AIAD-304 only for this number: the eval runs call no live-lookup tool.
+**Empty case set:** Tech Lead decision 2026-12-03 (PR #194 finding 1, option c): `aiad eval` exits 0 with a warning when no cases exist. AIAD-174 turns that into a deploy failure after AIAD-173.
 **Branch:** `feat/AIAD-172-eval-harness-cli` off `development`
 **ADRs:** ADR-013 (`project/decisions/adr-013-ai-evaluation-on-deploy.md`)
 
@@ -12,7 +14,7 @@
 ## Context
 - Files to change or add:
   - `backend/src/aiad/eval/runner.py`, `eval/grading.py`, `eval/cases.py`
-  - `backend/migrations/versions/0021_eval_tables.py` (`app.eval_case`, `app.eval_run`)
+  - `backend/migrations/versions/0034_eval_tables.py` (`app.eval_case`, `app.eval_run`; on PR #194 it is `0033_eval_tables.py` until the merge after AIAD-304)
   - `backend/tests/eval/test_runner.py`
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-041`, `### REQ-080`, `### REQ-072`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.

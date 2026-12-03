@@ -2,9 +2,9 @@
 
 **Story:** AIAD-47 · **Requirement IDs:** REQ-039, REQ-040, REQ-070 · **Labels:** backend · **Estimate:** M (about 300 changed lines: about 110 of code, about 190 of tests) · **Sprint:** 2
 **Risk:** risk:high — The task adds a data migration with a SECURITY DEFINER function that releases one source credential to the API process, and the live lookups send source data to the model provider. The PR merges only after the merge checklist in the `code-host` skill is all green (ADR-014). Write a `Tech Lead check:` line for the credential path in the PR body (see "PR body").
-**Depends on:** AIAD-301 (the agent builder in `agent/compose.py` and its marker line `# AIAD-301 PR B: live lookups`). Only the wiring step needs AIAD-301; see "Merge order".
+**Depends on:** AIAD-301 (the agent builder in `agent/compose.py` and its marker line `# AIAD-304: live lookups`). Only the wiring step needs AIAD-301; see "Merge order".
 **Blocks:** none. AIAD-172 (PR #194) does not need the live lookups, but its migration number follows this task (see "Merge order").
-**Branch:** `feat/AIAD-301-agent-source-credential` off `development`. The branch was started under the AIAD-301 key before the split; keep this branch name. Use `AIAD-304` in the commit messages and the PR title.
+**Branch:** `feat/AIAD-301-agent-source-credential` off `development` (PR #198). The branch was started under the AIAD-301 key before the split; keep this branch name (Tech Lead 2026-12-03). Use `AIAD-304` in the commit messages and the PR title.
 **ADRs:** ADR-003 (RLS and roles), ADR-006 (agent framework), ADR-014 (merge rules)
 **Requested by:** Tech Lead, 2026-12-03. **Split:** Tech Lead decision, 2026-12-03: the credential and live-lookup part of AIAD-301 is its own task, AIAD-304.
 
@@ -35,7 +35,7 @@ Management chat turns can call the live-lookup tools (`live_lookup_jira`, `live_
 - The tenant comes only from `NULLIF(current_setting('app.tenant_id', true), '')`. The function takes no tenant argument.
 - Check order: first it raises SQLSTATE `42501` when the tenant is not set or `app.roles` does not contain `management`. Then it raises `22023` when `p_source` is not one of `jira`, `notion`, `moco`, `hubspot`.
 - It returns only `ciphertext` of the one row `(tenant_id, p_source)`, or NULL when that row does not exist. No other column, no other row, no list function.
-- `REVOKE ALL ON FUNCTION ... FROM PUBLIC`, then `GRANT EXECUTE ON FUNCTION ... TO aiad_app`. No grant to `aiad_worker`. No new table grant and no new policy on `app.connector_credential`. The existing Admin grants of migration 0011 stay as they are.
+- `REVOKE ALL ON FUNCTION ... FROM PUBLIC`, then `GRANT EXECUTE ON FUNCTION ... TO aiad_app`. No grant to `aiad_worker` or `aiad_ai`. No new table grant and no new policy on `app.connector_credential`. The existing Admin grants of migration 0011 stay as they are.
 - `downgrade()` drops the function.
 - **Tech Lead decision (2026-12-03):** the API does NOT get `AIAD_WORKER_DB_PASSWORD`, and `deploy/compose.yaml` does not change. Do not use `create_worker_engine` in the API process.
 
@@ -44,7 +44,7 @@ Management chat turns can call the live-lookup tools (`live_lookup_jira`, `live_
 
 ### Source adapter and wiring (`agent/compose.py`)
 - A small adapter opens the connector per call: `async with open_connector(tenant_id, source) as c: return await c.live_lookup(kind, ref)`. Sources: `jira`, `notion` (TeamOS), `moco`, `hubspot`.
-- At the AIAD-301 marker `# AIAD-301 PR B: live lookups`, add `build_live_lookup_tools(...)` and `build_moco_hubspot_tools(...)` to the one tool list of the turn and remove the marker. Pass the complete tool list in one `build_graph` call; do not wrap tool results a second time (AIAD-168 guards).
+- At the AIAD-301 marker `# AIAD-304: live lookups`, add `build_live_lookup_tools(...)` and `build_moco_hubspot_tools(...)` to the one tool list of the turn and remove the marker. Pass the complete tool list in one `build_graph` call; do not wrap tool results a second time (AIAD-168 guards).
 - Any failure (no row, function error, decrypt error, bad config, source error) ends in the existing `_lookup` handler, which returns "The source is not available." to the model. Log only the exception class. Never fail the turn because of a missing source.
 
 ### Merge order
@@ -76,7 +76,7 @@ Credential tests (`tests/db/test_agent_credential.py`). Fixture: tenant A has st
 - [ ] Given a session of tenant A without the `management` role, when it runs with `'jira'`, then it raises SQLSTATE `42501` (REQ-070).
 - [ ] Given a session with no `app.tenant_id`, when it runs with `'jira'`, then it raises SQLSTATE `42501` (REQ-070).
 - [ ] Given `aiad_app` without the Admin role, when it runs `SELECT * FROM app.connector_credential`, then it gets no row (REQ-070).
-- [ ] Given the migrated catalog, then for `app.agent_source_credential(text)`: `pg_proc.prosecdef` is true; `pg_proc.proconfig` contains `search_path=pg_catalog, pg_temp`; `pg_get_userbyid(proowner)` is `aiad_owner`; `has_function_privilege('aiad_app', ..., 'EXECUTE')` is true; `has_function_privilege('aiad_worker', ..., 'EXECUTE')` is false; `aclexplode(proacl)` has no row with grantee `0` (PUBLIC) (REQ-070).
+- [ ] Given the migrated catalog, then for `app.agent_source_credential(text)`: `pg_proc.prosecdef` is true; `pg_proc.proconfig` contains `search_path=pg_catalog, pg_temp`; `pg_get_userbyid(proowner)` is `aiad_owner`; `has_function_privilege('aiad_app', ..., 'EXECUTE')` is true; `has_function_privilege('aiad_worker', ..., 'EXECUTE')` is false; `has_function_privilege('aiad_ai', ..., 'EXECUTE')` is false (the role that runs model-generated SQL); `aclexplode(proacl)` has no row with grantee `0` (PUBLIC) (REQ-070).
 
 Live-lookup tests (`tests/api/test_chat_live_lookup.py`; in the AIAD-301 PR if the wiring moves there):
 - [ ] Given the fake model asks for `live_lookup_jira` and a fake `open_connector` returns a result, when the turn ends, then the answer used the tool result and the saved checkpoint has no lookup result (REQ-039, REQ-040).

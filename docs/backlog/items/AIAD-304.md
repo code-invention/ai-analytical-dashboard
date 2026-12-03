@@ -2,7 +2,7 @@
 key: AIAD-304
 type: task
 title: Release one source credential to the agent and wire the live lookups
-status: backlog
+status: in_review
 parent: AIAD-47
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 1306
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/198
 ---
 ## Goal
 Management chat turns can call the live-lookup tools (Jira, TeamOS, MOCO, HubSpot). The API reads only the one source credential that a turn needs through the SECURITY DEFINER function `app.agent_source_credential` (migration `0033_agent_credential_function.py`, `down_revision = "0032"`), without the worker database password. `make_agent_open_connector`, a small source adapter, and the wiring at the AIAD-301 marker complete it.
@@ -32,3 +33,6 @@ Brief: [docs/tasks/AIAD-304.md](../../tasks/AIAD-304.md) · Requirements: REQ-03
 ## Log
 - 2026-12-03 (planner): created
 - 2026-12-03 (planner): Tech Lead decision 2026-12-03: part B of AIAD-301 split into this task. Work already started on branch feat/AIAD-301-agent-source-credential; keep that branch name.
+- 2026-12-03 (planner): backlog -> in_progress
+- 2026-12-03 (planner): in_progress -> in_review
+- 2026-12-03 (planner): PR #198 is open on the off-key branch feat/AIAD-301-agent-source-credential. The branch name is intentional (Tech Lead 2026-12-03): the work started under AIAD-301 before the split. Status moved to in_review so promote does not start a second AIAD-304 branch.
