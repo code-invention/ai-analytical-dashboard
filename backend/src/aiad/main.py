@@ -14,6 +14,7 @@ from aiad.admin.people import router as people_router
 from aiad.admin.registry import router as registry_router
 from aiad.agent.guard import CapGuard, CapReachedError
 from aiad.api.chat import router as chat_router
+from aiad.api.clients import router as clients_router
 from aiad.api.dashboards import router as dashboards_router
 from aiad.api.freshness import router as freshness_router
 from aiad.api.me import router as me_router
@@ -93,6 +94,7 @@ def create_app(
     app.include_router(registry_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
+    app.include_router(clients_router, dependencies=[Depends(require_management)])
     app.include_router(dashboards_router)  # per-route Management guard
     app.include_router(chat_router)  # per-route Management guard
     app.include_router(freshness_router)  # per-route role guard: Admin or Management
