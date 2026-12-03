@@ -534,12 +534,12 @@ paths:
   /api/clients:
     get:
       tags: [clients]
-      summary: AIAD client registry (for filters and Client 360)
+      summary: AIAD client registry (for filters and Client 360; Management)
       parameters:
-        - { name: q, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Name contains this text }
       responses:
         "200":
-          description: Clients
+          description: Clients, by name
           content:
             application/json:
               schema:
@@ -549,17 +549,29 @@ paths:
                   properties:
                     id: { type: string, format: uuid }
                     name: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/clients/{clientId}/360:
     parameters: [{ name: clientId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
       tags: [clients]
-      summary: Client 360 data with source links (REQ-030)
+      summary: Client 360 data with source links (REQ-030; Management)
+      description: >
+        Confirmed links only (REQ-017). A section whose source has no confirmed link is exactly
+        `{"status":"no_linked_record"}`. Hours per person come from MOCO time entries of the
+        MOCO projects linked to the client's projects; `from` and `to` limit them (inclusive).
+        Revenue, forecast, margin and budget burn are deferred (REQ-030).
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
       responses:
         "200":
           description: Client 360
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: "#/components/schemas/Client360" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/projects/at-risk:
     get:
       tags: [clients]
@@ -1459,6 +1471,98 @@ components:
               name: { type: string }
               roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
       required: [userId, activeTenant, roles, tenants]
+      NoLinkedRecord:
+      type: object
+      required: [status]
+      properties: { status: { const: no_linked_record } }
+    Client360:
+      type: object
+      required: [clientId, name, links, hours, deals, delivery, teamos]
+      properties:
+        clientId: { type: string, format: uuid }
+        name: { type: string }
+        links:
+          type: array
+          description: Confirmed links to source records
+          items:
+            type: object
+            properties:
+              source: { type: string, enum: [moco, jira, teamos, hubspot] }
+              sourceId: { type: string }
+              name: { type: [string, "null"] }
+        hours:
+          oneOf:
+            - { $ref: "#/components/schemas/NoLinkedRecord" }
+            - type: object
+              required: [status, total, persons]
+              properties:
+                status: { const: ok }
+                from: { type: [string, "null"], format: date }
+                to: { type: [string, "null"], format: date }
+                total: { type: number }
+                persons:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      personId: { type: string, format: uuid }
+                      name: { type: string }
+                      hours: { type: number }
+        deals:
+          oneOf:
+            - { $ref: "#/components/schemas/NoLinkedRecord" }
+            - type: object
+              required: [status, deals]
+              properties:
+                status: { const: ok }
+                deals:
+                  type: array
+                  description: Open deals
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      stage: { type: [string, "null"] }
+                      amount: { type: [number, "null"] }
+                      currency: { type: string }
+                      closeDate: { type: [string, "null"], format: date }
+        delivery:
+          oneOf:
+            - { $ref: "#/components/schemas/NoLinkedRecord" }
+            - type: object
+              required: [status, projects]
+              properties:
+                status: { const: ok }
+                projects:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      projectId: { type: string, format: uuid }
+                      name: { type: string }
+                      asOfDay: { type: string, format: date }
+                      openIssues: { type: integer }
+                      overdueIssues: { type: integer }
+                      overdueShare: { type: [number, "null"] }
+                      sprintCompletion: { type: [number, "null"] }
+                      openBugs: { type: integer }
+        teamos:
+          oneOf:
+            - { $ref: "#/components/schemas/NoLinkedRecord" }
+            - type: object
+              required: [status, pages]
+              properties:
+                status: { const: ok }
+                pages:
+                  type: array
+                  description: Most recently edited pages of the linked TeamOS client (at most 5)
+                  items:
+                    type: object
+                    properties:
+                      title: { type: string }
+                      url: { type: [string, "null"] }
+                      lastEditedAt: { type: [string, "null"], format: date-time }
     Freshness:
       type: object
       properties:

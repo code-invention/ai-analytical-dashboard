@@ -2,7 +2,7 @@
 key: AIAD-182
 type: task
 title: Add GET /api/clients and GET /api/clients/{id}/360
-status: ready
+status: in_progress
 parent: AIAD-42
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-182.md.
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-03: ready -> in_progress

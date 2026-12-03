@@ -1,0 +1,328 @@
+"""GET /api/clients and /api/clients/{id}/360: confirmed links only (REQ-030, REQ-017, REQ-053)."""
+
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
+from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
+from aiad.config import Settings
+from aiad.main import create_app
+from aiad.tenancy.deps import get_tenant_session
+from db.conftest import migrated_url, owner_url  # noqa: F401  (database fixtures)
+from isolation.support import role_url
+
+_SECRET = "test-only-session-secret"  # noqa: S105
+_TOKEN = issue_token(_SECRET, hash_session_id("synthetic"))
+_TENANT = "futurebrains"
+_CLIENT = "00000000-0000-0000-0000-0000000000a1"
+
+
+def _app(roles: tuple[str, ...], **kwargs: Any) -> Any:
+    async def lookup(_: bytes) -> SessionInfo:
+        return SessionInfo(_TENANT, "u-1", roles)
+
+    settings = Settings(
+        aiad_env="dev",
+        session_secret=SecretStr(_SECRET),
+        entra_redirect_uri="http://test/api/auth/callback",
+    )
+    return create_app(settings, session_lookup=lookup, **kwargs)
+
+
+def _http(app: Any) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        cookies={SESSION_COOKIE: "synthetic", CSRF_COOKIE: _TOKEN},
+        headers={"Origin": "http://test", CSRF_HEADER: _TOKEN},
+    )
+
+
+class _Rows(list[Any]):
+    def first(self) -> Any:
+        return self[0] if self else None
+
+    def all(self) -> list[Any]:
+        return list(self)
+
+
+def _stub_client(
+    roles: tuple[str, ...], results: dict[str, list[Any]], calls: list[Any] | None = None
+) -> httpx.AsyncClient:
+    """A stub session: the rows of a statement are picked by the view name in its SQL."""
+
+    async def session() -> AsyncIterator[Any]:
+        stub = MagicMock()
+
+        async def execute(statement: Any, params: Any = None) -> _Rows:
+            if calls is not None:
+                calls.append(params)
+            sql = str(statement)
+            return _Rows(next((rows for key, rows in results.items() if key in sql), []))
+
+        stub.execute = AsyncMock(side_effect=execute)
+        yield stub
+
+    app = _app(roles)
+    app.dependency_overrides[get_tenant_session] = session
+    return _http(app)
+
+
+def _links(*sources: str) -> list[Any]:
+    return [
+        SimpleNamespace(source=s, source_id=f"{s}-1", link_name=f"Synthetic {s}") for s in sources
+    ]
+
+
+def _person(number: int, name: str, hours: str) -> SimpleNamespace:
+    return SimpleNamespace(person_id=uuid.UUID(int=number), person_name=name, hours=Decimal(hours))
+
+
+_NAME = {"v_entity_name": [SimpleNamespace(name="Synthetic Client")]}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_source_without_a_link_returns_no_linked_record() -> None:
+    async with _stub_client(("management",), _NAME) as http:
+        response = await http.get(f"/api/clients/{_CLIENT}/360")
+
+    body = response.json()
+    assert response.status_code == 200
+    for section in ("hours", "deals", "delivery", "teamos"):
+        assert body[section] == {"status": "no_linked_record"}
+    assert body["links"] == []
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_linked_sources_fill_their_sections() -> None:
+    deal = SimpleNamespace(
+        deal_id=uuid.UUID(int=3),
+        deal_name="Deal 1",
+        stage="qualified",
+        amount=Decimal("1000"),
+        currency="EUR",
+        close_date=date(2026, 3, 1),
+    )
+    health = SimpleNamespace(
+        project_id=uuid.UUID(int=4),
+        project_name="P1",
+        as_of_day=date(2026, 2, 20),
+        open_issues=3,
+        overdue_issues=2,
+        overdue_share=Decimal("0.6667"),
+        sprint_completion=None,
+        open_bugs=1,
+    )
+    page = SimpleNamespace(
+        title="Client page",
+        url="https://example.test/p",
+        last_edited_at=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+    results: dict[str, list[Any]] = {
+        **_NAME,
+        "v_client_360_link": _links("moco", "hubspot", "jira", "notion"),
+        "v_client_360_hours": [_person(1, "Person A", "12.5"), _person(2, "Person B", "7.5")],
+        "v_client_360_deal": [deal],
+        "v_client_360_delivery": [health],
+        "v_client_360_teamos": [page],
+    }
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["hours"]["total"] == 20.0
+    assert [p["name"] for p in body["hours"]["persons"]] == ["Person A", "Person B"]
+    assert body["deals"]["deals"][0]["amount"] == 1000.0
+    assert body["delivery"]["projects"][0]["overdueShare"] == 0.6667
+    assert body["delivery"]["projects"][0]["sprintCompletion"] is None
+    assert body["teamos"]["pages"][0]["title"] == "Client page"
+    assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_linked_source_without_rows_is_ok_not_unlinked() -> None:
+    results = {**_NAME, "v_client_360_link": _links("hubspot")}
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["deals"] == {"status": "ok", "deals": []}
+    assert body["hours"] == {"status": "no_linked_record"}
+    assert body["delivery"] == {"status": "no_linked_record"}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_an_unknown_client_gets_404() -> None:
+    async with _stub_client(("management",), {}) as http:
+        assert (await http.get(f"/api/clients/{_CLIENT}/360")).status_code == 404
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_reversed_date_range_gets_422() -> None:
+    async with _stub_client(("management",), {}) as http:
+        url = f"/api/clients/{_CLIENT}/360?from=2026-03-01&to=2026-02-01"
+        assert (await http.get(url)).status_code == 422
+
+
+@pytest.mark.req("REQ-053")
+@pytest.mark.parametrize("path", ["/api/clients", f"/api/clients/{_CLIENT}/360"])
+async def test_req053_an_admin_without_management_gets_403(path: str) -> None:
+    async with _stub_client(("admin",), {}) as http:
+        assert (await http.get(path)).status_code == 403
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_the_client_list_escapes_wildcards_in_the_search() -> None:
+    calls: list[Any] = []
+    results = {"v_entity_name": [SimpleNamespace(id=uuid.UUID(int=1), name="Synthetic 100%")]}
+    async with _stub_client(("management",), results, calls) as http:
+        response = await http.get("/api/clients", params={"q": "100%_"})
+
+    assert response.json() == [{"id": str(uuid.UUID(int=1)), "name": "Synthetic 100%"}]
+    assert calls == [{"q": "100!%!_"}]
+
+
+# Integration: real views, synthetic rows. C1 has every link plus two unconfirmed suggestions;
+# C2 has no link; another tenant has a client of its own.
+_OTHER = "ew-tec"
+_IDS = {
+    "C1": _CLIENT, "C2": "00000000-0000-0000-0000-0000000000a2",
+    "AP": "00000000-0000-0000-0000-0000000000b1", "MP": "00000000-0000-0000-0000-0000000000b2",
+    "JP": "00000000-0000-0000-0000-0000000000b3", "MP2": "00000000-0000-0000-0000-0000000000b4",
+    "CO": "00000000-0000-0000-0000-0000000000c1", "CO2": "00000000-0000-0000-0000-0000000000c2",
+    "TC": "00000000-0000-0000-0000-0000000000c3", "PA": "00000000-0000-0000-0000-000000000101",
+    "PB": "00000000-0000-0000-0000-000000000102", "OC": "00000000-0000-0000-0000-0000000000d1",
+}  # fmt: skip
+_SEED = """
+INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
+  ('{C1}', :t, 'aiad', 'c1', 'Synthetic One'), ('{C2}', :t, 'aiad', 'c2', 'Synthetic Two'),
+  ('{TC}', :t, 'notion', 'tc1', 'Synthetic TeamOS');
+INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
+  ('{AP}', :t, 'aiad', 'ap1', '{C1}', 'AIAD Project'), ('{MP}', :t, 'moco', 'mp1', NULL, 'MOCO 1'),
+  ('{MP2}', :t, 'moco', 'mp2', NULL, 'MOCO 2'), ('{JP}', :t, 'jira', 'jp1', NULL, 'Jira 1');
+INSERT INTO core.person (id, tenant_id, name) VALUES
+  ('{PA}', :t, 'Person A'), ('{PB}', :t, 'Person B');
+INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
+  hours, billable) VALUES
+  (:t, 'moco', 't1', '{PA}', '{MP}', '2026-01-10', 4, true),
+  (:t, 'moco', 't2', '{PA}', '{MP}', '2026-02-10', 3, true),
+  (:t, 'moco', 't3', '{PB}', '{MP}', '2026-02-11', 2, true),
+  (:t, 'moco', 't4', '{PB}', '{MP2}', '2026-02-11', 99, true);
+INSERT INTO core.company (id, tenant_id, source, source_id, name) VALUES
+  ('{CO}', :t, 'hubspot', 'co1', 'Synthetic Company'),
+  ('{CO2}', :t, 'hubspot', 'co2', 'Unconfirmed Company');
+INSERT INTO core.deal (tenant_id, source, source_id, company_id, name, stage, status, amount)
+  VALUES
+  (:t, 'hubspot', 'd1', '{CO}', 'Open Deal', 'qualified', NULL, 1000),
+  (:t, 'hubspot', 'd2', '{CO}', 'Won Deal', 'closedwon', NULL, 2000),
+  (:t, 'hubspot', 'd3', '{CO2}', 'Unconfirmed Deal', 'qualified', NULL, 500);
+INSERT INTO core.document (tenant_id, source, source_id, title, url, client_id) VALUES
+  (:t, 'notion', 'pg1', 'Client page', 'https://example.test/pg1', '{TC}');
+INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues, overdue_issues,
+  open_bugs, open_bug_age_days_sum) VALUES (:t, '2026-02-20', '{JP}', 4, 1, 0, 0);
+INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
+  (:t, 'moco', 'mp1', 'project', '{AP}'), (:t, 'jira', 'jp1', 'project', '{AP}'),
+  (:t, 'hubspot', 'co1', 'client', '{C1}'), (:t, 'notion', 'tc1', 'client', '{C1}');
+INSERT INTO core.link_suggestion (tenant_id, source, source_id, entity_type, entity_id,
+  confidence, reason) VALUES
+  (:t, 'hubspot', 'co2', 'client', '{C1}', 0.9, 'synthetic'),
+  (:t, 'moco', 'mp2', 'project', '{AP}', 0.9, 'synthetic')
+"""
+_SEED_OTHER = """
+INSERT INTO core.client (id, tenant_id, source, source_id, name)
+  VALUES ('{OC}', :o, 'aiad', 'oc1', 'Other Tenant Client')
+"""
+_CLEAN = (
+    "core.source_ref", "core.link_suggestion", "curated.agg_issue_daily", "core.document",
+    "core.deal", "core.company", "core.time_entry", "core.person", "core.project", "core.client",
+)  # fmt: skip
+
+
+def _fill(sql: str) -> list[str]:
+    return [s for s in sql.format(**_IDS).split(";") if s.strip()]
+
+
+@pytest.fixture
+def seeded(migrated_url: str) -> Iterator[str]:  # noqa: F811
+    engine = create_engine(migrated_url)
+
+    def clean() -> None:
+        with engine.begin() as conn:
+            for table in _CLEAN:
+                conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608
+
+    clean()
+    with engine.begin() as conn:
+        for statement in _fill(_SEED):
+            conn.execute(text(statement), {"t": _TENANT})
+        for statement in _fill(_SEED_OTHER):
+            conn.execute(text(statement), {"o": _OTHER})
+    yield migrated_url
+    clean()
+    engine.dispose()
+
+
+@pytest.fixture
+async def live(seeded: str) -> AsyncIterator[httpx.AsyncClient]:
+    engine = create_async_engine(role_url(seeded, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    async with _http(_app(("management",), engine=engine)) as http:
+        yield http
+    await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+@pytest.mark.req("REQ-017")
+async def test_req030_req017_the_views_return_confirmed_links_only(
+    live: httpx.AsyncClient,
+) -> None:
+    body = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()
+
+    assert body["hours"]["total"] == 9.0
+    assert {(p["name"], p["hours"]) for p in body["hours"]["persons"]} == {
+        ("Person A", 7.0),
+        ("Person B", 2.0),
+    }
+    assert [d["name"] for d in body["deals"]["deals"]] == ["Open Deal"]
+    assert body["delivery"]["projects"][0]["openIssues"] == 4
+    assert body["teamos"]["pages"][0]["title"] == "Client page"
+    assert {link["source"] for link in body["links"]} == {"moco", "jira", "hubspot", "teamos"}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_the_hours_follow_the_date_range(live: httpx.AsyncClient) -> None:
+    url = f"/api/clients/{_IDS['C1']}/360?from=2026-02-01&to=2026-02-28"
+    body = (await live.get(url)).json()
+
+    assert body["hours"]["total"] == 5.0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_a_client_without_links_says_no_linked_record(
+    live: httpx.AsyncClient,
+) -> None:
+    body = (await live.get(f"/api/clients/{_IDS['C2']}/360")).json()
+
+    assert body["deals"] == {"status": "no_linked_record"}
+    assert body["hours"] == {"status": "no_linked_record"}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_the_list_and_360_hide_other_tenants(live: httpx.AsyncClient) -> None:
+    clients = (await live.get("/api/clients")).json()
+    other = await live.get(f"/api/clients/{_IDS['OC']}/360")
+
+    assert [c["name"] for c in clients] == ["Synthetic One", "Synthetic Two"]
+    assert other.status_code == 404
