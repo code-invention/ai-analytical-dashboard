@@ -2,7 +2,7 @@
 key: AIAD-304
 type: task
 title: Release one source credential to the agent and wire the live lookups
-status: in_review
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -36,3 +36,6 @@ Brief: [docs/tasks/AIAD-304.md](../../tasks/AIAD-304.md) · Requirements: REQ-03
 - 2026-12-03 (planner): backlog -> in_progress
 - 2026-12-03 (planner): in_progress -> in_review
 - 2026-12-03 (planner): PR #198 is open on the off-key branch feat/AIAD-301-agent-source-credential. The branch name is intentional (Tech Lead 2026-12-03): the work started under AIAD-301 before the split. Status moved to in_review so promote does not start a second AIAD-304 branch.
+- 2026-12-03 (backend-engineer): live lookups wired into agent/compose.py in PR #198, with the success and failure chat tests
+- 2026-12-03 (orchestrator): in_review -> done
+- 2026-12-03 (orchestrator): PR #198 APPROVE on 956a8fb, CI green. Tech Lead check accepted under the Tech Lead's standing rule (2026-12-03, AIAD-306).
