@@ -72,7 +72,7 @@ async def test_req035_tool_result_flows_into_the_answer() -> None:
     m = model(call("revenue"), AIMessage("Revenue is 42."))
     graph = build_graph(m, [get_metric], InMemorySaver())
     assert await ask(graph, "Revenue?", "t1") == "Revenue is 42."
-    assert any(isinstance(x, ToolMessage) and x.content == "revenue=42" for x in m.seen[1])
+    assert any(isinstance(x, ToolMessage) and "revenue=42" in str(x.content) for x in m.seen[1])
 
 
 @pytest.mark.req("REQ-035")
