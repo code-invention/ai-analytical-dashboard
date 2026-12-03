@@ -19,7 +19,7 @@ const widgets = [
     x: 4,
     y: 0,
     createdBy: 'user',
-    spec: spec('Pipeline deals', 'pipeline'),
+    spec: spec('Deals, all stages', 'pipeline'),
   },
 ];
 
@@ -71,7 +71,7 @@ function open(list: unknown[]) {
 
 it('[REQ-029] the overview opens the seeded dashboard read-only and loads all widgets in one query', async () => {
   const calls = open([
-    { id: 'd9', title: 'Management Overview', kind: 'shared', editable: false },
+    { id: 'd9', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true },
   ]);
   expect(
     await screen.findByRole('heading', {
@@ -80,7 +80,7 @@ it('[REQ-029] the overview opens the seeded dashboard read-only and loads all wi
     }),
   ).toBeInTheDocument();
   expect(
-    await screen.findByRole('article', { name: 'Pipeline deals' }),
+    await screen.findByRole('article', { name: 'Deals, all stages' }),
   ).toBeInTheDocument();
   expect(screen.getByRole('article', { name: 'Hours' })).toBeInTheDocument();
   expect(screen.getByText('View only')).toBeInTheDocument();
@@ -90,8 +90,11 @@ it('[REQ-029] the overview opens the seeded dashboard read-only and loads all wi
   await waitFor(() => expect(calls.filter((c) => c === '/api/query')).toHaveLength(1));
 });
 
-it('[REQ-029] the overview says so when the dashboard is not seeded', async () => {
-  open([{ id: 'd1', title: 'Mine', kind: 'own', editable: true }]);
+it('[REQ-029] the overview ignores a shared dashboard that only copies the title and says it is not seeded', async () => {
+  open([
+    { id: 'd1', title: 'Mine', kind: 'own', editable: true, prebuilt: false },
+    { id: 'd2', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: false },
+  ]);
   expect(
     await screen.findByText(/not set up for this tenant/),
   ).toBeInTheDocument();

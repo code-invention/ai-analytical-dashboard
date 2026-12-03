@@ -66,8 +66,8 @@ const dashboard = (editable: boolean) => ({
 it('[REQ-033] the list separates my dashboards from the ones shared with me', async () => {
   routes['GET /api/dashboards'] = () =>
     Response.json([
-      { id: 'a', title: 'Mine', kind: 'own', editable: true },
-      { id: 'b', title: 'From a colleague', kind: 'shared', editable: false },
+      { id: 'a', title: 'Mine', kind: 'own', editable: true, prebuilt: false },
+      { id: 'b', title: 'From a colleague', kind: 'shared', editable: false, prebuilt: false },
     ]);
   const { container } = open('/dashboards');
   const mine = await screen.findByRole('region', { name: 'My dashboards' });

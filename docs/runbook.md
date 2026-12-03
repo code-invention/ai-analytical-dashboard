@@ -87,3 +87,5 @@ The prebuilt dashboard comes from `backend/src/aiad/dashboards/prebuilt/manageme
     aiad seed-dashboards <tenant>
 
 The command is repeatable. It replaces the dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. The page is `/dashboards/overview`.
+
+Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview`, which finds the dashboard by its system owner. Automatic sharing for new users is a follow-up.

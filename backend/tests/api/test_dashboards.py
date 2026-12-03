@@ -113,7 +113,13 @@ async def test_req033_create_a_dashboard_and_add_a_widget_saves_it_as_mine(db: s
 
     assert added.status_code == 201
     assert listing == [
-        {"id": board["id"], "title": "Synthetic board", "kind": "own", "editable": True}
+        {
+            "id": board["id"],
+            "title": "Synthetic board",
+            "kind": "own",
+            "editable": True,
+            "prebuilt": False,
+        }
     ]
     assert [w["spec"]["title"] for w in detail["widgets"]] == ["Synthetic hours"]
 

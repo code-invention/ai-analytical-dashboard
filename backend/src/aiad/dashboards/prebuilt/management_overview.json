@@ -30,7 +30,7 @@
     {
       "spec_version": 1,
       "type": "kpi",
-      "title": "Pipeline deals",
+      "title": "Deals, all stages",
       "query": {
         "metric": "pipeline",
         "dimensions": []

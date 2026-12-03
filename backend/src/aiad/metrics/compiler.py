@@ -119,8 +119,10 @@ def _month(year: str, month: str) -> date:
 def _compile_snapshot(
     query: WidgetQuery, metric: Metric, tenant_id: str, g: GlobalFilters
 ) -> Compiled:
-    if query.dimensions or query.filters or query.time_range:
-        raise CompileError(f"metric {query.metric} takes no dimension, filter or time_range")
+    if query.dimensions or query.filters or query.time_range or query.compare_to:
+        raise CompileError(
+            f"metric {query.metric} takes no dimension, filter, time_range or compare_to"
+        )
     notes = [
         f"filter_not_applicable:{n}"
         for n, on in (("date", g.date_from or g.date_to), ("client", g.client_ids))
@@ -143,6 +145,8 @@ def compile_query(
     metric = METRICS.get(query.metric)
     if metric is None:
         raise CompileError(f"unknown metric {query.metric}")
+    if g.date_from and g.date_to and g.date_from > g.date_to:
+        raise CompileError("dateFrom is after dateTo")
     if metric.snapshot:
         return _compile_snapshot(query, metric, tenant_id, g)
     if len(query.dimensions) > 1:
@@ -179,8 +183,6 @@ def compile_query(
             raise CompileError("time_range ends before it starts")
         params["range_from"], params["range_to"] = start, end
         where += ["period_month >= :range_from", "period_month <= :range_to"]
-    if g.date_from and g.date_to and g.date_from > g.date_to:
-        raise CompileError("dateFrom is after dateTo")
     if g.date_from:
         params["date_from"] = g.date_from.replace(day=1)
         where.append("period_month >= :date_from")
