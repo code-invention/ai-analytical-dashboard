@@ -40,7 +40,7 @@ test('[REQ-029] [REQ-071] the Management Overview renders every in-scope KPI fro
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'test-token' } }));
   await page.route('**/api/dashboards', (route) =>
-    route.fulfill({ json: [{ id: 'd1', title: overview.title, kind: 'shared', editable: false }] }),
+    route.fulfill({ json: [{ id: 'd1', title: overview.title, kind: 'shared', editable: false, prebuilt: true }] }),
   );
   await page.route('**/api/dashboards/d1', (route) =>
     route.fulfill({ json: { id: 'd1', title: overview.title, kind: 'shared', editable: false, widgets } }),
