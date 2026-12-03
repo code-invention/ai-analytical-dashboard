@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03 (backend-engineer): ready -> in_progress
 - 2026-12-03 (backend-engineer): in_progress -> in_review
+- 2026-12-03 (backend-engineer): Out of scope (review of PR #193, finding 1): the live lookup tools (build_live_lookup_tools, build_moco_hubspot_tools) are not wired into the agent graph or worker; app.state.chat_turns has no composition root in src. Needs a planner task.
