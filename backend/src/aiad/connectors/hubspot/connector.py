@@ -27,6 +27,18 @@ DEALS = "/crm/v3/objects/deals"
 POST_ALLOWLIST = frozenset({f"{COMPANIES}/search", f"{DEALS}/search"})
 PAGE_SIZE = 100
 INCREMENTAL_WINDOW = timedelta(days=2)
+CONTACTS = "/crm/v3/objects/contacts"
+LIVE_LIMIT = 10
+_CONTACT_PROPERTIES = ("firstname", "lastname", "jobtitle", "email", "phone", "company")
+_LIVE_KINDS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "contact": (),
+    "notes": (("notes", ("hs_timestamp", "hs_note_body")),),
+    "emails": (("emails", ("hs_timestamp", "hs_email_subject", "hs_email_text")),),
+    "activity": (
+        ("meetings", ("hs_timestamp", "hs_meeting_title", "hs_meeting_body")),
+        ("calls", ("hs_timestamp", "hs_call_title", "hs_call_body")),
+    ),
+}
 _STAGES = ("owners", "companies", "deals")
 _PATHS = {"owners": OWNERS, "companies": COMPANIES, "deals": DEALS}
 
@@ -62,7 +74,49 @@ class HubSpotConnector:
         return {name: frozenset(values) for name, values in ids.items()}
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
-        return {}  # contacts and notes are fetched live by a separate task
+        """Fetch a contact, or the notes, emails or activity linked to it, on demand (REQ-039).
+
+        `ref` is a contact ID. GET only; nothing is stored or logged.
+        """
+        if kind not in _LIVE_KINDS or not (ref.isascii() and ref.isdigit()):
+            raise ValueError("unsupported lookup")
+        if kind == "contact":
+            response = await self._client.get(
+                f"{CONTACTS}/{ref}", params={"properties": ",".join(_CONTACT_PROPERTIES)}
+            )
+            response.raise_for_status()
+            props = response.json().get("properties") or {}
+            return {name: props.get(name) for name in _CONTACT_PROPERTIES}
+        items: list[dict[str, Any]] = []
+        for object_type, properties in _LIVE_KINDS[kind]:
+            items.extend(await self._linked(ref, object_type, properties))
+        return {kind: items}
+
+    async def _linked(
+        self, contact_id: str, object_type: str, properties: tuple[str, ...]
+    ) -> list[dict[str, Any]]:
+        response = await self._client.get(
+            f"/crm/v4/objects/contacts/{contact_id}/associations/{object_type}",
+            params={"limit": LIVE_LIMIT},
+        )
+        if response.status_code == 404:
+            return []
+        response.raise_for_status()
+        found: list[dict[str, Any]] = []
+        for link in list(response.json().get("results", []))[:LIVE_LIMIT]:
+            object_id = str(link.get("toObjectId", ""))
+            if not (object_id.isascii() and object_id.isdigit()):
+                continue
+            item = await self._client.get(
+                f"/crm/v3/objects/{object_type}/{object_id}",
+                params={"properties": ",".join(properties)},
+            )
+            if item.status_code == 404:
+                continue
+            item.raise_for_status()
+            props = item.json().get("properties") or {}
+            found.append({name: props.get(name) for name in properties})
+        return found
 
     async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
         stage, _, after = (cursor or "").partition(":")

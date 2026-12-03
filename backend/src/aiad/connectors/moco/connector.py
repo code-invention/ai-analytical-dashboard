@@ -194,9 +194,18 @@ class MocoConnector:
         return {entity: frozenset(found) for entity, found in ids.items()}
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
-        """Fetch a time entry description on demand; it is never stored (REQ-039)."""
-        if kind != "time_entry_description" or not (ref.isascii() and ref.isdigit()):
+        """Fetch a time entry description or contact details on demand; never stored (REQ-039).
+
+        A contact result keeps only what an answer needs. Home address and birthday stay out.
+        """
+        if kind not in ("time_entry_description", "contact") or not (
+            ref.isascii() and ref.isdigit()
+        ):
             raise ValueError("unsupported lookup")
+        if kind == "contact":
+            response = await self._client.get(f"{API}/contacts/people/{ref}")
+            response.raise_for_status()
+            return _contact(response.json())
         response = await self._client.get(f"{API}/activities/{ref}")
         response.raise_for_status()
         return {"description": response.json().get("description")}
@@ -383,3 +392,15 @@ def _months_back(today: date, months: int) -> date:
 
 def _as_utc(start: date | datetime) -> datetime:
     return start if isinstance(start, datetime) else datetime.combine(start, time.min, UTC)
+
+
+def _contact(data: Mapping[str, Any]) -> dict[str, Any]:
+    company = data.get("company")
+    parts = (data.get("firstname"), data.get("lastname"))
+    return {
+        "name": " ".join(p for p in parts if p) or None,
+        "position": data.get("job_position"),
+        "company": company.get("name") if isinstance(company, Mapping) else None,
+        "work_email": data.get("work_email"),
+        "work_phone": data.get("work_phone"),
+    }
