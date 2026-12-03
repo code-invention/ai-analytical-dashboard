@@ -97,8 +97,8 @@ async def test_req042_resume_returns_the_decision_with_the_same_proposal_id() ->
     proposal_id = first["__interrupt__"][0].value["proposal"]["id"]
     result = await graph.ainvoke(Command(resume={"approved": False}), config())
     tool_message = next(m for m in result["messages"] if isinstance(m, ToolMessage))
-    assert proposal_id in str(tool_message.content)
-    assert "rejected" in str(tool_message.content)
+    assert f'"proposal_id": "{proposal_id}"' in str(tool_message.content)
+    assert '"status": "rejected"' in str(tool_message.content)
     assert result["messages"][-1].content == "Done."
 
 

@@ -5,7 +5,6 @@ caller passes the checkpointer, the model and the tools, so tests need no databa
 """
 
 import asyncio
-import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, Literal
@@ -30,12 +29,22 @@ from langgraph.prebuilt import ToolNode
 
 from aiad.agent.data_blocks import wrap
 from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
+from aiad.agent.sql_guard import names_sensitive_data
 from aiad.agent.state import AgentState
-from aiad.agent.tools.live_lookup import forget_results, hide_results, restore_results
+from aiad.agent.tools.live_lookup import (
+    NO_RESULT,
+    UNAVAILABLE,
+    forget_results,
+    hide_results,
+    restore_results,
+)
+from aiad.agent.tools.resolve_entity import ASK, NO_MATCH
+from aiad.sync.factories import FACTORIES
 
-# Columns that never reach `raw` (REQ-077). A query that names one follows planted text, not
-# the user, so the call is refused before it runs (REQ-069).
-_SENSITIVE_SQL = re.compile(r"\b(salar|iban|birthday|home_address|absence_type)\w*", re.I)
+# Sources of a data block besides the tool names: the connectors and the entity kinds.
+_BLOCK_SOURCES = frozenset({*FACTORIES, "teamos", "client", "project"})
+# Lines the server writes itself; they stay outside the quoting (REQ-038).
+_NOTES = frozenset({ASK, NO_MATCH, NO_RESULT, UNAVAILABLE})
 NOT_ALLOWED = "This tool call is not allowed. Answer the question of the user without it."
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
@@ -84,11 +93,16 @@ def build_graph(
     with_tools = model.bind_tools(list(fixed))
     tool_node = ToolNode(list(fixed))
 
+    sources = _BLOCK_SOURCES | names
+
+    def quote(m: ToolMessage) -> str:
+        return wrap(str(m.name), m.tool_call_id, str(m.content), sources=sources, notes=_NOTES)
+
     def allowed(c: Any) -> bool:
         if c["name"] not in names:
             return False
         sql = c["args"].get("sql") if c["name"] == "run_curated_sql" else None
-        return not (isinstance(sql, str) and _SENSITIVE_SQL.search(sql))
+        return not (isinstance(sql, str) and names_sensitive_data(sql))
 
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
@@ -123,12 +137,11 @@ def build_graph(
             ran = (await tool_node.ainvoke({**state, "messages": history}, config))["messages"]
         # Every result reaches the model as a data block, whatever the tool returned (REQ-069).
         results = [
-            m.model_copy(update={"content": wrap(str(m.name), m.tool_call_id, str(m.content))})
-            if isinstance(m, ToolMessage)
-            else m
-            for m in [*ran, *refused]
+            m.model_copy(update={"content": quote(m)}) if isinstance(m, ToolMessage) else m
+            for m in ran
         ]
-        return {"messages": hide_results(results, _run(config))}
+        # Our own refusal is guidance, not data.
+        return {"messages": hide_results([*results, *refused], _run(config))}
 
     async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         history = restore_results(state["messages"], _run(config))

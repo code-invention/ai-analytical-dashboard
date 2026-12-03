@@ -242,8 +242,15 @@ async def test_req039_unparseable_changelog_total_returns_nothing(
 @pytest.mark.req("REQ-039")
 def test_req039_audit_summary_of_only_data_blocks_is_empty() -> None:
     block = data_block("jira", "comments", "ABC-2", {"body": "x"})
-    blocks: list[BaseMessage] = [ToolMessage(block, tool_call_id="c")]
+    blocks: list[BaseMessage] = [ToolMessage(block, tool_call_id="c", name=JIRA_TOOL)]
     assert _last_summarizable(blocks) == ""
+
+
+@pytest.mark.req("REQ-082")
+def test_req082_audit_summary_keeps_the_result_of_a_tool_that_is_no_lookup() -> None:
+    block = data_block("client", "entity", "1", {"name": "Acme"})
+    messages: list[BaseMessage] = [ToolMessage(block, tool_call_id="c", name="resolve_entity")]
+    assert _last_summarizable(messages) == block
 
 
 @pytest.mark.req("REQ-039")

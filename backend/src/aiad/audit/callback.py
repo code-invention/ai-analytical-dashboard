@@ -19,6 +19,7 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.outputs import LLMResult
 
+from aiad.agent.tools.live_lookup import LOOKUP_TOOLS
 from aiad.audit.writer import MAX_SUMMARY, AuditEvent, AuditWriter, Status, StepType
 
 # Tools whose call is a SQL query: audited as step type `sql`, not `tool_call`.
@@ -43,7 +44,7 @@ def _summarize(value: object) -> str:
 def _last_summarizable(messages: list[BaseMessage]) -> Any:
     """The last message that is not a live lookup result: those hold personal source text."""
     for m in reversed(messages):
-        if isinstance(m, ToolMessage) and str(m.content).startswith("<data"):
+        if isinstance(m, ToolMessage) and m.name in LOOKUP_TOOLS:
             continue
         return m.content
     return ""

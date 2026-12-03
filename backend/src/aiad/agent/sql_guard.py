@@ -4,6 +4,8 @@ The check is the first of three controls (ADR-006). The executor still runs one 
 and `aiad_ai` has no EXECUTE on set_config, so a gap here is not the only defence.
 """
 
+import re
+
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
@@ -103,3 +105,26 @@ def _check_anonymous(node: exp.Anonymous) -> None:
     name = node.name.lower()
     if isinstance(node.parent, exp.Dot) or name not in ALLOWED_ANONYMOUS:
         raise SqlRejectedError(f"function {name} is not allowed")
+
+
+# Data that is never stored in `raw` (REQ-077, architecture §9). A query that names it follows
+# planted text, not the user. The match is on identifier text, so a prefix or suffix cannot hide it.
+_SENSITIVE_NAME = re.compile(r"salar|iban|credit|birth|home_?address|absence_?type|worklog")
+_UNICODE_ESCAPE = re.compile(r"\bu&\s*[\"']", re.IGNORECASE)  # U&"s\0061lary" hides a name
+
+
+def names_sensitive_data(sql: str) -> bool:
+    """True if `sql` names a sensitive identifier. It fails closed: SQL that does not parse, or
+    that uses a Unicode escape, counts as sensitive."""
+    if _UNICODE_ESCAPE.search(sql):
+        return True
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
+        return any(
+            _SENSITIVE_NAME.search(str(node.this).lower())
+            for statement in statements
+            for node in statement.walk()
+            if isinstance(node, exp.Identifier)
+        )
+    except (SqlglotError, RecursionError):
+        return True
