@@ -2,12 +2,13 @@
 key: AIAD-307
 type: task
 title: Make scripts/ a Tech Lead merge path
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - docs
   - risk:high
   - sprint-2
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/200
 ---
 ## Goal
 Apply the Tech Lead decision of 2026-12-03 on finding 1 of the last PR #199 review, option (a). `scripts/` (the whole folder) becomes a Tech Lead merge path, because the hooks, the dev container, the permissions and the CI checks run these scripts. No agent merges a PR that changes `scripts/`.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-307.md](../../tasks/AIAD-307.md) · Sprint: 2
 ## Log
 - 2026-12-03 (orchestrator): created
 - 2026-12-03 (orchestrator): backlog -> in_progress
+- 2026-12-03 (orchestrator): in_progress -> in_review
