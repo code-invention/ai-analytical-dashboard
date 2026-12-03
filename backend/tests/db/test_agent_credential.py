@@ -29,7 +29,12 @@ JIRA_CONFIG = {"baseUrl": "https://acme.atlassian.net", "projects": ["SYN"]}
 
 
 def blob(tenant: str, source: str) -> bytes:
-    return seal(base64.b64decode(KEY), tenant, source, {"secret": f"synthetic-{tenant}-{source}"})
+    return seal(
+        base64.b64decode(KEY),
+        tenant,
+        source,
+        {"secret": f"synthetic-{tenant}-{source}", "account": "svc@example.invalid"},
+    )
 
 
 @pytest.fixture
@@ -89,7 +94,7 @@ async def test_req039_an_unknown_source_is_refused(
 
 
 @pytest.mark.req("REQ-070")
-@pytest.mark.parametrize("roles", [("admin",), ("employee",), ()])
+@pytest.mark.parametrize("roles", [("admin",), ("auditor",), ()])
 async def test_req070_a_session_without_the_management_role_is_refused(
     app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], roles: tuple[str, ...]
 ) -> None:
@@ -123,17 +128,18 @@ async def test_req070_the_table_grants_and_policies_stay_as_they_were(
         sql = (
             "SELECT p.prosecdef, p.proconfig, has_function_privilege('public', p.oid, 'EXECUTE'),"
             " has_function_privilege('aiad_app', p.oid, 'EXECUTE'),"
-            " has_function_privilege('aiad_worker', p.oid, 'EXECUTE'), pg_get_userbyid(p.proowner)"
+            " has_function_privilege('aiad_worker', p.oid, 'EXECUTE'),"
+            " has_function_privilege('aiad_ai', p.oid, 'EXECUTE'), pg_get_userbyid(p.proowner)"
             " FROM pg_proc p WHERE p.proname = 'agent_source_credential'"
         )
-        secdef, config, public, app, worker, owner = conn.execute(text(sql)).one()
+        secdef, config, public, app, worker, ai, owner = conn.execute(text(sql)).one()
         policies = conn.execute(
             text("SELECT count(*) FROM pg_policies WHERE tablename = 'connector_credential'")
         ).scalar_one()
     engine.dispose()
     assert secdef is True
     assert any("pg_catalog" in c and "pg_temp" in c for c in config)
-    assert (public, app, worker, owner) == (False, True, False, "aiad_owner")
+    assert (public, app, worker, ai, owner) == (False, True, False, False, "aiad_owner")
     assert policies == 4  # worker_select, admin_select, admin_insert, admin_update of 0011
 
 
