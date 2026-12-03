@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-304.md](../../tasks/AIAD-304.md) · Requirements: REQ-03
 - 2026-12-03 (backend-engineer): live lookups wired into agent/compose.py in PR #198, with the success and failure chat tests
 - 2026-12-03 (orchestrator): in_review -> done
 - 2026-12-03 (orchestrator): PR #198 APPROVE on 956a8fb, CI green. Tech Lead check accepted under the Tech Lead's standing rule (2026-12-03, AIAD-306).
+- 2026-12-03 (orchestrator): The done-when clause '`Tech Lead: approve` on the `Tech Lead check:` line' (docs/tasks/AIAD-304.md:90) no longer applies after AIAD-306 (PR #199): a Tech Lead check is information and does not hold the merge. PR #198 is merged.

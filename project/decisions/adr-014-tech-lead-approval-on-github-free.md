@@ -3,7 +3,7 @@ status: accepted   # proposed | accepted | superseded
 date: 2026-11-11
 accepted_by: Orges Avdiu (Tech Lead), by the merge of PR #8 (Gate 3 decision 8)
 amends: ADR-010
-amended: 2026-12-02 and 2026-12-03 (AIAD-294, agents merge risk:high PRs after the merge checklist; AIAD-297, mention-run test; AIAD-306, Tech Lead checks are information only)
+amended: 2026-12-02 and 2026-12-03 (AIAD-294, agents merge risk:high PRs after the merge checklist; AIAD-297, mention-run test; AIAD-306, Tech Lead checks are information only; AIAD-307, scripts/ is a Tech Lead merge path)
 ---
 # ADR-014: Tech Lead approval of risk:high PRs and restricted agent credentials without a bot account (GitHub Free)
 
@@ -106,3 +106,10 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 - **Residual risk (the Tech Lead accepts it with the merge of this amendment).** Before this amendment, a change to an always-check path (`.github/`, `deploy/`, `scripts/`, the Dockerfiles, `.gitmodules`) waited for the Tech Lead's answer. Now such a change reaches `development` and Dev after the agent review only. The sandbox, hook, permission, instruction and secret-scan paths are not part of this risk, because they are Tech Lead merge paths. The Tech Lead sees it at the latest in the sprint review. Production and `main` stay behind the Tech Lead. The forged Tech Lead answer risk of the amendment of 2026-12-02 no longer applies to the merge checklist, because no `Tech Lead:` comment opens a merge.
   - **Workflow changes without a human before the merge (AIAD-99 is open).** Agents still use the full `orges-ci` login, which can push `.github/workflows/`. The rule that the Tech Lead pushes workflow changes is procedural only. Before this amendment, condition 7 caught a workflow change that an agent pushed against that rule. Now no human sees such a change before the merge. The reviewer and the sprint review are the controls. AIAD-99 (the restricted token) closes this gap.
 - This amendment merges under the old rule for Tech Lead merge paths: the Tech Lead merges the AIAD-306 PR in person.
+
+## Amendment 2026-12-03 (AIAD-307): `scripts/` is a Tech Lead merge path
+- **accepted_by:** Orges Avdiu (Tech Lead). Decision of 2026-12-03, option (a) of finding 1 of the last PR #199 review. The Tech Lead's merge of the AIAD-307 PR records the decision.
+- The amendment of 2026-12-03 (AIAD-306) above stays as it was decided. This line changes it for `scripts/` only.
+- **`scripts/` (the whole folder) moves from the always-check list to the Tech Lead merge paths.** No agent merges a PR that changes `scripts/`. The Tech Lead merges it in person.
+- **Why:** the hooks, the dev container, the pre-allowed permissions and the CI checks run these scripts. The verification hook reads the lint and test commands through `scripts/project-config.mjs`. The dev container runs `scripts/setup.sh`. `ci.yml` runs `check-licences.mjs`, `validate-project.mjs`, `backlog.mjs check`, `check-compose.mjs` and `check-playwright-image.mjs`. A change to one of them can weaken a hook or a CI check without a change to `.github/workflows/`.
+- **Effect on the AIAD-306 text:** the sentence "the longer list keeps 'Never widen the sandbox, permissions or hooks without the Tech Lead' and 'never disable CI checks' true" is now also true for `scripts/`. The residual risk of AIAD-306 no longer covers `scripts/`: it covers `.github/`, `deploy/`, the Dockerfiles and `.gitmodules` only.
