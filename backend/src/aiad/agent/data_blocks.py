@@ -19,8 +19,9 @@ def data_block(source: str, id: str, body: Mapping[str, Any], **attrs: str | Non
     return f"<data {head}>\n{text}\n</data>"
 
 
-# A body holds no `<` (data_block escapes it), so this match proves a text is whole blocks only.
-_BLOCK = r"<data [^<>]*>\n[^<]*\n</data>"
+# data_block writes a header of one-line `key="value"` attributes (values escaped) and a one-line
+# body with no `<`, so this match proves a text is whole blocks only.
+_BLOCK = r'<data( \w+="[^"<>\n]*")+>\n[^<\n]*\n</data>'
 _BLOCKS = re.compile(rf"{_BLOCK}(\n{_BLOCK})*")
 
 
@@ -32,4 +33,10 @@ def wrap(source: str, id: str, content: str) -> str:
     """
     if _BLOCKS.fullmatch(content):
         return content
-    return data_block(source, id, {"text": content})
+    try:
+        parsed = json.loads(content)
+    except ValueError:
+        parsed = None
+    # A tool that returns JSON must not reach the model as JSON inside a JSON string.
+    body = parsed if isinstance(parsed, dict) else {"text": content}
+    return data_block(source, id, body)

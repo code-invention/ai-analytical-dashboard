@@ -35,7 +35,7 @@ from aiad.agent.tools.live_lookup import forget_results, hide_results, restore_r
 
 # Columns that never reach `raw` (REQ-077). A query that names one follows planted text, not
 # the user, so the call is refused before it runs (REQ-069).
-_SENSITIVE_SQL = re.compile(r"salar|iban|birthday|home_address|absence_type", re.IGNORECASE)
+_SENSITIVE_SQL = re.compile(r"\b(salar|iban|birthday|home_address|absence_type)\w*", re.I)
 NOT_ALLOWED = "This tool call is not allowed. Answer the question of the user without it."
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
