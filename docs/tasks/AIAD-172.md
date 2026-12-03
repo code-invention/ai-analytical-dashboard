@@ -2,7 +2,7 @@
 
 **Story:** AIAD-53 · **Requirement IDs:** REQ-041, REQ-080, REQ-072 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — Data migration (`0021_eval_tables`) on tenant-scoped data with row-level security. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-162, AIAD-119
+**Depends on:** AIAD-162, AIAD-119, AIAD-301 (PR #194 must not merge before AIAD-301 is done)
 **Branch:** `feat/AIAD-172-eval-harness-cli` off `development`
 **ADRs:** ADR-013 (`project/decisions/adr-013-ai-evaluation-on-deploy.md`)
 
