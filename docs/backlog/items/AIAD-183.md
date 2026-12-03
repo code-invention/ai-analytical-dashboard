@@ -2,7 +2,7 @@
 key: AIAD-183
 type: task
 title: Build the Client 360 page
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-183.md](../../tasks/AIAD-183.md) · Requirements: REQ-03
 - 2026-12-03 (frontend-engineer): ready -> in_progress
 - 2026-12-03 (frontend-engineer): in_progress -> in_review
 - 2026-12-03 (frontend-engineer): Out of scope (review of PR #195, finding 5): source records are listed but not clickable; the /api/clients/{id}/360 contract returns no source URL. Clickable deep links need an API follow-up.
+- 2026-12-03 (orchestrator): in_review -> done
