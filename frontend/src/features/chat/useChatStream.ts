@@ -8,6 +8,7 @@ export interface ChatMessage {
   text: string;
   steps: string[];
   widgets: unknown[];
+  sources?: unknown;
   error?: string;
 }
 
@@ -15,6 +16,7 @@ interface ChatEvent {
   event: string;
   text?: string;
   widget?: unknown;
+  sources?: unknown;
 }
 
 function parseFrame(frame: string): ChatEvent | null {
@@ -102,6 +104,7 @@ export function useChatStream(sessionId: string, history: ChatMessage[]) {
               ...a,
               widgets: [...a.widgets, event.widget!],
             }));
+          else if (event.event === 'sources' && event.sources) patchAnswer((a) => ({ ...a, sources: event.sources }));
           else if (event.event === 'error') patchAnswer((a) => ({ ...a, error: event.text ?? s.interrupted }));
           else if (event.event === 'done') finished = true;
         }
