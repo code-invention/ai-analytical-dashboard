@@ -2,7 +2,7 @@
 key: AIAD-183
 type: task
 title: Build the Client 360 page
-status: backlog
+status: ready
 parent: AIAD-42
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-183.md](../../tasks/AIAD-183.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (planner): Depends on AIAD-279 (design tokens theme), so this task builds on the token theme (Tech Lead 2026-12-01).
+- 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
