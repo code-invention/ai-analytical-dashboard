@@ -225,13 +225,14 @@ async def test_req006_archived_rows_are_skipped_and_reconcile_lists_ids(
 
 
 @pytest.mark.req("REQ-006")
-async def test_req006_naive_since_fails_fast_and_live_lookup_is_empty(
+async def test_req006_naive_since_fails_fast_and_unknown_live_kind_raises(
     router: respx.MockRouter,
 ) -> None:
     conn, _ = build(router)
     with pytest.raises(ValueError):
         conn.incremental(None, datetime(2026, 1, 1))
-    assert await conn.live_lookup("contacts", "1") == {}
+    with pytest.raises(ValueError, match="unsupported"):
+        await conn.live_lookup("deal", "1")
 
 
 def build_with(router: respx.MockRouter, responder: Any) -> tuple[HubSpotConnector, CallRecorder]:
@@ -308,3 +309,42 @@ async def test_req006_v4_associations_page_and_tolerate_404(router: respx.MockRo
     conn, _ = build_with(router, respond_v4)
     assert await conn._deal_companies("21", {}, listed=False) == ["11", "12"]
     assert await conn._deal_companies("99", {}, listed=False) == []
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_live_lookup_skips_a_linked_object_that_is_gone(
+    router: respx.MockRouter,
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.startswith("/crm/v4/objects/contacts/9/associations/"):
+            links = [{"toObjectId": 1}, {"toObjectId": 2}] if path.endswith("/notes") else []
+            return page(links)
+        if path == "/crm/v3/objects/notes/1":
+            return httpx.Response(404)
+        return httpx.Response(200, json={"properties": {"hs_note_body": "SYN-NOTE"}})
+
+    conn, _ = build_with(router, respond)
+    result = await conn.live_lookup("notes", "9")
+    assert [i["hs_note_body"] for i in result["notes"]] == ["SYN-NOTE"]
+
+
+@pytest.mark.req("REQ-039")
+async def test_req039_live_lookup_caps_links_and_ignores_non_numeric_ids(
+    router: respx.MockRouter,
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.startswith("/crm/v4/objects/contacts/9/associations/"):
+            if not path.endswith("/notes"):
+                return page([])
+            ids: list[Any] = [1, "../x", *range(2, 12)]
+            return page([{"toObjectId": n} for n in ids])
+        return httpx.Response(200, json={"properties": {"hs_note_body": "SYN-NOTE"}})
+
+    conn, recorder = build_with(router, respond)
+    await conn.live_lookup("notes", "9")
+    item_gets = [c for c in recorder.calls if c.url.path.startswith("/crm/v3/objects/notes/")]
+    assert len(item_gets) <= 10
+    assert all(c.url.path.rsplit("/", 1)[1].isdigit() for c in item_gets)
+    assert not any("x" in c.url.path.rsplit("/", 1)[1] for c in item_gets)
