@@ -41,7 +41,7 @@ Initial assignment: Orges Avdiu is Admin in the Code Invention and EW-Tec tenant
 
 | Role | Name | Responsibilities | Commitment |
 | --- | --- | --- | --- |
-| AI Engineer and Tech Lead | Orges Avdiu | Builds, deploys and maintains everything; owns the PRD; as Tech Lead approves gates, `risk:high` PRs, release PRs and the production deploy | 100% |
+| AI Engineer and Tech Lead | Orges Avdiu | Builds, deploys and maintains everything; owns the PRD; as Tech Lead approves gates, merges release PRs and PRs that change a Tech Lead merge path, and approves the production deploy | 100% |
 | IT Operations & Security Admin | Eshref Shala | Server, HTTPS, subdomains, Entra setup, security review | ~20% (proposed) |
 | Team Lead | Xhelal Jashari | Supervision, sprint reviews, hosting and go-live approval; technical contact | ~10% (proposed) |
 | COO | Mendim Mustafa | Requirements, metric approval, UAT | Reviews |
@@ -387,12 +387,12 @@ Starting point from the source PRD: containers on the CI servers behind the exis
 - Changes to scope, timeline or priorities need a change request (section 9). Adding the EW-Tec or futurebrains tenant needs no change request (Tech Lead decision, 2026-11-10). Cuts still follow section 9 unless the Tech Lead decides otherwise.
 
 ### Delivery process
-- The AI agents open pull requests with a restricted token of the Tech Lead's account `orges-ci` (target, ADR-014; set-up in AIAD-99; no bot account). GitHub does not let a PR author approve their own PR, so the Tech Lead's own merge is the approval of a `risk:high` PR; agents never merge one. The Tech Lead (Orges Avdiu) merges release PRs into `main`.
+- The AI agents open pull requests with a restricted token of the Tech Lead's account `orges-ci` (target, ADR-014; set-up in AIAD-99; no bot account). GitHub does not let a PR author approve their own PR, so the merge checklist in the `code-host` skill is the approval. Agents merge PRs of every risk label into `development` when the checklist is all green (ADR-014, amended 2026-12-02 and 2026-12-03). The Tech Lead (Orges Avdiu) merges release PRs into `main` and every PR that changes a Tech Lead merge path.
 - GitHub Free does not enforce branch protection, required CI checks or CODEOWNERS on this private repository. These compensating controls apply instead (ADR-010, ADR-014):
   - Write access is limited to the Tech Lead's account `orges-ci`. Agents use a restricted token without Actions write or the Workflows, Administration, Secrets or Environments permission (target, ADR-014; set-up in AIAD-99).
-  - Only the Tech Lead merges `risk:high` PRs and release PRs into `main`. Agents never do.
-  - CI runs on every pull request. GitHub does not block a merge on it, so the Tech Lead checks CI before each merge.
-  - The Tech Lead reviews each change to `.github/workflows/`, `scripts/`, `deploy/` and the Dockerfiles by hand (`risk:high`). The Tech Lead pushes workflow changes (ADR-010, ADR-014).
+  - Only the Tech Lead merges release PRs into `main` and PRs that change a Tech Lead merge path. Agents never do.
+  - CI runs on every pull request. GitHub does not block a merge on it, so the merge checklist requires green CI on the exact PR head before each merge.
+  - The code reviewer examines each change to an always-check path (`.github/`, `scripts/`, `deploy/`, the Dockerfiles and more) with extra care and names it in the review. The Tech Lead reads these reviews in the sprint review, after the merge. The Tech Lead pushes workflow changes when the agent token cannot (ADR-010, ADR-014).
 - Production deploys are manual. The Tech Lead starts `deploy-prod.yml` by hand (`workflow_dispatch`) after Gate 4. The workflow runs an actor guard that checks the actor, the ref, the Gate 4 file and the SHA. GitHub does not enforce environment reviewers on Free (ADR-010). The guard separates the Tech Lead from agents only after the restricted agent token is in place (ADR-010, AIAD-99).
 - Before the production deploy, Gate 4 includes the Team Lead's (Xhelal Jashari) go-live approval.
 

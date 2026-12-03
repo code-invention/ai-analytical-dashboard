@@ -39,9 +39,10 @@ Never start a phase whose gate is not approved. Every gate pack includes the `/a
 ## Risk
 - Every task carries `risk:low|medium|high`. High = auth, payments, personal data, data migrations, infrastructure, production config.
 - The Orchestrator merges PRs of every risk label, `risk:high` included, only when the merge checklist in the
-  `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03). A `Tech Lead check:` and every change to an
-  always-check path hold the merge until the Tech Lead answers `Tech Lead: approve`. The Tech Lead merges in person every PR
-  that changes a Tech Lead merge path (team rules, `.claude/`, decisions, project config, AI usage policy; list in the skill).
+  `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03). No `Tech Lead: approve` comment is needed.
+  A `Tech Lead check:` line and a change to an always-check path do not hold the merge: the Orchestrator reports them to
+  the Tech Lead in the sprint status and the sprint review. The Tech Lead merges in person every PR that changes a
+  Tech Lead merge path (team rules, `.claude/`, decisions, project config, AI usage policy; list in the skill).
 
 ## Safety
 - Never deploy to production. Only the `deploy-prod` workflow does that, after Tech Lead approval.

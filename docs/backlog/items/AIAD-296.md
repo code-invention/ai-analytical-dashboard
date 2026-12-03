@@ -22,3 +22,4 @@ labels:
 
 ## Log
 - 2026-12-03 (orchestrator): created
+- 2026-12-03 (orchestrator): AIAD-306 changes the merge-rule lines of docs/prd.md (stakeholder row and Delivery process). The Tech Lead checks them in the AIAD-306 PR and closes this item when they agree.
