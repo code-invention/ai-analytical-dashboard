@@ -3,10 +3,12 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 
 from aiad import cli
 from aiad.eval.cases import Case
 from aiad.eval.runner import CaseResult, Report
+from aiad.tenancy.context import TenantContext
 
 
 class FakeConn:
@@ -40,6 +42,9 @@ class Settings:
     ai_small_model = "small"
     ai_price_table = "{}"
 
+    def database_url(self) -> str:
+        return "postgresql+psycopg://app"
+
     def owner_database_url(self) -> str:
         return "postgresql+psycopg://owner"
 
@@ -60,13 +65,18 @@ class Harness:
     """Patches the outside of `_eval` and records what it was called with."""
 
     def __init__(
-        self, monkeypatch: pytest.MonkeyPatch, tenants: Sequence[str], failing: Sequence[str] = ()
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tenants: Sequence[str],
+        failing: Sequence[str] = (),
+        without_cases: Sequence[str] = (),
     ) -> None:
         self.owner = FakeEngine(tenants)
         self.worker = FakeEngine()
         self.evaluated: list[tuple[str, str]] = []
         self.loaded: list[tuple[str, str, int | None]] = []
         failing_set = set(failing)
+        one = [Case("c1", "Q?", "number", Decimal(1))]
 
         def make_report(tenant: str, set_name: str, passed: bool) -> Report:
             row = CaseResult("c1", False, passed, 10, 1, 1, Decimal(0), "a")
@@ -78,18 +88,18 @@ class Harness:
 
         def load_synthetic(_dir: object, limit: int | None) -> list[Case]:
             self.loaded.append(("eval", "synthetic", limit))
-            return []
+            return [] if "eval" in without_cases else one
 
         async def load_management(_engine: object, tenant: str, limit: int | None) -> list[Case]:
             self.loaded.append((tenant, "management", limit))
-            return []
+            return [] if tenant in without_cases else one
 
         monkeypatch.setattr(cli, "get_settings", lambda: Settings())
         monkeypatch.setattr(cli, "create_async_engine", lambda _url: self.owner)
         monkeypatch.setattr(cli, "create_worker_engine", lambda _settings: self.worker)
         monkeypatch.setattr(cli, "build_provider", lambda _settings: object())
         monkeypatch.setattr(cli, "PriceTable", Prices)
-        monkeypatch.setattr(cli, "_turn_factory", lambda: object())
+        monkeypatch.setattr(cli, "_turn_factory", lambda *_a: object())
         monkeypatch.setattr(cli, "turn_agent", lambda *_a: object())
         monkeypatch.setattr(cli, "evaluate", evaluate)
         monkeypatch.setattr(cli, "load_synthetic", load_synthetic)
@@ -108,8 +118,40 @@ def test_req041_the_synthetic_set_runs_on_the_eval_tenant(
     assert harness.owner.disposed and harness.worker.disposed
 
 
-def _unwired() -> object:
+def _unwired(*_args: object) -> object:
     raise NotImplementedError
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_a_tenant_without_management_cases_is_skipped_with_a_warning(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(monkeypatch, tenants=["code-invention", "ew-tec"], without_cases=["ew-tec"])
+    assert cli.main(["eval", "--set", "management"]) == 0
+    assert harness.evaluated == [("code-invention", "management")]
+    out = capsys.readouterr().out
+    assert "eval skipped (tenant ew-tec)" in out
+    assert "code-invention" not in out.split("eval skipped")[1]
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_every_tenant_without_cases_exits_0_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    harness = Harness(monkeypatch, tenants=["ew-tec"], without_cases=["ew-tec"])
+    assert cli.main(["eval", "--set", "management"]) == 0
+    assert harness.evaluated == []
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_an_unset_ai_provider_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(monkeypatch, tenants=["code-invention"])
+    monkeypatch.setattr(cli, "_turn_factory", lambda *_a: None)
+    assert cli.main(["eval"]) == 1
+    assert harness.evaluated == []
+    assert "AI_PROVIDER is not set" in capsys.readouterr().err
 
 
 @pytest.mark.req("REQ-041")
@@ -212,6 +254,44 @@ def test_req041_invalid_eval_arguments_are_rejected(argv: list[str]) -> None:
 
 
 @pytest.mark.req("REQ-041")
-def test_req041_the_command_without_an_agent_factory_fails_loudly() -> None:
-    with pytest.raises(NotImplementedError):
-        cli._turn_factory()
+async def test_req041_the_eval_factory_keeps_threads_in_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_build(settings: object, engine: object, **kwargs: Any) -> str:
+        seen.update(kwargs)
+        return "factory"
+
+    monkeypatch.setattr(cli, "build_turn_factory", fake_build)
+    built: Any = cli._turn_factory(Settings(), object())  # type: ignore[arg-type]
+    assert built == "factory"
+    assert seen["checkpointer_factory"] is cli._memory_saver
+    async with cli._memory_saver(TenantContext("eval", "u", ("management",))) as saver:
+        assert isinstance(saver, InMemorySaver)
+
+
+@pytest.mark.req("REQ-040")
+async def test_req040_an_eval_turn_writes_nothing_to_the_postgres_checkpointer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from agent.test_compose import NoAudit, StubGuard, configured, provider
+    from aiad.agent import compose
+    from aiad.agent.graph import ask
+
+    def boom(*_: Any) -> Any:
+        raise AssertionError("the Postgres checkpointer must not open")
+
+    monkeypatch.setattr(compose, "open_checkpointer", boom)
+    monkeypatch.setattr(compose, "AuditWriter", NoAudit)
+    monkeypatch.setattr(compose, "build_provider", lambda _settings: provider())
+    monkeypatch.setattr(cli, "CapGuard", lambda _engine: StubGuard(None))
+    engine = create_async_engine("postgresql+psycopg://x@localhost/x")
+
+    turns = cli._turn_factory(configured(), engine)
+    assert turns is not None
+    async with turns(TenantContext("eval", "u", ("management",))) as turn:
+        assert await ask(turn.graph, "Hi", "thread-1") == "Hello."
+    await engine.dispose()

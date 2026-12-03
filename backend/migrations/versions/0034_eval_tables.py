@@ -6,18 +6,18 @@ pass or fail, latency, tokens and cost. A CHECK keeps answer_text empty for the 
 so stored results hold no real data. The evaluation CLI runs as aiad_worker (SELECT on cases,
 INSERT only on runs); only aiad_owner writes cases.
 
-Revision ID: 0033
-Revises: 0032
+Revision ID: 0034
+Revises: 0033
 """
 
 from alembic import op
 
-revision = "0033"
-down_revision = "0032"
+revision = "0034"
+down_revision = "0033"
 branch_labels = None
 depends_on = None
 
-# Policy SQL is inline on purpose: a later code change must not alter what 0033 does.
+# Policy SQL is inline on purpose: a later code change must not alter what 0034 does.
 TENANT_MATCH = "tenant_id = NULLIF(current_setting('app.tenant_id', true), '')"
 _ROLES = "string_to_array(current_setting('app.roles', true), ',')"
 MANAGEMENT = f"{_ROLES} && ARRAY['management']"

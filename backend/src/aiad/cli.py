@@ -7,17 +7,23 @@ import asyncio
 import logging
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.excluded_pages import add_pages, parse_import
+from aiad.agent.compose import build_turn_factory
+from aiad.agent.guard import CapGuard
 from aiad.ai_provider import PriceTable, build_provider
 from aiad.api.chat import TurnFactory
-from aiad.config import get_settings
+from aiad.config import Settings, get_settings
 from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
 from aiad.dashboards.prebuilt import seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
@@ -158,16 +164,24 @@ SYNTHETIC_CASES = Path(
 )
 
 
-def _turn_factory() -> TurnFactory:
-    # The graph composition root lives in the API process. AIAD-301 moves it into a shared
-    # module; until then the CLI has no factory and the command cannot run a case.
-    raise NotImplementedError("the agent graph is not composed outside the API process yet")
+@asynccontextmanager
+async def _memory_saver(_context: TenantContext) -> AsyncIterator[BaseCheckpointSaver[Any]]:
+    # Eval threads stay in memory: no answer reaches agent.checkpoints, which has no retention.
+    yield InMemorySaver()
+
+
+def _turn_factory(settings: Settings, engine: AsyncEngine) -> TurnFactory | None:
+    """The API's agent (AIAD-301) with an in-memory checkpointer; None when AI_PROVIDER is unset."""
+    return build_turn_factory(
+        settings, engine, cap_guard=CapGuard(engine), checkpointer_factory=_memory_saver
+    )
 
 
 async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -> int:
     settings = get_settings()
     owner = create_async_engine(settings.owner_database_url())
     worker = create_worker_engine(settings)
+    app_engine = create_async_engine(settings.database_url())  # the agent tools run as aiad_app
     try:
         if set_name == "synthetic":
             tenants = [EVAL_TENANT]
@@ -192,13 +206,19 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                     else await load_management(worker, tenant, limit)
                 )
             except FileNotFoundError:
-                # No case set yet (AIAD-173): skip loudly and write no run row. A bad case
-                # file raises ValueError and still fails the command.
-                LOGGER.warning(NO_CASES_WARNING)
-                sys.stdout.write(f"{NO_CASES_WARNING}\n")
-                return 0
-            # After the cases load, so a missing case set skips before the factory is needed.
-            turns = turns or _turn_factory()
+                cases = []
+            if not cases:
+                # No case set (AIAD-173) or a tenant without cases: skip loudly and write no
+                # run row. A bad case file raises ValueError and still fails the command.
+                warning = f"{NO_CASES_WARNING} (tenant {tenant})"
+                LOGGER.warning(warning)
+                sys.stdout.write(f"{warning}\n")
+                continue
+            # After the cases load, so a skip needs no factory.
+            turns = turns or _turn_factory(settings, app_engine)
+            if turns is None:
+                sys.stderr.write("AI_PROVIDER is not set\n")
+                return 1
             agent = turn_agent(
                 turns, tenant, lambda i, o: prices.cost_usd(settings.ai_chat_model, i, o)
             )
@@ -219,6 +239,7 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
     finally:
         await worker.dispose()
         await owner.dispose()
+        await app_engine.dispose()
 
 
 def _reject(message: str) -> None:
