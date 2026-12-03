@@ -12,7 +12,9 @@ from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
 from aiad.admin.people import router as people_router
 from aiad.admin.registry import router as registry_router
+from aiad.agent.compose import build_turn_factory
 from aiad.agent.guard import CapGuard, CapReachedError
+from aiad.api.chat import TurnFactory
 from aiad.api.chat import router as chat_router
 from aiad.api.clients import router as clients_router
 from aiad.api.dashboards import router as dashboards_router
@@ -42,6 +44,7 @@ def create_app(
     session_lookup: Lookup | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     connector_factories: Mapping[str, ConnectorFactory] | None = None,
+    chat_turns: TurnFactory | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     if settings.aiad_env != "dev" and not settings.credentials_encryption_key.get_secret_value():
@@ -59,6 +62,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        turns = chat_turns or build_turn_factory(settings, engine, cap_guard=app.state.cap_guard)
+        if turns is not None:  # unset: the chat API answers 503
+            app.state.chat_turns = turns
         yield
         await probe_engine.dispose()
         await engine.dispose()
