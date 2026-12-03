@@ -20,8 +20,9 @@ def data_block(source: str, id: str, body: Mapping[str, Any], **attrs: str | Non
 
 
 # data_block writes a header of one-line `key="value"` attributes (values escaped), `source` first,
-# and a one-line body with no `<`, so this match proves a text is whole blocks only.
-_BLOCK = r'<data source="([^"<>\n]*)"(?: \w+="[^"<>\n]*")*>\n([^<\n]*)\n</data>'
+# and a one-line body with no `<`, so this match proves a text is whole blocks only. Only the
+# attribute names the writers emit pass, so a forged `role="system"` does not.
+_BLOCK = r'<data source="([^"<>\n]*)"(?: (?:id|url|kind|ref)="[^"<>\n]*")*>\n([^<\n]*)\n</data>'
 _BLOCKS = re.compile(rf"{_BLOCK}(?:\n{_BLOCK})*")
 _ONE = re.compile(_BLOCK)
 

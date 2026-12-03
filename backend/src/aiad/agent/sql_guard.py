@@ -109,6 +109,8 @@ def _check_anonymous(node: exp.Anonymous) -> None:
 
 # Data that is never stored in `raw` (REQ-077, architecture §9). A query that names it follows
 # planted text, not the user. The match is on identifier text, so a prefix or suffix cannot hide it.
+# This is defence in depth: `*` and whole-row references (`SELECT p FROM curated.people p`) name no
+# identifier and pass. The read-only `aiad_ai` role and RLS are the real limit.
 _SENSITIVE_NAME = re.compile(r"salar|iban|credit|birth|home_?address|absence_?type|worklog")
 _UNICODE_ESCAPE = re.compile(r"\bu&\s*[\"']", re.IGNORECASE)  # U&"s\0061lary" hides a name
 
