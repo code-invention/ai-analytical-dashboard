@@ -225,13 +225,14 @@ async def test_req006_archived_rows_are_skipped_and_reconcile_lists_ids(
 
 
 @pytest.mark.req("REQ-006")
-async def test_req006_naive_since_fails_fast_and_live_lookup_is_empty(
+async def test_req006_naive_since_fails_fast_and_unknown_live_kind_raises(
     router: respx.MockRouter,
 ) -> None:
     conn, _ = build(router)
     with pytest.raises(ValueError):
         conn.incremental(None, datetime(2026, 1, 1))
-    assert await conn.live_lookup("contacts", "1") == {}
+    with pytest.raises(ValueError, match="unsupported"):
+        await conn.live_lookup("deal", "1")
 
 
 def build_with(router: respx.MockRouter, responder: Any) -> tuple[HubSpotConnector, CallRecorder]:
