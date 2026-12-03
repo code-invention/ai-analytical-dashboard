@@ -43,69 +43,48 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('login and no access', () => {
   it('[REQ-050] redirects to the login URL when /api/me answers 401', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(401)),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(401)));
     renderApp('/');
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/api/auth/login?returnTo=%2F'));
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
   it('[REQ-052] shows the no-access page and no data for a user in no group', async () => {
-    const fetchMock = vi.fn(async (path: string) =>
-      path === '/api/me' ? json(200, { access: 'none' }) : json(403),
-    );
+    const fetchMock = vi.fn(async (path: string) => (path === '/api/me' ? json(200, { access: 'none' }) : json(403)));
     vi.stubGlobal('fetch', fetchMock);
     const { container, router } = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'No access' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/no-access');
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/me']);
-    expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual(
-      [],
-    );
+    expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   });
 
   it('[REQ-052] leaves the no-access page for a user who has a role', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))));
     const { router } = renderApp('/no-access');
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
   it('[REQ-054] has no route for the inactive roles', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))));
     const { router } = renderApp('/');
     await screen.findByRole('heading', { level: 1 });
     const paths = Object.keys(router.routesByPath);
-    expect(paths.some((p) => p !== '/clients/$id' && /employee|team-lead|client/i.test(p))).toBe(
-      false,
-    );
+    expect(paths.some((p) => p !== '/clients/$id' && /employee|team-lead|client/i.test(p))).toBe(false);
   });
 });
 
 describe('failures', () => {
   it('[REQ-050] shows an alert when /api/me fails with a server error', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(503)),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(503)));
     renderApp();
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your account');
     expect(assign).not.toHaveBeenCalled();
   });
 
   it('[REQ-052] links the no-access page to a new sign-in', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(200, { access: 'none' })),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { access: 'none' })));
     renderApp();
     const link = await screen.findByRole('link', { name: 'Sign in again' });
     expect(link).toHaveAttribute('href', '/api/auth/login?returnTo=%2F');
@@ -114,31 +93,25 @@ describe('failures', () => {
   it.each([
     ['a server error', () => json(500)],
     ['a network error', () => Promise.reject(new TypeError('network'))],
-  ])(
-    '[REQ-050] stays on the page with an alert when sign-out fails with %s',
-    async (_name, failure) => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (path: string) => {
-          if (path === '/api/me') return json(200, meFor('t1', tenants.slice(0, 1)));
-          if (path === '/api/auth/csrf') return json(200, { token: 'tok-1' });
-          return failure();
-        }),
-      );
-      renderApp();
-      await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
-      expect(assign).not.toHaveBeenCalled();
-    },
-  );
+  ])('[REQ-050] stays on the page with an alert when sign-out fails with %s', async (_name, failure) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        if (path === '/api/me') return json(200, meFor('t1', tenants.slice(0, 1)));
+        if (path === '/api/auth/csrf') return json(200, { token: 'tok-1' });
+        return failure();
+      }),
+    );
+    renderApp();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
+    expect(assign).not.toHaveBeenCalled();
+  });
 });
 
 describe('tenant switch and sign out', () => {
   it('[REQ-051] shows a single tenant as text without a switch', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))),
-    );
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))));
     renderApp();
     expect(await screen.findByText('Tenant One')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -152,8 +125,7 @@ describe('tenant switch and sign out', () => {
         calls.push([path, init]);
         if (path === '/api/me') return json(200, meFor('t1'));
         if (path === '/api/auth/csrf') return json(200, { token: 'tok-1' });
-        if (path === '/api/me/active-tenant')
-          return json(200, { ...meFor('t2'), csrfToken: 'tok-2' });
+        if (path === '/api/me/active-tenant') return json(200, { ...meFor('t2'), csrfToken: 'tok-2' });
         return json(200);
       }),
     );
@@ -179,9 +151,7 @@ describe('tenant switch and sign out', () => {
       }),
     );
     renderApp();
-    await userEvent
-      .setup()
-      .selectOptions(await screen.findByRole('combobox', { name: 'Tenant' }), 'Tenant Two');
+    await userEvent.setup().selectOptions(await screen.findByRole('combobox', { name: 'Tenant' }), 'Tenant Two');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not switch the tenant.');
     expect(screen.getByRole('combobox', { name: 'Tenant' })).toHaveValue('t1');
   });
