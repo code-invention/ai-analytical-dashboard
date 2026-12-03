@@ -3,12 +3,13 @@ key: AIAD-306
 type: task
 title: Let agents merge on APPROVE without a Tech Lead comment; keep the Tech
   Lead merge paths
-status: in_progress
+status: in_review
 parent: AIAD-96
 labels:
   - docs
   - risk:high
   - sprint-2
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/199
 ---
 ## Goal
 Apply the Tech Lead decision of 2026-12-03. Agents merge every PR on APPROVE when the merge checklist holds, for every risk label. A `Tech Lead check:` line or a change to an always-check path no longer holds the merge, and no `Tech Lead: approve` comment is needed. The Tech Lead still merges in person every PR that changes a Tech Lead merge path. `/sprint` starts 4 tasks when no number is given.
@@ -34,3 +35,4 @@ Apply the Tech Lead decision of 2026-12-03. Agents merge every PR on APPROVE whe
 ## Log
 - 2026-12-03 (orchestrator): created
 - 2026-12-03 (orchestrator): backlog -> in_progress
+- 2026-12-03 (orchestrator): in_progress -> in_review
