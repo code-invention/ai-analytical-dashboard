@@ -3,7 +3,7 @@ key: AIAD-297
 type: task
 title: Close the @claude mention-run gap in the merge checklist and fix the
   AIAD-294 low findings
-status: backlog
+status: ready
 parent: AIAD-96
 labels:
   - risk:high
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-297.md](../../tasks/AIAD-297.md) · Sprint: 2
 
 ## Log
 - 2026-12-03 (orchestrator): created
+- 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
