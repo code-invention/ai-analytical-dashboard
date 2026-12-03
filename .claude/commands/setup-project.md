@@ -11,7 +11,7 @@ First, template cleanup (only on the first run in a new project):
 
 Use `project/project.example.yaml` as the schema. Ask the Tech Lead one short group of questions at a time (use multiple-choice where possible, with defaults pre-selected):
 
-1. Project: name, client, mode (poc | full), Tech Lead name and code-host username (`tech_lead_account`, who merges `risk:high` PRs; on GitHub Free that merge is the approval, ADR-014). The PRD is `docs/prd.md` (structure: `templates/prd-template.md`); if it's missing, say so and continue, `/kickoff` needs it.
+1. Project: name, client, mode (poc | full), Tech Lead name and code-host username (`tech_lead_account`, who merges release PRs into `main`; agents merge task PRs after the merge checklist, ADR-014). The PRD is `docs/prd.md` (structure: `templates/prd-template.md`); if it's missing, say so and continue, `/kickoff` needs it.
 2. Tracker: default `markdown` (tickets in `docs/backlog/`, no external tool); ask only for the ticket prefix `project_key` (e.g. `LEAVE`).
    Docs: default `markdown` (docs in `docs/`, decisions in `project/decisions/`). Code host and CI: default GitHub and GitHub Actions.
 3. External tools (Jira, Azure DevOps, GitHub Issues, Notion, Confluence): only if the Tech Lead explicitly confirms the integration now. Then:
