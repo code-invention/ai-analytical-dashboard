@@ -35,6 +35,18 @@ async function mockDashboard(page: Page, editable: boolean) {
       json: { id: 'd1', title: 'Delivery', kind: 'own', editable, widgets },
     }),
   );
+  await page.route('**/api/query', (route) =>
+    route.fulfill({
+      json: {
+        results: widgets.map((w) => ({
+          widgetId: w.id,
+          columns: [{ name: 'value', type: 'number' }],
+          rows: [[1]],
+          filterNotes: [],
+        })),
+      },
+    }),
+  );
   await page.route('**/api/dashboards/d1/layout', (route) => {
     saves.push(route.request().postDataJSON());
     return route.fulfill({ status: 204 });
@@ -50,6 +62,20 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
+// The grid animates a dropped item for 200 ms; read a box only after it stops moving.
+async function settledBox(target: Locator) {
+  let prev = JSON.stringify(await target.boundingBox());
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await target.boundingBox());
+      const stable = now === prev;
+      prev = now;
+      return stable;
+    })
+    .toBe(true);
+  return (await target.boundingBox())!;
+}
+
 const moved = (saves: Record<string, number | string>[][]) => saves.at(-1)?.find((l) => l.widgetId === 'w1');
 
 test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves the same layout as the mouse', async ({
@@ -57,6 +83,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
 }) => {
   const saves = await mockDashboard(page, true);
   await page.goto('/dashboards/d1');
+  await expect(page.getByText('Loading the widget data')).toHaveCount(0);
   const controls = page.getByRole('group', {
     name: 'Layout controls for Hours billed',
   });
@@ -76,6 +103,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   // Mouse: reload and drag the widget one column right, then resize it one row taller.
   saves.length = 0;
   await page.reload();
+  await expect(page.getByText('Loading the widget data')).toHaveCount(0);
   const frame = page.getByRole('article', { name: 'Hours billed' });
   const box = (await frame.boundingBox())!;
   const colWidth = (box.width + 24) / 4; // 4 columns plus one gutter
@@ -85,7 +113,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   await page.mouse.up();
   await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0 });
   const handle = page.locator('.react-grid-item', { has: frame }).locator('.react-resizable-handle');
-  const hb = (await handle.boundingBox())!;
+  const hb = await settledBox(handle);
   await page.mouse.move(hb.x + 10, hb.y + 10);
   await page.mouse.down();
   await page.mouse.move(hb.x + 10, hb.y + 10 + 52, { steps: 8 });

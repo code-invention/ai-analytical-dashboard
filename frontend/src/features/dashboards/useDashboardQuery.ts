@@ -1,0 +1,66 @@
+import { useQuery } from '@tanstack/react-query';
+import { apiJson } from '@/api/client';
+import type { QueryResult } from '@/widgets/types';
+import type { DashboardWidget } from './api';
+
+export interface DashboardFilters {
+  dateFrom: string;
+  dateTo: string;
+  clientIds: string[];
+}
+
+export const NO_FILTERS: DashboardFilters = {
+  dateFrom: '',
+  dateTo: '',
+  clientIds: [],
+};
+
+export interface WidgetResult extends QueryResult {
+  // Names of filters the widget cannot apply, e.g. "client" (from `filter_not_applicable:client`).
+  notApplicable: string[];
+}
+
+interface ApiResult {
+  widgetId: string;
+  columns: { name: string }[];
+  rows: QueryResult['rows'];
+  filterNotes: string[];
+}
+
+const PREFIX = 'filter_not_applicable:';
+
+// One batched POST for all widgets; empty filter fields are left out of the body.
+export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[], filters: DashboardFilters) {
+  return useQuery({
+    queryKey: ['dashboards', dashboardId, 'data', widgets.map((w) => [w.id, w.spec.query]), filters],
+    enabled: widgets.length > 0,
+    retry: false,
+    queryFn: async () => {
+      const globalFilters = {
+        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+        ...(filters.dateTo && { dateTo: filters.dateTo }),
+        ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
+      };
+      const { results } = await apiJson<{ results: ApiResult[] }>('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: widgets.map((w) => ({
+            widgetId: w.id,
+            query: w.spec.query,
+          })),
+          globalFilters,
+        }),
+      });
+      const byWidget: Record<string, WidgetResult> = {};
+      for (const r of results) {
+        byWidget[r.widgetId] = {
+          columns: r.columns.map((c) => c.name),
+          rows: r.rows,
+          notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
+        };
+      }
+      return byWidget;
+    },
+  });
+}
