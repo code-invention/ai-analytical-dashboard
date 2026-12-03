@@ -115,7 +115,7 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 | Team lead | — | Designed, not active | Own team (scope TBD when activated). |
 | Client | — | Designed, not active | Own projects (product phase). |
 | IT Operations admin | — (stakeholder) | Active (operations) | Runs the VM, reverse proxy, backups and alerts. Receives alerts. Not an app user. |
-| Tech Lead | — (stakeholder) | Active (delivery) | Owns the PRD, gates, release merges into `main`, Tech Lead checks on PRs and the production deploy. |
+| Tech Lead | — (stakeholder) | Active (delivery) | Owns the PRD, gates, release merges into `main`, Tech Lead merge path PRs, reading Tech Lead checks on PRs (information, ADR-014 2026-12-03) and the production deploy. |
 
 Initial assignment (PRD section 2): Orges Avdiu is Admin in the Code Invention and EW-Tec tenants and Management in Code Invention only.
 The Admin and Management users of the futurebrains tenant are named before its onboarding (OQ-03).
