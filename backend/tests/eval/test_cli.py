@@ -108,9 +108,15 @@ def test_req041_the_synthetic_set_runs_on_the_eval_tenant(
     assert harness.owner.disposed and harness.worker.disposed
 
 
+def _unwired() -> object:
+    raise NotImplementedError
+
+
 @pytest.mark.req("REQ-041")
-def test_req041_missing_case_files_exit_1_with_a_message_on_stderr(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_req041_missing_case_files_skip_with_a_warning_and_exit_0(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     harness = Harness(monkeypatch, tenants=["code-invention"])
 
@@ -118,12 +124,31 @@ def test_req041_missing_case_files_exit_1_with_a_message_on_stderr(
         raise FileNotFoundError("no case files (*.yaml) in /nowhere")
 
     monkeypatch.setattr(cli, "load_synthetic", missing)
-    assert cli.main(["eval"]) == 1
+    # the agent is not wired yet: the skip must come before the factory is needed
+    monkeypatch.setattr(cli, "_turn_factory", _unwired)
+    with caplog.at_level("WARNING", logger="aiad.cli"):
+        assert cli.main(["eval"]) == 0
+    # evaluate() is the only path that writes app.eval_run rows
     assert harness.evaluated == []
     captured = capsys.readouterr()
-    assert "no case files" in captured.err
-    assert captured.out == ""
+    assert "no evaluation cases found, eval skipped" in captured.out
+    assert captured.err == ""
+    assert "eval skipped" in caplog.text
     assert harness.owner.disposed and harness.worker.disposed
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_an_invalid_case_file_still_fails_the_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    Harness(monkeypatch, tenants=["code-invention"])
+
+    def broken(_dir: object, _limit: int | None) -> list[Case]:
+        raise ValueError("case x: unknown kind")
+
+    monkeypatch.setattr(cli, "load_synthetic", broken)
+    with pytest.raises(ValueError, match="unknown kind"):
+        cli.main(["eval"])
 
 
 @pytest.mark.req("REQ-041")

@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-03 (backend-engineer): Tech Lead 2026-12-03 (PR #194 finding 1, option c): aiad eval exits 0 with a warning when no cases exist; AIAD-174 (the deploy eval step) must turn missing cases into a deploy failure once AIAD-173 adds the cases.

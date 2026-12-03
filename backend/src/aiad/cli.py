@@ -4,6 +4,7 @@
 
 import argparse
 import asyncio
+import logging
 import os
 import sys
 from collections.abc import Sequence
@@ -148,6 +149,8 @@ async def _seed_dashboards(tenant: str) -> int:
 
 
 EVAL_TENANT = "eval"
+NO_CASES_WARNING = "WARNING: no evaluation cases found, eval skipped"
+LOGGER = logging.getLogger(__name__)
 # EVAL_CASES_DIR overrides the path. The image holds no cases yet (AIAD-173), so a run there
 # fails until the directory is set; a source checkout has eval/cases at the repository root.
 SYNTHETIC_CASES = Path(
@@ -179,7 +182,7 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
             settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
         )
         prices = PriceTable.parse(settings.ai_price_table)
-        turns = _turn_factory()
+        turns: TurnFactory | None = None
         code = 0
         for tenant in tenants:
             try:
@@ -188,9 +191,14 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                     if set_name == "synthetic"
                     else await load_management(worker, tenant, limit)
                 )
-            except FileNotFoundError as error:
-                sys.stderr.write(f"{error}\n")
-                return 1
+            except FileNotFoundError:
+                # No case set yet (AIAD-173): skip loudly and write no run row. A bad case
+                # file raises ValueError and still fails the command.
+                LOGGER.warning(NO_CASES_WARNING)
+                sys.stdout.write(f"{NO_CASES_WARNING}\n")
+                return 0
+            # After the cases load, so a missing case set skips before the factory is needed.
+            turns = turns or _turn_factory()
             agent = turn_agent(
                 turns, tenant, lambda i, o: prices.cost_usd(settings.ai_chat_model, i, o)
             )
