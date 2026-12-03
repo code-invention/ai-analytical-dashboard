@@ -2,7 +2,7 @@
 key: AIAD-185
 type: task
 title: Ship the prebuilt Capacity and Delivery dashboard
-status: backlog
+status: ready
 parent: AIAD-43
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-185.md.
+- 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
