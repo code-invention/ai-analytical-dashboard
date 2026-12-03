@@ -6,11 +6,13 @@ import json
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
 import respx
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import LLMResult
 from langgraph.checkpoint.memory import InMemorySaver
 from psycopg import AsyncConnection, sql
 
@@ -33,7 +35,7 @@ from aiad.agent.tools.live_lookup import (
     restore_results,
 )
 from aiad.audit.callback import AuditCallback, _last_summarizable
-from aiad.audit.writer import AuditEvent
+from aiad.audit.writer import AuditEvent, AuditWriter
 from aiad.connectors.jira.connector import JiraConnector
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
@@ -242,8 +244,52 @@ async def test_req039_unparseable_changelog_total_returns_nothing(
 @pytest.mark.req("REQ-039")
 def test_req039_audit_summary_of_only_data_blocks_is_empty() -> None:
     block = data_block("jira", "comments", "ABC-2", {"body": "x"})
-    blocks: list[BaseMessage] = [ToolMessage(block, tool_call_id="c")]
+    blocks: list[BaseMessage] = [ToolMessage(block, tool_call_id="c", name=JIRA_TOOL)]
     assert _last_summarizable(blocks) == ""
+
+
+@pytest.mark.req("REQ-055")
+@pytest.mark.parametrize(
+    ("tool", "secret"),
+    [("search_knowledge", "Chunk text about Acme"), ("resolve_entity", "Anna Candidate")],
+)
+def test_req055_audit_summary_has_no_result_content_of_knowledge_tools(
+    tool: str, secret: str
+) -> None:
+    block = data_block(tool, "page", "1", {"text": secret})
+    messages: list[BaseMessage] = [ToolMessage(block, tool_call_id="c", name=tool)]
+    assert secret not in str(_last_summarizable(messages))
+
+
+@pytest.mark.req("REQ-055")
+@pytest.mark.parametrize(
+    ("tool", "secret"),
+    [("search_knowledge", "Chunk text about Acme"), ("resolve_entity", "Anna Candidate")],
+)
+async def test_req055_audit_rows_of_knowledge_tools_have_no_result_content(
+    tool: str, secret: str
+) -> None:
+    rows: list[AuditEvent] = []
+
+    class Collect(AuditWriter):
+        def __init__(self) -> None:
+            pass
+
+        async def write(self, event: AuditEvent) -> None:
+            rows.append(event)
+
+    cb = AuditCallback(Collect(), lambda m, i, o: Decimal(0), "t", "u")
+    body = json.dumps({"text": secret})
+    block = f'<data source="{tool}" id="1">\n{body}\n</data>'
+    tool_run, model_run = uuid4(), uuid4()
+    await cb.on_tool_start({"name": tool}, "{}", run_id=tool_run, name=tool)
+    await cb.on_tool_end(block, run_id=tool_run)
+    history: list[BaseMessage] = [ToolMessage(block, tool_call_id="c", name=tool)]
+    await cb.on_chat_model_start({}, [history], run_id=model_run)
+    await cb.on_llm_end(LLMResult(generations=[]), run_id=model_run)
+    assert {r.step_type for r in rows} == {"tool_call", "model_call"}
+    assert next(r for r in rows if r.step_type == "tool_call").tool_name == tool
+    assert not any(secret in r.input_summary for r in rows)
 
 
 @pytest.mark.req("REQ-039")

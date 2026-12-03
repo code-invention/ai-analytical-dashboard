@@ -19,10 +19,15 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.outputs import LLMResult
 
+from aiad.agent.tools.live_lookup import LOOKUP_TOOLS
 from aiad.audit.writer import MAX_SUMMARY, AuditEvent, AuditWriter, Status, StepType
 
 # Tools whose call is a SQL query: audited as step type `sql`, not `tool_call`.
 SQL_TOOLS = frozenset({"run_curated_sql"})
+
+# Tools whose result text never enters an audit summary: it holds personal source text or
+# knowledge text. The tool_call row still records the tool name, time and status.
+UNAUDITED_RESULTS = LOOKUP_TOOLS | frozenset({"search_knowledge", "resolve_entity"})
 
 CostFn = Callable[[str, int, int], Decimal]
 
@@ -41,9 +46,10 @@ def _summarize(value: object) -> str:
 
 
 def _last_summarizable(messages: list[BaseMessage]) -> Any:
-    """The last message that is not a live lookup result: those hold personal source text."""
+    """The last message that is not a result of an unaudited tool (live lookup, knowledge search,
+    entity resolution): those hold personal or source text."""
     for m in reversed(messages):
-        if isinstance(m, ToolMessage) and str(m.content).startswith("<data"):
+        if isinstance(m, ToolMessage) and m.name in UNAUDITED_RESULTS:
             continue
         return m.content
     return ""
