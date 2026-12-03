@@ -19,6 +19,17 @@ const table = (columns: string[], rows: QueryResult['rows']): QueryResult => ({
 });
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
 
+// Only http(s) URLs become links; any other scheme (javascript:, data:) shows the plain title.
+function safeHref(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 const box = 'rounded-lg border border-border-default p-5';
 
 // A section without a confirmed link is exactly {status: 'no_linked_record'} (REQ-030).
@@ -56,9 +67,9 @@ function Links({ links }: { links: Client360['links'] }) {
         <p>{cs.noLinks}</p>
       ) : (
         <ul className="list-disc pl-5">
-          {links.map((l) => (
-            <li key={`${l.source}:${l.sourceId}`}>
-              {cs.sources[l.source]}: {l.name ?? l.sourceId}{' '}
+          {links.map((l, i) => (
+            <li key={`${l.source}:${l.sourceId}:${i}`}>
+              {cs.sources[l.source] ?? l.source}: {l.name ?? l.sourceId}{' '}
               <span className="font-mono text-caption text-text-muted">{l.sourceId}</span>
             </li>
           ))}
@@ -74,7 +85,9 @@ export function Client360View({ clientId }: { clientId: string }) {
   if (q.isError)
     return (
       <p role="alert">
-        {q.error instanceof ApiError && q.error.status === 404 ? cs.notFound : cs.loadFailed}
+        {q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422)
+          ? cs.notFound
+          : cs.loadFailed}
       </p>
     );
   const c = q.data;
@@ -148,12 +161,12 @@ export function Client360View({ clientId }: { clientId: string }) {
             <section aria-label={cs.teamosTitle} className={box}>
               <h2 className="mb-2 text-lg font-semibold">{cs.teamosTitle}</h2>
               <ul className="list-disc pl-5">
-                {t.pages.map((p) => (
-                  <li key={`${p.title}:${p.url ?? ''}`}>
-                    {p.url ? (
+                {t.pages.map((p, i) => (
+                  <li key={`${p.title}:${i}`}>
+                    {safeHref(p.url) ? (
                       <a
                         className="text-text-link underline"
-                        href={p.url}
+                        href={safeHref(p.url) ?? undefined}
                         aria-label={cs.openLink(p.title)}
                       >
                         {p.title}

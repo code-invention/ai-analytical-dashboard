@@ -132,3 +132,20 @@ it('[REQ-030] a server error shows the load failure message', async () => {
   open({}, 500);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
 });
+
+it('[REQ-030] a 422 for the client id shows the not-found message', async () => {
+  open({}, 422);
+  expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
+});
+
+it('[REQ-030] a TeamOS page with a non-http URL shows the plain title, not a link', async () => {
+  open({
+    ...full,
+    teamos: {
+      status: 'ok',
+      pages: [{ title: 'Bad page', url: 'javascript:alert(1)', lastEditedAt: null }],
+    },
+  });
+  expect(await screen.findByText('Bad page')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Bad page/ })).not.toBeInTheDocument();
+});
