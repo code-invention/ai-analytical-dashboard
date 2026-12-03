@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
   - sprint-2
-estimate: S
+estimate: M
 rank: 2430
 ---
 ## Goal

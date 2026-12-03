@@ -1,7 +1,7 @@
 # AIAD-300: Replace the client UUID field in the dashboard filter bar with an accessible client select
 
-**Story:** AIAD-39 · **Requirement IDs:** REQ-027, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2
-**Risk:** risk:low — UI only. It reads client names from an existing API. No auth, payments, data migration, infrastructure or production config.
+**Story:** AIAD-39 · **Requirement IDs:** REQ-027, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2
+**Risk:** risk:low — UI only. It reads client names from `GET /api/clients`, which AIAD-182 adds (today the path is only in `docs/api/openapi.yaml`). No auth, payments, data migration, infrastructure or production config.
 **Depends on:** AIAD-181 (filter bar, PR #186), AIAD-182 (`GET /api/clients`)
 **Branch:** `feat/AIAD-300-client-filter-select` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-015 (`project/decisions/adr-015-wcag-reflow-exception.md`)
@@ -34,6 +34,7 @@ In the dashboard filter bar, the user picks one or more clients by name in an ac
 - MOCO scope is reduced (Management 2026-11-30): only users, absences and time entries. Do not add other MOCO data to fixtures or examples.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+- List every new npm dependency (for example a shadcn/ui primitive's Radix or `cmdk` package) in the PR body with its version and licence.
 - Keep `DashboardFilters` and the `onChange` contract of `FilterBar` unchanged.
 
 ## Out of scope

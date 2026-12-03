@@ -1,6 +1,6 @@
 # AIAD-298: Emit metric, definition version and draft flag in the agent sources event
 
-**Story:** AIAD-48 · **Requirement IDs:** REQ-036, REQ-049 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
+**Story:** AIAD-48 · **Requirement IDs:** REQ-036 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:medium — Changes the agent event contract that the chat UI reads. No auth, payments, personal data, data migration, infrastructure or production config.
 **Depends on:** AIAD-163 (done), AIAD-171 (frontend Sources panel, PR #187)
 **Branch:** `fix/AIAD-298-sources-metric-contract` off `development`
@@ -21,11 +21,11 @@ The `sources` event of every answer that used `get_metric` lists each metric as 
   - Preferred: map the result in `_Collector.finished`. If `metric` is a string, append `{"key": metric, "version": result.get("definitionVersion"), "draft": result.get("draftDefinition") is True}`. Keep the dict branch for other tools.
   - Alternative: change `get_metric` to return the dict. If you do this, first check every reader of `"metric"` (the agent prompt, `backend/src/aiad/eval/`, `backend/tests/agent/tools/test_get_metric.py`).
 - Check that the content of the real tool's `ToolMessage` parses as JSON in `_tool_result` (`stream.py:37`). `build_get_metric_tool` returns a dict, and LangChain serializes it. Prove this with a test. Do not assume it.
-- Frontend reader, for reference only (do not change it): `frontend/src/features/chat/AnswerSources.tsx` on branch `feat/AIAD-171-answer-sources-panel` (PR #187). `parseMetric` reads `key`, `version` and `draft`, and accepts `definitionVersion` and `draftDefinition` as fallbacks. The freshness parser reads `source` and `lastSuccessAt`, or `dataset` and `uploadedAt` (REQ-049).
+- Frontend reader, for reference only (do not change it): `frontend/src/features/chat/AnswerSources.tsx` on branch `feat/AIAD-171-answer-sources-panel` (PR #187). `parseMetric` reads `key`, `version` and `draft`, and accepts `definitionVersion` and `draftDefinition` as fallbacks. The freshness parser reads `source` and `lastSuccessAt`, or `dataset` and `uploadedAt`. This task does not deliver the dataset path.
 - Files to change or add:
   - `backend/src/aiad/agent/stream.py`
   - `backend/tests/agent/test_stream.py` (a fake tool with the real output shape, and a new test)
-- Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-036`, `### REQ-049`).
+- Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-036`).
 - Design: `docs/architecture.md` (§6 agent) and ADR-006.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
@@ -39,7 +39,7 @@ The `sources` event of every answer that used `get_metric` lists each metric as 
 
 ## Out of scope
 - Sources for an answer that is reopened from chat history (AIAD-299).
-- Dataset name and upload date in the freshness of `get_metric` (REQ-049 dataset path). Note a gap as a comment on the item.
+- Dataset name and upload date in the freshness of `get_metric` (uploaded-dataset path; not delivered here). Note a gap as a comment on the item.
 - Any frontend change.
 
 ## Done when

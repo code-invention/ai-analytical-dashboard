@@ -1,7 +1,7 @@
 # AIAD-299: Show the sources of an answer reopened from chat history
 
-**Story:** AIAD-48 · **Requirement IDs:** REQ-036, REQ-040 · **Labels:** backend, frontend · **Estimate:** S · **Sprint:** 2
-**Risk:** risk:low — Reads data that the chat history endpoint already guards per user and tenant. No auth change, payments, data migration, infrastructure or production config.
+**Story:** AIAD-48 · **Requirement IDs:** REQ-036, REQ-040 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2
+**Risk:** risk:high — Personal data. `GET /api/chat/sessions/{id}` returns more of the stored chat history: the tool calls of each turn, the args of `run_curated_sql` (query text) and the freshness of the sources. AIAD-162 was `risk:high` for this endpoint. The per-user and per-tenant access checks must stay exactly as they are. The PR merges only after the merge checklist in the `code-host` skill (ADR-014).
 **Depends on:** AIAD-171 (Sources panel, PR #187), AIAD-298 (metric contract in `sources`)
 **Branch:** `feat/AIAD-299-history-sources` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`)
@@ -47,6 +47,7 @@ An answer that is reopened from chat history shows the same Sources section as w
 - [ ] Given a saved answer that used a tool, when the session is reopened, then the history message has `sources` equal to the `sources` event of the streamed turn, and the UI shows the Sources section (REQ-036).
 - [ ] Given a saved answer that used no tool, when the session is reopened, then the message has no `sources` and the UI shows no Sources section.
 - [ ] Given a session with two turns, when it is reopened, then each answer has only the sources of its own turn.
+- [ ] Given a saved session whose answer has `sources`, when another user of the same tenant or a user of another tenant requests it, then the response is 404 and contains no `sources` (REQ-040 test, `@pytest.mark.req("REQ-040")`).
 - [ ] Tests: pytest and Vitest; names contain REQ-036. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-036")`, or `REQ-036` in the Vitest title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/api/test_chat.py && cd ../frontend && npm test -- chat`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.

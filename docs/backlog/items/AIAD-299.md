@@ -7,9 +7,9 @@ parent: AIAD-48
 labels:
   - backend
   - frontend
-  - risk:low
+  - risk:high
   - sprint-2
-estimate: S
+estimate: M
 rank: 2420
 ---
 ## Goal
@@ -27,6 +27,7 @@ Brief: [docs/tasks/AIAD-299.md](../../tasks/AIAD-299.md) · Requirements: REQ-03
 ## Acceptance checks
 - Given a saved answer that used a tool, when the session is reopened, then the answer shows its Sources section with the same metrics, freshness, queries and tool calls as the streamed `sources` event (REQ-036).
 - Given a saved answer that used no tool, when the session is reopened, then the answer shows no Sources section.
+- Given another user or another tenant, when they request the session, then the response is still 404 (REQ-040).
 
 ## Dependencies
 - AIAD-171
