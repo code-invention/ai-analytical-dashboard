@@ -23,6 +23,7 @@ dependencies = [
     "langgraph==1.2.25",
     "langgraph-checkpoint-postgres==3.2.1",
     "sqlglot>=30.36,<31",
+    "pyyaml>=6",
 ]
 
 [project.scripts]
