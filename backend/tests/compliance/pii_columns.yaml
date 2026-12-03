@@ -26,6 +26,8 @@ personal:
   core.person.name: "`core.person`"
   core.person.role: "`core.person`"
   core.person_identity.email: "`core.person_identity`"
+  curated.v_client_360_hours.person_name: "`core.person`"
+  curated.v_client_360_teamos.title: "`core.document`"
   curated.v_knowledge_chunk.content: "`core.document_chunk`"
   curated.v_knowledge_chunk.embedding: "`core.document_chunk`"
   curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
@@ -51,3 +53,6 @@ reviewed_not_personal:
   - core.task.name
   - core.team.name
   - curated.v_entity_name.name
+  - curated.v_client_360_deal.deal_name
+  - curated.v_client_360_delivery.project_name
+  - curated.v_client_360_link.link_name
