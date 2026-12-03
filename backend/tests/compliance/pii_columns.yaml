@@ -9,7 +9,10 @@ personal:
   agent.checkpoints.metadata: "`agent` checkpointer tables"
   app.audit_event.input_summary: "`app.audit_event`"
   app.chat_session.title: "`app.chat_session`"
+  app.eval_case.expected_number: "`app.eval_case`"
+  app.eval_case.forbidden: "`app.eval_case`"
   app.eval_case.question: "`app.eval_case`"
+  app.eval_case.rubric: "`app.eval_case`"
   app.eval_run.answer_text: "`app.eval_run`"
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
@@ -40,6 +43,7 @@ reviewed_not_personal:
   - app.audit_event.tool_name
   - app.connector_credential.ciphertext
   - app.eval_run.cost_usd
+  - app.eval_run.set_name
   - app.job.last_error
   - app.job.payload
   - app.metric_definition.text

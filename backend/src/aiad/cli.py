@@ -265,14 +265,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     dashboards.add_argument("tenant")
     evaluation = commands.add_parser("eval", help="run the AI evaluation set (REQ-041)")
     sets = ("synthetic", "management")
-    evaluation.add_argument("--set", dest="set_name", choices=sets, required=True)
-    evaluation.add_argument("--cases", type=int, default=None, help="run only the first N cases")
+    evaluation.add_argument("--set", dest="set_name", choices=sets, default="synthetic")
+    evaluation.add_argument(
+        "--cases", type=int, default=0, help="run only the first N cases; 0 runs them all"
+    )
     evaluation.add_argument("--tenant", help="management set: only this tenant")
     args = parser.parse_args(argv)
     if args.command == "eval":
-        if args.cases is not None and args.cases < 1:
-            parser.error("--cases must be at least 1")
-        return asyncio.run(_eval(args.set_name, args.cases, args.tenant))
+        if args.cases < 0:
+            parser.error("--cases must be 0 (all cases) or more")
+        if args.tenant is not None and args.set_name != "management":
+            parser.error("--tenant needs --set management")
+        return asyncio.run(_eval(args.set_name, args.cases or None, args.tenant))
     if args.command == "seed-dashboards":
         if not args.tenant.strip():
             parser.error("tenant must not be empty")

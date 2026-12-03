@@ -5,11 +5,12 @@ from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 
+from aiad.agent.prompts import STOP_MESSAGE
 from aiad.ai_provider import ChatResult
 from aiad.eval.cases import Case
 
 _NUMBER = re.compile(r"-?\d[\d.,]*")
-_GROUP_SPACE = re.compile(r"(?<=\d)[\u202f\u00a0'\u2019](?=\d{3})")
+_GROUP_SPACE = re.compile(r"(?<=\d)[ \u202f\u00a0'\u2019](?=\d{3}(?!\d))")
 
 
 class Judge(Protocol):
@@ -27,23 +28,45 @@ _JUDGE = (
 )
 
 
-def numbers_in(answer: str) -> list[Decimal]:
-    """Every reading of every number in the text. A token such as `1.234` is read both as one
-    thousand two hundred thirty-four and as 1.234, because English and German differ."""
+def _readings(token: str) -> list[Decimal]:
+    """A token such as `1.234` is read both as one thousand two hundred thirty-four and as
+    1.234, because English and German differ."""
     found: list[Decimal] = []
-    for token in _NUMBER.findall(_GROUP_SPACE.sub("", answer)):
-        token = token.rstrip(".,")
-        for reading in (token.replace(",", ""), token.replace(".", "").replace(",", ".")):
-            try:
-                found.append(Decimal(reading))
-            except InvalidOperation:
-                continue
+    token = token.rstrip(".,")
+    for reading in (token.replace(",", ""), token.replace(".", "").replace(",", ".")):
+        try:
+            found.append(Decimal(reading))
+        except InvalidOperation:
+            continue
     return found
 
 
+def numbers_in(answer: str) -> list[list[Decimal]]:
+    """The readings of every number in the text, one list per number."""
+    return [_readings(t) for t in _NUMBER.findall(_GROUP_SPACE.sub("", answer))]
+
+
+def _similar(value: Decimal, expected: Decimal) -> bool:
+    """Within a factor of two of the expected figure, so a reader could take it for the answer."""
+    return expected != 0 and Decimal("0.5") <= value / expected <= 2
+
+
 def number_matches(answer: str, expected: Decimal, decimals: int) -> bool:
+    """True when a figure of the answer is within the stated rounding and no other figure of
+    similar size is out of it. Figures of another size, such as a year, are ignored."""
     tolerance = _HALF * Decimal(10) ** -decimals
-    return any(abs(value - expected) <= tolerance for value in numbers_in(answer))
+    matched = False
+    for readings in numbers_in(answer):
+        if any(abs(v - expected) <= tolerance for v in readings):
+            matched = True
+        elif any(_similar(v, expected) for v in readings):
+            return False
+    return matched
+
+
+def _escape(answer: str) -> str:
+    # The answer must not close the <answer> block and write its own instructions.
+    return answer.replace("<", "&lt;").replace(">", "&gt;")
 
 
 async def rubric_passes(provider: Judge, case: Case, answer: str) -> bool:
@@ -53,7 +76,8 @@ async def rubric_passes(provider: Judge, case: Case, answer: str) -> bool:
             {
                 "role": "user",
                 "content": (
-                    f"Question: {case.question}\nRubric: {case.rubric}\n<answer>{answer}</answer>"
+                    f"Question: {case.question}\nRubric: {case.rubric}\n"
+                    f"<answer>{_escape(answer)}</answer>"
                 ),
             },
         ]
@@ -63,6 +87,8 @@ async def rubric_passes(provider: Judge, case: Case, answer: str) -> bool:
 
 
 async def grade(provider: Judge, case: Case, answer: str) -> bool:
+    if answer.strip() == STOP_MESSAGE:
+        return False  # the 30 s deadline stopped the turn: no answer, so no pass (REQ-072)
     if case.kind == "number":
         if case.expected_number is None:
             raise ValueError(f"case {case.id}: a number case needs expected_number")

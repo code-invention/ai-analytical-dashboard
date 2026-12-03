@@ -128,13 +128,15 @@ async def run_cases(
             logger.error("evaluation case %s failed: %s", case.id, type(error).__name__)
             answer = Answer("", 0, 0, Decimal(0))
             passed = False
+            latency_ms = round((clock() - started) * 1000)
         else:
+            # Grading is not part of the answer time (REQ-072).
+            latency_ms = round((clock() - started) * 1000)
             try:
                 passed = await grade(case, answer.text)
             except ModelProviderError:
                 logger.error("grading case %s failed", case.id)
                 passed = False
-        latency_ms = round((clock() - started) * 1000)
         results.append(
             CaseResult(
                 case.id,
