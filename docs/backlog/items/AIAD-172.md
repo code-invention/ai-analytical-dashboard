@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-172.md](../../tasks/AIAD-172.md) · Requirements: REQ-04
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03 (backend-engineer): ready -> in_progress
 - 2026-12-03 (backend-engineer): in_progress -> in_review
+- 2026-12-03 (orchestrator): PR size exception accepted for PR #194 (review round 1, finding 10): about 1,225 changed lines (about 600 outside backend/tests) after fix round 1, over the 400-line aim. Reason: the migration, grading, runner and CLI belong to one testable unit; most of the extra lines are tests. No split.
