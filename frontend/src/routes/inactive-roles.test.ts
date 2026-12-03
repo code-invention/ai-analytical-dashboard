@@ -1,5 +1,6 @@
 import { makeRouter } from '@/router';
 
+// The Client 360 page (/clients/$id) shows client records; it is not a client-role page.
 const INACTIVE_ROLES = ['employee', 'team-lead', 'team_lead', 'client'];
 
 describe('inactive roles', () => {
@@ -7,7 +8,7 @@ describe('inactive roles', () => {
     const paths = Object.values(makeRouter().routesById).map((route) => route.fullPath.toLowerCase());
     expect(paths.length).toBeGreaterThan(1);
     for (const role of INACTIVE_ROLES) {
-      expect(paths.filter((path) => path.includes(role))).toEqual([]);
+      expect(paths.filter((path) => path.replace('/clients', '').includes(role))).toEqual([]);
     }
   });
 });
