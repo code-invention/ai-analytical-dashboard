@@ -1,0 +1,223 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { axe } from 'jest-axe';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCsrfToken } from '@/api/client';
+import { ChatPanel } from './ChatPanel';
+
+const encoder = new TextEncoder();
+const frame = (event: object) => encoder.encode(`event: x\ndata: ${JSON.stringify(event)}\n\n`);
+
+const sessions = [
+  {
+    id: 's1',
+    title: 'Utilization last month',
+    createdAt: '2026-11-01T10:00:00+00:00',
+  },
+  { id: 's2', title: '', createdAt: '2026-11-02T10:00:00+00:00' },
+];
+
+// The stub answers the session routes; the message route returns the stream the test controls.
+function stubApi(
+  options: {
+    messageStatus?: number;
+    queryStatus?: number;
+    history?: { role: string; text: string }[];
+  } = {},
+) {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start: (c) => (controller = c),
+  });
+  const calls: { path: string; method: string }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET';
+      calls.push({ path, method });
+      const json = (body: unknown, status = 200) => ({
+        ok: status < 400,
+        status,
+        json: async () => body,
+      });
+      if (path === '/api/query')
+        return json(
+          { results: [{ widgetId: 'chat', columns: ['team', 'hours'], rows: [['Alpha', 120]] }] },
+          options.queryStatus ?? 200,
+        );
+      if (path === '/api/chat/sessions' && method === 'GET') return json(sessions);
+      if (path === '/api/chat/sessions' && method === 'POST') return json({ ...sessions[1], id: 's3' }, 201);
+      if (path.endsWith('/messages')) {
+        const status = options.messageStatus ?? 200;
+        return { ok: status < 400, status, body: status < 400 ? stream : null };
+      }
+      if (path.startsWith('/api/chat/sessions/'))
+        return json({ session: sessions[0], messages: options.history ?? [] });
+      return json({}, 404);
+    }),
+  );
+  return { controller: () => controller, calls };
+}
+
+async function openSession(user: ReturnType<typeof userEvent.setup>, name = 'Utilization last month') {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChatPanel />
+    </QueryClientProvider>,
+  );
+  await user.click(await screen.findByRole('button', { name }));
+  return screen.findByRole('textbox', { name: 'Your question' });
+}
+
+beforeEach(() => setCsrfToken('test-token'));
+afterEach(() => vi.unstubAllGlobals());
+
+describe('chat panel', () => {
+  it('[REQ-035] shows streamed text before the done event arrives', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'How busy was the team?');
+    await user.click(screen.getByRole('button', { name: 'Send question' }));
+
+    api.controller().enqueue(frame({ event: 'status', text: 'run_curated_sql' }));
+    expect(await screen.findByText('Working: run_curated_sql')).toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'token', text: 'Utilization was ' }));
+    api.controller().enqueue(frame({ event: 'token', text: '82 percent.' }));
+    expect(await screen.findByText('Utilization was 82 percent.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled(); // still streaming
+
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+    expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-035] fetches the data of a widget event and renders it with the widget renderer', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Show hours{Enter}');
+    api.controller().enqueue(
+      frame({
+        event: 'widget',
+        widget: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
+      }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Hours by team' })).toBeInTheDocument();
+    expect(screen.getByRole('table')).toHaveTextContent('Alpha');
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+    expect(api.calls.find((c) => c.path === '/api/query')).toBeDefined();
+  });
+
+  it('[REQ-035] shows a message for an invalid widget spec and when the data fails to load', async () => {
+    const api = stubApi({ queryStatus: 500 });
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Show hours{Enter}');
+    api.controller().enqueue(frame({ event: 'widget', widget: { type: 'pie' } }));
+    expect(await screen.findByText('The answer contained a chart that could not be shown.')).toBeInTheDocument();
+    api
+      .controller()
+      .enqueue(frame({ event: 'widget', widget: { spec_version: 1, type: 'bar', title: 'Hours', query: {} } }));
+    expect(await screen.findByText('The chart data could not be loaded.')).toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+  });
+
+  it('[REQ-040] refreshes the session list when an answer finishes', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    const lists = () => api.calls.filter((c) => c.path === '/api/chat/sessions' && c.method === 'GET').length;
+    const before = lists();
+    await user.type(input, 'Question{Enter}');
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+    await waitFor(() => expect(lists()).toBeGreaterThan(before));
+  });
+
+  it('[REQ-072] shows the stop message of an error event', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Slow question{Enter}');
+    api.controller().enqueue(
+      frame({
+        event: 'error',
+        text: 'The answer took too long and was stopped.',
+      }),
+    );
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The answer took too long and was stopped.');
+    await waitFor(() => expect(input).toBeEnabled());
+  });
+
+  it('[REQ-072] tells the user when the stream ends without a done event', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Question{Enter}');
+    api.controller().close();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The answer stopped before it was complete');
+  });
+
+  it.each([
+    [429, 'The monthly AI limit is reached'],
+    [503, 'The AI assistant is not available'],
+    [500, 'The question could not be sent'],
+  ])('[REQ-072] shows a clear message for HTTP %i', async (status, message) => {
+    stubApi({ messageStatus: status });
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Question{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('[REQ-040] lists the sessions and continues an old one with its history', async () => {
+    stubApi({
+      history: [
+        { role: 'user', text: 'Earlier question' },
+        { role: 'assistant', text: 'Earlier answer' },
+      ],
+    });
+    const user = userEvent.setup();
+    await openSession(user);
+    expect(await screen.findByText('Earlier question')).toBeInTheDocument();
+    expect(screen.getByText('Earlier answer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Utilization last month' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('[REQ-040] starts a new session', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatPanel />
+      </QueryClientProvider>,
+    );
+    await user.click((await screen.findAllByRole('button', { name: 'New chat' }))[0]!);
+    expect(await screen.findByRole('textbox', { name: 'Your question' })).toBeInTheDocument();
+    expect(api.calls).toContainEqual({
+      path: '/api/chat/sessions',
+      method: 'POST',
+    });
+  });
+
+  it('[REQ-076] sends with the keyboard, keeps Shift+Enter for a new line and has no axe violation', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'line one{Shift>}{Enter}{/Shift}line two');
+    expect(input).toHaveValue('line one\nline two');
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveAttribute('aria-live', 'polite');
+    expect((await axe(document.body, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(api.calls.some((c) => c.path.endsWith('/messages'))).toBe(true));
+    expect(input).toHaveFocus();
+    api.controller().close();
+  });
+});

@@ -1,6 +1,6 @@
 # Code-invention AI Delivery Team: Team Rules
 
-A human **Tech Lead** owns every decision gate and every high-risk merge. Agents do the work between them.
+A human **Tech Lead** owns every decision gate and every release to `main`. Agents do the work between them.
 AI tools: Claude only (Claude Code, claude-code-action); see `docs/ai-usage-policy.md`.
 
 ## Source of truth
@@ -38,8 +38,10 @@ Never start a phase whose gate is not approved. Every gate pack includes the `/a
 
 ## Risk
 - Every task carries `risk:low|medium|high`. High = auth, payments, personal data, data migrations, infrastructure, production config.
-- A `risk:high` PR merges only after the Tech Lead approves it on the code host, in addition to the gate.
-  On GitHub Free (ADR-014) the approval is the Tech Lead's own merge; agents never merge a `risk:high` PR.
+- The Orchestrator merges PRs of every risk label, `risk:high` included, only when the merge checklist in the
+  `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03). A `Tech Lead check:` and every change to an
+  always-check path hold the merge until the Tech Lead answers `Tech Lead: approve`. The Tech Lead merges in person every PR
+  that changes a Tech Lead merge path (team rules, `.claude/`, decisions, project config, AI usage policy; list in the skill).
 
 ## Safety
 - Never deploy to production. Only the `deploy-prod` workflow does that, after Tech Lead approval.

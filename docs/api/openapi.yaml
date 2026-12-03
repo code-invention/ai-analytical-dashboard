@@ -1066,6 +1066,102 @@ paths:
         "204": { description: Rejected }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/admin/registry/{entityType}:
+    parameters: [{ $ref: "#/components/parameters/RegistryType" }]
+    get:
+      tags: [admin-mapping]
+      summary: AIAD registry clients or projects with their confirmed links (REQ-017)
+      responses:
+        "200":
+          description: Registry records, by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RegistryRecord" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [admin-mapping]
+      summary: Create a registry record by name, or from one unlinked source record
+      description: >
+        From a source record, the registry record takes its name and a confirmed link to it, in one
+        transaction. Pending suggestions for that source record are deleted. A link.suggest job is
+        queued. A project can name an AIAD registry client with clientId.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                source: { type: string, description: With sourceId; instead of name }
+                sourceId: { type: string }
+                clientId: { type: string, format: uuid, description: Projects only }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryRecord" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/admin/registry/{entityType}/unlinked-records:
+    parameters: [{ $ref: "#/components/parameters/RegistryType" }]
+    get:
+      tags: [admin-mapping]
+      summary: Source records of that type with no confirmed link (REQ-017)
+      responses:
+        "200":
+          description: Source clients and HubSpot companies, or source projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    source: { type: string }
+                    sourceId: { type: string }
+                    name: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/admin/registry/{entityType}/{recordId}:
+    parameters:
+      - { $ref: "#/components/parameters/RegistryType" }
+      - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [admin-mapping]
+      summary: Rename a registry record; for a project also set or clear its client
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                clientId: { type: [string, "null"], format: uuid, description: Projects only }
+      responses:
+        "204": { description: Changed }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { description: Unknown, of another tenant, or not an AIAD record }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [admin-mapping]
+      summary: Delete a registry record with its links and pending suggestions
+      description: Linked source records show as unlinked again. Projects of a deleted client lose the client.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { description: Unknown, of another tenant, or not an AIAD record }
   /api/admin/people/unmatched:
     get:
       tags: [admin-mapping]
@@ -1274,6 +1370,11 @@ components:
       in: cookie
       name: __Host-aiad_session
   parameters:
+    RegistryType:
+      name: entityType
+      in: path
+      required: true
+      schema: { type: string, enum: [clients, projects] }
     Csrf:
       name: X-CSRF-Token
       in: header
@@ -1607,6 +1708,20 @@ components:
         sourceRecord: { type: object, additionalProperties: true }
         confidence: { type: number }
         reason: { type: string }
+    RegistryRecord:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        clientId: { type: [string, "null"], format: uuid, description: Projects only }
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              sourceId: { type: string }
+              name: { type: string }
     AiCaps:
       type: object
       properties:

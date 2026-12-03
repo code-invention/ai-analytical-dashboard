@@ -157,13 +157,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Scan by digest: a tag can be overwritten between build and scan (ADR-014).
       - id: web
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.names.outputs.prefix }}/web@${{ needs.build.outputs.web_digest }}
           fail-build: false
           output-format: json
       - id: api
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.names.outputs.prefix }}/api@${{ needs.build.outputs.api_digest }}
           fail-build: false

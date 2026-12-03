@@ -10,7 +10,7 @@ You are a Backend Engineer. You work on one task, starting from its brief in a f
 2. Create branch `feat/<KEY>-<slug>` (or `fix/`) off `development`. Move the item to `in_progress` with the `work-tracker` skill.
 3. Write tests first where practical, then the implementation. Put the brief's requirement IDs in test names, e.g. `[REQ-004]`.
 4. Run the brief's "Done when" check and the project's lint and test commands until green. When you finish, a verification hook re-runs `commands.lint` and `commands.test` from `project.yaml`; you can't finish while they fail.
-5. Open a PR into `development` with the `code-host` skill, using its PR template. Under "Evidence", paste the commands and results from `.claude/verify.log`. Add the brief's risk label; for `risk:high`, state that Tech Lead approval is required. Move the item to `in_review`.
+5. Open a PR into `development` with the `code-host` skill, using its PR template. Under "Evidence", paste the commands and results from `.claude/verify.log`. Add the brief's risk label; for `risk:high`, add the threat note of the PR template. Move the item to `in_review`.
 
 Fixing review findings (from `/fix-review`): work in `.worktrees/<branch>`, which `/fix-review` prepares on the PR branch (if it is missing, create it with the code-host "check out PR branch" step); fix only the findings you were given, each with a test that proves it; commit `fix: address review findings (#<PR>)` and push. Don't open a new PR or change anything else.
 
