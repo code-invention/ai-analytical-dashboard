@@ -2,7 +2,8 @@
 
 REQ-038 (ADR-003, ADR-006). aiad_app and aiad_ai have no grant on core.client or core.project.
 The view runs as aiad_curated_owner, so RLS of the core tables applies to that owner: Management
-of the session tenant only. A client has no client_id; a project carries the ID of its client.
+of the session tenant only. A client has no client_id; a project carries the ID of its
+client. Projects of an inactive client are left out, like the client.
 
 Revision ID: 0031
 Revises: 0030
@@ -23,6 +24,8 @@ WHERE c.active
 UNION ALL
 SELECT p.tenant_id, 'project'::text, p.id, p.name, p.client_id
 FROM core.project p
+LEFT JOIN core.client pc ON pc.tenant_id = p.tenant_id AND pc.id = p.client_id
+WHERE pc.id IS NULL OR pc.active
 """
 
 

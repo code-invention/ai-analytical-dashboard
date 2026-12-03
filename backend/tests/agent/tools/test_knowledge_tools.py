@@ -110,6 +110,8 @@ async def test_req038_two_matches_return_both_and_ask_which(
 
     out = await tool.ainvoke({"name": "Acm"})
     assert f'id="{ACME}"' in out and f'id="{PROJ}"' in out
+    assert OTHER_ACME not in out  # a client of another tenant never shows
+    assert f'"clientId": "{ACME}"' in out  # the project block names its client
     assert "Ask the user which one" in out
 
 
@@ -181,6 +183,10 @@ class _FakeSession:
     async def execute(self, _query: object) -> _Rows:
         return _Rows(self._rows)
 
+    @asynccontextmanager
+    async def begin_nested(self) -> AsyncIterator[None]:
+        yield
+
 
 def _fake_opener(rows: list[SimpleNamespace]) -> OpenSession:
     @asynccontextmanager
@@ -191,9 +197,9 @@ def _fake_opener(rows: list[SimpleNamespace]) -> OpenSession:
 
 
 _ROWS = [
-    SimpleNamespace(kind="client", id="1", name="Acme"),
-    SimpleNamespace(kind="project", id="2", name="Acme"),
-    SimpleNamespace(kind="client", id="3", name="Globex"),
+    SimpleNamespace(kind="client", id="1", name="Acme", client_id=None),
+    SimpleNamespace(kind="project", id="2", name="Acme", client_id=None),
+    SimpleNamespace(kind="client", id="3", name="Globex", client_id=None),
 ]
 
 
@@ -236,3 +242,61 @@ async def test_req069_unit_search_hits_become_data_blocks(monkeypatch: pytest.Mo
     assert out.startswith('<data source="jira" id="K-1" url="https://example.test/x">')
     assert out.count("</data>") == 1
     assert seen["limit"] == 3 and seen["filters"].source == "jira"
+
+
+def _as(engine: AsyncEngine, tenant: str, roles: tuple[str, ...], role: str) -> OpenSession:
+    @asynccontextmanager
+    async def open_session() -> AsyncIterator[AsyncSession]:
+        async with tenant_session(engine, TenantContext(tenant, "u1", roles)) as s:
+            await s.execute(text(f"SET LOCAL ROLE {role}"))
+            yield s
+
+    return open_session
+
+
+@pytest.mark.req("REQ-038")
+@pytest.mark.integration
+@pytest.mark.parametrize("role", ["aiad_app", "aiad_ai"])
+@pytest.mark.parametrize(
+    ("tenant", "roles", "expected"),
+    [(TENANT, ("management",), 3), (OTHER_TENANT, ("management",), 1), (TENANT, ("admin",), 0)],
+)
+async def test_req038_view_shows_only_management_rows_of_the_session_tenant(
+    owner: Engine, app: AsyncEngine, role: str, tenant: str, roles: tuple[str, ...], expected: int
+) -> None:
+    async with _as(app, tenant, roles, role)() as session:
+        rows = (await session.execute(text("SELECT id FROM curated.v_entity_name"))).all()
+
+    assert len(rows) == expected
+
+
+@pytest.mark.req("REQ-038")
+@pytest.mark.integration
+async def test_req038_non_management_role_gets_no_match(owner: Engine, app: AsyncEngine) -> None:
+    tool = build_resolve_entity_tool(_as(app, TENANT, ("admin",), "aiad_app"))
+
+    out = await tool.ainvoke({"name": "Acme"})
+
+    assert "<data" not in out and "exact name" in out
+
+
+@pytest.mark.req("REQ-038")
+@pytest.mark.integration
+async def test_req038_inactive_client_and_its_projects_do_not_resolve(
+    owner: Engine, app: AsyncEngine
+) -> None:
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE core.client SET active = false WHERE id = :a"), {"a": ACME})
+
+    out = await build_resolve_entity_tool(_opener(app)).ainvoke({"name": "Acme"})
+
+    assert "<data" not in out
+
+
+@pytest.mark.req("REQ-022")
+async def test_req022_unit_non_uuid_client_id_is_an_error_result_not_an_exception() -> None:
+    tool = build_search_knowledge_tool(_fake_opener([]), _embed)
+
+    out = await tool.ainvoke({"query": "x", "client_id": "Acme"})
+
+    assert "client_id" in out and "<data" not in out

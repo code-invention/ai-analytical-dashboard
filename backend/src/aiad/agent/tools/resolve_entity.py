@@ -34,7 +34,7 @@ DESCRIPTION = (
     " match. If the name is ambiguous, ask the user which record they mean."
 )
 _WORD = re.compile(r"\w+")
-_ROWS = text("SELECT kind, id, name FROM curated.v_entity_name")
+_ROWS = text("SELECT kind, id, name, client_id FROM curated.v_entity_name")
 
 
 class ResolveEntityInput(BaseModel):
@@ -81,17 +81,27 @@ def pick(query: str, records: list[tuple[str, str, str]]) -> tuple[list[Candidat
     return (scored[:1] if clear else scored), len(scored) > 1 and not clear
 
 
+def _body(c: Candidate, owners: dict[str, str]) -> dict[str, object]:
+    body: dict[str, object] = {"name": c.name, "score": round(c.score, 2)}
+    if c.id in owners:  # tells apart projects of the same name under different clients
+        body["clientId"] = owners[c.id]
+    return body
+
+
 def build_resolve_entity_tool(open_session: OpenSession) -> BaseTool:
     async def run(name: str) -> str:
         async with open_session() as session:
-            records = [(r.kind, str(r.id), r.name) for r in await session.execute(_ROWS)]
+            # Tools read as aiad_ai (REQ-067), as search() does.
+            async with session.begin_nested():
+                await session.execute(text("SET LOCAL ROLE aiad_ai"))
+                rows = list(await session.execute(_ROWS))
+                await session.execute(text("RESET ROLE"))
+        records = [(r.kind, str(r.id), r.name) for r in rows]
+        owners = {str(r.id): str(r.client_id) for r in rows if r.client_id}
         candidates, ambiguous = pick(name, records)
         if not candidates:
             return NO_MATCH
-        blocks = [
-            data_block(c.kind, c.id, {"name": c.name, "score": round(c.score, 2)})
-            for c in candidates
-        ]
+        blocks = [data_block(c.kind, c.id, _body(c, owners)) for c in candidates]
         return "\n".join([*blocks, ASK] if ambiguous else blocks)
 
     return StructuredTool.from_function(
@@ -99,4 +109,6 @@ def build_resolve_entity_tool(open_session: OpenSession) -> BaseTool:
         name="resolve_entity",
         description=DESCRIPTION,
         args_schema=ResolveEntityInput,
+        handle_tool_error=True,
+        handle_validation_error=lambda e: f"Invalid input: {e}",
     )

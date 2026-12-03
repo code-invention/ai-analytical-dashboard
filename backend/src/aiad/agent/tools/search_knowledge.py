@@ -7,6 +7,7 @@ tenant and the user come from the session the server opens, never from an argume
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import date
+from uuid import UUID
 
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
@@ -29,7 +30,7 @@ DESCRIPTION = (
 
 class SearchKnowledgeInput(BaseModel):
     query: str = Field(min_length=1, max_length=500)
-    client_id: str | None = Field(default=None, description="Client ID from resolve_entity")
+    client_id: UUID | None = Field(default=None, description="Client ID from resolve_entity")
     source: str | None = Field(default=None, description="Limit to one source, for example jira")
     date_from: date | None = None
     date_to: date | None = None
@@ -39,14 +40,16 @@ class SearchKnowledgeInput(BaseModel):
 def build_search_knowledge_tool(open_session: OpenSession, embed: Embed) -> BaseTool:
     async def run(
         query: str,
-        client_id: str | None = None,
+        client_id: UUID | None = None,
         source: str | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
         limit: int = 5,
     ) -> str:
         vector = await embed(query)
-        filters = KnowledgeFilters(client_id, source, date_from, date_to)
+        filters = KnowledgeFilters(
+            str(client_id) if client_id else None, source, date_from, date_to
+        )
         async with open_session() as session:
             hits = await search(session, query, vector, filters, limit)
         blocks = [
@@ -65,4 +68,6 @@ def build_search_knowledge_tool(open_session: OpenSession, embed: Embed) -> Base
         name="search_knowledge",
         description=DESCRIPTION,
         args_schema=SearchKnowledgeInput,
+        handle_tool_error=True,
+        handle_validation_error=lambda e: f"Invalid input: {e}",
     )
