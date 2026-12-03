@@ -50,3 +50,4 @@ reviewed_not_personal:
   - core.sprint.name
   - core.task.name
   - core.team.name
+  - curated.v_entity_name.name
