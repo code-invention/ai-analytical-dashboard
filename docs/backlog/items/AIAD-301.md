@@ -3,7 +3,7 @@ key: AIAD-301
 type: task
 title: "Compose the AI agent at runtime: shared builder for the API lifespan and
   the CLI"
-status: ready
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -37,3 +37,7 @@ Brief: [docs/tasks/AIAD-301.md](../../tasks/AIAD-301.md) · Requirements: REQ-03
 - 2026-12-03 (planner): Tech Lead decision 2026-12-03: AIAD-301 is split upfront into two PRs under the same key, each under about 450 changed lines. PR A feat/AIAD-301-agent-composition-root (chat_model, compose, main.py lifespan, SSE/503/cap/tool-set tests; no live lookups). PR B feat/AIAD-301-agent-source-credential (migration 0033_agent_credential_function, down_revision 0032; make_agent_open_connector; source adapter; live-lookup wiring incl. MOCO/HubSpot; credential and live-lookup tests; Tech Lead check line); opens after PR A merges. Estimate M -> L. The item moves to done only when PR B merges. PR #194 (AIAD-172) renumbers its migration to 0034 (down_revision 0033).
 - 2026-12-03 (planner): Tech Lead decision 2026-12-03: part B (credential function migration 0033, make_agent_open_connector, source adapter, live-lookup wiring incl. MOCO/HubSpot, credential and live-lookup tests, Tech Lead check line) is split into AIAD-304 (branch feat/AIAD-301-agent-source-credential). AIAD-301 is one PR again (PR A scope, about 450 lines, estimate L -> M); this replaces the two-PR entry above. REQ-039, REQ-040, REQ-070 move to AIAD-304. Merge order: AIAD-301, AIAD-304, then #194.
 - 2026-12-03 (planner): Size exception: Tech Lead 2026-12-03 accepted about 450 changed lines for this one PR (estimate M; the estimate-task skill caps M under 400). Status not changed here: PR #197 moves it.
+- 2026-12-03 (backend-engineer): Tech Lead 2026-12-03: eval turns use an in-memory saver; no eval thread goes into agent.checkpoints (checkpointer_factory seam).
+- 2026-12-03 (backend-engineer): Split: part A (agent composition root, PR #197) and part B (live lookups, credential function, AIAD-304, PR #198). Keep AIAD-301 out of done until part B merges. Follow-up: embedding tokens and cost are not audited yet (REQ-060).
+- 2026-12-03 (orchestrator): ready -> done
+- 2026-12-03 (orchestrator): PR #197 APPROVE on 2b06a35, CI green. Tech Lead checks accepted by the Tech Lead's standing rule (2026-12-03, AIAD-306): no comment needed.
