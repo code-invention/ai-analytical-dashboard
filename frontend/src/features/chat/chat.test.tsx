@@ -112,6 +112,20 @@ describe('chat panel', () => {
     expect(api.calls.find((c) => c.path === '/api/query')).toBeDefined();
   });
 
+  it('[REQ-036] shows the sources of a sources event under the answer', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Utilization{Enter}');
+    api
+      .controller()
+      .enqueue(frame({ event: 'sources', sources: { metrics: [{ key: 'utilization', version: '2', draft: true }] } }));
+    await user.click(await screen.findByText('Sources'));
+    expect(screen.getByText(/utilization \(definition version 2\) \(draft definition\)/)).toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+  });
+
   it('[REQ-035] shows a message for an invalid widget spec and when the data fails to load', async () => {
     const api = stubApi({ queryStatus: 500 });
     const user = userEvent.setup();
