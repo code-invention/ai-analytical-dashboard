@@ -2,7 +2,7 @@
 key: AIAD-172
 type: task
 title: "Build the evaluation harness: aiad eval CLI, grading and app.eval_run"
-status: ready
+status: in_review
 parent: AIAD-53
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2220
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/194
 ---
 ## Goal
 `aiad eval --set synthetic|management [--cases N]` runs cases against the `eval` tenant (or per onboarded tenant for the management set), grades numbers within the stated rounding and text by a rubric on the small model, stores case ID, pass/fail, latency, tokens and cost in `app.eval_run` (no answer text for the management set), prints score, median and max latency, and exits 1 when the score is under 90% or any injection case fails.
@@ -35,3 +36,5 @@ Brief: [docs/tasks/AIAD-172.md](../../tasks/AIAD-172.md) · Requirements: REQ-04
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-17 (claude-code): Tech Lead 2026-11-17: also evaluate the cheaper EU-eligible models gpt-6.1-terra (USD 1.00/5.00 per 1M) and gpt-6-luna (USD 0.10/0.50) against the Dev default gpt-5.4-2026-03-05 (2.50/15.00); see PR #48.
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-03 (backend-engineer): ready -> in_progress
+- 2026-12-03 (backend-engineer): in_progress -> in_review
