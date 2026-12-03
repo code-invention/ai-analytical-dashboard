@@ -23,7 +23,7 @@ Brief: [docs/tasks/AIAD-304.md](../../tasks/AIAD-304.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given a Management session of tenant A, when `app.agent_source_credential('jira')` runs, then it returns tenant A's `jira` ciphertext; a source stored only in tenant B gives NULL, an unknown source gives 22023, no `management` role or no tenant gives 42501 (REQ-039, REQ-070).
-- The function is SECURITY DEFINER with `search_path=pg_catalog, pg_temp`, owned by `aiad_owner`, with EXECUTE for `aiad_app` only (none for PUBLIC or `aiad_worker`) (REQ-070).
+- The function is SECURITY DEFINER with `search_path=pg_catalog, pg_temp`, owned by `aiad_owner`, with EXECUTE for `aiad_app` only (none for PUBLIC, `aiad_worker` or `aiad_ai`) (REQ-070).
 - Given the fake model asks for a live lookup, when the turn ends, then the answer used the result and the checkpoint has none; a failed lookup gives "The source is not available." and the turn ends with `done` (REQ-039, REQ-040).
 - Merge order: AIAD-301, then AIAD-304, then #194 (renumbers to 0034). If AIAD-304 is ready first, it may merge before AIAD-301 without the wiring step, which then moves to the AIAD-301 PR.
 
