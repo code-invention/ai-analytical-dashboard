@@ -33,7 +33,7 @@ Project-specific values (client, data rules, Tech Lead) come from `project/proje
 - The **Tech Lead** named in `project/project.yaml` is accountable for everything delivered. They:
   - approve every gate (scope, architecture, plan, release) in `project/decisions/`
   - set the merge checklist that agents apply to every pull request, `risk:high` included (auth, payments, personal data, data migrations, infrastructure, production config), and read the Tech Lead checks that the reviews report; these checks are information and do not hold a merge (ADR-014, amended 2026-12-02 and 2026-12-03)
-  - merge every release pull request into `main`, and every pull request that changes the team rules, `.claude/`, `project/decisions/`, the project configuration, `.mcp.json` or this policy (the Tech Lead merge paths in the `code-host` skill)
+  - merge every release pull request into `main`, and every pull request that changes the team rules, `.claude/`, `project/decisions/`, the project configuration, `.mcp.json`, this policy, or the agent sandbox, hook, permission and secret-scan files (`.devcontainer/`, `.husky/`, `.claude.json`, `CLAUDE.local.md`, `AGENTS.md`, `.gitleaks.toml`, `.gitleaksignore`); these are the Tech Lead merge paths in the `code-host` skill
   - start every production deploy by hand with the `deploy-prod` workflow after Gate 4 (ADR-010)
 - AI agents propose and implement. They merge other pull requests into `development` only after the merge checklist. They never approve their own gates, merge into `main`, or deploy to production.
 - Every change is traceable: requirement (`REQ-xxx`) → task brief → pull request → review → tests (`docs/traceability.md`).

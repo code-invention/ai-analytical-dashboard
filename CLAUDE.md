@@ -42,7 +42,8 @@ Never start a phase whose gate is not approved. Every gate pack includes the `/a
   `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03). No `Tech Lead: approve` comment is needed.
   A `Tech Lead check:` line and a change to an always-check path do not hold the merge: the Orchestrator reports them to
   the Tech Lead in the sprint status and the sprint review. The Tech Lead merges in person every PR that changes a
-  Tech Lead merge path (team rules, `.claude/`, decisions, project config, AI usage policy; list in the skill).
+  Tech Lead merge path (team rules, `.claude/`, decisions, project config, AI usage policy, and the agent sandbox, hook,
+  permission and secret-scan files; list in the skill).
 
 ## Safety
 - Never deploy to production. Only the `deploy-prod` workflow does that, after Tech Lead approval.
