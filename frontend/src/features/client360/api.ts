@@ -1,0 +1,54 @@
+import { useQuery } from '@tanstack/react-query';
+import { apiJson } from '@/api/client';
+
+export { ApiError } from '@/api/client';
+
+export type SourceName = 'moco' | 'jira' | 'teamos' | 'hubspot';
+
+export interface NoLinkedRecord {
+  status: 'no_linked_record';
+}
+
+export type Section<T> = NoLinkedRecord | ({ status: 'ok' } & T);
+
+export interface Client360 {
+  clientId: string;
+  name: string;
+  links: { source: SourceName; sourceId: string; name: string | null }[];
+  hours: Section<{
+    total: number;
+    persons: { personId: string; name: string; hours: number }[];
+  }>;
+  deals: Section<{
+    deals: {
+      id: string;
+      name: string;
+      stage: string | null;
+      amount: number | null;
+      currency: string;
+      closeDate: string | null;
+    }[];
+  }>;
+  delivery: Section<{
+    projects: {
+      projectId: string;
+      name: string;
+      openIssues: number;
+      overdueIssues: number;
+      overdueShare: number | null;
+      sprintCompletion: number | null;
+      openBugs: number;
+    }[];
+  }>;
+  teamos: Section<{
+    pages: { title: string; url: string | null; lastEditedAt: string | null }[];
+  }>;
+}
+
+export function useClient360(clientId: string) {
+  return useQuery({
+    queryKey: ['client360', clientId],
+    queryFn: () => apiJson<Client360>(`/api/clients/${encodeURIComponent(clientId)}/360`),
+    retry: false,
+  });
+}
