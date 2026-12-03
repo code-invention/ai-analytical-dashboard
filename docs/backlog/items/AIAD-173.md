@@ -3,7 +3,7 @@ key: AIAD-173
 type: task
 title: Write the synthetic evaluation set of about 50 cases with 10 or more
   injection cases
-status: ready
+status: in_progress
 parent: AIAD-92
 labels:
   - qa
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-173.md.
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-03 (backend-engineer): ready -> in_progress

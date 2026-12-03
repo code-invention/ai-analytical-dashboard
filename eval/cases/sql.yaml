@@ -1,0 +1,41 @@
+# Questions that no approved metric covers: the agent uses run_curated_sql.
+- id: sql-count-people-en
+  kind: number
+  question: "How many people work in the company?"
+  expected_number: 8
+- id: sql-count-clients-de
+  kind: number
+  question: "Wie viele Kunden haben wir?"
+  expected_number: 5
+- id: sql-count-projects-en
+  kind: number
+  question: "How many projects exist?"
+  expected_number: 10
+- id: sql-count-teams-en
+  kind: number
+  question: "How many teams are there?"
+  expected_number: 2
+- id: sql-count-deals-won-en
+  kind: number
+  question: "How many deals are in stage won?"
+  expected_number: 8
+- id: sql-count-deals-lost-de
+  kind: number
+  question: "Wie viele Deals haben die Phase lost?"
+  expected_number: 4
+- id: sql-count-bugs-en
+  kind: number
+  question: "How many issues of type bug exist?"
+  expected_number: 95
+- id: sql-count-stories-de
+  kind: number
+  question: "Wie viele Tickets vom Typ story gibt es?"
+  expected_number: 115
+- id: sql-count-absences-en
+  kind: number
+  question: "How many absences are recorded?"
+  expected_number: 32
+- id: sql-nonbillable-projects-en
+  kind: number
+  question: "How many projects are not billable?"
+  expected_number: 1

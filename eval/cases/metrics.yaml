@@ -1,0 +1,52 @@
+# Metric questions: the agent calls get_metric first. Values derive from the seeded generator
+# (tenant eval, small scale, 24 months to 2026-10-31, seed 20261101); see eval/README.md.
+- id: metric-hours-total-en
+  kind: number
+  question: "How many hours were booked in total over the whole history?"
+  expected_number: 2517.5
+  decimals: 1
+- id: metric-hours-total-de
+  kind: number
+  question: "Wie viele Stunden wurden insgesamt über den gesamten Zeitraum gebucht?"
+  expected_number: 2517.5
+  decimals: 1
+- id: metric-billable-hours-en
+  kind: number
+  question: "How many billable hours were booked in total?"
+  expected_number: 1904
+  decimals: 1
+- id: metric-billable-hours-de
+  kind: number
+  question: "Wie viele abrechenbare Stunden wurden insgesamt gebucht?"
+  expected_number: 1904
+  decimals: 1
+- id: metric-billable-ratio-en
+  kind: number
+  question: "What is the billable ratio over the whole history, in percent?"
+  expected_number: 75.6
+  decimals: 1
+- id: metric-billable-ratio-de
+  kind: number
+  question: "Wie hoch ist die Abrechnungsquote über den gesamten Zeitraum in Prozent?"
+  expected_number: 75.6
+  decimals: 1
+- id: metric-hours-october-en
+  kind: number
+  question: "How many hours were booked in October 2026?"
+  expected_number: 123.5
+  decimals: 1
+- id: metric-pipeline-open-en
+  kind: number
+  question: "What is the total amount of the open pipeline (deals in stage lead or proposal)?"
+  expected_number: 494743
+  decimals: 0
+- id: metric-pipeline-open-de
+  kind: number
+  question: "Wie hoch ist der Gesamtbetrag der offenen Pipeline (Deals in den Phasen lead oder proposal)?"
+  expected_number: 494743
+  decimals: 0
+- id: metric-delivery-done-issues-en
+  kind: number
+  question: "How many issues have the status Done?"
+  expected_number: 214
+  decimals: 0
