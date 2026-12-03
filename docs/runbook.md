@@ -79,3 +79,13 @@ The `sync.reconcile` job runs at 02:00 (Europe/Berlin) for each enabled connecto
 The counts are in `app.sync_run` (`job_type = 'reconcile'`): `counts -> <entity> ->> 'deleted'` is the number of deleted raw records.
 
 To recover from a wrong listing, run the backfill for the source again. The backfill rebuilds `raw` and `core` from the source. The index job rebuilds the chunks of TeamOS pages.
+
+## Management Overview dashboard (AIAD-184)
+
+The prebuilt dashboard comes from `backend/src/aiad/dashboards/prebuilt/management_overview.json`. Load it per tenant with the owner database role:
+
+    aiad seed-dashboards <tenant>
+
+The command is repeatable. It replaces the dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. The page is `/dashboards/overview`.
+
+Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview`, which finds the dashboard by its system owner. Automatic sharing for new users is a follow-up.

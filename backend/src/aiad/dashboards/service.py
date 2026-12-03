@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.dashboards.prebuilt import SYSTEM_OBJECT_ID
 from aiad.dashboards.spec import WidgetSpec
 
 
@@ -41,9 +42,12 @@ class Caller:
     user_id: str
 
 
+# `prebuilt` marks the seeded dashboard by its owner, never by its title (a user can copy a title).
 _ROW = (
-    "SELECT d.id, d.title, (d.owner_id::text = :user_id) AS own FROM app.dashboard d"
-    " WHERE d.tenant_id = :tenant_id"
+    "SELECT d.id, d.title, (d.owner_id::text = :user_id) AS own,"  # noqa: S608
+    " EXISTS (SELECT 1 FROM app.user_account o WHERE o.tenant_id = d.tenant_id"
+    f" AND o.user_id = d.owner_id AND o.entra_object_id = '{SYSTEM_OBJECT_ID}') AS prebuilt"
+    " FROM app.dashboard d WHERE d.tenant_id = :tenant_id"
 )
 _WIDGETS = text(
     "SELECT id, spec, x, y, created_by FROM app.widget WHERE dashboard_id = :id"
@@ -67,6 +71,7 @@ def _summary(row: Any) -> dict[str, Any]:
         "title": row.title,
         "kind": "own" if row.own else "shared",
         "editable": row.own,
+        "prebuilt": row.prebuilt,
     }
 
 

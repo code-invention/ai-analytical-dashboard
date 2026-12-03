@@ -53,6 +53,7 @@ export interface DashboardSummary {
   title: string;
   kind: 'own' | 'shared';
   editable: boolean;
+  prebuilt: boolean;
 }
 
 const listKey = ['dashboards'] as const;
