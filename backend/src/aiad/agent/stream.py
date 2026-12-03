@@ -57,8 +57,18 @@ class _Collector:
             self.queries.append(json.dumps(args, default=str, ensure_ascii=False))
 
     def finished(self, result: dict[str, Any]) -> None:
-        if isinstance(result.get("metric"), dict):
-            self.metrics.append(result["metric"])
+        metric = result.get("metric")
+        if isinstance(metric, dict):
+            self.metrics.append(metric)
+        elif isinstance(metric, str):
+            # `get_metric` returns the key and the definition fields at the top level.
+            self.metrics.append(
+                {
+                    "key": metric,
+                    "version": result.get("definitionVersion"),
+                    "draft": result.get("draftDefinition") is True,
+                }
+            )
         if isinstance(result.get("freshness"), list):
             self.freshness.extend(result["freshness"])
 
