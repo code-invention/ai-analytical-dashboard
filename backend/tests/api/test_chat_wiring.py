@@ -29,7 +29,16 @@ from isolation.support import role_url
 pytestmark = pytest.mark.integration
 
 PRICES = '{"m": {"input_per_1m": 1, "output_per_1m": 2, "released": "2026-01-01"}}'
-TOOLS = {"get_metric", "run_curated_sql", "search_knowledge", "resolve_entity"}
+TOOLS = {
+    "get_metric",
+    "run_curated_sql",
+    "search_knowledge",
+    "resolve_entity",
+    "live_lookup_jira",
+    "live_lookup_teamos",
+    "live_lookup_moco",
+    "live_lookup_hubspot",
+}
 
 
 def settings(**extra: Any) -> Settings:
