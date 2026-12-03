@@ -2,7 +2,7 @@
 key: AIAD-294
 type: task
 title: Let agents merge PRs of every risk level after the full merge checklist
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - devops
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-294.md](../../tasks/AIAD-294.md) · Sprint: 2 · Branch:
 - 2026-12-02 (orchestrator): created
 - 2026-12-02 (orchestrator): backlog -> in_progress
 - 2026-12-02 (orchestrator): in_progress -> in_review
+- 2026-12-03 (orchestrator): in_review -> done
