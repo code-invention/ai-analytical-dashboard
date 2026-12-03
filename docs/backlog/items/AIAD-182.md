@@ -2,7 +2,7 @@
 key: AIAD-182
 type: task
 title: Add GET /api/clients and GET /api/clients/{id}/360
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2320
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/191
 ---
 ## Goal
 The Client 360 API returns hours per person (from MOCO time entries on linked projects), open deals, Jira delivery health, a TeamOS client page summary and source links, using confirmed links only; a source without a link returns `{"status":"no_linked_record"}`.
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 - 2026-12-01 (orchestrator): added dependency AIAD-274 (follow-up from the AIAD-270 reviews)
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
+- 2026-12-03: in_progress -> in_review
