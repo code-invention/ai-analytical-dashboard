@@ -121,6 +121,8 @@ it('[REQ-027] rejects a reversed range and a bad client ID without a request', a
   await userEvent.type(screen.getByLabelText('To'), '2026-10-01');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   expect(screen.getByRole('alert')).toHaveTextContent('start date must not be after');
+  expect(screen.getByLabelText('From')).toBeInvalid();
+  expect(screen.getByLabelText('To')).toBeInvalid();
 
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await userEvent.type(screen.getByLabelText('Client IDs'), 'not-a-uuid');

@@ -45,11 +45,25 @@ export function FilterBar({ onChange }: Props) {
     >
       <div>
         <label htmlFor="filter-from">{s.dateFrom}</label>
-        <input id="filter-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={input} />
+        <input
+          id="filter-from"
+          type="date"
+          aria-invalid={error === s.invalidRange}
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className={input}
+        />
       </div>
       <div>
         <label htmlFor="filter-to">{s.dateTo}</label>
-        <input id="filter-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={input} />
+        <input
+          id="filter-to"
+          type="date"
+          aria-invalid={error === s.invalidRange}
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          className={input}
+        />
       </div>
       <div className="min-w-64 flex-1">
         <label htmlFor="filter-clients">{s.clients}</label>

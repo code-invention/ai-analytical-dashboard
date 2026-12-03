@@ -35,6 +35,18 @@ async function mockDashboard(page: Page, editable: boolean) {
       json: { id: 'd1', title: 'Delivery', kind: 'own', editable, widgets },
     }),
   );
+  await page.route('**/api/query', (route) =>
+    route.fulfill({
+      json: {
+        results: widgets.map((w) => ({
+          widgetId: w.id,
+          columns: [{ name: 'value', type: 'number' }],
+          rows: [[1]],
+          filterNotes: [],
+        })),
+      },
+    }),
+  );
   await page.route('**/api/dashboards/d1/layout', (route) => {
     saves.push(route.request().postDataJSON());
     return route.fulfill({ status: 204 });
@@ -57,6 +69,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
 }) => {
   const saves = await mockDashboard(page, true);
   await page.goto('/dashboards/d1');
+  await expect(page.getByText('Loading the widget data')).toHaveCount(0);
   const controls = page.getByRole('group', {
     name: 'Layout controls for Hours billed',
   });
@@ -76,6 +89,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   // Mouse: reload and drag the widget one column right, then resize it one row taller.
   saves.length = 0;
   await page.reload();
+  await expect(page.getByText('Loading the widget data')).toHaveCount(0);
   const frame = page.getByRole('article', { name: 'Hours billed' });
   const box = (await frame.boundingBox())!;
   const colWidth = (box.width + 24) / 4; // 4 columns plus one gutter
