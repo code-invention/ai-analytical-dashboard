@@ -13,8 +13,8 @@ Record the Tech Lead decision of 2026-12-02: the Orchestrator merges PRs of ever
 - `project/decisions/gate-3.md`: a dated post-approval note on decision 8 and the AIAD-99 control.
 
 ## Out of scope
-- Old task briefs, backlog items, sprint reviews and gate files (history).
-- `docs/prd.md` (owned by the Tech Lead): lines 44, 390, 393 and 395 still state the old rule. The Tech Lead updates the PRD.
+- Old task briefs, backlog items, sprint reviews and gate files (history). Exception: the post-approval note in `project/decisions/gate-3.md` (see Scope).
+- `docs/prd.md` (owned by the Tech Lead): lines 44, 390, 393 and 394 still state the old rule. The Tech Lead updates the PRD (backlog item AIAD-296).
 - `docs/open-questions.md` (answered history).
 - `.github/workflows/`.
 
