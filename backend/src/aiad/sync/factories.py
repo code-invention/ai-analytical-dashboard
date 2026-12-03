@@ -27,8 +27,9 @@ from aiad.sync.backfill import OpenConnector
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
-from aiad.sync.credentials import CredentialError, load_credentials, parse_key
+from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
 from aiad.sync.http import SOURCE_HOSTS, SourceClient
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
 # Until a source documents its limits, the budget starts conservative: 30 requests a minute.
@@ -138,19 +139,46 @@ async def load_excluded_pages(engine: AsyncEngine, tenant_id: str) -> frozenset[
     return await run_job(engine, tenant_id, read)
 
 
+def _secret_key(settings: Settings) -> bytes:
+    value = settings.credentials_encryption_key.get_secret_value()
+    if not value:
+        raise CredentialError("credential storage is not configured")
+    return parse_key(value)
+
+
+@asynccontextmanager
+async def _open(
+    settings: Settings,
+    budgets: dict[tuple[str, str], RequestBudget],
+    setup: tuple[str, str, Mapping[str, str], Mapping[str, Any]],
+    load_excluded: Callable[[], Awaitable[Collection[str]]],
+) -> AsyncIterator[Connector]:
+    """The build step after the credential read; the worker and the agent share it."""
+    tenant_id, source, credentials, config = setup
+    factory = FACTORIES.get(source)
+    if factory is None:
+        raise UnknownSourceError("no connector for this source")
+    if (tenant_id, source) not in budgets:
+        budgets[(tenant_id, source)] = budget_for(
+            settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS
+        )
+    base_url = fixed_base_url(source) or str(config.get("baseUrl", ""))
+    connector_setup = ConnectorSetup(
+        source, base_url, credentials, budgets[(tenant_id, source)], config, load_excluded
+    )
+    async with factory(connector_setup) as connector:
+        yield connector
+
+
 def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
 
     @asynccontextmanager
     async def open_connector(tenant_id: str, source: str) -> AsyncIterator[Connector]:
-        factory = FACTORIES.get(source)
-        if factory is None:
+        if source not in FACTORIES:
             raise UnknownSourceError("no connector for this source")
-        value = settings.credentials_encryption_key.get_secret_value()
-        if not value:
-            raise CredentialError("credential storage is not configured")
-        key = parse_key(value)
+        key = _secret_key(settings)
 
         async def read(session: AsyncSession) -> tuple[Mapping[str, str] | None, Mapping[str, Any]]:
             credentials = await load_credentials(session, key, tenant_id, source)
@@ -164,20 +192,52 @@ def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnecto
         credentials, config = await run_job(engine, tenant_id, read)
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
-        if (tenant_id, source) not in budgets:
-            budgets[(tenant_id, source)] = budget_for(
-                settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS
-            )
-        budget = budgets[(tenant_id, source)]
-        setup = ConnectorSetup(
-            source,
-            fixed_base_url(source) or str(config.get("baseUrl", "")),
-            credentials,
-            budget,
-            config,
-            lambda: load_excluded_pages(engine, tenant_id),
-        )
-        async with factory(setup) as connector:
+        setup = (tenant_id, source, credentials, config)
+        async with _open(
+            settings, budgets, setup, lambda: load_excluded_pages(engine, tenant_id)
+        ) as connector:
             yield connector
 
     return open_connector
+
+
+# Agent lookups run as aiad_app in a Management session. The credential comes from the
+# SECURITY DEFINER function of migration 0033, never from the table (AIAD-304).
+_AGENT_CREDENTIAL = text("SELECT app.agent_source_credential(:source)")
+
+
+def make_agent_open_connector(
+    engine: AsyncEngine, settings: Settings
+) -> Callable[[TenantContext], OpenConnector]:
+    """Bind the connector opener to one chat session's context. The request budgets live as long
+    as the returned callable, so one process-wide instance keeps the per-source limits."""
+    budgets: dict[tuple[str, str], RequestBudget] = {}
+
+    def bind(context: TenantContext) -> OpenConnector:
+        @asynccontextmanager
+        async def open_connector(tenant_id: str, source: str) -> AsyncIterator[Connector]:
+            if tenant_id != context.tenant_id:
+                raise CredentialError("tenant does not match the session")
+            key = _secret_key(settings)
+            async with tenant_session(engine, context) as session:
+                blob = (await session.execute(_AGENT_CREDENTIAL, {"source": source})).scalar_one()
+                if blob is None:
+                    raise CredentialError("no credentials stored for this source")
+                credentials = unseal(key, tenant_id, source, bytes(blob))
+                config = await session.scalar(
+                    select(ConnectorRow.config).where(
+                        ConnectorRow.tenant_id == tenant_id, ConnectorRow.source == source
+                    )
+                )
+                excluded = frozenset((await session.execute(_EXCLUDED)).scalars())
+
+            async def load_excluded() -> Collection[str]:
+                return excluded
+
+            setup = (tenant_id, source, credentials, config or {})
+            async with _open(settings, budgets, setup, load_excluded) as connector:
+                yield connector
+
+        return open_connector
+
+    return bind

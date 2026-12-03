@@ -17,6 +17,11 @@ from aiad.agent.checkpointer import open_checkpointer
 from aiad.agent.graph import build_graph
 from aiad.agent.guard import CapGuard
 from aiad.agent.tools.get_metric import build_get_metric_tool
+from aiad.agent.tools.live_lookup import (
+    ConnectorLiveSource,
+    build_live_lookup_tools,
+    build_moco_hubspot_tools,
+)
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
@@ -25,6 +30,8 @@ from aiad.api.chat import Turn, TurnFactory
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
+from aiad.sync.backfill import OpenConnector
+from aiad.sync.factories import make_agent_open_connector
 from aiad.tenancy.context import TenantContext, tenant_session
 
 # Opens the saver of one turn. The default is Postgres; `aiad eval` passes an in-memory saver, so
@@ -41,6 +48,7 @@ def build_turn_factory(
     cap_guard: CapGuard,
     provider: ModelProvider | None = None,
     checkpointer_factory: CheckpointerFactory | None = None,
+    open_connector: Callable[[TenantContext], OpenConnector] | None = None,
 ) -> TurnFactory | None:
     """Return the factory of one turn, or None when AI_PROVIDER is not set (the API answers 503).
 
@@ -63,6 +71,7 @@ def build_turn_factory(
         return open_checkpointer(conninfo, context.tenant_id, context.user_id)
 
     open_saver = checkpointer_factory or open_postgres
+    bind_connector = open_connector or make_agent_open_connector(engine, settings)
 
     async def embed(text: str) -> list[float]:
         return list((await provider.embed([text])).vectors[0])
@@ -82,7 +91,15 @@ def build_turn_factory(
             build_search_knowledge_tool(open_session, embed),
             build_resolve_entity_tool(open_session),
         ]
-        # AIAD-304: live lookups
+        # The credential comes through app.agent_source_credential (AIAD-304); a failure of any
+        # lookup gives the model "The source is not available." and the turn goes on.
+        opener = bind_connector(context)
+
+        def source(name: str) -> ConnectorLiveSource:
+            return ConnectorLiveSource(opener, context.tenant_id, name)
+
+        tools += build_live_lookup_tools(source("jira"), source("notion"))
+        tools += build_moco_hubspot_tools(source("moco"), source("hubspot"))
         return tools
 
     @asynccontextmanager
