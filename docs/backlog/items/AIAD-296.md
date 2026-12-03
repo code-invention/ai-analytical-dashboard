@@ -2,7 +2,7 @@
 key: AIAD-296
 type: task
 title: Tech Lead updates docs/prd.md merge-rule lines to match ADR-014 amendment
-status: backlog
+status: done
 parent: AIAD-96
 labels:
   - risk:low
@@ -23,3 +23,5 @@ labels:
 ## Log
 - 2026-12-03 (orchestrator): created
 - 2026-12-03 (orchestrator): AIAD-306 changes the merge-rule lines of docs/prd.md (stakeholder row and Delivery process). The Tech Lead checks them in the AIAD-306 PR and closes this item when they agree.
+- 2026-12-03 (orchestrator): The Tech Lead confirmed the docs/prd.md merge-rule wording (line 44, lines 390-395) that AIAD-306 (PR #199) changed.
+- 2026-12-03 (orchestrator): backlog -> done
