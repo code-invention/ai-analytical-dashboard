@@ -34,7 +34,6 @@ class LiveSource(Protocol):
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]: ...
 
 
-# AIAD-304 owns the wiring into agent/compose.py; it follows after PR #197 merges.
 class ConnectorLiveSource:
     """A LiveSource that opens the connector for each call and closes it when the call ends."""
 

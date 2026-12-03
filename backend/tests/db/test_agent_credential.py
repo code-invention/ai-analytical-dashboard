@@ -80,6 +80,7 @@ async def test_req039_returns_only_the_ciphertext_of_the_session_tenant_and_sour
 
 
 @pytest.mark.req("REQ-039")
+@pytest.mark.req("REQ-070")
 @pytest.mark.parametrize("source", ["hubspot", "moco"])
 async def test_req039_req070_a_source_stored_only_for_another_tenant_or_nowhere_gives_null(
     app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], source: str
@@ -88,8 +89,9 @@ async def test_req039_req070_a_source_stored_only_for_another_tenant_or_nowhere_
 
 
 @pytest.mark.req("REQ-039")
+@pytest.mark.req("REQ-070")
 @pytest.mark.parametrize("source", ["github", "", "JIRA", "jira' OR 1=1 --"])
-async def test_req039_an_unknown_source_is_refused(
+async def test_req039_req070_an_unknown_source_is_refused(
     app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], source: str
 ) -> None:
     with pytest.raises(DBAPIError, match="unknown source") as error:
