@@ -28,7 +28,7 @@ function parseMetric(value: unknown): Metric | null {
   return {
     label,
     version: text(value.version ?? value.definitionVersion),
-    draft: value.draft === true,
+    draft: value.draft === true || value.draftDefinition === true,
   };
 }
 
@@ -54,7 +54,7 @@ const strings = (v: unknown): string[] => list(v).filter((x): x is string => typ
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-2">
-      <h4 className="text-label text-text-secondary">{title}</h4>
+      <p className="text-label text-text-secondary">{title}</p>
       {children}
     </section>
   );

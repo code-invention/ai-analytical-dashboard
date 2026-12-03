@@ -37,6 +37,16 @@ describe('AnswerSources', () => {
     expect(screen.getByText(/utilization/).textContent).not.toMatch(/draft/);
   });
 
+  it('[REQ-036] labels a get_metric shape with draftDefinition as a draft definition', () => {
+    render(<AnswerSources sources={{ metrics: [{ metric: 'margin', definitionVersion: 2, draftDefinition: true }] }} />);
+    expect(screen.getByText(/margin \(definition version 2\) \(draft definition\)/)).toBeInTheDocument();
+  });
+
+  it('[REQ-036] uses no heading levels inside the panel', async () => {
+    render(<AnswerSources sources={sources} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
   it('[REQ-049] shows dataset name and upload date as freshness', () => {
     render(<AnswerSources sources={sources} />);
     expect(screen.getByText(/Budget plan: uploaded/)).toBeInTheDocument();
