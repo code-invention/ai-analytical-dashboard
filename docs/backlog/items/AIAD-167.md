@@ -2,7 +2,7 @@
 key: AIAD-167
 type: task
 title: Add live lookup tools for MOCO and HubSpot
-status: in_review
+status: done
 parent: AIAD-51
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-167.md](../../tasks/AIAD-167.md) · Requirements: REQ-03
 - 2026-12-03 (backend-engineer): ready -> in_progress
 - 2026-12-03 (backend-engineer): in_progress -> in_review
 - 2026-12-03 (backend-engineer): Out of scope (review of PR #193, finding 1): the live lookup tools (build_live_lookup_tools, build_moco_hubspot_tools) are not wired into the agent graph or worker; app.state.chat_turns has no composition root in src. Needs a planner task.
+- 2026-12-03 (orchestrator): in_review -> done
