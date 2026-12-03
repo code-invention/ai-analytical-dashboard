@@ -4,14 +4,20 @@ import { rootRoute } from '../__root';
 import { Button } from '@/components/ui/button';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
+import { FilterBar } from '@/features/dashboards/FilterBar';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
 import { useDashboard } from '@/features/dashboards/api';
+import { NO_FILTERS, useDashboardQuery, type DashboardFilters } from '@/features/dashboards/useDashboardQuery';
+import { filterStrings as fs } from '@/features/dashboards/strings';
+import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { dashboardStrings as ds, strings } from '@/strings';
 
 function DashboardPage() {
   const { id } = dashboardRoute.useParams();
   const dashboard = useDashboard(id);
   const [dialog, setDialog] = useState<'widget' | 'share' | null>(null);
+  const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
+  const data = useDashboardQuery(id, dashboard.data?.widgets ?? [], filters);
   if (dashboard.isPending) return <p role="status">{strings.loading}</p>;
   if (dashboard.isError) return <p role="alert">{strings.loadFailed}</p>;
   return (
@@ -33,12 +39,25 @@ function DashboardPage() {
       </div>
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
+      <FilterBar onChange={setFilters} />
       <DashboardGrid
         key={`${id}:${dashboard.data.widgets.map((w) => w.id).join(',')}`}
         dashboardId={id}
         widgets={dashboard.data.widgets}
         editable={dashboard.data.editable}
-        renderWidget={() => null}
+        renderWidget={(widget) => {
+          if (data.isError) return <p role="alert">{fs.dataFailed}</p>;
+          const result = data.data?.[widget.id];
+          if (!result) return <p role="status">{fs.dataLoading}</p>;
+          return (
+            <>
+              {result.notApplicable.length > 0 && (
+                <p className="mb-2 text-caption text-warning-fg">{fs.notApplicable}</p>
+              )}
+              <WidgetRenderer spec={widget.spec} data={result} />
+            </>
+          );
+        }}
       />
     </>
   );
