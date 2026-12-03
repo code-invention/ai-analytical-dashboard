@@ -1,5 +1,6 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
-`aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086)."""
+`aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
+`aiad seed-dashboards` (REQ-029)."""
 
 import argparse
 import asyncio
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.admin.excluded_pages import add_pages, parse_import
 from aiad.config import get_settings
 from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
+from aiad.dashboards.prebuilt import seed_management_overview
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import create_worker_engine
@@ -125,6 +127,20 @@ async def _moco_areas(tenant: str, changes: dict[str, bool] | None) -> int:
     return 0
 
 
+async def _seed_dashboards(tenant: str) -> int:
+    # aiad_owner creates the system owner user; the API role cannot.
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        viewers = await seed_management_overview(engine, tenant)
+    except LookupError as error:
+        sys.stderr.write(f"{error}\n")
+        return 1
+    finally:
+        await engine.dispose()
+    sys.stdout.write(f"{tenant}: Management Overview shared with {viewers} users\n")
+    return 0
+
+
 def _reject(message: str) -> None:
     sys.stderr.write(f"{message}\n")
 
@@ -176,7 +192,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     moco_set.add_argument("tenant")
     moco_set.add_argument("--on", default="", help="comma-separated areas to switch on")
     moco_set.add_argument("--off", default="", help="comma-separated areas to switch off")
+    dashboards = commands.add_parser(
+        "seed-dashboards", help="load the prebuilt Management Overview for a tenant"
+    )
+    dashboards.add_argument("tenant")
     args = parser.parse_args(argv)
+    if args.command == "seed-dashboards":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
+        return asyncio.run(_seed_dashboards(args.tenant))
     if args.command == "moco-areas":
         if not args.tenant.strip():
             parser.error("tenant must not be empty")

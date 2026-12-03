@@ -6,6 +6,7 @@ import { metricsRoute } from './routes/metrics';
 import { chatRoute } from './routes/chat';
 import { dashboardsRoute } from './routes/dashboards/index';
 import { dashboardRoute } from './routes/dashboards/$id';
+import { overviewRoute } from './routes/dashboards/overview';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -14,6 +15,7 @@ export function makeRouter(history?: RouterHistory) {
       metricsRoute,
       chatRoute,
       dashboardsRoute,
+      overviewRoute,
       dashboardRoute,
       noAccessRoute,
     ]),

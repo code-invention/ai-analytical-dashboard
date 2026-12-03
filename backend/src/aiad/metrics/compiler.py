@@ -35,6 +35,9 @@ class Metric:
     columns: tuple[tuple[str, str], ...]  # (output name, aggregate SQL constant)
     definition_key: str | None  # app.metric_definition key; None = no stored definition (draft)
     sources: tuple[str, ...]
+    view: str = _VIEW
+    # A snapshot metric has one row per tenant: no dimension, period or global filter applies.
+    snapshot: bool = False
 
 
 METRICS = {
@@ -47,6 +50,31 @@ METRICS = {
         ("moco",),
     ),
     "billable_ratio": Metric((("billable_ratio", _RATIO),), "billable_ratio", ("moco",)),
+    # The views come from migration 0023. Deals are summed over all stages and currencies.
+    "pipeline": Metric(
+        (("deals", "COALESCE(sum(deal_count), 0)"),),
+        "pipeline",
+        ("hubspot",),
+        "curated.v_pipeline",
+        snapshot=True,
+    ),
+    "delivery_health": Metric(
+        (
+            (
+                "overdue_share",
+                "round(sum(overdue_issues)::numeric / NULLIF(sum(open_issues), 0), 4)",
+            ),
+            (
+                "sprint_completion",
+                "round(sum(sprint_resolved)::numeric / NULLIF(sum(sprint_issues), 0), 4)",
+            ),
+            ("open_bugs", "COALESCE(sum(open_bugs), 0)"),
+        ),
+        "delivery_health",
+        ("jira",),
+        "curated.v_delivery_health",
+        snapshot=True,
+    ),
 }
 _PERIOD = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])(?:/(\d{4})-(0[1-9]|1[0-2]))?$")
 
@@ -88,6 +116,22 @@ def _month(year: str, month: str) -> date:
         raise CompileError("time_range holds an invalid month") from None
 
 
+def _compile_snapshot(
+    query: WidgetQuery, metric: Metric, tenant_id: str, g: GlobalFilters
+) -> Compiled:
+    if query.dimensions or query.filters or query.time_range:
+        raise CompileError(f"metric {query.metric} takes no dimension, filter or time_range")
+    notes = [
+        f"filter_not_applicable:{n}"
+        for n, on in (("date", g.date_from or g.date_to), ("client", g.client_ids))
+        if on
+    ]
+    select = ", ".join(f"{sql} AS {name}" for name, sql in metric.columns)
+    sql = f"SELECT {select} FROM {metric.view} WHERE tenant_id = :tenant_id"  # noqa: S608
+    columns = [{"name": name, "type": "number"} for name, _ in metric.columns]
+    return Compiled(str(query.metric), sql, {"tenant_id": tenant_id}, columns, notes)
+
+
 def compile_query(
     query: WidgetQuery, tenant_id: str, global_filters: GlobalFilters | None = None
 ) -> Compiled:
@@ -99,6 +143,8 @@ def compile_query(
     metric = METRICS.get(query.metric)
     if metric is None:
         raise CompileError(f"unknown metric {query.metric}")
+    if metric.snapshot:
+        return _compile_snapshot(query, metric, tenant_id, g)
     if len(query.dimensions) > 1:
         raise CompileError("one dimension per query")
     dimension = query.dimensions[0] if query.dimensions else None

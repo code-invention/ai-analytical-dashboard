@@ -12,8 +12,7 @@ import { filterStrings as fs } from '@/features/dashboards/strings';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { dashboardStrings as ds, strings } from '@/strings';
 
-function DashboardPage() {
-  const { id } = dashboardRoute.useParams();
+export function DashboardView({ id }: { id: string }) {
   const dashboard = useDashboard(id);
   const [dialog, setDialog] = useState<'widget' | 'share' | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
@@ -61,6 +60,10 @@ function DashboardPage() {
       />
     </>
   );
+}
+
+function DashboardPage() {
+  return <DashboardView id={dashboardRoute.useParams().id} />;
 }
 
 export const dashboardRoute = createRoute({
