@@ -8,7 +8,7 @@ parent: AIAD-54
 labels:
   - backend
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: M
 rank: 2255
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-302.md](../../tasks/AIAD-302.md) · Requirements: REQ-04
 ## Log
 - 2026-12-03 (planner): created
 - 2026-12-03 (planner): Requested by the Tech Lead on 2026-12-03 as the follow-up of AIAD-301. Related: AIAD-176 (approvals API) and AIAD-177 (proposal card) are independent of this task; the full propose-approve-apply flow works when AIAD-301, AIAD-302, AIAD-176 and AIAD-177 are done. Rank 2255 puts it right before AIAD-176 and AIAD-177.
+- 2026-12-03 (planner): risk:medium -> risk:high (PR #196 review finding 5: authorization check on a client-sent dashboard ID; widget specs go to the model provider). Access check uses dashboards.service._find and row.own, not _owned (finding 4).

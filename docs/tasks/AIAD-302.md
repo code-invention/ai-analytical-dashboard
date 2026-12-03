@@ -1,8 +1,8 @@
 # AIAD-302: Send the dashboard ID with chat messages and turn on propose_widget for dashboard chats
 
 **Story:** AIAD-54 · **Requirement IDs:** REQ-042, REQ-043, REQ-035 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:medium — The task changes a public API body and adds an access check on a user-supplied dashboard ID. It adds no auth flow, no migration, no new personal data and no config. Writes still go only through the approvals API of AIAD-176. The PR merges only after the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-301 (the agent builder and `app.state.chat_turns`).
+**Risk:** risk:high — The task adds an authorization check on a dashboard ID that the client sends, and it sends widget specs of that dashboard to the model provider (through `propose_widget` and `load_current`). It adds no migration and no config. Writes still go only through the approvals API of AIAD-176. The PR merges only after the merge checklist in the `code-host` skill is all green (ADR-014).
+**Depends on:** AIAD-301 (the agent builder and `app.state.chat_turns`). Only AIAD-301 PR A (`feat/AIAD-301-agent-composition-root`) is needed, but `promote` starts this task when the AIAD-301 item is `done`, that is, after PR B merges.
 **Related:** AIAD-175 (`propose_widget`, done), AIAD-176 (approvals API, ready), AIAD-177 (proposal card in the chat, backlog). This task does not depend on them, and they do not depend on it. The full flow "AI proposes, user approves, widget appears" works when AIAD-301, AIAD-302, AIAD-176 and AIAD-177 are all done; the last of them runs the end-to-end check.
 **Branch:** `feat/AIAD-302-chat-dashboard-id` off `development`
 **ADRs:** ADR-006 (agent framework), ADR-003 (RLS)
@@ -19,7 +19,7 @@ A chat that the user opens from a dashboard sends that dashboard's ID with each 
   - Tests: `backend/tests/api/test_chat_wiring.py` (from AIAD-301) or `backend/tests/api/test_chat.py`; `frontend/src/features/chat/chat.test.tsx`; `frontend/e2e/chat.spec.ts` (mocked SSE).
 - Interfaces:
   - `TurnFactory` in `aiad.api.chat`: today `Callable[[TenantContext], AbstractAsyncContextManager[Turn]]`. Add a keyword-only `dashboard_id: UUID | None = None`. PR #194 and the eval CLI call it without the keyword, so they keep working.
-  - Access check: use `aiad.dashboards.service` (`_owned` or a small public wrapper of it) inside the request's `TenantSession`. RLS already hides other tenants.
+  - Access check: use `aiad.dashboards.service._find(session, who, dashboard_id)` (or a small public wrapper around it, for example `find_visible`) inside the request's `TenantSession`. It raises `NotFoundError` when the dashboard does not exist or is not visible to the user (map it to 404). It returns the row of an owned or a shared dashboard; bind `propose_widget` only when `row.own` is true. Do not use `_owned`: it raises `ReadOnlyError` for a dashboard that is shared but not owned (`dashboards/service.py`, `_owned`), so a shared read-only chat would fail instead of running without `propose_widget`. RLS already hides other tenants.
   - `load_current(widget_id)`: read the current widget spec of that dashboard with the same service (`_widget_json`); return `None` for a widget that is not on the dashboard.
   - `make_propose_widget(user_id=context.user_id, dashboard_id=str(dashboard_id), load_current=...)`. Pass it in the one `build_graph` call of the turn (AIAD-168 fixes the tool allowlist there).
 - Requirement text: `docs/requirements.md` (`### REQ-042`, `### REQ-043`, `### REQ-035`).
