@@ -202,7 +202,7 @@ def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnecto
 
 
 # Agent lookups run as aiad_app in a Management session. The credential comes from the
-# SECURITY DEFINER function of migration 0033, never from the table (AIAD-301).
+# SECURITY DEFINER function of migration 0033, never from the table (AIAD-304).
 _AGENT_CREDENTIAL = text("SELECT app.agent_source_credential(:source)")
 
 

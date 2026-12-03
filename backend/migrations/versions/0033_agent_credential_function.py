@@ -1,4 +1,4 @@
-"""Narrow credential path for the agent's live lookups (AIAD-301, REQ-039, REQ-070, ADR-003).
+"""Narrow credential path for the agent's live lookups (AIAD-304, REQ-039, REQ-070, ADR-003).
 
 app.connector_credential is readable by aiad_app only with the admin role. A Management chat user
 is no admin, so the agent reads one credential through a SECURITY DEFINER function instead. The

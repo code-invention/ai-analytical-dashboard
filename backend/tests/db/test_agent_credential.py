@@ -1,4 +1,4 @@
-"""The agent credential function app.agent_source_credential (AIAD-301), synthetic data."""
+"""The agent credential function app.agent_source_credential (AIAD-304), synthetic data."""
 
 import base64
 import json
@@ -39,7 +39,9 @@ def blob(tenant: str, source: str) -> bytes:
 
 @pytest.fixture
 def stored(migrated_url: str) -> Iterator[dict[tuple[str, str], bytes]]:  # noqa: F811
-    rows = {(t, s): blob(t, s) for t in (A, B) for s in ("jira", "notion")}
+    # B holds a hubspot credential that A lacks: A must get NULL for it, not B's row.
+    pairs = [(A, "jira"), (A, "notion"), (B, "jira"), (B, "hubspot")]
+    rows = {(t, s): blob(t, s) for t, s in pairs}
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.connector_credential"))
@@ -78,10 +80,11 @@ async def test_req039_returns_only_the_ciphertext_of_the_session_tenant_and_sour
 
 
 @pytest.mark.req("REQ-039")
-async def test_req039_a_source_without_a_row_gives_null(
-    app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes]
+@pytest.mark.parametrize("source", ["hubspot", "moco"])
+async def test_req039_req070_a_source_stored_only_for_another_tenant_or_nowhere_gives_null(
+    app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], source: str
 ) -> None:
-    assert await call(app_engine, MANAGER, "hubspot") is None
+    assert await call(app_engine, MANAGER, source) is None
 
 
 @pytest.mark.req("REQ-039")
@@ -89,8 +92,9 @@ async def test_req039_a_source_without_a_row_gives_null(
 async def test_req039_an_unknown_source_is_refused(
     app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], source: str
 ) -> None:
-    with pytest.raises(DBAPIError, match="unknown source"):
+    with pytest.raises(DBAPIError, match="unknown source") as error:
         await call(app_engine, MANAGER, source)
+    assert error.value.orig.sqlstate == "22023"  # type: ignore[union-attr]
 
 
 @pytest.mark.req("REQ-070")
@@ -98,8 +102,9 @@ async def test_req039_an_unknown_source_is_refused(
 async def test_req070_a_session_without_the_management_role_is_refused(
     app_engine: AsyncEngine, stored: dict[tuple[str, str], bytes], roles: tuple[str, ...]
 ) -> None:
-    with pytest.raises(DBAPIError, match="role management required"):
+    with pytest.raises(DBAPIError, match="role management required") as error:
         await call(app_engine, TenantContext(A, "user-a", roles), "jira")
+    assert error.value.orig.sqlstate == "42501"  # type: ignore[union-attr]
 
 
 @pytest.mark.req("REQ-070")
@@ -108,8 +113,9 @@ async def test_req070_a_session_without_a_tenant_is_refused(
 ) -> None:
     async with app_engine.begin() as conn:
         await conn.execute(text("SELECT set_config('app.roles', 'management', true)"))
-        with pytest.raises(DBAPIError, match="role management required"):
+        with pytest.raises(DBAPIError, match="role management required") as error:
             await conn.execute(CALL, {"s": "jira"})
+        assert error.value.orig.sqlstate == "42501"  # type: ignore[union-attr]
 
 
 @pytest.mark.req("REQ-070")
