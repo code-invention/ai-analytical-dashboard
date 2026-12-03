@@ -2,7 +2,7 @@
 key: AIAD-182
 type: task
 title: Add GET /api/clients and GET /api/clients/{id}/360
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-182.md](../../tasks/AIAD-182.md) · Requirements: REQ-03
 - 2026-12-03: ready -> in_progress
 - 2026-12-03: in_progress -> in_review
 - 2026-12-03 (backend-engineer): Limit: the open-deal filter knows only HubSpot default-pipeline stages (closedwon, closedlost). Closed deals in custom pipelines use numeric stage IDs and count as open, because the sync stores dealstage and no status. Proposed follow-up: sync the pipeline stage metadata (isClosed) and filter on it. No new item created.
+- 2026-12-03 (orchestrator): in_review -> done

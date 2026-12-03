@@ -2,7 +2,7 @@
 key: AIAD-184
 type: task
 title: Ship the prebuilt Management Overview dashboard
-status: in_review
+status: done
 parent: AIAD-41
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-184.md](../../tasks/AIAD-184.md) · Requirements: REQ-02
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
 - 2026-12-03: in_progress -> in_review
+- 2026-12-03 (orchestrator): in_review -> done
