@@ -218,7 +218,9 @@ async def test_req039_results_reach_the_model_but_not_the_saved_state(
     assert "<data" not in stored
     state = (await graph.aget_state({"configurable": {"thread_id": "t1"}})).values["messages"]
     assert [x.content for x in state if isinstance(x, ToolMessage)] == [REMOVED]
-    assert len(moco_calls.calls) == 1
+    assert [(c.method, c.url.path) for c in moco_calls.calls] == [
+        ("GET", "/api/v1/contacts/people/77")
+    ]
 
 
 @pytest.mark.req("REQ-039")

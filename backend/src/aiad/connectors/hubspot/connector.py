@@ -111,6 +111,8 @@ class HubSpotConnector:
                 f"/crm/v3/objects/{object_type}/{object_id}",
                 params={"properties": ",".join(properties)},
             )
+            if item.status_code == 404:
+                continue
             item.raise_for_status()
             props = item.json().get("properties") or {}
             found.append({name: props.get(name) for name in properties})
