@@ -19,9 +19,10 @@ branch_labels = None
 depends_on = None
 
 _VIEWS = {
-    # One row per confirmed link of a client, with the name of the linked source record.
+    # One row per confirmed link of a client or of one of its projects (entity_type), with the
+    # name of the linked source record.
     "v_client_360_link": """
-SELECT c.tenant_id, c.id AS client_id, r.source, r.source_id,
+SELECT c.tenant_id, c.id AS client_id, 'client'::text AS entity_type, r.source, r.source_id,
        coalesce(sc.name, sco.name) AS link_name
 FROM core.client c
 JOIN core.source_ref r ON r.tenant_id = c.tenant_id AND r.entity_type = 'client'
@@ -32,7 +33,7 @@ LEFT JOIN core.company sco ON sco.tenant_id = r.tenant_id AND sco.source = r.sou
   AND sco.source_id = r.source_id
 WHERE c.source = 'aiad' AND c.active
 UNION ALL
-SELECT p.tenant_id, p.client_id, r.source, r.source_id, sp.name
+SELECT p.tenant_id, p.client_id, 'project'::text AS entity_type, r.source, r.source_id, sp.name
 FROM core.project p
 JOIN core.client c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
   AND c.source = 'aiad' AND c.active

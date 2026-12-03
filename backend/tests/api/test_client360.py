@@ -79,9 +79,19 @@ def _stub_client(
     return _http(app)
 
 
-def _links(*sources: str) -> list[Any]:
+# HubSpot and TeamOS link a client; MOCO and Jira link a project of the client.
+_LEVEL = {"hubspot": "client", "notion": "client", "moco": "project", "jira": "project"}
+
+
+def _links(*sources: str, level: str | None = None) -> list[Any]:
     return [
-        SimpleNamespace(source=s, source_id=f"{s}-1", link_name=f"Synthetic {s}") for s in sources
+        SimpleNamespace(
+            entity_type=level or _LEVEL[s],
+            source=s,
+            source_id=f"{s}-1",
+            link_name=f"Synthetic {s}",
+        )
+        for s in sources
     ]
 
 
@@ -161,6 +171,33 @@ async def test_req030_a_linked_source_without_rows_is_ok_not_unlinked() -> None:
 
 
 @pytest.mark.req("REQ-030")
+async def test_req030_a_project_level_teamos_link_does_not_fill_the_teamos_section() -> None:
+    page = SimpleNamespace(title="Page", url="https://example.test/p", last_edited_at=None)
+    results = {
+        **_NAME,
+        "v_client_360_link": _links("notion", level="project"),
+        "v_client_360_teamos": [page],
+    }
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["teamos"] == {"status": "no_linked_record"}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_client_level_moco_link_does_not_fill_the_hours_section() -> None:
+    results = {
+        **_NAME,
+        "v_client_360_link": _links("moco", level="client"),
+        "v_client_360_hours": [_person(1, "Person A", "12.5")],
+    }
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["hours"] == {"status": "no_linked_record"}
+
+
+@pytest.mark.req("REQ-030")
 async def test_req030_an_unknown_client_gets_404() -> None:
     async with _stub_client(("management",), {}) as http:
         assert (await http.get(f"/api/clients/{_CLIENT}/360")).status_code == 404
@@ -201,6 +238,8 @@ _IDS = {
     "CO": "00000000-0000-0000-0000-0000000000c1", "CO2": "00000000-0000-0000-0000-0000000000c2",
     "TC": "00000000-0000-0000-0000-0000000000c3", "PA": "00000000-0000-0000-0000-000000000101",
     "PB": "00000000-0000-0000-0000-000000000102", "OC": "00000000-0000-0000-0000-0000000000d1",
+    "OAP": "00000000-0000-0000-0000-0000000000d2", "OMP": "00000000-0000-0000-0000-0000000000d3",
+    "OP": "00000000-0000-0000-0000-0000000000d4",
 }  # fmt: skip
 _SEED = """
 INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
@@ -239,7 +278,15 @@ INSERT INTO core.link_suggestion (tenant_id, source, source_id, entity_type, ent
 """
 _SEED_OTHER = """
 INSERT INTO core.client (id, tenant_id, source, source_id, name)
-  VALUES ('{OC}', :o, 'aiad', 'oc1', 'Other Tenant Client')
+  VALUES ('{OC}', :o, 'aiad', 'oc1', 'Other Tenant Client');
+INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
+  ('{OAP}', :o, 'aiad', 'oap1', '{OC}', 'Other AIAD Project'),
+  ('{OMP}', :o, 'moco', 'mp1', NULL, 'Other MOCO');
+INSERT INTO core.person (id, tenant_id, name) VALUES ('{OP}', :o, 'Other Person');
+INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
+  hours, billable) VALUES (:o, 'moco', 'ot1', '{OP}', '{OMP}', '2026-02-10', 1000, true);
+INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
+  (:o, 'moco', 'mp1', 'project', '{OAP}'), (:o, 'hubspot', 'co1', 'client', '{OC}')
 """
 _CLEAN = (
     "core.source_ref", "core.link_suggestion", "curated.agg_issue_daily", "core.document",
@@ -326,3 +373,47 @@ async def test_req030_the_list_and_360_hide_other_tenants(live: httpx.AsyncClien
 
     assert [c["name"] for c in clients] == ["Synthetic One", "Synthetic Two"]
     assert other.status_code == 404
+
+
+_VIEWS = (
+    "v_client_360_link",
+    "v_client_360_hours",
+    "v_client_360_deal",
+    "v_client_360_delivery",
+    "v_client_360_teamos",
+)
+
+
+def _count_rows(url: str, roles: str, where: str) -> dict[str, int]:
+    engine = create_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "SELECT set_config('app.tenant_id', :t, true),"
+                    " set_config('app.roles', :r, true)"
+                ),
+                {"t": _TENANT, "r": roles},
+            )
+            return {
+                v: conn.execute(
+                    text(f"SELECT count(*) FROM curated.{v} {where}")  # noqa: S608
+                ).scalar_one()
+                for v in _VIEWS
+            }
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-053")
+def test_req053_an_admin_only_context_sees_no_row_of_any_client_360_view(seeded: str) -> None:
+    assert _count_rows(seeded, "admin", "") == dict.fromkeys(_VIEWS, 0)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-053")
+def test_req053_the_views_show_nothing_of_another_tenant(seeded: str) -> None:
+    where = f"WHERE client_id = '{_IDS['OC']}'"
+    assert _count_rows(seeded, "management", where) == dict.fromkeys(_VIEWS, 0)
+    assert _count_rows(seeded, "management", "")["v_client_360_link"] > 0

@@ -7,6 +7,7 @@ burn are deferred (REQ-030, MOCO scope of 2026-11-30).
 
 import uuid
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import text
@@ -19,7 +20,7 @@ _PAGE_LIMIT = 5
 
 _CLIENT = text("SELECT name FROM curated.v_entity_name WHERE kind = 'client' AND id = :id")
 _LINKS = text(
-    "SELECT source, source_id, link_name FROM curated.v_client_360_link"
+    "SELECT entity_type, source, source_id, link_name FROM curated.v_client_360_link"
     " WHERE client_id = :id ORDER BY source, source_id"
 )
 _HOURS = text(
@@ -71,7 +72,9 @@ async def client_360(
     if client is None:
         return None
     links = (await session.execute(_LINKS, params)).all()
-    linked = {r.source for r in links}
+    # Level matters: HubSpot and TeamOS link the client, MOCO and Jira link its projects.
+    client_linked = {r.source for r in links if r.entity_type == "client"}
+    project_linked = {r.source for r in links if r.entity_type == "project"}
     body: dict[str, object] = {
         "clientId": str(client_id),
         "name": client.name,
@@ -88,7 +91,7 @@ async def client_360(
         "delivery": NO_LINK,
         "teamos": NO_LINK,
     }
-    if "moco" in linked:
+    if "moco" in project_linked:
         rows = (await session.execute(_HOURS, {**params, "start": start, "end": end})).all()
         people = [
             {"personId": str(r.person_id), "name": r.person_name, "hours": float(r.hours)}
@@ -98,10 +101,10 @@ async def client_360(
             "status": "ok",
             "from": _iso(start),
             "to": _iso(end),
-            "total": sum(float(p["hours"]) for p in people),
+            "total": float(sum((r.hours for r in rows), Decimal(0))),
             "persons": people,
         }
-    if "hubspot" in linked:
+    if "hubspot" in client_linked:
         rows = (await session.execute(_DEALS, params)).all()
         body["deals"] = {
             "status": "ok",
@@ -117,7 +120,7 @@ async def client_360(
                 for r in rows
             ],
         }
-    if "jira" in linked:
+    if "jira" in project_linked:
         rows = (await session.execute(_DELIVERY, params)).all()
         body["delivery"] = {
             "status": "ok",
@@ -135,7 +138,7 @@ async def client_360(
                 for r in rows
             ],
         }
-    if "notion" in linked:
+    if "notion" in client_linked:
         rows = (await session.execute(_PAGES, {**params, "limit": _PAGE_LIMIT})).all()
         body["teamos"] = {
             "status": "ok",
