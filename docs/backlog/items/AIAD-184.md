@@ -2,7 +2,7 @@
 key: AIAD-184
 type: task
 title: Ship the prebuilt Management Overview dashboard
-status: backlog
+status: ready
 parent: AIAD-41
 labels:
   - frontend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-184.md](../../tasks/AIAD-184.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-184.md.
+- 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
