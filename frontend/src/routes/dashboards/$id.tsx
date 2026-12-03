@@ -54,7 +54,7 @@ function DashboardPage() {
               {result.notApplicable.length > 0 && (
                 <p className="mb-2 text-caption text-warning-fg">{fs.notApplicable}</p>
               )}
-              <WidgetRenderer spec={widget.spec} data={result} />
+              <WidgetRenderer spec={widget.spec} data={result} hideTitle />
             </>
           );
         }}

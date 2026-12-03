@@ -69,3 +69,9 @@ it('[REQ-027] each widget shows an error when the batched query fails', async ()
   open(async () => new Response(null, { status: 500 }));
   expect(await screen.findAllByText(/widget data could not be loaded/)).toHaveLength(2);
 });
+
+it('[REQ-027] each widget has exactly one heading', async () => {
+  open(async () => Response.json({ results: [result('w1', []), result('w2', [])] }));
+  await screen.findAllByText('7');
+  expect(screen.getAllByRole('heading', { level: 2, name: 'Hours billed' })).toHaveLength(1);
+});
