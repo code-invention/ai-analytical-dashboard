@@ -40,15 +40,15 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
         conn.execute(
             text(
                 "INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES"
-                " (:a, :t, 'moco', 'c1', 'Acme'), (:b, :t, 'moco', 'c2', 'Globex Labs'),"
-                " (:c, :o, 'moco', 'c1', 'Acme Other Tenant')"
+                " (:a, :t, 'aiad', 'c1', 'Acme'), (:b, :t, 'aiad', 'c2', 'Globex Labs'),"
+                " (:c, :o, 'aiad', 'c1', 'Acme Other Tenant')"
             ),
             {"a": ACME, "b": ACME_LABS, "c": OTHER_ACME, "t": TENANT, "o": OTHER_TENANT},
         )
         conn.execute(
             text(
                 "INSERT INTO core.project (id, tenant_id, source, source_id, name, client_id)"
-                " VALUES (:p, :t, 'moco', 'p1', 'Acme Relaunch', :a)"
+                " VALUES (:p, :t, 'aiad', 'p1', 'Acme Relaunch', :a)"
             ),
             {"p": PROJ, "t": TENANT, "a": ACME},
         )
@@ -300,3 +300,23 @@ async def test_req022_unit_non_uuid_client_id_is_an_error_result_not_an_exceptio
     out = await tool.ainvoke({"query": "x", "client_id": "Acme"})
 
     assert "client_id" in out and "<data" not in out
+
+
+@pytest.mark.req("REQ-038")
+@pytest.mark.integration
+async def test_req038_source_record_with_the_same_name_does_not_resolve(
+    owner: Engine, app: AsyncEngine
+) -> None:
+    moco_id = "00000000-0000-0000-0000-0000000000a9"
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.client (id, tenant_id, source, source_id, name)"
+                " VALUES (:i, :t, 'moco', 'c9', 'Acme')"
+            ),
+            {"i": moco_id, "t": TENANT},
+        )
+
+    out = await build_resolve_entity_tool(_opener(app)).ainvoke({"name": "Acme"})
+
+    assert f'id="{ACME}"' in out and moco_id not in out

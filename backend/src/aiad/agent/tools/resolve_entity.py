@@ -3,7 +3,8 @@
 Names are scored by trigram similarity in process: a tenant holds few clients and projects, and
 no database extension is needed. A name that fits more than one record returns every candidate
 and an instruction to ask the user which one is meant. Rows come from `curated.v_entity_name`
-inside the caller's tenant transaction, so RLS decides which records exist.
+(AIAD registry records only, not source-system copies) inside the caller's tenant transaction,
+so RLS decides which records exist.
 """
 
 import re
