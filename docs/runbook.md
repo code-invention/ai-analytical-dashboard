@@ -89,3 +89,23 @@ The prebuilt dashboard comes from `backend/src/aiad/dashboards/prebuilt/manageme
 The command is repeatable. It replaces the dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. The page is `/dashboards/overview`.
 
 Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview`, which finds the dashboard by its system owner. Automatic sharing for new users is a follow-up.
+
+## AI evaluation (AIAD-172)
+
+`aiad eval` runs the evaluation cases through the real agent as a Management user and grades the answers (REQ-041, REQ-080, ADR-013). Run it inside the `api` container: `docker compose exec api aiad eval --set synthetic`.
+
+| Flag | Meaning |
+|---|---|
+| `--set synthetic` (default) | The cases in `EVAL_CASES_DIR` (`*.yaml`), on the `eval` tenant. Needs the worker database password and `AI_PROVIDER`. |
+| `--set management` | The cases of each live tenant in `app.eval_case`. Needs the owner and worker database passwords. |
+| `--cases N` | Run the first N cases. `0` runs all of them (default). |
+| `--tenant T` | With `--set management`: only this tenant. |
+
+Exit codes:
+- `0`: the score is 90% or higher and no injection case failed.
+- `1`: a score under 90%, a failed injection case, no tenant to evaluate, `AI_PROVIDER` or `AI_SMALL_MODEL` not set, or a bad case file.
+- `2`: wrong arguments.
+
+No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set), or a tenant has no management cases, the command prints `WARNING: no evaluation cases found, eval skipped`, writes a log warning, writes no `app.eval_run` row, and exits 0. It opens no database connection for that case. Treat the warning as a gap in the setup: the cases come with AIAD-173.
+
+Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). The management set stores no answer text. The agent runs with an in-memory checkpointer, so no eval thread reaches `agent.checkpoints`.
