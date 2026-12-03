@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { AnswerSources } from './AnswerSources';
 import { ChatWidget } from './ChatWidget';
 import { useCreateSession, useHistory, useSessions } from './api';
 import { SessionList } from './SessionList';
@@ -22,6 +23,7 @@ function Message({ message, busy }: { message: ChatMessage; busy: boolean }) {
           <ChatWidget spec={widget} />
         </div>
       ))}
+      {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.error && (
         <p role="alert" className="mt-2 rounded-md border border-error-border bg-error-bg p-2 text-body text-error-fg">
           {message.error}
