@@ -4,10 +4,12 @@ It joins the model, the checkpointer, the cap guard, the audit callback and the 
 turn. The tools take their scope from the `TenantContext`, never from the model.
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
 
 from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.agent.chat_model import ProviderChatModel
@@ -25,6 +27,12 @@ from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
 from aiad.tenancy.context import TenantContext, tenant_session
 
+# Opens the saver of one turn. The default is Postgres; `aiad eval` passes an in-memory saver, so
+# no eval thread reaches agent.checkpoints.
+CheckpointerFactory = Callable[
+    [TenantContext], AbstractAsyncContextManager[BaseCheckpointSaver[Any]]
+]
+
 
 def build_turn_factory(
     settings: Settings,
@@ -32,6 +40,7 @@ def build_turn_factory(
     *,
     cap_guard: CapGuard,
     provider: ModelProvider | None = None,
+    checkpointer_factory: CheckpointerFactory | None = None,
 ) -> TurnFactory | None:
     """Return the factory of one turn, or None when AI_PROVIDER is not set (the API answers 503).
 
@@ -41,10 +50,19 @@ def build_turn_factory(
         return None
     provider = provider or build_provider(settings)
     prices = PriceTable.parse(settings.ai_price_table)
-    model = ProviderChatModel(provider=provider, model_name=settings.ai_chat_model)
+    model = ProviderChatModel(
+        provider=provider, model_name=settings.ai_chat_model, provider_name=settings.ai_provider
+    )
     conninfo = (
         settings.database_url().set(drivername="postgresql").render_as_string(hide_password=False)
     )
+
+    def open_postgres(
+        context: TenantContext,
+    ) -> AbstractAsyncContextManager[BaseCheckpointSaver[Any]]:
+        return open_checkpointer(conninfo, context.tenant_id, context.user_id)
+
+    open_saver = checkpointer_factory or open_postgres
 
     async def embed(text: str) -> list[float]:
         return list((await provider.embed([text])).vectors[0])
@@ -64,13 +82,12 @@ def build_turn_factory(
             build_search_knowledge_tool(open_session, embed),
             build_resolve_entity_tool(open_session),
         ]
-        # AIAD-301 part B: add the live lookup tools (Jira, TeamOS) here, with their credential
-        # path. AIAD-167 adds build_moco_hubspot_tools. AIAD-302 binds propose_widget.
+        # AIAD-304: live lookups
         return tools
 
     @asynccontextmanager
     async def factory(context: TenantContext) -> AsyncIterator[Turn]:
-        async with open_checkpointer(conninfo, context.tenant_id, context.user_id) as saver:
+        async with open_saver(context) as saver:
             graph = build_graph(
                 model,
                 tools_for(context),

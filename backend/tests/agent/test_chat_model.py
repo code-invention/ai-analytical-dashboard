@@ -86,3 +86,19 @@ async def test_req035_a_tool_call_chunk_becomes_a_tool_call() -> None:
 @pytest.mark.req("REQ-060")
 def test_req060_the_model_name_is_in_the_invocation_params_for_pricing() -> None:
     assert chat_model(FakeProvider())._get_invocation_params()["model"] == "synthetic-model"
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_a_tool_call_with_bad_json_is_kept_as_invalid() -> None:
+    call = ToolCall("c1", "get_metric", "not json")
+    provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=USAGE))
+    message = await chat_model(provider).ainvoke("Hours?")
+
+    assert message.tool_calls == []
+    assert message.invalid_tool_calls[0]["name"] == "get_metric"
+
+
+@pytest.mark.req("REQ-035")
+def test_req035_llm_type_is_the_provider_name() -> None:
+    model = ProviderChatModel(provider=FakeProvider(), model_name="m", provider_name="openai")
+    assert model._llm_type == "openai"

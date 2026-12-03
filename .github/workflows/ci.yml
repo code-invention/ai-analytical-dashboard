@@ -245,6 +245,7 @@ jobs:
       OPENAI_API_KEY: ci-only-not-a-secret
       AI_CHAT_MODEL: ci-only-model
       AI_EMBEDDING_MODEL: ci-only-model
+      AI_SMALL_MODEL: ci-only-model
       AI_PRICE_TABLE: '{"ci-only-model": {"input_per_1m": 1, "output_per_1m": 1, "released": "2026-01-01"}}'
       COMPOSE: >-
         docker compose -p aiad-e2e --env-file deploy/.env.example

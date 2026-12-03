@@ -61,11 +61,12 @@ def to_wire(message: BaseMessage) -> dict[str, Any]:
 class ProviderChatModel(BaseChatModel):
     provider: SkipValidation[ModelProvider]  # a Protocol: pydantic cannot isinstance-check it
     model_name: str
+    provider_name: str = "provider"
     tools: list[dict[str, Any]] = []
 
     @property
     def _llm_type(self) -> str:
-        return "aiad-provider"
+        return self.provider_name
 
     @property
     def _identifying_params(self) -> dict[str, Any]:
@@ -129,5 +130,6 @@ def _as_message(chunk: AIMessageChunk) -> AIMessage:
     return AIMessage(
         content=chunk.content,
         tool_calls=chunk.tool_calls,
+        invalid_tool_calls=chunk.invalid_tool_calls,
         usage_metadata=chunk.usage_metadata,
     )

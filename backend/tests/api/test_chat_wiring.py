@@ -111,6 +111,8 @@ async def test_req035_req060_a_real_turn_streams_tokens_and_audits_the_counts(
     names = [name for name, _ in parse(response.text)]
     assert response.status_code == 200
     assert names[-1] == "done"
+    assert "error" not in names
+    assert names.index("token") < names.index("done")
     assert names.count("token") >= 1
     owner = create_engine(db)
     with owner.begin() as conn:
@@ -148,6 +150,7 @@ async def test_req035_without_ai_provider_the_chat_answers_503(
         sid = await _create(http)
         response = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
     assert response.status_code == 503
+    assert response.json()["detail"] == "The AI assistant is not configured."
 
 
 @pytest.mark.req("REQ-060")
