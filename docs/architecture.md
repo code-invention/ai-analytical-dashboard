@@ -386,7 +386,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Real data that a delivery agent sees under the per-task permission (only the fields in the permission's scope) | Delivery agent → Anthropic through Claude Code, outside the EU (ADR-008 amendment) | Not stored by AIAD; the task brief records the permission | Anthropic only | Claude Team plan (Tech Lead, 2026-11-12; AIAD-234 decision 5): commercial terms, no training on inputs; retention per Anthropic's commercial terms, not controlled by AIAD |
 | Application logs (user ID, request ID, status, timings) | AIAD | Docker json-file logs on the VM | IT Operations | Log rotation 7 days (5 × 20 MB per container) |
 | Backups (full Production database + uploads) | AIAD | Off-site EU backup storage, encrypted | IT Operations | 14 daily + 8 weekly copies (≈ 10 weeks) |
-| Evaluation results | AIAD | `app.eval_run` (pass/fail, latency, tokens; no answer text for the management set) | Tech Lead, Admin | 12 months |
+| Evaluation results and management questions | AIAD | `app.eval_run` (pass/fail, latency, tokens; no answer text for the management set, enforced by a CHECK), `app.eval_case` (management questions and expected answers, per tenant) | Tech Lead, Admin (results); Management of the tenant (cases) | 12 months |
 
 **MOCO areas off by default (REQ-086, §5.1):** employments, clients, projects (full records, tasks, budgets), invoices, planned billing and cost rates. AIAD stores none of their data by default. A time entry stores no project or task field beyond ID and name (no client, budget, rates, billing status or project lead).
 

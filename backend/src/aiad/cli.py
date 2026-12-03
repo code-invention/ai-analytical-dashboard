@@ -1,9 +1,10 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
 `aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
-`aiad seed-dashboards` (REQ-029)."""
+`aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041)."""
 
 import argparse
 import asyncio
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,9 +14,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.excluded_pages import add_pages, parse_import
+from aiad.ai_provider import PriceTable, build_provider
+from aiad.api.chat import TurnFactory
 from aiad.config import get_settings
 from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
 from aiad.dashboards.prebuilt import seed_management_overview
+from aiad.eval.cases import Case, load_management, load_synthetic
+from aiad.eval.grading import grade
+from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import create_worker_engine
@@ -141,6 +147,67 @@ async def _seed_dashboards(tenant: str) -> int:
     return 0
 
 
+EVAL_TENANT = "eval"
+# The image sets EVAL_CASES_DIR; a source checkout has eval/cases at the repository root.
+SYNTHETIC_CASES = Path(
+    os.environ.get("EVAL_CASES_DIR") or Path(__file__).resolve().parents[3] / "eval" / "cases"
+)
+
+
+def _turn_factory() -> TurnFactory:
+    # The graph composition root lives in the API process; the CLI has no factory until the
+    # agent wiring moves into a shared module.
+    raise NotImplementedError("the agent graph is not composed outside the API process yet")
+
+
+async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -> int:
+    settings = get_settings()
+    owner = create_async_engine(settings.owner_database_url())
+    worker = create_worker_engine(settings)
+    try:
+        if set_name == "synthetic":
+            tenants = [EVAL_TENANT]
+        else:
+            async with owner.connect() as conn:
+                rows = await conn.execute(
+                    text("SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval")
+                )
+                tenants = [row[0] for row in rows if only_tenant in (None, row[0])]
+        # The small model grades; the chat model answers (ADR-013).
+        grader = build_provider(
+            settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
+        )
+        prices = PriceTable.parse(settings.ai_price_table)
+        turns = _turn_factory()
+        code = 0
+        for tenant in tenants:
+            cases: list[Case] = (
+                load_synthetic(SYNTHETIC_CASES, limit)
+                if set_name == "synthetic"
+                else await load_management(worker, tenant, limit)
+            )
+            agent = turn_agent(
+                turns, tenant, lambda i, o: prices.cost_usd(settings.ai_chat_model, i, o)
+            )
+            report = await evaluate(
+                tenant,
+                set_name,
+                cases,
+                agent,
+                lambda case, answer: grade(grader, case, answer),
+                SqlResultStore(worker),
+            )
+            sys.stdout.write("\n".join(report.lines()) + "\n")
+            code = max(code, report.exit_code)
+        if not tenants:
+            sys.stderr.write("no tenant to evaluate\n")
+            return 1
+        return code
+    finally:
+        await worker.dispose()
+        await owner.dispose()
+
+
 def _reject(message: str) -> None:
     sys.stderr.write(f"{message}\n")
 
@@ -196,7 +263,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "seed-dashboards", help="load the prebuilt Management Overview for a tenant"
     )
     dashboards.add_argument("tenant")
+    evaluation = commands.add_parser("eval", help="run the AI evaluation set (REQ-041)")
+    sets = ("synthetic", "management")
+    evaluation.add_argument("--set", dest="set_name", choices=sets, required=True)
+    evaluation.add_argument("--cases", type=int, default=None, help="run only the first N cases")
+    evaluation.add_argument("--tenant", help="management set: only this tenant")
     args = parser.parse_args(argv)
+    if args.command == "eval":
+        if args.cases is not None and args.cases < 1:
+            parser.error("--cases must be at least 1")
+        return asyncio.run(_eval(args.set_name, args.cases, args.tenant))
     if args.command == "seed-dashboards":
         if not args.tenant.strip():
             parser.error("tenant must not be empty")
