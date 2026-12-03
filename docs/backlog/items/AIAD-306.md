@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-306.md](../../tasks/AIAD-306.md) · Sprint: 2
 - 2026-12-03 (orchestrator): created
 - 2026-12-03 (orchestrator): backlog -> in_progress
 - 2026-12-03 (orchestrator): in_progress -> in_review
+- 2026-12-03 (orchestrator): fix-review round 1 on PR #199: findings 1-5 fixed in f36fcbd (Tech Lead chose option (a) for finding 1); new review requested.
