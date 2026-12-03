@@ -2,7 +2,7 @@
 key: AIAD-168
 type: task
 title: Harden the agent against prompt injection from source and upload content
-status: backlog
+status: ready
 parent: AIAD-81
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-168.md](../../tasks/AIAD-168.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-03 (orchestrator): backlog -> ready (dependencies done)

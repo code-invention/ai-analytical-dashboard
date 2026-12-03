@@ -2,7 +2,7 @@
 key: AIAD-165
 type: task
 title: Add search_knowledge and resolve_entity tools with data blocks
-status: ready
+status: done
 parent: AIAD-50
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-165.md](../../tasks/AIAD-165.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-02 (orchestrator): Tech Lead decision 2026-12-02, option (a): add migration 0031 (curated.v_entity_name view with grants to aiad_app and aiad_ai, down_revision 0030) in this task; trigram-only matching replaces trigram + embedding because no name embeddings exist. Resume after PR #180 merges (one migration head in flight).
+- 2026-12-03 (orchestrator): ready -> done
