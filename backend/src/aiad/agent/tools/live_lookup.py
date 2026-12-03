@@ -16,6 +16,8 @@ from typing import Any, Literal, Protocol
 from langchain_core.messages import AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 
+from aiad.sync.backfill import OpenConnector
+
 log = logging.getLogger(__name__)
 
 JIRA_TOOL = "live_lookup_jira"
@@ -30,6 +32,19 @@ REMOVED = "[Live lookup result removed after the turn.]"
 
 class LiveSource(Protocol):
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]: ...
+
+
+class ConnectorLiveSource:
+    """A LiveSource that opens the connector for each call and closes it when the call ends."""
+
+    def __init__(self, open_connector: OpenConnector, tenant_id: str, source: str) -> None:
+        self._open = open_connector
+        self._tenant_id = tenant_id
+        self._source = source
+
+    async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
+        async with self._open(self._tenant_id, self._source) as connector:
+            return await connector.live_lookup(kind, ref)
 
 
 def data_block(source: str, kind: str, ref: str, result: Mapping[str, Any]) -> str:
