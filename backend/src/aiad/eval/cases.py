@@ -54,9 +54,16 @@ def case_from_mapping(raw: Mapping[str, Any]) -> Case:
 
 
 def load_synthetic(directory: Path, limit: int | None = None) -> list[Case]:
-    """Every `*.yaml` file of the directory in name order, each a list of case mappings."""
+    """Every `*.yaml` file of the directory in name order, each a list of case mappings.
+
+    Raises FileNotFoundError when the directory is missing or holds no case file: an empty run
+    would score 0/0 and hide a broken deploy.
+    """
+    files = sorted(directory.glob("*.yaml"))
+    if not files:
+        raise FileNotFoundError(f"no case files (*.yaml) in {directory}")
     cases: list[Case] = []
-    for file in sorted(directory.glob("*.yaml")):
+    for file in files:
         items = yaml.safe_load(file.read_text(encoding="utf-8")) or []
         if not isinstance(items, list):
             raise ValueError(f"{file.name}: expected a list of cases")

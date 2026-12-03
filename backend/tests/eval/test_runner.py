@@ -252,6 +252,14 @@ def test_req041_an_invalid_case_is_rejected(tmp_path: Path, line: str) -> None:
 
 
 @pytest.mark.req("REQ-041")
+def test_req041_a_missing_or_empty_cases_directory_raises(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="no case files"):
+        load_synthetic(tmp_path)
+    with pytest.raises(FileNotFoundError, match="no case files"):
+        load_synthetic(tmp_path / "missing")
+
+
+@pytest.mark.req("REQ-041")
 def test_req041_duplicate_case_ids_are_rejected(tmp_path: Path) -> None:
     row = "- {id: x, question: Q, kind: text, rubric: R}\n"
     (tmp_path / "c.yaml").write_text(row + row, encoding="utf-8")

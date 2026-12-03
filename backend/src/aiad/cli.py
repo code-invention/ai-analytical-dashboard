@@ -148,15 +148,16 @@ async def _seed_dashboards(tenant: str) -> int:
 
 
 EVAL_TENANT = "eval"
-# The image sets EVAL_CASES_DIR; a source checkout has eval/cases at the repository root.
+# EVAL_CASES_DIR overrides the path. The image holds no cases yet (AIAD-173), so a run there
+# fails until the directory is set; a source checkout has eval/cases at the repository root.
 SYNTHETIC_CASES = Path(
     os.environ.get("EVAL_CASES_DIR") or Path(__file__).resolve().parents[3] / "eval" / "cases"
 )
 
 
 def _turn_factory() -> TurnFactory:
-    # The graph composition root lives in the API process; the CLI has no factory until the
-    # agent wiring moves into a shared module.
+    # The graph composition root lives in the API process. AIAD-301 moves it into a shared
+    # module; until then the CLI has no factory and the command cannot run a case.
     raise NotImplementedError("the agent graph is not composed outside the API process yet")
 
 
@@ -181,11 +182,15 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
         turns = _turn_factory()
         code = 0
         for tenant in tenants:
-            cases: list[Case] = (
-                load_synthetic(SYNTHETIC_CASES, limit)
-                if set_name == "synthetic"
-                else await load_management(worker, tenant, limit)
-            )
+            try:
+                cases: list[Case] = (
+                    load_synthetic(SYNTHETIC_CASES, limit)
+                    if set_name == "synthetic"
+                    else await load_management(worker, tenant, limit)
+                )
+            except FileNotFoundError as error:
+                sys.stderr.write(f"{error}\n")
+                return 1
             agent = turn_agent(
                 turns, tenant, lambda i, o: prices.cost_usd(settings.ai_chat_model, i, o)
             )

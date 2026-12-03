@@ -109,6 +109,24 @@ def test_req041_the_synthetic_set_runs_on_the_eval_tenant(
 
 
 @pytest.mark.req("REQ-041")
+def test_req041_missing_case_files_exit_1_with_a_message_on_stderr(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(monkeypatch, tenants=["code-invention"])
+
+    def missing(_dir: object, _limit: int | None) -> list[Case]:
+        raise FileNotFoundError("no case files (*.yaml) in /nowhere")
+
+    monkeypatch.setattr(cli, "load_synthetic", missing)
+    assert cli.main(["eval"]) == 1
+    assert harness.evaluated == []
+    captured = capsys.readouterr()
+    assert "no case files" in captured.err
+    assert captured.out == ""
+    assert harness.owner.disposed and harness.worker.disposed
+
+
+@pytest.mark.req("REQ-041")
 def test_req041_the_deploy_call_with_cases_zero_runs_the_full_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

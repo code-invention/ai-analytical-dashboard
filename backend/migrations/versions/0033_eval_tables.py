@@ -4,7 +4,7 @@ eval_case holds the management question set per tenant; its expected answers are
 only Management of the tenant reads it from the API. eval_run keeps one row per case and run:
 pass or fail, latency, tokens and cost. A CHECK keeps answer_text empty for the management set,
 so stored results hold no real data. The evaluation CLI runs as aiad_worker (SELECT on cases,
-INSERT on runs); only aiad_owner writes cases.
+INSERT only on runs); only aiad_owner writes cases.
 
 Revision ID: 0033
 Revises: 0032
@@ -67,7 +67,7 @@ def upgrade() -> None:
         op.execute(f"REVOKE ALL ON {t} FROM PUBLIC, aiad_app, aiad_worker, aiad_ai")
     op.execute("GRANT SELECT ON app.eval_case, app.eval_run TO aiad_app")
     op.execute("GRANT SELECT ON app.eval_case TO aiad_worker")
-    op.execute("GRANT SELECT, INSERT ON app.eval_run TO aiad_worker")
+    op.execute("GRANT INSERT ON app.eval_run TO aiad_worker")
     op.execute(
         f"CREATE POLICY app_select ON app.eval_case FOR SELECT TO aiad_app"
         f" USING ({TENANT_MATCH} AND {MANAGEMENT})"
@@ -78,10 +78,6 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE POLICY worker_select ON app.eval_case FOR SELECT TO aiad_worker"
-        f" USING ({TENANT_MATCH})"
-    )
-    op.execute(
-        f"CREATE POLICY worker_select ON app.eval_run FOR SELECT TO aiad_worker"
         f" USING ({TENANT_MATCH})"
     )
     op.execute(

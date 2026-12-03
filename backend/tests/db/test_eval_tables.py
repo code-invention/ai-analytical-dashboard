@@ -1,8 +1,12 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from aiad.eval.cases import load_management
+from isolation.support import role_url
 
 pytestmark = pytest.mark.integration
 
@@ -32,14 +36,13 @@ def test_req041_the_table_rejects_answer_text_for_the_management_set(
         owner_conn.execute(text(INSERT_RUN), {"t": "code-invention", "s": "management", "a": "x"})
 
 
-@pytest.mark.req("REQ-041")
-def test_req041_the_worker_reads_only_the_runs_of_its_tenant(owner_conn: Connection) -> None:
+@pytest.mark.req("REQ-066")
+def test_req066_the_worker_cannot_read_runs(owner_conn: Connection) -> None:
     owner_conn.execute(text(INSERT_RUN), {"t": "eval", "s": "synthetic", "a": None})
-    owner_conn.execute(text(INSERT_RUN), {"t": "ew-tec", "s": "management", "a": None})
     owner_conn.execute(text("SET LOCAL ROLE aiad_worker"))
     owner_conn.execute(text("SELECT set_config('app.tenant_id', 'eval', true)"))
-    rows = owner_conn.execute(text("SELECT tenant_id FROM app.eval_run")).scalars().all()
-    assert rows == ["eval"]
+    with pytest.raises(DBAPIError, match="permission denied"):
+        owner_conn.execute(text("SELECT tenant_id FROM app.eval_run"))
 
 
 INSERT_CASE = (
@@ -105,3 +108,38 @@ def test_req066_the_app_reads_runs_as_management_or_admin(owner_conn: Connection
             {"r": roles},
         )
         assert _count(owner_conn, "app.eval_run") == expected, roles
+
+
+@pytest.fixture
+async def worker_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(
+        role_url(migrated_url, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"), pool_size=1
+    )
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+def seeded_cases(migrated_url: str) -> Iterator[None]:
+    """Cases of two tenants, committed so the worker engine sees them; removed afterwards."""
+    engine = create_engine(migrated_url)
+    insert = text(
+        "INSERT INTO app.eval_case (tenant_id, case_id, kind, question, expected_number)"
+        " VALUES (:t, :c, 'number', 'How many?', 5)"
+    )
+    with engine.begin() as conn:
+        conn.execute(insert, {"t": "code-invention", "c": "own-1"})
+        conn.execute(insert, {"t": "ew-tec", "c": "other-1"})
+    yield
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM app.eval_case WHERE case_id IN ('own-1', 'other-1')"))
+    engine.dispose()
+
+
+@pytest.mark.req("REQ-066")
+async def test_req066_load_management_returns_only_the_current_tenants_cases(
+    worker_engine: AsyncEngine, seeded_cases: None
+) -> None:
+    cases = await load_management(worker_engine, "code-invention")
+    assert [case.id for case in cases] == ["own-1"]
+    assert [case.id for case in await load_management(worker_engine, "ew-tec")] == ["other-1"]
