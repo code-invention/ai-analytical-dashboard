@@ -2,7 +2,7 @@
 key: AIAD-298
 type: task
 title: Emit metric, definition version and draft flag in the agent sources event
-status: in_progress
+status: in_review
 parent: AIAD-48
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2410
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/202
 ---
 ## Goal
 The `sources` event of every answer that used `get_metric` lists each metric as `{key, version, draft}`, so the Sources panel shows the metric, its definition version and the draft label (REQ-036). Today `sources.metrics` is always `[]`: `_Collector.finished` (`backend/src/aiad/agent/stream.py:59`) keeps `metric` only if it is a dict, but `get_metric` (`backend/src/aiad/agent/tools/get_metric.py:104`) returns `metric` as a string with the keys `definitionVersion` and `draftDefinition`. The fake dict-shaped tool in `backend/tests/agent/test_stream.py:23` hides this.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-298.md](../../tasks/AIAD-298.md) · Requirements: REQ-03
 - 2026-12-03 (planner): created (sprint-2 review 2026-12-03 of AIAD-171, PR #187)
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
+- 2026-12-03: in_progress -> in_review
