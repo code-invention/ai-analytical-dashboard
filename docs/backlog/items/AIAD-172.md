@@ -2,7 +2,7 @@
 key: AIAD-172
 type: task
 title: "Build the evaluation harness: aiad eval CLI, grading and app.eval_run"
-status: in_review
+status: done
 parent: AIAD-53
 labels:
   - backend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-172.md](../../tasks/AIAD-172.md) · Requirements: REQ-04
 - 2026-12-03 (backend-engineer): in_progress -> in_review
 - 2026-12-03 (orchestrator): PR size exception accepted for PR #194 (review round 1, finding 10): about 1,225 changed lines (about 600 outside backend/tests) after fix round 1, over the 400-line aim. Reason: the migration, grading, runner and CLI belong to one testable unit; most of the extra lines are tests. No split.
 - 2026-12-03 (planner): Depends on AIAD-301 (agent composition root, Tech Lead 2026-12-03). PR #194 must not merge before AIAD-301 is done: its _turn_factory() raises NotImplementedError, and deploy.sh runs aiad eval once aiad eval --help works, so #194 alone breaks every Dev deploy. Merge order: AIAD-301, then AIAD-304, then #194. After both merge, merge origin/development into #194 (no rebase) and call build_turn_factory() from aiad.agent.compose in _turn_factory(). Migration order: AIAD-304 takes 0033 (0033_agent_credential_function, down_revision 0032). In that merge, #194 renames 0033_eval_tables.py to 0034_eval_tables.py, sets revision 0034 and down_revision 0033; uv run alembic heads must show one head. #194 does not depend on AIAD-304 for function: the eval runner and cases call no live-lookup tool and the eval tenant has no connector credentials. It waits for AIAD-304 only because of the migration number; if #194 is ready first, ask the Orchestrator which PR takes 0034.
+- 2026-12-03 (orchestrator): in_review -> done
