@@ -3,7 +3,7 @@ status: accepted   # proposed | accepted | superseded
 date: 2026-11-11
 accepted_by: Orges Avdiu (Tech Lead), by the merge of PR #8 (Gate 3 decision 8)
 amends: ADR-010
-amended: 2026-12-02 (AIAD-294, agents merge risk:high PRs after the merge checklist)
+amended: 2026-12-02 and 2026-12-03 (AIAD-294, agents merge risk:high PRs after the merge checklist; AIAD-297, mention-run test)
 ---
 # ADR-014: Tech Lead approval of risk:high PRs and restricted agent credentials without a bot account (GitHub Free)
 
@@ -74,11 +74,11 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 - AIAD-214 (`deploy-prod.yml`) depends on AIAD-99.
 - If the project moves to GitHub Team, or chooses B1, B2 or B3 later, a new ADR supersedes this one.
 
-## Amendment 2026-12-02 (AIAD-294): agents merge PRs of every risk label
+## Amendment 2026-12-02 and 2026-12-03 (AIAD-294, AIAD-297): agents merge PRs of every risk label
 - **accepted_by:** Orges Avdiu (Tech Lead). Decision given to the Orchestrator in the main session on 2026-12-02. Evidence required before the merge: a comment on PR #181 that the Tech Lead posts in person, starts with `Tech Lead:` and confirms the decision in the Tech Lead's own words. No agent posts it. Without it, PR #181 does not merge. The Tech Lead's merge of PR #181 then records the decision.
 - The history above stays as it was decided. Each replaced sentence is marked.
 - **Approval of a PR of every risk label = the merge checklist, all green.** The Orchestrator merges PRs of every risk label, `risk:high` included, except the Tech Lead merge paths below. The Tech Lead no longer merges other `risk:high` PRs. The checklist, the always-check paths and the Tech Lead merge paths are in the `code-host` skill, in one place. In short:
-  1. APPROVE in the latest `## Code review` comment of the `review` job, created after the last `claude-review` label event (or the latest one when the PR has no label event), with a `Reviewed head: <sha>` line (the reviewed SHA), and no `@claude` mention run after the label.
+  1. APPROVE in the latest `## Code review` comment of the `review` job, created after the last `claude-review` label event (or the latest one when the PR has no label event), with a `Reviewed head: <sha>` line (the reviewed SHA), and no `@claude` comment from a non-Bot author between the previous `## Code review` (or PR creation) and this one (AIAD-297).
   2. After APPROVE, the diff between the head and `git merge-tree --write-tree <reviewed SHA> <merge base of the head and origin/development>` lists only `docs/backlog/items/` files. The merge base keeps the check valid in a merge train. A conflict, or any other file, needs a new review.
   3. The close step is done: a merge commit of `origin/development`, and the `done` move and `promote` as the last tracker commit (in a merge train, `promote` is on the last PR branch only).
   4. The AIAD-285 check (or the AIAD-293 merge train checks): the head contains the current `origin/development`, all CI checks are green on that exact `headRefOid`, `headRefOid` is read again just before the merge, and the merge uses `--squash --match-head-commit <sha>`.
