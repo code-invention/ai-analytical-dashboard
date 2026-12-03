@@ -1,9 +1,11 @@
 from collections.abc import Sequence
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
 
 from aiad import cli
 from aiad.eval.cases import Case
@@ -38,6 +40,7 @@ class FakeEngine:
 
 
 class Settings:
+    ai_provider: str | None = "openai"
     ai_chat_model = "chat"
     ai_small_model = "small"
     ai_price_table = "{}"
@@ -147,11 +150,52 @@ def test_req041_every_tenant_without_cases_exits_0_and_writes_nothing(
 def test_req041_an_unset_ai_provider_exits_1(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    real_factory = cli._turn_factory
     harness = Harness(monkeypatch, tenants=["code-invention"])
-    monkeypatch.setattr(cli, "_turn_factory", lambda *_a: None)
+    monkeypatch.setattr(cli, "_turn_factory", real_factory)
+    monkeypatch.setattr(Settings, "ai_provider", None)
     assert cli.main(["eval"]) == 1
     assert harness.evaluated == []
     assert "AI_PROVIDER is not set" in capsys.readouterr().err
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_an_empty_ai_small_model_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(monkeypatch, tenants=["code-invention"])
+    monkeypatch.setattr(Settings, "ai_small_model", "")
+    assert cli.main(["eval"]) == 1
+    assert harness.evaluated == []
+    assert "AI_SMALL_MODEL is not set" in capsys.readouterr().err
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_staging_without_passwords_or_cases_skips_with_exit_0(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    from aiad.config import Settings as RealSettings
+
+    for name in ("AIAD_OWNER_DB_PASSWORD", "AIAD_WORKER_DB_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    settings = RealSettings(
+        aiad_env="staging",
+        aiad_app_db_password=SecretStr("app"),
+        session_secret=SecretStr("s" * 32),
+        _env_file=None,
+    )
+    with pytest.raises(ValueError):  # the passwords are really missing
+        settings.owner_database_url()
+
+    def no_engine(*_a: object) -> object:
+        raise AssertionError("a run without cases opens no engine")
+
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setattr(cli, "SYNTHETIC_CASES", tmp_path / "missing")
+    monkeypatch.setattr(cli, "create_async_engine", no_engine)
+    monkeypatch.setattr(cli, "create_worker_engine", no_engine)
+    assert cli.main(["eval"]) == 0
+    assert "eval skipped" in capsys.readouterr().out
 
 
 @pytest.mark.req("REQ-041")
@@ -176,7 +220,7 @@ def test_req041_missing_case_files_skip_with_a_warning_and_exit_0(
     assert "no evaluation cases found, eval skipped" in captured.out
     assert captured.err == ""
     assert "eval skipped" in caplog.text
-    assert harness.owner.disposed and harness.worker.disposed
+    assert not harness.owner.disposed and not harness.worker.disposed  # no engine was opened
 
 
 @pytest.mark.req("REQ-041")

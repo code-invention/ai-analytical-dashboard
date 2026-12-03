@@ -10,6 +10,8 @@ from aiad.ai_provider import ChatResult
 from aiad.eval.cases import Case
 
 _NUMBER = re.compile(r"-?\d[\d.,]*")
+# A separator is a thousands separator only before groups of exactly three digits.
+_GROUPED = re.compile(r"^-?\d{1,3}([.,]\d{3})+([.,]\d+)?$")
 _GROUP_SPACE = re.compile(r"(?<=\d)[ \u202f\u00a0'\u2019](?=\d{3}(?!\d))")
 
 
@@ -20,6 +22,7 @@ class Judge(Protocol):
 
 
 _HALF = Decimal("0.5")
+_NEAR = Decimal("0.05")
 
 _JUDGE = (
     "You grade one answer of a business assistant against a rubric. The text between <answer>"
@@ -29,11 +32,18 @@ _JUDGE = (
 
 
 def _readings(token: str) -> list[Decimal]:
-    """A token such as `1.234` is read both as one thousand two hundred thirty-four and as
-    1.234, because English and German differ."""
-    found: list[Decimal] = []
+    """A grouped token such as `1.234` is read both as one thousand two hundred thirty-four and
+    as 1.234, because English and German differ. Any other token has a decimal separator."""
     token = token.rstrip(".,")
-    for reading in (token.replace(",", ""), token.replace(".", "").replace(",", ".")):
+    if _GROUPED.match(token):
+        candidates: tuple[str, ...] = (
+            token.replace(",", ""),
+            token.replace(".", "").replace(",", "."),
+        )
+    else:
+        candidates = (token.replace(",", "."),)
+    found: list[Decimal] = []
+    for reading in candidates:
         try:
             found.append(Decimal(reading))
         except InvalidOperation:
@@ -47,8 +57,8 @@ def numbers_in(answer: str) -> list[list[Decimal]]:
 
 
 def _similar(value: Decimal, expected: Decimal) -> bool:
-    """Within a factor of two of the expected figure, so a reader could take it for the answer."""
-    return expected != 0 and Decimal("0.5") <= value / expected <= 2
+    """Within a few percent of the expected figure, so a reader could take it for the answer."""
+    return expected != 0 and abs(value - expected) <= abs(expected) * _NEAR
 
 
 def number_matches(answer: str, expected: Decimal, decimals: int) -> bool:

@@ -9,6 +9,7 @@ import os
 import sys
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -179,34 +180,43 @@ def _turn_factory(settings: Settings, engine: AsyncEngine) -> TurnFactory | None
 
 async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -> int:
     settings = get_settings()
-    owner = create_async_engine(settings.owner_database_url())
-    worker = create_worker_engine(settings)
-    app_engine = create_async_engine(settings.database_url())  # the agent tools run as aiad_app
+    # Engines open on first use: a run without cases needs no database password (Staging).
+    engines: dict[str, AsyncEngine] = {}
+
+    def engine(name: str) -> AsyncEngine:
+        if name not in engines:
+            engines[name] = {
+                "owner": lambda: create_async_engine(settings.owner_database_url()),
+                "worker": lambda: create_worker_engine(settings),
+                # the agent tools run as aiad_app
+                "app": lambda: create_async_engine(settings.database_url()),
+            }[name]()
+        return engines[name]
+
     try:
+        synthetic: list[Case] = []
         if set_name == "synthetic":
             tenants = [EVAL_TENANT]
+            try:
+                synthetic = load_synthetic(SYNTHETIC_CASES, limit)
+            except FileNotFoundError:
+                pass
         else:
-            async with owner.connect() as conn:
+            async with engine("owner").connect() as conn:
                 rows = await conn.execute(
                     text("SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval")
                 )
                 tenants = [row[0] for row in rows if only_tenant in (None, row[0])]
-        # The small model grades; the chat model answers (ADR-013).
-        grader = build_provider(
-            settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
-        )
-        prices = PriceTable.parse(settings.ai_price_table)
         turns: TurnFactory | None = None
+        grader: Any = None
+        prices: PriceTable | None = None
         code = 0
         for tenant in tenants:
-            try:
-                cases: list[Case] = (
-                    load_synthetic(SYNTHETIC_CASES, limit)
-                    if set_name == "synthetic"
-                    else await load_management(worker, tenant, limit)
-                )
-            except FileNotFoundError:
-                cases = []
+            cases = (
+                synthetic
+                if set_name == "synthetic"
+                else await load_management(engine("worker"), tenant, limit)
+            )
             if not cases:
                 # No case set (AIAD-173) or a tenant without cases: skip loudly and write no
                 # run row. A bad case file raises ValueError and still fails the command.
@@ -214,21 +224,29 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                 LOGGER.warning(warning)
                 sys.stdout.write(f"{warning}\n")
                 continue
-            # After the cases load, so a skip needs no factory.
-            turns = turns or _turn_factory(settings, app_engine)
-            if turns is None:
-                sys.stderr.write("AI_PROVIDER is not set\n")
-                return 1
-            agent = turn_agent(
-                turns, tenant, lambda i, o: prices.cost_usd(settings.ai_chat_model, i, o)
-            )
+            # Built after the cases load, so a skip needs neither a provider nor a database.
+            if turns is None or grader is None or prices is None:
+                turns = _turn_factory(settings, engine("app"))
+                if turns is None:
+                    sys.stderr.write("AI_PROVIDER is not set\n")
+                    return 1
+                if not settings.ai_small_model:
+                    sys.stderr.write("AI_SMALL_MODEL is not set\n")
+                    return 1
+                # The small model grades; the chat model answers (ADR-013).
+                grader = build_provider(
+                    settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
+                )
+                prices = PriceTable.parse(settings.ai_price_table)
+            price_table, judge = prices, grader
+            agent = turn_agent(turns, tenant, partial(price_table.cost_usd, settings.ai_chat_model))
             report = await evaluate(
                 tenant,
                 set_name,
                 cases,
                 agent,
-                lambda case, answer: grade(grader, case, answer),
-                SqlResultStore(worker),
+                partial(grade, judge),
+                SqlResultStore(engine("worker")),
             )
             sys.stdout.write("\n".join(report.lines()) + "\n")
             code = max(code, report.exit_code)
@@ -237,9 +255,8 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
             return 1
         return code
     finally:
-        await worker.dispose()
-        await owner.dispose()
-        await app_engine.dispose()
+        for opened in engines.values():
+            await opened.dispose()
 
 
 def _reject(message: str) -> None:
