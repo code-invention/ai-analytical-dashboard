@@ -1,0 +1,33 @@
+---
+key: AIAD-300
+type: task
+title: Replace the client UUID field in the dashboard filter bar with an
+  accessible client select
+status: backlog
+parent: AIAD-39
+labels:
+  - frontend
+  - risk:low
+  - sprint-2
+estimate: M
+rank: 2430
+---
+## Goal
+The dashboard filter bar lets the user pick one or more clients by name from `GET /api/clients` in an accessible select (WCAG 2.1 AA, REQ-076), in place of the free-text client UUID field from AIAD-181 (PR #186). The filter still sends client IDs to `POST /api/query` (REQ-027).
+
+Brief: [docs/tasks/AIAD-300.md](../../tasks/AIAD-300.md) · Requirements: REQ-027, REQ-076 · Sprint: 2 · Branch: `feat/AIAD-300-client-filter-select`
+
+## Areas likely touched
+- `frontend/src/features/dashboards/FilterBar.tsx`, `FilterBar.test.tsx`, `strings.ts`
+- `frontend/src/features/dashboards/api.ts` (or a new `clients` query hook)
+
+## Acceptance checks
+- Given the client list from `GET /api/clients`, when I pick clients by name and apply, then every widget that supports the client dimension applies the filter with their IDs (REQ-027).
+- Given only a keyboard and a screen reader, when I use the client select, then I can open it, search, pick and remove clients, and hear the selection (REQ-076).
+
+## Dependencies
+- AIAD-181
+- AIAD-182
+
+## Log
+- 2026-12-03 (planner): created (sprint-2 review 2026-12-03 of AIAD-181, PR #186)
