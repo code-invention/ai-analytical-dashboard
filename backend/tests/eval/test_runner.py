@@ -1,12 +1,16 @@
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 
 from aiad.ai_provider import ChatResult, ModelProviderError, Usage
+from aiad.api.chat import Turn
 from aiad.eval.cases import Case, load_synthetic
 from aiad.eval.grading import grade, number_matches
 from aiad.eval.runner import (
@@ -17,7 +21,9 @@ from aiad.eval.runner import (
     SqlResultStore,
     evaluate,
     run_cases,
+    turn_agent,
 )
+from aiad.tenancy.context import TenantContext
 
 ZERO = Usage(0, 0, Decimal(0))
 
@@ -267,3 +273,36 @@ async def test_req041_stored_management_results_contain_no_answer_text(
     assert [p["answer_text"] for p in session.params] == [None]
     await store.save(UUID(int=1), "eval", "synthetic", rows)
     assert [p["answer_text"] for p in session.params] == ["text"]
+
+
+class FakeGraph:
+    async def ainvoke(self, _state: object, config: Any) -> dict[str, Any]:
+        for callback in config["callbacks"]:
+            message = AIMessage("The total is 42.", usage_metadata=_USAGE)
+            await callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+        return {"messages": [AIMessage("The total is 42.")]}
+
+
+_USAGE: Any = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.req("REQ-072")
+@pytest.mark.asyncio
+async def test_req041_req072_the_turn_agent_returns_the_answer_with_tokens_and_cost() -> None:
+    seen: list[TenantContext] = []
+
+    @asynccontextmanager
+    async def turns(context: TenantContext) -> AsyncIterator[Turn]:
+        seen.append(context)
+        yield Turn(graph=FakeGraph())  # type: ignore[arg-type]
+
+    agent = turn_agent(turns, "eval", lambda i, o: Decimal(i + o) / 1000)
+    answer = await agent("What is the total?")
+    assert (answer.text, answer.input_tokens, answer.output_tokens) == (
+        "The total is 42.",
+        100,
+        20,
+    )
+    assert answer.cost_usd == Decimal("0.12")
+    assert (seen[0].tenant_id, seen[0].roles) == ("eval", ("management",))
