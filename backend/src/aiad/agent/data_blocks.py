@@ -5,6 +5,7 @@ escaped, so text from a source cannot close the block or open another one.
 """
 
 import json
+import re
 from collections.abc import Mapping
 from html import escape
 from typing import Any
@@ -16,3 +17,19 @@ def data_block(source: str, id: str, body: Mapping[str, Any], **attrs: str | Non
     pairs = {"source": source, "id": id, **{k: v for k, v in attrs.items() if v}}
     head = " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in pairs.items())
     return f"<data {head}>\n{text}\n</data>"
+
+
+# A body holds no `<` (data_block escapes it), so this match proves a text is whole blocks only.
+_BLOCK = r"<data [^<>]*>\n[^<]*\n</data>"
+_BLOCKS = re.compile(rf"{_BLOCK}(\n{_BLOCK})*")
+
+
+def wrap(source: str, id: str, content: str) -> str:
+    """The form of a tool result for the model: blocks pass as they are, other text is quoted.
+
+    Every tool result goes through here, so a tool that forgets to quote its output cannot
+    hand source text to the model as plain text (REQ-069).
+    """
+    if _BLOCKS.fullmatch(content):
+        return content
+    return data_block(source, id, {"text": content})

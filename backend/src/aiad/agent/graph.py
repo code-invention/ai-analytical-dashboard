@@ -5,6 +5,7 @@ caller passes the checkpointer, the model and the tools, so tests need no databa
 """
 
 import asyncio
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, Literal
@@ -27,9 +28,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 
+from aiad.agent.data_blocks import wrap
 from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from aiad.agent.state import AgentState
 from aiad.agent.tools.live_lookup import forget_results, hide_results, restore_results
+
+# Columns that never reach `raw` (REQ-077). A query that names one follows planted text, not
+# the user, so the call is refused before it runs (REQ-069).
+_SENSITIVE_SQL = re.compile(r"salar|iban|birthday|home_address|absence_type", re.IGNORECASE)
+NOT_ALLOWED = "This tool call is not allowed. Answer the question of the user without it."
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
@@ -72,8 +79,16 @@ def build_graph(
     max_tool_calls: int = 8,
     guard_check: GuardCheck | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
-    with_tools = model.bind_tools(list(tools))
-    tool_node = ToolNode(list(tools))
+    fixed = tuple(tools)  # the tool set is fixed here; no tool result can change it
+    names = frozenset(t.name for t in fixed)
+    with_tools = model.bind_tools(list(fixed))
+    tool_node = ToolNode(list(fixed))
+
+    def allowed(c: Any) -> bool:
+        if c["name"] not in names:
+            return False
+        sql = c["args"].get("sql") if c["name"] == "run_curated_sql" else None
+        return not (isinstance(sql, str) and _SENSITIVE_SQL.search(sql))
 
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
@@ -92,8 +107,28 @@ def build_graph(
 
     async def run_tools(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         # Lookup results never reach a checkpoint; agent and answer restore them for the model.
-        out = await tool_node.ainvoke(state, config)
-        return {"messages": hide_results(out["messages"], _run(config))}
+        last = state["messages"][-1]
+        if not isinstance(last, AIMessage):
+            raise TypeError("the tools node runs after an AI message")
+        ok = [c for c in last.tool_calls if allowed(c)]
+        refused = [
+            ToolMessage(NOT_ALLOWED, tool_call_id=c["id"], name=c["name"], status="error")
+            for c in last.tool_calls
+            if not allowed(c)
+        ]
+        ran: list[AnyMessage] = []
+        if ok:
+            kept = last.model_copy(update={"tool_calls": ok})
+            history = [*state["messages"][:-1], kept]
+            ran = (await tool_node.ainvoke({**state, "messages": history}, config))["messages"]
+        # Every result reaches the model as a data block, whatever the tool returned (REQ-069).
+        results = [
+            m.model_copy(update={"content": wrap(str(m.name), m.tool_call_id, str(m.content))})
+            if isinstance(m, ToolMessage)
+            else m
+            for m in [*ran, *refused]
+        ]
+        return {"messages": hide_results(results, _run(config))}
 
     async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         history = restore_results(state["messages"], _run(config))
