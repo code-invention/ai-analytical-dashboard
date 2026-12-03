@@ -62,8 +62,8 @@ def stored_hits(db: str, marker: str) -> tuple[int, int]:  # noqa: F811
             ("checkpoint_blobs", "blob"),
             ("checkpoint_writes", "blob"),
         ):
-            sql = (  # noqa: S608
-                f"SELECT count(*) FROM agent.{table}"
+            sql = (
+                f"SELECT count(*) FROM agent.{table}"  # noqa: S608
                 f" WHERE position(convert_to(:m, 'UTF8') in {column}) > 0"
             )
             hits += conn.execute(text(sql), {"m": marker}).scalar_one()
