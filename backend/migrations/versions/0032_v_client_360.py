@@ -58,6 +58,7 @@ GROUP BY p.tenant_id, p.client_id, te.person_id, pe.name, te.entry_date
 """,
     # Open deals of the HubSpot companies linked to the client. The HubSpot sync stores the stage,
     # not a status, so a deal is open unless its status or stage says won, lost or closed.
+    # Limit: a closed deal in a custom HubSpot pipeline has another stage ID and counts as open.
     "v_client_360_deal": """
 SELECT c.tenant_id, c.id AS client_id, d.id AS deal_id, d.name AS deal_name, d.stage, d.amount,
        d.currency, d.close_date
