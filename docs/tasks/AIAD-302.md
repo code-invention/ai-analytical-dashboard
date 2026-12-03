@@ -2,7 +2,7 @@
 
 **Story:** AIAD-54 · **Requirement IDs:** REQ-042, REQ-043, REQ-035 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — The task adds an authorization check on a dashboard ID that the client sends, and it sends widget specs of that dashboard to the model provider (through `propose_widget` and `load_current`). It adds no migration and no config. Writes still go only through the approvals API of AIAD-176. The PR merges only after the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-301 (the agent builder and `app.state.chat_turns`). Only AIAD-301 PR A (`feat/AIAD-301-agent-composition-root`) is needed, but `promote` starts this task when the AIAD-301 item is `done`, that is, after PR B merges.
+**Depends on:** AIAD-301 (the agent builder and `app.state.chat_turns`). It does not need AIAD-304 (live lookups).
 **Related:** AIAD-175 (`propose_widget`, done), AIAD-176 (approvals API, ready), AIAD-177 (proposal card in the chat, backlog). This task does not depend on them, and they do not depend on it. The full flow "AI proposes, user approves, widget appears" works when AIAD-301, AIAD-302, AIAD-176 and AIAD-177 are all done; the last of them runs the end-to-end check.
 **Branch:** `feat/AIAD-302-chat-dashboard-id` off `development`
 **ADRs:** ADR-006 (agent framework), ADR-003 (RLS)
