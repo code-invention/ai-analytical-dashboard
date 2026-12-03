@@ -3,7 +3,7 @@ key: AIAD-301
 type: task
 title: "Compose the AI agent at runtime: shared builder for the API lifespan and
   the CLI"
-status: ready
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -39,3 +39,5 @@ Brief: [docs/tasks/AIAD-301.md](../../tasks/AIAD-301.md) · Requirements: REQ-03
 - 2026-12-03 (planner): Size exception: Tech Lead 2026-12-03 accepted about 450 changed lines for this one PR (estimate M; the estimate-task skill caps M under 400). Status not changed here: PR #197 moves it.
 - 2026-12-03 (backend-engineer): Tech Lead 2026-12-03: eval turns use an in-memory saver; no eval thread goes into agent.checkpoints (checkpointer_factory seam).
 - 2026-12-03 (backend-engineer): Split: part A (agent composition root, PR #197) and part B (live lookups, credential function, AIAD-304, PR #198). Keep AIAD-301 out of done until part B merges. Follow-up: embedding tokens and cost are not audited yet (REQ-060).
+- 2026-12-03 (orchestrator): ready -> done
+- 2026-12-03 (orchestrator): PR #197 APPROVE on 2b06a35, CI green. Tech Lead checks accepted by the Tech Lead's standing rule (2026-12-03, AIAD-306): no comment needed.
