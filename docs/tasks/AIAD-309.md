@@ -1,0 +1,79 @@
+# AIAD-309: Resume the agent graph after an approval through the job queue
+
+**Story:** AIAD-55 · **Requirement IDs:** REQ-043, REQ-055, REQ-060, REQ-067 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Risk:** risk:high — It drives the only AI-triggered write path (the agent turn after a widget approval), runs model calls from a background job, and may need a role or environment change for the process that runs the job. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03).
+**Depends on:** AIAD-176 (approvals API, PR #203; after the Tech Lead decision of 2026-12-04 it only commits the decision and does not resume the graph)
+**Branch:** `feat/AIAD-309-approval-resume-job` off `development`
+**ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
+**Origin:** Tech Lead decision 2026-12-04 (relayed by the main session) after five code reviews of PR #203 (AIAD-176).
+
+## Goal
+After a user approves or rejects a widget proposal, the paused agent turn finishes reliably: the decision transaction enqueues one durable job, and a single consumer resumes the LangGraph checkpoint by interrupt ID with the stored decision. A process restart, a model error or the monthly cost cap never loses the resume, never runs it twice at the same time, and never applies a widget (the widget is already applied, or not, by the committed decision).
+
+## Context
+- **Decision path (AIAD-176, PR #203).** `POST /api/approvals/{id}/approve|reject` in `backend/src/aiad/api/approvals.py` and `backend/src/aiad/dashboards/apply.py` commit one transaction: claim the pending row of `app.widget_proposal` (`UPDATE ... WHERE status = 'pending' RETURNING`), write the widget as `aiad_app` (approve only), write the audit row. The cut-down PR #203 does not resume the graph. Read the merged code first; names may differ from this brief.
+- **Earlier resume code, for reference only:** PR #203 head `82115e6` (`git show 82115e6:backend/src/aiad/api/approvals.py`): `_scan`, `_resume_all`, `_stale_plans` and the GET retry. Do not bring back the GET retry or the `BackgroundTask`.
+- **Failure cases to cover.** Read the five `## Code review` comments on PR #203 (`gh pr view 203 --comments`). In short:
+  1. The checkpointer uses its own autocommit connection (`backend/src/aiad/agent/checkpointer.py`), so the resume is never part of the decision transaction. The decision commits first; the resume follows.
+  2. A bare `Command(resume=...)` on the session thread can give the decision to the wrong interrupt (a stale proposal P1, or parallel proposals P1 and P2 in one turn). Resume by interrupt ID.
+  3. On resume, `propose_widget` is bound only when the turn factory gets `dashboard_id` (`backend/src/aiad/agent/compose.py`, `tools_for` and `factory(context, *, dashboard_id=None)`). Without it, `allowed()` in `backend/src/aiad/agent/graph.py` refuses the call and the model hears `NOT_ALLOWED`.
+  4. The resume model call must respect the cost cap: `CapGuard.ensure_under_cap` in `backend/src/aiad/agent/guard.py` raises `CapReachedError`. The graph `guard` node runs only from `START`, so it does not protect a resume.
+  5. A GET that starts model runs is a side effect on a safe method (REQ-068) and lets two GETs resume the same checkpoint at once.
+  6. A later chat message removes the unanswered tool call (`_dangling_calls` in `graph.py`), so the interrupt of an old proposal can be gone.
+- **Job queue (ADR-007, `docs/architecture.md` §5).** `app.job` (migration `0010_job_queue.py`), `backend/src/aiad/sync/queue.py`: `enqueue(session, tenant_id, kind, lane, payload=, dedupe_key=, run_after=)` inserts in the caller's transaction (one open job per tenant and `dedupe_key`); `claim` uses `FOR UPDATE SKIP LOCKED` with a lease and fences a stale holder by `attempts`; `fail(..., retry=True)` requeues with `backoff()` (30 s doubling, capped at 1 h) until `max_attempts`; `complete` ends it. Handlers by kind: `build_registry` in `backend/src/aiad/worker.py`; the loop with heartbeat is `backend/src/aiad/sync/worker.py`.
+- **Proposal and interrupt.** `backend/src/aiad/agent/tools/propose_widget.py` pauses with `interrupt({"proposal": proposal})`; the proposal ID derives from stable inputs. The thread is `thread_id(tenant_id, user_id, session_id)` from `aiad.agent.checkpointer`. `graph.aget_state(config).interrupts` lists the pending interrupts with their IDs.
+
+## Design point to settle first (needs Tech Lead confirmation through the Orchestrator)
+The resume needs the agent composition (model, tools, checkpointer in schema `agent`). Today only `aiad_app` has read and write on schema `agent` and is a member of `aiad_ai` (migration `0001_roles_schemas.py`). The `worker` service runs as `aiad_worker`, which sees all tenants in `app.job` but has no `agent` access and no `AIAD_APP_DB_PASSWORD`. `aiad_app` sees `app.job` for its own tenant only. Choose one and write a short design note on the item before code:
+- **(i) Consumer in the worker:** the worker gets an `aiad_app` engine for the agent turn (new `AIAD_APP_DB_PASSWORD` on the `worker` service in `deploy/compose.yaml`, an always-check path). The claim stays with `aiad_worker`.
+- **(ii) Consumer in the api process:** a small claim loop for `kind = agent.resume` only, with an `aiad_worker` engine for the claim (the api gets `AIAD_WORKER_DB_PASSWORD` with AIAD-174) and the existing `aiad_app` composition for the turn.
+- Any new grant, migration, role membership or service variable is a change the Orchestrator confirms with the Tech Lead before the engineer writes it. If the change grows past one PR, split it: (1) enqueue in the decision transaction plus the handler with tests, (2) the deploy wiring.
+
+## Behaviour
+- **Enqueue.** In the decision transaction of approve and reject (same session, same tenant context), call `enqueue(..., kind="agent.resume", lane="high", dedupe_key=f"agent.resume:{proposal_id}", payload={...})`. The payload holds only IDs and the decision: `proposalId`, `sessionId`, `dashboardId`, `interruptId` (if AIAD-176 stores it; else the handler finds it, see below), `approved`. No spec, question or answer text. If the decision rolls back, no job exists.
+- **Handler.** Load the proposal row (tenant context of the job, user of the proposal). Build the `TenantContext` of the proposing user. Then:
+  1. `cap_guard.ensure_under_cap(context)`. On `CapReachedError`: `fail(..., retry=True)` (backoff); when attempts are used up, the job ends `failed` and the decision stays committed. Log `agent_resume_capped` with tenant and job only.
+  2. Open the turn with `factory(context, dashboard_id=<proposal dashboard>)`, so `propose_widget` is bound.
+  3. `aget_state` on the thread; find the interrupt whose `value["proposal"]["id"]` equals the proposal ID. Resume that interrupt by its ID with `{"approved": <decision>}` (check the LangGraph 1.x API for resume by interrupt ID, for example `Command(resume={interrupt_id: value})`, and prove it with a test that has two parallel proposals).
+  4. If no interrupt for this proposal exists (dropped by a later message, or already resumed), `complete` the job without a model call and log `agent_resume_no_interrupt`. Do not retry.
+  5. A model or checkpointer error: `fail(..., retry=True)`. The decision and the widget do not change on any retry.
+- **Single consumer.** The `dedupe_key` allows one open job per proposal. Two jobs on the same thread (parallel proposals) must not resume at the same time: hold a lock per thread (for example `pg_try_advisory_lock` on a hash of the thread ID on a dedicated connection); on contention, requeue with backoff without a model call.
+- **Durability.** The job row commits with the decision, and the lease and fence in `queue.py` hand a job of a crashed process to the next claim. Do not keep resume state in memory.
+- **No state change on GET.** `GET /api/approvals` starts no resume and enqueues no job.
+- **Audit.** The resumed turn runs with the `AuditCallback` of the factory (REQ-055), so its model and tool calls get audit rows as in a chat turn.
+
+## Files to change or add
+- `backend/src/aiad/dashboards/apply.py` (enqueue in the decision transaction), `backend/src/aiad/api/approvals.py` (only if the enqueue sits there)
+- `backend/src/aiad/agent/resume.py` (new: the `agent.resume` handler), `backend/src/aiad/worker.py` or the api lifespan (registration, per the design point)
+- Tests: `backend/tests/agent/test_resume.py` (new), `backend/tests/api/test_approvals.py`
+- Only after Tech Lead confirmation: `deploy/compose.yaml`, `deploy/.env.example`, a migration
+- Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/`, `deploy/`, `eval/cases/`.
+- Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
+
+## Constraints
+- Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
+- The agent keeps no write path to `app` (REQ-067). The resume never writes or changes a widget; only the committed decision does.
+- Logs carry only allow-listed keys (`aiad/logging.py`): no proposal spec, question, answer or SQL text.
+- Do not change the claim, hash or same-user checks of AIAD-176.
+- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows (see the design point).
+- Stack per ADR-001; no new runtime dependency.
+
+## Out of scope
+- The preview card in the chat (AIAD-177) and the OpenAPI responses (AIAD-308).
+- Registration of proposals on GET and the 50-session scan limit of AIAD-176; note a gap as a comment on the item.
+- Showing the resumed answer in an open chat (push to the browser). The answer is in the session history when the user reopens it.
+
+## Done when
+- [ ] The design note (consumer process and any grant or variable change) is on the item, and the Orchestrator recorded the Tech Lead confirmation in the item Log.
+- [ ] Given an approve, when the decision commits, then exactly one `agent.resume` job exists for the proposal; given a decision that rolls back, then no job exists (REQ-043).
+- [ ] Given a queued job, when the handler runs, then the thread resumes the interrupt of this proposal with the decision, `propose_widget` returns `approved` or `rejected` (not `NOT_ALLOWED`), and the turn ends (REQ-043).
+- [ ] Given two proposals pending in one turn, when P1 is approved and P2 rejected, then each interrupt gets its own decision, and the two resumes never run at the same time.
+- [ ] Given a later chat message that dropped the interrupt, when the job runs, then it completes without a model call, and the widget and decision stay as committed.
+- [ ] Given the cost cap is reached, when the job runs, then no model call happens and the job is requeued with backoff; when attempts are used up, it ends `failed` (REQ-060).
+- [ ] Given a model error on the resume, when the job runs, then it is retried with backoff up to `max_attempts`, and no retry writes a second widget or a second decision audit row.
+- [ ] Given a worker that stops in the middle of a resume, when the lease expires, then another claim runs the job (fenced by `attempts`).
+- [ ] Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts.
+- [ ] Tests: pytest with a fake model and the real checkpointer on the test database; names contain REQ-043 (and REQ-060 for the cap). Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-043")`), so `node scripts/trace.mjs` links it.
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/api/test_approvals.py`
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; merge checklist in the `code-host` skill all green (risk:high, ADR-014).
+- [ ] Item AIAD-309 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

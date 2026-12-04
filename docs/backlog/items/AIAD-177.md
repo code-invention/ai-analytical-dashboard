@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-177.md](../../tasks/AIAD-177.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-04 (planner): No dependency on AIAD-309: the card needs only the committed decision of AIAD-176 (the widget is applied, or not, before any resume). The resumed chat answer is not in this task's acceptance checks.
