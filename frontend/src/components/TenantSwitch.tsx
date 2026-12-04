@@ -24,15 +24,15 @@ export function TenantSwitch({ me }: { me: Me }) {
 
   if (me.tenants.length < 2) {
     return (
-      <p>
+      <p className="rounded-md border border-border-default bg-bg-subtle px-3 py-2 text-body">
         <span className="text-text-secondary">{strings.tenantLabel}: </span>
         <strong>{me.activeTenant.name}</strong>
       </p>
     );
   }
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-text-secondary">
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-caption text-text-muted">
         {strings.tenantLabel}
       </label>
       <select
@@ -40,7 +40,7 @@ export function TenantSwitch({ me }: { me: Me }) {
         value={me.activeTenant.id}
         disabled={switchTenant.isPending}
         onChange={(e) => switchTenant.mutate(e.target.value)}
-        className="rounded-xs border border-border-control px-2 py-1"
+        className="h-9 w-full rounded-md border border-border-control bg-bg-surface px-2 text-body"
       >
         {me.tenants.map((t) => (
           <option key={t.id} value={t.id}>
@@ -48,7 +48,7 @@ export function TenantSwitch({ me }: { me: Me }) {
           </option>
         ))}
       </select>
-      {switchTenant.isError && <span role="alert">{strings.tenantSwitchFailed}</span>}
+      {switchTenant.isError && <span role="alert" className="text-caption text-error-fg">{strings.tenantSwitchFailed}</span>}
     </div>
   );
 }

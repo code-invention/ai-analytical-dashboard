@@ -24,9 +24,12 @@ test('[REQ-076] [REQ-083] shell has no serious or critical axe violation', async
 test('[REQ-076] every shell control gets a visible focus by keyboard', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('main')).toBeVisible();
-  for (const name of ['Skip to main content', 'Home']) {
+  for (const control of [
+    page.getByRole('link', { name: 'Skip to main content' }),
+    page.getByRole('combobox', { name: 'Tenant' }),
+    page.getByRole('link', { name: 'Home', exact: true }).first(),
+  ]) {
     await page.keyboard.press('Tab');
-    const control = page.getByRole('link', { name });
     await expect(control).toBeFocused();
     const { outlineStyle, outlineWidth } = await control.evaluate((el) => {
       const style = getComputedStyle(el);

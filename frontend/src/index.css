@@ -219,3 +219,18 @@
 .react-resizable-hide > .react-resizable-handle {
   display: none;
 }
+
+/* Skeleton pulse (AIAD-314): 1.4 s opacity, none under reduced motion. */
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.skeleton {
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
