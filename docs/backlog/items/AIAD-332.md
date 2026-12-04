@@ -3,7 +3,7 @@ key: AIAD-332
 type: task
 title: Resolve a person name to the person ID in resolve_entity, so the chat can
   answer "hours for <name>"
-status: in_progress
+status: in_review
 parent: AIAD-50
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2134
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/240
 ---
 ## Goal
 The chat agent maps a person name to the AIAD person ID with `resolve_entity` (new `person` kind, tenant-scoped through RLS) and uses that ID as the `person` filter of `get_metric`, so "hours for <name>" gets a number. An ambiguous name makes the agent ask which person is meant; an unknown name makes it say so. Today the person filter takes only a UUID and no tool maps a name to it (seen on Dev, Tech Lead 2026-12-04).
@@ -39,3 +40,4 @@ Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-03
 - 2026-12-04 (planner): backlog -> ready
 - 2026-12-04 (planner): brief fixed after the PR #215 review (PII column inventory, downgrade, kind-filter check, tool table row)
 - 2026-12-04 (backend-engineer): ready -> in_progress
+- 2026-12-04 (backend-engineer): in_progress -> in_review
