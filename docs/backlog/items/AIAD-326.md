@@ -3,7 +3,7 @@ key: AIAD-326
 type: task
 title: "Turn Home into a landing page: freshness, start cards, recent dashboards
   and conversations"
-status: in_review
+status: done
 parent: AIAD-95
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-326.md](../../tasks/AIAD-326.md) · Requirements: REQ-08
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
 - 2026-12-04: Follow-up: deep link from a recent conversation row to that conversation (chat page has no per-session route yet); rows are plain text until then.
+- 2026-12-04 (orchestrator): in_review -> done
