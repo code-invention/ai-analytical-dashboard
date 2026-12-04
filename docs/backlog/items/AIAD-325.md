@@ -3,7 +3,7 @@ key: AIAD-325
 type: task
 title: "Lay out the Management Overview like dashboard template A: KPI row,
   chart split and table"
-status: ready
+status: done
 parent: AIAD-41
 labels:
   - frontend
@@ -40,3 +40,7 @@ Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-02
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (planner): Moved back to backlog: now depends on AIAD-335, which builds the Jira and HubSpot hide rule in DashboardView (widget sources from the dashboard API; Tech Lead decision 2026-12-04, relayed by the Orchestrator). The brief drops its own rule and the useDashboardQuery change; promote moves it to ready when AIAD-335 is done.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review (https://github.com/code-invention/ai-analytical-dashboard/pull/243)
+- 2026-12-04 (orchestrator): Orchestrator decision 2026-12-04: row 2 is Billable ratio per team (w4) then Hours per team (w8), not the brief's order. Reason: with HubSpot off, the AIAD-335 rule hides Deals and verticalCompactor in DashboardGrid.tsx re-packs the grid, which pulled the w4 chart into the empty KPI columns 8-11 (Done-when 4). The swap keeps Done-when 4 with JSON layout values only. Deviation from frame A is reported to the Tech Lead. A general fix for compaction after hidden widgets is out of scope.
+- 2026-12-04 (orchestrator): in_review -> done

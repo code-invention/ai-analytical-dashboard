@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal
 from uuid import uuid4
 
-from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.callbacks import BaseCallbackHandler, adispatch_custom_event
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
@@ -46,6 +46,8 @@ _BLOCK_SOURCES = frozenset({*FACTORIES, "teamos", "client", "project"})
 # Lines the server writes itself; they stay outside the quoting (REQ-038).
 _NOTES = frozenset({ASK, NO_MATCH, NO_RESULT, UNAVAILABLE})
 NOT_ALLOWED = "This tool call is not allowed. Answer the question of the user without it."
+# Custom event for each refused call; the audit callback writes the row (REQ-055).
+TOOL_REFUSED_EVENT = "aiad_tool_refused"
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
@@ -99,11 +101,12 @@ def build_graph(
     def quote(m: ToolMessage) -> str:
         return wrap(str(m.name), m.tool_call_id, str(m.content), sources=sources, notes=_NOTES)
 
-    def allowed(c: Any) -> bool:
+    def refusal(c: Any) -> str | None:
+        """The reason the guard refuses a call, or None when the call may run."""
         if c["name"] not in names:
-            return False
+            return "not_in_allowlist"
         sql = c["args"].get("sql") if c["name"] == "run_curated_sql" else None
-        return not (isinstance(sql, str) and names_sensitive_data(sql))
+        return "sensitive_sql" if isinstance(sql, str) and names_sensitive_data(sql) else None
 
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
@@ -125,12 +128,19 @@ def build_graph(
         last = state["messages"][-1]
         if not isinstance(last, AIMessage):
             raise TypeError("the tools node runs after an AI message")
-        ok = [c for c in last.tool_calls if allowed(c)]
-        refused = [
-            ToolMessage(NOT_ALLOWED, tool_call_id=c["id"], name=c["name"], status="error")
-            for c in last.tool_calls
-            if not allowed(c)
-        ]
+        ok = [c for c in last.tool_calls if refusal(c) is None]
+        refused: list[ToolMessage] = []
+        for c in last.tool_calls:
+            reason = refusal(c)
+            if reason is None:
+                continue
+            # The event holds the tool name and the reason only, never the arguments.
+            await adispatch_custom_event(
+                TOOL_REFUSED_EVENT, {"tool": c["name"], "reason": reason}, config=config
+            )
+            refused.append(
+                ToolMessage(NOT_ALLOWED, tool_call_id=c["id"], name=c["name"], status="error")
+            )
         ran: list[AnyMessage] = []
         if ok:
             kept = last.model_copy(update={"tool_calls": ok})

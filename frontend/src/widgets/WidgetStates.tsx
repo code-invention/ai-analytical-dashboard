@@ -14,7 +14,7 @@ export function EmptyWidget({ notConnected = false }: { notConnected?: boolean }
   );
 }
 
-export function ErrorWidget({ onRetry }: { onRetry: () => void }) {
+export function ErrorWidget({ onRetry }: { onRetry?: () => void }) {
   return <ErrorState title={s.errorTitle} description={s.errorDescription} onRetry={onRetry} />;
 }
 
