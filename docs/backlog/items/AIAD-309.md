@@ -15,13 +15,13 @@ After approve or reject (AIAD-176, PR #203, which only commits the decision), th
 
 Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · Sprint: 2 · Branch: `feat/AIAD-309-approval-resume-job`
 
-Design point first: the process that runs the consumer (worker with an `aiad_app` engine, or the api with an `aiad_worker` claim). Any new grant, migration or service variable needs Tech Lead confirmation through the Orchestrator before code (see the brief).
+Consumer process (TL decision relayed by the main session, 2026-12-04): option (i). The `worker` claims the job from `app.job` and does the resume through an `aiad_app` engine (RLS); the `worker` service gets `AIAD_APP_DB_PASSWORD`.
 
 ## Areas likely touched
 - `backend/src/aiad/dashboards/apply.py` (enqueue in the decision transaction), `backend/src/aiad/api/approvals.py`
-- `backend/src/aiad/agent/resume.py` (new handler), `backend/src/aiad/worker.py` or the api lifespan
+- `backend/src/aiad/agent/resume.py` (new handler), `backend/src/aiad/worker.py` (registration, `aiad_app` engine)
 - `backend/tests/agent/test_resume.py`, `backend/tests/api/test_approvals.py`
-- Only after Tech Lead confirmation: `deploy/compose.yaml`, `deploy/.env.example`, a migration
+- `deploy/compose.yaml` (`worker`: `AIAD_APP_DB_PASSWORD`), `deploy/.env.example` (always-check paths)
 
 ## Acceptance checks
 - Given an approve, when the decision commits, then exactly one `agent.resume` job exists for the proposal; given a rollback, then no job exists (REQ-043).
@@ -40,3 +40,4 @@ Design point first: the process that runs the consumer (worker with an `aiad_app
 
 ## Log
 - 2026-12-04 (planner): created on Tech Lead decision 2026-12-04 (relayed by the main session): the resume moves out of PR #203 into a job. Failure cases from the five code reviews on PR #203.
+- 2026-12-04 (planner): TL decision relayed by the main session, 2026-12-04: consumer option (i). The worker claims agent.resume from app.job and does the resume through an aiad_app engine (RLS); the worker service gets AIAD_APP_DB_PASSWORD. deploy/compose.yaml and deploy/.env.example are always-check paths; the implementation PR names them as FYI.

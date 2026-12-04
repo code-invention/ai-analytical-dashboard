@@ -12,7 +12,7 @@ estimate: M
 ## Goal
 The Staging deploy runs the management evaluation set (`aiad eval --set management`) for each onboarded tenant and fails the deploy when a tenant scores below the ADR-013 threshold. AIAD-174 deferred this part, so REQ-080 ("at least 90% ... for each tenant" on Staging) stays partial until this item is done.
 
-Open point (from the AIAD-174 brief, Out of scope): `--set management` needs `AIAD_OWNER_DB_PASSWORD`. AIAD-174 keeps it out of the `api` service, because the api serves user requests and has egress. A design is needed before the brief, for example a one-off `docker compose run --rm` eval service that alone gets the owner password. The Orchestrator raises it with the Tech Lead; the planner writes `docs/tasks/AIAD-310.md` after that decision.
+Owner password (TL decision relayed by the main session, 2026-12-04): `--set management` needs `AIAD_OWNER_DB_PASSWORD`. On Staging, `deploy/deploy.sh` starts a one-off eval service with `docker compose run --rm`. Only that short-lived container gets the owner database password. The long-running `api` service never gets it. No brief is needed yet; the planner writes `docs/tasks/AIAD-310.md` when the item is planned into a sprint.
 
 Requirements: REQ-080 · Sprint: not planned
 
@@ -22,7 +22,7 @@ Requirements: REQ-080 · Sprint: not planned
 
 ## Acceptance checks
 - Given each onboarded tenant on Staging, when the Staging deploy runs, then the management set runs for that tenant and the deploy fails if any tenant scores below the ADR-013 threshold (REQ-080).
-- Given the owner password, when the eval runs, then only the eval container has it, not the `api` service.
+- Given the Staging deploy, when the management set runs, then it runs in a one-off `docker compose run --rm` eval service started by `deploy/deploy.sh`; only that container gets `AIAD_OWNER_DB_PASSWORD`, and the `api` service (and every other long-running service) does not.
 
 ## Dependencies
 - AIAD-174
@@ -30,3 +30,4 @@ Requirements: REQ-080 · Sprint: not planned
 ## Log
 - 2026-12-04 (planner): created on Tech Lead decision 2026-12-04 (relayed by the main session): the per-tenant Staging part of REQ-080 that AIAD-174 deferred. Needs a brief after the owner-password decision.
 - 2026-12-04 (planner): risk:medium -> risk:high (PR #206 review): it touches deploy/ and decides which container holds the BYPASSRLS owner password.
+- 2026-12-04 (planner): TL decision relayed by the main session, 2026-12-04: on Staging, deploy.sh starts a one-off docker compose run --rm eval service; only that short-lived container gets the owner DB password, never the long-running api. No brief needed now.

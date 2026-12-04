@@ -1,7 +1,7 @@
 # AIAD-309: Resume the agent graph after an approval through the job queue
 
 **Story:** AIAD-55 · **Requirement IDs:** REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:high — It drives the only AI-triggered write path (the agent turn after a widget approval), runs model calls from a background job, and may need a role or environment change for the process that runs the job. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03).
+**Risk:** risk:high — It drives the only AI-triggered write path (the agent turn after a widget approval), runs model calls from a background job, and gives the `worker` service the `aiad_app` database password (TL decision relayed by the main session, 2026-12-04, option (i)). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03).
 **Depends on:** AIAD-176 (approvals API, PR #203; after the Tech Lead decision of 2026-12-04 it only commits the decision and does not resume the graph)
 **Branch:** `feat/AIAD-309-approval-resume-job` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
@@ -23,11 +23,12 @@ After a user approves or rejects a widget proposal, the paused agent turn finish
 - **Job queue (ADR-007, `docs/architecture.md` §5).** `app.job` (migration `0010_job_queue.py`), `backend/src/aiad/sync/queue.py`: `enqueue(session, tenant_id, kind, lane, payload=, dedupe_key=, run_after=)` inserts in the caller's transaction (one open job per tenant and `dedupe_key`); `claim` uses `FOR UPDATE SKIP LOCKED` with a lease and fences a stale holder by `attempts`; `fail(..., retry=True)` requeues with `backoff()` (30 s doubling, capped at 1 h) until `max_attempts`; `complete` ends it. Handlers by kind: `build_registry` in `backend/src/aiad/worker.py`; the loop with heartbeat is `backend/src/aiad/sync/worker.py`.
 - **Proposal and interrupt.** `backend/src/aiad/agent/tools/propose_widget.py` pauses with `interrupt({"proposal": proposal})`; the proposal ID derives from stable inputs. The thread is `thread_id(tenant_id, user_id, session_id)` from `aiad.agent.checkpointer`. `graph.aget_state(config).interrupts` lists the pending interrupts with their IDs.
 
-## Design point to settle first (needs Tech Lead confirmation through the Orchestrator)
-The resume needs the agent composition (model, tools, checkpointer in schema `agent`). Today only `aiad_app` has read and write on schema `agent` and is a member of `aiad_ai` (migration `0001_roles_schemas.py`). The `worker` service runs as `aiad_worker`, which sees all tenants in `app.job` but has no `agent` access and no `AIAD_APP_DB_PASSWORD`. `aiad_app` sees `app.job` for its own tenant only. Choose one and write a short design note on the item before code:
-- **(i) Consumer in the worker:** the worker gets an `aiad_app` engine for the agent turn (new `AIAD_APP_DB_PASSWORD` on the `worker` service in `deploy/compose.yaml`, an always-check path). The claim stays with `aiad_worker`.
-- **(ii) Consumer in the api process:** a small claim loop for `kind = agent.resume` only, with an `aiad_worker` engine for the claim (the api gets `AIAD_WORKER_DB_PASSWORD` with AIAD-174) and the existing `aiad_app` composition for the turn. Reuse `process()` from `backend/src/aiad/sync/worker.py` (lease, heartbeat, stop and fail/complete handling) with a registry that holds only `agent.resume`. Do not write a second job loop.
-- Any new grant, migration, role membership or service variable is a change the Orchestrator confirms with the Tech Lead before the engineer writes it. If the change grows past one PR, split it: (1) enqueue in the decision transaction plus the handler with tests, (2) the deploy wiring.
+## Consumer process (TL decision relayed by the main session, 2026-12-04: option (i))
+The resume needs the agent composition (model, tools, checkpointer in schema `agent`). Only `aiad_app` has read and write on schema `agent` and is a member of `aiad_ai` (migration `0001_roles_schemas.py`); `aiad_worker` has neither.
+- **Decided: the consumer runs in the `worker` service.** The worker claims `agent.resume` jobs from `app.job` with its existing loop and `aiad_worker` engine: register the handler in `build_registry` (`backend/src/aiad/worker.py`) and reuse `process()` from `backend/src/aiad/sync/worker.py`. The handler does all its data work (proposal row, user roles, checkpointer, agent tools) through a new `aiad_app` engine with the tenant and user context, so RLS applies. Do not write a second job loop.
+- **Deploy change:** the `worker` service gets `AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}` in `deploy/compose.yaml`; list it in `deploy/.env.example` with a placeholder. Both files are always-check paths: name them in the PR body as an FYI for the reviewer.
+- No new grant, migration or role membership is expected, because `aiad_app` already has what the turn needs. If one turns out to be necessary, stop and report to the Orchestrator.
+- If the PR grows past 400 changed lines, split it: (1) enqueue in the decision transaction plus the handler with tests, (2) the worker registration and the deploy wiring.
 
 ## Behaviour
 - **Enqueue.** In the decision transaction of approve and reject (same session, same tenant context), call `enqueue(..., kind="agent.resume", lane="high", dedupe_key=f"agent.resume:{proposal_id}", payload={...})`. The payload holds only IDs and the decision: `proposalId`, `sessionId`, `userId` (the proposing and deciding user), `dashboardId`, `interruptId` (if AIAD-176 stores it; else the handler finds it, see below), `approved`. No spec, question, answer text or roles. If the decision rolls back, no job exists.
@@ -47,9 +48,9 @@ The resume needs the agent composition (model, tools, checkpointer in schema `ag
 
 ## Files to change or add
 - `backend/src/aiad/dashboards/apply.py` (enqueue in the decision transaction), `backend/src/aiad/api/approvals.py` (only if the enqueue sits there)
-- `backend/src/aiad/agent/resume.py` (new: the `agent.resume` handler), `backend/src/aiad/worker.py` or the api lifespan (registration, per the design point)
+- `backend/src/aiad/agent/resume.py` (new: the `agent.resume` handler), `backend/src/aiad/worker.py` (registration in `build_registry`, the `aiad_app` engine)
 - Tests: `backend/tests/agent/test_resume.py` (new), `backend/tests/api/test_approvals.py`
-- Only after Tech Lead confirmation: `deploy/compose.yaml`, `deploy/.env.example`, a migration
+- `deploy/compose.yaml` (`worker`: `AIAD_APP_DB_PASSWORD`), `deploy/.env.example` (always-check paths; name them in the PR body as FYI)
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/`, `deploy/`, `eval/cases/`.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
@@ -58,7 +59,7 @@ The resume needs the agent composition (model, tools, checkpointer in schema `ag
 - The agent keeps no write path to `app` (REQ-067). The resume never writes or changes a widget; only the committed decision does.
 - Logs carry only allow-listed keys (`aiad/logging.py`): no proposal spec, question, answer or SQL text.
 - Do not change the claim, hash or same-user checks of AIAD-176.
-- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows (see the design point).
+- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows (see Consumer process).
 - Stack per ADR-001; no new runtime dependency.
 
 ## Out of scope
@@ -67,7 +68,7 @@ The resume needs the agent composition (model, tools, checkpointer in schema `ag
 - Showing the resumed answer in an open chat (push to the browser). The answer is in the session history when the user reopens it.
 
 ## Done when
-- [ ] The design note (consumer process and any grant or variable change) is on the item, and the Orchestrator recorded the Tech Lead confirmation in the item Log.
+- [ ] The `worker` service runs the `agent.resume` handler, with an `aiad_app` engine for its data work, and `deploy/compose.yaml` gives `worker` `AIAD_APP_DB_PASSWORD` (option (i)). The PR body names `deploy/compose.yaml` and `deploy/.env.example` as always-check paths.
 - [ ] Given an approve, when the decision commits, then exactly one `agent.resume` job exists for the proposal; given a decision that rolls back, then no job exists (REQ-043).
 - [ ] Given a queued job, when the handler runs, then the thread resumes the interrupt of this proposal with the decision, `propose_widget` returns `approved` or `rejected` (not `NOT_ALLOWED`), and the turn ends (REQ-043).
 - [ ] Given two proposals pending in one turn, when P1 is approved and P2 rejected, then each interrupt gets its own decision, and the two resumes never run at the same time.
