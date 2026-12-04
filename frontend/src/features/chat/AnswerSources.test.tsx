@@ -19,7 +19,7 @@ const sources = {
 };
 
 describe('AnswerSources', () => {
-  it('[REQ-036] shows numbered chips with versions, the draft tag and freshness', () => {
+  it('[REQ-036] [REQ-049] shows numbered chips with versions, the draft tag and freshness', () => {
     render(<AnswerSources sources={sources} />);
     const chips = within(screen.getByRole('list', { name: 'Sources' })).getAllByRole('listitem');
     expect(chips.map((c) => c.textContent)).toEqual([
