@@ -107,17 +107,24 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   await expect(page.getByText('Loading the widget data')).toHaveCount(0);
   const frame = page.getByRole('article', { name: 'Hours billed' });
   const box = (await frame.boundingBox())!;
-  const colWidth = (box.width + 24) / 4; // 4 columns plus one gutter
+  // Measure the grid steps from the grid items: two widgets side by side, 4 columns apart.
+  const item = (name: string) => page.locator('.react-grid-item', { has: page.getByRole('article', { name }) });
+  const first = await settledBox(item('Hours billed'));
+  const second = await settledBox(item('Open projects'));
+  const gutter = second.x - (first.x + first.width);
+  const colStep = (second.x - first.x) / 4;
+  const rowStep = (first.height + gutter) / 3;
+  // Drag 0.75 of a step: far from the 0.5 rounding threshold of the grid.
   await page.mouse.move(box.x + 20, box.y + box.height - 20);
   await page.mouse.down();
-  await page.mouse.move(box.x + 20 + colWidth / 2 + 5, box.y + box.height - 20, { steps: 8 });
+  await page.mouse.move(box.x + 20 + colStep * 0.75, box.y + box.height - 20, { steps: 8 });
   await page.mouse.up();
   await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0 });
   const handle = page.locator('.react-grid-item', { has: frame }).locator('.react-resizable-handle');
   const hb = await settledBox(handle);
   await page.mouse.move(hb.x + 10, hb.y + 10);
   await page.mouse.down();
-  await page.mouse.move(hb.x + 10, hb.y + 10 + 52, { steps: 8 });
+  await page.mouse.move(hb.x + 10, hb.y + 10 + rowStep * 0.75, { steps: 8 });
   await page.mouse.up();
   await expect.poll(() => moved(saves)).toEqual(keyboardResult);
 });

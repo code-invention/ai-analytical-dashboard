@@ -134,8 +134,14 @@ def build_turn_factory(
 
     @asynccontextmanager
     async def factory(
-        context: TenantContext, *, dashboard_id: UUID | None = None
+        context: TenantContext,
+        *,
+        dashboard_id: UUID | None = None,
+        cap_each_model_call: bool = False,
     ) -> AsyncIterator[Turn]:
+        async def check_cap() -> None:
+            await cap_guard.ensure_under_cap(context)
+
         async with open_saver(context) as saver:
             graph = build_graph(
                 model,
@@ -143,6 +149,7 @@ def build_turn_factory(
                 saver,
                 max_tool_calls=settings.ai_max_tool_calls,
                 guard_check=cap_guard.guard_check(context),
+                before_model=check_cap if cap_each_model_call else None,
             )
             audit = AuditCallback(
                 AuditWriter(engine), prices.cost_usd, context.tenant_id, context.user_id

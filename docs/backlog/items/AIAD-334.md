@@ -2,13 +2,14 @@
 key: AIAD-334
 type: task
 title: Add the agent thread lock and the per-model-call cap hook
-status: ready
+status: done
 parent: AIAD-55
 labels:
   - backend
   - risk:medium
   - sprint-2
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/235
 ---
 ## Goal
 Two building blocks for the approval resume, with tests and no runtime change: the per-thread advisory lock `agent/thread_lock.py` (`thread_lock`, `ThreadBusyError`), and an optional `before_model` hook in `build_graph` with a `cap_each_model_call` switch in the turn factory, so a resumed turn checks the cost cap right before each model call. Risk: risk:medium. Estimate: M.
@@ -37,3 +38,6 @@ Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-03
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): Tech Lead decisions 2026-12-04 recorded in AIAD-309 and AIAD-312 (lock wait bound, no fair-share limiter); no change to this brief.
 - 2026-12-04 (planner): PR #234 (open, Tech Lead merge path) proposes that the ADR-006 amendment names AIAD-334 for agent/thread_lock.py; item and brief text updated.
+- 2026-12-04 (backend-engineer): ready -> in_progress
+- 2026-12-04 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done

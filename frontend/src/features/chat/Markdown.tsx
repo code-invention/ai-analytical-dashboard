@@ -25,6 +25,8 @@ const styled = (Tag: ElementType, cls: string) =>
   };
 
 const components: Components = {
+  // An image shows as its alt text: the browser never fetches a URL the model wrote (REQ-069).
+  img: ({ alt }) => <span>{alt}</span>,
   p: styled('p', 'text-body'),
   ul: styled('ul', 'list-disc space-y-1 pl-6 text-body'),
   ol: styled('ol', 'list-decimal space-y-1 pl-6 text-body'),

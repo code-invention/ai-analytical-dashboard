@@ -14,7 +14,7 @@ from agent.test_chat_model import FakeProvider
 from aiad.agent import compose
 from aiad.agent.compose import build_turn_factory
 from aiad.agent.graph import GuardCheck, ask
-from aiad.agent.guard import CAP_MESSAGE, CapGuard
+from aiad.agent.guard import CAP_MESSAGE, CapGuard, CapReachedError
 from aiad.ai_provider import ChatChunk, ToolCall, Usage
 from aiad.config import Settings
 from aiad.tenancy.context import TenantContext
@@ -32,6 +32,16 @@ class StubGuard(CapGuard):
             return self._refusal
 
         return check
+
+
+class BlockingGuard(StubGuard):
+    def __init__(self) -> None:
+        super().__init__(None)
+        self.checked = 0
+
+    async def ensure_under_cap(self, context: TenantContext) -> Any:
+        self.checked += 1
+        raise CapReachedError(CAP_MESSAGE)
 
 
 class NoAudit:
@@ -178,3 +188,43 @@ async def test_req039_req040_a_composed_lookup_leaves_no_result_in_the_checkpoin
     assert "synthetic-lookup-secret-42" in seen  # the model of this turn read the result
     stored = repr(list(saver.list(None))) + repr(saver.writes) + repr(saver.blobs)
     assert "synthetic-lookup-secret-42" not in stored
+
+
+@pytest.mark.req("REQ-060")
+@pytest.mark.req("REQ-081")
+async def test_req060_req081_cap_each_model_call_stops_a_turn_at_the_cap() -> None:
+    engine = create_async_engine("postgresql+psycopg://x@localhost/x")
+    fake = provider()
+    guard = BlockingGuard()
+    factory = build_turn_factory(
+        configured(),
+        engine,
+        cap_guard=guard,
+        provider=fake,
+        checkpointer_factory=lambda _: _memory(),
+    )
+    assert factory is not None
+    async with factory(CONTEXT, cap_each_model_call=True) as turn:
+        with pytest.raises(CapReachedError):
+            await ask(turn.graph, "Hi", "thread-4")
+
+    assert fake.calls == []
+    assert guard.checked == 1
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_the_default_turn_has_no_per_call_cap_check() -> None:
+    engine = create_async_engine("postgresql+psycopg://x@localhost/x")
+    guard = BlockingGuard()
+    factory = build_turn_factory(
+        configured(),
+        engine,
+        cap_guard=guard,
+        provider=provider(),
+        checkpointer_factory=lambda _: _memory(),
+    )
+    assert factory is not None
+    async with factory(CONTEXT) as turn:
+        assert await ask(turn.graph, "Hi", "thread-5") == "Hello."
+
+    assert guard.checked == 0

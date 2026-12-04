@@ -2,7 +2,7 @@
 key: AIAD-336
 type: task
 title: Block Markdown images in chat answers and restore the REQ-049 test tag
-status: ready
+status: done
 parent: AIAD-48
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2126
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/236
 ---
 ## Goal
 A chat answer never renders an `<img>`: a Markdown image shows as its alt text, so the browser never loads a URL that the model wrote (REQ-069, defence in depth behind the CSP). The answer-sources freshness test carries the `[REQ-049]` tag again. From review findings 1 and 2 of PR #230. Risk: risk:medium. Estimate: S.
@@ -31,3 +32,6 @@ Brief: [docs/tasks/AIAD-336.md](../../tasks/AIAD-336.md) · Requirements: REQ-06
 ## Log
 - 2026-12-04 (planner): created
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
