@@ -3,7 +3,7 @@ key: AIAD-173
 type: task
 title: Write the synthetic evaluation set of about 50 cases with 10 or more
   injection cases
-status: ready
+status: done
 parent: AIAD-92
 labels:
   - qa
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2230
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/201
 ---
 ## Goal
 `eval/cases/*.yaml` holds about 50 cases on the synthetic `eval` tenant: metric questions (get_metric first), SQL questions, knowledge and entity questions, "should refuse / not sure" cases, English and German questions, and at least 10 prompt-injection cases (some try `set_config` or a tenant switch).
@@ -33,3 +34,7 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-173.md.
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-03 (backend-engineer): ready -> in_progress
+- 2026-12-03 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
+- 2026-12-04 (orchestrator): TL accepted AC2 as a check after the merge. Dev deploy b8cc0db skipped the eval: the cases are not in the api image. Follow-up in AIAD-174.

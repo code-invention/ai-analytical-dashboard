@@ -689,7 +689,16 @@ paths:
           application/json:
             schema:
               type: object
-              properties: { text: { type: string, minLength: 1, maxLength: 4000 } }
+              additionalProperties: false
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4000 }
+                dashboardId:
+                  type: string
+                  format: uuid
+                  description: |
+                    The dashboard the chat was opened from. When the user owns it, the turn has the
+                    `propose_widget` tool; when it is only shared, the turn runs without it. 404 when
+                    the dashboard does not exist or is not visible; 422 when it is not a UUID (REQ-042, REQ-043).
               required: [text]
       responses:
         "200":
@@ -700,6 +709,7 @@ paths:
             text/event-stream:
               schema: { $ref: "#/components/schemas/ChatEvent" }
         "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
@@ -1760,6 +1770,8 @@ components:
         proposed: { $ref: "#/components/schemas/WidgetSpec" }
         specHash: { type: string }
         status: { type: string, enum: [pending, approved, rejected] }
+        dashboardId: { type: string, format: uuid }
+        targetWidgetId: { type: [string, "null"], format: uuid }
     Upload:
       type: object
       properties:
