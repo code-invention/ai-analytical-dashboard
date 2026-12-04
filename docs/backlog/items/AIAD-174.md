@@ -3,7 +3,7 @@ key: AIAD-174
 type: task
 title: "Run the evaluation in the deploy script: 10-case smoke on Dev, full set
   on Staging"
-status: ready
+status: in_progress
 parent: AIAD-53
 labels:
   - devops
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 - 2026-12-03 (backend-engineer): Tech Lead 2026-12-03 (PR #194 finding 1, option c): aiad eval exits 0 with a warning when no cases exist; AIAD-174 (the deploy eval step) must turn missing cases into a deploy failure once AIAD-173 adds the cases.
 - 2026-12-03 (backend-engineer): PR #194 review: the deploy eval step runs aiad eval inside a container that has the worker database password (AIAD_WORKER_DB_PASSWORD) and, for --set management, the owner password (AIAD_OWNER_DB_PASSWORD). The api service in deploy/compose.yaml has neither today. With no cases the command opens no engine and exits 0, so it does not crash, but real runs need those passwords.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (devops-engineer): ready -> in_progress

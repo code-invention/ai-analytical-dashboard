@@ -171,8 +171,8 @@ async def _data_status() -> int:
 EVAL_TENANT = "eval"
 NO_CASES_WARNING = "WARNING: no evaluation cases found, eval skipped"
 LOGGER = logging.getLogger(__name__)
-# EVAL_CASES_DIR overrides the path. The image holds no cases yet (AIAD-173), so a run there
-# fails until the directory is set; a source checkout has eval/cases at the repository root.
+# EVAL_CASES_DIR overrides the path; the image sets it to /app/eval/cases. A source checkout
+# has eval/cases at the repository root.
 SYNTHETIC_CASES = Path(
     os.environ.get("EVAL_CASES_DIR") or Path(__file__).resolve().parents[3] / "eval" / "cases"
 )
