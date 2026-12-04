@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given synthetic data, when opened, then the widgets render per person, team and project (REQ-031).
+- Given a mocked `/api/freshness` without a `jira` entry, when the dashboard opens, then it has no delivery health widget and no "No data yet" for it (REQ-031).
 
 ## Dependencies
 - AIAD-184
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): depends on AIAD-313, AIAD-325 (Tech Lead 2026-12-04: UI design tasks go first; build the Capacity and Delivery page in the new shell and with the AIAD-325 overview layout); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
+- 2026-12-04 (planner): brief updated: hide the delivery health widgets when the Jira connector is not enabled, as in AIAD-325 (Tech Lead, docs/plan.md §13)

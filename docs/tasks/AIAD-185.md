@@ -19,6 +19,7 @@ A prebuilt dashboard shows hours and billable ratio per person and per team and 
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
+- **Jira not enabled (Tech Lead, 2026-12-04).** Code Invention has no Jira token. When the Jira connector is not enabled for the tenant, the dashboard hides the delivery health widgets; it does not show "No data yet". Reuse the rule and the signal of AIAD-325 (`/api/freshness` lists only enabled connectors; the widget result names its sources). Put delivery health in its own full-width last row, so that a hidden widget leaves no gap.
 
 ## Constraints
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
@@ -30,6 +31,7 @@ A prebuilt dashboard shows hours and billable ratio per person and per team and 
 
 ## Done when
 - [ ] Given synthetic data, when opened, then the widgets render per person, team and project (REQ-031).
+- [ ] Given a mocked `/api/freshness` without a `jira` entry, when the dashboard opens, then it has no delivery health widget and no "No data yet" for it (REQ-031).
 - [ ] Tests: Playwright; names contain REQ-031. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-031")`, or `REQ-031` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npx playwright test e2e/capacity.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).

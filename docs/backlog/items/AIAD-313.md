@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-313.md](../../tasks/AIAD-313.md) · Requirements: REQ-08
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
 - 2026-12-04 (orchestrator): in_review -> done
+- 2026-12-04 (planner): Tech Lead answers recorded in the brief (board screenshots, reflow at 1280 and 1536 px only, risk stays medium; docs/plan.md §13)
