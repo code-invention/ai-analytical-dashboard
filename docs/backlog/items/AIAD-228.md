@@ -22,6 +22,7 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given a flagged project, when shown, then the badge names the rules in text (REQ-032).
+- Given a changed Jira rule threshold, when Client 360 opens, then the "at risk" word in the delivery health stat card uses the thresholds from `GET /api/settings/risk-thresholds` (or the flags of `GET /api/projects/at-risk`), not fixed values in the frontend (REQ-032).
 
 ## Dependencies
 - AIAD-227
@@ -31,3 +32,4 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-228.md.
+- 2026-12-04 (planner): brief updated: replace the fixed REQ-032 thresholds of the Client 360 "at risk" word (AIAD-318) with the thresholds API (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
