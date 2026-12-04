@@ -3,7 +3,7 @@ key: AIAD-325
 type: task
 title: "Lay out the Management Overview like dashboard template A: KPI row,
   chart split and table"
-status: ready
+status: backlog
 parent: AIAD-41
 labels:
   - frontend
@@ -19,7 +19,7 @@ The Management Overview reads like template A: a page header ("Management Overvi
 Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-029, REQ-071, REQ-076 · Sprint: 2 · Branch: `feat/AIAD-325-overview-layout`
 
 ## Areas likely touched
-- `backend/src/aiad/dashboards/prebuilt/management_overview.json`, its backend test, `frontend/src/routes/dashboards/overview.tsx`, `frontend/src/routes/dashboards/overview.test.tsx`, `frontend/e2e/overview.spec.ts` (if order-based selectors change), new `frontend/e2e/screens/aiad-325.spec.ts`, `frontend/src/features/dashboards/useDashboardQuery.ts` (Jira rule).
+- `backend/src/aiad/dashboards/prebuilt/management_overview.json`, its backend test, `frontend/src/routes/dashboards/overview.tsx`, `frontend/src/routes/dashboards/overview.test.tsx`, `frontend/e2e/overview.spec.ts` (if order-based selectors change), new `frontend/e2e/screens/aiad-325.spec.ts`. The Jira and HubSpot hide rule comes from AIAD-335 (`connectorRule.ts`, `DashboardView`); this task adds no rule of its own.
 
 ## Acceptance checks
 - Given the prebuilt JSON, when the backend test validates it, then the KPI widgets (Hours, Billable ratio, Deals all stages) come first with width 4 each, every later row sums to 12, Delivery health is the last widget with width 12, and no widget `type` changed (REQ-029).
@@ -30,9 +30,12 @@ Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-02
 ## Dependencies
 - AIAD-322
 - AIAD-323
+- AIAD-335
 
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: board screenshot file; three KPIs, Delivery health stays a full-width table and is hidden when the Jira connector is not enabled (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: hide the HubSpot-based widgets (Deals) when the HubSpot connector is not enabled; three KPIs and the full-width Delivery health table hidden without Jira confirmed (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): ready -> backlog
+- 2026-12-04 (planner): Moved back to backlog: now depends on AIAD-335, which builds the Jira and HubSpot hide rule in DashboardView (widget sources from the dashboard API; Tech Lead decision 2026-12-04, relayed by the Orchestrator). The brief drops its own rule and the useDashboardQuery change; promote moves it to ready when AIAD-335 is done.

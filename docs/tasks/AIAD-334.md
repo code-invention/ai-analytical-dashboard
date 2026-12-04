@@ -5,7 +5,7 @@
 **Depends on:** none
 **Branch:** `feat/AIAD-334-thread-lock-cap-hook` off `development`
 **ADRs:** ADR-006, Amendment 2026-12-04 (`project/decisions/adr-006-ai-agent-framework.md`); ADR-003 (database roles)
-**Origin:** Split from AIAD-309 after the review of planning PR #226 (2026-12-04): AIAD-309 was size L. The ADR names AIAD-309 for the lock module; this split moves the lock to a predecessor task of AIAD-309. The design does not change.
+**Origin:** Split from AIAD-309 after the review of planning PR #226 (2026-12-04): AIAD-309 was size L. This split moves the lock to a predecessor task of AIAD-309; PR #234 (open, Tech Lead merge path) proposes to change ADR-006, Amendment 2026-12-04 to name AIAD-334 for the lock module; until it merges, the ADR still names AIAD-309 for it. The design does not change.
 
 ## Goal
 Two building blocks for the approval resume (AIAD-309), with tests and with no runtime change:

@@ -13,7 +13,7 @@ estimate: M
 ## Goal
 Two building blocks for the approval resume, with tests and no runtime change: the per-thread advisory lock `agent/thread_lock.py` (`thread_lock`, `ThreadBusyError`), and an optional `before_model` hook in `build_graph` with a `cap_each_model_call` switch in the turn factory, so a resumed turn checks the cost cap right before each model call. Risk: risk:medium. Estimate: M.
 
-Split from AIAD-309 after the review of planning PR #226 (2026-12-04), because AIAD-309 was size L. ADR-006, Amendment 2026-12-04 names AIAD-309 for the lock module; this split moves the lock to a predecessor task of AIAD-309. The design does not change.
+Split from AIAD-309 after the review of planning PR #226 (2026-12-04), because AIAD-309 was size L. This split moves the lock to a predecessor task of AIAD-309; PR #234 (open, Tech Lead merge path) proposes to change ADR-006, Amendment 2026-12-04 to name AIAD-334 for the lock module; until it merges, the ADR still names AIAD-309. The design does not change.
 
 Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-035, REQ-060, REQ-081 · Sprint: 2
 
@@ -35,3 +35,5 @@ Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created
 - 2026-12-04 (planner): Created by the planner from the second review of PR #226 (2026-12-04): split from AIAD-309.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): Tech Lead decisions 2026-12-04 recorded in AIAD-309 and AIAD-312 (lock wait bound, no fair-share limiter); no change to this brief.
+- 2026-12-04 (planner): PR #234 (open, Tech Lead merge path) proposes that the ADR-006 amendment names AIAD-334 for agent/thread_lock.py; item and brief text updated.
