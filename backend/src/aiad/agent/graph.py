@@ -87,6 +87,7 @@ def build_graph(
     *,
     max_tool_calls: int = 8,
     guard_check: GuardCheck | None = None,
+    before_model: Callable[[], Awaitable[None]] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     fixed = tuple(tools)  # the tool set is fixed here; no tool result can change it
     names = frozenset(t.name for t in fixed)
@@ -145,6 +146,8 @@ def build_graph(
 
     async def agent(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         history = restore_results(state["messages"], _run(config))
+        if before_model:
+            await before_model()  # raises to stop the turn, e.g. at the cost cap (REQ-060)
         response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *history])
         return {
             "messages": [response],
@@ -163,6 +166,8 @@ def build_graph(
         # Over the call limit: drop the unrun calls and ask for an answer without tools.
         kept = [m for m in state["messages"] if m.id != last.id]
         history = restore_results(kept, _run(config))
+        if before_model:
+            await before_model()
         final = await model.ainvoke(
             [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
         )

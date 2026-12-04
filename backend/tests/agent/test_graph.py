@@ -112,6 +112,41 @@ async def test_req035_guard_refusal_skips_the_model() -> None:
     assert m.calls == 0
 
 
+class StopTurnError(Exception): ...
+
+
+@pytest.mark.req("REQ-060")
+@pytest.mark.req("REQ-081")
+async def test_req060_req081_a_raising_before_model_stops_the_second_model_call() -> None:
+    m = model(call(), AIMessage("never"))
+    calls = 0
+
+    async def before() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise StopTurnError
+
+    graph = build_graph(m, [get_metric], InMemorySaver(), before_model=before)
+    with pytest.raises(StopTurnError):
+        await ask(graph, "q", "t1")
+    assert m.calls == 1
+
+
+@pytest.mark.req("REQ-060")
+async def test_req060_before_model_runs_before_the_answer_node_call() -> None:
+    m = model(call(), call(), AIMessage("done"))
+    calls = 0
+
+    async def before() -> None:
+        nonlocal calls
+        calls += 1
+
+    graph = build_graph(m, [get_metric], InMemorySaver(), max_tool_calls=1, before_model=before)
+    assert await ask(graph, "q", "t1") == "done"
+    assert calls == m.calls == 3  # two agent calls and one answer call
+
+
 @pytest.mark.req("REQ-072")
 async def test_req072_deadline_stops_a_looping_model() -> None:
     m = model(call(), delay=0.05)
