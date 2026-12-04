@@ -24,14 +24,14 @@ Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md). It follows the merged 
 Requirements: REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · Sprint: 2
 
 ## Areas likely touched
-- `backend/src/aiad/agent/thread_lock.py` (new), `backend/src/aiad/agent/resume.py` (new)
-- `backend/src/aiad/agent/graph.py` (optional `before_model` hook), `backend/src/aiad/agent/compose.py` (`cap_each_model_call`)
+- `backend/src/aiad/agent/resume.py` (new); the thread lock and the `before_model` hook moved to AIAD-334
 - `backend/src/aiad/worker.py` (`build_registry(..., app_engine=None)`; `main()` does not change)
-- `backend/tests/agent/test_resume.py`, `backend/tests/agent/test_thread_lock.py`, `backend/tests/agent/test_graph.py`, `backend/tests/sync/test_build_registry.py`
+- `backend/tests/agent/test_resume.py`, `backend/tests/sync/test_build_registry.py`
 
 ## Acceptance checks
 - Given a decided proposal and a thread paused on its interrupt, when the handler runs, then it resumes that interrupt by its ID with the decision from `app.widget_proposal.status` (REQ-043).
-- Given two pending proposals, when the job of one runs, then only that proposal gets a decision (REQ-043).
+- Given two `propose_widget` calls pending from one AI message, when the job of one runs, then only that proposal gets a decision. If LangGraph cannot hold both, the engineer stops and tells the Orchestrator (design gap) (REQ-043).
+- Given a stale proposal (the thread went on, or the `guard` node of a later turn removed its call), when the handler runs, then it ends with no model call (REQ-043).
 - Given a model error after the resume, when the job runs again, then the handler continues from the checkpoint only in the safe retry state of ADR-006; in every other case it returns with no model call (REQ-043).
 - Given the thread lock held longer than the bound, when the handler runs, then it raises `ThreadBusyError` (one attempt); a shorter hold costs no attempt.
 - Given a tenant at its cost cap, when the handler runs, then no model call happens and the job ends `done` with `agent_resume_capped` (REQ-060).
@@ -39,13 +39,14 @@ Requirements: REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ
 - Given a payload user without the Management role, another user or another tenant, when the handler runs, then no model call happens and nothing is written. The handler never writes a widget, a decision or a decision audit row (REQ-066, REQ-067).
 - Given a live lookup result in the paused run, when the turn resumes, then the model sees the removed-result placeholder; no lookup result is persisted (REQ-039, REQ-077).
 - Given `build_registry` with an `aiad_app` engine, then only the `agent.resume` handler receives it (ADR-003, Amendment 2026-12-04).
-- End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_thread_lock.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
+- End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
 
 ## Open questions
 - Q1 (lock wait bound): ADR-006 says "its own bound" and gives no value. The brief proposes `AI_ANSWER_TIMEOUT_SECONDS + 15` s (45 s by default), derived in code, with no new setting. Note: the chat path uses the hard-coded 30 s today, not `AI_ANSWER_TIMEOUT_SECONDS` (`post_message` calls `run_events` without `timeout_seconds`), and it holds the lock after the deadline through `_with_proposals` and the SSE drain. AIAD-312 passes `settings.ai_answer_timeout_seconds` to `run_events`, so the bound matches the real hold time; the 15 s margin covers the tail. Alternative: a new setting `AI_RESUME_LOCK_WAIT_SECONDS` (a new env var, architecture §12 and a deploy change in AIAD-312).
 - Q2 (user without the Management role): ADR-006 says that the handler verifies the role first, but not what happens when the check fails. The brief ends the job `done` with `agent_resume_skipped` (no retry). Alternative: raise, so the job retries and ends `failed` after `max_attempts`.
 
 ## Dependencies
+- AIAD-334
 - AIAD-176
 
 ## Log
@@ -55,3 +56,4 @@ Requirements: REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ
 - 2026-12-04 (planner): TL decision (a) on PR #206 (relayed by the main session, 2026-12-04): brief withdrawn; the solution-architect designs the resume with the ADR-003/006 amendments (PR #207), then the brief follows.
 - 2026-12-04 (planner): Brief written: docs/tasks/AIAD-309.md, from ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207). Areas, acceptance checks and open questions Q1 (lock wait bound) and Q2 (user without the Management role) set. The registry test stays in this task (ADR-003 amendment, technical control): build_registry gets an optional app_engine, and main() does not pass it, so there is no runtime change.
 - 2026-12-04 (planner): Review of PR #226 (ddf7eeb): Q1 records that the chat path uses the hard-coded 30 s today (AIAD-312 fixes it); the brief states that the resumed model sees live lookup results of the paused run as the removed-result placeholder (REQ-039, REQ-077).
+- 2026-12-04 (planner): Second review of PR #226 (e2c5f88): split, because the task was size L. The thread lock and the before_model hook move to AIAD-334, a new predecessor task; AIAD-309 keeps the handler, the registry entry and the handler tests. The two-turns fallback for parallel proposals is dropped (the guard node makes the first proposal stale); if LangGraph cannot hold two interrupts from one AI message, the engineer escalates.

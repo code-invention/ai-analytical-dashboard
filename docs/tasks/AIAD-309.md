@@ -2,28 +2,26 @@
 
 **Story:** AIAD-55 · **Requirement IDs:** REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — The handler acts as a signed-in user (role `aiad_app`, user context from `app.user_account`) in a process without a login session, and it runs model calls that count toward the tenant's AI cost cap (auth context, personal data). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-176 (done, PR #203)
+**Depends on:** AIAD-334 (thread lock and `before_model` hook), AIAD-176 (done, PR #203)
 **Branch:** `feat/AIAD-309-resume-handler` off `development`
 **ADRs:** ADR-006, Amendment 2026-12-04 (`project/decisions/adr-006-ai-agent-framework.md`); ADR-003, Amendment 2026-12-04 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`); ADR-007 (job queue)
 
 ## Goal
-A tested `agent.resume` job handler and a per-thread advisory lock. After a widget decision, the handler resumes the paused agent turn of that proposal, as `aiad_app` under RLS, with a cost cap check before each model call, the answer timeout and the audit callback. This task changes no runtime behaviour: nothing enqueues the job and the worker does not register the handler yet. AIAD-312 does the enqueue, the worker start-up, the chat lock and the deploy wiring.
+A tested `agent.resume` job handler. After a widget decision, the handler resumes the paused agent turn of that proposal, as `aiad_app` under RLS, with a cost cap check before each model call, the answer timeout and the audit callback. It uses the thread lock and the `cap_each_model_call` switch of AIAD-334. This task changes no runtime behaviour: nothing enqueues the job and the worker does not register the handler yet. AIAD-312 does the enqueue, the worker start-up, the chat lock and the deploy wiring.
 
 ## Context
 Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amendment 2026-12-04"). They are the design of this task. The points below repeat what the code needs.
 
 ### Files to add
-- `backend/src/aiad/agent/thread_lock.py`: the per-thread advisory lock (the ADR names this module).
 - `backend/src/aiad/agent/resume.py`: the job kind, the payload contract and the handler factory.
-- `backend/tests/agent/test_thread_lock.py`, `backend/tests/agent/test_resume.py`.
+- `backend/tests/agent/test_resume.py`.
 
 ### Files to change
-- `backend/src/aiad/agent/graph.py`: an optional `before_model` hook in `build_graph`.
-- `backend/src/aiad/agent/compose.py`: the turn factory passes the hook through on request.
 - `backend/src/aiad/worker.py`: `build_registry` gets an optional `app_engine`; `main()` does not pass it yet.
-- `backend/tests/agent/test_graph.py`, `backend/tests/sync/test_build_registry.py`.
+- `backend/tests/sync/test_build_registry.py`.
 
 ### Existing code to use (read these)
+- AIAD-334 (must be merged first): `thread_lock(engine, thread, *, wait_seconds)` and `ThreadBusyError` in `backend/src/aiad/agent/thread_lock.py`; `factory(context, *, dashboard_id=None, cap_each_model_call=False)` in `backend/src/aiad/agent/compose.py` (with `True`, `CapGuard.ensure_under_cap` runs right before each model call and raises `CapReachedError`). Read `docs/tasks/AIAD-334.md`.
 - Job queue: `backend/src/aiad/sync/queue.py` (`Job`, `Lane`, `enqueue`, `fail`, `backoff`; default `max_attempts` is 5, migration `0010_job_queue.py`). Worker loop: `backend/src/aiad/sync/worker.py` (`Handler = Callable[[AsyncSession, Job], Awaitable[None]]`, `process()`). `process()` runs every handler inside `run_job` (`backend/src/aiad/tenancy/worker.py`): an `aiad_worker` transaction with `app.roles = 'worker'`. A raised exception requeues the job with backoff, or marks it `failed` when the attempts are used up. A normal return marks it `done`. Only the exception class name is stored (`last_error`).
 - Tenant context: `backend/src/aiad/tenancy/context.py` (`TenantContext`, `tenant_session`).
 - Turn factory: `backend/src/aiad/agent/compose.py` (`build_turn_factory`; `factory(context, *, dashboard_id=None)` yields `Turn(graph, callbacks)` with the audit callback of the turn). `Turn` and `TurnFactory` live in `backend/src/aiad/api/chat.py`.
@@ -37,19 +35,6 @@ Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amend
 - LangGraph 1.2.25 (pinned in `backend/uv.lock`): `Interrupt.id`, `Command(resume={interrupt_id: value})`, `StateSnapshot.interrupts`, `StateSnapshot.next`.
 
 ### Interfaces to add
-`backend/src/aiad/agent/thread_lock.py`:
-```python
-class ThreadBusyError(Exception): ...
-
-@asynccontextmanager
-async def thread_lock(engine: AsyncEngine, thread: str, *, wait_seconds: float) -> AsyncIterator[None]:
-    """Hold the advisory lock of one checkpointer thread; ThreadBusyError when not taken in time.
-    wait_seconds=0 makes exactly one try (the chat turn of AIAD-312)."""
-```
-- One dedicated connection of the given engine and one open transaction for the whole hold. Take the lock with `pg_try_advisory_xact_lock(hashtextextended('aiad.agent.thread:' || :thread, 0))`. Poll with a short sleep until it is taken or `wait_seconds` runs out.
-- Use the transaction-level lock: the end of the transaction (commit, rollback, closed connection, a pooled connection that is reset) always releases it. Do not use the session-level `pg_advisory_lock`: a pooled connection can keep it.
-- The lock touches no table, so it needs no tenant context. `aiad_app` has EXECUTE on the advisory lock functions (PUBLIC default; only `set_config` is revoked).
-
 `backend/src/aiad/agent/resume.py`:
 ```python
 KIND = "agent.resume"
@@ -70,10 +55,6 @@ def make_resume_handler(
 ```
 - AIAD-312 calls `enqueue(session, tenant_id, KIND, LANE, payload=resume_payload(...), dedupe_key=dedupe_key(...))` in the decision transaction. Keep these three names stable.
 - When `build_turn_factory` returns `None` (no `AI_PROVIDER`), `make_resume_handler` raises `ValueError`, so the worker stops at start-up. The worker already requires the AI settings (`build_registry` calls `build_provider`).
-
-`build_graph(..., before_model: Callable[[], Awaitable[None]] | None = None)`: when set, the `agent` node and the `answer` node await it right before their model call. The hook raises to stop the turn. The default `None` keeps the API path unchanged.
-
-`factory(context, *, dashboard_id=None, cap_each_model_call=False)` in `compose.py`: with `True`, the graph gets `before_model` that awaits `cap_guard.ensure_under_cap(context)`. The API does not pass the keyword, so the chat path does not change.
 
 `build_registry(engine, settings, app_engine: AsyncEngine | None = None)`: with `app_engine`, the registry also maps `KIND` to `make_resume_handler(app_engine, settings)`. Only this handler receives `app_engine`. `main()` does not pass `app_engine` in this task.
 
@@ -111,10 +92,11 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 - Every transaction sets the tenant context with `tenant_session` (`set_config(..., true)`).
 - No new runtime dependency.
 - Synthetic data only in code, tests and fixtures (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
-- One PR into `development`, Conventional Commits, under 400 changed lines. The tests make up most of the diff. If it grows past 400 lines, stop and tell the Orchestrator; the split point is `thread_lock.py` with its tests.
+- One PR into `development`, Conventional Commits, under 400 changed lines. The tests make up most of the diff: share one fixture for the tenant, user, dashboard, chat session and paused thread. If it grows past 400 lines, stop and tell the Orchestrator; the split point is the `process()`-based timeout and audit tests as a follow-up PR.
 - Stack per ADR-001; no GPL-3.0/AGPL-3.0/SSPL licences.
 
 ## Out of scope
+- The thread lock and the `before_model` hook: AIAD-334.
 - The enqueue in the approve and reject transaction, the `aiad_app` engine in `worker.main()`, the chat lock with Problem 409 in `post_message`, `deploy/compose.yaml`, the REQ-081 check for resumed turns and the architecture follow-ups: AIAD-312.
 - Rescheduling a capped resume after the month boundary (ADR-006: not done).
 - Streaming a resumed answer into an open chat (ADR-006, Limits).
@@ -122,11 +104,11 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 
 ## Done when
 - [ ] Given an approved proposal and a thread paused on its interrupt, when the handler runs, then it resumes that interrupt by its ID, the `propose_widget` result says `approved`, the model runs, and the thread ends with an AI reply (REQ-043). The same for a rejected proposal with `rejected`.
-- [ ] Given two pending proposals on one thread, when the job of proposal A runs, then only interrupt A gets a decision and proposal B stays pending. When the job of B runs, then B gets its own decision. Pin the observed LangGraph 1.2.25 behaviour for two `propose_widget` calls in one AI message in the test. If LangGraph cannot pause both, test two proposals in two turns and say so in the PR (REQ-043).
-- [ ] Given a stale proposal whose interrupt is gone and a thread that went on (an AI reply or a `HumanMessage` after its result), when the handler runs, then it returns with no model call (REQ-043).
+- [ ] Given two `propose_widget` calls in one AI message, both pending on one thread, when the job of proposal A runs, then only interrupt A gets a decision and proposal B stays pending; when the job of B runs, then B gets its own decision and the model runs once. If LangGraph 1.2.25 cannot hold two pending interrupts from one AI message, pin the observed behaviour in the test and stop and tell the Orchestrator: that is a design gap, not a test to rewrite. Do not replace this case with two proposals in two turns: the `guard` node of the second turn removes the dangling `propose_widget` call of the first turn (`graph.py`, `_dangling_calls`), so the first proposal is stale (REQ-043).
+- [ ] Given a stale proposal, when the handler runs, then it ends with `reason="nothing_to_resume"` and no model call. Test two stale cases: a thread that went on after the proposal's result (an AI reply or a `HumanMessage`), and a proposal of turn 1 whose dangling call the `guard` node of turn 2 removed (REQ-043).
 - [ ] Given a model error on attempt 1 after the resume, when the job runs again, then the thread is in the safe retry state, the handler continues from the checkpoint, the model runs once more, and the thread has exactly one result for the proposal (REQ-043).
-- [ ] Given the thread lock held by another holder for less than the bound, when the handler runs, then it waits and then resumes. Given the lock held longer than the bound, then the handler raises `ThreadBusyError` (one attempt). Given `wait_seconds=0` and a held lock, then `thread_lock` raises at once. Given two different threads, then neither blocks the other. The lock is released after a normal exit, an exception and a cancellation (Postgres test, role `aiad_app`).
-- [ ] Given a tenant at its cost cap, when the handler runs, then the model gets no call, the log has `agent_resume_capped`, and the job ends `done` (REQ-060). Given the cap reached between two model calls of the resumed turn, then the second call does not happen (`before_model` test in `test_graph.py`).
+- [ ] Given the thread lock held by another holder for less than the bound, when the handler runs, then it waits and then resumes. Given the lock held longer than the bound, then the handler raises `ThreadBusyError` (one attempt). The lock itself is tested in AIAD-334.
+- [ ] Given a tenant at its cost cap, when the handler runs, then the model gets no call, the log has `agent_resume_capped`, and the job ends `done` (REQ-060). The hook itself is tested in AIAD-334.
 - [ ] Given a model slower than the answer timeout, when the job runs through `process()` until `max_attempts`, then every attempt raises `ResumeTimeoutError`, the job ends `failed` with `last_error = 'ResumeTimeoutError'`, and the committed decision and widget stay (REQ-072).
 - [ ] Given a timeout on attempt 1 and success on attempt 2, then `app.audit_event` has `model_call` rows of both attempts for the tenant and the user (REQ-055).
 - [ ] Given a payload user without the `management` role in `app.user_account`, a payload user who is not the proposal's user, an undecided proposal, or a proposal of another tenant, when the handler runs, then the model gets no call and nothing is written (REQ-066, REQ-067).
@@ -136,6 +118,6 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 - [ ] At least one handler test runs on Postgres: role `aiad_app` (`role_url`), the Postgres checkpointer (`open_checkpointer`), a synthetic tenant, user, dashboard, chat session and decided proposal (REQ-066).
 - [ ] The existing tests of `test_graph.py`, `tests/api/test_chat.py`, `tests/api/test_approvals.py`, `tests/isolation` and `tests/db/test_roles.py` pass unchanged.
 - [ ] Tests: unit and integration tests; every new test carries its requirement ID in the name and `@pytest.mark.req("REQ-0xx")`, so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_thread_lock.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (risk:high, ADR-014).
 - [ ] Item AIAD-309 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -26,7 +26,7 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 ## Areas likely touched
 - `backend/src/aiad/dashboards/apply.py` (enqueue in the decision savepoint), `backend/src/aiad/api/approvals.py` (docstring)
 - `backend/src/aiad/worker.py` (`main()` builds the `aiad_app` engine), `backend/src/aiad/api/chat.py` (thread lock, Problem 409, `timeout_seconds` for `run_events`)
-- `deploy/compose.yaml` (always-check path: `AIAD_APP_DB_PASSWORD` and the four AI turn limits for `worker`), `docs/architecture.md` §1.2, §2, §3.3, §6
+- `deploy/compose.yaml` (always-check path: `AIAD_APP_DB_PASSWORD` and the four AI turn limits for `worker`), `docs/architecture.md` §1.2, §2, §3.3, §6, `docs/api/openapi.yaml` (409 and the configurable timeout on the chat message call), `docs/runbook.md` (worker start-up settings)
 - `backend/tests/api/test_approval_resume.py` (new), `backend/tests/api/test_chat.py`, `backend/tests/api/test_approvals.py`, `backend/tests/test_config.py`, `backend/tests/test_compose_worker_env.py` (new); `scripts/check-compose.mjs` and `.github/workflows/ci.yml` do not change
 
 ## Acceptance checks
@@ -47,6 +47,7 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 
 ## Dependencies
 - AIAD-309
+- AIAD-334
 - AIAD-176
 
 ## Log
@@ -55,3 +56,4 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 - 2026-12-04 (planner): TL decision (a) on PR #206 (relayed by the main session, 2026-12-04): brief withdrawn; the solution-architect designs the resume with the ADR-003/006 amendments (PR #207), then the brief follows.
 - 2026-12-04 (planner): Brief written: docs/tasks/AIAD-312.md, from ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207). Areas, acceptance checks and open question Q1 (REQ-081 fair share for resumed turns) set. The SESSION_SECRET per-process rule shipped with AIAD-333 (PR #219); this task adds the worker test only.
 - 2026-12-04 (planner): Review of PR #226 (ddf7eeb): the worker also gets AI_ANSWER_TIMEOUT_SECONDS, AI_SQL_TIMEOUT_MS, AI_SQL_ROW_CAP and AI_MAX_TOOL_CALLS (same controls as the api); post_message passes settings.ai_answer_timeout_seconds to run_events; the savepoint rollback test uses the missing target widget; the compose test moves to backend/tests/; split point named.
+- 2026-12-04 (planner): Second review of PR #226 (e2c5f88): docs/api/openapi.yaml (409, configurable timeout) and docs/runbook.md (worker start-up settings) added to the brief; depends also on AIAD-334 (thread lock).
