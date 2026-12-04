@@ -8,6 +8,7 @@ export const chatStrings = {
   sessionsFailed: 'Could not load your chats. Reload the page to try again.',
   createFailed: 'Could not start a chat. Try again.',
   historyFailed: 'Could not load this chat. Pick it again from the list.',
+  aboutDashboard: 'This chat is about the dashboard you came from.',
   pickSession: 'Pick a chat or start a new one.',
   logLabel: 'Conversation',
   you: 'You',

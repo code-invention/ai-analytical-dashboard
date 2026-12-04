@@ -33,8 +33,16 @@ function Message({ message, busy }: { message: ChatMessage; busy: boolean }) {
   );
 }
 
-function Conversation({ sessionId, history }: { sessionId: string; history: ChatMessage[] }) {
-  const { messages, streaming, send } = useChatStream(sessionId, history);
+function Conversation({
+  sessionId,
+  history,
+  dashboardId,
+}: {
+  sessionId: string;
+  history: ChatMessage[];
+  dashboardId?: string;
+}) {
+  const { messages, streaming, send } = useChatStream(sessionId, history, dashboardId);
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -88,7 +96,7 @@ function Conversation({ sessionId, history }: { sessionId: string; history: Chat
   );
 }
 
-export function ChatPanel() {
+export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
   const sessions = useSessions();
   const create = useCreateSession();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -114,9 +122,12 @@ export function ChatPanel() {
         />
       )}
       {create.isError && <p role="alert">{s.createFailed}</p>}
+      {dashboardId && <p className="text-caption text-text-muted">{s.aboutDashboard}</p>}
       {activeId === null && <p className="text-body text-text-secondary">{s.pickSession}</p>}
       {activeId !== null && history.isError && <p role="alert">{s.historyFailed}</p>}
-      {activeId !== null && history.data && <Conversation key={activeId} sessionId={activeId} history={history.data} />}
+      {activeId !== null && history.data && (
+        <Conversation key={activeId} sessionId={activeId} history={history.data} dashboardId={dashboardId} />
+      )}
     </section>
   );
 }

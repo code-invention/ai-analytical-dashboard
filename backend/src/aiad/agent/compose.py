@@ -7,10 +7,12 @@ turn. The tools take their scope from the `TenantContext`, never from the model.
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
+from uuid import UUID
 
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.agent.chat_model import ProviderChatModel
 from aiad.agent.checkpointer import open_checkpointer
@@ -22,6 +24,7 @@ from aiad.agent.tools.live_lookup import (
     build_live_lookup_tools,
     build_moco_hubspot_tools,
 )
+from aiad.agent.tools.propose_widget import make_propose_widget
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
@@ -30,6 +33,7 @@ from aiad.api.chat import Turn, TurnFactory
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
+from aiad.dashboards import service as dashboards
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.factories import make_agent_open_connector
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -76,8 +80,8 @@ def build_turn_factory(
     async def embed(text: str) -> list[float]:
         return list((await provider.embed([text])).vectors[0])
 
-    def tools_for(context: TenantContext) -> list[BaseTool]:
-        def open_session():  # type: ignore[no-untyped-def]
+    def tools_for(context: TenantContext, dashboard_id: UUID | None) -> list[BaseTool]:
+        def open_session() -> AbstractAsyncContextManager[AsyncSession]:
             return tenant_session(engine, context)
 
         tools = [
@@ -100,14 +104,42 @@ def build_turn_factory(
 
         tools += build_live_lookup_tools(source("jira"), source("notion"))
         tools += build_moco_hubspot_tools(source("moco"), source("hubspot"))
+        if dashboard_id is not None:
+
+            async def load_current(widget_id: str) -> dict[str, Any] | None:
+                try:
+                    widget = UUID(widget_id)
+                except ValueError:
+                    return None
+                async with open_session() as session:
+                    row = (
+                        await session.execute(
+                            text(
+                                "SELECT id, spec, x, y, created_by FROM app.widget"
+                                " WHERE dashboard_id = :d AND id = :w"
+                            ),
+                            {"d": dashboard_id, "w": widget},
+                        )
+                    ).one_or_none()
+                return None if row is None else dashboards._widget_json(row)  # noqa: SLF001
+
+            tools.append(
+                make_propose_widget(
+                    user_id=context.user_id,
+                    dashboard_id=str(dashboard_id),
+                    load_current=load_current,
+                )
+            )
         return tools
 
     @asynccontextmanager
-    async def factory(context: TenantContext) -> AsyncIterator[Turn]:
+    async def factory(
+        context: TenantContext, *, dashboard_id: UUID | None = None
+    ) -> AsyncIterator[Turn]:
         async with open_saver(context) as saver:
             graph = build_graph(
                 model,
-                tools_for(context),
+                tools_for(context, dashboard_id),
                 saver,
                 max_tool_calls=settings.ai_max_tool_calls,
                 guard_check=cap_guard.guard_check(context),

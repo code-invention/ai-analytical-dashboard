@@ -5,6 +5,7 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { ChatPanel } from './ChatPanel';
+import { validateChatSearch } from '@/routes/chat';
 
 const encoder = new TextEncoder();
 const frame = (event: object) => encoder.encode(`event: x\ndata: ${JSON.stringify(event)}\n\n`);
@@ -30,12 +31,12 @@ function stubApi(
   const stream = new ReadableStream<Uint8Array>({
     start: (c) => (controller = c),
   });
-  const calls: { path: string; method: string }[] = [];
+  const calls: { path: string; method: string; body?: string }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET';
-      calls.push({ path, method });
+      calls.push({ path, method, body: typeof init.body === 'string' ? init.body : undefined });
       const json = (body: unknown, status = 200) => ({
         ok: status < 400,
         status,
@@ -60,10 +61,14 @@ function stubApi(
   return { controller: () => controller, calls };
 }
 
-async function openSession(user: ReturnType<typeof userEvent.setup>, name = 'Utilization last month') {
+async function openSession(
+  user: ReturnType<typeof userEvent.setup>,
+  name = 'Utilization last month',
+  dashboardId?: string,
+) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ChatPanel />
+      <ChatPanel dashboardId={dashboardId} />
     </QueryClientProvider>,
   );
   await user.click(await screen.findByRole('button', { name }));
@@ -73,7 +78,29 @@ async function openSession(user: ReturnType<typeof userEvent.setup>, name = 'Uti
 beforeEach(() => setCsrfToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
+const ID = '11111111-1111-4111-8111-111111111111';
+const messageBody = (api: ReturnType<typeof stubApi>) =>
+  JSON.parse(api.calls.find((c) => c.path.endsWith('/messages'))!.body!) as Record<string, unknown>;
+
 describe('chat panel', () => {
+  it('[REQ-042] sends the dashboard ID with the message when the chat was opened from a dashboard', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user, undefined, ID);
+    await user.type(input, 'Add a KPI{Enter}');
+    await waitFor(() => expect(api.calls.some((c) => c.path.endsWith('/messages'))).toBe(true));
+    expect(messageBody(api)).toEqual({ text: 'Add a KPI', dashboardId: ID });
+  });
+
+  it('[REQ-035] sends only the text when the chat has no dashboard', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Hello{Enter}');
+    await waitFor(() => expect(api.calls.some((c) => c.path.endsWith('/messages'))).toBe(true));
+    expect(messageBody(api)).toEqual({ text: 'Hello' });
+  });
+
   it('[REQ-035] shows streamed text before the done event arrives', async () => {
     const api = stubApi();
     const user = userEvent.setup();
@@ -233,5 +260,13 @@ describe('chat panel', () => {
     await waitFor(() => expect(api.calls.some((c) => c.path.endsWith('/messages'))).toBe(true));
     expect(input).toHaveFocus();
     api.controller().close();
+  });
+});
+
+describe('chat route search', () => {
+  it('[REQ-042] keeps a UUID dashboardId and drops anything else', () => {
+    expect(validateChatSearch({ dashboardId: ID })).toEqual({ dashboardId: ID });
+    expect(validateChatSearch({ dashboardId: 'nope' })).toEqual({});
+    expect(validateChatSearch({})).toEqual({});
   });
 });
