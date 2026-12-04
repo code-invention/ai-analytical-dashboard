@@ -1,0 +1,41 @@
+# Questions that no approved metric covers: the agent uses run_curated_sql.
+- id: sql-count-people-en
+  kind: number
+  question: "How many people work in the company?"
+  expected_number: 8
+- id: sql-count-clients-de
+  kind: number
+  question: "Wie viele Kunden haben wir?"
+  expected_number: 5
+- id: sql-count-projects-en
+  kind: number
+  question: "How many projects exist?"
+  expected_number: 10
+- id: sql-count-teams-en
+  kind: number
+  question: "How many teams are there?"
+  expected_number: 2
+- id: sql-count-deals-won-en
+  kind: number
+  question: "How many deals are in stage won?"
+  expected_number: 8
+- id: sql-count-deals-lost-de
+  kind: number
+  question: "Wie viele Deals haben die Phase lost?"
+  expected_number: 4
+- id: sql-deals-lead-count-en
+  kind: number
+  question: "How many deals are in stage lead?"
+  expected_number: 5
+- id: sql-deals-proposal-count-de
+  kind: number
+  question: "Wie viele Deals haben die Phase proposal?"
+  expected_number: 3
+- id: sql-deals-won-amount-en
+  kind: number
+  question: "What is the total amount of the deals in stage won?"
+  expected_number: 362513
+- id: sql-deals-lost-amount-de
+  kind: number
+  question: "Wie hoch ist der Gesamtbetrag der Deals in der Phase lost?"
+  expected_number: 167687
