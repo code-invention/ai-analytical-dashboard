@@ -3,7 +3,7 @@ key: AIAD-319
 type: task
 title: Restyle the Metrics page as a catalog table with status badges and a
   detail panel
-status: in_review
+status: done
 parent: AIAD-32
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-319.md](../../tasks/AIAD-319.md) · Requirements: REQ-01
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (frontend-engineer): ready -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
