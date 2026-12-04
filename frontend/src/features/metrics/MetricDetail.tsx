@@ -72,7 +72,7 @@ export function MetricDetail({
           <dt className={dt}>{s.definition}</dt>
           <dd>{m.definitionText ?? s.noDefinition}</dd>
           <dt className={dt}>{s.version}</dt>
-          <dd className="font-mono text-code">{m.version ?? s.none}</dd>
+          <dd className="font-mono text-code">{m.version ?? m.latestVersion ?? s.none}</dd>
           <dt className={dt}>{s.status}</dt>
           <dd>
             <StatusBadge status={m.definition_status} />

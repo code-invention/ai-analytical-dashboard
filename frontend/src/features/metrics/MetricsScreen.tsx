@@ -65,7 +65,7 @@ export function MetricsScreen() {
           </Card>
         </div>
         <div>
-          {selected ? (
+          {selected && shown.some((m) => m.key === selected) ? (
             <MetricDetail
               key={selected}
               metricKey={selected}

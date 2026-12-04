@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
@@ -57,12 +57,7 @@ function detailOf(version: TestVersion) {
 // The stub keeps one version; an approve call turns it into the approved version.
 function stubApi(
   roles: Role[],
-  options: {
-    approveStatus?: number;
-    listStatus?: number;
-    userId?: string;
-    detail?: object;
-  } = {},
+  options: { approveStatus?: number; listStatus?: number; userId?: string; detail?: object } = {},
 ) {
   let current = draftVersion;
   const calls: { path: string; method: string; body?: string }[] = [];
@@ -92,7 +87,8 @@ function stubApi(
           { ...detailOf(approvedVersion), key: 'revenue' },
         ]);
       }
-      if (path === '/api/metrics/utilization' && method === 'GET') return reply(options.detail ?? detailOf(current));
+      if (path === '/api/metrics/utilization' && method === 'GET')
+        return reply(options.detail ?? detailOf(current));
       if (path.endsWith('/approve')) {
         if (options.approveStatus) return reply({}, options.approveStatus);
         current = approvedVersion;
@@ -137,6 +133,7 @@ describe('metrics screen', () => {
     expect(await screen.findByText('Synthetic Approver')).toBeInTheDocument();
     expect(screen.queryByText(APPROVER_ID)).not.toBeInTheDocument();
     expect(detail).toHaveTextContent('StatusApproved');
+    expect(await within(screen.getByRole('row', { name: /Utilization/ })).findByText('Approved')).toBeInTheDocument();
     expect(detail).toHaveTextContent('Approval date2026-11-26');
     expect(calls).toContainEqual(
       expect.objectContaining({
@@ -148,9 +145,7 @@ describe('metrics screen', () => {
   });
 
   it('[REQ-020] shows Unknown user when the approver has no account, never the ID', async () => {
-    stubApi(['management'], {
-      detail: detailOf({ ...approvedVersion, approverName: null }),
-    });
+    stubApi(['management'], { detail: detailOf({ ...approvedVersion, approverName: null }) });
     const { detail } = await openUtilization();
     expect(detail).toHaveTextContent('Approved byUnknown user');
     expect(screen.queryByText(APPROVER_ID)).not.toBeInTheDocument();
@@ -184,11 +179,7 @@ describe('metrics screen', () => {
 
   it('[REQ-020] shows approved v1 in use beside pending draft v2 and approves v2', async () => {
     const v1 = { ...approvedVersion, version: 1 };
-    const v2 = {
-      ...draftVersion,
-      version: 2,
-      definitionText: 'Version two wording.',
-    };
+    const v2 = { ...draftVersion, version: 2, definitionText: 'Version two wording.' };
     const calls = stubApi(['management'], {
       detail: {
         ...detailOf(v1),
@@ -206,10 +197,7 @@ describe('metrics screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve version' }));
     await vi.waitFor(() =>
       expect(calls).toContainEqual(
-        expect.objectContaining({
-          path: '/api/metrics/utilization/versions/2/approve',
-          method: 'POST',
-        }),
+        expect.objectContaining({ path: '/api/metrics/utilization/versions/2/approve', method: 'POST' }),
       ),
     );
   });
@@ -261,6 +249,13 @@ describe('metrics screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
     expect(screen.queryByRole('button', { name: /Utilization/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Revenue/ })).toBeInTheDocument();
+  });
+
+  it('[REQ-019] hides the detail card when the filter removes the selected metric', async () => {
+    stubApi(['management']);
+    await openUtilization();
+    await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(screen.queryByRole('region', { name: 'Utilization' })).not.toBeInTheDocument();
   });
 
   it('[REQ-076] selects a row by keyboard and the detail card updates', async () => {
