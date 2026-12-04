@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given synthetic data, when opened, then the widgets render per person, team and project (REQ-031).
+- Given a mocked `/api/freshness` without a `jira` entry, when the dashboard opens, then it has no delivery health widget and no "No data yet" for it (REQ-031).
 
 ## Dependencies
 - AIAD-184

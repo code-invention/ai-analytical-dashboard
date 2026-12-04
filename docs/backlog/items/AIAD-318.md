@@ -21,7 +21,7 @@ Brief: [docs/tasks/AIAD-318.md](../../tasks/AIAD-318.md) · Requirements: REQ-03
 
 ## Acceptance checks
 - Given a client with all four sources linked, when Client 360 opens, then it shows the header with the client name and four "linked" source badges, four stat cards, the hours chart, the TeamOS summary, the deals table and delivery health (REQ-030).
-- Given a tenant without an enabled Jira connector (no `jira` entry in `/api/freshness`), when Client 360 opens, then it has no Jira badge, no delivery health stat card and no delivery health card (REQ-030).
+- Given a tenant without an enabled Jira connector (no `jira` entry in `/api/freshness`), when Client 360 opens, then it has no Jira badge, no delivery health stat card and no delivery health card, and the stat row has 3 cards (REQ-030).
 - Given an enabled Jira connector and a client without a Jira link, when the page opens, then the Jira badge says "no linked record" and the delivery health card shows the compact empty state with the REQ-030 text (REQ-030).
 - Given a 404 or a failed call, when the page opens, then it shows `ErrorState` (retry) or the existing not-found text.
 

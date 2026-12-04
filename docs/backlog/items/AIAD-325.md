@@ -24,7 +24,7 @@ Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-02
 ## Acceptance checks
 - Given the prebuilt JSON, when the backend test validates it, then the KPI widgets (Hours, Billable ratio, Deals all stages) come first with width 4 each, every later row sums to 12, Delivery health is the last widget with width 12, and no widget `type` changed (REQ-029).
 - Given the Overview page with mocked query results, when it opens at 1280 px, then the KPI row, the 2/3 + 1/3 row of the per-team bar charts and the row of the per-person bar charts match frame A, and Delivery health shows as the full-width table in the last row when `/api/freshness` lists `jira` (REQ-029).
-- Given a mocked `/api/freshness` without a `jira` entry, when the Overview opens, then Delivery health is not in the page (no card, no "No data yet") (REQ-029).
+- Given a mocked `/api/freshness` without a `jira` entry, when the Overview opens, then Delivery health is not in the page (no card, no "No data yet"), and the other rows keep their layout (REQ-029).
 
 ## Dependencies
 - AIAD-322
