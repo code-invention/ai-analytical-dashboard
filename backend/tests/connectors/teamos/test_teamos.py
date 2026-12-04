@@ -566,3 +566,18 @@ async def test_req057_reconcile_keeps_a_client_only_while_a_row_names_it(
     after = (await conn.reconcile())["client"]
     assert len(after) == 1
     assert after < before
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_a_mention_in_the_client_cell_makes_no_client(
+    router: respx.MockRouter,
+) -> None:
+    mention = [{"plain_text": "Hidden Page", "mention": {"type": "page", "page": {"id": HR}}}]
+    pages = [
+        page(1, in_db(PROJECTS_DB), _client_prop("rich_text", mention)),
+        page(2, in_db(PROJECTS_DB), _client_prop("rich_text", [*_text("Acme "), *mention])),
+    ]
+    conn, _ = build(router, pages, clients_db=None)
+    records = await collect(conn)
+    assert not [r for r in records if r.entity == "client"]
+    assert "Hidden Page" not in json.dumps([dict(r.payload) for r in records])

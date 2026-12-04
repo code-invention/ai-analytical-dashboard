@@ -97,6 +97,10 @@ async def _edit_times(
     return {k: v for k, v in (await session.execute(query)).all()}
 
 
+def _derived(row: Mapping[str, Any]) -> bool:
+    return str(row["source_id"]).startswith("name:")
+
+
 def _first(client_ids: Any, clients: Mapping[str, uuid.UUID]) -> uuid.UUID | None:
     if not isinstance(client_ids, list):
         return None
@@ -124,7 +128,13 @@ async def map_teamos(
         if (name := _text(p, "name"))
     ]
     counts.skipped += len(items["client"]) - len(client_rows)
-    await _upsert(session, Client, client_rows, ["name"])
+    await _upsert(session, Client, [r for r in client_rows if not _derived(r)], ["name"])
+    # A client derived from a project row keeps its stored display name (first seen wins).
+    derived = [r for r in client_rows if _derived(r)]
+    if derived:
+        await session.execute(
+            insert(Client).values(derived).on_conflict_do_nothing(index_elements=_KEY)
+        )
 
     refs = {c for p in items["project"].values() for c in p.get("client_ids") or [] if c}
     clients = await _ids(session, tenant_id, Client, refs)

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.connectors.teamos.connector import SOURCE
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
-from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.connectors.teamos.mapping import ALLOWLISTS, client_source_id
 from aiad.sync.backfill import run_backfill
 from aiad.sync.contract import Connector, ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.hooks import HOOKS
@@ -353,3 +353,26 @@ async def test_req021_a_page_rolled_back_after_mapping_leaves_no_event(db: Async
     with pytest.raises(RuntimeError):
         await run_job(db, TENANT, job)
     assert await _rows(db, _EVENTS) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_name_derived_clients_merge_and_keep_the_first_display_name(
+    db: AsyncEngine,
+) -> None:
+    key = client_source_id("a" * 32, "Acme GmbH")
+    assert key == client_source_id("a" * 32, " acme  gmbh")
+    p1, p2 = "dddddddd000000000000000000000011", "dddddddd000000000000000000000012"
+
+    def project(source_id: str, name: str) -> RawRecord:
+        return RawRecord("project", source_id, {"name": name, "client_ids": [key]})
+
+    await _page(db, [RawRecord("client", key, {"name": "Acme GmbH"}), project(p1, "Synthetic A")])
+    await _page(db, [RawRecord("client", key, {"name": "acme gmbh"}), project(p2, "Synthetic B")])
+    assert await _scalars(db, "SELECT name FROM core.client WHERE source = 'notion'") == [
+        "Acme GmbH"
+    ]
+    assert await _count(db, "core.project p JOIN core.client c ON c.id = p.client_id", "true") == 2
+    assert await _scalars(
+        db, "SELECT count(DISTINCT client_id) FROM core.project WHERE source = 'notion'"
+    ) == [1]

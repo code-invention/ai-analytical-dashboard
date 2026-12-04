@@ -100,7 +100,8 @@ def _client_names(page: Mapping[str, Any], name: str) -> list[str]:
         names = [plain_text(prop.get(kind))]
     else:
         names = []
-    return [n.strip() for n in names if isinstance(n, str) and n.strip()]
+    # A mention is redacted to a placeholder; a client named by it would be a fake shared client.
+    return [n.strip() for n in names if isinstance(n, str) and n.strip() and REDACTED not in n]
 
 
 def normalize_client_name(name: str) -> str:
