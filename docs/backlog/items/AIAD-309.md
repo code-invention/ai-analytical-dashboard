@@ -13,7 +13,7 @@ estimate: M
 ## Goal
 After approve or reject (AIAD-176, PR #203, which only commits the decision), the decision transaction enqueues one `agent.resume` job on the Postgres job queue (`app.job`, ADR-007). A single consumer resumes the LangGraph checkpoint by interrupt ID with the stored decision, with the proposal dashboard bound so `propose_widget` is allowed. The job survives a process restart, has an attempt cap and backoff, checks the cost cap (`cap_guard.ensure_under_cap`) before the model call, and handles parallel proposals and an interrupt dropped by a later message. `GET /api/approvals` changes no state.
 
-Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-043, REQ-055, REQ-060, REQ-067 · Sprint: 2 · Branch: `feat/AIAD-309-approval-resume-job`
+Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · Sprint: 2 · Branch: `feat/AIAD-309-approval-resume-job`
 
 Design point first: the process that runs the consumer (worker with an `aiad_app` engine, or the api with an `aiad_worker` claim). Any new grant, migration or service variable needs Tech Lead confirmation through the Orchestrator before code (see the brief).
 
@@ -27,11 +27,13 @@ Design point first: the process that runs the consumer (worker with an `aiad_app
 - Given an approve, when the decision commits, then exactly one `agent.resume` job exists for the proposal; given a rollback, then no job exists (REQ-043).
 - Given a queued job, when the handler runs, then the interrupt of this proposal resumes with the decision and `propose_widget` returns `approved` or `rejected`, not `NOT_ALLOWED` (REQ-043).
 - Given two parallel proposals in one turn, when both are decided, then each interrupt gets its own decision and the resumes never run at the same time.
+- Given the P2 job claimed while the P1 resume holds the thread lock, when P1 finishes within the wait bound, then P2 resumes and its `attempts` stays 1 (contention costs no attempt).
+- Given a proposing user who lost the Management role, has no roles or has no `app.user_account` row, when the job runs, then it completes with no model call.
 - Given an interrupt dropped by a later message, when the job runs, then it completes without a model call.
 - Given the cost cap is reached, when the job runs, then no model call happens and the job is requeued with backoff until attempts are used up (REQ-060).
 - Given a model error, when the job runs, then it retries with backoff and never writes a second widget or decision audit row.
 - Given a stopped worker, when the lease expires, then another claim runs the job.
-- Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts.
+- Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts (REQ-068).
 
 ## Dependencies
 - AIAD-176

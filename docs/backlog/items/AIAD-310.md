@@ -6,7 +6,7 @@ status: backlog
 parent: AIAD-92
 labels:
   - qa
-  - risk:medium
+  - risk:high
 estimate: M
 ---
 ## Goal
@@ -29,3 +29,4 @@ Requirements: REQ-080 · Sprint: not planned
 
 ## Log
 - 2026-12-04 (planner): created on Tech Lead decision 2026-12-04 (relayed by the main session): the per-tenant Staging part of REQ-080 that AIAD-174 deferred. Needs a brief after the owner-password decision.
+- 2026-12-04 (planner): risk:medium -> risk:high (PR #206 review): it touches deploy/ and decides which container holds the BYPASSRLS owner password.

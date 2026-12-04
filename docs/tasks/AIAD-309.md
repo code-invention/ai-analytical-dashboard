@@ -1,6 +1,6 @@
 # AIAD-309: Resume the agent graph after an approval through the job queue
 
-**Story:** AIAD-55 · **Requirement IDs:** REQ-043, REQ-055, REQ-060, REQ-067 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Story:** AIAD-55 · **Requirement IDs:** REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — It drives the only AI-triggered write path (the agent turn after a widget approval), runs model calls from a background job, and may need a role or environment change for the process that runs the job. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014, amended 2026-12-02 and 2026-12-03).
 **Depends on:** AIAD-176 (approvals API, PR #203; after the Tech Lead decision of 2026-12-04 it only commits the decision and does not resume the graph)
 **Branch:** `feat/AIAD-309-approval-resume-job` off `development`
@@ -26,20 +26,23 @@ After a user approves or rejects a widget proposal, the paused agent turn finish
 ## Design point to settle first (needs Tech Lead confirmation through the Orchestrator)
 The resume needs the agent composition (model, tools, checkpointer in schema `agent`). Today only `aiad_app` has read and write on schema `agent` and is a member of `aiad_ai` (migration `0001_roles_schemas.py`). The `worker` service runs as `aiad_worker`, which sees all tenants in `app.job` but has no `agent` access and no `AIAD_APP_DB_PASSWORD`. `aiad_app` sees `app.job` for its own tenant only. Choose one and write a short design note on the item before code:
 - **(i) Consumer in the worker:** the worker gets an `aiad_app` engine for the agent turn (new `AIAD_APP_DB_PASSWORD` on the `worker` service in `deploy/compose.yaml`, an always-check path). The claim stays with `aiad_worker`.
-- **(ii) Consumer in the api process:** a small claim loop for `kind = agent.resume` only, with an `aiad_worker` engine for the claim (the api gets `AIAD_WORKER_DB_PASSWORD` with AIAD-174) and the existing `aiad_app` composition for the turn.
+- **(ii) Consumer in the api process:** a small claim loop for `kind = agent.resume` only, with an `aiad_worker` engine for the claim (the api gets `AIAD_WORKER_DB_PASSWORD` with AIAD-174) and the existing `aiad_app` composition for the turn. Reuse `process()` from `backend/src/aiad/sync/worker.py` (lease, heartbeat, stop and fail/complete handling) with a registry that holds only `agent.resume`. Do not write a second job loop.
 - Any new grant, migration, role membership or service variable is a change the Orchestrator confirms with the Tech Lead before the engineer writes it. If the change grows past one PR, split it: (1) enqueue in the decision transaction plus the handler with tests, (2) the deploy wiring.
 
 ## Behaviour
-- **Enqueue.** In the decision transaction of approve and reject (same session, same tenant context), call `enqueue(..., kind="agent.resume", lane="high", dedupe_key=f"agent.resume:{proposal_id}", payload={...})`. The payload holds only IDs and the decision: `proposalId`, `sessionId`, `dashboardId`, `interruptId` (if AIAD-176 stores it; else the handler finds it, see below), `approved`. No spec, question or answer text. If the decision rolls back, no job exists.
-- **Handler.** Load the proposal row (tenant context of the job, user of the proposal). Build the `TenantContext` of the proposing user. Then:
-  1. `cap_guard.ensure_under_cap(context)`. On `CapReachedError`: `fail(..., retry=True)` (backoff); when attempts are used up, the job ends `failed` and the decision stays committed. Log `agent_resume_capped` with tenant and job only.
-  2. Open the turn with `factory(context, dashboard_id=<proposal dashboard>)`, so `propose_widget` is bound.
-  3. `aget_state` on the thread; find the interrupt whose `value["proposal"]["id"]` equals the proposal ID. Resume that interrupt by its ID with `{"approved": <decision>}` (check the LangGraph 1.x API for resume by interrupt ID, for example `Command(resume={interrupt_id: value})`, and prove it with a test that has two parallel proposals).
-  4. If no interrupt for this proposal exists (dropped by a later message, or already resumed), `complete` the job without a model call and log `agent_resume_no_interrupt`. Do not retry.
-  5. A model or checkpointer error: `fail(..., retry=True)`. The decision and the widget do not change on any retry.
-- **Single consumer.** The `dedupe_key` allows one open job per proposal. Two jobs on the same thread (parallel proposals) must not resume at the same time: hold a lock per thread (for example `pg_try_advisory_lock` on a hash of the thread ID on a dedicated connection); on contention, requeue with backoff without a model call.
+- **Enqueue.** In the decision transaction of approve and reject (same session, same tenant context), call `enqueue(..., kind="agent.resume", lane="high", dedupe_key=f"agent.resume:{proposal_id}", payload={...})`. The payload holds only IDs and the decision: `proposalId`, `sessionId`, `userId` (the proposing and deciding user), `dashboardId`, `interruptId` (if AIAD-176 stores it; else the handler finds it, see below), `approved`. No spec, question, answer text or roles. If the decision rolls back, no job exists.
+- **Handler contract: raise to retry, return to complete.** A handler in the registry gets `(session, job)` and never calls `queue.fail` or `queue.complete` itself. `_process` in `backend/src/aiad/sync/worker.py` completes the job when the handler returns, and calls `queue.fail(..., retry=True)` (backoff, counts toward `max_attempts`) when it raises. Every "complete" below is a plain return; every "retry" is a raised exception.
+- **Handler steps.**
+  1. Read the proposal row through `aiad_app` with the tenant of the job and the `userId` of the payload as the tenant context (RLS applies). If the row is missing, not decided, or its user differs from `userId`, return with no model call and log `agent_resume_skipped`.
+  2. Load the user's current roles from the role source, `app.user_account.roles` (written at login from the Entra groups). Read it the way `backend/src/aiad/auth/roles.py` and `auth/session.py` do, through the same table or database function, and check in the PR which one `aiad_app` may use. Never take roles from the payload. If the user row is missing, has no roles, or no longer has the Management role that the approvals routes require, return with no model call and log `agent_resume_skipped`. Note: the roles reflect the user's last login; the brief accepts that.
+  3. Build the `TenantContext` from the tenant, the user and those roles. Call `cap_guard.ensure_under_cap(context)`. Let `CapReachedError` raise: the job is retried with backoff; when attempts are used up, it ends `failed` and the decision stays committed. Log `agent_resume_capped` with tenant and job only.
+  4. Open the turn with `factory(context, dashboard_id=<proposal dashboard>)`, so `propose_widget` is bound.
+  5. `aget_state` on the thread; find the interrupt whose `value["proposal"]["id"]` equals the proposal ID. Resume that interrupt by its ID with `{"approved": <decision>}` (check the LangGraph 1.x API for resume by interrupt ID, for example `Command(resume={interrupt_id: value})`, and prove it with a test that has two parallel proposals).
+  6. If no interrupt for this proposal exists (dropped by a later message, or already resumed), return with no model call and log `agent_resume_no_interrupt`.
+  7. A model or checkpointer error raises, so the job is retried. The decision and the widget do not change on any retry.
+- **Single consumer per thread.** The `dedupe_key` allows one open job per proposal. Two jobs on the same thread (parallel proposals) must not resume at the same time. Hold a lock per thread, for example `pg_advisory_lock` on a hash of the thread ID on a dedicated connection, released in `finally`. **Lock contention must not count toward `max_attempts`.** So wait for the lock inside the handler, with its own explicit bound (for example 120 s, longer than the 30 s answer deadline `AI_ANSWER_TIMEOUT_SECONDS` of the other resume and shorter than the lease that the heartbeat renews). Only a wait that passes the bound raises, and that counts as one attempt. Do not requeue on contention.
 - **Durability.** The job row commits with the decision, and the lease and fence in `queue.py` hand a job of a crashed process to the next claim. Do not keep resume state in memory.
-- **No state change on GET.** `GET /api/approvals` starts no resume and enqueues no job.
+- **No state change on GET (REQ-068).** `GET /api/approvals` starts no resume and enqueues no job.
 - **Audit.** The resumed turn runs with the `AuditCallback` of the factory (REQ-055), so its model and tool calls get audit rows as in a chat turn.
 
 ## Files to change or add
@@ -68,11 +71,14 @@ The resume needs the agent composition (model, tools, checkpointer in schema `ag
 - [ ] Given an approve, when the decision commits, then exactly one `agent.resume` job exists for the proposal; given a decision that rolls back, then no job exists (REQ-043).
 - [ ] Given a queued job, when the handler runs, then the thread resumes the interrupt of this proposal with the decision, `propose_widget` returns `approved` or `rejected` (not `NOT_ALLOWED`), and the turn ends (REQ-043).
 - [ ] Given two proposals pending in one turn, when P1 is approved and P2 rejected, then each interrupt gets its own decision, and the two resumes never run at the same time.
+- [ ] Given the P2 job claimed while the P1 resume holds the thread lock, when P1 finishes within the wait bound, then P2 takes the lock and resumes its interrupt, and its `attempts` stays 1 (contention costs no attempt).
+- [ ] Given a proposing user who no longer has the Management role, has no roles, or has no `app.user_account` row, when the job runs, then it completes with no model call and the committed decision stays.
+- [ ] Given a payload `userId` that differs from the proposal's user, when the job runs, then it completes with no model call.
 - [ ] Given a later chat message that dropped the interrupt, when the job runs, then it completes without a model call, and the widget and decision stay as committed.
 - [ ] Given the cost cap is reached, when the job runs, then no model call happens and the job is requeued with backoff; when attempts are used up, it ends `failed` (REQ-060).
 - [ ] Given a model error on the resume, when the job runs, then it is retried with backoff up to `max_attempts`, and no retry writes a second widget or a second decision audit row.
 - [ ] Given a worker that stops in the middle of a resume, when the lease expires, then another claim runs the job (fenced by `attempts`).
-- [ ] Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts.
+- [ ] Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts (REQ-068).
 - [ ] Tests: pytest with a fake model and the real checkpointer on the test database; names contain REQ-043 (and REQ-060 for the cap). Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-043")`), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/api/test_approvals.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; merge checklist in the `code-host` skill all green (risk:high, ADR-014).
