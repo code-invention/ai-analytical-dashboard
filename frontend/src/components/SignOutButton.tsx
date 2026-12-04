@@ -5,7 +5,7 @@ import { LogOut } from 'lucide-react';
 import { MenuItem } from '@/components/ui/menu';
 import { strings } from '@/strings';
 
-export function SignOutButton() {
+export function useSignOut() {
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
   async function signOut() {
@@ -22,17 +22,23 @@ export function SignOutButton() {
     // A fresh load of "/" gets a 401 and starts the login again.
     window.location.assign('/');
   }
+  return { signOut: () => void signOut(), failed };
+}
+
+export function SignOutButton({ onSignOut }: { onSignOut: () => void }) {
   return (
-    <>
-      <MenuItem keepOpen onSelect={() => void signOut()}>
-        <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        {strings.signOut}
-      </MenuItem>
-      {failed && (
-        <p role="alert" className="px-2 py-1 text-caption text-error-fg">
-          {strings.signOutFailed}
-        </p>
-      )}
-    </>
+    <MenuItem keepOpen onSelect={onSignOut}>
+      <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      {strings.signOut}
+    </MenuItem>
+  );
+}
+
+// Rendered outside role="menu": an alert is not a menu child.
+export function SignOutError() {
+  return (
+    <p role="alert" className="px-2 py-1 text-caption text-error-fg">
+      {strings.signOutFailed}
+    </p>
   );
 }

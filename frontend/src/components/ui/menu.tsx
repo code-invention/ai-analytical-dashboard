@@ -9,12 +9,14 @@ interface MenuProps {
   trigger: ReactNode;
   // Static info above the items (for example the user name); not part of the menu items.
   header?: ReactNode;
+  // Content below the menu that is not a menu item, for example an error alert.
+  footer?: ReactNode;
   children: ReactNode;
   triggerClassName?: string;
 }
 
 // Menu button pattern: Enter, Space or ArrowDown opens it, arrows move, Esc closes and returns focus to the trigger.
-export function Menu({ label, trigger, header, children, triggerClassName }: MenuProps) {
+export function Menu({ label, trigger, header, footer, children, triggerClassName }: MenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -87,6 +89,7 @@ export function Menu({ label, trigger, header, children, triggerClassName }: Men
           <div ref={menuRef} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onMenuKeyDown}>
             <MenuContext.Provider value={{ close: () => close(true) }}>{children}</MenuContext.Provider>
           </div>
+          {footer}
         </div>
       )}
     </div>

@@ -157,8 +157,8 @@ describe("sidebar", () => {
     expect(screen.getByText("Tenant One")).toBeInTheDocument();
   });
 
-  it("[REQ-083] keeps Dashboards, not the overview, current on a dashboard page", async () => {
-    await renderAt("/dashboards");
+  it("[REQ-083] keeps Dashboards, not the overview, current on a dashboard detail page", async () => {
+    await renderAt("/dashboards/d1");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Dashboards" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Management Overview" })).not.toHaveAttribute("aria-current");
@@ -210,5 +210,26 @@ describe("freshness in the top bar", () => {
   it("[REQ-013] shows the indicator for admin and not for an employee", async () => {
     await renderAt("/", ["admin"]);
     expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
+  });
+
+  it("[REQ-013] shows no indicator for an employee", async () => {
+    await renderAt("/", ["employee"]);
+    expect(within(screen.getByRole("banner")).queryByRole("region", { name: "Data freshness" })).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith("/api/freshness", expect.anything());
+  });
+});
+
+describe("failed sign-out", () => {
+  it("[REQ-076] shows the alert outside the menu and passes axe", async () => {
+    await renderAt("/");
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not sign out");
+    expect(within(screen.getByRole("menu")).queryByRole("alert")).not.toBeInTheDocument();
+    const results = await axe(screen.getByRole("menu").parentElement as HTMLElement);
+    expect(results.violations).toEqual([]);
   });
 });
