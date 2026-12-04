@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
@@ -122,17 +122,18 @@ describe('metrics screen', () => {
     const { detail } = await openUtilization();
     expect(detail).toHaveTextContent('Billable hours divided by capacity.');
     expect(detail).toHaveTextContent('Version1');
-    expect(detail).toHaveTextContent('Statusdraft');
+    expect(detail).toHaveTextContent('StatusDraft');
     expect(detail).toHaveTextContent('Approved byNone');
   });
 
   it('[REQ-020] approving a draft as Management shows status approved and date', async () => {
     const calls = stubApi(['management']);
     const { detail } = await openUtilization();
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve version' }));
     expect(await screen.findByText('Synthetic Approver')).toBeInTheDocument();
     expect(screen.queryByText(APPROVER_ID)).not.toBeInTheDocument();
-    expect(detail).toHaveTextContent('Statusapproved');
+    expect(detail).toHaveTextContent('StatusApproved');
+    expect(await within(screen.getByRole('row', { name: /Utilization/ })).findByText('Approved')).toBeInTheDocument();
     expect(detail).toHaveTextContent('Approval date2026-11-26');
     expect(calls).toContainEqual(
       expect.objectContaining({
@@ -140,7 +141,7 @@ describe('metrics screen', () => {
         method: 'POST',
       }),
     );
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve version' })).not.toBeInTheDocument();
   });
 
   it('[REQ-020] shows Unknown user when the approver has no account, never the ID', async () => {
@@ -153,9 +154,9 @@ describe('metrics screen', () => {
   it('[REQ-020] hides Approve from an Admin and lets the Admin create a new draft', async () => {
     const calls = stubApi(['admin']);
     await openUtilization();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve version' })).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('New draft definition'), 'New wording');
-    await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add draft' }));
     await vi.waitFor(() =>
       expect(calls.find((c) => c.path === '/api/metrics/utilization/versions')?.body).toBe(
         JSON.stringify({ definitionText: 'New wording' }),
@@ -166,14 +167,14 @@ describe('metrics screen', () => {
   it('[REQ-020] shows an error when the approval conflicts', async () => {
     stubApi(['management'], { approveStatus: 409 });
     await openUtilization();
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve version' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('changed in the meantime');
   });
 
   it('[REQ-020] hides Approve from the author of the draft', async () => {
     stubApi(['admin', 'management'], { userId: AUTHOR_ID });
     await openUtilization();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve version' })).not.toBeInTheDocument();
   });
 
   it('[REQ-020] shows approved v1 in use beside pending draft v2 and approves v2', async () => {
@@ -190,10 +191,10 @@ describe('metrics screen', () => {
     const { detail } = await openUtilization();
     expect(detail).toHaveTextContent('Billable hours divided by capacity.');
     expect(detail).toHaveTextContent('Version1');
-    expect(detail).toHaveTextContent('Statusapproved');
+    expect(detail).toHaveTextContent('StatusApproved');
     expect(screen.getByRole('heading', { name: 'Pending draft, version 2' })).toBeInTheDocument();
     expect(detail).toHaveTextContent('Version two wording.');
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve version' }));
     await vi.waitFor(() =>
       expect(calls).toContainEqual(
         expect.objectContaining({ path: '/api/metrics/utilization/versions/2/approve', method: 'POST' }),
@@ -228,5 +229,46 @@ describe('metrics screen', () => {
       rules: { region: { enabled: false } },
     });
     expect(results.violations).toEqual([]);
+  });
+
+  it('[REQ-019] lists metrics with key, status badge and date, and the filter chips narrow the list', async () => {
+    stubApi(['management']);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('2 metrics · 1 draft')).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(table).toHaveTextContent('revenue');
+    expect(table).toHaveTextContent('Approved');
+    expect(table).toHaveTextContent('2026-11-26');
+    await userEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    expect(screen.queryByRole('button', { name: /Revenue/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Utilization/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(screen.queryByRole('button', { name: /Utilization/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Revenue/ })).toBeInTheDocument();
+  });
+
+  it('[REQ-019] hides the detail card when the filter removes the selected metric', async () => {
+    stubApi(['management']);
+    await openUtilization();
+    await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(screen.queryByRole('region', { name: 'Utilization' })).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] selects a row by keyboard and the detail card updates', async () => {
+    stubApi(['management']);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByRole('button', { name: /Utilization/ });
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('region', { name: 'Utilization' })).toBeInTheDocument();
   });
 });

@@ -1,0 +1,75 @@
+import { Check, Loader2, Sparkles } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { AnswerSources } from './AnswerSources';
+import { ChatWidget } from './ChatWidget';
+import { chatStrings as s } from './strings';
+import type { ChatMessage } from './useChatStream';
+
+// Status steps while the answer streams: done steps get a check, the last one a spinner (REQ-035).
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ul
+      aria-label={s.stepsLabel}
+      aria-live="polite"
+      className="flex flex-col gap-1 rounded-md border border-border-default p-3"
+    >
+      {steps.map((step, i) => {
+        const current = i === steps.length - 1;
+        return (
+          <li key={i} className="flex items-center gap-2 text-body text-text-secondary">
+            {current ? (
+              <Loader2
+                aria-hidden="true"
+                className="size-4 animate-spin text-action-primary motion-reduce:animate-none"
+              />
+            ) : (
+              <Check aria-hidden="true" className="size-4 text-success-fg" />
+            )}
+            <span>{step}</span>
+            <span className="sr-only">{current ? s.stepCurrent : s.stepDone}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function MessageItem({ message, busy }: { message: ChatMessage; busy: boolean }) {
+  if (message.role === 'user') {
+    return (
+      <li className="flex justify-end">
+        <div className="max-w-[70%] rounded-lg bg-bg-subtle px-4 py-3">
+          <p className="sr-only">{s.you}</p>
+          <p className="whitespace-pre-wrap text-body">{message.text}</p>
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li className="flex flex-col gap-2">
+      <p className="flex items-center gap-2 text-label text-text-secondary">
+        <span className="flex size-6 items-center justify-center rounded-md bg-action-strong text-text-inverse">
+          <Sparkles aria-hidden="true" className="size-3.5" />
+        </span>
+        <span className="sr-only">{s.assistant}: </span>
+        {s.aiLabel}
+      </p>
+      {busy && message.steps.length > 0 && <Steps steps={message.steps} />}
+      {busy && message.steps.length === 0 && !message.text && !message.error && (
+        <p className="text-body text-text-secondary">{s.sending}</p>
+      )}
+      {message.text && <p className="whitespace-pre-wrap text-body">{message.text}</p>}
+      {message.widgets.map((widget, i) => (
+        <div key={i} className="mt-2">
+          <ChatWidget spec={widget} />
+        </div>
+      ))}
+      {message.sources !== undefined && <AnswerSources sources={message.sources} />}
+      {message.error && (
+        <Alert status="error" title={s.errorTitle}>
+          {message.error}
+        </Alert>
+      )}
+    </li>
+  );
+}

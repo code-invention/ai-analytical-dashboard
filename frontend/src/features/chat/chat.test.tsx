@@ -5,6 +5,7 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { ChatPanel } from './ChatPanel';
+import { groupSessions } from './SessionList';
 import { validateChatSearch } from '@/routes/chat';
 
 const encoder = new TextEncoder();
@@ -106,14 +107,14 @@ describe('chat panel', () => {
     const user = userEvent.setup();
     const input = await openSession(user);
     await user.type(input, 'How busy was the team?');
-    await user.click(screen.getByRole('button', { name: 'Send question' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     api.controller().enqueue(frame({ event: 'status', text: 'run_curated_sql' }));
-    expect(await screen.findByText('Working: run_curated_sql')).toBeInTheDocument();
+    expect(await screen.findByText('run_curated_sql')).toBeInTheDocument();
     api.controller().enqueue(frame({ event: 'token', text: 'Utilization was ' }));
     api.controller().enqueue(frame({ event: 'token', text: '82 percent.' }));
     expect(await screen.findByText('Utilization was 82 percent.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled(); // still streaming
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled(); // still streaming
 
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
@@ -240,7 +241,7 @@ describe('chat panel', () => {
         <ChatPanel />
       </QueryClientProvider>,
     );
-    await user.click((await screen.findAllByRole('button', { name: 'New chat' }))[0]!);
+    await user.click((await screen.findAllByRole('button', { name: 'New conversation' }))[0]!);
     expect(await screen.findByRole('textbox', { name: 'Your question' })).toBeInTheDocument();
     expect(api.calls).toContainEqual({
       path: '/api/chat/sessions',
@@ -268,5 +269,59 @@ describe('chat route search', () => {
     expect(validateChatSearch({ dashboardId: ID })).toEqual({ dashboardId: ID });
     expect(validateChatSearch({ dashboardId: 'nope' })).toEqual({});
     expect(validateChatSearch({})).toEqual({});
+  });
+});
+
+describe('chat page look', () => {
+  it('[REQ-035] groups sessions by Today, Last 7 days and Older', () => {
+    const now = new Date(2026, 11, 4, 12);
+    const at = (days: number) => new Date(2026, 11, 4 - days, 9).toISOString();
+    const groups = groupSessions(
+      [
+        { id: 'a', title: 'A', createdAt: at(0) },
+        { id: 'b', title: 'B', createdAt: at(3) },
+        { id: 'c', title: 'C', createdAt: at(30) },
+      ],
+      now,
+    );
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
+      ['Today', ['a']],
+      ['Last 7 days', ['b']],
+      ['Older', ['c']],
+    ]);
+  });
+
+  it('[REQ-035] shows the user bubble, the AI-generated label and the live step list while streaming', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.type(input, 'Hello{Enter}');
+    api.controller().enqueue(frame({ event: 'status', text: 'search_docs' }));
+    api.controller().enqueue(frame({ event: 'status', text: 'run_curated_sql' }));
+    const steps = await screen.findByRole('list', { name: 'Progress' });
+    expect(steps).toHaveAttribute('aria-live', 'polite');
+    expect(steps).toHaveTextContent('search_docsdonerun_curated_sqlin progress');
+    expect(screen.getByText('AI-generated')).toBeInTheDocument();
+    expect(screen.getByText('Hello').closest('li')).toHaveClass('justify-end');
+    api.controller().close();
+  });
+
+  it('[REQ-035] puts a suggestion in the composer and focuses it; the count follows the text', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    const input = await openSession(user);
+    await user.click(screen.getByRole('button', { name: 'Who is absent next week?' }));
+    expect(input).toHaveValue('Who is absent next week?');
+    expect(input).toHaveFocus();
+    expect(screen.getByText('24 / 4000')).toBeInTheDocument();
+    expect(input).toHaveAttribute('maxlength', '4000');
+    expect(screen.getByText(/AI can make mistakes/)).toBeInTheDocument();
+  });
+
+  it('[REQ-035] shows the dashboard context line in the header', async () => {
+    stubApi();
+    await openSession(userEvent.setup(), undefined, ID);
+    expect(screen.getByRole('heading', { name: 'Utilization last month' })).toBeInTheDocument();
+    expect(screen.getByText(/About dashboard/)).toBeInTheDocument();
   });
 });
