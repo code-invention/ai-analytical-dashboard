@@ -3,7 +3,7 @@ key: AIAD-326
 type: task
 title: "Turn Home into a landing page: freshness, start cards, recent dashboards
   and conversations"
-status: in_progress
+status: in_review
 parent: AIAD-95
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2132
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/241
 ---
 ## Goal
 Home is a useful start page: a greeting header with the tenant name, three start cards (Management Overview, Dashboards, Ask AI), a data freshness card per source, recent dashboards and recent conversations. Today Home shows "Welcome to AIAD" and a database check line from the walking skeleton.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-326.md](../../tasks/AIAD-326.md) · Requirements: REQ-08
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
