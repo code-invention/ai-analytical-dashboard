@@ -2,7 +2,7 @@
 key: AIAD-334
 type: task
 title: Add the agent thread lock and the per-model-call cap hook
-status: backlog
+status: ready
 parent: AIAD-55
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-03
 ## Log
 - 2026-12-04 (planner): created
 - 2026-12-04 (planner): Created by the planner from the second review of PR #226 (2026-12-04): split from AIAD-309.
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
