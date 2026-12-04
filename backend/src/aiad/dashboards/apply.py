@@ -113,7 +113,9 @@ async def list_pending(session: AsyncSession, who: Caller) -> list[dict[str, Any
     ]
 
 
-async def _audit(session: AsyncSession, who: Caller, proposal_id: UUID, decision: str) -> None:
+async def _audit(
+    session: AsyncSession, who: Caller, row: Any, decision: str, widget_id: str | None = None
+) -> None:
     await session.execute(
         text(
             "INSERT INTO app.audit_event (tenant_id, user_id, request_id, step_type, tool_name,"
@@ -124,7 +126,15 @@ async def _audit(session: AsyncSession, who: Caller, proposal_id: UUID, decision
             "t": who.tenant_id,
             "u": who.user_id,
             "request_id": safe_request_id(get_request_id()),
-            "summary": f"proposal {proposal_id} {decision}",
+            "summary": " ".join(
+                part
+                for part in (
+                    f"proposal {row.id} {decision}",
+                    f"spec {row.spec_hash}",
+                    f"widget {widget_id}" if widget_id else "",
+                )
+                if part
+            ),
         },
     )
 
@@ -167,7 +177,7 @@ async def approve(
             widget = await service.add_widget(session, who, row.dashboard_id, spec, "ai_approved")
         else:
             widget = await _replace(session, who, row, spec)
-        await _audit(session, who, row.id, "approved")
+        await _audit(session, who, row, "approved", widget["id"])
     return widget
 
 
@@ -187,4 +197,4 @@ async def reject(session: AsyncSession, who: Caller, row: Any) -> None:
     _pending_own(who, row)
     async with session.begin_nested():
         await _claim(session, who, row, "rejected")
-        await _audit(session, who, row.id, "rejected")
+        await _audit(session, who, row, "rejected")

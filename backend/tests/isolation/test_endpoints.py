@@ -59,6 +59,9 @@ async def test_req053_query_needs_the_management_role(
         ("GET", f"/api/chat/sessions/{NOBODY}"),
         ("DELETE", f"/api/chat/sessions/{NOBODY}"),
         ("POST", f"/api/chat/sessions/{NOBODY}/messages"),
+        ("GET", "/api/approvals"),
+        ("POST", f"/api/approvals/{NOBODY}/approve"),
+        ("POST", f"/api/approvals/{NOBODY}/reject"),
     ],
 )
 async def test_req053_dashboard_and_chat_endpoints_need_the_management_role(

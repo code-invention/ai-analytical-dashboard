@@ -24,6 +24,7 @@ from starlette.background import BackgroundTask
 
 from aiad.agent.checkpointer import thread_id
 from aiad.agent.graph import turn_config
+from aiad.agent.guard import CapReachedError
 from aiad.agent.tools.propose_widget import spec_hash
 from aiad.api.chat import TurnFactory
 from aiad.auth.guards import ManagementContext
@@ -90,6 +91,16 @@ def _parse(session_id: UUID, user_id: str, value: Any) -> apply.Pending | None:
 
 
 @dataclass(frozen=True)
+class Plan:
+    """One graph to resume: its session, the dashboard to bind the tool to, and the decision
+    (None continues a graph whose interrupt was already consumed)."""
+
+    session_id: UUID
+    dashboard_id: UUID
+    approved: bool | None
+
+
+@dataclass(frozen=True)
 class Scan:
     proposals: list[apply.Pending]
     # Sessions whose graph has not finished; the value tells whether it waits on an interrupt.
@@ -97,6 +108,10 @@ class Scan:
 
 
 async def _scan(factory: TurnFactory, context: TenantContext, session: AsyncSession) -> Scan:
+    """Read the pending interrupts of the 50 most recently used chat sessions of the user.
+
+    Older sessions are not scanned: a proposal there is neither listed nor retried.
+    """
     rows = await session.execute(
         text("SELECT id FROM app.chat_session ORDER BY updated_at DESC, id LIMIT :n"),
         {"n": MAX_SESSIONS},
@@ -118,39 +133,40 @@ async def _scan(factory: TurnFactory, context: TenantContext, session: AsyncSess
     return Scan(found, unfinished)
 
 
-async def _resume_all(
-    factory: TurnFactory, context: TenantContext, plans: list[tuple[UUID, bool | None]]
-) -> None:
+async def _resume_all(factory: TurnFactory, context: TenantContext, plans: list[Plan]) -> None:
     """Resume graphs after the decision is committed. A failure is logged and retried later:
     the committed decision stays, and the next GET /api/approvals finds the unfinished graph."""
-    for session_id, approved in plans:
-        thread = thread_id(context.tenant_id, context.user_id, str(session_id))
+    for plan in plans:
+        thread = thread_id(context.tenant_id, context.user_id, str(plan.session_id))
         # None continues a graph whose interrupt was consumed but whose next step failed.
-        payload: Any = None if approved is None else Command(resume={"approved": approved})
+        payload: Any = (
+            None if plan.approved is None else Command(resume={"approved": plan.approved})
+        )
         try:
-            async with factory(context) as turn, turn_config(thread, turn.callbacks) as config:
+            # The dashboard binds propose_widget: the resumed tool call needs it.
+            opened = factory(context, dashboard_id=plan.dashboard_id)
+            async with opened as turn, turn_config(thread, turn.callbacks) as config:
                 async with asyncio.timeout(RESUME_SECONDS):
                     await turn.graph.ainvoke(payload, config)
         except Exception as error:  # noqa: BLE001  # the decision is already committed
             logger.error("approval resume failed: %s", type(error).__name__)
 
 
-async def _stale_plans(
-    session: AsyncSession, who: service.Caller, scan: Scan
-) -> list[tuple[UUID, bool | None]]:
+async def _stale_plans(session: AsyncSession, who: service.Caller, scan: Scan) -> list[Plan]:
     """Decided proposals whose graph is still unfinished, and how to finish it."""
     if not scan.unfinished:
         return []
     rows = await session.execute(
         text(
-            "SELECT id, session_id, status FROM app.widget_proposal WHERE user_id::text = :u"
+            "SELECT id, session_id, dashboard_id, status FROM app.widget_proposal"
+            " WHERE user_id::text = :u"
             " AND status <> 'pending' AND session_id = ANY(:ids)"
             " AND decided_at < now() - make_interval(secs => :grace) ORDER BY decided_at"
         ),
         {"u": who.user_id, "ids": list(scan.unfinished), "grace": RETRY_GRACE_SECONDS},
     )
     decided = {r.id: r for r in rows}
-    plans: list[tuple[UUID, bool | None]] = []
+    plans: list[Plan] = []
     for session_id, interrupted in scan.unfinished.items():
         if interrupted:
             hit = next(
@@ -162,9 +178,11 @@ async def _stale_plans(
                 None,
             )
             if hit is not None:
-                plans.append((session_id, hit.status == "approved"))
-        elif any(r.session_id == session_id for r in decided.values()):
-            plans.append((session_id, None))
+                plans.append(Plan(session_id, hit.dashboard_id, hit.status == "approved"))
+        else:
+            hit = next((r for r in decided.values() if r.session_id == session_id), None)
+            if hit is not None:
+                plans.append(Plan(session_id, hit.dashboard_id, None))
     return plans
 
 
@@ -172,13 +190,19 @@ async def _stale_plans(
 async def list_approvals(
     request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
+    """Pending proposals of the user.
+
+    A GET has side effects: it copies new interrupts from the checkpoints of the 50 most recent
+    chat sessions into app.widget_proposal, and it schedules the retry of a decided proposal whose
+    graph never finished (skipped while the monthly cap is reached).
+    """
     who, factory = _who(context), _factory(request)
     task = None
     if factory is not None:
         scan = await _scan(factory, context, session)
         await apply.register(session, who, scan.proposals)
         plans = await _stale_plans(session, who, scan)
-        if plans:
+        if plans and not await _capped(request, context):
             task = BackgroundTask(_resume_all, factory, context, plans)
     return JSONResponse(await apply.list_pending(session, who), background=task)
 
@@ -194,6 +218,15 @@ async def _load(
         await apply.register(session, _who(context), scan.proposals)
         row = await apply.find(session, proposal_id)
     return row
+
+
+async def _capped(request: Request, context: TenantContext) -> bool:
+    """True when the monthly cap blocks a model call; the GET retry resumes the graph later."""
+    try:
+        await request.app.state.cap_guard.ensure_under_cap(context)
+    except CapReachedError:
+        return True
+    return False
 
 
 def _refused(path: str, error: Exception) -> Response:
@@ -234,7 +267,12 @@ async def approve(
     except _REFUSALS as error:
         return _refused(path, error)
     # The task runs after the request transaction commits: no row lock is held during the model.
-    task = BackgroundTask(_resume_all, factory, context, [(row.session_id, True)])
+    plan = Plan(row.session_id, row.dashboard_id, True)
+    task = (
+        None
+        if await _capped(request, context)
+        else BackgroundTask(_resume_all, factory, context, [plan])
+    )
     return JSONResponse(widget, background=task)
 
 
@@ -253,5 +291,10 @@ async def reject(
         await apply.reject(session, _who(context), row)
     except _REFUSALS as error:
         return _refused(path, error)
-    task = BackgroundTask(_resume_all, factory, context, [(row.session_id, False)])
+    plan = Plan(row.session_id, row.dashboard_id, False)
+    task = (
+        None
+        if await _capped(request, context)
+        else BackgroundTask(_resume_all, factory, context, [plan])
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT, background=task)
