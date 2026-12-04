@@ -38,6 +38,8 @@ CREATE TABLE app.widget_proposal (
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (tenant_id, user_id) REFERENCES app.user_account (tenant_id, user_id)
     ON DELETE CASCADE,
+  FOREIGN KEY (dashboard_id, tenant_id) REFERENCES app.dashboard (id, tenant_id)
+    ON DELETE CASCADE,
   FOREIGN KEY (tenant_id, approver_id) REFERENCES app.user_account (tenant_id, user_id),
   CHECK ((status = 'pending') = (approver_id IS NULL AND decided_at IS NULL))
 );

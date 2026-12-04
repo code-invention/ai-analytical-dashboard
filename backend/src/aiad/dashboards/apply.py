@@ -46,27 +46,27 @@ _COLUMNS = (
 )
 
 
-async def register(session: AsyncSession, who: Caller, pending: list[Pending]) -> None:
-    """Store checkpoint proposals that the table does not hold yet."""
-    for item in pending:
-        await session.execute(
-            text(
-                "INSERT INTO app.widget_proposal (id, tenant_id, user_id, session_id,"
-                " dashboard_id, target_widget_id, spec, spec_hash)"
-                " VALUES (:id, :t, :u, :s, :d, :w, CAST(:spec AS jsonb), :h)"
-                " ON CONFLICT (id) DO NOTHING"
-            ),
-            {
-                "id": item.id,
-                "t": who.tenant_id,
-                "u": who.user_id,
-                "s": item.session_id,
-                "d": item.dashboard_id,
-                "w": item.target_widget_id,
-                "spec": item.spec.model_dump_json(),
-                "h": item.spec_hash,
-            },
-        )
+async def register(session: AsyncSession, who: Caller, item: Pending) -> None:
+    """Store one checkpoint proposal; nothing is stored for a dashboard the caller cannot see."""
+    await session.execute(
+        text(
+            "INSERT INTO app.widget_proposal (id, tenant_id, user_id, session_id,"
+            " dashboard_id, target_widget_id, spec, spec_hash)"
+            " SELECT :id, d.tenant_id, :u, :s, d.id, :w, CAST(:spec AS jsonb), :h"
+            " FROM app.dashboard d WHERE d.id = :d AND d.tenant_id = :t"
+            " ON CONFLICT (id) DO NOTHING"
+        ),
+        {
+            "id": item.id,
+            "t": who.tenant_id,
+            "u": who.user_id,
+            "s": item.session_id,
+            "d": item.dashboard_id,
+            "w": item.target_widget_id,
+            "spec": item.spec.model_dump_json(),
+            "h": item.spec_hash,
+        },
+    )
 
 
 async def find(session: AsyncSession, proposal_id: UUID) -> Any:
@@ -87,29 +87,33 @@ async def _current_specs(session: AsyncSession, ids: list[UUID]) -> dict[UUID, A
     return {row.id: row.spec for row in rows}
 
 
-async def list_pending(session: AsyncSession, who: Caller) -> list[dict[str, Any]]:
-    rows = (
-        await session.execute(
-            text(
-                f"SELECT {_COLUMNS} WHERE user_id::text = :u AND status = 'pending'"  # noqa: S608
-                " ORDER BY created_at, id"
-            ),
-            {"u": who.user_id},
-        )
-    ).all()
+async def list_pending(
+    session: AsyncSession, who: Caller, candidates: list[Pending]
+) -> list[dict[str, Any]]:
+    """The checkpoint proposals that nobody decided yet. Reads only: nothing is stored."""
+    if not candidates:
+        return []
+    decided = await session.execute(
+        text("SELECT id FROM app.widget_proposal WHERE id = ANY(:ids) AND status <> 'pending'"),
+        {"ids": [c.id for c in candidates]},
+    )
+    done = {row.id for row in decided}
+    open_items = [c for c in candidates if c.id not in done]
     current = await _current_specs(
-        session, [r.target_widget_id for r in rows if r.target_widget_id]
+        session, [c.target_widget_id for c in open_items if c.target_widget_id]
     )
     return [
         {
-            "id": str(r.id),
-            "sessionId": str(r.session_id),
-            "current": current.get(r.target_widget_id) if r.target_widget_id else None,
-            "proposed": r.spec,
-            "specHash": r.spec_hash,
-            "status": r.status,
+            "id": str(c.id),
+            "sessionId": str(c.session_id),
+            "dashboardId": str(c.dashboard_id),
+            "targetWidgetId": str(c.target_widget_id) if c.target_widget_id else None,
+            "current": current.get(c.target_widget_id) if c.target_widget_id else None,
+            "proposed": c.spec.model_dump(mode="json"),
+            "specHash": c.spec_hash,
+            "status": "pending",
         }
-        for r in rows
+        for c in open_items
     ]
 
 
