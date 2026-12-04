@@ -2,7 +2,7 @@
 key: AIAD-298
 type: task
 title: Emit metric, definition version and draft flag in the agent sources event
-status: in_review
+status: done
 parent: AIAD-48
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-298.md](../../tasks/AIAD-298.md) · Requirements: REQ-03
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
 - 2026-12-03: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
