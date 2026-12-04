@@ -131,8 +131,8 @@ def test_req_084_deploy_pulls_and_starts_the_sha_tag(env):
     assert [c for c in calls if c in order] == order
     out = json.loads(proc.stdout)
     assert out["env"] == "dev" and out["sha"] == SHA and out["status"] == "ok"
+    assert (out["pull"], out["migrate"], out["up"], out["health"]) == ("ok",) * 4
     assert out["eval"] == "ok"
-    assert out["eval"] == "skipped"
 
 
 @pytest.mark.req("REQ-084")
