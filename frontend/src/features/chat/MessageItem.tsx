@@ -1,7 +1,9 @@
-import { Check, Loader2, Sparkles } from 'lucide-react';
+import { Check, Copy, Loader2, Sparkles } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { AnswerSources } from './AnswerSources';
 import { ChatWidget } from './ChatWidget';
+import { Markdown } from './Markdown';
 import { chatStrings as s } from './strings';
 import type { ChatMessage } from './useChatStream';
 
@@ -58,13 +60,26 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
       {busy && message.steps.length === 0 && !message.text && !message.error && (
         <p className="text-body text-text-secondary">{s.sending}</p>
       )}
-      {message.text && <p className="whitespace-pre-wrap text-body">{message.text}</p>}
+      {message.text && <Markdown>{message.text}</Markdown>}
       {message.widgets.map((widget, i) => (
         <div key={i} className="mt-2">
           <ChatWidget spec={widget} />
         </div>
       ))}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
+      {message.text && !busy && (
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={s.copyAnswer}
+            onClick={() => void navigator.clipboard?.writeText(message.text)}
+          >
+            <Copy aria-hidden="true" className="size-4" />
+            {s.copy}
+          </Button>
+        </div>
+      )}
       {message.error && (
         <Alert status="error" title={s.errorTitle}>
           {message.error}

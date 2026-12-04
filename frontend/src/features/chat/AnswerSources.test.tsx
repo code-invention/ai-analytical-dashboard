@@ -1,83 +1,96 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { describe, expect, it } from 'vitest';
 import { AnswerSources } from './AnswerSources';
 
+const hoursAgo = (n: number) => new Date(Date.now() - n * 3600 * 1000).toISOString();
 const sources = {
   metrics: [
     { key: 'utilization', version: '3', draft: false },
     { key: 'margin', version: '1', draft: true },
   ],
   freshness: [
-    { source: 'moco', lastSuccessAt: '2026-11-30T08:00:00+00:00' },
-    { source: 'jira', lastSuccessAt: null },
-    { dataset: 'Budget plan', uploadedAt: '2026-11-20T09:00:00+00:00' },
+    { source: 'moco', lastSuccessAt: hoursAgo(2) },
+    { dataset: 'Budget plan', uploadedAt: hoursAgo(72) },
   ],
-  queries: ['{"sql":"select 1"}'],
+  queries: ['select sum(hours) from time_entries'],
   toolCalls: ['get_metric', 'run_sql'],
 };
 
 describe('AnswerSources', () => {
-  it('[REQ-036] lists metrics with version, freshness, queries and tool calls', async () => {
+  it('[REQ-036] shows numbered chips with versions, the draft tag and freshness', () => {
     render(<AnswerSources sources={sources} />);
-    const summary = screen.getByText('Sources');
-    expect(summary.closest('details')).not.toHaveAttribute('open');
-    await userEvent.click(summary);
-    expect(screen.getByText(/utilization \(definition version 3\)/)).toBeInTheDocument();
-    expect(screen.getByText(/moco: last synced/)).toBeInTheDocument();
-    expect(screen.getByText('jira: never synced')).toBeInTheDocument();
-    expect(screen.getByText('{"sql":"select 1"}')).toBeInTheDocument();
-    expect(screen.getByText('run_sql')).toBeInTheDocument();
+    const chips = within(screen.getByRole('list', { name: 'Sources' })).getAllByRole('listitem');
+    expect(chips.map((c) => c.textContent)).toEqual([
+      '1utilization v3',
+      '2margin v1draft',
+      '3MOCO · 2h ago',
+      '4Budget plan · uploaded 3d ago',
+    ]);
   });
 
-  it('[REQ-036] labels a draft metric as a draft definition', () => {
+  it('[REQ-036] [REQ-076] opens the queries and tool calls by keyboard', async () => {
+    const user = userEvent.setup();
     render(<AnswerSources sources={sources} />);
-    expect(screen.getByText(/margin \(definition version 1\) \(draft definition\)/)).toBeInTheDocument();
-    expect(screen.getByText(/utilization/).textContent).not.toMatch(/draft/);
+    expect(screen.getByText('select sum(hours) from time_entries')).not.toBeVisible();
+    await user.tab();
+    expect(screen.getByText('Show queries and tool calls')).toHaveFocus();
+    // jsdom does not toggle <details> on Enter; the Playwright spec checks the real key.
+    await user.click(screen.getByText('Show queries and tool calls'));
+    expect(screen.getByText('select sum(hours) from time_entries')).toBeVisible();
+    expect(screen.getByText('run_sql')).toBeVisible();
   });
 
-  it('[REQ-036] labels a get_metric shape with draftDefinition as a draft definition', () => {
-    render(<AnswerSources sources={{ metrics: [{ metric: 'margin', definitionVersion: 2, draftDefinition: true }] }} />);
-    expect(screen.getByText(/margin \(definition version 2\) \(draft definition\)/)).toBeInTheDocument();
+  it('[REQ-036] has no details part without queries and tool calls', () => {
+    render(<AnswerSources sources={{ metrics: ['hours'] }} />);
+    expect(screen.queryByText('Show queries and tool calls')).toBeNull();
   });
 
-  it('[REQ-036] uses no heading levels inside the panel', async () => {
-    render(<AnswerSources sources={sources} />);
-    expect(screen.queryByRole('heading')).toBeNull();
-  });
-
-  it('[REQ-049] shows dataset name and upload date as freshness', () => {
-    render(<AnswerSources sources={sources} />);
-    expect(screen.getByText(/Budget plan: uploaded/)).toBeInTheDocument();
-  });
-
-  it('[REQ-036] accepts plain metric names and skips malformed entries', () => {
+  it('[REQ-036] reads the get_metric shape and a plain name, and shows just-now and never-synced times', () => {
     render(
       <AnswerSources
         sources={{
-          metrics: ['hours', 5, { version: '1' }],
-          freshness: [3, { source: 'x', lastSuccessAt: 'bad' }, { dataset: 'D', uploadedAt: 'bad' }],
+          metrics: [{ metric: 'margin', definitionVersion: 2, draftDefinition: true }, 'hours'],
+          freshness: [
+            { source: 'jira', lastSuccessAt: null },
+            { source: 'moco', lastSuccessAt: new Date().toISOString() },
+            { dataset: 'D', uploadedAt: 'bad' },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('margin v2')).toBeInTheDocument();
+    expect(screen.getByText('draft')).toBeInTheDocument();
+    expect(screen.getByText('JIRA · never synced')).toBeInTheDocument();
+    expect(screen.getByText('MOCO · just now')).toBeInTheDocument();
+    expect(screen.getByText('D')).toBeInTheDocument();
+  });
+
+  it('[REQ-036] skips malformed entries and renders nothing for an empty or invalid payload', () => {
+    const { container, rerender } = render(
+      <AnswerSources
+        sources={{
+          metrics: [5, { version: '1' }],
+          freshness: [3, { x: 1 }],
           queries: [1],
           toolCalls: 'no',
         }}
       />,
     );
-    expect(screen.getByText('hours')).toBeInTheDocument();
-    expect(screen.getByText('x: never synced')).toBeInTheDocument();
-    expect(screen.getByText('D')).toBeInTheDocument();
-  });
-
-  it('[REQ-036] renders nothing for an empty or invalid payload', () => {
-    const { container, rerender } = render(<AnswerSources sources={null} />);
     expect(container).toBeEmptyDOMElement();
-    rerender(<AnswerSources sources={{ metrics: [], freshness: [], queries: [], toolCalls: [] }} />);
+    rerender(<AnswerSources sources={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('[REQ-036] has no accessibility violations when open', async () => {
+  it('[REQ-036] uses no heading levels in the sources', () => {
+    render(<AnswerSources sources={sources} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
+  it('[REQ-076] has no accessibility violations when open', async () => {
     const { container } = render(<AnswerSources sources={sources} />);
-    await userEvent.click(screen.getByText('Sources'));
+    await userEvent.click(screen.getByText('Show queries and tool calls'));
     expect((await axe(container)).violations).toEqual([]);
   });
 });
