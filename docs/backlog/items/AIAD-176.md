@@ -3,7 +3,7 @@ key: AIAD-176
 type: task
 title: Add the approvals API that applies an AI widget only after a matching
   user approval
-status: in_review
+status: done
 parent: AIAD-55
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-176.md](../../tasks/AIAD-176.md) · Requirements: REQ-04
 - 2026-12-03: ready -> in_progress
 - 2026-12-04: in_progress -> in_review
 - 2026-12-04 (backend-engineer): TL decision (a) split, relayed by the main session, 2026-12-04: graph resume, background task, GET retry and cost-cap check removed from AIAD-176; moved to AIAD-309 (resume through the job queue, planning PR #206). Orchestrator accepted the PR size (+886/-9, ~490 non-test lines) as one task.
+- 2026-12-04 (orchestrator): in_review -> done
