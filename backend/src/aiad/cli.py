@@ -1,9 +1,10 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
 `aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
-`aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041)."""
+`aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041), `aiad data-status` (REQ-013)."""
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -30,6 +31,7 @@ from aiad.dashboards.prebuilt import seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
+from aiad.ops.data_status import data_status
 from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import create_worker_engine
@@ -152,6 +154,17 @@ async def _seed_dashboards(tenant: str) -> int:
     finally:
         await engine.dispose()
     sys.stdout.write(f"{tenant}: Management Overview shared with {viewers} users\n")
+    return 0
+
+
+async def _data_status() -> int:
+    # aiad_owner: the per-tenant tables are under RLS; the command only reads.
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        status = await data_status(engine)
+    finally:
+        await engine.dispose()
+    sys.stdout.write(json.dumps(status, separators=(",", ":")) + "\n")
     return 0
 
 
@@ -314,6 +327,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "seed-dashboards", help="load the prebuilt Management Overview for a tenant"
     )
     dashboards.add_argument("tenant")
+    commands.add_parser("data-status", help="print sync and data status as one JSON line")
     evaluation = commands.add_parser("eval", help="run the AI evaluation set (REQ-041)")
     sets = ("synthetic", "management")
     evaluation.add_argument("--set", dest="set_name", choices=sets, default="synthetic")
@@ -322,6 +336,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     evaluation.add_argument("--tenant", help="management set: only this tenant")
     args = parser.parse_args(argv)
+    if args.command == "data-status":
+        return asyncio.run(_data_status())
     if args.command == "eval":
         if args.cases < 0:
             parser.error("--cases must be 0 (all cases) or more")

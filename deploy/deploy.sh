@@ -84,6 +84,44 @@ if [[ $status == ok ]] && docker compose exec -T api aiad eval --help >/dev/null
   step eval run_eval
 fi
 
-printf '{"env":"%s","sha":"%s","pull":"%s","migrate":"%s","up":"%s","health":"%s","eval":"%s","images":%s,"status":"%s"}\n' \
-  "$env_name" "$sha" "$pull" "$migrate" "$up" "$health" "$eval" "$images" "$status"
+# Data status (AIAD-315): counts, states and error classes only. Both blocks are best effort and
+# never change the deploy status; a failure gives null and a warning on stderr.
+data=null worker=null
+
+collect_data() {
+  local out
+  out=$(docker compose run --rm -T migrate aiad data-status) || return 1
+  # One JSON object on one line; anything else is dropped, not copied into the summary.
+  [[ "$out" =~ ^\{[^[:cntrl:]]*\}$ ]] || return 1
+  data=$out
+}
+
+# Copies four fields only. The rest of `docker compose ps` (image, command, labels, ports) stays out.
+field() { # json, regex with one group -> first capture
+  [[ "$1" =~ $2 ]] && printf '%s' "${BASH_REMATCH[1]}"
+}
+
+collect_worker() {
+  local ps cid state health code restarts
+  ps=$(docker compose ps --format json worker) || return 1
+  state=$(field "$ps" '"State" *: *"([a-z]+)"') && [[ -n "$state" ]] || return 1
+  health=$(field "$ps" '"Health" *: *"([a-z]*)"') || health=""
+  code=$(field "$ps" '"ExitCode" *: *([0-9]+)') && [[ -n "$code" ]] || return 1
+  cid=$(docker compose ps -q worker) && [[ -n "$cid" ]] || return 1
+  restarts=$(docker inspect --format '{{.RestartCount}}' "$cid") || return 1
+  [[ "$restarts" =~ ^[0-9]+$ ]] || return 1
+  worker=$(printf '{"state":"%s","health":"%s","exitCode":%s,"restartCount":%s}' \
+    "$state" "$health" "$code" "$restarts")
+}
+
+if [[ $up != skipped ]]; then
+  # The owner role is only in the one-off migrate service (same image). An older image has no `data-status`; skip then.
+  if docker compose run --rm -T migrate aiad data-status --help >/dev/null 2>&1; then
+    collect_data || echo "deploy: data status unavailable" >&2
+  fi
+  collect_worker || echo "deploy: worker status unavailable" >&2
+fi
+
+printf '{"env":"%s","sha":"%s","pull":"%s","migrate":"%s","up":"%s","health":"%s","eval":"%s","images":%s,"data":%s,"worker":%s,"status":"%s"}\n' \
+  "$env_name" "$sha" "$pull" "$migrate" "$up" "$health" "$eval" "$images" "$data" "$worker" "$status"
 [[ $status == ok ]]
