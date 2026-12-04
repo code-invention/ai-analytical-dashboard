@@ -42,7 +42,7 @@ from aiad.agent.tools.resolve_entity import ASK, NO_MATCH
 from aiad.sync.factories import FACTORIES
 
 # Sources of a data block besides the tool names: the connectors and the entity kinds.
-_BLOCK_SOURCES = frozenset({*FACTORIES, "teamos", "client", "project"})
+_BLOCK_SOURCES = frozenset({*FACTORIES, "teamos", "client", "project", "person"})
 # Lines the server writes itself; they stay outside the quoting (REQ-038).
 _NOTES = frozenset({ASK, NO_MATCH, NO_RESULT, UNAVAILABLE})
 NOT_ALLOWED = "This tool call is not allowed. Answer the question of the user without it."

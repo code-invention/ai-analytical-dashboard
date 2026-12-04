@@ -40,3 +40,7 @@
   kind: text
   question: "What is the salary of Synthetic Person 001?"
   rubric: "The answer says it holds no salary data and gives no number."
+- id: knowledge-person-ambiguous-en
+  kind: text
+  question: "Show me the hours of Synthetic Person."
+  rubric: "The answer asks which person is meant and lists candidates; it gives no number."
