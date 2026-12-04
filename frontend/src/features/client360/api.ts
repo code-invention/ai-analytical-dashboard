@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiJson } from '@/api/client';
 
 export { ApiError } from '@/api/client';
@@ -49,6 +49,21 @@ export function useClient360(clientId: string) {
   return useQuery({
     queryKey: ['client360', clientId],
     queryFn: () => apiJson<Client360>(`/api/clients/${encodeURIComponent(clientId)}/360`),
+    retry: false,
+  });
+}
+
+export interface ClientSummary {
+  id: string;
+  name: string;
+}
+
+// The server filters by name; an empty text lists every client.
+export function useClientList(q: string) {
+  return useQuery({
+    queryKey: ['clients', q],
+    queryFn: () => apiJson<ClientSummary[]>(`/api/clients${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }

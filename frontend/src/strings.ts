@@ -8,6 +8,7 @@ export const strings = {
   navDashboards: 'Dashboards',
   navMetrics: 'Metrics',
   navChat: 'Chat',
+  navClients: 'Clients',
   breadcrumbLabel: 'Breadcrumb',
   crumbDashboard: 'Dashboard',
   crumbClient: 'Client',

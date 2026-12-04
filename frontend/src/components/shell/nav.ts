@@ -1,5 +1,6 @@
-import { Home, LayoutDashboard, LineChart, MessageSquare, PieChart, type LucideIcon } from 'lucide-react';
+import { Building2, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
+import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 
 export interface NavItem {
@@ -8,6 +9,8 @@ export interface NavItem {
   icon: LucideIcon;
   // The Dashboards item stays current on /dashboards/<id> but not on the overview.
   isActive: (pathname: string) => boolean;
+  // Hidden when it returns false; the API behind the page is Management only.
+  visible?: (user: Me | null) => boolean;
 }
 
 const prefix = (path: string) => (pathname: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -29,6 +32,13 @@ export const navItems: NavItem[] = [
   },
   { label: strings.navMetrics, to: '/metrics', icon: LineChart, isActive: prefix('/metrics') },
   { label: strings.navChat, to: '/chat', icon: MessageSquare, isActive: prefix('/chat') },
+  {
+    label: strings.navClients,
+    to: '/clients',
+    icon: Building2,
+    isActive: prefix('/clients'),
+    visible: (user) => !!user?.roles.includes('management'),
+  },
 ];
 
 export interface Crumb {
@@ -45,7 +55,7 @@ export function crumbsFor(pathname: string): Crumb[] {
   if (pathname.startsWith('/dashboards/')) {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.crumbDashboard }];
   }
-  if (pathname.startsWith('/clients/')) return [home, { label: strings.crumbClient }];
+  if (pathname.startsWith('/clients/')) return [home, { label: strings.navClients, to: '/clients' }, { label: strings.crumbClient }];
   if (pathname === '/no-access') return [home, { label: strings.noAccessTitle }];
   const item = navItems.find((i) => i.isActive(pathname));
   return item ? [home, { label: item.label }] : [home];
