@@ -10,8 +10,18 @@ export const SCREEN_SIZES = [
 export async function saveScreens(page: Page, name: string) {
   for (const size of SCREEN_SIZES) {
     await page.setViewportSize(size);
-    // Let size-observing layouts (the dashboard grid) settle before the shot.
-    await page.waitForTimeout(500);
+    // Wait until size-observing layouts (the dashboard grid) fill their container again and stop moving.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const grid = document.querySelector<HTMLElement>('.react-grid-layout');
+          if (!grid) return true;
+          // The widest item edge reaches the container edge once the 200 ms item animation has ended.
+          const edge = Math.max(...Array.from(grid.children, (c) => c.getBoundingClientRect().right));
+          return Math.abs(edge - grid.getBoundingClientRect().right) < 2;
+        }),
+      )
+      .toBe(true);
     await page.screenshot({ path: `test-results/screens/${name}-${size.width}x${size.height}.png`, fullPage: true });
   }
 }

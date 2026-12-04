@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -59,21 +59,6 @@ it('[REQ-026] the dashboard page shows layout controls to the owner', async () =
   expect(screen.getByRole('button', { name: 'Move right' })).toBeInTheDocument();
 });
 
-it('[REQ-033] the editable page header shows Ask AI, Share and Add widget, and no Arrange on a shared one', async () => {
-  open(
-    Response.json({
-      id: 'd1',
-      title: 'Delivery',
-      kind: 'own',
-      editable: true,
-      widgets: [widget],
-    }),
-  );
-  expect(await screen.findByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
-  for (const name of ['Ask AI about this dashboard', 'Share', 'Add widget'])
-    expect(screen.getAllByRole(name.startsWith('Ask') ? 'link' : 'button', { name })).toHaveLength(1);
-});
-
 it('[REQ-026] the dashboard page shows no layout control on a shared dashboard', async () => {
   open(
     Response.json({
@@ -91,6 +76,24 @@ it('[REQ-026] the dashboard page shows no layout control on a shared dashboard',
 it('[REQ-026] the dashboard page shows an error when the load fails', async () => {
   open(new Response(null, { status: 500 }));
   expect(await screen.findByText(/Could not load/)).toBeInTheDocument();
+});
+
+it('[REQ-033] the editable page header shows breadcrumbs, Ask AI, Arrange, Share and Add widget', async () => {
+  open(Response.json({ id: 'd1', title: 'Delivery', kind: 'own', editable: true, widgets: [widget] }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
+  for (const name of ['Arrange', 'Share', 'Add widget'])
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ask AI about this dashboard' })).toBeInTheDocument();
+  const crumbs = within(screen.getByRole('navigation', { name: 'Page breadcrumb' }));
+  expect(crumbs.getByRole('link', { name: 'Dashboards' })).toHaveAttribute('href', '/dashboards');
+  expect(crumbs.getByText('Delivery')).toHaveAttribute('aria-current', 'page');
+});
+
+it('[REQ-033] a view-only dashboard has no Arrange, Share or Add widget control', async () => {
+  open(Response.json({ id: 'd1', title: 'Delivery', kind: 'shared', editable: false, widgets: [widget] }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
+  for (const name of ['Arrange', 'Share', 'Add widget']) expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(screen.getByText('View only')).toBeInTheDocument();
 });
 
 it('[REQ-033] the page header meta shows the newest sync as a relative time', async () => {

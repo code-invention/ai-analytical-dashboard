@@ -20,9 +20,9 @@ export function updatedAgo(list: SourceFreshness[] | undefined, now = Date.now()
   const times = list.flatMap((f) => (f.lastSuccessAt ? [Date.parse(f.lastSuccessAt)] : [])).filter((n) => !isNaN(n));
   if (times.length === 0) return null;
   const minutes = Math.max(0, Math.floor((now - Math.max(...times)) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  return minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`;
+  if (minutes < 1) return ds.justNow;
+  if (minutes < 60) return ds.minutesAgo(minutes);
+  return minutes < 1440 ? ds.hoursAgo(Math.floor(minutes / 60)) : ds.daysAgo(Math.floor(minutes / 1440));
 }
 
 export function DashboardView({ id }: { id: string }) {
@@ -39,6 +39,7 @@ export function DashboardView({ id }: { id: string }) {
     <>
       <PageHeader
         title={dashboard.data.title}
+        breadcrumbs={[{ label: ds.listTitle, to: '/dashboards' }, { label: dashboard.data.title }]}
         meta={updated ? ds.updated(updated) : undefined}
         actions={
           <>

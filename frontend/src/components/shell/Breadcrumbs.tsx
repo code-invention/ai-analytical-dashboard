@@ -3,9 +3,9 @@ import { ChevronRight } from 'lucide-react';
 import { strings } from '@/strings';
 import type { Crumb } from './nav';
 
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
+export function Breadcrumbs({ items, label = strings.breadcrumbLabel }: { items: Crumb[]; label?: string }) {
   return (
-    <nav aria-label={strings.breadcrumbLabel}>
+    <nav aria-label={label}>
       <ol className="flex items-center gap-2 text-label text-text-muted">
         {items.map((item, i) => {
           const last = i === items.length - 1;
