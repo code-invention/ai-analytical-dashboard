@@ -3,7 +3,7 @@ key: AIAD-325
 type: task
 title: "Lay out the Management Overview like dashboard template A: KPI row,
   chart split and table"
-status: backlog
+status: ready
 parent: AIAD-41
 labels:
   - frontend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-02
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (planner): Moved back to backlog: now depends on AIAD-335, which builds the Jira and HubSpot hide rule in DashboardView (widget sources from the dashboard API; Tech Lead decision 2026-12-04, relayed by the Orchestrator). The brief drops its own rule and the useDashboardQuery change; promote moves it to ready when AIAD-335 is done.
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
