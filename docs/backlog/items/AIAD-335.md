@@ -16,7 +16,7 @@ rank: 2125
 ## Goal
 Every widget in the dashboard API names the data sources of its metric (`sources`, read-only, from `METRICS[...].sources`; not a new key in the stored spec). The dashboard detail page, and so the Management Overview, hides a widget that needs `jira` or `hubspot` unless `GET /api/freshness` lists that source, and also while that call loads or fails (Tech Lead hide rule, `docs/plan.md` §13 answers 3 and 6). Gap from PR #228. Risk: risk:low. Estimate: M.
 
-Brief: [docs/tasks/AIAD-335.md](../../tasks/AIAD-335.md) · Requirements: REQ-024, REQ-029, REQ-033, REQ-076 · Sprint: 2
+Brief: [docs/tasks/AIAD-335.md](../../tasks/AIAD-335.md) · Requirements: REQ-024, REQ-026, REQ-029, REQ-033, REQ-076 · Sprint: 2
 
 ## Areas likely touched
 - `backend/src/aiad/metrics/compiler.py` (`widget_sources`), `backend/src/aiad/dashboards/service.py` (`_widget_json`), `docs/api/openapi.yaml` (`Widget.sources`), `backend/tests/api/test_dashboards.py`

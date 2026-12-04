@@ -1,6 +1,6 @@
 # AIAD-336: Block Markdown images in chat answers and restore the REQ-049 test tag
 
-**Story:** AIAD-48 · **Requirement IDs:** REQ-069, REQ-049, REQ-035 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2 · **Rank:** 2126 (before AIAD-325)
+**Story:** AIAD-48 · **Requirement IDs:** REQ-069, REQ-049 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2 · **Rank:** 2126 (before AIAD-325)
 **Risk:** risk:medium — A defence-in-depth fix against data leaks through model output (OWASP A03/LLM prompt injection, REQ-069). No API, auth or data change.
 **Depends on:** none (AIAD-324 is done)
 **Branch:** `fix/AIAD-336-chat-markdown-images` off `development`

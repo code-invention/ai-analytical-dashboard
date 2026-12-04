@@ -14,7 +14,7 @@ rank: 2126
 ## Goal
 A chat answer never renders an `<img>`: a Markdown image shows as its alt text, so the browser never loads a URL that the model wrote (REQ-069, defence in depth behind the CSP). The answer-sources freshness test carries the `[REQ-049]` tag again. From review findings 1 and 2 of PR #230. Risk: risk:medium. Estimate: S.
 
-Brief: [docs/tasks/AIAD-336.md](../../tasks/AIAD-336.md) · Requirements: REQ-069, REQ-049, REQ-035 · Sprint: 2
+Brief: [docs/tasks/AIAD-336.md](../../tasks/AIAD-336.md) · Requirements: REQ-069, REQ-049 · Sprint: 2
 
 ## Areas likely touched
 - `frontend/src/features/chat/Markdown.tsx`, `frontend/src/features/chat/Markdown.test.tsx`, `frontend/src/features/chat/AnswerSources.test.tsx`
