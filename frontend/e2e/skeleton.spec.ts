@@ -23,6 +23,8 @@ test('[REQ-062] the page shows "db ok" through web, api and db, with no CSP viol
   );
   // The header freshness indicator (AIAD-156) calls an API that needs the session; without a session it gets 401.
   await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/dashboards', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/chat/sessions', (route) => route.fulfill({ json: [] }));
   await page.goto('/');
   await expect(page.getByText('db ok')).toBeVisible();
   expect(problems).toEqual([]);
