@@ -14,6 +14,7 @@ from aiad.admin.people import router as people_router
 from aiad.admin.registry import router as registry_router
 from aiad.agent.compose import build_turn_factory
 from aiad.agent.guard import CapGuard, CapReachedError
+from aiad.api.approvals import ResumeError
 from aiad.api.approvals import router as approvals_router
 from aiad.api.chat import TurnFactory
 from aiad.api.chat import router as chat_router
@@ -118,4 +119,9 @@ def create_app(
         return problem(429, "Monthly limit reached", str(exc), request.url.path)
 
     app.add_exception_handler(CapReachedError, cap_reached)
+
+    async def resume_failed(request: Request, exc: Exception) -> Response:
+        return problem(502, "Bad gateway", "The assistant did not resume.", request.url.path)
+
+    app.add_exception_handler(ResumeError, resume_failed)
     return app

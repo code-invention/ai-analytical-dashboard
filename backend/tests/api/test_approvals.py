@@ -1,8 +1,10 @@
 """Widget approvals on a migrated database (REQ-043, REQ-055): apply after a matching approval."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -13,6 +15,7 @@ from sqlalchemy import create_engine, text
 from agent.test_graph import model
 from aiad.agent.graph import build_graph
 from aiad.agent.tools.propose_widget import make_propose_widget
+from aiad.api.approvals import _parse
 from aiad.api.chat import Turn, TurnFactory
 from aiad.dashboards.spec import WidgetSpec
 from api.test_chat import _create, chat_as
@@ -22,10 +25,11 @@ from db.conftest import migrated_url, owner_url  # noqa: F401
 pytestmark = pytest.mark.integration
 
 NEW_SPEC: dict[str, Any] = {**SPEC, "title": "Proposed hours"}
+OTHER_ID = "00000000-0000-0000-0000-0000000000bb"
 
 
-async def _no_current(_: str) -> dict[str, Any] | None:
-    return None
+async def _current(_: str) -> dict[str, Any] | None:
+    return SPEC
 
 
 def propose_message(spec: dict[str, Any], target: str | None = None) -> AIMessage:
@@ -36,7 +40,7 @@ def propose_message(spec: dict[str, Any], target: str | None = None) -> AIMessag
 def factory(saver: InMemorySaver, user: str, dashboard: str, *script: AIMessage) -> TurnFactory:
     @asynccontextmanager
     async def open_turn(_: Any) -> AsyncIterator[Turn]:
-        tool = make_propose_widget(user_id=user, dashboard_id=dashboard, load_current=_no_current)
+        tool = make_propose_widget(user_id=user, dashboard_id=dashboard, load_current=_current)
         yield Turn(build_graph(model(*script), [tool], saver))
 
     return open_turn
@@ -229,9 +233,134 @@ async def test_req043_other_tenant_and_missing_csrf_are_refused(db: str) -> None
     dashboard, _ = await _propose(db, saver, NEW_SPEC)
     async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
         item = await _pending(http)
-    async with chat_as(db, STRANGER, None, tenant="ew-tec") as other:
+    async with chat_as(db, STRANGER, resumed(saver, dashboard, STRANGER), tenant="ew-tec") as other:
         foreign = await other.post(f"/api/approvals/{item['id']}/reject")
     async with chat_as(db, OWNER, None, csrf=False) as bare:
         no_csrf = await bare.post(f"/api/approvals/{item['id']}/reject")
-    assert foreign.status_code in (404, 503)
+    assert foreign.status_code == 404
     assert no_csrf.status_code == 403
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["pending"]
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_two_concurrent_approvals_apply_one_widget(db: str) -> None:  # noqa: F811
+    saver = InMemorySaver()
+    dashboard, _ = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as first:
+        item = await _pending(first)
+        body = {"specHash": item["specHash"]}
+        async with chat_as(db, OWNER, resumed(saver, dashboard)) as second:
+            codes = await asyncio.gather(
+                first.post(f"/api/approvals/{item['id']}/approve", json=body),
+                second.post(f"/api/approvals/{item['id']}/approve", json=body),
+            )
+    assert sorted(r.status_code for r in codes) == [200, 409]
+    assert len(_query(db, "SELECT 1 FROM app.widget")) == 1
+    assert len(_query(db, "SELECT 1 FROM app.audit_event")) == 1
+
+
+async def _propose_change(db_url: str, saver: InMemorySaver) -> tuple[str, dict[str, Any]]:
+    async with chat_as(db_url, OWNER, None) as http:
+        board = (await http.post("/api/dashboards", json={"title": "Synthetic board"})).json()
+        widget = (await http.post(f"/api/dashboards/{board['id']}/widgets", json=SPEC)).json()
+        session_id = await _create(http)
+    turns = factory(
+        saver, OWNER, board["id"], propose_message(NEW_SPEC, widget["id"]), AIMessage("Done.")
+    )
+    async with chat_as(db_url, OWNER, turns) as http:
+        await http.post(f"/api/chat/sessions/{session_id}/messages", json={"text": "Rename"})
+    return board["id"], widget
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_approving_a_change_replaces_the_widget_as_ai_approved(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    board, widget = await _propose_change(db, saver)
+    async with chat_as(db, OWNER, resumed(saver, board)) as http:
+        item = await _pending(http)
+        response = await http.post(
+            f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
+        )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == widget["id"]
+    assert response.json()["spec"]["title"] == "Proposed hours"
+    assert response.json()["createdBy"] == "ai_approved"
+    assert len(_query(db, "SELECT 1 FROM app.widget")) == 1
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_change_to_a_deleted_widget_is_404_and_stays_pending(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    board, widget = await _propose_change(db, saver)
+    async with chat_as(db, OWNER, resumed(saver, board)) as http:
+        item = await _pending(http)
+        await http.delete(f"/api/widgets/{widget['id']}")
+        response = await http.post(
+            f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
+        )
+
+    assert response.status_code == 404
+    assert _query(db, "SELECT 1 FROM app.widget") == []
+    assert _query(db, "SELECT 1 FROM app.audit_event") == []
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["pending"]
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_dashboard_id_that_differs_from_the_proposal_is_409(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    dashboard, _ = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        item = await _pending(http)
+        response = await http.post(
+            f"/api/approvals/{item['id']}/approve",
+            json={"specHash": item["specHash"], "dashboardId": OTHER_ID},
+        )
+    assert response.status_code == 409
+    assert _query(db, "SELECT 1 FROM app.widget") == []
+
+
+@asynccontextmanager
+async def _failing(_: Any) -> AsyncIterator[Turn]:
+    raise RuntimeError("model down")
+    yield  # pragma: no cover
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_failed_resume_is_502_and_rolls_everything_back(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    dashboard, _ = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        item = await _pending(http)
+    # The row exists now; a factory that fails cannot list, so it only has to approve.
+    async with chat_as(db, OWNER, _failing) as http:
+        response = await http.post(
+            f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
+        )
+
+    assert response.status_code == 502
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert _query(db, "SELECT 1 FROM app.widget") == []
+    assert _query(db, "SELECT 1 FROM app.audit_event") == []
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["pending"]
+
+
+@pytest.mark.req("REQ-043")
+def test_req043_a_checkpoint_proposal_with_a_wrong_hash_is_skipped() -> None:
+    proposal = {
+        "id": str(uuid4()),
+        "user_id": OWNER,
+        "dashboard_id": str(uuid4()),
+        "spec": NEW_SPEC,
+        "spec_hash": "0" * 64,
+    }
+    assert _parse(uuid4(), OWNER, {"proposal": proposal}) is None
+    assert _parse(uuid4(), OWNER, {"proposal": {**proposal, "spec_hash": None}}) is None

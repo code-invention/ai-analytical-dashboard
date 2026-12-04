@@ -121,15 +121,17 @@ async def _audit(session: AsyncSession, who: Caller, proposal_id: UUID, decision
     )
 
 
-async def _decide(session: AsyncSession, who: Caller, row: Any, status: str) -> None:
-    await session.execute(
+async def _claim(session: AsyncSession, who: Caller, row: Any, status: str) -> None:
+    """Take the pending proposal before any write; a concurrent decision gets no row."""
+    result = await session.execute(
         text(
             "UPDATE app.widget_proposal SET status = :status, approver_id = :u,"
-            " decided_at = now() WHERE id = :id AND status = 'pending'"
+            " decided_at = now() WHERE id = :id AND status = 'pending' RETURNING id"
         ),
         {"status": status, "u": who.user_id, "id": row.id},
     )
-    await _audit(session, who, row.id, status)
+    if result.one_or_none() is None:
+        raise ProposalStateError("The proposal was already decided.")
 
 
 def _pending_own(who: Caller, row: Any) -> None:
@@ -150,11 +152,14 @@ async def approve(
         raise ProposalStateError("The spec changed after the preview; approve the new preview.")
     if dashboard_id is not None and dashboard_id != row.dashboard_id:
         raise ProposalStateError("The proposal belongs to another dashboard.")
-    if row.target_widget_id is None:
-        widget = await service.add_widget(session, who, row.dashboard_id, spec, "ai_approved")
-    else:
-        widget = await _replace(session, who, row, spec)
-    await _decide(session, who, row, "approved")
+    # A savepoint: a refusal after the claim undoes the claim, and the caller still commits.
+    async with session.begin_nested():
+        await _claim(session, who, row, "approved")
+        if row.target_widget_id is None:
+            widget = await service.add_widget(session, who, row.dashboard_id, spec, "ai_approved")
+        else:
+            widget = await _replace(session, who, row, spec)
+        await _audit(session, who, row.id, "approved")
     return widget
 
 
@@ -172,4 +177,6 @@ async def _replace(
 
 async def reject(session: AsyncSession, who: Caller, row: Any) -> None:
     _pending_own(who, row)
-    await _decide(session, who, row, "rejected")
+    async with session.begin_nested():
+        await _claim(session, who, row, "rejected")
+        await _audit(session, who, row.id, "rejected")

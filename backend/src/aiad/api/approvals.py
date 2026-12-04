@@ -8,10 +8,11 @@ the paused graph with the decision.
 
 import asyncio
 import logging
+import re
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent.checkpointer import thread_id
 from aiad.agent.graph import turn_config
+from aiad.agent.tools.propose_widget import spec_hash
 from aiad.api.chat import TurnFactory
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
@@ -32,6 +34,7 @@ router = APIRouter(tags=["approvals"])
 logger = logging.getLogger(__name__)
 
 MAX_SESSIONS = 50
+_HASH = re.compile(r"[0-9a-f]{64}")
 RESUME_SECONDS = 30
 
 
@@ -68,13 +71,16 @@ def _parse(session_id: UUID, user_id: str, value: Any) -> apply.Pending | None:
         spec = WidgetSpec.model_validate(proposal.get("spec"))
     except ValidationError:
         return None
+    digest = proposal.get("spec_hash")
+    if not isinstance(digest, str) or not _HASH.fullmatch(digest) or digest != spec_hash(spec):
+        return None
     return apply.Pending(
         proposal_id,
         session_id,
         dashboard_id,
         _uuid(proposal.get("target_widget_id")),
         spec,
-        str(proposal.get("spec_hash")),
+        digest,
     )
 
 
@@ -99,6 +105,10 @@ async def _checkpoint_proposals(
     return found
 
 
+class ResumeError(Exception):
+    """The paused graph did not resume; the request must roll back."""
+
+
 async def _resume(
     factory: TurnFactory, context: TenantContext, session_id: UUID, approved: bool
 ) -> None:
@@ -110,7 +120,7 @@ async def _resume(
     except Exception as error:
         # Raised out of the request: the transaction rolls back, so the proposal stays pending.
         logger.error("approval resume failed: %s", type(error).__name__)
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The assistant did not resume.") from error
+        raise ResumeError from error
 
 
 @router.get("/api/approvals", response_model=None)
