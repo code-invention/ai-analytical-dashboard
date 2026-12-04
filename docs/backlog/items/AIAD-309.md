@@ -21,7 +21,7 @@ TL decisions so far (relayed by the main session, 2026-12-04):
 
 Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md). It follows the merged design. The design covers the open points of the #206 reviews: the thread lock (a chat turn and a resume on one thread), the safe retry state after a model error, the decision source (`app.widget_proposal.status`) and the handler contract (`KIND`, `resume_payload`, `dedupe_key`, `make_resume_handler`). The worker start-up configuration is in AIAD-312; the `SESSION_SECRET` part already shipped with AIAD-333 (PR #219).
 
-Requirements: REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072 · Sprint: 2
+Requirements: REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · Sprint: 2
 
 ## Areas likely touched
 - `backend/src/aiad/agent/thread_lock.py` (new), `backend/src/aiad/agent/resume.py` (new)
@@ -37,11 +37,12 @@ Requirements: REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072 · Sprint: 2
 - Given a tenant at its cost cap, when the handler runs, then no model call happens and the job ends `done` with `agent_resume_capped` (REQ-060).
 - Given repeated answer timeouts, when the job runs to `max_attempts`, then it ends `failed` with `ResumeTimeoutError`, and the audit log has the model calls of every attempt (REQ-072, REQ-055).
 - Given a payload user without the Management role, another user or another tenant, when the handler runs, then no model call happens and nothing is written. The handler never writes a widget, a decision or a decision audit row (REQ-066, REQ-067).
+- Given a live lookup result in the paused run, when the turn resumes, then the model sees the removed-result placeholder; no lookup result is persisted (REQ-039, REQ-077).
 - Given `build_registry` with an `aiad_app` engine, then only the `agent.resume` handler receives it (ADR-003, Amendment 2026-12-04).
 - End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_thread_lock.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
 
 ## Open questions
-- Q1 (lock wait bound): ADR-006 says "its own bound" and gives no value. The brief proposes `AI_ANSWER_TIMEOUT_SECONDS + 15` s (45 s by default), derived in code, with no new setting. Alternative: a new setting `AI_RESUME_LOCK_WAIT_SECONDS` (a new env var, architecture §12 and a deploy change in AIAD-312).
+- Q1 (lock wait bound): ADR-006 says "its own bound" and gives no value. The brief proposes `AI_ANSWER_TIMEOUT_SECONDS + 15` s (45 s by default), derived in code, with no new setting. Note: the chat path uses the hard-coded 30 s today, not `AI_ANSWER_TIMEOUT_SECONDS` (`post_message` calls `run_events` without `timeout_seconds`), and it holds the lock after the deadline through `_with_proposals` and the SSE drain. AIAD-312 passes `settings.ai_answer_timeout_seconds` to `run_events`, so the bound matches the real hold time; the 15 s margin covers the tail. Alternative: a new setting `AI_RESUME_LOCK_WAIT_SECONDS` (a new env var, architecture §12 and a deploy change in AIAD-312).
 - Q2 (user without the Management role): ADR-006 says that the handler verifies the role first, but not what happens when the check fails. The brief ends the job `done` with `agent_resume_skipped` (no retry). Alternative: raise, so the job retries and ends `failed` after `max_attempts`.
 
 ## Dependencies
@@ -53,3 +54,4 @@ Requirements: REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072 · Sprint: 2
 - 2026-12-04 (planner): Split after PR #206 review (2026-12-04): AIAD-309 keeps the handler, lock, timeout and tests (M, no runtime change); AIAD-312 takes the enqueue, worker registration, deploy wiring and end-to-end test (M).
 - 2026-12-04 (planner): TL decision (a) on PR #206 (relayed by the main session, 2026-12-04): brief withdrawn; the solution-architect designs the resume with the ADR-003/006 amendments (PR #207), then the brief follows.
 - 2026-12-04 (planner): Brief written: docs/tasks/AIAD-309.md, from ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207). Areas, acceptance checks and open questions Q1 (lock wait bound) and Q2 (user without the Management role) set. The registry test stays in this task (ADR-003 amendment, technical control): build_registry gets an optional app_engine, and main() does not pass it, so there is no runtime change.
+- 2026-12-04 (planner): Review of PR #226 (ddf7eeb): Q1 records that the chat path uses the hard-coded 30 s today (AIAD-312 fixes it); the brief states that the resumed model sees live lookup results of the paused run as the removed-result placeholder (REQ-039, REQ-077).

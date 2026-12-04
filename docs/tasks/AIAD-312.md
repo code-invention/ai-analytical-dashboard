@@ -1,6 +1,6 @@
 # AIAD-312: Wire the approval resume job: enqueue, worker registration and deploy
 
-**Story:** AIAD-55 · **Requirement IDs:** REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ-081 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Story:** AIAD-55 · **Requirement IDs:** REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ-072, REQ-081 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — It gives the `worker` service the `aiad_app` database password (production config, `deploy/compose.yaml`) and turns on a process that acts as a signed-in user without a login session (auth context, personal data). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014). `deploy/compose.yaml` is an always-check path: name it in the PR as FYI.
 **Depends on:** AIAD-309, AIAD-176 (done, PR #203)
 **Branch:** `feat/AIAD-312-resume-wiring` off `development`
@@ -16,10 +16,10 @@ Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amend
 - `backend/src/aiad/dashboards/apply.py`: `approve()` and `reject()` enqueue the job inside their savepoint, after `_claim` and the audit row.
 - `backend/src/aiad/api/approvals.py`: the module docstring (the API no longer says that nothing resumes the graph).
 - `backend/src/aiad/worker.py`: `main()` creates the `aiad_app` engine and passes it to `build_registry(..., app_engine=...)`; it disposes the engine at shutdown.
-- `backend/src/aiad/api/chat.py`: `post_message` takes the thread lock with a single try.
-- `deploy/compose.yaml`: the `worker` service gets `AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}`. It gets no `SESSION_SECRET` and no `AIAD_OWNER_DB_PASSWORD`.
+- `backend/src/aiad/api/chat.py`: `post_message` takes the thread lock with a single try, and passes `timeout_seconds=settings.ai_answer_timeout_seconds` to `run_events`.
+- `deploy/compose.yaml`: the `worker` service gets `AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}` and the four AI turn limits that the `api` already gets: `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP` and `AI_MAX_TOOL_CALLS` (same `${...}` references as in the `api` service). Without them, a resumed turn runs on the code defaults and ignores an override set for the `api`; ADR-006, Amendment 2026-12-04 requires "the same controls". The `worker` gets no `SESSION_SECRET` and no `AIAD_OWNER_DB_PASSWORD`.
 - `docs/architecture.md`: §1.2, §2, §3.3 and §6 (see "Architecture follow-ups").
-- Tests: `backend/tests/api/test_approval_resume.py` (new), `backend/tests/api/test_chat.py`, `backend/tests/api/test_approvals.py`, `backend/tests/test_config.py`, `deploy/tests/` (a compose test).
+- Tests: `backend/tests/api/test_approval_resume.py` (new), `backend/tests/api/test_chat.py`, `backend/tests/api/test_approvals.py`, `backend/tests/test_config.py`, `backend/tests/test_compose_worker_env.py` (new compose test).
 
 ### Existing code to use (read these)
 - AIAD-309 (must be merged first): `backend/src/aiad/agent/resume.py` (`KIND`, `LANE`, `dedupe_key`, `resume_payload`, `make_resume_handler`), `backend/src/aiad/agent/thread_lock.py` (`thread_lock`, `ThreadBusyError`), `build_registry(engine, settings, app_engine=None)` in `backend/src/aiad/worker.py`.
@@ -27,16 +27,17 @@ Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amend
 - `Settings.database_url()` in `backend/src/aiad/config.py`: it raises outside dev when `AIAD_APP_DB_PASSWORD` is empty, so the worker fails fast at start-up without it. AIAD-333 (PR #219) already moved the `SESSION_SECRET` check from `Settings` to `create_app` (`backend/src/aiad/main.py:53`), so the worker and the CLI load their settings without it. This is the per-process rule of ADR-003, Amendment 2026-12-04. Do not change it; only add the worker test below.
 - The API engine: `request.app.state.engine` (`aiad_app`, `backend/src/aiad/main.py`). The thread ID: `thread_id(...)` in `backend/src/aiad/agent/checkpointer.py` (`_thread` in `chat.py`).
 - `process()` and `queue.claim()` in `backend/src/aiad/sync/worker.py` and `queue.py`, for the end-to-end test.
-- Test patterns: the fake turn factory and the `db` fixture in `backend/tests/api/test_approvals.py`; `worker_engine` in `backend/tests/sync/conftest.py`; the compose and deploy tests in `deploy/tests/`.
+- Test patterns: the fake turn factory and the `db` fixture in `backend/tests/api/test_approvals.py`; `worker_engine` in `backend/tests/sync/conftest.py`; `backend/tests/sync/test_worker.py` already reads `deploy/compose.yaml`. The compose test goes in `backend/tests/`, because `pyyaml` is in the backend environment (`backend/uv.lock`). CI runs `deploy/tests/` with a bare `uvx --from pytest==8.4.2`, which has no YAML parser.
 
 ### Enqueue
 In `approve()` and `reject()`, inside `async with session.begin_nested():`, after the audit row:
 `await enqueue(session, who.tenant_id, resume.KIND, resume.LANE, payload=resume.resume_payload(row.id, who.user_id), dedupe_key=resume.dedupe_key(row.id))`.
-A refusal after the claim rolls back the savepoint, so no job exists. The dedupe key keeps one open job per proposal.
+A refusal after the claim rolls back the savepoint, so no job exists. Only one refusal comes after the claim: a missing target widget (`_replace` raises `NotFoundError`). The hash-mismatch and foreign-dashboard checks run before `begin_nested()`, so they never reach the enqueue. The dedupe key keeps one open job per proposal.
 
 ### Chat lock
 - `post_message` takes `thread_lock(request.app.state.engine, thread, wait_seconds=0)` after the cap check and before it returns the `StreamingResponse`. On `ThreadBusyError` it returns Problem 409: "An earlier answer in this chat is still running. Send your message again in a moment." It does not update `chat_session` in that case.
 - The stream holds the lock until the turn ends. Release it on every path: the stream ends, the stream fails, the client disconnects, and the response never starts. Use an `AsyncExitStack` that the generator closes in `finally`, and close it again (idempotent) in a `BackgroundTask` of the response, because an unstarted generator never runs its `finally`.
+- `post_message` passes `timeout_seconds=settings.ai_answer_timeout_seconds` to `run_events` (today it uses the hard-coded 30 s of `agent/stream.py`). Then the chat turn and the resume use the same answer timeout, and the AIAD-309 lock wait bound (`AI_ANSWER_TIMEOUT_SECONDS + 15` s, open question Q1 of AIAD-309) matches the real hold time. The lock is also held after the deadline through `_with_proposals` and the SSE drain; the 15 s margin covers that tail.
 - Each running chat turn now holds one more pooled `aiad_app` connection for its duration. Note the effect on `DATABASE_POOL_SIZE` (default 5) in the PR.
 - `GET /api/approvals`, `GET /api/chat/sessions/{id}` and `DELETE /api/chat/sessions/{id}` do not take the lock.
 
@@ -55,10 +56,11 @@ ADR-006, Amendment 2026-12-04, Limits: "either the resume counts toward the fair
 - No migration, no new grant, policy, role membership or role (ADR-003, Amendment 2026-12-04, Limits).
 - The `worker` uses `aiad_app` only for the `agent.resume` job. Sync, outbox, retention and every other job stay on `aiad_worker`. The AIAD-309 registry test must still pass.
 - Only the `api` holds `SESSION_SECRET`. No application service (`api`, `worker`, `web`) gets `AIAD_OWNER_DB_PASSWORD`.
-- Add no new environment variable. `AIAD_APP_DB_PASSWORD` already exists for the `api` (architecture §12); check that `deploy/.env.example` lists it.
+- Add no new environment variable. `AIAD_APP_DB_PASSWORD` and the four AI turn limits already exist for the `api` (architecture §12); check that `deploy/.env.example` lists them.
+- Do not change `scripts/check-compose.mjs` (a Tech Lead merge path: the PR would then need the Tech Lead's merge) or `.github/workflows/ci.yml`, so the PR stays agent-mergeable. The compose test runs in the existing backend test step.
 - This PR must not merge before the ADR-003 amendment (merged 2026-12-04, PR #207) and AIAD-309.
 - Synthetic data only in code, tests and fixtures (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
-- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
+- One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400 lines, stop and tell the Orchestrator. The split point is the chat path: the thread lock in `post_message` with Problem 409, the `timeout_seconds` change and their `test_chat.py` cases become their own PR. That PR must merge before the enqueue PR, so a chat turn and a resume never run on one thread at the same time.
 - Stack per ADR-001; no new runtime dependency; no GPL-3.0/AGPL-3.0/SSPL licences.
 
 ## Out of scope
@@ -70,17 +72,17 @@ ADR-006, Amendment 2026-12-04, Limits: "either the resume counts toward the fair
 
 ## Done when
 - [ ] Given an approve through `POST /api/approvals/{id}/approve`, when it commits, then `app.job` has one row with `kind = 'agent.resume'`, `lane = 'low'`, `dedupe_key = 'agent.resume:<id>'` and the payload `{proposal_id, user_id}`; the same for a reject (REQ-043, REQ-012).
-- [ ] Given an approve that is refused after the claim (a hash mismatch, a foreign dashboard, a missing widget), then no job row exists. Given a second decision on the same proposal (409), then there is still one job row (REQ-043).
+- [ ] Given an approve that is refused after the claim (the target widget no longer exists, so `_replace` raises `NotFoundError`), then the savepoint rolls back and no job row exists. Given a hash mismatch (refused before the claim), then no job row exists either. Given a second decision on the same proposal (409), then there is still one job row (REQ-043).
 - [ ] End-to-end: given a chat turn paused on `propose_widget` (fake model, Postgres checkpointer as `aiad_app`), when the user approves and the job runs through `queue.claim()` and `process()` with the handler from `make_resume_handler`, then the thread ends with an AI reply, the job is `done`, and the widget write and the decision audit row come from the API only (REQ-043, REQ-067).
 - [ ] Given a tenant at its cap and a decided proposal, when the job runs through the same path, then the provider gets no request and the job ends `done` (REQ-081, REQ-060).
-- [ ] Given a resume that holds the thread lock, when the user posts a chat message on that thread, then the API returns Problem 409 and does not start a turn. Given no resume, then the chat turn runs as before. The lock is released after a normal stream, a failed stream, a client disconnect and a response that never starts (REQ-035).
+- [ ] Given a resume that holds the thread lock, when the user posts a chat message on that thread, then the API returns Problem 409 and does not start a turn. Given no resume, then the chat turn runs as before, with the answer timeout from `AI_ANSWER_TIMEOUT_SECONDS`. The lock is released after a normal stream, a failed stream, a client disconnect and a response that never starts (REQ-035).
 - [ ] Given `AIAD_ENV=staging`, `AIAD_WORKER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, a valid `CREDENTIALS_ENCRYPTION_KEY` and no `SESSION_SECRET`, when the worker settings load and `database_url()` and `worker_database_url()` run, then no error is raised. Given the same environment, when `create_app` runs, then it refuses to start with "SESSION_SECRET" (REQ-068).
-- [ ] A test of `deploy/compose.yaml` asserts: the `worker` service has `AIAD_APP_DB_PASSWORD`, has no `SESSION_SECRET`, and no application service has `AIAD_OWNER_DB_PASSWORD` (REQ-067, REQ-068).
+- [ ] A test of `deploy/compose.yaml` in `backend/tests/` (parsed with `yaml.safe_load`) asserts: the `worker` service has `AIAD_APP_DB_PASSWORD`; the `worker` and the `api` have the same values for `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP` and `AI_MAX_TOOL_CALLS`; the `worker` has no `SESSION_SECRET`; no application service has `AIAD_OWNER_DB_PASSWORD` (REQ-067, REQ-068, REQ-072).
 - [ ] The registry test of AIAD-309 passes: only the `agent.resume` handler receives the `aiad_app` engine (REQ-067).
 - [ ] `docs/architecture.md` §1.2, §2, §3.3 and §6 are updated; §6 states the REQ-081 fair-share gap for resumed turns.
 - [ ] The existing tests of `tests/api/test_approvals.py`, `tests/api/test_chat.py`, `tests/isolation` and `tests/db/test_roles.py` pass.
 - [ ] Tests: integration tests; every new test carries its requirement ID in the name and `@pytest.mark.req("REQ-0xx")`, so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/api/test_approval_resume.py tests/api/test_approvals.py tests/api/test_chat.py tests/test_config.py tests/sync/test_build_registry.py tests/isolation && cd ../deploy && uvx --from pytest==8.4.2 pytest -q tests`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/api/test_approval_resume.py tests/api/test_approvals.py tests/api/test_chat.py tests/test_config.py tests/sync/test_build_registry.py tests/test_compose_worker_env.py tests/isolation && cd ../deploy && uvx --from pytest==8.4.2 pytest -q tests`
 - [ ] After the merge and the next Dev deploy, the Orchestrator checks the Dev deploy summary: the `worker` block shows `running` with a stable restart count. Record the result as a comment on the item.
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (risk:high, ADR-014).
 - [ ] Item AIAD-312 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -1,6 +1,6 @@
 # AIAD-309: Build the approval resume job handler
 
-**Story:** AIAD-55 · **Requirement IDs:** REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Story:** AIAD-55 · **Requirement IDs:** REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — The handler acts as a signed-in user (role `aiad_app`, user context from `app.user_account`) in a process without a login session, and it runs model calls that count toward the tenant's AI cost cap (auth context, personal data). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-176 (done, PR #203)
 **Branch:** `feat/AIAD-309-resume-handler` off `development`
@@ -83,7 +83,7 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 2. Transaction 1 (`tenant_session(app_engine, TenantContext(job.tenant_id, user_id, ()))`): read `roles` from `app.user_account` for that user. Take the roles only from this row, never from the payload. No row, or no `management` role: end with `agent_resume_skipped`, `reason="not_management"` (see open question Q2 in the item).
 3. Transaction 2 (`TenantContext(job.tenant_id, user_id, roles)`): `apply.find(session, proposal_id)`. End with `agent_resume_skipped` when the row is missing (`reason="no_proposal"`), when `row.user_id` is not the payload user (`reason="user_mismatch"`), or when `row.status` is `pending` (`reason="undecided"`). The decision is `row.status == "approved"`. Take it only from this row, never from the payload.
 4. `thread = thread_id(job.tenant_id, user_id, str(row.session_id))`.
-5. `async with thread_lock(app_engine, thread, wait_seconds=lock_wait)`. A `ThreadBusyError` propagates, so it counts as one attempt (retry with the ADR-007 backoff). A wait within the bound costs no attempt. `lock_wait = settings.ai_answer_timeout_seconds + 15` (a chat turn holds the lock for at most the answer timeout). This value is a planner proposal, see open question Q1 in the item.
+5. `async with thread_lock(app_engine, thread, wait_seconds=lock_wait)`. A `ThreadBusyError` propagates, so it counts as one attempt (retry with the ADR-007 backoff). A wait within the bound costs no attempt. `lock_wait = settings.ai_answer_timeout_seconds + 15`. This value is a planner proposal, see open question Q1 in the item. Today the chat path does not use `AI_ANSWER_TIMEOUT_SECONDS`: `post_message` calls `run_events` without `timeout_seconds`, so a chat turn stops at the hard-coded 30 s (`agent/stream.py`). AIAD-312 passes `settings.ai_answer_timeout_seconds` to `run_events`. The chat lock is also held after the deadline, through `_with_proposals` and the SSE drain; the 15 s margin covers that tail.
 6. Inside the lock: `async with factory(context, dashboard_id=row.dashboard_id, cap_each_model_call=True) as turn`. Pass `row.dashboard_id` always, so the tool set has `propose_widget` again (the tool re-runs from the top on resume). Read `await turn.graph.aget_state({"configurable": {"thread_id": thread}})`.
    - If an interrupt in `state.interrupts` has `value["proposal"]["id"] == str(proposal_id)`: the input is `Command(resume={interrupt.id: {"approved": decision}})`. Never use a bare `Command(resume=...)`.
    - Else, if the thread is in the safe retry state (below): the input is `None` (continue from the checkpoint).
@@ -99,6 +99,8 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 - No `AIMessage` reply and no `HumanMessage` follow that `ToolMessage`.
 - No interrupt is pending on the thread.
 - `state.next` is not empty.
+
+**Live lookup results on resume (expected behaviour).** Live lookup results of the paused run live only in memory, keyed by run ID (`_RAW` in `agent/tools/live_lookup.py`), and `turn_config` drops them when that run ends. The resumed turn has a new run ID and runs in another process. So the resumed model sees each lookup result of the paused run as the placeholder `REMOVED` ("[Live lookup result removed after the turn.]"). This is expected (REQ-039, REQ-077): do not persist lookup results to the checkpoint, the job payload or anywhere else to "fix" it. Add one test that pins this behaviour.
 
 **Log events.** Use `structlog.get_logger()` as in `sync/worker.py`. Fields: `tenant_id`, `proposal_id`, `attempt` (`job.attempts`), `reason`. Never log message text, the spec, the payload as a whole or an exception text (REQ-077); the exception class name only.
 
@@ -129,6 +131,7 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 - [ ] Given a timeout on attempt 1 and success on attempt 2, then `app.audit_event` has `model_call` rows of both attempts for the tenant and the user (REQ-055).
 - [ ] Given a payload user without the `management` role in `app.user_account`, a payload user who is not the proposal's user, an undecided proposal, or a proposal of another tenant, when the handler runs, then the model gets no call and nothing is written (REQ-066, REQ-067).
 - [ ] Given any handler run, then the counts of `app.widget`, the `app.widget_proposal` rows and the `approval` audit rows do not change (REQ-067).
+- [ ] Given a paused turn with a live lookup result before the proposal, when the handler resumes it, then the resumed model sees the `REMOVED` placeholder in place of that result, and no lookup result is in the checkpoint (REQ-039, REQ-077).
 - [ ] Given `build_registry(engine, settings, app_engine=sentinel)`, when every handler factory that `build_registry` calls is patched with a recorder, then only `make_resume_handler` receives the sentinel, and `KIND` is in the registry. Without `app_engine`, `KIND` is not in the registry (ADR-003, Amendment 2026-12-04, technical control; REQ-067).
 - [ ] At least one handler test runs on Postgres: role `aiad_app` (`role_url`), the Postgres checkpointer (`open_checkpointer`), a synthetic tenant, user, dashboard, chat session and decided proposal (REQ-066).
 - [ ] The existing tests of `test_graph.py`, `tests/api/test_chat.py`, `tests/api/test_approvals.py`, `tests/isolation` and `tests/db/test_roles.py` pass unchanged.
