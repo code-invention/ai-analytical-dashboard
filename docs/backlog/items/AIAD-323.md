@@ -3,7 +3,7 @@ key: AIAD-323
 type: task
 title: "Restyle the widgets: KPI stat card, quiet charts, data table and widget
   states"
-status: in_review
+status: done
 parent: AIAD-36
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-323.md](../../tasks/AIAD-323.md) · Requirements: REQ-02
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
