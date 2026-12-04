@@ -17,17 +17,30 @@ TL decisions so far (relayed by the main session, 2026-12-04):
 - The queue worker resumes the graph, not the API.
 - The `worker` is the consumer: it claims the job with `aiad_worker` and does all data work through `aiad_app` under RLS.
 - `GET /api/approvals` changes no state.
-- Briefs withdrawn by TL decision (a) on PR #206; no brief until the design above exists, so `promote` skips this item.
+- Briefs withdrawn by TL decision (a) on PR #206. The design is now merged: ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207, 2026-12-04).
 
-Detailed design by the solution-architect together with the ADR-003/006 amendments (PR #207, branch docs/adr-003-006-amendments). The brief follows that design. Open design points from the #206 reviews (a concurrent chat turn and a resume on the same thread, the retry state after a model error, the decision source, the handler contract) are in that scope. So is the worker start-up configuration: outside dev, `Settings` requires `AIAD_APP_DB_PASSWORD` and `SESSION_SECRET` (`backend/src/aiad/config.py:98-104`), and `deploy/compose.yaml` gives the `worker` service neither.
+Brief: [docs/tasks/AIAD-312.md](../../tasks/AIAD-312.md). It follows the merged design. The `Settings` per-process rule for `SESSION_SECRET` already shipped with AIAD-333 (PR #219): `create_app` checks it, `Settings` does not. This task adds the worker test only. `deploy/compose.yaml` still gives the `worker` no `AIAD_APP_DB_PASSWORD`; this task adds it.
 
-Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-067, REQ-068 · Sprint: 2
+Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ-081 · Sprint: 2
 
 ## Areas likely touched
-- To be set by the brief.
+- `backend/src/aiad/dashboards/apply.py` (enqueue in the decision savepoint), `backend/src/aiad/api/approvals.py` (docstring)
+- `backend/src/aiad/worker.py` (`main()` builds the `aiad_app` engine), `backend/src/aiad/api/chat.py` (thread lock, Problem 409)
+- `deploy/compose.yaml` (always-check path: `AIAD_APP_DB_PASSWORD` for `worker`), `docs/architecture.md` §1.2, §2, §3.3, §6
+- `backend/tests/api/test_approval_resume.py` (new), `backend/tests/api/test_chat.py`, `backend/tests/api/test_approvals.py`, `backend/tests/test_config.py`, `deploy/tests/`
 
 ## Acceptance checks
-- To be written in the brief that follows the solution-architect design (PR #207).
+- Given an approve or a reject, when it commits, then one `agent.resume` job exists (lane `low`, dedupe key per proposal). A refused decision leaves no job (REQ-043, REQ-012).
+- Given a paused turn, when the user approves and the job runs through `claim()` and `process()`, then the thread ends with an AI reply and the job is `done` (REQ-043).
+- Given a tenant at its cap, when a resume job runs, then the provider gets no request (REQ-081, REQ-060).
+- Given a running resume on a thread, when the user posts a chat message there, then the API returns Problem 409. The lock is released on every stream path (REQ-035).
+- Given `AIAD_ENV=staging` and no `SESSION_SECRET`, then the worker settings load and `create_app` refuses to start (REQ-068).
+- A test of `deploy/compose.yaml` asserts that the `worker` has `AIAD_APP_DB_PASSWORD` and no `SESSION_SECRET`, and that no application service has `AIAD_OWNER_DB_PASSWORD` (REQ-067).
+- Only the `agent.resume` handler receives the `aiad_app` engine (AIAD-309 registry test).
+- End-to-end check: `cd backend && uv run pytest -q tests/api/test_approval_resume.py tests/api/test_approvals.py tests/api/test_chat.py tests/test_config.py tests/sync/test_build_registry.py tests/isolation && cd ../deploy && uvx --from pytest==8.4.2 pytest -q tests`
+
+## Open questions
+- Q1 (REQ-081 fair share for resumed turns): ADR-006 leaves the choice to this task: the resume counts toward the fair share, or the task records the gap for the Tech Lead. No fair-share limiter exists in the code yet. The brief records the gap in architecture §6 and adds the cap check (REQ-081, first criterion). Alternative: a new task for a limiter that the `api` and the `worker` share (for example in Postgres).
 
 ## Dependencies
 - AIAD-309
@@ -37,3 +50,4 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-067, REQ-068 · Sprint: 2
 - 2026-12-04 (planner): created
 - 2026-12-04 (planner): Split from AIAD-309 after PR #206 review. Needs the ADR-003 amendment (worker also connects as aiad_app) merged by the Tech Lead first.
 - 2026-12-04 (planner): TL decision (a) on PR #206 (relayed by the main session, 2026-12-04): brief withdrawn; the solution-architect designs the resume with the ADR-003/006 amendments (PR #207), then the brief follows.
+- 2026-12-04 (planner): Brief written: docs/tasks/AIAD-312.md, from ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207). Areas, acceptance checks and open question Q1 (REQ-081 fair share for resumed turns) set. The SESSION_SECRET per-process rule shipped with AIAD-333 (PR #219); this task adds the worker test only.

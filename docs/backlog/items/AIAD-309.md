@@ -17,17 +17,32 @@ TL decisions so far (relayed by the main session, 2026-12-04):
 - The queue worker resumes the graph, not the API.
 - The `worker` is the consumer: it claims the job with `aiad_worker` and does all data work through `aiad_app` under RLS.
 - `GET /api/approvals` changes no state.
-- Briefs withdrawn by TL decision (a) on PR #206; no brief until the design above exists, so `promote` skips this item.
+- Briefs withdrawn by TL decision (a) on PR #206. The design is now merged: ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207, 2026-12-04).
 
-Detailed design by the solution-architect together with the ADR-003/006 amendments (PR #207, branch docs/adr-003-006-amendments). The brief follows that design. Open design points from the #206 reviews (a concurrent chat turn and a resume on the same thread, the retry state after a model error, the decision source, the handler contract) are in that scope. So is the worker start-up configuration: outside dev, `Settings` requires `AIAD_APP_DB_PASSWORD` and `SESSION_SECRET` (`backend/src/aiad/config.py:98-104`), and `deploy/compose.yaml` gives the `worker` service neither.
+Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md). It follows the merged design. The design covers the open points of the #206 reviews: the thread lock (a chat turn and a resume on one thread), the safe retry state after a model error, the decision source (`app.widget_proposal.status`) and the handler contract (`KIND`, `resume_payload`, `dedupe_key`, `make_resume_handler`). The worker start-up configuration is in AIAD-312; the `SESSION_SECRET` part already shipped with AIAD-333 (PR #219).
 
-Requirements: REQ-043, REQ-055, REQ-060, REQ-067 · Sprint: 2
+Requirements: REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072 · Sprint: 2
 
 ## Areas likely touched
-- To be set by the brief.
+- `backend/src/aiad/agent/thread_lock.py` (new), `backend/src/aiad/agent/resume.py` (new)
+- `backend/src/aiad/agent/graph.py` (optional `before_model` hook), `backend/src/aiad/agent/compose.py` (`cap_each_model_call`)
+- `backend/src/aiad/worker.py` (`build_registry(..., app_engine=None)`; `main()` does not change)
+- `backend/tests/agent/test_resume.py`, `backend/tests/agent/test_thread_lock.py`, `backend/tests/agent/test_graph.py`, `backend/tests/sync/test_build_registry.py`
 
 ## Acceptance checks
-- To be written in the brief that follows the solution-architect design (PR #207).
+- Given a decided proposal and a thread paused on its interrupt, when the handler runs, then it resumes that interrupt by its ID with the decision from `app.widget_proposal.status` (REQ-043).
+- Given two pending proposals, when the job of one runs, then only that proposal gets a decision (REQ-043).
+- Given a model error after the resume, when the job runs again, then the handler continues from the checkpoint only in the safe retry state of ADR-006; in every other case it returns with no model call (REQ-043).
+- Given the thread lock held longer than the bound, when the handler runs, then it raises `ThreadBusyError` (one attempt); a shorter hold costs no attempt.
+- Given a tenant at its cost cap, when the handler runs, then no model call happens and the job ends `done` with `agent_resume_capped` (REQ-060).
+- Given repeated answer timeouts, when the job runs to `max_attempts`, then it ends `failed` with `ResumeTimeoutError`, and the audit log has the model calls of every attempt (REQ-072, REQ-055).
+- Given a payload user without the Management role, another user or another tenant, when the handler runs, then no model call happens and nothing is written. The handler never writes a widget, a decision or a decision audit row (REQ-066, REQ-067).
+- Given `build_registry` with an `aiad_app` engine, then only the `agent.resume` handler receives it (ADR-003, Amendment 2026-12-04).
+- End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_thread_lock.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
+
+## Open questions
+- Q1 (lock wait bound): ADR-006 says "its own bound" and gives no value. The brief proposes `AI_ANSWER_TIMEOUT_SECONDS + 15` s (45 s by default), derived in code, with no new setting. Alternative: a new setting `AI_RESUME_LOCK_WAIT_SECONDS` (a new env var, architecture §12 and a deploy change in AIAD-312).
+- Q2 (user without the Management role): ADR-006 says that the handler verifies the role first, but not what happens when the check fails. The brief ends the job `done` with `agent_resume_skipped` (no retry). Alternative: raise, so the job retries and ends `failed` after `max_attempts`.
 
 ## Dependencies
 - AIAD-176
@@ -37,3 +52,4 @@ Requirements: REQ-043, REQ-055, REQ-060, REQ-067 · Sprint: 2
 - 2026-12-04 (planner): TL decision relayed by the main session, 2026-12-04: consumer option (i). The worker claims agent.resume from app.job and does the resume through an aiad_app engine (RLS); the worker service gets AIAD_APP_DB_PASSWORD. deploy/compose.yaml and deploy/.env.example are always-check paths; the implementation PR names them as FYI.
 - 2026-12-04 (planner): Split after PR #206 review (2026-12-04): AIAD-309 keeps the handler, lock, timeout and tests (M, no runtime change); AIAD-312 takes the enqueue, worker registration, deploy wiring and end-to-end test (M).
 - 2026-12-04 (planner): TL decision (a) on PR #206 (relayed by the main session, 2026-12-04): brief withdrawn; the solution-architect designs the resume with the ADR-003/006 amendments (PR #207), then the brief follows.
+- 2026-12-04 (planner): Brief written: docs/tasks/AIAD-309.md, from ADR-003 and ADR-006, Amendment 2026-12-04 (PR #207). Areas, acceptance checks and open questions Q1 (lock wait bound) and Q2 (user without the Management role) set. The registry test stays in this task (ADR-003 amendment, technical control): build_registry gets an optional app_engine, and main() does not pass it, so there is no runtime change.
