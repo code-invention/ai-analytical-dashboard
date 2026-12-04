@@ -2,7 +2,7 @@
 key: AIAD-316
 type: task
 title: "Sync TeamOS clients from the project rows: make the clients database optional"
-status: in_review
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-316.md](../../tasks/AIAD-316.md) · Requirements: REQ-00
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
 - 2026-12-04: ready -> in_progress
 - 2026-12-04: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
