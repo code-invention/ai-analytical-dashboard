@@ -2,7 +2,7 @@
 key: AIAD-334
 type: task
 title: Add the agent thread lock and the per-model-call cap hook
-status: in_review
+status: done
 parent: AIAD-55
 labels:
   - backend
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-03
 - 2026-12-04 (planner): PR #234 (open, Tech Lead merge path) proposes that the ADR-006 amendment names AIAD-334 for agent/thread_lock.py; item and brief text updated.
 - 2026-12-04 (backend-engineer): ready -> in_progress
 - 2026-12-04 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
