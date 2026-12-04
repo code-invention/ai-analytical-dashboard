@@ -50,6 +50,8 @@ def create_app(
     settings = settings or get_settings()
     if settings.aiad_env != "dev" and not settings.credentials_encryption_key.get_secret_value():
         raise ValueError("CREDENTIALS_ENCRYPTION_KEY must be set when AIAD_ENV is not dev")
+    if settings.aiad_env != "dev" and not settings.session_secret.get_secret_value():
+        raise ValueError("SESSION_SECRET must be set when AIAD_ENV is not dev")
     configure_logging(settings.log_level)
     engine = engine or create_async_engine(
         settings.database_url(),

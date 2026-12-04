@@ -1,3 +1,5 @@
+import base64
+
 import pytest
 from pydantic import SecretStr, ValidationError
 
@@ -45,3 +47,28 @@ def test_req_070_value_with_trailing_note_is_not_a_placeholder() -> None:
 @pytest.mark.req("REQ-070")
 def test_req_070_empty_secrets_are_allowed_in_dev() -> None:
     assert Settings(aiad_env="dev").session_secret.get_secret_value() == ""
+
+
+def _stage_env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
+    for name in ("AIAD_APP_DB_PASSWORD", "SESSION_SECRET", "CREDENTIALS_ENCRYPTION_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AIAD_ENV", "staging")
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
+@pytest.mark.req("REQ-070")
+def test_req070_owner_commands_load_settings_without_app_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stage_env(monkeypatch, AIAD_OWNER_DB_PASSWORD="owner-pw")  # noqa: S106
+    assert Settings().owner_database_url().password == "owner-pw"  # noqa: S105
+
+
+@pytest.mark.req("REQ-066")
+def test_req066_worker_loads_settings_without_app_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = base64.b64encode(bytes(range(32))).decode()
+    _stage_env(monkeypatch, AIAD_WORKER_DB_PASSWORD="worker-pw", CREDENTIALS_ENCRYPTION_KEY=key)  # noqa: S106
+    assert Settings().worker_database_url().password == "worker-pw"  # noqa: S105
