@@ -23,7 +23,7 @@ from aiad.auth.session import SESSION_COOKIE, SessionInfo
 from aiad.config import Settings
 from aiad.main import create_app
 from api.test_chat import _create, cap_rows, parse  # noqa: F401
-from api.test_dashboards import _SECRET, _TOKEN, OWNER, VIEWER, T, client_as, db  # noqa: F401
+from api.test_dashboards import _SECRET, _TOKEN, OTHER, OWNER, STRANGER, VIEWER, T, client_as, db  # noqa: F401
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
@@ -104,6 +104,8 @@ def _wipe(db: str) -> Any:  # noqa: F811
     owner = create_engine(db)
     with owner.begin() as conn:
         conn.execute(text("DELETE FROM app.chat_session"))
+        for table in ("checkpoint_blobs", "checkpoint_writes", "checkpoints"):
+            conn.execute(text(f"DELETE FROM agent.{table}"))  # noqa: S608
         conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id = :t"), {"t": T})
     owner.dispose()
 
@@ -250,8 +252,22 @@ async def test_req042_req043_a_proposal_event_comes_before_done_and_no_widget_is
     assert "proposal" in names
     assert names.index("proposal") < names.index("done")
     proposal = dict(events)["proposal"]["proposal"]
-    assert proposal["dashboard_id"] == board
-    assert proposal["spec"]["title"] == "Synthetic hours"
+    assert set(proposal) == {
+        "id",
+        "sessionId",
+        "current",
+        "proposed",
+        "specHash",
+        "status",
+        "dashboardId",
+        "targetWidgetId",
+    }
+    assert proposal["sessionId"] == sid
+    assert proposal["dashboardId"] == board
+    assert proposal["proposed"]["title"] == "Synthetic hours"
+    assert proposal["current"] is None
+    assert proposal["status"] == "pending"
+    assert "user_id" not in proposal
     owner = create_engine(db)
     with owner.begin() as conn:
         count = conn.execute(text("SELECT count(*) FROM app.widget")).scalar_one()
@@ -363,3 +379,42 @@ async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_
     assert "proposal" in await propose(mine["id"])
     assert "proposal" not in await propose(theirs["id"])
     assert "proposal" not in await propose("not-a-uuid")
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_another_tenants_dashboard_is_404(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with client_as(db, STRANGER, tenant=OTHER) as theirs:
+        board = await _board(theirs)
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
+        )
+    assert response.status_code == 404
+    assert provider.calls == []
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_later_text_only_turn_does_not_repeat_the_proposal(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    call = ToolCall("c1", "propose_widget", json.dumps({"spec": PROPOSE_SPEC}))
+    first = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=Usage(5, 3, Decimal(0))))
+    async with running(db, configured(), monkeypatch, first) as http:
+        board = await _board(http)
+        sid = await _create(http)
+        body = {"text": "Add hours", "dashboardId": board}
+        one = await http.post(f"/api/chat/sessions/{sid}/messages", json=body)
+    assert "proposal" in [name for name, _ in parse(one.text)]
+
+    async with running(db, configured(), monkeypatch, two_chunks()) as http:
+        body = {"text": "Thanks", "dashboardId": board}
+        two = await http.post(f"/api/chat/sessions/{sid}/messages", json=body)
+    names = [name for name, _ in parse(two.text)]
+    assert "proposal" not in names
+    assert names[-1] == "done"

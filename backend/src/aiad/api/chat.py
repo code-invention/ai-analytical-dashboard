@@ -4,6 +4,7 @@ Management only. Sessions are private: row-level security hides another user's s
 every foreign ID is a 404. The questions and answers live in the agent checkpointer.
 """
 
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from aiad.auth.session import problem
 from aiad.dashboards import service as dashboards
 from aiad.tenancy.context import TenantContext
 from aiad.tenancy.deps import TenantSession
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["chat"])
 
@@ -50,21 +53,47 @@ class MessageBody(BaseModel):
     dashboard_id: Annotated[UUID | None, Field(alias="dashboardId")] = None
 
 
+def _proposal_payload(session_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
+    """The internal interrupt value as the `WidgetProposal` of the API (no user ID)."""
+    current = raw.get("current_spec")
+    return {
+        "id": raw["id"],
+        "sessionId": str(session_id),
+        "current": current["spec"] if isinstance(current, dict) else None,
+        "proposed": raw["spec"],
+        "specHash": raw["spec_hash"],
+        "status": "pending",
+        "dashboardId": raw["dashboard_id"],
+        "targetWidgetId": raw["target_widget_id"],
+    }
+
+
 async def _with_proposals(
-    graph: Graph, thread: str, events: AsyncIterator[dict[str, Any]]
+    graph: Graph, thread: str, session_id: UUID, events: AsyncIterator[dict[str, Any]]
 ) -> AsyncIterator[dict[str, Any]]:
     """Add the `proposal` event for a turn that paused in propose_widget, before `done`.
 
     The tool pauses the graph with interrupt(), so it returns no result the stream could
-    forward; the pending proposal is in the checkpoint (REQ-040, REQ-042).
+    forward; the pending proposal is in the checkpoint (REQ-040, REQ-042). The state is read
+    only when this turn started propose_widget, so a later text-only turn on the same thread
+    does not repeat an old proposal.
     """
+    proposed = False
     async for event in events:
-        if event["event"] == "done":
-            config: Any = {"configurable": {"thread_id": thread}}
-            for pending in (await graph.aget_state(config)).interrupts:
-                value = pending.value
-                if isinstance(value, dict) and "proposal" in value:
-                    yield {"event": "proposal", "proposal": value["proposal"]}
+        if event["event"] == "status" and event.get("text") == "propose_widget":
+            proposed = True
+        if event["event"] == "done" and proposed:
+            try:
+                config: Any = {"configurable": {"thread_id": thread}}
+                for pending in (await graph.aget_state(config)).interrupts:
+                    value = pending.value
+                    if isinstance(value, dict) and "proposal" in value:
+                        yield {
+                            "event": "proposal",
+                            "proposal": _proposal_payload(session_id, value["proposal"]),
+                        }
+            except Exception as error:  # noqa: BLE001  # the stream must still end with done
+                logger.error("reading the pending proposal failed: %s", type(error).__name__)
         yield event
 
 
@@ -197,7 +226,7 @@ async def post_message(
         opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
         async with opened as turn:
             events = run_events(turn.graph, body.text, thread, callbacks=turn.callbacks)
-            async for chunk in sse_frames(_with_proposals(turn.graph, thread, events)):
+            async for chunk in sse_frames(_with_proposals(turn.graph, thread, session_id, events)):
                 yield chunk
 
     return StreamingResponse(

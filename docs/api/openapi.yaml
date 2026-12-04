@@ -1770,6 +1770,8 @@ components:
         proposed: { $ref: "#/components/schemas/WidgetSpec" }
         specHash: { type: string }
         status: { type: string, enum: [pending, approved, rejected] }
+        dashboardId: { type: string, format: uuid }
+        targetWidgetId: { type: [string, "null"], format: uuid }
     Upload:
       type: object
       properties:
