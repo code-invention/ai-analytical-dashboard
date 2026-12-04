@@ -451,3 +451,7 @@ Every UI brief names its board frame and its design-system components. A UI task
 | 14 more agent tasks in Sprint 2 | The 60M sprint token cap | Most UI tasks are S or M and presentational; the Orchestrator checks spend at 80%. |
 | The real TeamOS property names differ from the defaults | Client 360 still has no clients after the backfill | AIAD-316 adds the `clientProperty` config key; AIAD-315 shows the counts; a fix task follows. |
 | GitHub Actions minutes block (seen 2026-12-03) | No Dev deploy and no deploy summary | The Orchestrator checks the Actions billing state before batch 1. |
+
+### Added 2026-12-04: person name lookup in the chat (AIAD-332)
+
+The Tech Lead (2026-12-04) asked for a task after a Dev chat question "hours for <name>" failed: the person filter of `get_metric` takes only a person ID, and `resolve_entity` maps only client and project names. AIAD-332 (backend, risk:high, M, rank 2134, `ready`, no dependencies) adds a `person` kind to `resolve_entity` through `curated.v_entity_name` (RLS on `core.person`: Management of the own tenant only; name and ID only, no email or role). It traces to REQ-038, which gets a fourth criterion for person names (no new requirement). It runs after the UI batches of this section and before the open Sprint 2 feature tasks. It touches no frontend file, so it can run in a free slot next to a UI batch; if another open task changes `eval/cases/*.yaml` or `docs/architecture.md`, the later PR merges `origin/development` before review.

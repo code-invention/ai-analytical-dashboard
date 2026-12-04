@@ -14,6 +14,7 @@ As a Management user, I want the AI to search text sources and to understand cli
 - Given a question about client context or processes, when the agent answers, then it uses `search_knowledge` and cites the source pages.
 - Given a name such as "Acme", when the agent calls `resolve_entity`, then it maps the name to the matching AIAD client or project.
 - Given a name that matches more than one record, when the agent resolves it, then it asks me which record I mean.
+- Given a person name such as "Synthetic Person 003", when the agent calls `resolve_entity`, then it maps the name to the matching person of my tenant, and the agent uses that person ID as the person filter of a metric (Tech Lead, 2026-12-04, AIAD-332).
 
 ## Notes
 - Requirement: REQ-038 in docs/requirements.md (user story).
