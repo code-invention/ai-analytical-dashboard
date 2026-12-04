@@ -1,0 +1,26 @@
+import { Button } from './button';
+
+type ErrorStateProps = {
+  /** What happened. */
+  title: string;
+  /** The next step for the user. */
+  description?: string;
+  onRetry: () => void;
+};
+
+export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start justify-between gap-4 rounded-lg border border-error-border bg-error-bg p-4 text-error-fg"
+    >
+      <div>
+        <p className="text-label">{title}</p>
+        {description && <p className="mt-1 text-body">{description}</p>}
+      </div>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}

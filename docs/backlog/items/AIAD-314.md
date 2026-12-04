@@ -3,7 +3,7 @@ key: AIAD-314
 type: task
 title: "Add the shared UI components from the design system: card, stat card,
   badge, tabs, empty, error and loading states"
-status: ready
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2102
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/212
 ---
 ## Goal
 The frontend has one set of design-system components that every page task uses: `Button` with all variants and states, `Card`, `StatCard`, `Badge`, `Tabs`, `SegmentedControl`, `EmptyState`, `ErrorState`, `Skeleton` and `Alert`. Today only a two-variant `Button` exists, and each page builds its own boxes, loading text and error text.
@@ -33,3 +34,6 @@ Brief: [docs/tasks/AIAD-314.md](../../tasks/AIAD-314.md) · Requirements: REQ-07
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
+- 2026-12-04: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
