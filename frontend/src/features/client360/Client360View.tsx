@@ -38,7 +38,11 @@ function health(delivery: Client360['delivery']) {
     (p) => (p.overdueShare ?? 0) > 0.2 || (p.sprintCompletion !== null && p.sprintCompletion < 0.7),
   );
   const overdue = delivery.projects.reduce((n, p) => n + p.overdueIssues, 0);
-  return { value: atRisk ? cs.atRisk : cs.healthy, overdue };
+  return {
+    value: atRisk ? cs.atRisk : cs.healthy,
+    tone: atRisk ? ('warning' as const) : ('success' as const),
+    overdue,
+  };
 }
 
 function SourceBadge({ source, linked, record }: { source: SourceName; linked: boolean; record: string | null }) {
@@ -76,8 +80,10 @@ function Stats({ c, jira, hubspot, links }: { c: Client360; jira: boolean; hubsp
       {jira && (
         <StatCard
           label={cs.deliveryStat}
-          value={h ? h.value : cs.placeholder}
-          sub={h ? cs.deliveryOverdue(h.overdue) : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord}
+          value={h ? String(h.overdue) : cs.placeholder}
+          delta={h?.value}
+          tone={h?.tone}
+          sub={h ? cs.deliveryOverdue : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord}
         />
       )}
       <StatCard label={cs.linkedStat} value={String(links)} sub={cs.linkedStatSub(withData)} />

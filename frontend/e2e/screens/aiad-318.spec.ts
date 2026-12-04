@@ -158,6 +158,7 @@ test('[REQ-030] [REQ-076] without a Jira connector the Jira parts are hidden', a
   await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' })).toBeVisible();
   await expect(page.getByText(/Jira/)).toHaveCount(0);
+  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(3);
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-no-jira');
 });

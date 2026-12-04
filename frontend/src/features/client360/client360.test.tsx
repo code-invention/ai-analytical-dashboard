@@ -101,7 +101,7 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
     await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 5000 }),
   ).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
-  expect(screen.getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
+  expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
   expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
   expect(screen.getByText('Renewal')).toBeInTheDocument();
   expect(screen.getByText('Portal')).toBeInTheDocument();
@@ -184,7 +184,7 @@ it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', a
   expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
 });
 
-it('[REQ-024] [REQ-030] empty deals and delivery tables show "No data"', async () => {
+it('[REQ-030] empty deals and delivery tables show "No data"', async () => {
   open({ ...full, deals: { status: 'ok', deals: [] }, delivery: { status: 'ok', projects: [] } });
   for (const title of ['Open deals (HubSpot)', 'Jira delivery health']) {
     const section = await screen.findByRole('region', { name: title });

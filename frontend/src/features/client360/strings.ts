@@ -6,7 +6,8 @@ export const client360Strings = {
     `${source} has no confirmed link for this client. Confirm a link on the mapping screen to see data here.`,
   pageMeta: (linked: number, total: number) => `${linked} of ${total} sources linked`,
   sourcesLabel: 'Linked sources',
-  badgeLinked: (source: string, record: string | null) => `${source}: ${record ?? 'linked'}`,
+  badgeLinked: (source: string, record: string | null) =>
+    record ? `${source}: linked · ${record}` : `${source}: linked`,
   noLinks: 'No source record is linked to this client yet.',
   noProjects: 'No projects yet',
   placeholder: '–',
@@ -21,7 +22,7 @@ export const client360Strings = {
   noDealAmount: 'No amounts set',
   deliveryTitle: 'Jira delivery health',
   deliveryStat: 'Delivery health',
-  deliveryOverdue: (n: number) => `${n} overdue`,
+  deliveryOverdue: 'Overdue issues',
   healthy: 'Healthy',
   atRisk: 'At risk',
   linkedStat: 'Linked records',
