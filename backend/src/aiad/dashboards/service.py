@@ -135,18 +135,22 @@ async def delete(session: AsyncSession, who: Caller, dashboard_id: UUID) -> None
 
 
 async def add_widget(
-    session: AsyncSession, who: Caller, dashboard_id: UUID, spec: WidgetSpec
+    session: AsyncSession,
+    who: Caller,
+    dashboard_id: UUID,
+    spec: WidgetSpec,
+    created_by: str = "user",
 ) -> dict[str, Any]:
     await _owned(session, who, dashboard_id)
     # A new widget goes below the existing ones in the 12-column grid.
     result = await session.execute(
         text(
-            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y)"
+            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, created_by)"
             " SELECT :t, :id, CAST(:spec AS jsonb), 0,"
-            " coalesce(max(y + (spec->'layout'->>'h')::int), 0)"
+            " coalesce(max(y + (spec->'layout'->>'h')::int), 0), :by"
             " FROM app.widget WHERE dashboard_id = :id RETURNING id, spec, x, y, created_by"
         ),
-        {"t": who.tenant_id, "id": dashboard_id, "spec": spec.model_dump_json()},
+        {"t": who.tenant_id, "id": dashboard_id, "spec": spec.model_dump_json(), "by": created_by},
     )
     return _widget_json(result.one())
 
@@ -163,15 +167,20 @@ async def _owned_widget(session: AsyncSession, who: Caller, widget_id: UUID) -> 
 
 
 async def replace_widget(
-    session: AsyncSession, who: Caller, widget_id: UUID, spec: WidgetSpec
+    session: AsyncSession,
+    who: Caller,
+    widget_id: UUID,
+    spec: WidgetSpec,
+    created_by: str | None = None,
 ) -> dict[str, Any]:
     await _owned_widget(session, who, widget_id)
     result = await session.execute(
         text(
-            "UPDATE app.widget SET spec = CAST(:spec AS jsonb), updated_at = now()"
+            "UPDATE app.widget SET spec = CAST(:spec AS jsonb), updated_at = now(),"
+            " created_by = coalesce(:by, created_by)"
             " WHERE id = :id RETURNING id, spec, x, y, created_by"
         ),
-        {"spec": spec.model_dump_json(), "id": widget_id},
+        {"spec": spec.model_dump_json(), "id": widget_id, "by": created_by},
     )
     return _widget_json(result.one())
 

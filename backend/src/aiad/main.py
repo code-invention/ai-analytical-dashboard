@@ -14,6 +14,7 @@ from aiad.admin.people import router as people_router
 from aiad.admin.registry import router as registry_router
 from aiad.agent.compose import build_turn_factory
 from aiad.agent.guard import CapGuard, CapReachedError
+from aiad.api.approvals import router as approvals_router
 from aiad.api.chat import TurnFactory
 from aiad.api.chat import router as chat_router
 from aiad.api.clients import router as clients_router
@@ -103,6 +104,7 @@ def create_app(
     app.include_router(clients_router, dependencies=[Depends(require_management)])
     app.include_router(dashboards_router)  # per-route Management guard
     app.include_router(chat_router)  # per-route Management guard
+    app.include_router(approvals_router)  # per-route Management guard
     app.include_router(freshness_router)  # per-route role guard: Admin or Management
     app.include_router(metrics_router)  # per-route role guards: Admin or Management read
     app.add_exception_handler(RequestValidationError, problem_details_handler)

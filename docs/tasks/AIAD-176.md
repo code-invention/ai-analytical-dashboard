@@ -7,7 +7,7 @@
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`)
 
 ## Goal
-`GET /api/approvals`, `POST /api/approvals/{id}/approve|reject`; approve records `app.widget_proposal` (spec hash, status, approver), resumes the graph, and the API (role `aiad_app`, not `aiad_ai`) writes the widget only if the approval matches the same user and spec hash; reject changes nothing; both write an audit event.
+`GET /api/approvals`, `POST /api/approvals/{id}/approve|reject`; approve records `app.widget_proposal` (spec hash, status, approver), and the API (role `aiad_app`, not `aiad_ai`) writes the widget only if the approval matches the same user and spec hash; reject changes nothing; both write an audit event. Resuming the paused graph moved to AIAD-309 (planning PR #206).
 
 ## Context
 - Files to change or add:
