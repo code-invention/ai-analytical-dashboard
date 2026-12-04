@@ -65,7 +65,7 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 **Option considered and dropped for the evaluation tenant list (AIAD-310).**
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **`app.worker_tenants()` (SECURITY DEFINER, EXECUTE granted to `aiad_worker`, migration 0010), then a per-tenant read of `status` and `is_eval` as `aiad_app` under RLS (chosen; the merged PR #208 changed the CLI)** | No new grant; no owner password outside migrations; least privilege | A CLI change |
+| **`app.worker_tenants()` (SECURITY DEFINER, EXECUTE granted to `aiad_worker`, migration 0010), then a per-tenant read of `status` and `is_eval` as `aiad_app` under RLS (chosen; AIAD-310 changes the CLI, item updated in PR #208)** | No new grant; no owner password outside migrations; least privilege | A CLI change |
 | The `aiad_owner` password (BYPASSRLS) in a one-off `docker compose run --rm` evaluation container on Staging | No CLI change: the CLI already read the tenant list with the owner engine | One more holder of a BYPASSRLS and DDL password. The Tech Lead dropped it for least privilege (Tech Lead decision relayed by the main session, 2026-12-04) |
 
 **Limits.**
