@@ -2,7 +2,7 @@
 
 **Story:** AIAD-88 · **Requirement IDs:** REQ-076, REQ-083 · **Labels:** qa · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — Changes a GitHub workflow; ADR-010 requires the Tech Lead to review workflow changes by hand (PR #6 review).
-**Depends on:** AIAD-170, AIAD-179
+**Depends on:** AIAD-170, AIAD-179; AIAD-319, AIAD-321, AIAD-324, AIAD-325, AIAD-326 (added 2026-12-04: run the axe check on the restyled pages, after the last UI task of each page)
 **Branch:** `test/AIAD-187-axe-and-browser-matrix` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`)
 

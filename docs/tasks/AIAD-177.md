@@ -2,7 +2,7 @@
 
 **Story:** AIAD-54 · **Requirement IDs:** REQ-042, REQ-043, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
-**Depends on:** AIAD-176, AIAD-170
+**Depends on:** AIAD-176, AIAD-170; AIAD-320, AIAD-324 (added 2026-12-04: AIAD-320 and AIAD-324 restyle the chat message and sources components first; build the proposal card with the AIAD-314 components)
 **Branch:** `feat/AIAD-177-widget-preview-approval-ui` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 

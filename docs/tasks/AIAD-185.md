@@ -2,7 +2,7 @@
 
 **Story:** AIAD-43 · **Requirement IDs:** REQ-031, REQ-071 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2
 **Risk:** risk:high — Shows per-person data. The PR merges only after the Tech Lead approves it on the code host.
-**Depends on:** AIAD-184
+**Depends on:** AIAD-184; AIAD-313, AIAD-325 (added 2026-12-04: build the Capacity and Delivery page in the new shell and with the AIAD-325 overview layout)
 **Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Utilization per person and per team is deferred (REQ-031 partial deferral; it needs employment target hours). The dashboard shows billable ratio and hours per person and per team and delivery health per project.
 **Branch:** `feat/AIAD-185-capacity-delivery-dashboard` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)

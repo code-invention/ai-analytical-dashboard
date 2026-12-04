@@ -373,3 +373,81 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 | AIAD-270 grows over 400 lines (three factories, registry, MOCO mapping hook, `people.match` trigger) | Longer review before the first real sync | The brief names the split point: the MOCO mapping hook and the `people.match` trigger go to a second PR. |
 | Curated views of AIAD-140 for utilization and budget burn stay in the database | A deferred metric could show an empty or wrong number | AIAD-147 keeps them out of the query allowlist; AIAD-150 keeps their definitions draft. |
 | Jira and TeamOS records have no `raw` → `core` mapping step in the worker (only MOCO has `map_moco`) | Jira and TeamOS data stops in `raw` | Out of scope of AIAD-270; the Orchestrator checks whether a task covers it and asks the planner for one if not. |
+
+## 13. Re-plan: UI from the design boards and real data on Dev (Tech Lead, 2026-12-04)
+
+**Trigger.** The Tech Lead (2026-12-04): Sprint 2 shipped the features, but the pages look like wireframes and show little data. Decision: create the tasks now, in Sprint 2 (`sprint-2`), ranked ahead of the remaining Sprint 2 feature tasks. Gap analysis: `docs/design/ui-gap-analysis.md`.
+
+**Scope.** No new requirement. The tasks build the existing pages to the Code Invention boards and make the approved syncs (REQ-003 with the MOCO scope of 2026-11-30, REQ-005, REQ-021) run on Dev. Desktop only (ADR-015). Requirement IDs of the new tasks: REQ-003, REQ-005, REQ-007, REQ-013, REQ-019, REQ-020, REQ-021, REQ-024, REQ-026, REQ-027, REQ-029, REQ-030, REQ-033, REQ-034, REQ-035, REQ-036, REQ-057, REQ-058, REQ-069, REQ-071, REQ-076, REQ-078, REQ-083, REQ-086; each brief names its own.
+
+### New items
+
+| Key | Lane | Risk | Est | Scope | Depends on |
+| --- | --- | --- | --- | --- | --- |
+| AIAD-313 | frontend | medium | M | App shell: 256 px sidebar (product mark, tenant switch, nav with icons), 56 px top bar (breadcrumbs, freshness, account menu), page container, `PageHeader`; adds `lucide-react` | none |
+| AIAD-314 | frontend | low | M | Shared components: Button variants, Card, StatCard, Badge, Tabs, SegmentedControl, EmptyState, ErrorState, Skeleton, Alert | none |
+| AIAD-315 | backend, devops | high | M | `aiad data-status` (counts only) and a `data` + `worker` block in the deploy summary | none |
+| AIAD-316 | backend | high | M | TeamOS: client from the "Client" property of the project rows; `clientsDatabaseId` optional | none |
+| AIAD-317 | frontend | low | S | Dashboards list: header, tabs, cards, create dialog | 313, 314 |
+| AIAD-318 | frontend | low | M | Client 360: header with source badges, stat row, section cards | 313, 314 |
+| AIAD-319 | frontend | low | M | Metrics: catalog table, status badges, detail card | 313, 314 |
+| AIAD-320 | frontend | low | M | Chat: conversation sidebar, bubbles, AI label, steps, composer | 313, 314 |
+| AIAD-321 | frontend | low | S | Clients list page and "Clients" nav item (the entry to Client 360) | 313, 314, 318 |
+| AIAD-322 | frontend | low | M | Dashboard detail: header, filter toolbar, widget frames, "Arrange" mode, dialog | 313, 314, 317 |
+| AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 313, 314 |
+| AIAD-324 | frontend | medium | M | Chat answers as safe Markdown, sources as numbered chips; adds `react-markdown`, `remark-gfm` | 320 |
+| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 the KPIs (three, or four if Delivery health becomes a KPI without a spec change), then the per-team and per-person bar charts; page header | 322, 323 |
+| AIAD-326 | frontend | low | S | Home landing page: start cards, freshness, recent dashboards and conversations | 313, 314 |
+| AIAD-327 | devops, external | high | S | Tech Lead on Dev: enable MOCO and TeamOS, first backfills, confirm links, seed dashboards, check real data | 315, 316 |
+
+Ranks 2101 to 2133 put them ahead of every open Sprint 2 feature task (the lowest open feature rank is AIAD-174, 2240). AIAD-313 to AIAD-316 are `ready`; the others move to `ready` with `promote` when their dependencies are `done`.
+
+### Batches (at most 4 tasks in flight; no two tasks of a batch touch the same file)
+
+| Batch | Tasks | Shared-file rule |
+| --- | --- | --- |
+| 1 | AIAD-313, AIAD-314, AIAD-315, AIAD-316 | Only AIAD-313 changes `frontend/package.json`, `src/strings.ts` and `__root.tsx`. AIAD-314 only adds `components/ui/*` (and `button.tsx`). AIAD-315 and AIAD-316 both change `docs/runbook.md`: AIAD-315 owns it in this batch; AIAD-316 commits its runbook change last, after AIAD-315 has merged and `origin/development` is merged into its branch. |
+| 2 | AIAD-317, AIAD-318, AIAD-319, AIAD-320 (AIAD-326 when a slot is free) | Each task stays in its own feature folder. None edits `src/strings.ts`: new strings go to the feature `strings.ts`. |
+| 3 | AIAD-321, AIAD-322, AIAD-323, AIAD-324 | AIAD-322 is the only task that edits `src/strings.ts`. AIAD-323 owns `src/widgets/*` and `lib/theme.ts`. AIAD-324 owns `package.json` in this batch. |
+| 4 | AIAD-325, AIAD-326 (if not done), then the feature tasks below | |
+| external | AIAD-327 after AIAD-315 and AIAD-316 are on Dev (step 7 after AIAD-325) | |
+
+### Changed dependencies of open Sprint 2 tasks (moved from `ready` to `backlog`)
+
+| Task | New dependencies | Reason (file overlap) |
+| --- | --- | --- |
+| AIAD-300 | AIAD-322 | `FilterBar.tsx` |
+| AIAD-305 | AIAD-318, AIAD-321 | `Client360View.tsx`, `features/client360/api.ts` |
+| AIAD-299 | AIAD-320, AIAD-324 | `chat.test.tsx`, chat components |
+| AIAD-177 | AIAD-320, AIAD-324 | chat message and sources components |
+| AIAD-185 | AIAD-313, AIAD-325 | the new shell and the overview layout to copy |
+| AIAD-187 | AIAD-319, AIAD-321, AIAD-324, AIAD-325, AIAD-326 | the axe check runs on the final pages |
+
+The backend and devops tasks AIAD-174, AIAD-303, AIAD-309 and AIAD-312 have no file overlap and keep their order.
+
+### Critical path
+
+UI: AIAD-313 + AIAD-314 → AIAD-317 → AIAD-322 (with AIAD-323) → AIAD-325 → AIAD-185 and AIAD-187.
+Data: AIAD-315 + AIAD-316 → Dev deploy → AIAD-327 (Tech Lead). The first backfill runs in the next quiet hours, so real data shows at the earliest on the day after both tasks merge.
+
+### Definition of done for the UI tasks
+
+Every UI brief names its board frame and its design-system components. A UI task is done when the PR has Playwright screenshots at 1280×800 and 1536×900 (mocked synthetic data) next to the board frame, with a table of the frame elements ("matches" or "differs: reason"), and no waiver; axe finds 0 serious or critical violations; the existing E2E specs are green; the design-token guard test of AIAD-279 passes. AIAD-314 has no page yet, so its PR has a table of components and design-system READMEs instead of screenshots.
+
+### Open questions for the Tech Lead
+
+1. **Board screenshots.** Agents can read the board source but cannot render the boards: the board pages load a runtime script that the artifact does not publish, and claude.ai needs a login. The PRs therefore compare the app screenshot with the values in the board source. Does the Tech Lead (or the Orchestrator in a browser) attach a board screenshot to each UI PR, or is the element table enough?
+2. **Reflow.** The request says "plus Reflow per the existing ADR". ADR-015 makes WCAG 1.4.10 Reflow (320 px) an exception and sets 1280 px as the minimum width. The briefs check 1280 px and 1536 px only. Confirm, or the briefs add a 200% text-size screenshot.
+3. **Jira and HubSpot on Dev.** Without credentials, "Deals" and "Delivery health" on the Overview and on Client 360 stay "No data yet". Does the Tech Lead enter the Jira token now (AIAD-327 step 8)? HubSpot waits for access (AIAD-102).
+4. **Synthetic demo tenant.** For sources without access, a separate demo tenant on Dev, filled with the existing `aiad seed-synthetic` command, can show full pages for demos. It never mixes with the real tenant. If the Tech Lead wants it, the planner adds an external IT Operations task (tenant row, group map, seed, seed-dashboards); no code change is needed.
+5. **Home KPIs.** AIAD-326 shows start cards, freshness and recent items, but no KPI numbers (they are on the Management Overview). Confirm.
+
+### Risks of the re-plan
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| UI tasks touch shared files (`strings.ts`, `package.json`, `__root.tsx`) | Merge conflicts between parallel PRs | Batches above; feature-local `strings.ts`; one owner of `package.json` per batch. |
+| A restyle breaks E2E selectors | Red CI on unrelated PRs | Each brief keeps the accessible names and routes, and updates only the selectors it changes. |
+| 14 more agent tasks in Sprint 2 | The 60M sprint token cap | Most UI tasks are S or M and presentational; the Orchestrator checks spend at 80%. |
+| The real TeamOS property names differ from the defaults | Client 360 still has no clients after the backfill | AIAD-316 adds the `clientProperty` config key; AIAD-315 shows the counts; a fix task follows. |
+| GitHub Actions minutes block (seen 2026-12-03) | No Dev deploy and no deploy summary | The Orchestrator checks the Actions billing state before batch 1. |
