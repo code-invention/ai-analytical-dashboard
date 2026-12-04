@@ -261,6 +261,34 @@ async def test_req026_the_owner_saves_the_layout_and_it_reloads(db: str) -> None
 
 
 @pytest.mark.req("REQ-026")
+async def test_req026_a_layout_that_lists_one_widget_leaves_the_other_where_it_was(db: str) -> None:
+    async with client_as(db, OWNER) as http:
+        board = await _dashboard(http, with_widget=False)
+        for query in ({"metric": "hours"}, {"metric": "pipeline"}):
+            await http.post(
+                f"/api/dashboards/{board['id']}/widgets",
+                json={**SPEC, "query": query, "layout": {"w": 3, "h": 2}},
+            )
+        shown, hidden = (await http.get(f"/api/dashboards/{board['id']}")).json()["widgets"]
+        saved = await http.put(
+            f"/api/dashboards/{board['id']}/layout",
+            json=[{"widgetId": shown["id"], "x": 6, "y": 4, "w": 5, "h": 6}],
+        )
+        after = {
+            w["id"]: w for w in (await http.get(f"/api/dashboards/{board['id']}")).json()["widgets"]
+        }
+
+    assert saved.status_code == 204
+    assert (after[shown["id"]]["x"], after[shown["id"]]["y"]) == (6, 4)
+    kept = after[hidden["id"]]
+    assert (kept["x"], kept["y"], kept["spec"]["layout"]) == (
+        hidden["x"],
+        hidden["y"],
+        {"w": 3, "h": 2},
+    )
+
+
+@pytest.mark.req("REQ-026")
 @pytest.mark.parametrize(
     "item",
     [

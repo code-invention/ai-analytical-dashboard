@@ -79,15 +79,7 @@ it('[REQ-026] the dashboard page shows an error when the load fails', async () =
 });
 
 it('[REQ-033] the editable page header shows breadcrumbs, Ask AI, Arrange, Share and Add widget', async () => {
-  open(
-    Response.json({
-      id: 'd1',
-      title: 'Delivery',
-      kind: 'own',
-      editable: true,
-      widgets: [widget],
-    }),
-  );
+  open(Response.json({ id: 'd1', title: 'Delivery', kind: 'own', editable: true, widgets: [widget] }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
   for (const name of ['Arrange', 'Share', 'Add widget'])
     expect(screen.getByRole('button', { name })).toBeInTheDocument();
@@ -98,15 +90,7 @@ it('[REQ-033] the editable page header shows breadcrumbs, Ask AI, Arrange, Share
 });
 
 it('[REQ-033] a view-only dashboard has no Arrange, Share or Add widget control', async () => {
-  open(
-    Response.json({
-      id: 'd1',
-      title: 'Delivery',
-      kind: 'shared',
-      editable: false,
-      widgets: [widget],
-    }),
-  );
+  open(Response.json({ id: 'd1', title: 'Delivery', kind: 'shared', editable: false, widgets: [widget] }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
   for (const name of ['Arrange', 'Share', 'Add widget']) expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.getByText('View only')).toBeInTheDocument();
