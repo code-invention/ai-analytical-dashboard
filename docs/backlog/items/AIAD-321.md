@@ -3,7 +3,7 @@ key: AIAD-321
 type: task
 title: Add a Clients list page that opens Client 360, with a Clients item in the
   sidebar
-status: ready
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2121
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/227
 ---
 ## Goal
 Management users reach Client 360 from the sidebar: a "Clients" nav item opens `/clients`, a searchable table of the tenant's clients; a row opens `/clients/<id>`. Today Client 360 has no entry point in the UI.
@@ -34,3 +35,6 @@ Brief: [docs/tasks/AIAD-321.md](../../tasks/AIAD-321.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done

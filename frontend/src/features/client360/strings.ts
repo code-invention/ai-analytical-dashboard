@@ -38,3 +38,22 @@ export const client360Strings = {
   openLink: (title: string) => `Open ${title} in TeamOS`,
   edited: (date: string) => `edited ${date}`,
 };
+
+export const clientListStrings = {
+  title: 'Clients',
+  count: (n: number) => (n === 1 ? '1 client' : `${n} clients`),
+  searchLabel: 'Search clients',
+  searchPlaceholder: 'Search by client name',
+  tableCaption: 'Clients',
+  columnClient: 'Client',
+  range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+  previous: 'Previous',
+  next: 'Next',
+  paginationLabel: 'Clients pagination',
+  emptyTitle: 'No clients yet',
+  emptyBody: 'Clients appear after the first TeamOS sync.',
+  noMatchTitle: 'No client matches your search',
+  noMatchBody: 'Check the spelling or search for a shorter name.',
+  loadFailedTitle: 'Could not load the clients.',
+  loadFailedBody: 'Try again in a moment.',
+};
