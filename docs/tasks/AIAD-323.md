@@ -2,7 +2,7 @@
 
 **Story:** AIAD-36 · **Requirement IDs:** REQ-024, REQ-034, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:low — Presentation of widget contents; the widget spec, the query API and the export are unchanged.
-**Depends on:** AIAD-314
+**Depends on:** AIAD-313, AIAD-314
 **Branch:** `feat/AIAD-323-widget-visuals` off `development`
 **ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).

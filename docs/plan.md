@@ -378,7 +378,7 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 
 **Trigger.** The Tech Lead (2026-12-04): Sprint 2 shipped the features, but the pages look like wireframes and show little data. Decision: create the tasks now, in Sprint 2 (`sprint-2`), ranked ahead of the remaining Sprint 2 feature tasks. Gap analysis: `docs/design/ui-gap-analysis.md`.
 
-**Scope.** No new requirement. The tasks build the existing pages (REQ-013, REQ-019, REQ-020, REQ-024, REQ-026, REQ-027, REQ-029, REQ-030, REQ-033, REQ-034, REQ-035, REQ-036, REQ-076, REQ-083) to the Code Invention boards, and make the approved syncs (REQ-003 with the MOCO scope of 2026-11-30, REQ-005, REQ-021) run on Dev. Desktop only (ADR-015).
+**Scope.** No new requirement. The tasks build the existing pages to the Code Invention boards and make the approved syncs (REQ-003 with the MOCO scope of 2026-11-30, REQ-005, REQ-021) run on Dev. Desktop only (ADR-015). Requirement IDs of the new tasks: REQ-003, REQ-005, REQ-007, REQ-013, REQ-019, REQ-020, REQ-021, REQ-024, REQ-026, REQ-027, REQ-029, REQ-030, REQ-033, REQ-034, REQ-035, REQ-036, REQ-057, REQ-058, REQ-069, REQ-071, REQ-076, REQ-078, REQ-083, REQ-086; each brief names its own.
 
 ### New items
 
@@ -394,7 +394,7 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 | AIAD-320 | frontend | low | M | Chat: conversation sidebar, bubbles, AI label, steps, composer | 313, 314 |
 | AIAD-321 | frontend | low | S | Clients list page and "Clients" nav item (the entry to Client 360) | 313, 314, 318 |
 | AIAD-322 | frontend | low | M | Dashboard detail: header, filter toolbar, widget frames, "Arrange" mode, dialog | 313, 314, 317 |
-| AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 314 |
+| AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 313, 314 |
 | AIAD-324 | frontend | medium | M | Chat answers as safe Markdown, sources as numbered chips; adds `react-markdown`, `remark-gfm` | 320 |
 | AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 the KPIs (three, or four if Delivery health becomes a KPI without a spec change), then the per-team and per-person bar charts; page header | 322, 323 |
 | AIAD-326 | frontend | low | S | Home landing page: start cards, freshness, recent dashboards and conversations | 313, 314 |

@@ -4,14 +4,14 @@
 **Risk:** risk:high — Personal and client data: it changes what the TeamOS sync stores in `raw` and `core` (client names) and the reconcile listing. The excluded-pages check (REQ-057) must stay on every path.
 **Depends on:** none
 **Branch:** `feat/AIAD-316-teamos-clients-from-projects` off `development`
-**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**ADRs:** ADR-007 (sync job queue), ADR-008 (real data outside production)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
 
 ## Goal
 A TeamOS sync runs with only the projects database configured. The client of each project comes from the "Client" property of the project row, whatever its Notion type, and the sync creates one `core.client` per distinct client name and links the project to it. Today the sync refuses to start without `clientsDatabaseId`, and the real TeamOS has no clients database, so `core.client` stays empty and Client 360 has no clients.
 
 ## Context
-- Facts about the real TeamOS (Tech Lead, 2026-12-01; no record values): the root page is a knowledge hub. The project data is one inline "List" database (ID `2ae765f3a15a809ca6eafb7ed5a34c0f`) with rows: project (title), status, client as plain text or a tag. There is NO clients database. The other sub-pages are for the knowledge index only (AIAD-145). TeamOS has no sensitive pages (no excluded pages today).
+- Facts about the real TeamOS (Tech Lead, 2026-12-01; no record values): the root page is a knowledge hub. The project data is one inline "List" database with rows: project (title), status, client as plain text or a tag. There is NO clients database. The other sub-pages are for the knowledge index only (AIAD-145). TeamOS has no sensitive pages (no excluded pages today).
 - Code facts (checked 2026-12-04):
   - `backend/src/aiad/sync/factories.py` `notion_factory`: `if setup.for_sync and not (config.projectsDatabaseId and config.clientsDatabaseId): raise ValueError("notion config needs both database IDs")`.
   - `backend/src/aiad/connectors/teamos/connector.py`: lists pages of the two databases; rows of the clients database become `client` records (`mapping.map_client`).

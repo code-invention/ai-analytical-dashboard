@@ -27,7 +27,9 @@ Brief: [docs/tasks/AIAD-323.md](../../tasks/AIAD-323.md) · Requirements: REQ-02
 - Given the REQ-024 snapshots, when they update, then every fill is a token colour and none is empty.
 
 ## Dependencies
+- AIAD-313
 - AIAD-314
 
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
+- 2026-12-04 (planner): depends on AIAD-313 too (review of PR #209: the widget states use the shell icons package)

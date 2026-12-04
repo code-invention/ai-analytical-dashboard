@@ -4,7 +4,7 @@
 **Risk:** risk:low — Presentation only; the SSE stream, the session API and the history call are unchanged.
 **Depends on:** AIAD-313, AIAD-314
 **Branch:** `feat/AIAD-320-chat-ui` off `development`
-**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-015 (minimum width 1280 px)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
 
 ## Goal

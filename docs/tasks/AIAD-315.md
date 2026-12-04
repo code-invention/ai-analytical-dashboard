@@ -4,7 +4,7 @@
 **Risk:** risk:high — Infrastructure and production config: it changes `deploy/deploy.sh` (always-check path) and adds an owner-role CLI that reads every tenant. The output goes to GitHub Actions logs, so it must contain counts, states and error classes only, never a record, a name or a source error text (REQ-078).
 **Depends on:** none
 **Branch:** `feat/AIAD-315-data-status` off `development`
-**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**ADRs:** ADR-007 (sync job queue), ADR-008 (real data outside production), ADR-011 (environments and deploy flow)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
 
 ## Goal

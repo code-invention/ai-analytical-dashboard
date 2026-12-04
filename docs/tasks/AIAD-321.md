@@ -4,7 +4,7 @@
 **Risk:** risk:low — A read-only list page on an existing endpoint (`GET /api/clients`, Management only).
 **Depends on:** AIAD-313, AIAD-314, AIAD-318
 **Branch:** `feat/AIAD-321-clients-list` off `development`
-**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-015 (minimum width 1280 px)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
 
 ## Goal

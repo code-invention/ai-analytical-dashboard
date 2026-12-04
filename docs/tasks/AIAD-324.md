@@ -4,7 +4,7 @@
 **Risk:** risk:medium — It renders model output, which can contain text from source data (REQ-069), as HTML. A wrong renderer setting would allow script injection (OWASP A03). Raw HTML stays off, and links are limited to safe schemes.
 **Depends on:** AIAD-320
 **Branch:** `feat/AIAD-324-chat-markdown` off `development`
-**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-015 (minimum width 1280 px)
 **Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
 
 ## Goal
