@@ -63,7 +63,7 @@ describe("app shell", () => {
     expect(
       screen.getByRole("navigation", { name: "Main" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveTextContent("Welcome to AIAD");
+    expect(screen.getByRole("main")).toHaveTextContent("Welcome, Ada");
   });
 
   it("[REQ-075] hides the freshness indicator and never requests it for an employee", async () => {

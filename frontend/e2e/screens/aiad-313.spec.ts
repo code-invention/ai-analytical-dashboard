@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => mockApi(page));
 
 test('[REQ-083] [REQ-076] Home sits in the app shell', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to AIAD' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome, Ada' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' })).toHaveAttribute(
     'aria-current',
     'page',
