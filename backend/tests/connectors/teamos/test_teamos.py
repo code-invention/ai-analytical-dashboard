@@ -129,6 +129,8 @@ def build(
     per_page: int = 100,
     block_pages: int = 1,
     block_text: list[dict[str, Any]] | None = None,
+    clients_db: str | None = CLIENTS_DB,
+    client_property: str = "Client",
 ) -> tuple[TeamOsConnector, CallRecorder]:
     recorder = CallRecorder(
         make_responder(pages, nodes, per_page, block_pages, block_text),
@@ -146,7 +148,11 @@ def build(
         return excluded
 
     return TeamOsConnector(
-        client, load, projects_database_id=PROJECTS_DB, clients_database_id=CLIENTS_DB
+        client,
+        load,
+        projects_database_id=PROJECTS_DB,
+        clients_database_id=clients_db,
+        client_property=client_property,
     ), recorder
 
 
@@ -459,3 +465,104 @@ async def test_req008_incremental_stops_at_the_first_page_edited_before_since(
     assert ids(found) == {uid(1).replace("-", "")}
     with pytest.raises(ValueError, match="timezone-aware"):
         conn.incremental(None, datetime(2026, 11, 30, 10, 0))
+
+
+def _client_prop(kind: str, value: Any, name: str = "Client") -> dict[str, Any]:
+    return {name: {"type": kind, kind: value}}
+
+
+def _text(value: str) -> list[dict[str, Any]]:
+    return [{"plain_text": value}]
+
+
+@pytest.mark.req("REQ-030")
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("select", {"name": "Acme GmbH"}),
+        ("multi_select", [{"name": "Acme GmbH"}]),
+        ("rich_text", _text(" Acme GmbH ")),
+        ("title", _text("Acme GmbH")),
+    ],
+)
+async def test_req030_client_name_of_each_property_type_becomes_a_client(
+    router: respx.MockRouter, kind: str, value: Any
+) -> None:
+    pages = [page(1, in_db(PROJECTS_DB), _client_prop(kind, value))]
+    conn, _ = build(router, pages, clients_db=None)
+    records = await collect(conn)
+    clients = [r for r in records if r.entity == "client"]
+    project = next(r for r in records if r.entity == "project")
+    assert [r.payload["name"] for r in clients] == ["Acme GmbH"]
+    assert project.payload["client_ids"] == [clients[0].source_id]
+    assert "client_names" not in stored([project])[0]
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_names_that_differ_in_case_and_spaces_are_one_client(
+    router: respx.MockRouter,
+) -> None:
+    pages = [
+        page(1, in_db(PROJECTS_DB), _client_prop("rich_text", _text("Acme GmbH"))),
+        page(2, in_db(PROJECTS_DB), _client_prop("rich_text", _text(" acme  gmbh"))),
+        page(3, in_db(PROJECTS_DB), _client_prop("rich_text", _text("  "))),
+    ]
+    conn, _ = build(router, pages, clients_db=None)
+    records = await collect(conn)
+    clients = [r for r in records if r.entity == "client"]
+    assert {r.source_id for r in clients} and len({r.source_id for r in clients}) == 1
+    assert {r.payload["name"] for r in clients} == {"Acme GmbH"}
+    projects = [r for r in records if r.entity == "project"]
+    assert all(
+        p.payload["client_ids"] == [clients[0].source_id] or not p.payload["client_ids"]
+        for p in projects
+    )
+    assert sum(1 for p in projects if p.payload["client_ids"]) == 2
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_relation_clients_still_work_with_a_clients_database(
+    router: respx.MockRouter,
+) -> None:
+    pages = [page(1, in_db(PROJECTS_DB), PROJECT_PROPS), page(2, in_db(CLIENTS_DB), CLIENT_PROPS)]
+    conn, _ = build(router, pages)
+    records = await collect(conn)
+    assert [r.source_id for r in records if r.entity == "client"] == [uid(2).replace("-", "")]
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_client_property_name_is_configurable(router: respx.MockRouter) -> None:
+    props = {**_client_prop("select", {"name": "Acme GmbH"}, "Kunde")}
+    pages = [page(1, in_db(PROJECTS_DB), props)]
+    default, _ = build(router, pages, clients_db=None)
+    assert not [r for r in await collect(default) if r.entity == "client"]
+    named, _ = build(router, pages, clients_db=None, client_property="Kunde")
+    assert [r.payload["name"] for r in await collect(named) if r.entity == "client"] == [
+        "Acme GmbH"
+    ]
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_excluded_project_row_stores_no_client_name(router: respx.MockRouter) -> None:
+    props = _client_prop("select", {"name": "Hidden Client"})
+    pages = [page(1, in_db(PROJECTS_DB), props)]
+    conn, _ = build(router, pages, excluded=[uid(1)], clients_db=None)
+    records = await collect(conn)
+    assert records == []
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_reconcile_keeps_a_client_only_while_a_row_names_it(
+    router: respx.MockRouter,
+) -> None:
+    both = [
+        page(1, in_db(PROJECTS_DB), _client_prop("select", {"name": "Acme GmbH"})),
+        page(2, in_db(PROJECTS_DB), _client_prop("select", {"name": "Beta AG"})),
+    ]
+    conn, _ = build(router, both, clients_db=None)
+    before = (await conn.reconcile())["client"]
+    assert len(before) == 2
+    conn, _ = build(router, both[:1], clients_db=None)
+    after = (await conn.reconcile())["client"]
+    assert len(after) == 1
+    assert after < before

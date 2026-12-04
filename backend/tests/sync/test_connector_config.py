@@ -30,6 +30,8 @@ def test_req010_teamos_ids_optional_and_typed() -> None:
     config = parse_config("notion", {"projectsDatabaseId": "a" * 32})
     assert isinstance(config, TeamOsConfig)
     assert config.clientsDatabaseId is None
+    assert config.clientProperty == "Client"
+    assert parse_config("notion", {"clientProperty": "Kunde"}).clientProperty == "Kunde"
     with pytest.raises(ValueError, match="clientsDatabaseId"):
         parse_config("notion", {"clientsDatabaseId": 7})
 

@@ -44,12 +44,15 @@ class TeamOsConnector:
         load_excluded: Callable[[], Awaitable[Collection[str]]],
         *,
         projects_database_id: str,
-        clients_database_id: str,
+        clients_database_id: str | None = None,
+        client_property: str = "Client",
     ) -> None:
         self._client = client
         self._load_excluded = load_excluded
         self._projects_db = normalize_page_id(projects_database_id)
-        self._clients_db = normalize_page_id(clients_database_id)
+        self._clients_db = normalize_page_id(clients_database_id) if clients_database_id else None
+        self._client_property = client_property
+        self._client_names: dict[str, str] = {}
         self._excluded: frozenset[str] = frozenset()
         self._verdicts: dict[str, bool] = {}
 
@@ -125,6 +128,7 @@ class TeamOsConnector:
 
     async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
         await self._refresh()
+        self._client_names = {}
         token = cursor or None
         while True:
             body: dict[str, Any] = {
@@ -174,11 +178,24 @@ class TeamOsConnector:
         records: list[RawRecord] = []
         if database == self._projects_db:
             kind = "project"
-            records.append(RawRecord(kind, page_id, mapping.map_project(page, self._excluded)))
-        elif database == self._clients_db:
+            fields = mapping.map_project(page, self._excluded, self._client_property)
+            records.extend(self._named_clients(fields))
+            records.append(RawRecord(kind, page_id, fields))
+        elif self._clients_db is not None and database == self._clients_db:
             kind = "client"
             records.append(RawRecord(kind, page_id, mapping.map_client(page)))
         records.append(RawRecord("document", page_id, mapping.map_document(page, kind)))
+        return records
+
+    def _named_clients(self, fields: dict[str, Any]) -> list[RawRecord]:
+        """One client per distinct normalized name; the first-seen spelling is the display name."""
+        names = fields.pop("client_names")
+        records: list[RawRecord] = []
+        for name in names:
+            key = mapping.client_source_id(self._projects_db, name)
+            display = self._client_names.setdefault(key, name)
+            fields["client_ids"].append(key)
+            records.append(RawRecord("client", key, {"name": display}))
         return records
 
     async def _is_excluded(self, page: Mapping[str, Any]) -> bool:

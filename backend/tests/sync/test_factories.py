@@ -487,7 +487,6 @@ def _setup(
         ("jira", {"projects": "SYN"}, {"secret": "s", "account": "a"}, ValueError),
         ("jira", {"sprintField": 1}, {"secret": "s", "account": "a"}, ValueError),
         ("notion", {}, {"secret": "s"}, ValueError),
-        ("notion", {"projectsDatabaseId": "a" * 32}, {"secret": "s"}, ValueError),
         ("hubspot", {}, {"account": "a"}, CredentialError),
     ],
 )
@@ -519,6 +518,13 @@ async def test_req070_notion_without_a_loader_is_rejected() -> None:
     with pytest.raises(ValueError, match="loader"):
         async with FACTORIES["notion"](setup):
             pass
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_notion_sync_opens_with_only_the_projects_database() -> None:
+    config = {"projectsDatabaseId": "a" * 32}
+    async with FACTORIES["notion"](_setup("notion", config, CREDS)) as connector:
+        assert connector is not None
 
 
 @pytest.mark.req("REQ-070")

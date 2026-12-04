@@ -97,8 +97,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     config = parse_config("notion", setup.config)
     if setup.load_excluded is None:
         raise ValueError("notion needs an excluded-pages loader")
-    if setup.for_sync and not (config.projectsDatabaseId and config.clientsDatabaseId):
-        raise ValueError("notion config needs both database IDs")
+    if setup.for_sync and not config.projectsDatabaseId:
+        raise ValueError("notion config needs the projects database ID")
     headers = {"Authorization": f"Bearer {_secret(setup)}", "Notion-Version": NOTION_VERSION}
     async with SourceClient(
         "notion", setup.base_url, setup.budget, post_allowlist=POST_ALLOWLIST, headers=headers
@@ -107,7 +107,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
             client,
             setup.load_excluded,
             projects_database_id=config.projectsDatabaseId or "0" * 32,
-            clients_database_id=config.clientsDatabaseId or "0" * 32,
+            clients_database_id=config.clientsDatabaseId,
+            client_property=config.clientProperty,
         )
 
 
