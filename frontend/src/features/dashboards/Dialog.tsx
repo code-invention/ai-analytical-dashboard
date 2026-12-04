@@ -50,7 +50,7 @@ export function Dialog({ title, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-lg rounded-xl bg-bg-surface p-6 shadow-lg"
+        className="w-full max-w-120 rounded-xl bg-bg-surface p-6 shadow-lg"
       >
         <h2 id={titleId} className="mb-4 text-heading-2">
           {title}

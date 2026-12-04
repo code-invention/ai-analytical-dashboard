@@ -13,6 +13,8 @@ interface Props {
   widgets: DashboardWidget[];
   // False on a dashboard shared view-only: no drag, resize or keyboard control.
   editable: boolean;
+  // Shows the layout buttons on each widget (the "Arrange" mode); drag and resize follow `editable`.
+  arrange?: boolean;
   renderWidget: (widget: DashboardWidget) => ReactNode;
 }
 
@@ -28,7 +30,7 @@ function initialLayout(widgets: DashboardWidget[]): Layout {
   );
 }
 
-export function DashboardGrid({ dashboardId, widgets, editable, renderWidget }: Props) {
+export function DashboardGrid({ dashboardId, widgets, editable, arrange = false, renderWidget }: Props) {
   const { width, containerRef } = useContainerWidth();
   const [layout, setLayout] = useState(() => initialLayout(widgets));
   const [announcement, setAnnouncement] = useState('');
@@ -78,7 +80,7 @@ export function DashboardGrid({ dashboardId, widgets, editable, renderWidget }: 
       >
         {widgets.map((widget) => (
           <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
-            <WidgetFrame title={widget.spec.title} onAction={editable ? onAction(widget.id) : undefined}>
+            <WidgetFrame title={widget.spec.title} onAction={editable && arrange ? onAction(widget.id) : undefined}>
               {renderWidget(widget)}
             </WidgetFrame>
           </div>

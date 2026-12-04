@@ -32,7 +32,7 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
     // Decal patterns keep series apart without colour (REQ-076).
     color: chartColors(),
     aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
-    tooltip: { trigger: 'axis' },
+    tooltip: { trigger: 'axis', ...text.tooltip },
     // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
     legend: { show: series.length > 1, top: 0, ...text.legend },
     grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },

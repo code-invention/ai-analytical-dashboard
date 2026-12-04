@@ -3,7 +3,7 @@ key: AIAD-322
 type: task
 title: "Restyle the dashboard detail page: page header, toolbar, filter bar and
   widget frames"
-status: ready
+status: done
 parent: AIAD-38
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2122
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/228
 ---
 ## Goal
 A dashboard page has a page header (title, freshness meta, actions Share, Add widget, Ask AI), a filter toolbar card (date range as a segmented control plus custom dates, client filter, Apply and Clear), and widgets in design-system cards with a quiet header and an "Arrange" mode for the layout controls. Today the page shows plain buttons, a plain filter form and eight arrow buttons on every widget.
@@ -35,3 +36,6 @@ Brief: [docs/tasks/AIAD-322.md](../../tasks/AIAD-322.md) · Requirements: REQ-02
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
