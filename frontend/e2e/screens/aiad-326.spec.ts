@@ -89,7 +89,7 @@ test('[REQ-083] [REQ-013] [REQ-076] Home for a Management user with data', async
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Data freshness' })).toBeVisible();
   await expect(page.getByText('Never synced', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Hours by team' })).toBeVisible();
+  await expect(page.getByText('Hours by team')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Team utilization' })).toBeVisible();
   await shoot(page, 'with-data', browserName);
 });

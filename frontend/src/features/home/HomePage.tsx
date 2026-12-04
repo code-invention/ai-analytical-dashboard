@@ -20,8 +20,10 @@ const LIST_SIZE = 5;
 
 // Relative under 7 days, absolute after (design system content rules).
 export function relativeTime(iso: string, now = Date.now()): string {
-  const diff = Math.max(0, now - new Date(iso).getTime());
-  if (diff >= 7 * DAY) return new Date(iso).toLocaleDateString();
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return '';
+  const diff = Math.max(0, now - time);
+  if (diff >= 7 * DAY) return new Date(time).toLocaleDateString('en-GB');
   if (diff < 60_000) return s.justNow;
   if (diff < 3600_000) return s.minutesAgo(Math.floor(diff / 60_000));
   if (diff < DAY) return s.hoursAgo(Math.floor(diff / 3600_000));
@@ -50,14 +52,14 @@ function StartCard({ icon, title, text, to }: { icon: ReactNode; title: string; 
 }
 
 function sourceBadge(item: SourceFreshness) {
-  if (item.status === 'not_connected' || !item.lastSuccessAt) return <Badge status="neutral">{s.never}</Badge>;
   if (item.status === 'failed') return <Badge status="error">{s.failed}</Badge>;
   if (item.status === 'stale') return <Badge status="warning">{s.stale}</Badge>;
+  if (item.status === 'not_connected' || !item.lastSuccessAt) return <Badge status="neutral">{s.never}</Badge>;
   return <Badge status="success">{s.fresh}</Badge>;
 }
 
 function FreshnessCard() {
-  const { data, isError } = useFreshness();
+  const { data, isError, isPending } = useFreshness();
   const rows = Array.isArray(data) ? data : [];
   return (
     <Card>
@@ -66,6 +68,12 @@ function FreshnessCard() {
         <p role="status" className="text-body text-text-secondary">
           {s.freshnessLoadFailed}
         </p>
+      ) : isPending ? (
+        <p role="status" className="text-body text-text-secondary">
+          {s.loading}
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="text-body text-text-secondary">{s.freshnessEmpty}</p>
       ) : (
         <ul className="divide-y divide-border-default">
           {rows.map((item) => (
@@ -87,8 +95,7 @@ function FreshnessCard() {
 
 interface Row {
   id: string;
-  when?: string;
-  link: ReactNode;
+  content: ReactNode;
 }
 
 interface ListCardProps {
@@ -97,10 +104,11 @@ interface ListCardProps {
   viewAllTo: '/dashboards' | '/chat';
   rows: Row[] | undefined;
   failed: boolean;
+  pending: boolean;
   empty: { icon: ReactNode; title: string; text: string; action: string };
 }
 
-function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, empty }: ListCardProps) {
+function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, pending, empty }: ListCardProps) {
   return (
     <Card>
       <CardHeader
@@ -116,7 +124,11 @@ function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, empty }: ListC
         <p role="status" className="text-body text-text-secondary">
           {s.listLoadFailed}
         </p>
-      ) : rows && rows.length === 0 ? (
+      ) : pending ? (
+        <p role="status" className="text-body text-text-secondary">
+          {s.loading}
+        </p>
+      ) : !rows || rows.length === 0 ? (
         <EmptyState
           compact
           icon={empty.icon}
@@ -130,10 +142,9 @@ function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, empty }: ListC
         />
       ) : (
         <ul className="divide-y divide-border-default">
-          {(rows ?? []).map((r) => (
+          {rows.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-4 py-2">
-              {r.link}
-              {r.when && <span className="shrink-0 text-caption text-text-muted">{r.when}</span>}
+              {r.content}
             </li>
           ))}
         </ul>
@@ -144,13 +155,62 @@ function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, empty }: ListC
 
 const rowLink = 'min-w-0 truncate text-label text-text-primary hover:text-text-link hover:underline';
 
+// Only Management may call these endpoints, so the hooks live here and not in HomePage.
+function RecentCards() {
+  const dashboards = useDashboards();
+  const sessions = useSessions();
+  const dashboardRows = (Array.isArray(dashboards.data) ? dashboards.data : []).slice(0, LIST_SIZE).map<Row>((d) => ({
+    id: d.id,
+    content: (
+      <Link to="/dashboards/$id" params={{ id: d.id }} className={rowLink}>
+        {d.title}
+      </Link>
+    ),
+  }));
+  // Plain text: the chat page has no deep link to one conversation yet.
+  const sessionRows = (Array.isArray(sessions.data) ? sessions.data : []).slice(0, LIST_SIZE).map<Row>((c) => ({
+    id: c.id,
+    content: <span className="min-w-0 truncate text-label text-text-primary">{c.title || s.untitled}</span>,
+  }));
+  return (
+    <div className="mt-6 grid grid-cols-2 gap-4">
+      <ListCard
+        title={s.recentDashboards}
+        viewAllLabel={s.viewAllDashboards}
+        viewAllTo="/dashboards"
+        rows={dashboardRows}
+        failed={dashboards.isError}
+        pending={dashboards.isPending}
+        empty={{
+          icon: <LayoutDashboard className="size-5" />,
+          title: s.noDashboardsTitle,
+          text: s.noDashboardsText,
+          action: s.noDashboardsAction,
+        }}
+      />
+      <ListCard
+        title={s.recentConversations}
+        viewAllLabel={s.viewAllConversations}
+        viewAllTo="/chat"
+        rows={sessionRows}
+        failed={sessions.isError}
+        pending={sessions.isPending}
+        empty={{
+          icon: <MessageSquare className="size-5" />,
+          title: s.noConversationsTitle,
+          text: s.noConversationsText,
+          action: s.noConversationsAction,
+        }}
+      />
+    </div>
+  );
+}
+
 export function HomePage() {
   const me = useMe();
   const user = me.data && !hasNoAccess(me.data) ? me.data : null;
   const isManagement = !!user?.roles.includes('management');
   const canSeeFreshness = isManagement || !!user?.roles.includes('admin');
-  const dashboards = useDashboards();
-  const sessions = useSessions();
   const check = useQuery({
     queryKey: ['skeleton'],
     queryFn: checkSkeleton,
@@ -158,26 +218,6 @@ export function HomePage() {
   });
   const dbStatus = check.isPending ? strings.dbChecking : check.isError ? strings.dbDown : strings.dbOk;
   const firstName = user?.name?.trim().split(/\s+/)[0];
-
-  const dashboardRows = (Array.isArray(dashboards.data) ? dashboards.data : undefined)
-    ?.slice(0, LIST_SIZE)
-    .map<Row>((d) => ({
-      id: d.id,
-      link: (
-        <Link to="/dashboards/$id" params={{ id: d.id }} className={rowLink}>
-          {d.title}
-        </Link>
-      ),
-    }));
-  const sessionRows = (Array.isArray(sessions.data) ? sessions.data : undefined)?.slice(0, LIST_SIZE).map<Row>((c) => ({
-    id: c.id,
-    when: relativeTime(c.createdAt),
-    link: (
-      <Link to="/chat" className={rowLink}>
-        {c.title || s.untitled}
-      </Link>
-    ),
-  }));
 
   return (
     <div className="mx-auto max-w-360">
@@ -204,34 +244,7 @@ export function HomePage() {
           <FreshnessCard />
         </div>
       )}
-      <div className="mt-6 grid grid-cols-2 gap-4">
-        <ListCard
-          title={s.recentDashboards}
-          viewAllLabel={s.viewAllDashboards}
-          viewAllTo="/dashboards"
-          rows={dashboardRows}
-          failed={dashboards.isError}
-          empty={{
-            icon: <LayoutDashboard className="size-5" />,
-            title: s.noDashboardsTitle,
-            text: s.noDashboardsText,
-            action: s.noDashboardsAction,
-          }}
-        />
-        <ListCard
-          title={s.recentConversations}
-          viewAllLabel={s.viewAllConversations}
-          viewAllTo="/chat"
-          rows={sessionRows}
-          failed={sessions.isError}
-          empty={{
-            icon: <MessageSquare className="size-5" />,
-            title: s.noConversationsTitle,
-            text: s.noConversationsText,
-            action: s.noConversationsAction,
-          }}
-        />
-      </div>
+      {isManagement && <RecentCards />}
       <p role="status" className="mt-6 flex items-center gap-2 text-caption text-text-muted">
         <Database aria-hidden="true" className="size-4" />
         <span>{s.systemStatus}:</span> <span>{dbStatus}</span>
