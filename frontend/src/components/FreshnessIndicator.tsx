@@ -12,7 +12,7 @@ export function FreshnessIndicator() {
   if (!Array.isArray(data) || data.length === 0) return null;
   return (
     <section aria-label={strings.freshnessLabel}>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <ul className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-caption">
         {data.map((item) => {
           const warn = item.status !== 'ok';
           return (
