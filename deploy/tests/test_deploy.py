@@ -12,6 +12,20 @@ SCRIPT = Path(__file__).resolve().parents[1] / "deploy.sh"
 SHA = "0123456789abcdef0123456789abcdef01234567"
 DIGEST_WEB = "sha256:" + "a" * 64
 DIGEST_API = "sha256:" + "b" * 64
+# What `docker compose ps --format json worker` prints: far more than the four fields we keep.
+WORKER_PS = json.dumps(
+    {
+        "ID": "cid-worker",
+        "Image": "ghcr.io/x/api:secret-image-tag",
+        "Command": "aiad-worker --token=secret-command-arg",
+        "Labels": "com.docker.compose.project=aiad-dev,secret-label=1",
+        "Publishers": [{"URL": "0.0.0.0", "TargetPort": 9999}],
+        "State": "running",
+        "Health": "",
+        "ExitCode": 0,
+    }
+)
+DATA_OUT = json.dumps({"tenants": [{"tenant": "t1", "connectors": [], "jobs": {}, "tables": {}}]})
 BASH = shutil.which("bash")
 
 pytestmark = pytest.mark.skipif(BASH is None, reason="bash needed")
@@ -26,6 +40,11 @@ case "$*" in
   "inspect --format {{.Image}} cid-api") echo img-api ;;
   "image inspect --format {{index .RepoDigests 0}} img-web") echo "ghcr.io/x/web@$DIGEST_WEB" ;;
   "image inspect --format {{index .RepoDigests 0}} img-api") echo "ghcr.io/x/api@$DIGEST_API" ;;
+  "compose ps -q worker") echo cid-worker ;;
+  "inspect --format {{.RestartCount}} cid-worker") echo 2 ;;
+  "compose ps --format json worker") echo "${STUB_WORKER_PS-$WORKER_PS}" ;;
+  *"aiad data-status --help"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1 ;;
+  *"aiad data-status"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1; echo "${STUB_DATA_OUT-$DATA_OUT}" ;;
   *"aiad eval"*) [[ "${STUB_EVAL_CLI:-0}" == 1 ]] || exit 1 ;;
 esac
 exit 0
@@ -69,6 +88,8 @@ def env(tmp_path):
         "STUB_USER": "deploy-dev",
         "DIGEST_WEB": DIGEST_WEB,
         "DIGEST_API": DIGEST_API,
+        "WORKER_PS": WORKER_PS,
+        "DATA_OUT": DATA_OUT,
     }
     return base, stack, log
 
@@ -257,3 +278,47 @@ def test_req_084_missing_stack_folder_exits_2_without_docker(env):
 def test_req_084_rejects_non_numeric_health_settings(env, name):
     proc, calls = run(env, f"deploy {SHA}", **{name: "a[$(id)]"})
     assert proc.returncode == 2 and calls == []
+
+
+@pytest.mark.req("REQ-058")
+def test_req_058_summary_holds_data_status_from_the_api_cli(env):
+    proc, calls = run(env, f"deploy {SHA}", STUB_DATA_CLI="1")
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["data"] == json.loads(DATA_OUT)
+    assert "compose exec -T api aiad data-status" in calls
+
+
+@pytest.mark.req("REQ-078")
+def test_req_078_worker_block_has_exactly_four_keys_and_no_other_ps_field(env):
+    proc, _ = run(env, f"deploy {SHA}")
+    out = json.loads(proc.stdout)
+    assert out["worker"] == {"state": "running", "health": "", "exitCode": 0, "restartCount": 2}
+    for secret in ("secret-image-tag", "secret-command-arg", "secret-label", "9999"):
+        assert secret not in proc.stdout + proc.stderr
+
+
+@pytest.mark.req("REQ-058")
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {},  # the api image has no data-status command
+        {"STUB_DATA_CLI": "1", "STUB_FAIL": "aiad data-status"},
+        {"STUB_DATA_CLI": "1", "STUB_DATA_OUT": "Traceback secret"},
+        {"STUB_DATA_CLI": "1", "STUB_DATA_OUT": ""},
+    ],
+)
+def test_req_058_missing_or_failing_data_status_gives_null_and_keeps_ok(env, extra):
+    proc, _ = run(env, f"deploy {SHA}", **extra)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert out["data"] is None and out["status"] == "ok"
+    assert "secret" not in proc.stdout
+
+
+@pytest.mark.req("REQ-058")
+@pytest.mark.parametrize("ps", ["", "not json", '{"State":"running"}'])
+def test_req_058_unreadable_worker_status_gives_null_and_keeps_ok(env, ps):
+    proc, _ = run(env, f"deploy {SHA}", STUB_WORKER_PS=ps)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert out["worker"] is None and out["status"] == "ok"
