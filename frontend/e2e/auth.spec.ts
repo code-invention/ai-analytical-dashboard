@@ -65,6 +65,7 @@ test('[REQ-050] sign-out posts with the CSRF token', async ({ page }) => {
     return route.fulfill({ status: 204 });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect.poll(() => csrf).toBe('tok-1');
 });
