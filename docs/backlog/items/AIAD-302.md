@@ -3,7 +3,7 @@ key: AIAD-302
 type: task
 title: Send the dashboard ID with chat messages and turn on propose_widget for
   dashboard chats
-status: in_review
+status: done
 parent: AIAD-54
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-302.md](../../tasks/AIAD-302.md) · Requirements: REQ-04
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04: ready -> in_progress
 - 2026-12-04: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done

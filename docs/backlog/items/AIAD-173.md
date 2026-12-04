@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 - 2026-12-03 (backend-engineer): ready -> in_progress
 - 2026-12-03 (backend-engineer): in_progress -> in_review
 - 2026-12-04 (orchestrator): in_review -> done
+- 2026-12-04 (orchestrator): TL accepted AC2 as a check after the merge. Dev deploy b8cc0db skipped the eval: the cases are not in the api image. Follow-up in AIAD-174.

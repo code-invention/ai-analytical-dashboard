@@ -2,7 +2,7 @@
 key: AIAD-307
 type: task
 title: Make scripts/ a Tech Lead merge path
-status: in_review
+status: done
 parent: AIAD-96
 labels:
   - docs
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-307.md](../../tasks/AIAD-307.md) · Sprint: 2
 - 2026-12-03 (orchestrator): created
 - 2026-12-03 (orchestrator): backlog -> in_progress
 - 2026-12-03 (orchestrator): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
