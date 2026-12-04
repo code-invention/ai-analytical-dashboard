@@ -3,7 +3,7 @@ key: AIAD-315
 type: task
 title: Report sync and data status per tenant and connector in the deploy
   summary (counts only)
-status: in_review
+status: done
 parent: AIAD-25
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-315.md](../../tasks/AIAD-315.md) · Requirements: REQ-01
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
 - 2026-12-04 (backend-engineer): ready -> in_progress
 - 2026-12-04 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
