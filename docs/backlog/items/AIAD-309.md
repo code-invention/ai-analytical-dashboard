@@ -18,8 +18,8 @@ Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-04
 Consumer process (TL decision relayed by the main session, 2026-12-04): option (i), read as: the worker claims with its existing `aiad_worker` engine (all tenants) and does all data work through a new `aiad_app` engine under RLS. This task takes that engine as a parameter; AIAD-312 builds it.
 
 ## Areas likely touched
-- `backend/src/aiad/agent/resume.py` (new)
-- `backend/tests/agent/test_resume.py` (new)
+- `backend/src/aiad/agent/resume.py` (new), `backend/src/aiad/agent/thread_lock.py` (new, shared with `post_message` in AIAD-312)
+- `backend/tests/agent/test_resume.py`, `backend/tests/agent/test_thread_lock.py` (new)
 
 ## Acceptance checks
 - Given a decided proposal, when the handler runs, then it resumes the interrupt of this proposal and `propose_widget` returns `approved` or `rejected`, not `NOT_ALLOWED` (REQ-043).
@@ -28,7 +28,9 @@ Consumer process (TL decision relayed by the main session, 2026-12-04): option (
 - Given a user whose `app.user_account` row is missing, has no roles or lacks Management, when the handler runs, then it reads no proposal and makes no model call; no context holds a role the row does not hold.
 - Given a payload `userId` that differs from the proposal's user, when the handler runs, then it returns with no model call.
 - Given an interrupt dropped by a later message, when the handler runs, then it returns with no model call.
-- Given a first run that resumed the interrupt and then failed on the model call, when the handler runs again, then it continues with `ainvoke(None, config)` after a new cap check and the turn finishes; no second widget or decision row (REQ-043, REQ-067).
+- Given a first run that resumed the interrupt and then failed on the model call, when the handler runs again, then it continues with `ainvoke(None, config)` after a new cap check and the turn finishes; no second widget or decision row (REQ-043, REQ-067). It continues only if no `HumanMessage` follows the proposal's `ToolMessage`, no interrupt is pending and `state.next` is not empty.
+- Given a retry of P1 while a later turn is paused at P3, when the handler runs, then it returns without `ainvoke`.
+- Given the handler holds the thread lock, when another connection tries it once, then it gets `ThreadBusyError`.
 - The decision comes from `app.widget_proposal.status`, never from the payload; the payload has no decision and no interrupt ID.
 - Given the cost cap is reached, when the handler runs, then it raises before any model call (REQ-060).
 - Given a resumed turn longer than `AI_ANSWER_TIMEOUT_SECONDS`, when the handler runs, then the turn is cancelled and the handler raises.
