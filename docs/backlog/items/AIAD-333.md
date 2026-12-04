@@ -4,7 +4,7 @@ type: task
 title: "Load the settings of owner-role CLI commands on Staging: check the app
   DB password and the session secret where they are used, not in every Settings
   load"
-status: ready
+status: done
 labels:
   - backend
   - devops
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-333.md](../../tasks/AIAD-333.md) · Requirements: REQ-06
 - 2026-12-04: re-keyed from AIAD-332
 - 2026-12-04 (planner): brief written (bug report from the Orchestrator, verified in the code on development)
 - 2026-12-04 (planner): backlog -> ready
+- 2026-12-04 (orchestrator): ready -> done
