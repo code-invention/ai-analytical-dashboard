@@ -2,7 +2,7 @@
 key: AIAD-324
 type: task
 title: Render chat answers as safe Markdown and show sources as numbered chips
-status: in_progress
+status: in_review
 parent: AIAD-48
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2124
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/230
 ---
 ## Goal
 Assistant answers render Markdown: headings, bold, lists, tables (DS table style), inline code and code blocks (mono), and links that open safely. The Sources section shows numbered source chips and a collapsible details part with metrics, freshness, queries and tool calls. Today answers show Markdown syntax as plain text (for example "- item"), and the sources are a plain list.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-324.md](../../tasks/AIAD-324.md) · Requirements: REQ-03
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
