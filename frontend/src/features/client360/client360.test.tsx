@@ -1,9 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { configure, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// The full suite runs many workers: give async queries room (the chart loads lazily).
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,7 +63,11 @@ const full = {
   },
 };
 
-function open(body: unknown, status = 200) {
+const on = (...sources: string[]) =>
+  sources.map((source) => ({ source, lastSuccessAt: null, status: 'ok', message: '' }));
+const jiraOn = on('jira', 'hubspot');
+
+function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string) => {
@@ -70,7 +78,11 @@ function open(body: unknown, status = 200) {
           roles: ['management'],
           tenants: [],
         });
-      if (path === '/api/clients/c1/360') return Response.json(body, { status });
+      if (path === '/api/freshness') {
+        if (typeof freshness === 'function') return freshness();
+        return freshness ? Response.json(freshness) : new Response(null, { status: 500 });
+      }
+      if (path === '/api/clients/c1/360') return typeof body === 'function' ? body() : Response.json(body, { status });
       return new Response(null, { status: 404 });
     }),
   );
@@ -84,10 +96,13 @@ function open(body: unknown, status = 200) {
 
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
   expect(
-    await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' }),
+    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 5000 }),
   ).toBeInTheDocument();
-  expect(await screen.findByText('Ada Example')).toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
+  expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
+  expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
   expect(screen.getByText('Renewal')).toBeInTheDocument();
   expect(screen.getByText('Portal')).toBeInTheDocument();
   expect(screen.getByText('22%')).toBeInTheDocument();
@@ -95,9 +110,8 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
     'href',
     'https://teamos.example/p/1',
   );
-  expect(screen.getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
-});
+}, 15000);
 
 it('[REQ-030] [REQ-076] a section without a linked record says "no linked record"', async () => {
   const { container } = open({
@@ -108,9 +122,8 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
     teamos: none,
     links: [],
   });
-  expect(
-    await screen.findByText('No source record is linked to this client yet.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('No source record is linked to this client yet.')).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: no linked record');
   for (const title of [
     'Hours per person (MOCO)',
     'Open deals (HubSpot)',
@@ -131,6 +144,119 @@ it('[REQ-030] an unknown client shows a clear message', async () => {
 it('[REQ-030] a server error shows the load failure message', async () => {
   open({}, 500);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
+});
+
+it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
+  open(full, 200, on('moco', 'hubspot'));
+  await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
+  await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
+  expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Delivery health')).not.toBeInTheDocument();
+  expect(screen.getAllByText(/^(Hours|Open deals|Linked records)$/)).toHaveLength(3);
+  // The Jira link no longer counts while Jira is hidden: only MOCO and TeamOS links remain.
+  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+});
+
+it('[REQ-030] without an enabled HubSpot connector the page hides every Deals part', async () => {
+  open(full, 200, on('jira'));
+  await screen.findByRole('region', { name: 'Jira delivery health' });
+  expect(screen.queryByText(/HubSpot/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Open deals')).not.toBeInTheDocument();
+  expect(screen.getByText('3 of 3 sources linked')).toBeInTheDocument();
+});
+
+it('[REQ-030] without Jira and HubSpot the stat row has 2 cards and the counts leave both out', async () => {
+  const links = [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }];
+  open({ ...full, links }, 200, on('moco'));
+  await screen.findByRole('region', { name: 'TeamOS client page' });
+  expect(screen.getAllByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveLength(2);
+  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+  expect(screen.getByText('2 of 2 sources linked')).toBeInTheDocument();
+});
+
+it('[REQ-030] several records per source: the badge counts them and the list shows every one', async () => {
+  const links = [
+    { source: 'moco', sourceId: 'm-1', name: 'Acme MOCO' },
+    { source: 'moco', sourceId: 'm-2', name: null },
+    { source: 'jira', sourceId: 'j-1', name: 'ACME' },
+  ];
+  open({ ...full, links });
+  const records = await screen.findByRole('region', { name: 'Source records' });
+  expect(within(records).getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
+  expect(within(records).getByText(/MOCO: m-2/)).toBeInTheDocument();
+  expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('MOCO: linked · 2 records');
+});
+
+it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', async () => {
+  let release: (r: Response) => void = () => {};
+  const pending = new Promise<Response>((r) => (release = r));
+  open(full, 200, () => pending);
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(screen.queryByText(/Jira|HubSpot|Open deals/)).not.toBeInTheDocument();
+  release(Response.json(jiraOn));
+  expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
+});
+
+it('[REQ-030] empty deals and delivery tables show "No data"', async () => {
+  open({ ...full, deals: { status: 'ok', deals: [] }, delivery: { status: 'ok', projects: [] } });
+  for (const title of ['Open deals (HubSpot)', 'Jira delivery health']) {
+    const section = await screen.findByRole('region', { name: title });
+    expect(within(section).getByText('No data')).toBeInTheDocument();
+    expect(within(section).queryByRole('table')).not.toBeInTheDocument();
+  }
+});
+
+it('[REQ-030] Retry shows loading while the client is fetched again', async () => {
+  let release: (r: Response) => void = () => {};
+  let calls = 0;
+  open(() => (++calls === 1 ? Response.json({}, { status: 500 }) : new Promise<Response>((r) => (release = r))));
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  release(Response.json(full));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
+});
+
+it('[REQ-030] Retry loads the client again after a server error', async () => {
+  let calls = 0;
+  open(() => (++calls === 1 ? Response.json({}, { status: 500 }) : Response.json(full)));
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
+});
+
+const project = (overdueShare: number | null, sprintCompletion: number | null) => ({
+  delivery: {
+    status: 'ok',
+    projects: [
+      { projectId: 'j', name: 'P', openIssues: 1, overdueIssues: 1, overdueShare, sprintCompletion, openBugs: 0 },
+    ],
+  },
+});
+
+it.each([
+  ['overdue share 0.2 is healthy', project(0.2, null), 'Healthy'],
+  ['overdue share just above 0.2 is at risk', project(0.21, null), 'At risk'],
+  ['sprint completion 0.69 is at risk', project(0.1, 0.69), 'At risk'],
+  ['sprint completion 0.7 is healthy', project(0.1, 0.7), 'Healthy'],
+])('[REQ-030] delivery health: %s', async (_name, delivery, word) => {
+  open({ ...full, ...delivery });
+  const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
+  expect(within(card).getByText(word)).toBeInTheDocument();
+});
+
+it('[REQ-030] delivery health with no projects shows no word', async () => {
+  open({ ...full, delivery: { status: 'ok', projects: [] } });
+  const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
+  expect(within(card).queryByText(/Healthy|At risk/)).not.toBeInTheDocument();
+  expect(within(card).getByText('No projects yet')).toBeInTheDocument();
+});
+
+it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async () => {
+  open({ ...full, links: [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }] }, 200, null);
+  await screen.findByRole('region', { name: 'TeamOS client page' });
+  expect(screen.queryByText(/Jira|HubSpot|Open deals|Acme HS/)).not.toBeInTheDocument();
+  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
 });
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {

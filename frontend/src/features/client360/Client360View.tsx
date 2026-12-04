@@ -1,23 +1,19 @@
-import type { ReactNode } from 'react';
+import { PageHeader } from '@/components/shell/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { ErrorState } from '@/components/ui/error-state';
+import { StatCard } from '@/components/ui/stat-card';
+import { useFreshness } from '@/api/freshness';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
-import type { QueryResult } from '@/widgets/types';
-import { ApiError, useClient360, type Client360, type Section } from './api';
-import { client360Strings as cs } from './strings';
 import { strings } from '@/strings';
+import { ApiError, useClient360, type Client360, type SourceName } from './api';
+import { DataTable } from './DataTable';
+import { SourceRecords } from './SourceRecords';
+import { SectionCard } from './SectionCard';
+import { client360Strings as cs } from './strings';
 
-const spec = (type: 'kpi' | 'table', title: string): WidgetSpec => ({
-  spec_version: 1,
-  type,
-  title,
-  query: {},
-});
-
-const table = (columns: string[], rows: QueryResult['rows']): QueryResult => ({
-  columns,
-  rows,
-});
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
+const num = new Intl.NumberFormat('en');
 
 // Only http(s) URLs become links; any other scheme (javascript:, data:) shows the plain title.
 function safeHref(url: string | null): string | null {
@@ -30,163 +26,192 @@ function safeHref(url: string | null): string | null {
   }
 }
 
-const box = 'rounded-lg border border-border-default p-5';
-
-// A section without a confirmed link is exactly {status: 'no_linked_record'} (REQ-030).
-function SectionBox<T>({
-  title,
-  source,
-  section,
-  children,
-}: {
-  title: string;
-  source: string;
-  section: Section<T>;
-  children: (ok: Extract<Section<T>, { status: 'ok' }>) => ReactNode;
-}) {
-  if (section.status === 'no_linked_record') {
-    return (
-      <section aria-label={title} className={box}>
-        <h2 className="mb-2 text-lg font-semibold">{title}</h2>
-        <p className="text-text-muted">
-          <strong>{cs.noLinkedRecord}</strong>. {cs.noLinkedRecordFor(source)}
-        </p>
-      </section>
-    );
-  }
-  return <>{children(section as Extract<Section<T>, { status: 'ok' }>)}</>;
+function dealTotals(deals: { amount: number | null; currency: string }[]): string {
+  const sums = new Map<string, number>();
+  for (const d of deals) if (d.amount !== null) sums.set(d.currency, (sums.get(d.currency) ?? 0) + d.amount);
+  return sums.size === 0 ? cs.noDealAmount : [...sums].map(([cur, v]) => `${num.format(v)} ${cur}`).join(', ');
 }
 
-function Links({ links }: { links: Client360['links'] }) {
+// REQ-032 Jira rules: more than 20% of issues overdue, or sprint completion below 70%. No projects: no word.
+function health(delivery: Client360['delivery']) {
+  if (delivery.status !== 'ok' || delivery.projects.length === 0) return null;
+  const atRisk = delivery.projects.some(
+    (p) => (p.overdueShare ?? 0) > 0.2 || (p.sprintCompletion !== null && p.sprintCompletion < 0.7),
+  );
+  const overdue = delivery.projects.reduce((n, p) => n + p.overdueIssues, 0);
+  return {
+    value: atRisk ? cs.atRisk : cs.healthy,
+    tone: atRisk ? ('warning' as const) : ('success' as const),
+    overdue,
+  };
+}
+
+function SourceBadge({ source, linked, records }: { source: SourceName; linked: boolean; records: string[] }) {
+  const name = cs.sources[source];
   return (
-    <section aria-labelledby="client360-links" className={box}>
-      <h2 id="client360-links" className="mb-2 text-lg font-semibold">
-        {cs.linksTitle}
-      </h2>
-      {links.length === 0 ? (
-        <p>{cs.noLinks}</p>
-      ) : (
-        <ul className="list-disc pl-5">
-          {links.map((l, i) => (
-            <li key={`${l.source}:${l.sourceId}:${i}`}>
-              {cs.sources[l.source] ?? l.source}: {l.name ?? l.sourceId}{' '}
-              <span className="font-mono text-caption text-text-muted">{l.sourceId}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Badge kind="tag" status={linked ? 'success' : 'neutral'}>
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${linked ? 'bg-success' : 'bg-text-muted'}`} />
+      {linked ? cs.badgeLinked(name, records) : cs.badgeUnlinked(name)}
+    </Badge>
   );
 }
 
+function Stats({ c, jira, hubspot, links }: { c: Client360; jira: boolean; hubspot: boolean; links: number }) {
+  const hours = c.hours.status === 'ok' ? c.hours : null;
+  const deals = c.deals.status === 'ok' ? c.deals.deals : null;
+  const h = jira ? health(c.delivery) : null;
+  const withData = [c.hours, c.teamos, ...(hubspot ? [c.deals] : []), ...(jira ? [c.delivery] : [])].filter(
+    (s) => s.status === 'ok',
+  ).length;
+  const cols = ['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][(jira ? 1 : 0) + (hubspot ? 1 : 0)];
+  return (
+    <div className={`mb-6 grid gap-6 ${cols}`}>
+      <StatCard
+        label={cs.hoursStat}
+        value={hours ? cs.hoursValue(num.format(hours.total)) : cs.placeholder}
+        sub={hours ? cs.hoursStatSub : cs.noLinkedRecord}
+      />
+      {hubspot && (
+        <StatCard
+          label={cs.dealsStat}
+          value={deals ? String(deals.length) : cs.placeholder}
+          sub={deals ? dealTotals(deals) : cs.noLinkedRecord}
+        />
+      )}
+      {jira && (
+        <StatCard
+          label={cs.deliveryStat}
+          value={h ? String(h.overdue) : cs.placeholder}
+          delta={h?.value}
+          tone={h?.tone}
+          sub={h ? cs.deliveryOverdue : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord}
+        />
+      )}
+      <StatCard label={cs.linkedStat} value={String(links)} sub={cs.linkedStatSub(withData)} />
+    </div>
+  );
+}
+
+const chartSpec: WidgetSpec = {
+  spec_version: 1,
+  type: 'bar',
+  title: cs.hoursChart,
+  query: {},
+};
+
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
-  if (q.isPending) return <p role="status">{strings.loading}</p>;
-  if (q.isError)
-    return (
-      <p role="alert">
-        {q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422)
-          ? cs.notFound
-          : cs.loadFailed}
-      </p>
+  const freshness = useFreshness();
+  // Wait for the freshness check too, so the Jira parts do not appear after the first paint; an error means hidden.
+  if (q.isPending || freshness.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
+  if (q.isError) {
+    const missing = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422);
+    return missing ? (
+      <p role="alert">{cs.notFound}</p>
+    ) : (
+      <ErrorState title={cs.loadFailed} onRetry={() => void q.refetch()} />
     );
+  }
   const c = q.data;
+  // Jira and HubSpot show only when the tenant has the connector enabled; they stay hidden while the check fails.
+  const enabled = (source: SourceName) => freshness.data?.some((s) => s.source === source) === true;
+  const jira = enabled('jira');
+  const hubspot = enabled('hubspot');
+  const links = c.links.filter((l) => (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot));
+  const recordsOf = (s: SourceName) => links.filter((x) => x.source === s).map((x) => x.name ?? x.sourceId);
+  const sources: [SourceName, boolean][] = [
+    ['moco', c.hours.status === 'ok'],
+    ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
+    ['teamos', c.teamos.status === 'ok'],
+    ...(hubspot ? ([['hubspot', c.deals.status === 'ok']] as [SourceName, boolean][]) : []),
+  ];
   return (
     <>
-      <h1 className="mb-6 text-heading-1">{c.name}</h1>
-      <div className="grid grid-cols-2 gap-6">
-        <div className="col-span-2">
-          <Links links={c.links} />
-        </div>
-        <SectionBox title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
+      <PageHeader title={c.name} meta={cs.pageMeta(sources.filter(([, ok]) => ok).length, sources.length)} />
+      <ul aria-label={cs.sourcesLabel} className="-mt-3 mb-6 flex flex-wrap gap-2">
+        {sources.map(([s, ok]) => (
+          <li key={s}>
+            <SourceBadge source={s} linked={ok} records={recordsOf(s)} />
+          </li>
+        ))}
+      </ul>
+      {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
+      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} />
+      <div className="mb-6 grid grid-cols-3 gap-6">
+        <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
           {(h) => (
-            <div className="space-y-4">
-              <WidgetRenderer
-                spec={spec('kpi', cs.hoursTotal)}
-                data={table(['value'], [[h.total]])}
-              />
-              <WidgetRenderer
-                spec={spec('table', cs.hoursTitle)}
-                data={table(
-                  ['Person', 'Hours'],
-                  h.persons.map((p) => [p.name, p.hours]),
-                )}
-              />
-            </div>
-          )}
-        </SectionBox>
-        <SectionBox title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
-          {(d) => (
             <WidgetRenderer
-              spec={spec('table', cs.dealsTitle)}
-              data={table(
-                ['Deal', 'Stage', 'Amount', 'Close date'],
-                d.deals.map((x) => [
-                  x.name,
-                  x.stage,
-                  x.amount === null ? null : `${x.amount} ${x.currency}`,
-                  x.closeDate,
-                ]),
-              )}
+              spec={chartSpec}
+              hideTitle
+              data={{
+                columns: cs.hoursColumns,
+                rows: h.persons.map((p) => [p.name, p.hours]),
+              }}
             />
           )}
-        </SectionBox>
-        <SectionBox title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
-          {(d) => (
-            <WidgetRenderer
-              spec={spec('table', cs.deliveryTitle)}
-              data={table(
-                [
-                  'Project',
-                  'Open issues',
-                  'Overdue',
-                  'Overdue share',
-                  'Sprint completion',
-                  'Open bugs',
-                ],
-                d.projects.map((p) => [
-                  p.name,
-                  p.openIssues,
-                  p.overdueIssues,
-                  pct(p.overdueShare),
-                  pct(p.sprintCompletion),
-                  p.openBugs,
-                ]),
-              )}
-            />
-          )}
-        </SectionBox>
-        <SectionBox title={cs.teamosTitle} source={cs.sources.teamos} section={c.teamos}>
+        </SectionCard>
+        <SectionCard title={cs.teamosTitle} source={cs.sources.teamos} section={c.teamos}>
           {(t) => (
-            <section aria-label={cs.teamosTitle} className={box}>
-              <h2 className="mb-2 text-lg font-semibold">{cs.teamosTitle}</h2>
-              <ul className="list-disc pl-5">
-                {t.pages.map((p, i) => (
-                  <li key={`${p.title}:${i}`}>
-                    {safeHref(p.url) ? (
-                      <a
-                        className="text-text-link underline"
-                        href={safeHref(p.url) ?? undefined}
-                        aria-label={cs.openLink(p.title)}
-                      >
-                        {p.title}
-                      </a>
-                    ) : (
-                      p.title
-                    )}
-                    {p.lastEditedAt && (
-                      <span className="text-caption text-text-muted">
-                        {' '}
-                        (edited {p.lastEditedAt.slice(0, 10)})
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <ul className="space-y-2">
+              {t.pages.map((p, i) => (
+                <li key={`${p.title}:${i}`} className="text-body">
+                  {safeHref(p.url) ? (
+                    <a
+                      className="text-text-link underline"
+                      href={safeHref(p.url) ?? undefined}
+                      aria-label={cs.openLink(p.title)}
+                    >
+                      {p.title}
+                    </a>
+                  ) : (
+                    p.title
+                  )}
+                  {p.lastEditedAt && (
+                    <span className="block text-caption text-text-muted">{cs.edited(p.lastEditedAt.slice(0, 10))}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
-        </SectionBox>
+        </SectionCard>
       </div>
+      {hubspot && (
+        <SectionCard className="mb-6" title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
+          {(d) => (
+            <DataTable
+              caption={cs.dealsTitle}
+              columns={cs.dealsColumns}
+              numeric={[false, false, true, true]}
+              rows={d.deals.map((x) => [
+                x.name,
+                x.stage,
+                x.amount === null ? null : `${num.format(x.amount)} ${x.currency}`,
+                x.closeDate,
+              ])}
+            />
+          )}
+        </SectionCard>
+      )}
+      {jira && (
+        <SectionCard title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
+          {(d) => (
+            <DataTable
+              caption={cs.deliveryTitle}
+              columns={cs.deliveryColumns}
+              numeric={[false, true, true, true, true, true]}
+              rows={d.projects.map((p) => [
+                p.name,
+                p.openIssues,
+                p.overdueIssues,
+                pct(p.overdueShare),
+                pct(p.sprintCompletion),
+                p.openBugs,
+              ])}
+            />
+          )}
+        </SectionCard>
+      )}
+      {links.length > 0 && <SourceRecords links={links} />}
     </>
   );
 }
