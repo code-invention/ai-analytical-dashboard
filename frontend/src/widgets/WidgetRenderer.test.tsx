@@ -65,7 +65,8 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByText('1,234.5')).toBeInTheDocument();
-    expect(screen.getByText(/Target: 200 \(Above target\)/)).toBeInTheDocument();
+    expect(screen.getByText('Above target')).toBeInTheDocument();
+    expect(screen.getByText(/Target: 200/)).toBeInTheDocument();
   });
 
   it.each([
@@ -78,13 +79,67 @@ describe('WidgetRenderer', () => {
     expect(screen.getByText(new RegExp(text))).toBeInTheDocument();
   });
 
-  it('[REQ-024] shows "No data" for an empty KPI or table', () => {
+  it('[REQ-024] shows the "No data yet" empty state for an empty KPI or table', () => {
     const empty = { columns: ['A'], rows: [] };
     const { unmount } = render(<WidgetRenderer spec={spec('kpi')} data={empty} />);
-    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No data yet' })).toBeInTheDocument();
+    expect(screen.getByText('This widget has no data for the selected filters.')).toBeInTheDocument();
     unmount();
     render(<WidgetRenderer spec={spec('table')} data={empty} />);
-    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No data yet' })).toBeInTheDocument();
+  });
+
+  it('[REQ-024] adds the not-connected sentence when the host reports an unconnected source', () => {
+    render(<WidgetRenderer spec={spec('table')} data={{ columns: ['A'], rows: [] }} notConnected />);
+    expect(screen.getByText(/The source is not connected yet\./)).toBeInTheDocument();
+  });
+
+  it.each(['kpi', 'table', 'line', 'bar'] as const)('[REQ-024] shows a %s skeleton while loading', (type) => {
+    render(<WidgetRenderer spec={spec(type)} data={{ columns: [], rows: [] }} status="loading" />);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Loading widget')).toBeInTheDocument();
+    expect(screen.queryByText('No data yet')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-024] shows the error state and runs the query again on Retry', async () => {
+    const onRetry = vi.fn();
+    render(<WidgetRenderer spec={spec('kpi')} data={{ columns: [], rows: [] }} status="error" onRetry={onRetry} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load this widget');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('[REQ-034] [REQ-076] shows a success badge, the unit label and the target for a KPI above target', () => {
+    render(
+      <WidgetRenderer
+        spec={spec('kpi', { ...baseQuery, target: 1200 })}
+        data={{ columns: ['Metric', 'Hours'], rows: [['x', 1234.5]] }}
+      />,
+    );
+    expect(screen.getByText('1,234.5')).toBeInTheDocument();
+    expect(screen.getByText('Above target').className).toContain('bg-success-bg');
+    expect(screen.getByText(/Hours · Target: 1,200/)).toBeInTheDocument();
+  });
+
+  it('[REQ-076] aligns numeric table columns right in the mono font', () => {
+    render(<WidgetRenderer spec={spec('table')} data={{ columns: ['Name', 'Hours'], rows: [['Ada', 12]] }} />);
+    expect(screen.getByRole('columnheader', { name: 'Hours' }).className).toContain('text-right');
+    expect(screen.getByRole('cell', { name: '12' }).className).toContain('font-mono');
+    expect(screen.getByRole('cell', { name: 'Ada' }).className).not.toContain('text-right');
+  });
+
+  it('[REQ-076] styles the chart with subtle gridlines, mono muted axis labels and the legend on top', () => {
+    const option = buildOption('bar', data, 'label') as {
+      legend: { top: number };
+      yAxis: { splitLine: { lineStyle: { color: string } }; axisLabel: { fontFamily: string; color: string } };
+      tooltip: { borderColor: string };
+    };
+    const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    expect(option.yAxis.splitLine.lineStyle.color).toBe(css('--border-subtle'));
+    expect(option.yAxis.axisLabel.fontFamily).toBe(css('--font-mono'));
+    expect(option.yAxis.axisLabel.color).toBe(css('--text-muted'));
+    expect(option.tooltip.borderColor).toBe(css('--border-default'));
+    expect(option.legend.top).toBe(0);
   });
 
   it('[REQ-024] renders a table with headers and rows', () => {
@@ -191,9 +246,9 @@ describe('WidgetRenderer', () => {
     for (const color of chartColors()) expect((surface + 0.05) / (lum(color) + 0.05)).toBeGreaterThanOrEqual(3);
   });
 
-  it('[REQ-024] shows "No data" instead of empty axes for an empty chart', () => {
+  it('[REQ-024] shows the empty state instead of empty axes for an empty chart', () => {
     render(<WidgetRenderer spec={spec('bar')} data={{ columns: ['Month', 'Revenue'], rows: [] }} />);
-    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.getByText('No data yet')).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
