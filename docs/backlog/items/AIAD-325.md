@@ -3,7 +3,7 @@ key: AIAD-325
 type: task
 title: "Lay out the Management Overview like dashboard template A: KPI row,
   chart split and table"
-status: backlog
+status: ready
 parent: AIAD-41
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-02
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: board screenshot file; three KPIs, Delivery health stays a full-width table and is hidden when the Jira connector is not enabled (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: hide the HubSpot-based widgets (Deals) when the HubSpot connector is not enabled; three KPIs and the full-width Delivery health table hidden without Jira confirmed (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)

@@ -3,7 +3,7 @@ key: AIAD-300
 type: task
 title: Replace the client UUID field in the dashboard filter bar with an
   accessible client select
-status: backlog
+status: ready
 parent: AIAD-39
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-300.md](../../tasks/AIAD-300.md) · Requirements: REQ-02
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): depends on AIAD-322 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-322 restyles `FilterBar.tsx` first); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
