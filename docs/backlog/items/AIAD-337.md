@@ -2,7 +2,7 @@
 key: AIAD-337
 type: task
 title: "Fix the flaky E2E grid test: the mouse drags land on the grid snap threshold"
-status: in_review
+status: done
 parent: AIAD-38
 labels:
   - frontend
@@ -44,3 +44,4 @@ Brief: [docs/tasks/AIAD-337.md](../../tasks/AIAD-337.md) · Requirements: REQ-02
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
