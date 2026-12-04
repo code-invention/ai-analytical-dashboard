@@ -1,0 +1,161 @@
+import { test, expect, type Page } from '@playwright/test';
+import { checkAxe, saveScreens } from '../support/screens';
+
+// Synthetic data only (ADR-008): the API is mocked.
+const tenants = [{ id: 't1', name: 'Northwind Demo', roles: ['management'] }];
+const none = { status: 'no_linked_record' };
+
+const full = {
+  clientId: 'c1',
+  name: 'Fabrikam Demo GmbH',
+  links: [
+    { source: 'moco', sourceId: 'm-1', name: 'Fabrikam' },
+    { source: 'jira', sourceId: 'j-1', name: 'FAB' },
+    { source: 'teamos', sourceId: 't-1', name: null },
+    { source: 'hubspot', sourceId: 'h-1', name: 'Fabrikam' },
+  ],
+  hours: {
+    status: 'ok',
+    total: 412.5,
+    persons: [
+      { personId: 'p1', name: 'Ada Example', hours: 142 },
+      { personId: 'p2', name: 'Grace Sample', hours: 118.5 },
+      { personId: 'p3', name: 'Linus Demo', hours: 96 },
+      { personId: 'p4', name: 'Edsger Test', hours: 56 },
+    ],
+  },
+  deals: {
+    status: 'ok',
+    deals: [
+      {
+        id: 'd1',
+        name: 'Platform renewal',
+        stage: 'Proposal',
+        amount: 48000,
+        currency: 'EUR',
+        closeDate: '2026-12-31',
+      },
+      {
+        id: 'd2',
+        name: 'Data audit',
+        stage: 'Negotiation',
+        amount: 12500,
+        currency: 'EUR',
+        closeDate: '2027-01-20',
+      },
+    ],
+  },
+  delivery: {
+    status: 'ok',
+    projects: [
+      {
+        projectId: 'j1',
+        name: 'Customer portal',
+        openIssues: 24,
+        overdueIssues: 3,
+        overdueShare: 0.12,
+        sprintCompletion: 0.8,
+        openBugs: 5,
+      },
+      {
+        projectId: 'j2',
+        name: 'Reporting',
+        openIssues: 9,
+        overdueIssues: 1,
+        overdueShare: 0.11,
+        sprintCompletion: null,
+        openBugs: 2,
+      },
+    ],
+  },
+  teamos: {
+    status: 'ok',
+    pages: [
+      {
+        title: 'Client handbook',
+        url: 'https://teamos.example/p/1',
+        lastEditedAt: '2026-11-20T10:00:00Z',
+      },
+      {
+        title: 'Kickoff notes',
+        url: 'https://teamos.example/p/2',
+        lastEditedAt: '2026-10-02T10:00:00Z',
+      },
+    ],
+  },
+};
+
+const partial = {
+  ...full,
+  name: 'Contoso Demo AG',
+  links: full.links.slice(0, 2),
+  deals: none,
+  teamos: none,
+};
+
+async function mockApi(page: Page, body: unknown, jira = true) {
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        userId: 'u1',
+        name: 'Ada Lovelace',
+        activeTenant: tenants[0],
+        roles: ['management'],
+        tenants,
+      },
+    }),
+  );
+  await page.route('**/api/freshness', (route) =>
+    route.fulfill({
+      json: [
+        {
+          source: 'moco',
+          lastSuccessAt: '2026-12-04T08:15:00Z',
+          status: 'ok',
+          message: 'Data is current.',
+        },
+        ...(jira
+          ? [
+              {
+                source: 'jira',
+                lastSuccessAt: '2026-12-04T08:10:00Z',
+                status: 'ok',
+                message: 'Data is current.',
+              },
+            ]
+          : []),
+      ],
+    }),
+  );
+  await page.route('**/api/clients/c1/360', (route) => route.fulfill({ json: body }));
+}
+
+test('[REQ-030] [REQ-076] a fully linked client shows header, four stat cards and every section', async ({ page }) => {
+  await mockApi(page, full);
+  await page.goto('/clients/c1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fabrikam Demo GmbH' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Linked sources' }).getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('img', { name: /Bar chart/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Jira delivery health' })).toBeVisible();
+  await checkAxe(page);
+  await saveScreens(page, 'aiad-318-full');
+});
+
+test('[REQ-030] [REQ-076] a client with two unlinked sources shows compact empty states', async ({ page }) => {
+  await mockApi(page, partial);
+  await page.goto('/clients/c1');
+  await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' }).getByText('No linked record')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'TeamOS client page' }).getByText('No linked record')).toBeVisible();
+  await checkAxe(page);
+  await saveScreens(page, 'aiad-318-partial');
+});
+
+test('[REQ-030] [REQ-076] without a Jira connector the Jira parts are hidden', async ({ page }) => {
+  await mockApi(page, partial, false);
+  await page.goto('/clients/c1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' })).toBeVisible();
+  await expect(page.getByText(/Jira/)).toHaveCount(0);
+  await checkAxe(page);
+  await saveScreens(page, 'aiad-318-no-jira');
+});

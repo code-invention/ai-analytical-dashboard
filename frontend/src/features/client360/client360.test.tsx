@@ -59,7 +59,9 @@ const full = {
   },
 };
 
-function open(body: unknown, status = 200) {
+const jiraOn = [{ source: 'jira', lastSuccessAt: null, status: 'ok', message: '' }];
+
+function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string) => {
@@ -70,6 +72,7 @@ function open(body: unknown, status = 200) {
           roles: ['management'],
           tenants: [],
         });
+      if (path === '/api/freshness') return freshness ? Response.json(freshness) : new Response(null, { status: 500 });
       if (path === '/api/clients/c1/360') return Response.json(body, { status });
       return new Response(null, { status: 404 });
     }),
@@ -84,10 +87,12 @@ function open(body: unknown, status = 200) {
 
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
   expect(
-    await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' }),
+    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 5000 }),
   ).toBeInTheDocument();
-  expect(await screen.findByText('Ada Example')).toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
+  expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
   expect(screen.getByText('Renewal')).toBeInTheDocument();
   expect(screen.getByText('Portal')).toBeInTheDocument();
   expect(screen.getByText('22%')).toBeInTheDocument();
@@ -95,7 +100,6 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
     'href',
     'https://teamos.example/p/1',
   );
-  expect(screen.getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
 });
 
@@ -108,9 +112,7 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
     teamos: none,
     links: [],
   });
-  expect(
-    await screen.findByText('No source record is linked to this client yet.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: no linked record');
   for (const title of [
     'Hours per person (MOCO)',
     'Open deals (HubSpot)',
@@ -128,9 +130,25 @@ it('[REQ-030] an unknown client shows a clear message', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
-it('[REQ-030] a server error shows the load failure message', async () => {
+it('[REQ-030] a server error shows the load failure message with a retry', async () => {
   open({}, 500);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+});
+
+it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
+  open(full, 200, [{ source: 'moco', lastSuccessAt: null, status: 'ok', message: '' }]);
+  await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
+  await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
+  expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Delivery health')).not.toBeInTheDocument();
+  expect(screen.getAllByText(/^(Hours|Open deals|Linked records)$/)).toHaveLength(3);
+});
+
+it('[REQ-030] a failed freshness call hides the Jira parts too', async () => {
+  open(full, 200, null);
+  await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
+  expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
 });
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {
