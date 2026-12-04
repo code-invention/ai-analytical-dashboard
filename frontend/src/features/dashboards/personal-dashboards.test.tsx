@@ -131,7 +131,8 @@ it('[REQ-033] [REQ-076] the New dashboard dialog creates a dashboard and opens i
   routes['POST /api/dashboards'] = () => Response.json(dashboard(true), { status: 201 });
   routes['GET /api/dashboards/d1'] = () => Response.json(dashboard(true));
   open('/dashboards');
-  await userEvent.click(await screen.findByRole('button', { name: 'New dashboard' }));
+  await screen.findByRole('heading', { name: 'No dashboards yet' });
+  await userEvent.click(screen.getAllByRole('button', { name: 'New dashboard' })[0]!);
   const dialog = await screen.findByRole('dialog', { name: 'New dashboard' });
   expect(within(dialog).getByLabelText('Title')).toHaveFocus();
   await userEvent.type(within(dialog).getByLabelText('Title'), '  Delivery ');
@@ -143,10 +144,8 @@ it('[REQ-033] [REQ-076] the New dashboard dialog creates a dashboard and opens i
 it('[REQ-076] an empty title shows an error under the field and focus stays in the dialog; Esc returns focus', async () => {
   routes['GET /api/dashboards'] = () => Response.json([]);
   open('/dashboards');
-  const trigger = await screen.findByRole('button', {
-    name: 'New dashboard',
-    description: '',
-  });
+  await screen.findByRole('heading', { name: 'No dashboards yet' });
+  const trigger = screen.getAllByRole('button', { name: 'New dashboard' })[0]!;
   await userEvent.click(trigger);
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Create dashboard' }));
@@ -156,14 +155,15 @@ it('[REQ-076] an empty title shows an error under the field and focus stays in t
   expect(calls.some((c) => c.init.method === 'POST')).toBe(false);
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(document.activeElement?.textContent).toContain('New dashboard');
+  expect(trigger).toHaveFocus();
 });
 
 it('[REQ-033] a failed create shows an error under the field and stays on the list', async () => {
   routes['GET /api/dashboards'] = () => Response.json([]);
   routes['POST /api/dashboards'] = () => new Response(null, { status: 500 });
   open('/dashboards');
-  await userEvent.click(await screen.findByRole('button', { name: 'New dashboard' }));
+  await screen.findByRole('heading', { name: 'No dashboards yet' });
+  await userEvent.click(screen.getAllByRole('button', { name: 'New dashboard' })[0]!);
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText('Title'), 'Delivery');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Create dashboard' }));

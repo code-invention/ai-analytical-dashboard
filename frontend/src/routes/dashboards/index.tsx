@@ -25,7 +25,7 @@ function DashboardCard({ d }: { d: DashboardSummary }) {
     >
       <h2 className="text-heading-3 text-text-primary">
         {/* The pseudo-element stretches the link over the whole card. */}
-        <Link to="/dashboards/$id" params={{ id: d.id }} className="outline-none after:absolute after:inset-0">
+        <Link to="/dashboards/$id" params={{ id: d.id }} className="outline-hidden after:absolute after:inset-0">
           {d.title}
         </Link>
       </h2>
