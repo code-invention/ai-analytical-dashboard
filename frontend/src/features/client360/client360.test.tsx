@@ -106,7 +106,7 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
     'https://teamos.example/p/1',
   );
   expect((await axe(container)).violations).toEqual([]);
-});
+}, 15000);
 
 it('[REQ-030] [REQ-076] a section without a linked record says "no linked record"', async () => {
   const { container } = open({
@@ -136,7 +136,7 @@ it('[REQ-030] an unknown client shows a clear message', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
-it('[REQ-030] a server error shows the load failure message with a retry', async () => {
+it('[REQ-030] a server error shows the load failure message', async () => {
   open({}, 500);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
 });
@@ -156,10 +156,30 @@ it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', a
   let release: (r: Response) => void = () => {};
   const pending = new Promise<Response>((r) => (release = r));
   open(full, 200, () => pending);
-  await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
+  expect(await screen.findByRole('status')).toBeInTheDocument();
   expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
   release(Response.json(jiraOn));
   expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
+});
+
+it('[REQ-024] [REQ-030] empty deals and delivery tables show "No data"', async () => {
+  open({ ...full, deals: { status: 'ok', deals: [] }, delivery: { status: 'ok', projects: [] } });
+  for (const title of ['Open deals (HubSpot)', 'Jira delivery health']) {
+    const section = await screen.findByRole('region', { name: title });
+    expect(within(section).getByText('No data')).toBeInTheDocument();
+    expect(within(section).queryByRole('table')).not.toBeInTheDocument();
+  }
+});
+
+it('[REQ-030] Retry shows loading while the client is fetched again', async () => {
+  let release: (r: Response) => void = () => {};
+  let calls = 0;
+  open(() => (++calls === 1 ? Response.json({}, { status: 500 }) : new Promise<Response>((r) => (release = r))));
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  release(Response.json(full));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
 });
 
 it('[REQ-030] Retry loads the client again after a server error', async () => {

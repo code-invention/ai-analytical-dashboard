@@ -90,7 +90,8 @@ const chartSpec: WidgetSpec = {
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
   const freshness = useFreshness();
-  if (q.isPending) return <p role="status">{strings.loading}</p>;
+  // Wait for the freshness check too, so the Jira parts do not appear after the first paint; an error means hidden.
+  if (q.isPending || freshness.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
   if (q.isError) {
     const missing = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422);
     return missing ? (

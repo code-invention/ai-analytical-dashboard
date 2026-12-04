@@ -1,3 +1,5 @@
+import { widgetStrings } from '@/strings';
+
 type Cell = string | number | null;
 
 // Design system table: mono uppercase headers on a subtle band, numbers right-aligned in mono.
@@ -12,6 +14,7 @@ export function DataTable({
   numeric: boolean[];
   rows: Cell[][];
 }) {
+  if (rows.length === 0) return <p className="text-body text-text-muted">{widgetStrings.noData}</p>;
   return (
     <table className="w-full text-left text-body">
       <caption className="sr-only">{caption}</caption>
