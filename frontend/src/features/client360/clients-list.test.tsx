@@ -107,3 +107,17 @@ it('[REQ-030] the sidebar shows Clients to Management and hides it from other ro
   await screen.findByRole('button', { name: 'Account menu' });
   expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Clients' })).toBeNull();
 });
+
+it('[REQ-030] keeps the page in range when a refetch shrinks the list while the user is on page 2', async () => {
+  let n = 30;
+  stub(() => Response.json(clients(n)));
+  renderAt('/clients');
+  await screen.findByText('30 clients');
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+  n = 3;
+  // A refetch without a new search, as on a window focus.
+  window.dispatchEvent(new Event('visibilitychange'));
+  expect(await screen.findByText('3 clients')).toBeInTheDocument();
+  expect(screen.getAllByRole('row')).toHaveLength(4);
+});

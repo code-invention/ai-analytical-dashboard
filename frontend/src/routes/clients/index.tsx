@@ -29,7 +29,9 @@ function ClientsPage() {
 
   const rows = list.data ?? [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const start = page * PAGE_SIZE;
+  // The list can shrink without a new search (tenant switch, refetch): keep the page in range.
+  const current = Math.min(page, pages - 1);
+  const start = current * PAGE_SIZE;
   const visible = rows.slice(start, start + PAGE_SIZE);
 
   return (
@@ -104,10 +106,10 @@ function ClientsPage() {
                 {s.range(start + 1, start + visible.length, rows.length)}
               </span>
               <div className="flex gap-2">
-                <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>
                   {s.previous}
                 </Button>
-                <Button variant="secondary" size="sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+                <Button variant="secondary" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
                   {s.next}
                 </Button>
               </div>
