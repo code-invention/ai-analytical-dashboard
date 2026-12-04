@@ -93,6 +93,9 @@ const partial = {
   teamos: none,
 };
 
+// axe crashes the Firefox page in these specs (same as AIAD-319); Chromium covers them.
+test.skip(({ browserName }) => browserName === 'firefox', 'axe crashes the Firefox page');
+
 async function mockApi(page: Page, body: unknown, jira = true) {
   await page.route('**/api/me', (route) =>
     route.fulfill({
@@ -134,7 +137,10 @@ test('[REQ-030] [REQ-076] a fully linked client shows header, four stat cards an
   await mockApi(page, full);
   await page.goto('/clients/c1');
   await expect(page.getByRole('heading', { level: 1, name: 'Fabrikam Demo GmbH' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Linked sources' }).getByRole('listitem')).toHaveCount(4);
+  const badges = page.getByRole('list', { name: 'Linked sources' }).getByRole('listitem');
+  await expect(badges).toHaveCount(4);
+  await expect(page.getByText('no linked record')).toHaveCount(0);
+  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(4);
   await expect(page.getByRole('img', { name: /Bar chart/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Jira delivery health' })).toBeVisible();
   await checkAxe(page);

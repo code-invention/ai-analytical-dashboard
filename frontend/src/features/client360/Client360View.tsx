@@ -31,26 +31,27 @@ function dealTotals(deals: { amount: number | null; currency: string }[]): strin
   return sums.size === 0 ? cs.noDealAmount : [...sums].map(([cur, v]) => `${num.format(v)} ${cur}`).join(', ');
 }
 
-// The worst overdue share across the projects decides the word; colour is never the only cue.
+// REQ-032 Jira rules: more than 20% of issues overdue, or sprint completion below 70%. No projects: no word.
 function health(delivery: Client360['delivery']) {
-  if (delivery.status !== 'ok') return null;
-  const worst = Math.max(0, ...delivery.projects.map((p) => p.overdueShare ?? 0));
+  if (delivery.status !== 'ok' || delivery.projects.length === 0) return null;
+  const atRisk = delivery.projects.some(
+    (p) => (p.overdueShare ?? 0) > 0.2 || (p.sprintCompletion !== null && p.sprintCompletion < 0.7),
+  );
   const overdue = delivery.projects.reduce((n, p) => n + p.overdueIssues, 0);
-  const value = worst >= 0.25 ? cs.atRisk : worst >= 0.1 ? cs.watch : cs.healthy;
-  return { value, overdue };
+  return { value: atRisk ? cs.atRisk : cs.healthy, overdue };
 }
 
-function SourceBadge({ source, linked }: { source: SourceName; linked: boolean }) {
+function SourceBadge({ source, linked, record }: { source: SourceName; linked: boolean; record: string | null }) {
   const name = cs.sources[source];
   return (
     <Badge kind="tag" status={linked ? 'success' : 'neutral'}>
       <span aria-hidden="true" className={`size-1.5 rounded-full ${linked ? 'bg-success' : 'bg-text-muted'}`} />
-      {linked ? cs.badgeLinked(name) : cs.badgeUnlinked(name)}
+      {linked ? cs.badgeLinked(name, record) : cs.badgeUnlinked(name)}
     </Badge>
   );
 }
 
-function Stats({ c, jira }: { c: Client360; jira: boolean }) {
+function Stats({ c, jira, links }: { c: Client360; jira: boolean; links: number }) {
   const hours = c.hours.status === 'ok' ? c.hours : null;
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
   const h = jira ? health(c.delivery) : null;
@@ -59,22 +60,22 @@ function Stats({ c, jira }: { c: Client360; jira: boolean }) {
     <div className={`mb-6 grid gap-6 ${jira ? 'grid-cols-4' : 'grid-cols-3'}`}>
       <StatCard
         label={cs.hoursStat}
-        value={hours ? `${num.format(hours.total)} h` : '–'}
+        value={hours ? cs.hoursValue(num.format(hours.total)) : cs.placeholder}
         sub={hours ? cs.hoursStatSub : cs.noLinkedRecord}
       />
       <StatCard
         label={cs.dealsStat}
-        value={deals ? String(deals.length) : '–'}
+        value={deals ? String(deals.length) : cs.placeholder}
         sub={deals ? dealTotals(deals) : cs.noLinkedRecord}
       />
       {jira && (
         <StatCard
           label={cs.deliveryStat}
-          value={h ? h.value : '–'}
-          sub={h ? cs.deliveryOverdue(h.overdue) : cs.noLinkedRecord}
+          value={h ? h.value : cs.placeholder}
+          sub={h ? cs.deliveryOverdue(h.overdue) : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord}
         />
       )}
-      <StatCard label={cs.linkedStat} value={String(c.links.length)} sub={cs.linkedStatSub(withData)} />
+      <StatCard label={cs.linkedStat} value={String(links)} sub={cs.linkedStatSub(withData)} />
     </div>
   );
 }
@@ -101,6 +102,11 @@ export function Client360View({ clientId }: { clientId: string }) {
   const c = q.data;
   // Jira shows only when the tenant has the connector enabled; it stays hidden while the check loads or fails.
   const jira = freshness.data?.some((s) => s.source === 'jira') === true;
+  const links = jira ? c.links : c.links.filter((l) => l.source !== 'jira');
+  const recordOf = (s: SourceName) => {
+    const l = links.find((x) => x.source === s);
+    return l ? (l.name ?? l.sourceId) : null;
+  };
   const sources: [SourceName, boolean][] = [
     ['moco', c.hours.status === 'ok'],
     ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
@@ -113,11 +119,12 @@ export function Client360View({ clientId }: { clientId: string }) {
       <ul aria-label={cs.sourcesLabel} className="-mt-3 mb-6 flex flex-wrap gap-2">
         {sources.map(([s, ok]) => (
           <li key={s}>
-            <SourceBadge source={s} linked={ok} />
+            <SourceBadge source={s} linked={ok} record={recordOf(s)} />
           </li>
         ))}
       </ul>
-      <Stats c={c} jira={jira} />
+      {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
+      <Stats c={c} jira={jira} links={links.length} />
       <div className="mb-6 grid grid-cols-3 gap-6">
         <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
           {(h) => (
