@@ -92,6 +92,7 @@ it('[REQ-027] sends one batched query for all widgets with the date range and cl
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   expect(lastBody().globalFilters).toEqual({});
 
+  await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
   await userEvent.type(screen.getByLabelText('From'), '2026-10-01');
   await userEvent.type(screen.getByLabelText('To'), '2026-10-31');
   await userEvent.type(screen.getByLabelText('Client IDs'), CLIENT);
@@ -117,6 +118,7 @@ it('[REQ-027] shows the note for a widget that returns filter_not_applicable', a
 it('[REQ-027] rejects a reversed range and a bad client ID without a request', async () => {
   renderHarness();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
   await userEvent.type(screen.getByLabelText('From'), '2026-10-31');
   await userEvent.type(screen.getByLabelText('To'), '2026-10-01');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
@@ -141,4 +143,51 @@ it('[REQ-027] clear resets the filters and has no axe violations', async () => {
   expect(lastBody().globalFilters).toEqual({});
   expect(screen.getByLabelText('Client IDs')).toHaveValue('');
   expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+});
+
+it('[REQ-027] the 90 days preset sends the same range the date inputs would give', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 4, 12) });
+  try {
+    renderHarness();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const preset = screen.getByRole('button', { name: '90 days' });
+    await userEvent.click(preset);
+    expect(preset).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(lastBody().globalFilters).toEqual({
+      dateFrom: '2026-09-05',
+      dateTo: '2026-12-04',
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('[REQ-027] 30 days and 12 months presets set the range, and pressing a preset again clears the range', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 4, 12) });
+  try {
+    renderHarness();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await userEvent.click(screen.getByRole('button', { name: '30 days' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(lastBody().globalFilters).toEqual({
+      dateFrom: '2026-11-04',
+      dateTo: '2026-12-04',
+    });
+    await userEvent.click(screen.getByRole('button', { name: '12 months' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(lastBody().globalFilters).toEqual({
+      dateFrom: '2025-12-04',
+      dateTo: '2026-12-04',
+    });
+    await userEvent.click(screen.getByRole('button', { name: '12 months' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(lastBody().globalFilters).toEqual({});
+  } finally {
+    vi.useRealTimers();
+  }
 });

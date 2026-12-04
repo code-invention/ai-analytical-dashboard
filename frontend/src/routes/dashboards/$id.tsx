@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { createRoute, Link } from '@tanstack/react-router';
 import { rootRoute } from '../__root';
+import { PageHeader } from '@/components/shell/PageHeader';
+import { useFreshness, type SourceFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
@@ -12,37 +14,55 @@ import { filterStrings as fs } from '@/features/dashboards/strings';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { dashboardStrings as ds, strings } from '@/strings';
 
+// "just now" / "5 min ago" for the newest successful sync; no text while the freshness is unknown.
+export function updatedAgo(list: SourceFreshness[] | undefined, now = Date.now()): string | null {
+  if (!Array.isArray(list)) return null;
+  const times = list.flatMap((f) => (f.lastSuccessAt ? [Date.parse(f.lastSuccessAt)] : [])).filter((n) => !isNaN(n));
+  if (times.length === 0) return null;
+  const minutes = Math.max(0, Math.floor((now - Math.max(...times)) / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  return minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`;
+}
+
 export function DashboardView({ id }: { id: string }) {
   const dashboard = useDashboard(id);
   const [dialog, setDialog] = useState<'widget' | 'share' | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
+  const [arrange, setArrange] = useState(false);
+  const freshness = useFreshness();
   const data = useDashboardQuery(id, dashboard.data?.widgets ?? [], filters);
+  const updated = updatedAgo(freshness.data);
   if (dashboard.isPending) return <p role="status">{strings.loading}</p>;
   if (dashboard.isError) return <p role="alert">{strings.loadFailed}</p>;
   return (
     <>
-      <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-heading-1">{dashboard.data.title}</h1>
-        <Link
-          to="/chat"
-          search={{ dashboardId: id }}
-          className="ml-auto rounded-xs px-2 py-1 text-label underline-offset-4 hover:underline"
-        >
-          {ds.askAi}
-        </Link>
-        {dashboard.data.editable ? (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setDialog('widget')}>
-              {ds.addWidget}
+      <PageHeader
+        title={dashboard.data.title}
+        meta={updated ? ds.updated(updated) : undefined}
+        actions={
+          <>
+            <Button asChild variant="ghost">
+              <Link to="/chat" search={{ dashboardId: id }} aria-label={ds.askAi}>
+                {ds.askAiShort}
+              </Link>
             </Button>
-            <Button variant="outline" onClick={() => setDialog('share')}>
-              {ds.share}
-            </Button>
-          </div>
-        ) : (
-          <span className="text-caption text-text-muted">{ds.viewOnly}</span>
-        )}
-      </div>
+            {dashboard.data.editable ? (
+              <>
+                <Button variant="secondary" aria-pressed={arrange} onClick={() => setArrange((on) => !on)}>
+                  {ds.arrange}
+                </Button>
+                <Button variant="secondary" onClick={() => setDialog('share')}>
+                  {ds.share}
+                </Button>
+                <Button onClick={() => setDialog('widget')}>{ds.addWidget}</Button>
+              </>
+            ) : (
+              <span className="text-caption text-text-muted">{ds.viewOnly}</span>
+            )}
+          </>
+        }
+      />
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
       <FilterBar onChange={setFilters} />
@@ -51,6 +71,7 @@ export function DashboardView({ id }: { id: string }) {
         dashboardId={id}
         widgets={dashboard.data.widgets}
         editable={dashboard.data.editable}
+        arrange={arrange}
         renderWidget={(widget) => {
           if (data.isError) return <p role="alert">{fs.dataFailed}</p>;
           const result = data.data?.[widget.id];

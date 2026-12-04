@@ -204,6 +204,7 @@ it('[REQ-033] adding a widget from an approved metric saves it to the dashboard'
   });
   expect(screen.getByRole('button', { name: 'Add widget' })).toHaveFocus();
   // The new widget shows up and its layout control works without a reload.
+  await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
   const controls = await screen.findByRole('group', {
     name: 'Layout controls for Hours billed',
   });

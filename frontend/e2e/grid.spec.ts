@@ -84,6 +84,7 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   const saves = await mockDashboard(page, true);
   await page.goto('/dashboards/d1');
   await expect(page.getByText('Loading the widget data')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Arrange' }).click();
   const controls = page.getByRole('group', {
     name: 'Layout controls for Hours billed',
   });

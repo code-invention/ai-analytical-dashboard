@@ -10,6 +10,8 @@ export const SCREEN_SIZES = [
 export async function saveScreens(page: Page, name: string) {
   for (const size of SCREEN_SIZES) {
     await page.setViewportSize(size);
+    // Let size-observing layouts (the dashboard grid) settle before the shot.
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/screens/${name}-${size.width}x${size.height}.png`, fullPage: true });
   }
 }
