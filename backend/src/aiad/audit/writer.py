@@ -29,7 +29,7 @@ _INSERT = text(
 )
 
 
-def _safe_request_id(value: str | None) -> str | None:
+def safe_request_id(value: str | None) -> str | None:
     return value if value and _REQUEST_ID.fullmatch(value) else None
 
 
@@ -58,7 +58,7 @@ class AuditWriter:
         params = {
             "tenant_id": event.tenant_id,
             "user_id": event.user_id,
-            "request_id": _safe_request_id(event.request_id or get_request_id()),
+            "request_id": safe_request_id(event.request_id or get_request_id()),
             "step_type": event.step_type,
             "tool_name": event.tool_name,
             "input_summary": event.input_summary[:MAX_SUMMARY],
