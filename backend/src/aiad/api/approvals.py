@@ -2,13 +2,15 @@
 
 Management only. The agent pauses on `propose_widget`; the pending proposal lives in the agent
 checkpoint of the proposing user. Here the API copies it to app.widget_proposal, checks the
-decision against the proposing user and the spec hash, writes the widget as aiad_app, and resumes
-the paused graph with the decision.
+decision against the proposing user and the spec hash, and writes the widget as aiad_app. The
+decision commits first; then a background task resumes the paused graph (the checkpointer commits
+on its own, so the two cannot share one transaction). A failed resume is retried from GET.
 """
 
 import asyncio
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +20,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTask
 
 from aiad.agent.checkpointer import thread_id
 from aiad.agent.graph import turn_config
@@ -36,6 +39,8 @@ logger = logging.getLogger(__name__)
 MAX_SESSIONS = 50
 _HASH = re.compile(r"[0-9a-f]{64}")
 RESUME_SECONDS = 30
+# A decision younger than this may still be resuming in its own request; retry only after it.
+RETRY_GRACE_SECONDS = 60
 
 
 class ApproveBody(BaseModel):
@@ -84,43 +89,83 @@ def _parse(session_id: UUID, user_id: str, value: Any) -> apply.Pending | None:
     )
 
 
-async def _checkpoint_proposals(
-    factory: TurnFactory, context: TenantContext, session: AsyncSession
-) -> list[apply.Pending]:
+@dataclass(frozen=True)
+class Scan:
+    proposals: list[apply.Pending]
+    # Sessions whose graph has not finished; the value tells whether it waits on an interrupt.
+    unfinished: dict[UUID, bool]
+
+
+async def _scan(factory: TurnFactory, context: TenantContext, session: AsyncSession) -> Scan:
     rows = await session.execute(
         text("SELECT id FROM app.chat_session ORDER BY updated_at DESC, id LIMIT :n"),
         {"n": MAX_SESSIONS},
     )
     found: list[apply.Pending] = []
+    unfinished: dict[UUID, bool] = {}
     async with factory(context) as turn:
         for session_id in rows.scalars():
             thread = thread_id(context.tenant_id, context.user_id, str(session_id))
             config: Any = {"configurable": {"thread_id": thread}}
             state = await turn.graph.aget_state(config)
-            for task in state.tasks:
-                for interrupt in task.interrupts:
-                    parsed = _parse(session_id, context.user_id, interrupt.value)
-                    if parsed is not None:
-                        found.append(parsed)
-    return found
+            interrupts = [i for task in state.tasks for i in task.interrupts]
+            if state.next:
+                unfinished[session_id] = bool(interrupts)
+            for interrupt in interrupts:
+                parsed = _parse(session_id, context.user_id, interrupt.value)
+                if parsed is not None:
+                    found.append(parsed)
+    return Scan(found, unfinished)
 
 
-class ResumeError(Exception):
-    """The paused graph did not resume; the request must roll back."""
-
-
-async def _resume(
-    factory: TurnFactory, context: TenantContext, session_id: UUID, approved: bool
+async def _resume_all(
+    factory: TurnFactory, context: TenantContext, plans: list[tuple[UUID, bool | None]]
 ) -> None:
-    thread = thread_id(context.tenant_id, context.user_id, str(session_id))
-    try:
-        async with factory(context) as turn, turn_config(thread, turn.callbacks) as config:
-            async with asyncio.timeout(RESUME_SECONDS):
-                await turn.graph.ainvoke(Command(resume={"approved": approved}), config)
-    except Exception as error:
-        # Raised out of the request: the transaction rolls back, so the proposal stays pending.
-        logger.error("approval resume failed: %s", type(error).__name__)
-        raise ResumeError from error
+    """Resume graphs after the decision is committed. A failure is logged and retried later:
+    the committed decision stays, and the next GET /api/approvals finds the unfinished graph."""
+    for session_id, approved in plans:
+        thread = thread_id(context.tenant_id, context.user_id, str(session_id))
+        # None continues a graph whose interrupt was consumed but whose next step failed.
+        payload: Any = None if approved is None else Command(resume={"approved": approved})
+        try:
+            async with factory(context) as turn, turn_config(thread, turn.callbacks) as config:
+                async with asyncio.timeout(RESUME_SECONDS):
+                    await turn.graph.ainvoke(payload, config)
+        except Exception as error:  # noqa: BLE001  # the decision is already committed
+            logger.error("approval resume failed: %s", type(error).__name__)
+
+
+async def _stale_plans(
+    session: AsyncSession, who: service.Caller, scan: Scan
+) -> list[tuple[UUID, bool | None]]:
+    """Decided proposals whose graph is still unfinished, and how to finish it."""
+    if not scan.unfinished:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT id, session_id, status FROM app.widget_proposal WHERE user_id::text = :u"
+            " AND status <> 'pending' AND session_id = ANY(:ids)"
+            " AND decided_at < now() - make_interval(secs => :grace) ORDER BY decided_at"
+        ),
+        {"u": who.user_id, "ids": list(scan.unfinished), "grace": RETRY_GRACE_SECONDS},
+    )
+    decided = {r.id: r for r in rows}
+    plans: list[tuple[UUID, bool | None]] = []
+    for session_id, interrupted in scan.unfinished.items():
+        if interrupted:
+            hit = next(
+                (
+                    decided[p.id]
+                    for p in scan.proposals
+                    if p.session_id == session_id and p.id in decided
+                ),
+                None,
+            )
+            if hit is not None:
+                plans.append((session_id, hit.status == "approved"))
+        elif any(r.session_id == session_id for r in decided.values()):
+            plans.append((session_id, None))
+    return plans
 
 
 @router.get("/api/approvals", response_model=None)
@@ -128,9 +173,14 @@ async def list_approvals(
     request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     who, factory = _who(context), _factory(request)
+    task = None
     if factory is not None:
-        await apply.register(session, who, await _checkpoint_proposals(factory, context, session))
-    return JSONResponse(await apply.list_pending(session, who))
+        scan = await _scan(factory, context, session)
+        await apply.register(session, who, scan.proposals)
+        plans = await _stale_plans(session, who, scan)
+        if plans:
+            task = BackgroundTask(_resume_all, factory, context, plans)
+    return JSONResponse(await apply.list_pending(session, who), background=task)
 
 
 async def _load(
@@ -140,8 +190,8 @@ async def _load(
     row = await apply.find(session, proposal_id)
     factory = _factory(request)
     if row is None and factory is not None:
-        found = await _checkpoint_proposals(factory, context, session)
-        await apply.register(session, _who(context), found)
+        scan = await _scan(factory, context, session)
+        await apply.register(session, _who(context), scan.proposals)
         row = await apply.find(session, proposal_id)
     return row
 
@@ -183,8 +233,9 @@ async def approve(
         widget = await apply.approve(session, _who(context), row, body.specHash, body.dashboardId)
     except _REFUSALS as error:
         return _refused(path, error)
-    await _resume(factory, context, row.session_id, True)
-    return JSONResponse(widget)
+    # The task runs after the request transaction commits: no row lock is held during the model.
+    task = BackgroundTask(_resume_all, factory, context, [(row.session_id, True)])
+    return JSONResponse(widget, background=task)
 
 
 @router.post("/api/approvals/{proposal_id}/reject", response_model=None)
@@ -202,5 +253,5 @@ async def reject(
         await apply.reject(session, _who(context), row)
     except _REFUSALS as error:
         return _refused(path, error)
-    await _resume(factory, context, row.session_id, False)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    task = BackgroundTask(_resume_all, factory, context, [(row.session_id, False)])
+    return Response(status_code=status.HTTP_204_NO_CONTENT, background=task)

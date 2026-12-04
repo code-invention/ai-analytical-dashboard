@@ -13,9 +13,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent.tools.propose_widget import spec_hash
+from aiad.audit.writer import safe_request_id
 from aiad.dashboards import service
 from aiad.dashboards.service import Caller, NotFoundError
 from aiad.dashboards.spec import WidgetSpec
+from aiad.logging import get_request_id
 
 
 class NotYourProposalError(Exception):
@@ -114,10 +116,16 @@ async def list_pending(session: AsyncSession, who: Caller) -> list[dict[str, Any
 async def _audit(session: AsyncSession, who: Caller, proposal_id: UUID, decision: str) -> None:
     await session.execute(
         text(
-            "INSERT INTO app.audit_event (tenant_id, user_id, step_type, tool_name,"
-            " input_summary, status) VALUES (:t, :u, 'approval', 'propose_widget', :summary, 'ok')"
+            "INSERT INTO app.audit_event (tenant_id, user_id, request_id, step_type, tool_name,"
+            " input_summary, status) VALUES (:t, :u, :request_id, 'approval', 'propose_widget',"
+            " :summary, 'ok')"
         ),
-        {"t": who.tenant_id, "u": who.user_id, "summary": f"proposal {proposal_id} {decision}"},
+        {
+            "t": who.tenant_id,
+            "u": who.user_id,
+            "request_id": safe_request_id(get_request_id()),
+            "summary": f"proposal {proposal_id} {decision}",
+        },
     )
 
 

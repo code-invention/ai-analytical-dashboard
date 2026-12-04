@@ -12,14 +12,16 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import create_engine, text
 
-from agent.test_graph import model
+from agent.test_graph import FakeModel, model
+from aiad.agent.checkpointer import thread_id
 from aiad.agent.graph import build_graph
 from aiad.agent.tools.propose_widget import make_propose_widget
 from aiad.api.approvals import _parse
 from aiad.api.chat import Turn, TurnFactory
 from aiad.dashboards.spec import WidgetSpec
+from aiad.tenancy.context import TenantContext
 from api.test_chat import _create, chat_as
-from api.test_dashboards import OWNER, SPEC, STRANGER, VIEWER, db  # noqa: F401
+from api.test_dashboards import OWNER, SPEC, STRANGER, VIEWER, T, db  # noqa: F401
 from db.conftest import migrated_url, owner_url  # noqa: F401
 
 pytestmark = pytest.mark.integration
@@ -332,25 +334,105 @@ async def _failing(_: Any) -> AsyncIterator[Turn]:
     yield  # pragma: no cover
 
 
+class _Boom(FakeModel):
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("model down")
+
+
+def _broken_model(saver: InMemorySaver, dashboard: str) -> TurnFactory:
+    @asynccontextmanager
+    async def open_turn(_: Any) -> AsyncIterator[Turn]:
+        tool = make_propose_widget(user_id=OWNER, dashboard_id=dashboard, load_current=_current)
+        yield Turn(build_graph(_Boom(script=[], seen=[]), [tool], saver))
+
+    return open_turn
+
+
+async def _unfinished(saver: InMemorySaver, dashboard: str, session_id: str) -> bool:
+    async with factory(saver, OWNER, dashboard, AIMessage("x"))(
+        TenantContext(T, OWNER, ("management",))
+    ) as turn:
+        config: Any = {"configurable": {"thread_id": thread_id(T, OWNER, session_id)}}
+        return bool((await turn.graph.aget_state(config)).next)
+
+
+def _age_decisions(db_url: str) -> None:
+    engine = create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE app.widget_proposal SET decided_at = now() - interval '5 min'"))
+    engine.dispose()
+
+
 @pytest.mark.req("REQ-043")
-async def test_req043_a_failed_resume_is_502_and_rolls_everything_back(
+async def test_req043_a_model_failure_after_the_decision_keeps_it_and_a_retry_finishes(
     db: str,  # noqa: F811
 ) -> None:
     saver = InMemorySaver()
-    dashboard, _ = await _propose(db, saver, NEW_SPEC)
+    dashboard, session_id = await _propose(db, saver, NEW_SPEC)
     async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
         item = await _pending(http)
-    # The row exists now; a factory that fails cannot list, so it only has to approve.
-    async with chat_as(db, OWNER, _failing) as http:
+    async with chat_as(db, OWNER, _broken_model(saver, dashboard)) as http:
         response = await http.post(
             f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
         )
 
-    assert response.status_code == 502
-    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.status_code == 200
+    assert len(_query(db, "SELECT 1 FROM app.widget")) == 1
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["approved"]
+    assert len(_query(db, "SELECT 1 FROM app.audit_event")) == 1
+    assert await _unfinished(saver, dashboard, session_id)
+
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        await http.get("/api/approvals")
+        assert await _unfinished(saver, dashboard, session_id)  # inside the grace period
+        _age_decisions(db)
+        await http.get("/api/approvals")
+        history = (await http.get(f"/api/chat/sessions/{session_id}")).json()
+
+    assert not await _unfinished(saver, dashboard, session_id)
+    assert history["messages"][-1]["text"] == "Applied."
+    assert len(_query(db, "SELECT 1 FROM app.widget")) == 1
+    assert len(_query(db, "SELECT 1 FROM app.audit_event")) == 1
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_rejected_proposal_stays_rejected_when_the_resume_is_retried(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    dashboard, session_id = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        item = await _pending(http)
+    async with chat_as(db, OWNER, _failing) as http:
+        response = await http.post(f"/api/approvals/{item['id']}/reject")
+    assert response.status_code == 204
+    assert await _unfinished(saver, dashboard, session_id)
+
+    _age_decisions(db)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        await http.get("/api/approvals")
+        again = await http.post(
+            f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
+        )
+
+    assert not await _unfinished(saver, dashboard, session_id)
+    assert again.status_code == 409
     assert _query(db, "SELECT 1 FROM app.widget") == []
-    assert _query(db, "SELECT 1 FROM app.audit_event") == []
-    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["pending"]
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["rejected"]
+
+
+@pytest.mark.req("REQ-055")
+async def test_req055_the_audit_row_carries_the_request_id(db: str) -> None:  # noqa: F811
+    saver = InMemorySaver()
+    dashboard, _ = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, resumed(saver, dashboard)) as http:
+        item = await _pending(http)
+        await http.post(
+            f"/api/approvals/{item['id']}/approve",
+            json={"specHash": item["specHash"]},
+            headers={"X-Request-ID": "req-176"},
+        )
+    assert _query(db, "SELECT request_id FROM app.audit_event")[0][0] == "req-176"
 
 
 @pytest.mark.req("REQ-043")
