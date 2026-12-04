@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-326.md](../../tasks/AIAD-326.md) · Requirements: REQ-08
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
