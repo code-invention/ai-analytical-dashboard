@@ -63,7 +63,9 @@ const full = {
   },
 };
 
-const jiraOn = [{ source: 'jira', lastSuccessAt: null, status: 'ok', message: '' }];
+const on = (...sources: string[]) =>
+  sources.map((source) => ({ source, lastSuccessAt: null, status: 'ok', message: '' }));
+const jiraOn = on('jira', 'hubspot');
 
 function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   vi.stubGlobal(
@@ -145,7 +147,7 @@ it('[REQ-030] a server error shows the load failure message', async () => {
 });
 
 it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
-  open(full, 200, [{ source: 'moco', lastSuccessAt: null, status: 'ok', message: '' }]);
+  open(full, 200, on('moco', 'hubspot'));
   await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
   await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
   expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
@@ -153,6 +155,23 @@ it('[REQ-030] without an enabled Jira connector the page hides every Jira part a
   expect(screen.getAllByText(/^(Hours|Open deals|Linked records)$/)).toHaveLength(3);
   // The Jira link no longer counts while Jira is hidden: only MOCO and TeamOS links remain.
   expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+});
+
+it('[REQ-030] without an enabled HubSpot connector the page hides every Deals part', async () => {
+  open(full, 200, on('jira'));
+  await screen.findByRole('region', { name: 'Jira delivery health' });
+  expect(screen.queryByText(/HubSpot/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Open deals')).not.toBeInTheDocument();
+  expect(screen.getByText('3 of 3 sources linked')).toBeInTheDocument();
+});
+
+it('[REQ-030] without Jira and HubSpot the stat row has 2 cards and the counts leave both out', async () => {
+  const links = [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }];
+  open({ ...full, links }, 200, on('moco'));
+  await screen.findByRole('region', { name: 'TeamOS client page' });
+  expect(screen.getAllByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveLength(2);
+  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+  expect(screen.getByText('2 of 2 sources linked')).toBeInTheDocument();
 });
 
 it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', async () => {
@@ -219,9 +238,9 @@ it('[REQ-030] delivery health with no projects shows no word', async () => {
   expect(within(card).getByText('No projects yet')).toBeInTheDocument();
 });
 
-it('[REQ-030] a failed freshness call hides the Jira parts too', async () => {
+it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async () => {
   open(full, 200, null);
-  await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
+  await screen.findByRole('region', { name: 'TeamOS client page' });
   expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
 });
 

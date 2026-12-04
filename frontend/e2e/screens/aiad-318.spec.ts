@@ -96,7 +96,7 @@ const partial = {
 // axe crashes the Firefox page in these specs (same as AIAD-319); Chromium covers them.
 test.skip(({ browserName }) => browserName === 'firefox', 'axe crashes the Firefox page');
 
-async function mockApi(page: Page, body: unknown, jira = true) {
+async function mockApi(page: Page, body: unknown, connectors = ['jira', 'hubspot']) {
   await page.route('**/api/me', (route) =>
     route.fulfill({
       json: {
@@ -117,16 +117,12 @@ async function mockApi(page: Page, body: unknown, jira = true) {
           status: 'ok',
           message: 'Data is current.',
         },
-        ...(jira
-          ? [
-              {
-                source: 'jira',
-                lastSuccessAt: '2026-12-04T08:10:00Z',
-                status: 'ok',
-                message: 'Data is current.',
-              },
-            ]
-          : []),
+        ...connectors.map((source) => ({
+          source,
+          lastSuccessAt: '2026-12-04T08:10:00Z',
+          status: 'ok',
+          message: 'Data is current.',
+        })),
       ],
     }),
   );
@@ -157,11 +153,24 @@ test('[REQ-030] [REQ-076] a client with two unlinked sources shows compact empty
 });
 
 test('[REQ-030] [REQ-076] without a Jira connector the Jira parts are hidden', async ({ page }) => {
-  await mockApi(page, partial, false);
+  await mockApi(page, partial, ['hubspot']);
   await page.goto('/clients/c1');
   await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' })).toBeVisible();
   await expect(page.getByText(/Jira/)).toHaveCount(0);
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-no-jira');
+});
+
+test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hidden and 2 stat cards remain', async ({
+  page,
+}) => {
+  await mockApi(page, partial, []);
+  await page.goto('/clients/c1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'TeamOS client page' })).toBeVisible();
+  await expect(page.getByText(/Jira|HubSpot/)).toHaveCount(0);
+  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(2);
+  await checkAxe(page);
+  await saveScreens(page, 'aiad-318-no-jira-no-hubspot');
 });

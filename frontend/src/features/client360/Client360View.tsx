@@ -51,23 +51,28 @@ function SourceBadge({ source, linked, record }: { source: SourceName; linked: b
   );
 }
 
-function Stats({ c, jira, links }: { c: Client360; jira: boolean; links: number }) {
+function Stats({ c, jira, hubspot, links }: { c: Client360; jira: boolean; hubspot: boolean; links: number }) {
   const hours = c.hours.status === 'ok' ? c.hours : null;
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
   const h = jira ? health(c.delivery) : null;
-  const withData = [c.hours, c.deals, c.teamos, ...(jira ? [c.delivery] : [])].filter((s) => s.status === 'ok').length;
+  const withData = [c.hours, c.teamos, ...(hubspot ? [c.deals] : []), ...(jira ? [c.delivery] : [])].filter(
+    (s) => s.status === 'ok',
+  ).length;
+  const cols = ['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][(jira ? 1 : 0) + (hubspot ? 1 : 0)];
   return (
-    <div className={`mb-6 grid gap-6 ${jira ? 'grid-cols-4' : 'grid-cols-3'}`}>
+    <div className={`mb-6 grid gap-6 ${cols}`}>
       <StatCard
         label={cs.hoursStat}
         value={hours ? cs.hoursValue(num.format(hours.total)) : cs.placeholder}
         sub={hours ? cs.hoursStatSub : cs.noLinkedRecord}
       />
-      <StatCard
-        label={cs.dealsStat}
-        value={deals ? String(deals.length) : cs.placeholder}
-        sub={deals ? dealTotals(deals) : cs.noLinkedRecord}
-      />
+      {hubspot && (
+        <StatCard
+          label={cs.dealsStat}
+          value={deals ? String(deals.length) : cs.placeholder}
+          sub={deals ? dealTotals(deals) : cs.noLinkedRecord}
+        />
+      )}
       {jira && (
         <StatCard
           label={cs.deliveryStat}
@@ -101,9 +106,11 @@ export function Client360View({ clientId }: { clientId: string }) {
     );
   }
   const c = q.data;
-  // Jira shows only when the tenant has the connector enabled; it stays hidden while the check loads or fails.
-  const jira = freshness.data?.some((s) => s.source === 'jira') === true;
-  const links = jira ? c.links : c.links.filter((l) => l.source !== 'jira');
+  // Jira and HubSpot show only when the tenant has the connector enabled; they stay hidden while the check fails.
+  const enabled = (source: SourceName) => freshness.data?.some((s) => s.source === source) === true;
+  const jira = enabled('jira');
+  const hubspot = enabled('hubspot');
+  const links = c.links.filter((l) => (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot));
   const recordOf = (s: SourceName) => {
     const l = links.find((x) => x.source === s);
     return l ? (l.name ?? l.sourceId) : null;
@@ -112,7 +119,7 @@ export function Client360View({ clientId }: { clientId: string }) {
     ['moco', c.hours.status === 'ok'],
     ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
     ['teamos', c.teamos.status === 'ok'],
-    ['hubspot', c.deals.status === 'ok'],
+    ...(hubspot ? ([['hubspot', c.deals.status === 'ok']] as [SourceName, boolean][]) : []),
   ];
   return (
     <>
@@ -125,7 +132,7 @@ export function Client360View({ clientId }: { clientId: string }) {
         ))}
       </ul>
       {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
-      <Stats c={c} jira={jira} links={links.length} />
+      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} />
       <div className="mb-6 grid grid-cols-3 gap-6">
         <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
           {(h) => (
@@ -164,21 +171,23 @@ export function Client360View({ clientId }: { clientId: string }) {
           )}
         </SectionCard>
       </div>
-      <SectionCard className="mb-6" title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
-        {(d) => (
-          <DataTable
-            caption={cs.dealsTitle}
-            columns={cs.dealsColumns}
-            numeric={[false, false, true, true]}
-            rows={d.deals.map((x) => [
-              x.name,
-              x.stage,
-              x.amount === null ? null : `${num.format(x.amount)} ${x.currency}`,
-              x.closeDate,
-            ])}
-          />
-        )}
-      </SectionCard>
+      {hubspot && (
+        <SectionCard className="mb-6" title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
+          {(d) => (
+            <DataTable
+              caption={cs.dealsTitle}
+              columns={cs.dealsColumns}
+              numeric={[false, false, true, true]}
+              rows={d.deals.map((x) => [
+                x.name,
+                x.stage,
+                x.amount === null ? null : `${num.format(x.amount)} ${x.currency}`,
+                x.closeDate,
+              ])}
+            />
+          )}
+        </SectionCard>
+      )}
       {jira && (
         <SectionCard title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
           {(d) => (
