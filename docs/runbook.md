@@ -109,3 +109,33 @@ Exit codes:
 No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set), or a tenant has no management cases, the command prints `WARNING: no evaluation cases found, eval skipped`, writes a log warning, writes no `app.eval_run` row, and exits 0. It opens no database connection for that case. Treat the warning as a gap in the setup: the cases come with AIAD-173.
 
 Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). The management set stores no answer text. The agent runs with an in-memory checkpointer, so no eval thread reaches `agent.checkpoints`.
+
+## Data status in the deploy summary (AIAD-315)
+
+After each Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has two extra blocks. They show why a screen has no data, without VPN access or a database login. They hold counts, states, timestamps and error classes only. They never hold a name, a title, a source ID or a source error text.
+
+Read the summary in the `deploy-dev.yml` run. A failure in this step never fails the deploy. The block is then `null` and the log has a warning.
+
+### `data`
+
+The output of `aiad data-status`. It has one entry per tenant:
+
+- `connectors[]`: `source`, `enabled`, `hasCredentials` (a flag, never the value), `rawRecords` (rows in `raw.record`) and `lastRuns`. `lastRuns` has the newest run of each job type (`backfill`, `incremental`, `reconcile`) with `status`, `endedAt` and, for a failed run, `error` (the exception class; `other` if the stored text is not a class name).
+- `jobs`: the number of jobs per kind and state (`queued`, `running`, `done`, `failed`). Kinds are for example `sync.backfill` and `sync.incremental`.
+- `tables`: row counts of the raw, core, curated and index tables (`core.document_chunk`).
+
+### `worker`
+
+`state`, `health`, `exitCode` and `restartCount` of the `worker` container. No other field of `docker compose ps` is copied. A `restartCount` that rises between deploys means a restart loop (see "Worker start-up settings"); the deploy still reports `ok`.
+
+### Usual causes of an empty screen
+
+| What you see | Cause | Action |
+| --- | --- | --- |
+| `enabled: false` | The connector is off. | An Admin enables it with `PUT /api/admin/connectors/{source}`. |
+| `enabled: true`, `hasCredentials: false` | The credential is missing. | Store it (see "Source credentials"). |
+| `enabled: true`, `lastRuns: {}` and no `sync.backfill` job | No backfill was queued. Nothing queues the first backfill. | An Admin calls `POST /api/admin/connectors/{source}/sync`. |
+| `sync.backfill` job `queued` | The backfill waits for `BACKFILL_QUIET_HOURS`. | Wait, or change the setting. |
+| `lastRuns.backfill.status: failed` | The backfill failed. | Read `error`, then the worker log. |
+| `worker.restartCount` rises, `state` is not `running` | The worker restarts in a loop. | Check the AI settings of the worker. |
+| `rawRecords` above 0, core tables at 0 | The records did not map to core. | Check the mapping and the `failed` jobs. |
