@@ -2,7 +2,7 @@
 key: AIAD-337
 type: task
 title: "Fix the flaky E2E grid test: the mouse drags land on the grid snap threshold"
-status: ready
+status: done
 parent: AIAD-38
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2127
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/238
 ---
 ## Goal
 Fix the flaky E2E test `frontend/e2e/grid.spec.ts:81` "[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves the same layout as the mouse" (Chromium) at its root cause, with no retry. Risk: risk:low. Estimate: S.
@@ -41,3 +42,6 @@ Brief: [docs/tasks/AIAD-337.md](../../tasks/AIAD-337.md) · Requirements: REQ-02
 ## Log
 - 2026-12-04 (planner): created
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
