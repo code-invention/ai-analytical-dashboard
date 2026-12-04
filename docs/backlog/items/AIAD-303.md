@@ -2,7 +2,7 @@
 key: AIAD-303
 type: task
 title: Decide how to audit refused agent tool calls
-status: in_review
+status: done
 parent: AIAD-67
 labels:
   - backend
@@ -40,3 +40,4 @@ Parent: AIAD-67 (REQ-055, record all AI activity in the audit log). Related: AIA
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (backend-engineer): ready -> in_progress
 - 2026-12-04 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
