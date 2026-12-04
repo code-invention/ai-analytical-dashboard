@@ -1,0 +1,51 @@
+# AIAD-327: External: enable the MOCO and TeamOS connectors on Dev, run the first backfills, confirm links and check real data
+
+**Story:** AIAD-15 · **Requirement IDs:** REQ-003, REQ-005, REQ-007, REQ-021, REQ-029, REQ-030, REQ-078, REQ-086 · **Labels:** devops, external · **Estimate:** S · **Sprint:** 2
+**Risk:** risk:high — Real personal and client data on Dev, and environment configuration. Only the Tech Lead (or IT Operations for VM steps) does it. Agents never see the real data: they read only the counts of the AIAD-315 deploy summary.
+**Depends on:** AIAD-315, AIAD-316
+**Branch:** none (external work, no PR)
+**ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-012 (widget spec), ADR-015 (minimum width 1280 px)
+**Origin:** Tech Lead request 2026-12-04: the pages look like wireframes; build them from the design boards and make Dev show real data, ahead of the remaining Sprint 2 feature tasks (`docs/plan.md` §13).
+
+## Goal
+Dev shows real Code Invention data: the MOCO (users, absences, time entries) and TeamOS connectors are enabled, their first backfills succeeded, incremental polls run, the curated aggregates and the knowledge index are filled, and the Tech Lead has checked the Management Overview, Client 360 and two chat questions with real numbers and pages.
+
+## Context
+- Owner: the Tech Lead (browser on Dev over VPN, Admin role) and IT Operations for the VM commands. Agents do not run these steps (Dev is VPN-only, and agents do not see real data, REQ-078).
+- State on 2026-12-04 (main session and planner, checked against the code):
+  - Credentials: the Tech Lead stored the MOCO key (baseUrl `https://codeinvention.mocoapp.com`) and the Notion integration token on Dev on 2026-12-01 (`hasCredentials: true`). No new credential task is needed unless the AIAD-315 summary shows `hasCredentials: false`.
+  - `PUT /api/admin/connectors/{source}` now exists (`enabled` and config keys). Gap (1) of 2026-12-01 is closed.
+  - The test endpoint `POST /api/admin/connectors/{source}/test` now has the connector factories (`app.state.connector_factories` in `backend/src/aiad/main.py`). Gap (4) is closed.
+  - TeamOS needs only the projects database ID after AIAD-316 (no clients database exists). Gap (2) is closed by AIAD-316.
+  - TeamOS has no sensitive pages: no excluded pages are needed (gap 3).
+  - MOCO areas: with no config row, the default is on for users, absences and time entries only (`DEFAULT_ON` in `backend/src/aiad/connectors/moco/areas.py`). `aiad moco-areas set` is needed only if `aiad moco-areas show <tenant>` differs (gap 5).
+  - Nothing enqueues a first backfill automatically: the Admin queues it, and it waits for `BACKFILL_QUIET_HOURS`. Incremental polls start only after a successful backfill.
+  - Jira and HubSpot: no credentials on Dev (AIAD-102). Without them, "Deals" and "Delivery health" stay empty ("No data yet").
+- Steps (Tech Lead, browser console on https://aiad-dev.code-invention.com as Admin of the Code Invention tenant; the CSRF header as in the 2026-12-01 credential step):
+  1. After AIAD-316 is deployed: `PUT /api/admin/connectors/notion` with `{"enabled": true, "projectsDatabaseId": "2ae765f3a15a809ca6eafb7ed5a34c0f"}`; then `POST /api/admin/connectors/notion/test`.
+  2. `PUT /api/admin/connectors/moco` with `{"enabled": true}`; then `POST /api/admin/connectors/moco/test`.
+  3. IT Operations (optional check): `docker compose exec api aiad moco-areas show <tenant>` shows only users, absences, time entries on.
+  4. `POST /api/admin/connectors/moco/sync` and `POST /api/admin/connectors/notion/sync` with `{"kind": "backfill"}`. They run after the quiet-hours start.
+  5. Next day: the Orchestrator reads the AIAD-315 `data` block of the latest Dev deploy (or triggers a no-change redeploy) and comments the per-connector status on this item.
+  6. Links for Client 360: `GET /api/admin/links` lists the link suggestions; confirm the right ones with `POST /api/admin/links/{id}/confirm` (TeamOS client ↔ MOCO time-entry project, REQ-017). Without confirmed links, Client 360 shows "no linked record" for MOCO.
+  7. IT Operations: `docker compose exec api aiad seed-dashboards <tenant>` (after AIAD-325 for the new layout).
+  8. Optional, if the Tech Lead wants Deals and Delivery health: enter the Jira credential (`PUT /api/admin/connectors/jira/credentials`, `PUT /api/admin/connectors/jira` with `enabled` and `projects`) per AIAD-102; HubSpot only when access exists.
+  9. Check (Tech Lead, not agents): the Management Overview shows non-zero Hours and Billable ratio; Client 360 of one TeamOS client shows its TeamOS summary and, with a confirmed link, hours; the chat answers "How many hours did we book last month?" with a number and its Sources, and "What does the TeamOS playbook say about <topic>?" with a cited TeamOS page.
+- If a step fails, the Tech Lead tells the Orchestrator the step and the HTTP status (no response body with real data). The Orchestrator asks the planner for a fix task.
+- Requirement text and acceptance criteria: `docs/requirements.md` (`### REQ-003`, `### REQ-005`, `### REQ-007`, `### REQ-021`, `### REQ-029`, `### REQ-030`, `### REQ-078`, `### REQ-086`).
+
+## Constraints
+- No real data in tickets, logs, PRs or prompts (REQ-078): comments on this item name steps, states and counts only.
+- Never production.
+
+## Out of scope
+- Synthetic demo data in the real tenant (never mixed; see the open question in `docs/plan.md` §13).
+- Code changes (AIAD-315, AIAD-316).
+- Anything not named in the Goal; note it as a comment on the item instead.
+
+## Done when
+- [ ] Given the AIAD-315 deploy summary for Dev, when the Orchestrator reads it, then `moco` and `notion` each have a `backfill` run with status `success` and at least one `incremental` run with `success`, and `core` and `curated` counts are non-zero (REQ-003, REQ-005, REQ-007).
+- [ ] Given the knowledge index, when the summary shows the chunk count, then it is non-zero for TeamOS (REQ-021).
+- [ ] Given the Tech Lead's check (step 9), when they open the pages and ask the two questions, then each shows real, non-empty numbers or a cited page; the Tech Lead records "checked" (no values) on this item (REQ-029, REQ-030).
+- [ ] End-to-end check: the `data` block of the latest `deploy-dev.yml` run summary (`gh run view <id> --log | grep '"data"'`).
+- [ ] Item AIAD-327 moved through `in_progress` → `done` with `node scripts/backlog.mjs`.

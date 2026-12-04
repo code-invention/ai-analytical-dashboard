@@ -2,7 +2,7 @@
 
 **Story:** AIAD-39 · **Requirement IDs:** REQ-027, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:low — UI only. It reads client names from `GET /api/clients`, which AIAD-182 adds (today the path is only in `docs/api/openapi.yaml`). No auth, payments, data migration, infrastructure or production config.
-**Depends on:** AIAD-181 (filter bar, PR #186), AIAD-182 (`GET /api/clients`)
+**Depends on:** AIAD-181 (filter bar, PR #186), AIAD-182 (`GET /api/clients`); AIAD-322 (added 2026-12-04: AIAD-322 restyles `FilterBar.tsx` first)
 **Branch:** `feat/AIAD-300-client-filter-select` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-015 (`project/decisions/adr-015-wcag-reflow-exception.md`)
 **Origin:** Sprint-2 review of 2026-12-03 (AIAD-181, PR #186).

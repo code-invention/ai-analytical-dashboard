@@ -1,0 +1,32 @@
+---
+key: AIAD-318
+type: task
+title: "Restyle the Client 360 page: client header, stat cards and section cards"
+status: backlog
+parent: AIAD-42
+labels:
+  - frontend
+  - risk:low
+  - sprint-2
+estimate: M
+rank: 2112
+---
+## Goal
+Client 360 looks like dashboard template A: a page header with the client name and one badge per linked source, a row of stat cards (hours in the range, open deals, delivery health, linked records), and each source section as a card with a header, a table or chart, and a compact empty state for "no linked record". Today it is a stack of plain boxes.
+
+Brief: [docs/tasks/AIAD-318.md](../../tasks/AIAD-318.md) · Requirements: REQ-030, REQ-076 · Sprint: 2 · Branch: `feat/AIAD-318-client-360-ui`
+
+## Areas likely touched
+- `frontend/src/features/client360/Client360View.tsx` (split into small components in the same folder if it passes 250 lines), `frontend/src/features/client360/strings.ts`, `frontend/src/features/client360/client360.test.tsx`, `frontend/src/routes/clients/$id.tsx` (only for the page container), new `frontend/e2e/screens/aiad-318.spec.ts`.
+
+## Acceptance checks
+- Given a client with all four sources linked, when Client 360 opens, then it shows the header with the client name and four "linked" source badges, four stat cards, the hours chart, the TeamOS summary, the deals table and delivery health (REQ-030).
+- Given a client without a Jira link, when the page opens, then the Jira badge says "no linked record" and the delivery health card shows the compact empty state with the REQ-030 text (REQ-030).
+- Given a 404 or a failed call, when the page opens, then it shows `ErrorState` (retry) or the existing not-found text.
+
+## Dependencies
+- AIAD-313
+- AIAD-314
+
+## Log
+- 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
