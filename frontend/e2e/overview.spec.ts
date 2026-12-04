@@ -39,6 +39,11 @@ test('[REQ-029] [REQ-071] the Management Overview renders every in-scope KPI fro
     route.fulfill({ json: { userId: 'u1', activeTenant: tenants[0], roles: ['management'], tenants } }),
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/freshness', (route) =>
+    route.fulfill({
+      json: ['moco', 'jira', 'hubspot'].map((source) => ({ source, lastSuccessAt: '2026-12-04T10:00:00Z', status: 'ok', message: '' })),
+    }),
+  );
   await page.route('**/api/dashboards', (route) =>
     route.fulfill({ json: [{ id: 'd1', title: overview.title, kind: 'shared', editable: false, prebuilt: true }] }),
   );

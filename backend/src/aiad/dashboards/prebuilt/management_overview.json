@@ -43,6 +43,36 @@
     {
       "spec_version": 1,
       "type": "bar",
+      "title": "Hours per team",
+      "query": {
+        "metric": "hours",
+        "dimensions": [
+          "team"
+        ]
+      },
+      "layout": {
+        "w": 8,
+        "h": 6
+      }
+    },
+    {
+      "spec_version": 1,
+      "type": "bar",
+      "title": "Billable ratio per team",
+      "query": {
+        "metric": "billable_ratio",
+        "dimensions": [
+          "team"
+        ]
+      },
+      "layout": {
+        "w": 4,
+        "h": 6
+      }
+    },
+    {
+      "spec_version": 1,
+      "type": "bar",
       "title": "Hours per person",
       "query": {
         "metric": "hours",
@@ -58,41 +88,11 @@
     {
       "spec_version": 1,
       "type": "bar",
-      "title": "Hours per team",
-      "query": {
-        "metric": "hours",
-        "dimensions": [
-          "team"
-        ]
-      },
-      "layout": {
-        "w": 6,
-        "h": 6
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "bar",
       "title": "Billable ratio per person",
       "query": {
         "metric": "billable_ratio",
         "dimensions": [
           "person"
-        ]
-      },
-      "layout": {
-        "w": 6,
-        "h": 6
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "bar",
-      "title": "Billable ratio per team",
-      "query": {
-        "metric": "billable_ratio",
-        "dimensions": [
-          "team"
         ]
       },
       "layout": {
