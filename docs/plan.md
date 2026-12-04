@@ -396,7 +396,7 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 | AIAD-322 | frontend | low | M | Dashboard detail: header, filter toolbar, widget frames, "Arrange" mode, dialog | 313, 314, 317 |
 | AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 313, 314 |
 | AIAD-324 | frontend | medium | M | Chat answers as safe Markdown, sources as numbered chips; adds `react-markdown`, `remark-gfm` | 320 |
-| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 the KPIs (three, or four if Delivery health becomes a KPI without a spec change), then the per-team and per-person bar charts; page header | 322, 323 |
+| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 three KPIs, then the per-team and per-person bar charts, then Delivery health (hidden when Jira is not enabled); page header | 322, 323 |
 | AIAD-326 | frontend | low | S | Home landing page: start cards, freshness, recent dashboards and conversations | 313, 314 |
 | AIAD-327 | devops, external | high | S | Tech Lead on Dev: enable MOCO and TeamOS, first backfills, confirm links, seed dashboards, check real data | 315, 316 |
 
@@ -434,13 +434,15 @@ Data: AIAD-315 + AIAD-316 → Dev deploy → AIAD-327 (Tech Lead). The first bac
 
 Every UI brief names its board frame and its design-system components. A UI task is done when the PR has Playwright screenshots at 1280×800 and 1536×900 (mocked synthetic data) next to the board frame, with a table of the frame elements ("matches" or "differs: reason"), and no waiver; axe finds 0 serious or critical violations; the existing E2E specs are green; the design-token guard test of AIAD-279 passes. AIAD-314 has no page yet, so its PR has a table of components and design-system READMEs instead of screenshots.
 
-### Open questions for the Tech Lead
+### Tech Lead answers (2026-12-04)
 
-1. **Board screenshots.** Agents can read the board source but cannot render the boards: the board pages load a runtime script that the artifact does not publish, and claude.ai needs a login. The PRs therefore compare the app screenshot with the values in the board source. Does the Tech Lead (or the Orchestrator in a browser) attach a board screenshot to each UI PR, or is the element table enough?
-2. **Reflow.** The request says "plus Reflow per the existing ADR". ADR-015 makes WCAG 1.4.10 Reflow (320 px) an exception and sets 1280 px as the minimum width. The briefs check 1280 px and 1536 px only. Confirm, or the briefs add a 200% text-size screenshot.
-3. **Jira and HubSpot on Dev.** Without credentials, "Deals" and "Delivery health" on the Overview and on Client 360 stay "No data yet". Does the Tech Lead enter the Jira token now (AIAD-327 step 8)? HubSpot waits for access (AIAD-102).
-4. **Synthetic demo tenant.** For sources without access, a separate demo tenant on Dev, filled with the existing `aiad seed-synthetic` command, can show full pages for demos. It never mixes with the real tenant. If the Tech Lead wants it, the planner adds an external IT Operations task (tenant row, group map, seed, seed-dashboards); no code change is needed.
-5. **Home KPIs.** AIAD-326 shows start cards, freshness and recent items, but no KPI numbers (they are on the Management Overview). Confirm.
+1. **Board screenshots.** The Tech Lead took one screenshot per board: `docs/design/boards/` (`04-spacing-grid-layout.png`, `05-components.png` with the readable parts `05-components-1.png` to `05-components-3.png`, `06-interaction-states.png`, `07-navigation.png`, `08-dashboard-templates-a-e.png`, `09-ai-application-b.png`, `10-admin-documents-c-d.png`). UI PRs compare their Playwright screenshots with these files and with the values in the board source. Each open UI brief names its files. Board 11 (Responsive) has no screenshot: it is out of scope (ADR-015).
+2. **Reflow.** The screenshots check 1280 px and 1536 px only (ADR-015). No 200% screenshot.
+3. **No Jira for Code Invention.** There is no Jira token, and there will be none. When the Jira connector is not enabled for the tenant, the UI hides the Jira-based widgets and sections (Delivery health); it does not show "No data yet". AIAD-318 (Client 360), AIAD-325 (Overview) and AIAD-185 (Capacity and Delivery) have the rule. AIAD-325 keeps Delivery health as the full-width last row, so the Overview has three KPIs. AIAD-327 step 8 (Jira credential) is removed. HubSpot (Deals) is not part of this rule.
+4. **Synthetic demo tenant.** No demo tenant and no task for it.
+5. **Home KPIs.** Confirmed as planned in AIAD-326 (no KPI numbers on Home).
+
+AIAD-313 stays risk:medium.
 
 ### Risks of the re-plan
 
