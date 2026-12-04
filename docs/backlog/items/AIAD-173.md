@@ -3,7 +3,7 @@ key: AIAD-173
 type: task
 title: Write the synthetic evaluation set of about 50 cases with 10 or more
   injection cases
-status: in_review
+status: done
 parent: AIAD-92
 labels:
   - qa
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03 (backend-engineer): ready -> in_progress
 - 2026-12-03 (backend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
