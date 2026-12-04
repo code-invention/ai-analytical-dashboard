@@ -12,7 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.dashboards.prebuilt import SYSTEM_OBJECT_ID
-from aiad.dashboards.spec import WidgetSpec
+from aiad.dashboards.spec import WidgetQuery, WidgetSpec
+from aiad.metrics.compiler import widget_sources
 
 
 class NotFoundError(Exception):
@@ -55,10 +56,19 @@ _WIDGETS = text(
 )
 
 
+def _sources(spec: Any) -> list[str]:
+    # Read-only and derived from the metric catalog; a spec that does not validate has none.
+    try:
+        return widget_sources(WidgetQuery.model_validate(spec["query"]))
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
 def _widget_json(row: Any) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "spec": row.spec,
+        "sources": _sources(row.spec),
         "x": row.x,
         "y": row.y,
         "createdBy": row.created_by,
