@@ -96,14 +96,6 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
-    def _require_db_password_outside_dev(self) -> "Settings":
-        if self.aiad_env != "dev" and not self.aiad_app_db_password.get_secret_value():
-            raise ValueError("AIAD_APP_DB_PASSWORD must be set when AIAD_ENV is not dev")
-        if self.aiad_env != "dev" and not self.session_secret.get_secret_value():
-            raise ValueError("SESSION_SECRET must be set when AIAD_ENV is not dev")
-        return self
-
-    @model_validator(mode="after")
     def _require_valid_credentials_key(self) -> "Settings":
         value = self.credentials_encryption_key.get_secret_value()
         if value:
@@ -121,6 +113,8 @@ class Settings(BaseSettings):
         )
 
     def database_url(self) -> URL:
+        if self.aiad_env != "dev" and not self.aiad_app_db_password.get_secret_value():
+            raise ValueError("AIAD_APP_DB_PASSWORD must be set when AIAD_ENV is not dev")
         return self._url(APP_DB_ROLE, self.aiad_app_db_password)
 
     def owner_database_url(self) -> URL:

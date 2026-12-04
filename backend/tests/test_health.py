@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 
@@ -14,6 +15,7 @@ from aiad.config import Settings
 from aiad.health import create_probe_engine, database_is_up, get_db_probe, router
 from aiad.main import create_app
 
+_KEY = base64.b64encode(bytes(range(32))).decode()
 ProbeFactory = Callable[[], Callable[[], Awaitable[None]]]
 
 
@@ -146,24 +148,38 @@ async def test_probe_failure_logs_class_name_but_not_message() -> None:
 @pytest.mark.req("REQ-062")
 @pytest.mark.parametrize("env", ["staging", "production"])
 def test_empty_db_password_is_rejected_outside_dev(env: str) -> None:
+    settings = Settings.model_validate(
+        {"aiad_env": env, "session_secret": "s", "credentials_encryption_key": _KEY}
+    )
     with pytest.raises(ValueError, match="AIAD_APP_DB_PASSWORD"):
-        Settings.model_validate({"aiad_env": env})
+        settings.database_url()
+    with pytest.raises(ValueError, match="AIAD_APP_DB_PASSWORD"):
+        create_app(settings)
 
 
 @pytest.mark.req("REQ-062")
 def test_empty_db_password_is_allowed_in_dev_and_set_password_in_production() -> None:
-    Settings(aiad_env="dev")
-    Settings(
-        aiad_env="production",
-        aiad_app_db_password=SecretStr("pw"),  # noqa: S106
-        session_secret=SecretStr("s"),  # noqa: S106
+    create_app(Settings(aiad_env="dev"))
+    create_app(
+        Settings(
+            aiad_env="production",
+            aiad_app_db_password=SecretStr("pw"),  # noqa: S106
+            session_secret=SecretStr("s"),  # noqa: S106
+            credentials_encryption_key=SecretStr(_KEY),
+        )
     )
 
 
 @pytest.mark.req("REQ-068")
-def test_empty_session_secret_is_rejected_outside_dev() -> None:
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_empty_session_secret_is_rejected_outside_dev(env: str) -> None:
+    settings = Settings(
+        aiad_env=env,
+        aiad_app_db_password=SecretStr("pw"),  # noqa: S106
+        credentials_encryption_key=SecretStr(_KEY),
+    )
     with pytest.raises(ValueError, match="SESSION_SECRET"):
-        Settings(aiad_env="production", aiad_app_db_password=SecretStr("pw"))  # noqa: S106
+        create_app(settings)
 
 
 @pytest.mark.req("REQ-062")
