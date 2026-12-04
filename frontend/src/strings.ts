@@ -37,7 +37,6 @@ export const widgetStrings = {
   showAsTable: 'Show as table',
   loadingChart: 'Loading chart',
   noData: 'No data',
-  tableScroll: '(scrollable table)',
   emptyTitle: 'No data yet',
   emptyDescription: 'This widget has no data for the selected filters.',
   notConnected: 'The source is not connected yet.',

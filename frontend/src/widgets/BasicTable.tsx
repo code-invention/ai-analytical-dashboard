@@ -1,4 +1,3 @@
-import { widgetStrings as s } from '@/strings';
 import { EmptyWidget } from './WidgetStates';
 import type { QueryResult } from './types';
 
@@ -9,12 +8,7 @@ export function BasicTable({ data, caption }: { data: QueryResult; caption: stri
   // A column is numeric when every filled cell is a number: it aligns right in the mono font.
   const numericColumns = data.columns.map((_, j) => data.rows.every((r) => r[j] == null || numeric(r[j])));
   return (
-    <div
-      className="overflow-x-auto rounded-lg border border-border-default"
-      tabIndex={0}
-      role="region"
-      aria-label={`${caption} ${s.tableScroll}`}
-    >
+    <div className="overflow-x-auto rounded-lg border border-border-default">
       <table className="w-full text-left text-body">
         <caption className="sr-only">{caption}</caption>
         <thead>
