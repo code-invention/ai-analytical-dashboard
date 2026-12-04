@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-327.md](../../tasks/AIAD-327.md) · Requirements: REQ-00
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): brief updated: no Jira token for Code Invention, step 8 removed; no demo tenant (Tech Lead, docs/plan.md §13)

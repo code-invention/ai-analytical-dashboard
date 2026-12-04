@@ -20,7 +20,8 @@ Dev shows real Code Invention data: the MOCO (users, absences, time entries) and
   - TeamOS has no sensitive pages: no excluded pages are needed (gap 3).
   - MOCO areas: with no config row, the default is on for users, absences and time entries only (`DEFAULT_ON` in `backend/src/aiad/connectors/moco/areas.py`). `aiad moco-areas set` is needed only if `aiad moco-areas show <tenant>` differs (gap 5).
   - Nothing enqueues a first backfill automatically: the Admin queues it, and it waits for `BACKFILL_QUIET_HOURS`. Incremental polls start only after a successful backfill.
-  - Jira and HubSpot: no credentials on Dev (AIAD-102). Without them, "Deals" and "Delivery health" stay empty ("No data yet").
+  - Jira: Code Invention has no Jira token, and it will not get one (Tech Lead, 2026-12-04). The Jira connector stays off for this tenant. The UI hides the Jira-based widgets and sections (Delivery health) when the Jira connector is not enabled (AIAD-318, AIAD-325). The check in step 9 does not expect Delivery health.
+  - HubSpot: no access on Dev yet (AIAD-102). Without it, "Deals" stays empty ("No data yet").
 - The API source name of TeamOS is `teamos` (`API_TO_INTERNAL` in `backend/src/aiad/admin/connectors.py`); `notion` answers 404. The CLI steps run in the one-off `migrate` container: in `deploy/compose.yaml`, only `migrate` and `db` get the owner database password, and `api` does not. The `data-status` step in `deploy/deploy.sh` uses the same pattern (AIAD-315).
 - Progress 2026-12-04: steps 1, 2 and 4 are done (PUT and test 200, both backfills queued 202). Next: step 5 after the first backfill.
 - Steps (Tech Lead, browser console on https://aiad-dev.code-invention.com as Admin of the Code Invention tenant; the CSRF header as in the 2026-12-01 credential step):
@@ -31,7 +32,7 @@ Dev shows real Code Invention data: the MOCO (users, absences, time entries) and
   5. Next day: the Orchestrator reads the AIAD-315 `data` block of the latest Dev deploy (or triggers a no-change redeploy) and comments the per-connector status on this item.
   6. Links for Client 360: `GET /api/admin/link-suggestions` lists the link suggestions; confirm the right ones with `POST /api/admin/link-suggestions/{id}/confirm` (`backend/src/aiad/admin/links.py`) (TeamOS client ↔ MOCO time-entry project, REQ-017). Without confirmed links, Client 360 shows "no linked record" for MOCO.
   7. IT Operations: `docker compose run --rm -T migrate aiad seed-dashboards <tenant>` (after AIAD-325 for the new layout).
-  8. Optional, if the Tech Lead wants Deals and Delivery health: enter the Jira credential (`PUT /api/admin/connectors/jira/credentials`, `PUT /api/admin/connectors/jira` with `enabled` and `projects`) per AIAD-102; HubSpot only when access exists.
+  8. Removed (Tech Lead, 2026-12-04): no Jira credential step. Code Invention has no Jira token. HubSpot follows only when access exists (AIAD-102).
   9. Check (Tech Lead, not agents): the Management Overview shows non-zero Hours and Billable ratio; Client 360 of one TeamOS client shows its TeamOS summary and, with a confirmed link, hours; the chat answers "How many hours did we book last month?" with a number and its Sources, and "What does the TeamOS playbook say about <topic>?" with a cited TeamOS page.
 - If a step fails, the Tech Lead tells the Orchestrator the step and the HTTP status (no response body with real data). The Orchestrator asks the planner for a fix task.
 - Requirement text and acceptance criteria: `docs/requirements.md` (`### REQ-003`, `### REQ-005`, `### REQ-007`, `### REQ-021`, `### REQ-029`, `### REQ-030`, `### REQ-078`, `### REQ-086`).
@@ -41,7 +42,8 @@ Dev shows real Code Invention data: the MOCO (users, absences, time entries) and
 - Never production.
 
 ## Out of scope
-- Synthetic demo data in the real tenant (never mixed; see the open question in `docs/plan.md` §13).
+- Synthetic demo data and a synthetic demo tenant. The Tech Lead decided (2026-12-04): no demo tenant and no task for it (`docs/plan.md` §13).
+- Jira credentials and the Jira connector (no Jira token for Code Invention).
 - Code changes (AIAD-315, AIAD-316).
 - Anything not named in the Goal; note it as a comment on the item instead.
 
