@@ -3,10 +3,11 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage
-from langchain_core.tools import tool
+from langchain_core.tools import BaseTool, StructuredTool, tool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.test_graph import call, model
@@ -25,6 +26,24 @@ def get_metric(name: str) -> str:
             "value": 42,
         }
     )
+
+
+def real_get_metric(draft: bool) -> BaseTool:
+    """A tool with the output shape of the real `get_metric`: a dict with a string `metric`."""
+
+    async def run(name: str) -> dict[str, Any]:
+        return {
+            "metric": name,
+            "columns": ["total"],
+            "rows": [[42]],
+            "definitionVersion": 2,
+            "definitionStatus": "draft" if draft else "approved",
+            "draftDefinition": draft,
+            "freshness": [{"source": "moco", "lastSuccessAt": "2026-12-01T06:00:00Z"}],
+            "filterNotes": [],
+        }
+
+    return StructuredTool.from_function(coroutine=run, name="get_metric", description="Metric.")
 
 
 @tool
@@ -82,6 +101,26 @@ async def test_req036_sources_come_before_done_with_metric_freshness_and_queries
     assert sources["freshness"][0]["source"] == "moco"
     assert sources["toolCalls"] == ["get_metric", "run_curated_sql"]
     assert "select 1" in sources["queries"][0]
+
+
+@pytest.mark.req("REQ-036")
+@pytest.mark.parametrize("draft", [True, False])
+async def test_req036_real_get_metric_shape_fills_sources_metrics(draft: bool) -> None:
+    m = model(call("hours"), AIMessage("Hours are 42."))
+    graph = build_graph(m, [real_get_metric(draft)], InMemorySaver())
+    events = await collect(run_events(graph, "Hours?", "t1"))
+    sources = next(e for e in events if e["event"] == "sources")["sources"]
+    assert sources["metrics"] == [{"key": "hours", "version": 2, "draft": draft}]
+    assert sources["freshness"][0]["lastSuccessAt"] == "2026-12-01T06:00:00Z"
+
+
+@pytest.mark.req("REQ-036")
+async def test_req036_a_result_without_metric_leaves_sources_metrics_empty() -> None:
+    m = model(tool_call("run_curated_sql", {"query": "select 1"}, "y"), AIMessage("Done."))
+    graph = build_graph(m, [run_curated_sql], InMemorySaver())
+    events = await collect(run_events(graph, "Q", "t1"))
+    sources = next(e for e in events if e["event"] == "sources")["sources"]
+    assert sources["metrics"] == []
 
 
 @pytest.mark.req("REQ-036")

@@ -2,7 +2,7 @@
 key: AIAD-299
 type: task
 title: Show the sources of an answer reopened from chat history
-status: backlog
+status: ready
 parent: AIAD-48
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-299.md](../../tasks/AIAD-299.md) · Requirements: REQ-03
 
 ## Log
 - 2026-12-03 (planner): created (sprint-2 review 2026-12-03 of AIAD-171, PR #187)
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
