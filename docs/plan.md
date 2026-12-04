@@ -450,6 +450,17 @@ Added later on 2026-12-04 (Tech Lead decision 2026-12-04, relayed by the Orchest
 
 AIAD-313 stays risk:medium.
 
+### Follow-ups (Tech Lead decisions 2026-12-04, relayed by the Orchestrator)
+
+| Key | Rank | Lane | Risk | Est | Scope | Depends on |
+| --- | --- | --- | --- | --- | --- | --- |
+| AIAD-335 | 2125 | frontend, backend | low | M | Each widget in the dashboard API names its sources; `DashboardView` hides Jira and HubSpot widgets unless `/api/freshness` lists the source (gap from PR #228) | none |
+| AIAD-336 | 2126 | frontend | medium | S | No Markdown images in chat answers; `[REQ-049]` test tag restored (PR #230) | none |
+| AIAD-337 | 2127 | frontend | low | S | Flaky `grid.spec.ts:81`: drags at the grid snap threshold; fix at the root cause, no retry | none |
+| AIAD-338 | 2128 | frontend | low | M | Widget skeleton, error with Retry and not-connected states on the dashboard page; stray `aiad-318-*.png` removed (PRs #229, #228) | none |
+
+AIAD-325 now depends on AIAD-335 (the hide rule lives in `DashboardView`) and is back in `backlog`. AIAD-335 and AIAD-338 share `routes/dashboards/$id.tsx` and its route test: not in one batch. Only AIAD-337 edits `grid.spec.ts`. Decided for the resume tasks: the lock wait is `AI_ANSWER_TIMEOUT_SECONDS + 15` s (AIAD-309); a user without the Management role ends the job `done` with no retry (AIAD-309); the REQ-081 fair-share gap is recorded in the architecture, with no limiter task (AIAD-312).
+
 ### Risks of the re-plan
 
 | Risk | Effect | Mitigation |

@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-334.md](../../tasks/AIAD-334.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created
 - 2026-12-04 (planner): Created by the planner from the second review of PR #226 (2026-12-04): split from AIAD-309.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): Tech Lead decisions 2026-12-04 recorded in AIAD-309 and AIAD-312 (lock wait bound, no fair-share limiter); no change to this brief.
