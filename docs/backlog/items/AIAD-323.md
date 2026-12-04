@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-323.md](../../tasks/AIAD-323.md) · Requirements: REQ-02
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): depends on AIAD-313 too (review of PR #209: the widget states use the shell icons package)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
