@@ -56,7 +56,7 @@ describe('Button', () => {
         <a href="/x">Go</a>
       </Button>,
     );
-    expect(screen.getByRole('link', { name: 'Go' })).toHaveClass('inline-flex', 'bg-bg-surface');
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveClass('inline-flex', 'bg-action-primary');
   });
 });
 

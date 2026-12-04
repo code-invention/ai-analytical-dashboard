@@ -32,6 +32,8 @@ export function Tabs({ tabs, value, onChange, 'aria-label': label }: TabsProps) 
     <div role="tablist" aria-label={label} className="flex gap-6 border-b border-border-default">
       {tabs.map((tab, i) => {
         const selected = tab.id === value;
+        // Without a match the first tab stays reachable by keyboard.
+        const focusable = selected || (i === 0 && !tabs.some((t) => t.id === value));
         return (
           <button
             key={tab.id}
@@ -41,7 +43,7 @@ export function Tabs({ tabs, value, onChange, 'aria-label': label }: TabsProps) 
             type="button"
             role="tab"
             aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={focusable ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(

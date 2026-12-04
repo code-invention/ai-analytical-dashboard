@@ -23,7 +23,7 @@ const buttonVariants = cva(
         lg: 'h-11 px-4.5 text-body-lg',
       },
     },
-    defaultVariants: { variant: 'secondary', size: 'md' },
+    defaultVariants: { variant: 'primary', size: 'md' },
   },
 );
 
@@ -53,7 +53,12 @@ export function Button({
   const classes = cn(buttonVariants({ variant: resolvedVariant, size: resolvedSize }), className);
   if (asChild) {
     return (
-      <Slot className={classes} {...props}>
+      <Slot
+        className={classes}
+        aria-disabled={disabled || loading || undefined}
+        aria-busy={loading || undefined}
+        {...props}
+      >
         {children}
       </Slot>
     );
