@@ -3,7 +3,7 @@ key: AIAD-313
 type: task
 title: "Build the app shell from the design boards: sidebar, top bar with
   breadcrumbs and account menu, page container and page header"
-status: in_progress
+status: in_review
 parent: AIAD-95
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2101
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/213
 ---
 ## Goal
 Every page sits in the Code Invention app shell: a 256 px sidebar with the product mark, the tenant switch and the primary navigation, a 56 px top bar with breadcrumbs, the freshness indicator and an account menu, and a content area (max 1440 px, padding `space-8`) that starts with a shared page header. Today the app has a plain top nav with text links.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-313.md](../../tasks/AIAD-313.md) · Requirements: REQ-08
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
+- 2026-12-04 (frontend-engineer): in_progress -> in_review
