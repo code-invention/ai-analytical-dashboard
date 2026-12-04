@@ -3,7 +3,7 @@ key: AIAD-176
 type: task
 title: Add the approvals API that applies an AI widget only after a matching
   user approval
-status: in_progress
+status: in_review
 parent: AIAD-55
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2260
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/203
 ---
 ## Goal
 `GET /api/approvals`, `POST /api/approvals/{id}/approve|reject`; approve records `app.widget_proposal` (spec hash, status, approver), resumes the graph, and the API (role `aiad_app`, not `aiad_ai`) writes the widget only if the approval matches the same user and spec hash; reject changes nothing; both write an audit event.
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-176.md](../../tasks/AIAD-176.md) · Requirements: REQ-04
 - 2026-11-10 (planner): created
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
