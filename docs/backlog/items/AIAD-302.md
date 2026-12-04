@@ -3,7 +3,7 @@ key: AIAD-302
 type: task
 title: Send the dashboard ID with chat messages and turn on propose_widget for
   dashboard chats
-status: in_progress
+status: in_review
 parent: AIAD-54
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2255
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/204
 ---
 ## Goal
 A chat opened from a dashboard sends `dashboardId` with each message (API, OpenAPI, chat panel). When the user owns that dashboard, the AIAD-301 builder binds `propose_widget`, so the agent can propose a widget and the stream emits a `proposal` event. Without the ID, chat works as before.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-302.md](../../tasks/AIAD-302.md) · Requirements: REQ-04
 - 2026-12-03 (planner): risk:medium -> risk:high (PR #196 review finding 5: authorization check on a client-sent dashboard ID; widget specs go to the model provider). Access check uses dashboards.service._find and row.own, not _owned (finding 4).
 - 2026-12-03 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
