@@ -2,7 +2,7 @@
 key: AIAD-305
 type: task
 title: Show Client 360 source records as links to the source systems
-status: backlog
+status: ready
 parent: AIAD-42
 labels:
   - frontend
@@ -44,3 +44,4 @@ Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: A
 ## Log
 - 2026-12-03 (planner): created
 - 2026-12-03 (planner): Created by the planner on Tech Lead request 2026-12-03 (PR #195 review finding 1; plain text accepted for now). Do not start: needs a brief first.
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
