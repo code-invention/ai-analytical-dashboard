@@ -31,3 +31,4 @@ Parent: AIAD-67 (REQ-055, record all AI activity in the audit log). Related: AIA
 ## Log
 - 2026-12-03 (planner): created
 - 2026-12-03 (planner): Created by the planner on Tech Lead request 2026-12-03 (PR #192 review finding 4). Do not start: needs a design decision and a brief first.
+- 2026-12-04 (orchestrator): Tech Lead decision: option A1, marker-only summary (relayed by the main session). One app.audit_event row per refused call with the existing schema: status failed, step type tool_call (sql for run_curated_sql), tool_name validated against [A-Za-z0-9_.-]{1,64} or stored as unknown, summary holds only the marker refused:not_in_allowlist or refused:sensitive_sql, no refused SQL text. No migration, risk:medium. Start in the next /sprint batch.
