@@ -50,6 +50,24 @@ describe('Markdown', () => {
     expect(screen.getByText('bad')).toBeInTheDocument();
   });
 
+  it('[REQ-069] renders a Markdown image as its alt text, never an img', () => {
+    const { container } = render(
+      <Markdown>{'![chart](https://evil.test/p.png?d=secret)\n\n![x](data:image/png;base64,AAAA)'}</Markdown>,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('chart')).toBeInTheDocument();
+    expect(container.innerHTML).not.toMatch(/evil.test/);
+  });
+
+  it('[REQ-069] keeps the link around an image and labels it with the alt text', () => {
+    const { container } = render(<Markdown>{'[![logo](https://evil.test/x.png)](https://example.test/page)'}</Markdown>);
+    const link = screen.getByRole('link', { name: 'logo' });
+    expect(link).toHaveAttribute('href', 'https://example.test/page');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(container.querySelector('img')).toBeNull();
+  });
+
   it('[REQ-069] opens safe links in a new tab with noopener', () => {
     render(<Markdown>{'[docs](https://example.test/a) [mail](mailto:a@example.test)'}</Markdown>);
     const link = screen.getByRole('link', { name: 'docs' });
