@@ -31,7 +31,11 @@ async def test_req013_connector_state_and_last_run_per_job_type(owner_engine: As
 
 async def test_req013_job_counts_per_kind_and_state(owner_engine: AsyncEngine) -> None:
     jobs = (await _tenant(owner_engine))["jobs"]
-    assert jobs == {"sync.incremental": {"queued": 2}, "sync.backfill": {"failed": 1}}
+    assert jobs == {
+        "sync.incremental": {"queued": 2},
+        "sync.backfill": {"failed": 1},
+        "other": {"queued": 2},
+    }
 
 
 async def test_req013_table_counts_cover_raw_core_and_curated(owner_engine: AsyncEngine) -> None:
@@ -48,6 +52,7 @@ async def test_req013_table_counts_cover_raw_core_and_curated(owner_engine: Asyn
     assert tables["core.time_entry"] == 0
 
 
+@pytest.mark.req("REQ-078")
 async def test_req078_output_holds_no_seeded_name_or_error_text(owner_engine: AsyncEngine) -> None:
     out = json.dumps(await data_status(owner_engine))
     for name in SECRET_NAMES:

@@ -97,7 +97,8 @@ async def data_status(engine: AsyncEngine) -> dict[str, Any]:
     raw_counts = {(tenant, source): n for tenant, source, n in raw}
     job_counts: dict[str, dict[str, dict[str, int]]] = defaultdict(lambda: defaultdict(dict))
     for tenant, kind, status, n in jobs:
-        job_counts[tenant][_safe(kind)][status] = n
+        bucket = job_counts[tenant][_safe(kind)]
+        bucket[status] = bucket.get(status, 0) + n
     return {
         "tenants": [
             {

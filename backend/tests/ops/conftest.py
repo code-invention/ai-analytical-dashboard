@@ -42,6 +42,9 @@ SEED = (
     " (:t, 'low', 'sync.incremental', 'queued'), (:t, 'low', 'sync.incremental', 'queued')",
     "INSERT INTO app.job (tenant_id, lane, kind, status, finished_at, last_error) VALUES"
     " (:t, 'low', 'sync.backfill', 'failed', now(), 'Zora Quillfeather broke it')",
+    # Two kinds that are not identifiers both count under "other".
+    "INSERT INTO app.job (tenant_id, lane, kind, status) VALUES"
+    " (:t, 'low', 'odd kind 1', 'queued'), (:t, 'low', 'odd kind 2', 'queued')",
     "INSERT INTO core.person (tenant_id, name) VALUES (:t, 'Zora Quillfeather')",
     "INSERT INTO core.client (tenant_id, source, source_id, name)"
     " VALUES (:t, 'moco', 'c1', 'Client Mossgrove')",
