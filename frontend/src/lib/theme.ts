@@ -11,10 +11,31 @@ export function chartColors(): string[] {
   return CHART_VARS.map(token);
 }
 
+// Quiet chart rules (design system Chart): mono muted axis labels, subtle gridlines, legend above, tooltip as a small card.
 export function chartTextStyle() {
   const fontFamily = token('--font-sans');
+  const mono = token('--font-mono');
   const label = token('--text-secondary');
+  const muted = token('--text-muted');
   const line = token('--border-default');
-  const axis = { axisLabel: { color: label, fontFamily }, axisLine: { lineStyle: { color: line } }, nameTextStyle: { color: label, fontFamily } };
-  return { textStyle: { color: label, fontFamily }, xAxis: axis, yAxis: axis, legend: { textStyle: { color: label, fontFamily } } };
+  const grid = token('--border-subtle');
+  const surface = token('--bg-surface');
+  const axis = {
+    axisLabel: { color: muted, fontFamily: mono },
+    axisLine: { lineStyle: { color: line } },
+    nameTextStyle: { color: muted, fontFamily: mono },
+    splitLine: { lineStyle: { color: grid } },
+  };
+  return {
+    textStyle: { color: label, fontFamily },
+    xAxis: { ...axis, splitLine: { show: false } },
+    yAxis: axis,
+    legend: { textStyle: { color: label, fontFamily } },
+    tooltip: {
+      backgroundColor: surface,
+      borderColor: line,
+      borderWidth: 1,
+      textStyle: { color: label, fontFamily },
+    },
+  };
 }

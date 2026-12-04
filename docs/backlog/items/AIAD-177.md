@@ -2,7 +2,7 @@
 key: AIAD-177
 type: task
 title: Show AI widget previews in the chat with approve and reject
-status: backlog
+status: ready
 parent: AIAD-54
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-177.md](../../tasks/AIAD-177.md) · Requirements: REQ-04
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): depends on AIAD-320, AIAD-324 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-320 and AIAD-324 restyle the chat message and sources components first; build the proposal card with the AIAD-314 components); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
