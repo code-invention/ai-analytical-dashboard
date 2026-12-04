@@ -1,13 +1,15 @@
 # AIAD-303: Decide how to audit refused agent tool calls, then implement it
 
-**Story:** AIAD-67 · **Requirement IDs:** REQ-055 · **Labels:** backend · **Estimate:** S (options A1, B, C) or M (option A2) · **Sprint:** 2
-**Risk:** risk:medium — Changes what the audit trail or the structured log records for the agent. Options A1, B and C add no migration, no auth logic, no new personal data and no config. **Option A2 adds a data migration: if the Tech Lead picks A2, the Orchestrator relabels the item `risk:high` before it starts.**
+**Story:** AIAD-67 · **Requirement IDs:** REQ-055 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
+**Risk:** risk:medium — Changes what the audit trail records for the agent. Option A1 adds no migration, no auth logic, no new personal data and no config.
 **Depends on:** AIAD-168 (agent guards, PR #192, done), AIAD-160 (audit callback, done)
 **Branch:** `feat/AIAD-303-audit-refused-tool-calls` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 **Origin:** PR #192 (AIAD-168) review, finding 4. Tech Lead request of 2026-12-03.
 
-## This is a decision task first
+**Decision (2026-12-04): option A1, marker-only summary.** The Tech Lead decision is in the Log of `docs/backlog/items/AIAD-303.md`. One `app.audit_event` row per refused call with the existing schema: `status = failed`, step type `tool_call` (`sql` for `run_curated_sql`), `tool_name` validated against `[A-Za-z0-9_.-]{1,64}` or stored as `unknown`, `input_summary` exactly `refused:not_in_allowlist` or `refused:sensitive_sql`, no refused SQL text. No migration, no log-event change. The options table below is kept as background only.
+
+## This is a decision task first (decided: A1)
 This task needs a Tech Lead decision before any code. The planner does not decide it.
 
 1. The Orchestrator gives the options below to the Tech Lead and records the answer in the Log of `docs/backlog/items/AIAD-303.md` (for example `2026-12-05 (orchestrator): Tech Lead decision: option A1`).
@@ -45,10 +47,9 @@ Points that apply to every audit-row option (A1, A2, C):
 - Tokens, cost and duration are 0 for a refused call. A failed audit write fails the run, the same as for every other audit row (`raise_error = True`).
 
 ## Files to change (after the decision)
-- All options: `backend/src/aiad/agent/graph.py` (`run_tools`, refusal path), `backend/tests/agent/test_graph.py` or `backend/tests/agent/test_injection.py`.
-- A1, A2, C: `backend/src/aiad/audit/callback.py`, `backend/tests/audit/test_audit.py`.
-- A2 only: `backend/src/aiad/audit/writer.py` (`Status`), a new Alembic migration in `backend/migrations/versions/` that replaces the `status` CHECK of `app.audit_event` (keep RLS, grants and append-only rules unchanged), and its upgrade and downgrade test.
-- B, C: `backend/src/aiad/logging.py` (`ALLOWED_FIELDS`, `_STRING_FIELDS`: `tool_name` as `[a-z][a-z0-9_]{0,63}`, `reason` as `not_in_allowlist|sensitive_sql`), `backend/tests/test_logging.py`.
+- `backend/src/aiad/agent/graph.py` (`run_tools`, refusal path), `backend/tests/agent/test_graph.py` or `backend/tests/agent/test_injection.py`.
+- `backend/src/aiad/audit/callback.py`, `backend/tests/audit/test_audit.py`.
+- Not changed (option A1): `backend/src/aiad/audit/writer.py`, migrations, `backend/src/aiad/logging.py`.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/`, `deploy/`, `eval/cases/`.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
@@ -57,23 +58,21 @@ Points that apply to every audit-row option (A1, A2, C):
 - No question text, answer text, tool result or SQL text in a log event (REQ-070, REQ-077). Add a key to `ALLOWED_FIELDS` only with a strict pattern in `_STRING_FIELDS`.
 - Do not weaken the guard: a refused call must still never run, and the model must still get `NOT_ALLOWED`.
 - Do not change the RLS policies, grants or append-only rules of `app.audit_event`.
-- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows. With A2, the ADR is a separate PR (Tech Lead merge path).
+- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency.
 
 ## Out of scope
-- The Admin audit screen (REQ-056) and AI usage queries (REQ-059), except the change that A2 makes necessary to accept the new status. Note other gaps as a comment on the item.
+- The Admin audit screen (REQ-056) and AI usage queries (REQ-059). Note gaps as a comment on the item.
 - Refusals by the cap guard (`guard` node, REQ-060). They end the turn before any tool call and are not part of this task.
 - Changes to the allowlist or the sensitive-name rule.
 
 ## Done when
-- [ ] The Tech Lead decision is in the Log of `docs/backlog/items/AIAD-303.md`. With A2: the ADR PR is merged.
-- [ ] Given a model call to a tool outside the fixed set, when `run_tools` runs, then the tool does not run, the model gets `NOT_ALLOWED`, and the chosen record exists with reason `not_in_allowlist`, the tenant, the user and the request ID (REQ-055).
-- [ ] Given a `run_curated_sql` call that names a sensitive column, when `run_tools` runs, then the query does not run and the chosen record exists with reason `sensitive_sql`. The record holds no SQL text unless the decision says so.
-- [ ] Given a turn with one allowed and one refused call, when it ends, then the allowed call has its normal audit row and the refused call has exactly one record.
-- [ ] Given a requested tool name with characters outside `[A-Za-z0-9_.-]` or longer than 64 characters, when it is recorded, then the record stores `unknown`.
-- [ ] (B, C) Given a refusal, when the log event is written, then it passes the redaction filter and holds only allow-listed keys.
-- [ ] (A2) The migration upgrades and downgrades on a test database; `app.audit_event` still rejects UPDATE and DELETE by `aiad_app`.
+- [ ] The Tech Lead decision (option A1, marker-only) is in the Log of `docs/backlog/items/AIAD-303.md` (done 2026-12-04).
+- [ ] Given a model call to a tool outside the fixed set, when `run_tools` runs, then the tool does not run, the model gets `NOT_ALLOWED`, and exactly one `app.audit_event` row exists with `status = failed`, `step_type = tool_call`, `input_summary` exactly `refused:not_in_allowlist`, and the tenant, the user and the request ID (REQ-055).
+- [ ] Given a `run_curated_sql` call that names a sensitive column, when `run_tools` runs, then the query does not run and exactly one row exists with `status = failed`, `step_type = sql`, `tool_name = run_curated_sql` and `input_summary` exactly `refused:sensitive_sql`. No row holds the SQL text.
+- [ ] Given a turn with one allowed and one refused call, when it ends, then the allowed call has its normal audit row and the refused call has exactly one row.
+- [ ] Given a requested tool name with characters outside `[A-Za-z0-9_.-]` or longer than 64 characters, when it is recorded, then the row stores `tool_name = unknown`.
 - [ ] Tests: pytest; names contain REQ-055. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-055")`), so `node scripts/trace.mjs` links it.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_graph.py tests/agent/test_injection.py tests/audit/test_audit.py tests/test_logging.py`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_graph.py tests/agent/test_injection.py tests/audit/test_audit.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
 - [ ] Item AIAD-303 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
