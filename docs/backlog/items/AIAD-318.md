@@ -2,7 +2,7 @@
 key: AIAD-318
 type: task
 title: "Restyle the Client 360 page: client header, stat cards and section cards"
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-318.md](../../tasks/AIAD-318.md) · Requirements: REQ-03
 - 2026-12-04 (planner): brief updated: hide the HubSpot (Deals) parts when the HubSpot connector is not enabled; fixed REQ-032 "at risk" thresholds accepted until AIAD-44; decision source of the Jira rule (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
 - 2026-12-04: ready -> in_progress
 - 2026-12-04: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
