@@ -36,6 +36,7 @@ function renderGrid(editable: boolean, list = widgets) {
         dashboardId="d1"
         widgets={list}
         editable={editable}
+        arrange={editable}
         renderWidget={(w) => <p>{`Content of ${w.spec.title}`}</p>}
       />
     </QueryClientProvider>,
@@ -150,7 +151,7 @@ it('[REQ-026] encodes the dashboard id in the layout path', async () => {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <DashboardGrid dashboardId="../x" widgets={widgets} editable renderWidget={(w) => <p>{w.spec.title}</p>} />
+      <DashboardGrid dashboardId="../x" widgets={widgets} editable arrange renderWidget={(w) => <p>{w.spec.title}</p>} />
     </QueryClientProvider>,
   );
   await userEvent.click(within(group('Hours billed')).getByRole('button', { name: 'Move right' }));
@@ -180,4 +181,14 @@ it('[REQ-026] sends layout saves one at a time, in order', async () => {
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(savedBody()).toContainEqual({ widgetId: 'w1', x: 2, y: 0, w: 4, h: 3 });
   expect(maxActive).toBe(1);
+});
+
+it('[REQ-033] an editable grid without Arrange shows no layout button', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DashboardGrid dashboardId="d1" widgets={widgets} editable renderWidget={(w) => <p>{w.spec.title}</p>} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('article', { name: 'Hours billed' })).toBeInTheDocument();
+  expect(screen.queryByRole('button')).toBeNull();
 });
