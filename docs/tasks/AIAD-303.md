@@ -7,14 +7,7 @@
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 **Origin:** PR #192 (AIAD-168) review, finding 4. Tech Lead request of 2026-12-03.
 
-**Decision (2026-12-04): option A1, marker-only summary.** The Tech Lead decision is in the Log of `docs/backlog/items/AIAD-303.md`. One `app.audit_event` row per refused call with the existing schema: `status = failed`, step type `tool_call` (`sql` for `run_curated_sql`), `tool_name` validated against `[A-Za-z0-9_.-]{1,64}` or stored as `unknown`, `input_summary` exactly `refused:not_in_allowlist` or `refused:sensitive_sql`, no refused SQL text. No migration, no log-event change. The options table below is kept as background only.
-
-## This is a decision task first (decided: A1)
-This task needs a Tech Lead decision before any code. The planner does not decide it.
-
-1. The Orchestrator gives the options below to the Tech Lead and records the answer in the Log of `docs/backlog/items/AIAD-303.md` (for example `2026-12-05 (orchestrator): Tech Lead decision: option A1`).
-2. If the decision is A2, the audit model changes. Then the solution architect writes an ADR (or an amendment to ADR-006) in `project/decisions/`. That path is a Tech Lead merge path, so the ADR goes in its own PR that the Tech Lead merges. The implementation PR starts after that merge.
-3. **Engineer: before you write code, read the Log of the item. If it has no recorded Tech Lead decision, stop and report to the Orchestrator. Do not pick an option yourself.**
+**Decided 2026-12-04: A1 (see item Log).** Marker-only summary, no migration, no log-event change. The Done-when checks below give the exact row. The options table below is background only.
 
 ## Goal
 When the agent guard refuses a tool call, a durable record shows who asked, in which tenant and request, which tool the model asked for, and why the guard refused it. The record holds no answer text and no question text beyond what the audit log already holds today (REQ-055, OQ-05).

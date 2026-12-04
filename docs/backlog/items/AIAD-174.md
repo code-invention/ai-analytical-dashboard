@@ -13,7 +13,7 @@ estimate: M
 rank: 2240
 ---
 ## Goal
-The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set, Staging also the management set per onboarded tenant) and fails the deploy on a failed run.
+The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set) and fails the deploy on a failed run. The Staging management set per onboarded tenant is out of scope (see the brief): REQ-080's per-tenant Staging criterion stays partial until a follow-up item exists.
 
 Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-041, REQ-080, REQ-072 · Sprint: 2 · Branch: `ci/AIAD-174-eval-in-deploy-script`
 
@@ -32,6 +32,7 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 
 ## Dependencies
 - AIAD-173
+- AIAD-172
 - AIAD-110
 
 ## Log

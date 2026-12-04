@@ -8,7 +8,7 @@
 **ADRs:** ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-013 (`project/decisions/adr-013-ai-evaluation-on-deploy.md`)
 
 ## Goal
-The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set, Staging also the management set per onboarded tenant) and fails the deploy on a failed run. The api image contains the synthetic case files, and the api service has the environment that the synthetic run needs, so the run on Dev prints a score and does not skip.
+The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set) and fails the deploy on a failed run. The Staging management set per onboarded tenant is not part of this task (see Out of scope): REQ-080's per-tenant Staging criterion stays partial until a follow-up item exists. The api image contains the synthetic case files, and the api service has the environment that the synthetic run needs, so the run on Dev prints a score and does not skip.
 
 ## Context
 - Why the eval skips today: the Dev deploy of `b8cc0db` logged `WARNING: no evaluation cases found, eval skipped (tenant eval)`.
@@ -35,7 +35,7 @@ The deploy script runs `aiad eval` inside the environment after the health check
 - The deploy jobs stop after 45 minutes (AIAD-238), and `deploy.sh` has no trap, so a timeout can stop a remote step half-way. Measure the eval run time on Dev; if the full set comes near the limit, set `EVAL_SMOKE_CASES` on Dev and Staging (PR #35 review).
 - Remove the `aiad eval --help` check from `deploy/deploy.sh` (AIAD-110, PR #28 review). The evaluation always runs after the health check, and any failure, including a failed `exec`, fails the deploy.
 - A `NO_CASES_WARNING` line in the eval output fails the `eval` step, even when the exit code is 0.
-- Add only the variables that the synthetic run needs to the `api` service. The api container is on the proxy network, so every extra password there widens what a compromise of the api exposes. Name each new variable and the reason for it in the PR body.
+- Add only the variables that the synthetic run needs to the `api` service. The api serves user requests and has egress (networks `app`, `internal`, `egress` in `deploy/compose.yaml`), so every extra password there widens what a compromise of the api exposes. Name each new variable and the reason for it in the PR body.
 - This PR changes `.github/workflows/`. Per the `code-host` skill (ADR-014), a PR that changes `.github/workflows/` ends with a local commit and merges as a batch of one. If the agent token cannot push or merge a workflow change, the Tech Lead pushes or merges it. Stop and report to the Orchestrator in that case.
 - In the build workflows, change only the `api` build steps. Do not change scan, SBOM, digest or cache steps, and do not change the production deploy workflow.
 - CLI contract used by `deploy/deploy.sh`: `aiad eval --cases <n>`. `n=0` runs the full synthetic set; `n>0` runs the first `n` cases. The command exits non-zero when the score is below the ADR-013 threshold. Never read `0` as "zero cases".
