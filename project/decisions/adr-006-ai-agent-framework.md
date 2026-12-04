@@ -56,7 +56,7 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
     - `state.next` is not empty.
 
     In every other case, it returns with no model call.
-  - A per-thread advisory lock excludes overlapping graph runs. AIAD-309 adds it as a new module, `agent/thread_lock.py`. The resume waits for the lock with its own bound, so a wait within the bound costs no attempt. When the bound runs out, the handler raises, and this counts as one attempt (retry with the backoff of ADR-007). A chat turn (`post_message`) takes the same lock with a single try and returns Problem 409 when the thread is busy (AIAD-312).
+  - A per-thread advisory lock excludes overlapping graph runs. AIAD-334 adds it as a new module, `agent/thread_lock.py`. The resume waits for the lock with its own bound, so a wait within the bound costs no attempt. When the bound runs out, the handler raises, and this counts as one attempt (retry with the backoff of ADR-007). A chat turn (`post_message`) takes the same lock with a single try and returns Problem 409 when the thread is busy (AIAD-312).
   - The handler checks the cost cap (`CapGuard.ensure_under_cap`) right before each model call (REQ-060). If the cap is reached, the job ends as stated above. The resumed turn runs under the answer timeout and with the audit callback of the turn (REQ-055, REQ-072).
 - The handler never writes a widget, a decision or a decision audit row (REQ-067).
 
