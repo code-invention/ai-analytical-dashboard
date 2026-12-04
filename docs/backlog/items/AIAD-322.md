@@ -3,7 +3,7 @@ key: AIAD-322
 type: task
 title: "Restyle the dashboard detail page: page header, toolbar, filter bar and
   widget frames"
-status: ready
+status: in_progress
 parent: AIAD-38
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-322.md](../../tasks/AIAD-322.md) · Requirements: REQ-02
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress
