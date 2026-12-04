@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, Link } from '@tanstack/react-router';
 import { rootRoute } from '../__root';
 import { Button } from '@/components/ui/button';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
@@ -23,8 +23,15 @@ export function DashboardView({ id }: { id: string }) {
     <>
       <div className="mb-6 flex items-center gap-3">
         <h1 className="text-heading-1">{dashboard.data.title}</h1>
+        <Link
+          to="/chat"
+          search={{ dashboardId: id }}
+          className="ml-auto rounded-xs px-2 py-1 text-label underline-offset-4 hover:underline"
+        >
+          {ds.askAi}
+        </Link>
         {dashboard.data.editable ? (
-          <div className="ml-auto flex gap-2">
+          <div className="flex gap-2">
             <Button variant="outline" onClick={() => setDialog('widget')}>
               {ds.addWidget}
             </Button>

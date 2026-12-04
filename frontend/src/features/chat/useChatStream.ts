@@ -58,7 +58,7 @@ const failureText = (status: number) =>
   status === 429 ? s.capReached : status === 503 ? s.unavailable : s.requestFailed;
 
 // Streams one answer at a time into the message list; text shows as the tokens arrive (REQ-035).
-export function useChatStream(sessionId: string, history: ChatMessage[]) {
+export function useChatStream(sessionId: string, history: ChatMessage[], dashboardId?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>(history);
   const [streaming, setStreaming] = useState(false);
   const client = useQueryClient();
@@ -85,7 +85,7 @@ export function useChatStream(sessionId: string, history: ChatMessage[]) {
         const response = await apiFetch(`/api/chat/sessions/${sessionId}/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify(dashboardId ? { text, dashboardId } : { text }),
           signal: controller.signal,
         });
         if (!response.ok || !response.body) {
@@ -119,7 +119,7 @@ export function useChatStream(sessionId: string, history: ChatMessage[]) {
         }
       }
     },
-    [sessionId, patchAnswer, client],
+    [sessionId, dashboardId, patchAnswer, client],
   );
 
   return { messages, streaming, send };

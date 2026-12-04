@@ -100,6 +100,7 @@ export const dashboardStrings = {
   create: 'Create dashboard',
   createFailed: 'Could not create the dashboard. Try again.',
   addWidget: 'Add widget',
+  askAi: 'Ask AI about this dashboard',
   addWidgetTitle: 'Add a widget',
   widgetTitleLabel: 'Widget title',
   widgetTypeLabel: 'Widget type',

@@ -21,6 +21,7 @@ from aiad.agent.checkpointer import thread_id
 from aiad.agent.stream import Graph, run_events, sse_frames
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
+from aiad.dashboards import service as dashboards
 from aiad.tenancy.context import TenantContext
 from aiad.tenancy.deps import TenantSession
 
@@ -37,13 +38,34 @@ class Turn:
     callbacks: tuple[BaseCallbackHandler, ...] = ()
 
 
-# Set as app.state.chat_turns by the composition root; tests pass a fake model graph.
-TurnFactory = Callable[[TenantContext], AbstractAsyncContextManager[Turn]]
+# Set as app.state.chat_turns by the composition root; tests pass a fake model graph. The call is
+# `factory(context)`, plus `dashboard_id=` only when the user owns the dashboard of the chat
+# (it turns on `propose_widget`); a factory without the keyword keeps working.
+TurnFactory = Callable[..., AbstractAsyncContextManager[Turn]]
 
 
 class MessageBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
     text: Annotated[str, Field(min_length=1, max_length=4000)]
+    dashboard_id: Annotated[UUID | None, Field(alias="dashboardId")] = None
+
+
+async def _with_proposals(
+    graph: Graph, thread: str, events: AsyncIterator[dict[str, Any]]
+) -> AsyncIterator[dict[str, Any]]:
+    """Add the `proposal` event for a turn that paused in propose_widget, before `done`.
+
+    The tool pauses the graph with interrupt(), so it returns no result the stream could
+    forward; the pending proposal is in the checkpoint (REQ-040, REQ-042).
+    """
+    async for event in events:
+        if event["event"] == "done":
+            config: Any = {"configurable": {"thread_id": thread}}
+            for pending in (await graph.aget_state(config)).interrupts:
+                value = pending.value
+                if isinstance(value, dict) and "proposal" in value:
+                    yield {"event": "proposal", "proposal": value["proposal"]}
+        yield event
 
 
 def _json(row: Any) -> dict[str, Any]:
@@ -151,6 +173,15 @@ async def post_message(
     factory = _factory(request)
     if factory is None:
         return _unavailable(path)
+    # A dashboard the user owns turns on propose_widget; a shared one runs without it.
+    proposing: UUID | None = None
+    if body.dashboard_id is not None:
+        who = dashboards.Caller(context.tenant_id, context.user_id)
+        try:
+            dashboard = await dashboards._find(session, who, body.dashboard_id)  # noqa: SLF001
+        except dashboards.NotFoundError:
+            return problem(404, "Not found", "The dashboard does not exist.", path)
+        proposing = body.dashboard_id if dashboard.own else None
     # Before the stream starts: an error inside the stream cannot become a 429.
     await request.app.state.cap_guard.ensure_under_cap(context)
     await session.execute(
@@ -163,9 +194,10 @@ async def post_message(
     thread = _thread(context, session_id)
 
     async def stream() -> AsyncIterator[str]:
-        async with factory(context) as turn:
+        opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
+        async with opened as turn:
             events = run_events(turn.graph, body.text, thread, callbacks=turn.callbacks)
-            async for chunk in sse_frames(events):
+            async for chunk in sse_frames(_with_proposals(turn.graph, thread, events)):
                 yield chunk
 
     return StreamingResponse(
