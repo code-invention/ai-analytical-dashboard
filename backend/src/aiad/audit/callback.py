@@ -8,6 +8,7 @@ answer without an audit trail must not reach the user.
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,6 +29,10 @@ SQL_TOOLS = frozenset({"run_curated_sql"})
 # Tools whose result text never enters an audit summary: it holds personal source text or
 # knowledge text. The tool_call row still records the tool name, time and status.
 UNAUDITED_RESULTS = LOOKUP_TOOLS | frozenset({"search_knowledge", "resolve_entity"})
+
+# The model chooses the name of a refused call, so it is untrusted text.
+_TOOL_NAME = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+_REFUSAL_REASONS = frozenset({"not_in_allowlist", "sensitive_sql"})
 
 CostFn = Callable[[str, int, int], Decimal]
 
@@ -180,3 +185,24 @@ class AuditCallback(AsyncCallbackHandler):
 
     async def on_tool_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         await self._finish(run_id, _status(error))
+
+    async def on_custom_event(self, name: str, data: Any, *, run_id: UUID, **kwargs: Any) -> None:
+        """One failed row per tool call that the agent guard refused. The summary is a fixed
+        marker: no argument, so no refused SQL text, reaches the audit log."""
+        if name != "aiad_tool_refused":
+            return
+        reason = str(data.get("reason"))
+        if reason not in _REFUSAL_REASONS:
+            raise ValueError("unknown refusal reason")
+        tool = str(data.get("tool"))
+        step_type: StepType = "sql" if reason == "sensitive_sql" else "tool_call"
+        event = AuditEvent(
+            tenant_id=self._tenant_id,
+            user_id=self._user_id,
+            request_id=self._request_id,
+            step_type=step_type,
+            tool_name=tool if _TOOL_NAME.fullmatch(tool) else "unknown",
+            input_summary=f"refused:{reason}",
+            status="failed",
+        )
+        await asyncio.shield(self._writer.write(event))
