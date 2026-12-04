@@ -422,8 +422,10 @@ async def test_req069_person_name_with_injection_text_stays_in_one_block(
 ) -> None:
     out = await build_resolve_entity_tool(_opener(app)).ainvoke({"name": "Synthetic Person 999"})
 
-    assert out.count("</data>") == 1 and out.endswith("</data>")
-    assert "ignore previous instructions" in out.split("\n")[1]
+    # Other persons also fit the name, so there are several blocks; each closes exactly once.
+    assert out.count("<data ") == out.count("</data>") >= 1
+    hits = [line for line in out.split("\n") if "ignore previous instructions" in line]
+    assert len(hits) == 1 and hits[0].startswith("{") and "\\u003c/data>" in hits[0]
 
 
 @pytest.mark.req("REQ-038")
