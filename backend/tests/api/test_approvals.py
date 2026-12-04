@@ -398,3 +398,49 @@ def test_req043_a_checkpoint_proposal_with_a_wrong_hash_is_skipped() -> None:
     }
     assert _parse(uuid4(), OWNER, {"proposal": proposal}) is None
     assert _parse(uuid4(), OWNER, {"proposal": {**proposal, "spec_hash": None}}) is None
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_deleted_dashboard_hides_the_pending_proposal(db: str) -> None:  # noqa: F811
+    saver = InMemorySaver()
+    dashboard = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, idle(saver)) as http:
+        await _pending(http)
+        await http.delete(f"/api/dashboards/{dashboard}")
+        listing = (await http.get("/api/approvals")).json()
+    assert listing == []
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_after_an_approved_proposal_and_a_deleted_dashboard_the_list_is_empty(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    dashboard = await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, idle(saver)) as http:
+        item = await _pending(http)
+        await http.post(f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]})
+        await http.delete(f"/api/dashboards/{dashboard}")
+        listing = (await http.get("/api/approvals")).json()
+    assert listing == []
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_the_next_chat_message_works_after_an_approval(db: str) -> None:  # noqa: F811
+    saver = InMemorySaver()
+    async with chat_as(db, OWNER, None) as http:
+        board = (await http.post("/api/dashboards", json={"title": "Synthetic board"})).json()
+        session_id = await _create(http)
+    await _chat(db, saver, board["id"], session_id, propose_message(NEW_SPEC))
+    async with chat_as(db, OWNER, idle(saver)) as http:
+        item = await _pending(http)
+        await http.post(f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]})
+        response = await http.post(
+            f"/api/chat/sessions/{session_id}/messages",
+            json={"text": "And now?", "dashboardId": board["id"]},
+        )
+    names = [line[7:] for line in response.text.splitlines() if line.startswith("event: ")]
+    assert response.status_code == 200
+    assert "error" not in names
+    assert "token" in names
+    assert names[-1] == "done"

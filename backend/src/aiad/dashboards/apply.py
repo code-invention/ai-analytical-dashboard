@@ -98,7 +98,14 @@ async def list_pending(
         {"ids": [c.id for c in candidates]},
     )
     done = {row.id for row in decided}
-    open_items = [c for c in candidates if c.id not in done]
+    # Only dashboards that still exist and that the caller owns: a deleted dashboard or a lost
+    # write right hides the proposal.
+    owned = await session.execute(
+        text("SELECT id FROM app.dashboard WHERE id = ANY(:ids) AND owner_id::text = :u"),
+        {"ids": [c.dashboard_id for c in candidates], "u": who.user_id},
+    )
+    mine = {row.id for row in owned}
+    open_items = [c for c in candidates if c.id not in done and c.dashboard_id in mine]
     current = await _current_specs(
         session, [c.target_widget_id for c in open_items if c.target_widget_id]
     )

@@ -14,7 +14,7 @@ rank: 2260
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/203
 ---
 ## Goal
-`GET /api/approvals`, `POST /api/approvals/{id}/approve|reject`; approve records `app.widget_proposal` (spec hash, status, approver), resumes the graph, and the API (role `aiad_app`, not `aiad_ai`) writes the widget only if the approval matches the same user and spec hash; reject changes nothing; both write an audit event.
+`GET /api/approvals`, `POST /api/approvals/{id}/approve|reject`; approve records `app.widget_proposal` (spec hash, status, approver), and the API (role `aiad_app`, not `aiad_ai`) writes the widget only if the approval matches the same user and spec hash; reject changes nothing; both write an audit event. Resuming the paused graph moved to AIAD-309 (planning PR #206).
 
 Brief: [docs/tasks/AIAD-176.md](../../tasks/AIAD-176.md) · Requirements: REQ-043, REQ-055, REQ-067 · Sprint: 2 · Branch: `feat/AIAD-176-approvals-apply-widget`
 
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-176.md](../../tasks/AIAD-176.md) · Requirements: REQ-04
 - 2026-12-02 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-03: ready -> in_progress
 - 2026-12-04: in_progress -> in_review
+- 2026-12-04 (backend-engineer): TL decision (a) split, relayed by the main session, 2026-12-04: graph resume, background task, GET retry and cost-cap check removed from AIAD-176; moved to AIAD-309 (resume through the job queue, planning PR #206). Orchestrator accepted the PR size (+886/-9, ~490 non-test lines) as one task.
