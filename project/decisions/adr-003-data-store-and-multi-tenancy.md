@@ -47,7 +47,7 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 
 **Decision.**
 - **The `worker` service also connects as `aiad_app`**, for the data work of the `agent.resume` job only. The worker still claims, leases, completes and fails jobs as `aiad_worker`, because the claim spans all tenants (exception to REQ-066 above, AIAD-128). The handler opens its own transactions as `aiad_app`. It sets `app.tenant_id` from the job, and `app.user_id` and `app.roles` from the user's `app.user_account` row. It reads the decision from `app.widget_proposal`. It never takes the roles or the decision from the payload, and the payload user ID must match the proposal's user. The agent tools then run `SET LOCAL ROLE aiad_ai` as in the API. The deploy gives the `worker` service `AIAD_APP_DB_PASSWORD` (AIAD-312, `deploy/compose.yaml`).
-- **The `worker` does not get `SESSION_SECRET`.** The worker signs and reads no session cookie. AIAD-312 changes the `Settings` validation so that the requirement depends on the process: the `api` process still refuses to start without `SESSION_SECRET` outside dev; the `worker` process does not require it.
+- **Only a process that signs or reads session cookies requires `SESSION_SECRET`.** The `api` signs and reads them, so it requires the secret. The `worker` and the CLI processes (the evaluation run included) sign and read no session cookie, so they do not require it and do not get it. AIAD-312 changes the `Settings` validation to this per-process rule: outside dev, the `api` process still refuses to start without `SESSION_SECRET`; the `worker` and CLI processes do not require it.
 - **`aiad_owner` stays migrations-only**, plus the existing uses in architecture §3.3 (the backup script and the operator CLI). No application service (`api`, `worker`, `web`) and no evaluation container gets the owner password. The existing holders `db` (initdb) and the one-off `migrate` service do not change.
 
 **Reasons.**
@@ -70,11 +70,12 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 
 **Limits.**
 - The `worker` uses `aiad_app` only for the `agent.resume` job. Sync, outbox, retention and every other job stay on `aiad_worker`.
-- The `worker` holds no `SESSION_SECRET`. Only the `api` holds it.
+- Only the `api` holds `SESSION_SECRET`. The `worker` and every CLI or evaluation container hold no `SESSION_SECRET`.
 - No new grant, policy, role membership or BYPASSRLS role.
 
 **Risks.**
 - Wider credential spread. Today the `api` and `db` hold the `aiad_app` password; now the `worker` also holds it. A compromised worker can act as any user of any tenant through `aiad_app` (it already can write `raw`, `core` and `curated` of all tenants through `aiad_worker`).
+- The one-off Staging evaluation container (AIAD-310) is another short-lived holder of the `aiad_app` password: it reads `status` and `is_eval` per tenant and runs the agent tools as `aiad_app`. It ends when the run ends.
 - A code change can give the `aiad_app` engine in the worker to other jobs without a new decision.
 
 **Mitigations.**
@@ -96,3 +97,4 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
   - §6: the fair-share note (the limiter runs in the `api` process; resumed turns run in the `worker`).
 - AIAD-312 must not merge before this amendment.
 - AIAD-310 needs no ADR exception. The `aiad_owner` row in architecture §3.3 does not change.
+- The AIAD-310 brief must not give the evaluation container `SESSION_SECRET`, because the per-process `Settings` rule of AIAD-312 also covers the CLI. The planner fixes the AIAD-310 item later.

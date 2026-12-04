@@ -48,8 +48,15 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
   - **A reached cost cap does not retry.** The handler ends the job (`done`) without a model call and logs `agent_resume_capped`. It does not reschedule the job after the month boundary. The committed decision and widget stay; the turn is not resumed (see Consequences).
   - **Timeouts.** A resumed turn has no stream, so no stop message reaches the user (REQ-072). At the answer timeout, the handler records an error and raises, so the job is retried. `max_attempts` bounds repeated timeouts. The audit callback records the model calls of every attempt, so every attempt counts toward the tenant's AI usage and cost cap (REQ-055, REQ-060).
   - The handler takes the roles from the `app.user_account` row and the decision from `app.widget_proposal.status`, never from the payload. It verifies the user's Management role first. The payload user ID must match the proposal's user. It works as `aiad_app` under RLS (ADR-003, Amendment 2026-12-04).
-  - The handler finds the proposal's interrupt with `aget_state` and resumes that interrupt by its ID. If the interrupt is gone and the thread shows no safe retry state, it returns with no model call.
-  - A per-thread advisory lock (`agent/thread_lock.py`) excludes overlapping graph runs. The resume waits for it with its own bound, so lock contention costs no attempt. A chat turn (`post_message`) takes the same lock with a single try and returns Problem 409 when the thread is busy (AIAD-312).
+  - The handler finds the proposal's interrupt with `aget_state` and resumes that interrupt by its ID.
+  - **Safe retry state.** If the interrupt is gone, the handler continues the turn from the checkpoint only when all of these hold:
+    - the proposal's resumed `ToolMessage` is in the thread;
+    - no AI reply and no `HumanMessage` follow that `ToolMessage`;
+    - no interrupt is pending on the thread;
+    - `state.next` is not empty.
+
+    In every other case, it returns with no model call.
+  - A per-thread advisory lock excludes overlapping graph runs. AIAD-309 adds it as a new module, `agent/thread_lock.py`. The resume waits for the lock with its own bound, so a wait within the bound costs no attempt. When the bound runs out, the handler raises, and this counts as one attempt (retry with the backoff of ADR-007). A chat turn (`post_message`) takes the same lock with a single try and returns Problem 409 when the thread is busy (AIAD-312).
   - The handler checks the cost cap (`CapGuard.ensure_under_cap`) right before each model call (REQ-060). If the cap is reached, the job ends as stated above. The resumed turn runs under the answer timeout and with the audit callback of the turn (REQ-055, REQ-072).
 - The handler never writes a widget, a decision or a decision audit row (REQ-067).
 
