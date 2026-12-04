@@ -27,3 +27,4 @@ Tests tagged [REQ-032], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-11-09 (product-analyst): created
+- 2026-12-04 (planner): Tech Lead decision 2026-12-04, relayed by the Orchestrator: Client 360 (AIAD-318) shows an "at risk" word with the fixed REQ-032 Jira thresholds (more than 20% of issues overdue, or sprint completion below 70%). The fixed values are accepted for now. Follow-up in this story: make the Client 360 thresholds configurable and move them server side (AIAD-227 thresholds API, AIAD-228 replaces the fixed values in the frontend). docs/plan.md §13

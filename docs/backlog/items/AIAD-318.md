@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-318.md](../../tasks/AIAD-318.md) · Requirements: REQ-03
 ## Acceptance checks
 - Given a client with all four sources linked, when Client 360 opens, then it shows the header with the client name and four "linked" source badges, four stat cards, the hours chart, the TeamOS summary, the deals table and delivery health (REQ-030).
 - Given a tenant without an enabled Jira connector (no `jira` entry in `/api/freshness`), when Client 360 opens, then it has no Jira badge, no delivery health stat card and no delivery health card, and the stat row has 3 cards (REQ-030).
+- Given a tenant without an enabled HubSpot connector (no `hubspot` entry in `/api/freshness`), and also while that call loads or fails, when Client 360 opens, then it has no HubSpot badge, no open deals stat card and no deals table card, and the linked records stat card does not count HubSpot (REQ-030).
 - Given an enabled Jira connector and a client without a Jira link, when the page opens, then the Jira badge says "no linked record" and the delivery health card shows the compact empty state with the REQ-030 text (REQ-030).
 - Given a 404 or a failed call, when the page opens, then it shows `ErrorState` (retry) or the existing not-found text.
 
@@ -34,5 +35,6 @@ Brief: [docs/tasks/AIAD-318.md](../../tasks/AIAD-318.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): brief updated: board screenshot files; hide the Jira badge and the delivery health parts when the Jira connector is not enabled (Tech Lead, docs/plan.md §13)
+- 2026-12-04 (planner): brief updated: hide the HubSpot (Deals) parts when the HubSpot connector is not enabled; fixed REQ-032 "at risk" thresholds accepted until AIAD-44; decision source of the Jira rule (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
 - 2026-12-04: ready -> in_progress
 - 2026-12-04: in_progress -> in_review

@@ -396,7 +396,7 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 | AIAD-322 | frontend | low | M | Dashboard detail: header, filter toolbar, widget frames, "Arrange" mode, dialog | 313, 314, 317 |
 | AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 313, 314 |
 | AIAD-324 | frontend | medium | M | Chat answers as safe Markdown, sources as numbered chips; adds `react-markdown`, `remark-gfm` | 320 |
-| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 three KPIs, then the per-team and per-person bar charts, then Delivery health (hidden when Jira is not enabled); page header | 322, 323 |
+| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 three KPIs, then the per-team and per-person bar charts, then Delivery health (hidden when Jira is not enabled); Deals hidden when HubSpot is not enabled; page header | 322, 323 |
 | AIAD-326 | frontend | low | S | Home landing page: start cards, freshness, recent dashboards and conversations | 313, 314 |
 | AIAD-327 | devops, external | high | S | Tech Lead on Dev: enable MOCO and TeamOS, first backfills, confirm links, seed dashboards, check real data | 315, 316 |
 
@@ -438,9 +438,15 @@ Every UI brief names its board frame and its design-system components. A UI task
 
 1. **Board screenshots.** The Tech Lead took one screenshot per board: `docs/design/boards/` (`04-spacing-grid-layout.png`, `05-components.png` with the readable parts `05-components-1.png` to `05-components-3.png`, `06-interaction-states.png`, `07-navigation.png`, `08-dashboard-templates-a-e.png`, `09-ai-application-b.png`, `10-admin-documents-c-d.png`). UI PRs compare their Playwright screenshots with these files and with the values in the board source. Each open UI brief names its files. Board 11 (Responsive) has no screenshot: it is out of scope (ADR-015).
 2. **Reflow.** The screenshots check 1280 px and 1536 px only (ADR-015). No 200% screenshot.
-3. **No Jira for Code Invention.** There is no Jira token, and there will be none. When the Jira connector is not enabled for the tenant, the UI hides the Jira-based widgets and sections (Delivery health); it does not show "No data yet". AIAD-318 (Client 360), AIAD-325 (Overview) and AIAD-185 (Capacity and Delivery) have the rule. AIAD-325 keeps Delivery health as the full-width last row, so the Overview has three KPIs. AIAD-327 step 8 (Jira credential) is removed. HubSpot (Deals) is not part of this rule.
+3. **No Jira for Code Invention.** There is no Jira token, and there will be none. When the Jira connector is not enabled for the tenant, the UI hides the Jira-based widgets and sections (Delivery health); it does not show "No data yet". AIAD-318 (Client 360), AIAD-325 (Overview) and AIAD-185 (Capacity and Delivery) have the rule. AIAD-325 keeps Delivery health as the full-width last row, so the Overview has three KPIs. AIAD-327 step 8 (Jira credential) is removed. HubSpot (Deals) now has the same rule: see answer 6.
 4. **Synthetic demo tenant.** No demo tenant and no task for it.
 5. **Home KPIs.** Confirmed as planned in AIAD-326 (no KPI numbers on Home).
+
+Added later on 2026-12-04 (Tech Lead decision 2026-12-04, relayed by the Orchestrator):
+
+6. **HubSpot hide rule.** HubSpot uses the same hide rule as Jira. The UI hides the Deals widgets and parts unless `GET /api/freshness` lists a `hubspot` connector, and also while that call loads or fails. It does not show "No data yet" for them. The Jira parts of Client 360 have the same rule (answer 3; already in the AIAD-318 brief). Open briefs with the rule and an acceptance check: AIAD-318 (Client 360: HubSpot badge, open deals stat card, deals table card), AIAD-325 (Overview: the "Deals, all stages" KPI), AIAD-327 (the step 9 check does not expect Deals). AIAD-182 and AIAD-186 are done and stay as they are. AIAD-305 shows no Deals widget (its HubSpot links already have `url: null`), and AIAD-194 is an API without a page part: no change.
+7. **Client 360 "at risk" thresholds.** The fixed REQ-032 Jira thresholds (more than 20% of issues overdue, or sprint completion below 70%) in the Client 360 delivery health stat card are accepted now (AIAD-318). They become configurable with AIAD-44: AIAD-227 (thresholds API) and AIAD-228 (the frontend reads the thresholds from the API) replace the fixed values.
+8. **Management Overview.** Confirmed: three KPIs, then the full-width Delivery health table as the last row, hidden when Jira is not enabled (AIAD-325). With HubSpot not enabled, the Deals KPI is hidden too (answer 6), and the KPI row keeps Hours and Billable ratio at width 4 each.
 
 AIAD-313 stays risk:medium.
 

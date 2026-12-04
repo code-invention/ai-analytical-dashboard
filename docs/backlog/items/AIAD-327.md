@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-327.md](../../tasks/AIAD-327.md) · Requirements: REQ-00
 - Given the AIAD-315 deploy summary for Dev, when the Orchestrator reads it, then `moco` and `notion` each have a `backfill` run with status `success` and at least one `incremental` run with `success`, and `core` and `curated` counts are non-zero (REQ-003, REQ-005, REQ-007).
 - Given the knowledge index, when the summary shows the chunk count, then it is non-zero for TeamOS (REQ-021).
 - Given the Tech Lead's check (step 9), when they open the pages and ask the two questions, then each shows real, non-empty numbers or a cited page; the Tech Lead records "checked" (no values) on this item (REQ-029, REQ-030).
+- Given the HubSpot connector is not enabled for the tenant, when the Tech Lead opens the Management Overview and Client 360 in step 9, then the pages show no Deals widget or part and no "No data yet" for Deals (REQ-029, REQ-030).
 
 ## Dependencies
 - AIAD-315
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-327.md](../../tasks/AIAD-327.md) · Requirements: REQ-00
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): brief updated: no Jira token for Code Invention, step 8 removed; no demo tenant (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): Step 5, first read (Dev deploy 93e7bb5, 2026-12-04 13:51 UTC, first run of the new aiad-deploy script): deploy status ok; data and worker blocks set. Tenant code-invention: moco enabled, credentials yes, rawRecords 0, no runs yet; notion (TeamOS) enabled, credentials yes, rawRecords 0, reconcile success 12:59 UTC. Jobs: sync.reconcile done 1, sync.backfill queued 2. All core and curated table counts 0. Counts are pre-backfill (backfills run after the 18:00 quiet hours): step 5 needs another read after a later deploy. Worker: running, restartCount 0.
+- 2026-12-04 (planner): brief updated: with HubSpot not enabled, the UI hides Deals; step 9 does not expect Deals (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
