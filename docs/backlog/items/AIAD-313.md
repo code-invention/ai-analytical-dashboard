@@ -3,7 +3,7 @@ key: AIAD-313
 type: task
 title: "Build the app shell from the design boards: sidebar, top bar with
   breadcrumbs and account menu, page container and page header"
-status: ready
+status: in_progress
 parent: AIAD-95
 labels:
   - frontend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-313.md](../../tasks/AIAD-313.md) · Requirements: REQ-08
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_progress

@@ -103,7 +103,9 @@ describe('failures', () => {
       }),
     );
     renderApp();
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(assign).not.toHaveBeenCalled();
   });
@@ -168,7 +170,9 @@ describe('tenant switch and sign out', () => {
       }),
     );
     renderApp();
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/'));
     const post = calls.find(([p]) => p === '/api/auth/logout')!;
     expect(post[1]?.method).toBe('POST');

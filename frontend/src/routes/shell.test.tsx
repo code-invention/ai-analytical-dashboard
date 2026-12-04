@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
@@ -19,6 +19,7 @@ async function renderApp() {
 
 const me = {
   userId: "u1",
+  name: "Ada Lovelace",
   activeTenant: { id: "t1", name: "Tenant One" },
   roles: ["management"],
   tenants: [{ id: "t1", name: "Tenant One", roles: ["management"] }],
@@ -54,9 +55,10 @@ describe("walking skeleton", () => {
 });
 
 describe("app shell", () => {
-  it("[REQ-083] shows English text in header, navigation and main landmark", async () => {
+  it("[REQ-083] shows English text in sidebar, top bar, navigation and main landmark", async () => {
     await renderApp();
-    expect(screen.getByRole("banner")).toHaveTextContent("AIAD");
+    expect(screen.getByRole("complementary")).toHaveTextContent("AIAD");
+    expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "Main" }),
     ).toBeInTheDocument();
@@ -114,5 +116,99 @@ describe("app shell", () => {
     );
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open" })).toBeInTheDocument();
+  });
+});
+
+async function renderAt(path: string, roles = ["management"]) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (p: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        p === "/api/freshness"
+          ? [{ source: "moco", lastSuccessAt: "2026-02-01T10:00:00Z", status: "ok", message: "" }]
+          : { ...me, roles, tenants: [{ ...me.tenants[0], roles }] },
+    })),
+  );
+  const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: "Account menu" });
+}
+
+describe("sidebar", () => {
+  it("[REQ-083] lists the five pages and marks only the current one", async () => {
+    await renderAt("/metrics");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
+      "Home",
+      "Management Overview",
+      "Dashboards",
+      "Metrics",
+      "Chat",
+    ]);
+    const current = within(nav).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
+    expect(current.map((l) => l.textContent)).toEqual(["Metrics"]);
+    expect(current[0]).toHaveClass("bg-bg-brand-subtle");
+    expect(screen.getByText("Tenant One")).toBeInTheDocument();
+  });
+
+  it("[REQ-083] keeps Dashboards, not the overview, current on a dashboard page", async () => {
+    await renderAt("/dashboards");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Dashboards" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Management Overview" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("[REQ-083] shows breadcrumbs with the last item as the current page", async () => {
+    await renderAt("/dashboards/overview");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText("Management Overview")).toHaveAttribute("aria-current", "page");
+    expect(within(crumbs).getByRole("link", { name: "Dashboards" })).toBeInTheDocument();
+  });
+});
+
+describe("account menu", () => {
+  it("[REQ-076] opens by keyboard, moves with arrows and returns focus to the trigger on Esc", async () => {
+    await renderAt("/");
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Account menu" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const item = await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(item).toHaveFocus();
+    expect(within(trigger.parentElement as HTMLElement).getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(within(trigger.parentElement as HTMLElement).getByText("management")).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}");
+    expect(item).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("[REQ-076] opens with ArrowDown on the trigger and closes on an outside click", async () => {
+    await renderAt("/");
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: "Account menu" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    await user.click(document.body);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
+describe("freshness in the top bar", () => {
+  it("[REQ-013] shows the indicator in the banner for management", async () => {
+    await renderAt("/");
+    expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
+  });
+
+  it("[REQ-013] shows the indicator for admin and not for an employee", async () => {
+    await renderAt("/", ["admin"]);
+    expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
   });
 });

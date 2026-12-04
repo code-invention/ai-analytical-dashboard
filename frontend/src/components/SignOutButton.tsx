@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch, setCsrfToken } from '@/api/client';
-import { Button } from '@/components/ui/button';
+import { LogOut } from 'lucide-react';
+import { MenuItem } from '@/components/ui/menu';
 import { strings } from '@/strings';
 
 export function SignOutButton() {
@@ -23,10 +24,15 @@ export function SignOutButton() {
   }
   return (
     <>
-      <Button variant="outline" onClick={() => void signOut()}>
+      <MenuItem keepOpen onSelect={() => void signOut()}>
+        <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
         {strings.signOut}
-      </Button>
-      {failed && <span role="alert">{strings.signOutFailed}</span>}
+      </MenuItem>
+      {failed && (
+        <p role="alert" className="px-2 py-1 text-caption text-error-fg">
+          {strings.signOutFailed}
+        </p>
+      )}
     </>
   );
 }
