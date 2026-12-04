@@ -148,8 +148,8 @@ describe('chat panel', () => {
     api
       .controller()
       .enqueue(frame({ event: 'sources', sources: { metrics: [{ key: 'utilization', version: '2', draft: true }] } }));
-    await user.click(await screen.findByText('Sources'));
-    expect(screen.getByText(/utilization \(definition version 2\) \(draft definition\)/)).toBeInTheDocument();
+    expect(await screen.findByText('utilization v2')).toBeInTheDocument();
+    expect(screen.getByText('draft')).toBeInTheDocument();
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
   });
