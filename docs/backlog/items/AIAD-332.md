@@ -15,13 +15,13 @@ rank: 2134
 ## Goal
 The chat agent maps a person name to the AIAD person ID with `resolve_entity` (new `person` kind, tenant-scoped through RLS) and uses that ID as the `person` filter of `get_metric`, so "hours for <name>" gets a number. An ambiguous name makes the agent ask which person is meant; an unknown name makes it say so. Today the person filter takes only a UUID and no tool maps a name to it (seen on Dev, Tech Lead 2026-12-04).
 
-Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-038 (criterion 4), REQ-037, REQ-066, REQ-053, REQ-054, REQ-069, REQ-078 · Sprint: 2 · Branch: `feat/AIAD-332-resolve-person-name`
+Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-038 (criterion 4), REQ-037, REQ-066, REQ-053, REQ-054, REQ-069, REQ-077, REQ-078 · Sprint: 2 · Branch: `feat/AIAD-332-resolve-person-name`
 
 ## Areas likely touched
 - New `backend/migrations/versions/0036_v_entity_name_person.py` (person branch and `active` column on `curated.v_entity_name`).
 - `backend/src/aiad/agent/tools/resolve_entity.py`, `backend/src/aiad/agent/graph.py` (`_BLOCK_SOURCES`), `backend/src/aiad/agent/tools/get_metric.py` (description), `backend/src/aiad/agent/prompts.py`, optionally `backend/src/aiad/metrics/compiler.py:109` (error hint).
 - Tests: `backend/tests/agent/tools/test_knowledge_tools.py`, `backend/tests/agent/test_graph.py` (or new `test_person_hours.py`), `backend/tests/isolation/`.
-- `eval/cases/metrics.yaml`, `eval/cases/knowledge.yaml`, `eval/README.md`, `docs/architecture.md` (tool table, §9 PII row).
+- `eval/cases/metrics.yaml`, `eval/cases/knowledge.yaml`, `eval/README.md`, `docs/architecture.md` (tool table, §9 PII row), `backend/tests/compliance/pii_columns.yaml` (`curated.v_entity_name.name` to `personal`).
 
 ## Acceptance checks
 - Given "synthetic person 003", when `resolve_entity` runs, then it returns one `person` data block with name and score only, no email or role (REQ-038).
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created
 - 2026-12-04 (planner): brief written (Tech Lead request 2026-12-04: chat cannot resolve a person name; REQ-038 criterion 4 added)
 - 2026-12-04 (planner): backlog -> ready
+- 2026-12-04 (planner): brief fixed after the PR #215 review (PII column inventory, downgrade, kind-filter check, tool table row)
