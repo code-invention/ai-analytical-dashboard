@@ -31,6 +31,9 @@ SEED = (
     " VALUES (:t, 'moco', decode(repeat('ab', 40), 'hex'))",
     "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at)"
     " VALUES (:t, 'moco', 'backfill', 'success', '2026-12-01T10:00:00+00')",
+    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, started_at, ended_at, error)"
+    " VALUES (:t, 'moco', 'backfill', 'failed', '2026-11-01T09:00:00+00',"
+    " '2026-11-01T10:00:00+00', 'OldError')",
     "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at, error)"
     " VALUES (:t, 'moco', 'incremental', 'failed', '2026-12-02T10:00:00+00', 'HttpStatusError')",
     "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at, error)"

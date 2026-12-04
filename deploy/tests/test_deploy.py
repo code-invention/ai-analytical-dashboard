@@ -285,7 +285,7 @@ def test_req_058_summary_holds_data_status_from_the_api_cli(env):
     proc, calls = run(env, f"deploy {SHA}", STUB_DATA_CLI="1")
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout)["data"] == json.loads(DATA_OUT)
-    assert "compose exec -T api aiad data-status" in calls
+    assert "compose run --rm -T migrate aiad data-status" in calls
 
 
 @pytest.mark.req("REQ-078")
@@ -301,7 +301,7 @@ def test_req_078_worker_block_has_exactly_four_keys_and_no_other_ps_field(env):
 @pytest.mark.parametrize(
     "extra",
     [
-        {},  # the api image has no data-status command
+        {},  # the image has no data-status command
         {"STUB_DATA_CLI": "1", "STUB_FAIL": "aiad data-status"},
         {"STUB_DATA_CLI": "1", "STUB_DATA_OUT": "Traceback secret"},
         {"STUB_DATA_CLI": "1", "STUB_DATA_OUT": ""},

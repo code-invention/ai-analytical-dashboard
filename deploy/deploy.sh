@@ -90,7 +90,7 @@ data=null worker=null
 
 collect_data() {
   local out
-  out=$(docker compose exec -T api aiad data-status) || return 1
+  out=$(docker compose run --rm -T migrate aiad data-status) || return 1
   # One JSON object on one line; anything else is dropped, not copied into the summary.
   [[ "$out" =~ ^\{[^[:cntrl:]]*\}$ ]] || return 1
   data=$out
@@ -115,8 +115,8 @@ collect_worker() {
 }
 
 if [[ $up != skipped ]]; then
-  # An older api image has no `data-status`; skip it then.
-  if docker compose exec -T api aiad data-status --help >/dev/null 2>&1; then
+  # The owner role is only in the one-off migrate service (same image). An older image has no `data-status`; skip then.
+  if docker compose run --rm -T migrate aiad data-status --help >/dev/null 2>&1; then
     collect_data || echo "deploy: data status unavailable" >&2
   fi
   collect_worker || echo "deploy: worker status unavailable" >&2

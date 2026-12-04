@@ -22,6 +22,8 @@ async def test_req013_connector_state_and_last_run_per_job_type(owner_engine: As
     assert (notion["enabled"], notion["hasCredentials"], notion["lastRuns"]) == (False, False, {})
     assert moco["lastRuns"]["backfill"]["status"] == "success"
     assert "error" not in moco["lastRuns"]["backfill"]
+    # An older failed backfill is seeded too: only the newest run per job type is reported.
+    assert moco["lastRuns"]["backfill"]["endedAt"].startswith("2026-12-01T10:00:00")
     assert moco["lastRuns"]["incremental"]["error"] == "HttpStatusError"
     assert moco["lastRuns"]["incremental"]["endedAt"].startswith("2026-12-02T10:00:00")
     assert moco["rawRecords"] == 1
