@@ -3,7 +3,7 @@ key: AIAD-332
 type: task
 title: Resolve a person name to the person ID in resolve_entity, so the chat can
   answer "hours for <name>"
-status: ready
+status: in_progress
 parent: AIAD-50
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-03
 - 2026-12-04 (planner): brief written (Tech Lead request 2026-12-04: chat cannot resolve a person name; REQ-038 criterion 4 added)
 - 2026-12-04 (planner): backlog -> ready
 - 2026-12-04 (planner): brief fixed after the PR #215 review (PII column inventory, downgrade, kind-filter check, tool table row)
+- 2026-12-04 (backend-engineer): ready -> in_progress
