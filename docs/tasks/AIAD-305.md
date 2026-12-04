@@ -2,7 +2,7 @@
 
 **Story:** AIAD-42 · **Requirement IDs:** REQ-030 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:medium — Changes a public API contract (`GET /api/clients/{id}/360`) and renders URLs built from connector config and source IDs as links. The `safeHref` allowlist (http/https only) and server-side URL building mitigate script and open-redirect URLs. No auth logic, no migration, no new personal data, no config change.
-**Depends on:** AIAD-183 (Client 360 page, PR #195, done), AIAD-182 (360 API, PR #191, done)
+**Depends on:** AIAD-183 (Client 360 page, PR #195, done), AIAD-182 (360 API, PR #191, done); AIAD-318, AIAD-321 (added 2026-12-04: AIAD-318 restyles `Client360View.tsx` and AIAD-321 changes `features/client360/api.ts` first)
 **Branch:** `feat/AIAD-305-client360-source-links` off `development`
 **ADRs:** ADR-001 (`project/decisions/adr-001-application-stack.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
 **Origin:** PR #195 review (head f48fad9), Tech Lead check and finding 1. The Tech Lead accepted plain text for now (2026-12-03) and asked for this follow-up.

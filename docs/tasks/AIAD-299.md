@@ -2,7 +2,7 @@
 
 **Story:** AIAD-48 · **Requirement IDs:** REQ-036, REQ-040 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — Personal data. `GET /api/chat/sessions/{id}` returns more of the stored chat history: the tool calls of each turn, the args of `run_curated_sql` (query text) and the freshness of the sources. AIAD-162 was `risk:high` for this endpoint. The per-user and per-tenant access checks must stay exactly as they are. The PR merges only after the merge checklist in the `code-host` skill (ADR-014).
-**Depends on:** AIAD-171 (Sources panel, PR #187), AIAD-298 (metric contract in `sources`)
+**Depends on:** AIAD-171 (Sources panel, PR #187), AIAD-298 (metric contract in `sources`); AIAD-320, AIAD-324 (added 2026-12-04: AIAD-320 and AIAD-324 restyle the chat files (`ChatPanel.tsx`, `AnswerSources.tsx`, `chat.test.tsx`) first)
 **Branch:** `feat/AIAD-299-history-sources` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`)
 **Origin:** Sprint-2 review of 2026-12-03 (AIAD-171, PR #187).
