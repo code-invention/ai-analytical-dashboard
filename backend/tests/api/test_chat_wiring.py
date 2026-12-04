@@ -1,5 +1,6 @@
 """A real chat turn through create_app with only the provider faked (REQ-035, REQ-060)."""
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -16,13 +17,13 @@ from agent.test_chat_model import FakeProvider
 from aiad.agent import compose
 from aiad.agent.compose import build_turn_factory
 from aiad.agent.guard import CapGuard
-from aiad.ai_provider import ChatChunk, Usage
+from aiad.ai_provider import ChatChunk, ToolCall, Usage
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER
 from aiad.auth.session import SESSION_COOKIE, SessionInfo
 from aiad.config import Settings
 from aiad.main import create_app
 from api.test_chat import _create, cap_rows, parse  # noqa: F401
-from api.test_dashboards import _SECRET, _TOKEN, OWNER, T, db  # noqa: F401
+from api.test_dashboards import _SECRET, _TOKEN, OTHER, OWNER, STRANGER, VIEWER, T, client_as, db  # noqa: F401
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
@@ -68,6 +69,7 @@ async def running(
     cfg: Settings,
     monkeypatch: pytest.MonkeyPatch,
     provider: FakeProvider,
+    user: str = OWNER,
 ) -> AsyncIterator[httpx.AsyncClient]:
     url = role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD")
     monkeypatch.setattr(Settings, "database_url", lambda self: make_url(url))
@@ -75,7 +77,7 @@ async def running(
     engine = create_async_engine(url)
 
     async def lookup(_: bytes) -> SessionInfo:
-        return SessionInfo(T, OWNER, ("management",))
+        return SessionInfo(T, user, ("management",))
 
     app = create_app(cfg, engine=engine, session_lookup=lookup)
     headers = {"Origin": "http://test", CSRF_HEADER: _TOKEN}
@@ -102,6 +104,8 @@ def _wipe(db: str) -> Any:  # noqa: F811
     owner = create_engine(db)
     with owner.begin() as conn:
         conn.execute(text("DELETE FROM app.chat_session"))
+        for table in ("checkpoint_blobs", "checkpoint_writes", "checkpoints"):
+            conn.execute(text(f"DELETE FROM agent.{table}"))  # noqa: S608
         conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id = :t"), {"t": T})
     owner.dispose()
 
@@ -184,3 +188,235 @@ def test_req035_unset_provider_gives_no_factory_and_a_bad_config_fails_at_start(
     bad = configured().model_copy(update={"ai_price_table": "{}"})
     with pytest.raises(ValueError, match="AI_PRICE_TABLE"):
         build_turn_factory(bad, engine, cap_guard=CapGuard(engine))
+
+
+PROPOSE_SPEC = {
+    "spec_version": 1,
+    "type": "kpi",
+    "title": "Synthetic hours",
+    "query": {"metric": "hours"},
+    "layout": {"w": 4, "h": 3},
+}
+
+
+def tool_names(provider: FakeProvider) -> set[str]:
+    return {t["function"]["name"] for t in provider.calls[0][1]}
+
+
+async def _board(http: httpx.AsyncClient) -> str:
+    return str((await http.post("/api/dashboards", json={"title": "Synthetic board"})).json()["id"])
+
+
+@pytest.fixture(autouse=True)
+def _wipe_boards(db: str) -> Any:  # noqa: F811
+    yield
+    owner = create_engine(db)
+    with owner.begin() as conn:
+        for table in ("widget", "dashboard_share", "dashboard"):
+            conn.execute(text(f"DELETE FROM app.{table}"))  # noqa: S608
+    owner.dispose()
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_an_owned_dashboard_turns_on_propose_widget(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        board = await _board(http)
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
+        )
+    assert response.status_code == 200
+    assert tool_names(provider) == TOOLS | {"propose_widget"}
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.req("REQ-043")
+async def test_req042_req043_a_proposal_event_comes_before_done_and_no_widget_is_written(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    call = ToolCall("c1", "propose_widget", json.dumps({"spec": PROPOSE_SPEC}))
+    provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=Usage(5, 3, Decimal(0))))
+    async with running(db, configured(), monkeypatch, provider) as http:
+        board = await _board(http)
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Add hours", "dashboardId": board}
+        )
+    events = parse(response.text)
+    names = [name for name, _ in events]
+    assert "proposal" in names
+    assert names.index("proposal") < names.index("done")
+    proposal = dict(events)["proposal"]["proposal"]
+    assert set(proposal) == {
+        "id",
+        "sessionId",
+        "current",
+        "proposed",
+        "specHash",
+        "status",
+        "dashboardId",
+        "targetWidgetId",
+    }
+    assert proposal["sessionId"] == sid
+    assert proposal["dashboardId"] == board
+    assert proposal["proposed"]["title"] == "Synthetic hours"
+    assert proposal["current"] is None
+    assert proposal["status"] == "pending"
+    assert "user_id" not in proposal
+    owner = create_engine(db)
+    with owner.begin() as conn:
+        count = conn.execute(text("SELECT count(*) FROM app.widget")).scalar_one()
+    owner.dispose()
+    assert count == 0
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_a_chat_without_dashboard_id_has_no_propose_widget(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+    assert "propose_widget" not in tool_names(provider)
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_an_unknown_or_foreign_dashboard_is_404_and_calls_no_model(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages",
+            json={"text": "Hi", "dashboardId": "00000000-0000-0000-0000-0000000000aa"},
+        )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "The dashboard does not exist."
+    assert provider.calls == []
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_another_users_private_dashboard_is_404(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with client_as(db, OWNER) as theirs:
+        board = await _board(theirs)
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider, VIEWER) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
+        )
+    assert response.status_code == 404
+    assert provider.calls == []
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_read_only_shared_dashboard_runs_without_propose_widget(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with client_as(db, OWNER) as theirs:
+        board = await _board(theirs)
+        await theirs.post(f"/api/dashboards/{board}/shares", json={"userIds": [VIEWER]})
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider, VIEWER) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
+        )
+    assert response.status_code == 200
+    assert "propose_widget" not in tool_names(provider)
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_an_invalid_dashboard_id_is_422(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": "nope"}
+        )
+    assert response.status_code == 422
+    assert provider.calls == []
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_unknown(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with running(db, configured(), monkeypatch, two_chunks()) as http:
+        board = await _board(http)
+        other = await _board(http)
+        mine = (await http.post(f"/api/dashboards/{board}/widgets", json=PROPOSE_SPEC)).json()
+        theirs = (await http.post(f"/api/dashboards/{other}/widgets", json=PROPOSE_SPEC)).json()
+        sid = await _create(http)
+
+    async def propose(widget_id: str) -> list[tuple[str, dict[str, Any]]]:
+        args = json.dumps({"spec": PROPOSE_SPEC, "target_widget_id": widget_id})
+        call = ToolCall("c1", "propose_widget", args)
+        provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(text="No."))
+        async with running(db, configured(), monkeypatch, provider) as http:
+            response = await http.post(
+                f"/api/chat/sessions/{sid}/messages", json={"text": "Edit", "dashboardId": board}
+            )
+        return parse(response.text)
+
+    changed = dict(await propose(mine["id"]))["proposal"]["proposal"]
+    assert changed["targetWidgetId"] == mine["id"]
+    assert changed["current"] == mine["spec"]
+    for foreign in (theirs["id"], "not-a-uuid"):
+        assert "proposal" not in [name for name, _ in await propose(foreign)]
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_another_tenants_dashboard_is_404(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with client_as(db, STRANGER, tenant=OTHER) as theirs:
+        board = await _board(theirs)
+    provider = two_chunks()
+    async with running(db, configured(), monkeypatch, provider) as http:
+        sid = await _create(http)
+        response = await http.post(
+            f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
+        )
+    assert response.status_code == 404
+    assert provider.calls == []
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_later_text_only_turn_does_not_repeat_the_proposal(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    call = ToolCall("c1", "propose_widget", json.dumps({"spec": PROPOSE_SPEC}))
+    first = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=Usage(5, 3, Decimal(0))))
+    async with running(db, configured(), monkeypatch, first) as http:
+        board = await _board(http)
+        sid = await _create(http)
+        body = {"text": "Add hours", "dashboardId": board}
+        one = await http.post(f"/api/chat/sessions/{sid}/messages", json=body)
+    assert "proposal" in [name for name, _ in parse(one.text)]
+
+    async with running(db, configured(), monkeypatch, two_chunks()) as http:
+        body = {"text": "Thanks", "dashboardId": board}
+        two = await http.post(f"/api/chat/sessions/{sid}/messages", json=body)
+    names = [name for name, _ in parse(two.text)]
+    assert "proposal" not in names
+    assert names[-1] == "done"

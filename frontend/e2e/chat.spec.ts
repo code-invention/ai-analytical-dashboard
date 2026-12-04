@@ -79,3 +79,17 @@ test('[REQ-072] shows the stop message when the stream ends with an error event'
   await ask(page, sse({ event: 'error', text: 'The answer took too long and was stopped.' }, { event: 'done' }));
   await expect(page.getByRole('alert')).toContainText('The answer took too long and was stopped.');
 });
+
+test('[REQ-042] a chat opened from a dashboard sends the dashboard ID with the message', async ({ page }) => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  let body: unknown;
+  await page.route('**/api/chat/sessions/s1/messages', (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ contentType: 'text/event-stream', body: sse({ event: 'done' }) });
+  });
+  await page.goto(`/chat?dashboardId=${id}`);
+  await page.getByRole('button', { name: 'Team hours' }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('Add a KPI');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => body).toEqual({ text: 'Add a KPI', dashboardId: id });
+});
