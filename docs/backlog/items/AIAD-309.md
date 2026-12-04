@@ -28,6 +28,8 @@ Consumer process (TL decision relayed by the main session, 2026-12-04): option (
 - Given a user whose `app.user_account` row is missing, has no roles or lacks Management, when the handler runs, then it reads no proposal and makes no model call; no context holds a role the row does not hold.
 - Given a payload `userId` that differs from the proposal's user, when the handler runs, then it returns with no model call.
 - Given an interrupt dropped by a later message, when the handler runs, then it returns with no model call.
+- Given a first run that resumed the interrupt and then failed on the model call, when the handler runs again, then it continues with `ainvoke(None, config)` after a new cap check and the turn finishes; no second widget or decision row (REQ-043, REQ-067).
+- The decision comes from `app.widget_proposal.status`, never from the payload; the payload has no decision and no interrupt ID.
 - Given the cost cap is reached, when the handler runs, then it raises before any model call (REQ-060).
 - Given a resumed turn longer than `AI_ANSWER_TIMEOUT_SECONDS`, when the handler runs, then the turn is cancelled and the handler raises.
 - Given a resumed turn, when it ends, then its model and tool calls have audit rows (REQ-055).

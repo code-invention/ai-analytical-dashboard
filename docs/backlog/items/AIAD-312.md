@@ -20,18 +20,18 @@ Brief: [docs/tasks/AIAD-312.md](../../tasks/AIAD-312.md) · Requirements: REQ-01
 - `backend/src/aiad/worker.py` (registration, `aiad_app` engine)
 - `backend/tests/api/test_approvals.py`, `backend/tests/agent/test_resume_wiring.py`
 - `deploy/compose.yaml`, `deploy/.env.example` (always-check paths)
-- `docs/architecture.md` (§3.3 roles table, §12 environment variables)
+- `docs/architecture.md` (§3.3 `aiad_app` row, §12 `AI_*` rows)
 
 ## Acceptance checks
 - The ADR-003 amendment PR is merged by the Tech Lead before this PR merges.
 - Given an approve or a reject, when the decision commits, then exactly one `agent.resume` job exists in lane `low`; given a rollback, then no job exists (REQ-043).
 - Given a queued job, when the worker runs it, then the handler resumes the interrupt and the job ends `done` (REQ-043).
 - Given the cost cap is reached, when the worker runs the job, then it is requeued with backoff until attempts are used up.
-- Given a model error, when the worker runs the job, then it retries with backoff and never writes a second widget or decision audit row.
+- Given a model error after the resume, when the worker runs the job, then a retry continues the turn and the job ends `done`; after `max_attempts` failures it ends `failed`; no retry writes a second widget or decision audit row.
 - Given a stopped worker, when the lease expires, then another claim runs the job.
 - Given resume jobs on every general slot, when an incremental sync job is queued, then the high-only slot runs it at once (REQ-012).
 - Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts (REQ-068).
-- `deploy/compose.yaml` gives `worker` `AIAD_APP_DB_PASSWORD` and the `AI_*` settings; `docs/architecture.md` §3.3 and §12 match.
+- `deploy/compose.yaml` gives `worker` `AIAD_APP_DB_PASSWORD` and the `AI_*` settings; `docs/architecture.md` §3.3 (`aiad_app` row, "Used by": `worker`) and §12 (`AI_*` rows: `worker`) match.
 
 ## Dependencies
 - AIAD-309
