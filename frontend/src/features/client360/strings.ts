@@ -6,8 +6,11 @@ export const client360Strings = {
     `${source} has no confirmed link for this client. Confirm a link on the mapping screen to see data here.`,
   pageMeta: (linked: number, total: number) => `${linked} of ${total} sources linked`,
   sourcesLabel: 'Linked sources',
-  badgeLinked: (source: string, record: string | null) =>
-    record ? `${source}: linked · ${record}` : `${source}: linked`,
+  badgeLinked: (source: string, records: string[]) =>
+    records.length === 0
+      ? `${source}: linked`
+      : `${source}: linked · ${records.length === 1 ? records[0] : `${records.length} records`}`,
+  recordsTitle: 'Source records',
   noLinks: 'No source record is linked to this client yet.',
   noProjects: 'No projects yet',
   placeholder: '–',

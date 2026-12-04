@@ -174,12 +174,26 @@ it('[REQ-030] without Jira and HubSpot the stat row has 2 cards and the counts l
   expect(screen.getByText('2 of 2 sources linked')).toBeInTheDocument();
 });
 
+it('[REQ-030] several records per source: the badge counts them and the list shows every one', async () => {
+  const links = [
+    { source: 'moco', sourceId: 'm-1', name: 'Acme MOCO' },
+    { source: 'moco', sourceId: 'm-2', name: null },
+    { source: 'jira', sourceId: 'j-1', name: 'ACME' },
+  ];
+  open({ ...full, links });
+  const records = await screen.findByRole('region', { name: 'Source records' });
+  expect(within(records).getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
+  expect(within(records).getByText(/MOCO: m-2/)).toBeInTheDocument();
+  expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('MOCO: linked · 2 records');
+});
+
 it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', async () => {
   let release: (r: Response) => void = () => {};
   const pending = new Promise<Response>((r) => (release = r));
   open(full, 200, () => pending);
   expect(await screen.findByRole('status')).toBeInTheDocument();
-  expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Jira|HubSpot|Open deals/)).not.toBeInTheDocument();
   release(Response.json(jiraOn));
   expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
 });
@@ -239,9 +253,10 @@ it('[REQ-030] delivery health with no projects shows no word', async () => {
 });
 
 it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async () => {
-  open(full, 200, null);
+  open({ ...full, links: [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }] }, 200, null);
   await screen.findByRole('region', { name: 'TeamOS client page' });
-  expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Jira|HubSpot|Open deals|Acme HS/)).not.toBeInTheDocument();
+  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
 });
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {

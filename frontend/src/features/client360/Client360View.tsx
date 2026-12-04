@@ -8,6 +8,7 @@ import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { strings } from '@/strings';
 import { ApiError, useClient360, type Client360, type SourceName } from './api';
 import { DataTable } from './DataTable';
+import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
 
@@ -45,12 +46,12 @@ function health(delivery: Client360['delivery']) {
   };
 }
 
-function SourceBadge({ source, linked, record }: { source: SourceName; linked: boolean; record: string | null }) {
+function SourceBadge({ source, linked, records }: { source: SourceName; linked: boolean; records: string[] }) {
   const name = cs.sources[source];
   return (
     <Badge kind="tag" status={linked ? 'success' : 'neutral'}>
       <span aria-hidden="true" className={`size-1.5 rounded-full ${linked ? 'bg-success' : 'bg-text-muted'}`} />
-      {linked ? cs.badgeLinked(name, record) : cs.badgeUnlinked(name)}
+      {linked ? cs.badgeLinked(name, records) : cs.badgeUnlinked(name)}
     </Badge>
   );
 }
@@ -117,10 +118,7 @@ export function Client360View({ clientId }: { clientId: string }) {
   const jira = enabled('jira');
   const hubspot = enabled('hubspot');
   const links = c.links.filter((l) => (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot));
-  const recordOf = (s: SourceName) => {
-    const l = links.find((x) => x.source === s);
-    return l ? (l.name ?? l.sourceId) : null;
-  };
+  const recordsOf = (s: SourceName) => links.filter((x) => x.source === s).map((x) => x.name ?? x.sourceId);
   const sources: [SourceName, boolean][] = [
     ['moco', c.hours.status === 'ok'],
     ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
@@ -133,7 +131,7 @@ export function Client360View({ clientId }: { clientId: string }) {
       <ul aria-label={cs.sourcesLabel} className="-mt-3 mb-6 flex flex-wrap gap-2">
         {sources.map(([s, ok]) => (
           <li key={s}>
-            <SourceBadge source={s} linked={ok} record={recordOf(s)} />
+            <SourceBadge source={s} linked={ok} records={recordsOf(s)} />
           </li>
         ))}
       </ul>
@@ -213,6 +211,7 @@ export function Client360View({ clientId }: { clientId: string }) {
           )}
         </SectionCard>
       )}
+      {links.length > 0 && <SourceRecords links={links} />}
     </>
   );
 }
