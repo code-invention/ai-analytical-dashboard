@@ -1,6 +1,7 @@
 ---
 status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
+amended: 2026-12-04 (the queue worker, not the API, resumes the graph after a widget decision)
 ---
 # ADR-006: LangGraph agent with the Postgres checkpointer and a read-only AI database role
 
@@ -9,12 +10,12 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
 
 ## Decision
 - One LangGraph graph per question: `guard` (cap and fair-share check) → `agent` (model with tools, ReAct loop, at most 8 tool calls) → `answer`. The proposal path uses `interrupt()`: the graph pauses on a widget proposal until the user approves or rejects it. The checkpointer (schema `agent`, ADR-003) keeps sessions and pending approvals.
-- The server, not the model, fixes the scope of every tool: tenant, user and roles come from the session. Tool arguments cannot name a tenant.
-- `run_curated_sql` runs as `aiad_ai`, in a `READ ONLY` transaction with `statement_timeout = 10s`, `search_path = curated`, the user's `app.*` settings, and a 5,000-row fetch cap. In that transaction the API sets the `app.*` settings with `set_config` as `aiad_app`, then runs `SET LOCAL ROLE aiad_ai`. The API executes the model SQL as exactly one statement (psycopg extended protocol, which rejects multiple statements). `aiad_ai` has no EXECUTE on `set_config` (ADR-003); this blocks a `set_config` call inside a SELECT.
+- The server, not the model, fixes the scope of every tool: tenant, user and roles come from the session. Tool arguments cannot name a tenant. *(Changed on 2026-12-04: in a resumed turn, the tenant comes from the job, and the user and roles come from the user's `app.user_account` row, not from a login session. See Amendment 2026-12-04.)*
+- `run_curated_sql` runs as `aiad_ai`, in a `READ ONLY` transaction with `statement_timeout = 10s`, `search_path = curated`, the user's `app.*` settings, and a 5,000-row fetch cap. In that transaction the API sets the `app.*` settings with `set_config` as `aiad_app`, then runs `SET LOCAL ROLE aiad_ai`. The API executes the model SQL as exactly one statement (psycopg extended protocol, which rejects multiple statements). `aiad_ai` has no EXECUTE on `set_config` (ADR-003); this blocks a `set_config` call inside a SELECT. *(Changed on 2026-12-04: the agent resume job in the worker runs the same steps as `aiad_app` and then `SET LOCAL ROLE aiad_ai`, with the same controls. See Amendment 2026-12-04 and ADR-003, Amendment 2026-12-04.)*
 - A parser (sqlglot) rejects anything but a single SELECT before execution. It rejects `SET`, `RESET`, `SET ROLE`, other statement types and multiple statements; with the single-statement executor, this blocks `SET app.*`, `RESET ROLE` and `SET ROLE aiad_app`. It also uses a function allow-list (aggregate, date, string and math functions) and rejects every other function, for example `set_config`, `current_setting`, `pg_*`, `dblink` and `lo_*`.
-- `apply_widget` is not a model tool with write access. On approval, the API resumes the graph; the API (role `aiad_app`) writes the widget only if an approval record of the same user matches the proposal hash (REQ-043).
+- `apply_widget` is not a model tool with write access. On approval, the API resumes the graph; the API (role `aiad_app`) writes the widget only if an approval record of the same user matches the proposal hash (REQ-043). *(Changed on 2026-12-04: the API no longer resumes the graph; the queue worker does. See Amendment 2026-12-04.)*
 - Prompt-injection handling (REQ-069): source, upload and live-lookup content enters the model context only inside delimited data blocks with provenance; the system prompt says that data blocks hold no instructions; the tool set has no write tool; the evaluation set holds at least 10 injection cases.
-- Deadline 30 s per answer (REQ-072): the stream sends a clear stop message at the limit. The audit log records every question, model call, tool call and query with tokens, cost and duration (REQ-055).
+- Deadline 30 s per answer (REQ-072): the stream sends a clear stop message at the limit. *(Changed on 2026-12-04: a resumed turn has no stream. At the limit it records an error and the job is retried. See Amendment 2026-12-04.)* The audit log records every question, model call, tool call and query with tokens, cost and duration (REQ-055).
 
 ## Alternatives considered
 | Option | Pros | Cons |
@@ -27,3 +28,63 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
 - LangGraph and its checkpointer package are pinned; upgrades go through an ADR-free normal PR with the evaluation run as the gate.
 - A grant test proves `aiad_ai` has SELECT on `curated` only (REQ-067).
 - Live lookup results stay in the checkpoint only for the running turn; the saved history keeps the answer text (OQ-15).
+
+## Amendment 2026-12-04: the queue worker resumes the graph after a decision
+- **Status:** accepted. Tech Lead decision of 2026-12-04, relayed by the main session, after five code reviews of PR #203 (AIAD-176). The Tech Lead's merge of this PR records the decision.
+- The text above stays as it was decided. This amendment changes four lines, each marked above: the scope line (where tenant, user and roles come from in a resumed turn), the `run_curated_sql` line (where the tool runs), the first half of the `apply_widget` line (who resumes the graph) and the deadline line (a resumed turn has no stream). The widget write rule (REQ-043) does not change.
+- **Work items.** PR #206 created AIAD-309 (resume handler) and AIAD-312 (resume wiring and deploy). Their briefs are withdrawn. New briefs follow this amendment and ADR-003, Amendment 2026-12-04.
+
+**Context.** The reviews of PR #203 found that a resume in the API request is not safe:
+- The checkpointer uses its own autocommit connection, so the resume is never part of the decision transaction. A process restart or a model error after the commit loses the resume, and nothing retries it.
+- A bare `Command(resume=...)` on the session thread can give the decision to the wrong interrupt (a stale proposal, or two proposals in one turn).
+- The graph `guard` node runs only from `START`, so a resume skips the cost cap check (REQ-060).
+- A chat turn and a resume on the same thread can run at the same time. Two graph runs then write checkpoints to one thread, and messages get lost or the thread forks.
+
+**Decision.**
+- **The API does not resume the graph on approve or reject.** `POST /api/approvals/{id}/approve|reject` (AIAD-176, PR #203) commits one transaction: it claims the pending proposal, writes the widget as `aiad_app` (approve only, same user and spec hash, REQ-043), and writes the audit row.
+- **The queue worker resumes the graph** (handler AIAD-309, wiring AIAD-312):
+  - The decision transaction enqueues one durable `agent.resume` job (ADR-007, lane `low`, dedupe key per proposal). If the decision rolls back, no job exists.
+  - The job has the attempt cap and the backoff of ADR-007. A model error or a timeout raises, so the job is retried. When the attempts are used up, the job ends `failed` and the committed decision stays.
+  - **A reached cost cap does not retry.** The handler ends the job (`done`) without a model call and logs `agent_resume_capped`. It does not reschedule the job after the month boundary. The committed decision and widget stay; the turn is not resumed (see Consequences).
+  - **Timeouts.** A resumed turn has no stream, so no stop message reaches the user (REQ-072). At the answer timeout, the handler records an error and raises, so the job is retried. `max_attempts` bounds repeated timeouts. The audit callback records the model calls of every attempt, so every attempt counts toward the tenant's AI usage and cost cap (REQ-055, REQ-060).
+  - The handler takes the roles from the `app.user_account` row and the decision from `app.widget_proposal.status`, never from the payload. It verifies the user's Management role first. The payload user ID must match the proposal's user. It works as `aiad_app` under RLS (ADR-003, Amendment 2026-12-04).
+  - The handler finds the proposal's interrupt with `aget_state` and resumes that interrupt by its ID.
+  - **Safe retry state.** If the interrupt is gone, the handler continues the turn from the checkpoint only when all of these hold:
+    - the proposal's resumed `ToolMessage` is in the thread;
+    - no AI reply and no `HumanMessage` follow that `ToolMessage`;
+    - no interrupt is pending on the thread;
+    - `state.next` is not empty.
+
+    In every other case, it returns with no model call.
+  - A per-thread advisory lock excludes overlapping graph runs. AIAD-309 adds it as a new module, `agent/thread_lock.py`. The resume waits for the lock with its own bound, so a wait within the bound costs no attempt. When the bound runs out, the handler raises, and this counts as one attempt (retry with the backoff of ADR-007). A chat turn (`post_message`) takes the same lock with a single try and returns Problem 409 when the thread is busy (AIAD-312).
+  - The handler checks the cost cap (`CapGuard.ensure_under_cap`) right before each model call (REQ-060). If the cap is reached, the job ends as stated above. The resumed turn runs under the answer timeout and with the audit callback of the turn (REQ-055, REQ-072).
+- The handler never writes a widget, a decision or a decision audit row (REQ-067).
+
+**Reasons.**
+- A job row that commits with the decision makes the resume durable. The lease and the fence of ADR-007 hand a job of a crashed worker to the next claim.
+- Retries, backoff and the attempt cap come from the existing job queue. No second job loop is needed.
+- Resume by interrupt ID gives each proposal its own decision, also with two proposals in one turn.
+- One lock for resume and chat keeps one graph run per thread.
+
+**Alternatives considered.**
+| Option | Pros | Cons (reason for rejection) |
+| --- | --- | --- |
+| **Queue worker job, enqueued in the decision transaction (chosen)** | Durable; attempt cap, backoff, lease and fence of ADR-007; no new loop | The answer is not streamed; the worker needs `aiad_app` (ADR-003 amendment); a resume can wait in the `low` lane |
+| Keep the resume in the API request (inline, or a `BackgroundTask` after the response) | Simple; the answer is ready sooner | Rejected after the PR #203 reviews: the checkpointer commits outside the decision transaction, so a restart or a model error loses the resume and nothing retries it; no attempt cap or backoff |
+| Outbox event (ADR-007 `publish()`), turned into the resume job by the dispatcher | Same transaction as the decision; fits the existing event flow | One more hop and more delay for exactly one consumer. A direct `enqueue()` in the decision transaction is already atomic, so the outbox adds nothing here. The outbox serves data-change events with several follow-up jobs |
+
+**Limits.**
+- Resumed turns run in the worker, outside the fair-share limiter of the `api` process (REQ-081, architecture §6). The cost cap still applies before each model call (REQ-060). AIAD-312 must cover this gap: either the resume counts toward the fair share, or AIAD-312 records the gap and its effect for the Tech Lead.
+- The resumed answer does not stream into an open chat. The user sees it in the session history.
+- A resume can wait behind a long backfill in the `low` lane. This is accepted: the decision and the widget are already committed, and only the chat answer is late.
+- A user who sends a chat message while a resume runs gets a 409 and must resend.
+
+**Consequences.**
+- **Until AIAD-312 ships, nothing resumes the graph.** After a decision, the proposal's `propose_widget` tool call stays unanswered in the thread. The next chat turn on that thread removes the unanswered tool call (`_dangling_calls`), so the model never hears the decision. The widget write and the audit row are not affected. The same applies to a job that ends because the cost cap is reached.
+- Architecture follow-ups for AIAD-312:
+  - §1.2 (container diagram): the `worker` also runs the agent resume.
+  - §2: the "Agent (inside `api`)" row and the `worker` row; the agent also runs in the `worker` for the resume job.
+  - §3.3: `worker` in the "Used by" column of the `aiad_app` row.
+  - §6: the fair-share note (the limiter runs in the `api` process; resumed turns run in the `worker`). The apply row stays true: the API writes the widget.
+- AIAD-312 must add a REQ-081 check for resumed turns (see Limits).
+- The tests of AIAD-309 and AIAD-312 cover parallel proposals, retries after a model error, lock contention, the cost cap (the job ends without a model call), repeated timeouts up to `max_attempts`, and the audit rows of every attempt.
