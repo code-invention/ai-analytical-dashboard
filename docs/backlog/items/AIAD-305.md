@@ -23,8 +23,8 @@ No brief yet: the planner writes `docs/tasks/AIAD-305.md` before it starts. Unti
 Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: AIAD-183, AIAD-182.
 
 ## Areas likely touched
-- `backend/src/aiad/dashboards/client360.py`, `docs/api/openapi.yaml`
-- `frontend/src/features/client360/Client360View.tsx`, `frontend/src/features/client360/api.ts`
+- `backend/src/aiad/dashboards/client360.py`, `backend/tests/api/test_client360.py`, `docs/api/openapi.yaml`
+- `frontend/src/features/client360/Client360View.tsx`, `frontend/src/features/client360/api.ts`, `frontend/src/features/client360/strings.ts`, `frontend/src/features/client360/client360.test.tsx`
 
 ## Acceptance checks
 - To be written in the brief (REQ-030).

@@ -18,7 +18,10 @@ No brief yet: the planner writes `docs/tasks/AIAD-303.md` after the decision. Un
 Parent: AIAD-67 (REQ-055, record all AI activity in the audit log). Related: AIAD-168 (agent guards, PR #192), AIAD-160 (audit callback).
 
 ## Areas likely touched
-- `backend/src/aiad/agent/graph.py` (guard refusal path from AIAD-168), `backend/src/aiad/audit/callback.py`
+- `backend/src/aiad/agent/graph.py` (`run_tools`, refusal path from AIAD-168)
+- `backend/src/aiad/audit/callback.py` (options A1, A2, C); `backend/src/aiad/audit/writer.py` and a new migration in `backend/migrations/versions/` (option A2 only)
+- `backend/src/aiad/logging.py` (options B, C)
+- Tests: `backend/tests/agent/test_graph.py`, `backend/tests/agent/test_injection.py`, `backend/tests/audit/test_audit.py`, `backend/tests/test_logging.py`
 
 ## Acceptance checks
 - To be written in the brief after the decision.
