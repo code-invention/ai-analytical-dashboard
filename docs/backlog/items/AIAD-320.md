@@ -3,7 +3,7 @@ key: AIAD-320
 type: task
 title: "Restyle the Chat page: conversation sidebar, message bubbles, progress
   steps and composer"
-status: ready
+status: done
 parent: AIAD-47
 labels:
   - frontend
@@ -34,3 +34,7 @@ Brief: [docs/tasks/AIAD-320.md](../../tasks/AIAD-320.md) · Requirements: REQ-03
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
+- 2026-12-04: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
+- 2026-12-04: Out of scope noted: no Stop generating button (useChatStream has no abort). Sessions group by createdAt because the API returns no updatedAt.
+- 2026-12-04 (orchestrator): in_review -> done
