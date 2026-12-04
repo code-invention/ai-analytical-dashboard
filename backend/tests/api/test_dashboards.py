@@ -261,6 +261,34 @@ async def test_req026_the_owner_saves_the_layout_and_it_reloads(db: str) -> None
 
 
 @pytest.mark.req("REQ-026")
+async def test_req026_a_layout_that_lists_one_widget_leaves_the_other_where_it_was(db: str) -> None:
+    async with client_as(db, OWNER) as http:
+        board = await _dashboard(http, with_widget=False)
+        for query in ({"metric": "hours"}, {"metric": "pipeline"}):
+            await http.post(
+                f"/api/dashboards/{board['id']}/widgets",
+                json={**SPEC, "query": query, "layout": {"w": 3, "h": 2}},
+            )
+        shown, hidden = (await http.get(f"/api/dashboards/{board['id']}")).json()["widgets"]
+        saved = await http.put(
+            f"/api/dashboards/{board['id']}/layout",
+            json=[{"widgetId": shown["id"], "x": 6, "y": 4, "w": 5, "h": 6}],
+        )
+        after = {
+            w["id"]: w for w in (await http.get(f"/api/dashboards/{board['id']}")).json()["widgets"]
+        }
+
+    assert saved.status_code == 204
+    assert (after[shown["id"]]["x"], after[shown["id"]]["y"]) == (6, 4)
+    kept = after[hidden["id"]]
+    assert (kept["x"], kept["y"], kept["spec"]["layout"]) == (
+        hidden["x"],
+        hidden["y"],
+        {"w": 3, "h": 2},
+    )
+
+
+@pytest.mark.req("REQ-026")
 @pytest.mark.parametrize(
     "item",
     [
@@ -363,3 +391,52 @@ async def test_req033_the_database_blocks_a_write_by_a_shared_user(db: str) -> N
     await engine.dispose()
 
     assert (updated.rowcount, deleted.rowcount) == (0, 0)
+
+
+def _spec_for(query: dict[str, Any]) -> dict[str, Any]:
+    return {**SPEC, "query": query}
+
+
+@pytest.mark.req("REQ-033")
+@pytest.mark.req("REQ-024")
+async def test_req033_each_widget_names_the_sources_of_its_metric(db: str) -> None:
+    queries = [
+        {"metric": "hours"},
+        {"metric": "pipeline"},
+        {"metric": "delivery_health"},
+        {"dataset": "00000000-0000-0000-0000-0000000000d1"},
+    ]
+    async with client_as(db, OWNER) as http:
+        board = await _dashboard(http, with_widget=False)
+        for query in queries:
+            added = await http.post(f"/api/dashboards/{board['id']}/widgets", json=_spec_for(query))
+            assert added.status_code == 201
+        detail = (await http.get(f"/api/dashboards/{board['id']}")).json()
+
+    by_title = {
+        (w["spec"]["query"].get("metric") or w["spec"]["query"].get("dataset")): w["sources"]
+        for w in detail["widgets"]
+    }
+    assert by_title == {
+        "hours": ["moco"],
+        "pipeline": ["hubspot"],
+        "delivery_health": ["jira"],
+        "00000000-0000-0000-0000-0000000000d1": [],
+    }
+
+
+@pytest.mark.req("REQ-033")
+async def test_req033_a_stored_spec_that_does_not_validate_gives_no_sources(db: str) -> None:
+    async with client_as(db, OWNER) as http:
+        board = await _dashboard(http)
+        owner = create_engine(db)
+        with owner.begin() as conn:
+            conn.execute(
+                text("UPDATE app.widget SET spec = CAST(:s AS jsonb)"),
+                {"s": '{"query": {"metric": "hours", "bogus": 1}}'},
+            )
+        owner.dispose()
+        response = await http.get(f"/api/dashboards/{board['id']}")
+
+    assert response.status_code == 200
+    assert [w["sources"] for w in response.json()["widgets"]] == [[]]
