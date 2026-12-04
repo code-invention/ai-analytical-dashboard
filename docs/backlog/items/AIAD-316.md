@@ -2,7 +2,7 @@
 key: AIAD-316
 type: task
 title: "Sync TeamOS clients from the project rows: make the clients database optional"
-status: ready
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2104
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/210
 ---
 ## Goal
 A TeamOS sync runs with only the projects database configured. The client of each project comes from the "Client" property of the project row, whatever its Notion type, and the sync creates one `core.client` per distinct client name and links the project to it. Today the sync refuses to start without `clientsDatabaseId`, and the real TeamOS has no clients database, so `core.client` stays empty and Client 360 has no clients.
@@ -33,3 +34,6 @@ Brief: [docs/tasks/AIAD-316.md](../../tasks/AIAD-316.md) · Requirements: REQ-00
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
+- 2026-12-04: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done

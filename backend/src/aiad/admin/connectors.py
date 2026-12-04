@@ -267,7 +267,7 @@ async def queue_sync(
 # sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
 CONFIG_KEYS: dict[str, frozenset[str]] = {
     "jira": frozenset({"projects", "sprintField"}),
-    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId"}),
+    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
 }
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 
@@ -280,6 +280,7 @@ class ConfigBody(BaseModel):
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+    clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
 
 
 def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:

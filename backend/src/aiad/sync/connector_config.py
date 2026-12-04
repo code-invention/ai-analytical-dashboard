@@ -36,6 +36,7 @@ class TeamOsConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     projectsDatabaseId: StrictStr | None = None
     clientsDatabaseId: StrictStr | None = None
+    clientProperty: StrictStr = "Client"
 
 
 SourceConfig = MocoConfig | JiraConfig | TeamOsConfig

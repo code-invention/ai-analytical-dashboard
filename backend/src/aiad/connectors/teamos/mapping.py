@@ -8,6 +8,7 @@ Known limit: `map_project` drops a client link only when the target page is itse
 excluded list, not when it is a child of one. Only the target page ID is kept, never content.
 """
 
+import hashlib
 from collections.abc import Collection, Mapping
 from typing import Any
 
@@ -86,12 +87,43 @@ def _relation_ids(page: Mapping[str, Any], name: str, excluded: Collection[str])
     return [i for i in ids if i is not None and i not in excluded]
 
 
-def map_project(page: Mapping[str, Any], excluded: Collection[str]) -> dict[str, Any]:
+def _client_names(page: Mapping[str, Any], name: str) -> list[str]:
+    """Client names of a select, multi-select, rich-text or title property; empty ones drop."""
+    prop = _prop(page, name, "select", "multi_select", "rich_text", "title")
+    kind = prop.get("type")
+    if kind == "select":
+        option = prop.get("select")
+        names = [option.get("name")] if isinstance(option, Mapping) else []
+    elif kind == "multi_select":
+        names = [o.get("name") for o in prop.get("multi_select") or [] if isinstance(o, Mapping)]
+    elif kind in ("rich_text", "title"):
+        names = [plain_text(prop.get(kind))]
+    else:
+        names = []
+    # A mention is redacted to a placeholder; a client named by it would be a fake shared client.
+    return [n.strip() for n in names if isinstance(n, str) and n.strip() and REDACTED not in n]
+
+
+def normalize_client_name(name: str) -> str:
+    return " ".join(name.lower().split())
+
+
+def client_source_id(database_id: str, name: str) -> str:
+    """Stable ID of a client that only a project row names (no clients database)."""
+    digest = hashlib.sha256(f"{database_id}:{normalize_client_name(name)}".encode()).hexdigest()
+    return f"name:{digest[:32]}"
+
+
+def map_project(
+    page: Mapping[str, Any], excluded: Collection[str], client_property: str = "Client"
+) -> dict[str, Any]:
     people = _prop(page, "Team", "people").get("people") or []
     roles = _prop(page, "Roles", "multi_select").get("multi_select") or []
     return {
         "name": title_of(page),
-        "client_ids": _relation_ids(page, "Client", excluded),
+        "client_ids": _relation_ids(page, client_property, excluded),
+        # Not a raw field: the connector turns names into client records and IDs.
+        "client_names": _client_names(page, client_property),
         "status": _option(page, "Status"),
         "team_ids": [str(p["id"]) for p in people if isinstance(p, Mapping) and p.get("id")],
         "roles": [str(r["name"]) for r in roles if isinstance(r, Mapping) and r.get("name")],

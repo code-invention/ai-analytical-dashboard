@@ -150,7 +150,11 @@ async def test_req010_jira_save_keeps_the_base_url_and_teamos_keys_save_under_no
         await client.put(JIRA, json={"projects": ["AIA"]})
         teamos = await client.put(
             "/api/admin/connectors/teamos",
-            json={"projectsDatabaseId": "a" * 32, "clientsDatabaseId": "b" * 32},
+            json={
+                "projectsDatabaseId": "a" * 32,
+                "clientsDatabaseId": "b" * 32,
+                "clientProperty": "Kunde",
+            },
         )
     assert teamos.status_code == 200
     assert _stored_config(migrated_url, A, "jira")[1] == {
@@ -160,6 +164,7 @@ async def test_req010_jira_save_keeps_the_base_url_and_teamos_keys_save_under_no
     assert _stored_config(migrated_url, A, "notion")[1] == {
         "projectsDatabaseId": "a" * 32,
         "clientsDatabaseId": "b" * 32,
+        "clientProperty": "Kunde",
     }
 
 

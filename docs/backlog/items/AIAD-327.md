@@ -3,7 +3,7 @@ key: AIAD-327
 type: task
 title: "External: enable the MOCO and TeamOS connectors on Dev, run the first
   backfills, confirm links and check real data"
-status: backlog
+status: ready
 parent: AIAD-15
 labels:
   - devops
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-327.md](../../tasks/AIAD-327.md) · Requirements: REQ-00
 
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
