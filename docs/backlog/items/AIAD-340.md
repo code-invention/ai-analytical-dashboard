@@ -1,5 +1,5 @@
 ---
-key: AIAD-339
+key: AIAD-340
 type: bug
 title: "Fix the flaky thread lock waiter test: it asserts task completion, not
   lock order"
@@ -32,3 +32,4 @@ Linked story: AIAD-55, requirement: REQ-035
 - 2026-12-04 (backend-engineer): backlog -> in_progress
 - 2026-12-04 (backend-engineer): in_progress -> in_review
 - 2026-12-04 (backend-engineer): PR https://github.com/code-invention/ai-analytical-dashboard/pull/245
+- 2026-12-04: re-keyed from AIAD-339
