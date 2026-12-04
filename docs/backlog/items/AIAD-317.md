@@ -3,7 +3,7 @@ key: AIAD-317
 type: task
 title: "Restyle the Dashboards list page: page header, tabs, dashboard cards and
   a create dialog"
-status: ready
+status: in_review
 parent: AIAD-45
 labels:
   - frontend
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-317.md](../../tasks/AIAD-317.md) · Requirements: REQ-03
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04: ready -> in_progress
+- 2026-12-04: in_progress -> in_review
