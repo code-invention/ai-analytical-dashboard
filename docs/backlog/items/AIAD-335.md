@@ -3,7 +3,7 @@ key: AIAD-335
 type: task
 title: "Hide Jira and HubSpot widgets on dashboards unless the connector is
   enabled: each widget names its sources"
-status: backlog
+status: ready
 parent: AIAD-36
 labels:
   - frontend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-335.md](../../tasks/AIAD-335.md) · Requirements: REQ-02
 
 ## Log
 - 2026-12-04 (planner): created
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)

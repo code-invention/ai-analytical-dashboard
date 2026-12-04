@@ -2,7 +2,7 @@
 key: AIAD-336
 type: task
 title: Block Markdown images in chat answers and restore the REQ-049 test tag
-status: backlog
+status: ready
 parent: AIAD-48
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-336.md](../../tasks/AIAD-336.md) · Requirements: REQ-06
 
 ## Log
 - 2026-12-04 (planner): created
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)

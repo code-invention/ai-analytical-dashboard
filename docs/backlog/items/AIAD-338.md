@@ -3,7 +3,7 @@ key: AIAD-338
 type: task
 title: Show the widget loading, error with Retry and not-connected states on the
   dashboard page
-status: backlog
+status: ready
 parent: AIAD-36
 labels:
   - frontend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-338.md](../../tasks/AIAD-338.md) · Requirements: REQ-02
 
 ## Log
 - 2026-12-04 (planner): created
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
