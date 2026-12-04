@@ -14,6 +14,7 @@ The Management Overview and Client 360 show an "At risk" badge with the triggere
 - Files to change or add:
   - `frontend/src/features/risk/*`, `frontend/src/routes/settings/risk.tsx`
   - tests next to the components
+- **Client 360 fixed thresholds (Tech Lead decision 2026-12-04, relayed by the Orchestrator).** AIAD-318 shows an "at risk" word in the Client 360 delivery health stat card. It uses the fixed REQ-032 Jira thresholds in the frontend (more than 20% of issues overdue, or sprint completion below 70%; `frontend/src/features/client360/Client360View.tsx`). These fixed values are accepted until this story (AIAD-44) makes the thresholds configurable. This task replaces the fixed values with the thresholds API of AIAD-227 (server side), so that a changed threshold also changes the Client 360 word. See `docs/plan.md` §13, answer 7.
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-032`, `### REQ-076`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
@@ -29,6 +30,7 @@ The Management Overview and Client 360 show an "At risk" badge with the triggere
 
 ## Done when
 - [ ] Given a flagged project, when shown, then the badge names the rules in text (REQ-032).
+- [ ] Given a changed Jira rule threshold, when Client 360 opens, then the "at risk" word in the delivery health stat card uses the thresholds from `GET /api/settings/risk-thresholds` (or the flags of `GET /api/projects/at-risk`), not fixed values in the frontend (REQ-032).
 - [ ] Tests: Vitest; names contain REQ-032. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-032")`, or `REQ-032` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/risk`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
