@@ -14,7 +14,7 @@ estimate: S
 rank: 2131
 ---
 ## Goal
-The Management Overview reads like template A: a page header ("Management Overview", freshness meta, the range control), a first row of KPI stat cards (three, or four if Delivery health can become a KPI without a spec change), then the per-team bar charts in a 2/3 + 1/3 split, then the per-person bar charts. Today the widgets sit in the JSON order (three KPIs of width 4, four bar charts of width 6, Delivery health as a full-width table at the end) without this structure.
+The Management Overview reads like template A: a page header ("Management Overview", freshness meta, the range control), a first row of three KPI stat cards, then the per-team bar charts in a 2/3 + 1/3 split, then the per-person bar charts, then Delivery health as a full-width table. When the Jira connector is not enabled for the tenant, the page hides Delivery health. Today the widgets sit in the JSON order (three KPIs of width 4, four bar charts of width 6, Delivery health as a full-width table at the end) without this structure.
 
 Brief: [docs/tasks/AIAD-325.md](../../tasks/AIAD-325.md) · Requirements: REQ-029, REQ-071, REQ-076 · Sprint: 2 · Branch: `feat/AIAD-325-overview-layout`
 

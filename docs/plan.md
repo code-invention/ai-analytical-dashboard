@@ -440,7 +440,9 @@ Every UI brief names its board frame and its design-system components. A UI task
 2. **Reflow.** The screenshots check 1280 px and 1536 px only (ADR-015). No 200% screenshot.
 3. **No Jira for Code Invention.** There is no Jira token, and there will be none. When the Jira connector is not enabled for the tenant, the UI hides the Jira-based widgets and sections (Delivery health); it does not show "No data yet". AIAD-318 (Client 360), AIAD-325 (Overview) and AIAD-185 (Capacity and Delivery) have the rule. AIAD-325 keeps Delivery health as the full-width last row, so the Overview has three KPIs. AIAD-327 step 8 (Jira credential) is removed. HubSpot (Deals) is not part of this rule.
 4. **Synthetic demo tenant.** No demo tenant and no task for it.
-5. **Home KPIs.** Confirmed as planned in AIAD-326 (no KPI numbers on Home). AIAD-313 stays risk:medium.
+5. **Home KPIs.** Confirmed as planned in AIAD-326 (no KPI numbers on Home).
+
+AIAD-313 stays risk:medium.
 
 ### Risks of the re-plan
 

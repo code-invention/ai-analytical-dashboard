@@ -1,7 +1,7 @@
 # AIAD-318: Restyle the Client 360 page: client header, stat cards and section cards
 
 **Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2
-**Risk:** risk:low — Presentation only; the Client 360 API call and the "no linked record" logic are unchanged.
+**Risk:** risk:low — Presentation only; the Client 360 API call and the "no linked record" logic are unchanged. The page also reads the existing `GET /api/freshness` call (no backend change) to decide if it shows the Jira parts.
 **Depends on:** AIAD-313, AIAD-314
 **Branch:** `feat/AIAD-318-client-360-ui` off `development`
 **ADRs:** ADR-001 (stack), ADR-008 (real data outside production), ADR-015 (minimum width 1280 px)
@@ -49,7 +49,7 @@ Client 360 looks like dashboard template A: a page header with the client name a
 - [ ] Given a tenant without an enabled Jira connector (no `jira` entry in the mocked `/api/freshness`), when Client 360 opens, then the page has no Jira badge, no delivery health stat card and no delivery health card, and the stat row has 3 cards (REQ-030).
 - [ ] Given an enabled Jira connector and a client without a Jira link, when the page opens, then the Jira badge says "no linked record" and the delivery health card shows the compact empty state with the REQ-030 text (REQ-030).
 - [ ] Given a 404 or a failed call, when the page opens, then it shows `ErrorState` (retry) or the existing not-found text.
-- [ ] Screenshots: a Playwright spec `frontend/e2e/screens/aiad-318.spec.ts` (helper `frontend/e2e/support/screens.ts` from AIAD-313) mocks the API with realistic synthetic data and saves full-page PNGs of Client 360 for a fully linked client and for a client with two unlinked sources at 1280×800 and 1536×900 (Chromium). The PR body shows each PNG next to the board frame it matches, with a table of the frame elements: "matches" or "differs: <reason>". No waiver: a frame element that is not built needs a reason from this brief.
+- [ ] Screenshots: a Playwright spec `frontend/e2e/screens/aiad-318.spec.ts` (helper `frontend/e2e/support/screens.ts` from AIAD-313) mocks the API with realistic synthetic data and saves full-page PNGs of Client 360 for a fully linked client, for a client with two unlinked sources, and for a tenant without an enabled Jira connector (no Jira badge, no delivery health parts, 3 stat cards) at 1280×800 and 1536×900 (Chromium). The PR body shows each PNG next to the board frame it matches, with a table of the frame elements: "matches" or "differs: <reason>". No waiver: a frame element that is not built needs a reason from this brief.
 - [ ] Axe: the screenshot spec runs AxeBuilder (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) on each page and finds 0 serious or critical violations (REQ-076).
 - [ ] Existing E2E specs in `frontend/e2e/` stay green (CI `e2e-stack`), and `frontend/src/design-tokens.test.ts` passes.
 - [ ] Tests: Vitest; names contain REQ-030 or REQ-076. Coverage >= 80% on changed lines.
