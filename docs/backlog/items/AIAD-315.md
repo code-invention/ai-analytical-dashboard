@@ -3,7 +3,7 @@ key: AIAD-315
 type: task
 title: Report sync and data status per tenant and connector in the deploy
   summary (counts only)
-status: ready
+status: in_review
 parent: AIAD-25
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2103
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/211
 ---
 ## Goal
 After every Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has a `data` block that shows, per tenant and connector: enabled, credentials present, the last sync run of each job type (status, finished time, error class), the open and failed jobs per kind, and row counts of the raw, core, curated and index tables, plus the state of the `worker` container. Agents and the Tech Lead can then see why Dev shows no data without VPN access or a database login.
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-315.md](../../tasks/AIAD-315.md) · Requirements: REQ-01
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
+- 2026-12-04 (backend-engineer): ready -> in_progress
+- 2026-12-04 (backend-engineer): in_progress -> in_review
