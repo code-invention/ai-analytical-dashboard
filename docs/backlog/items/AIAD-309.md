@@ -8,14 +8,16 @@ labels:
   - backend
   - risk:high
   - sprint-2
-estimate: M
+estimate: L
 ---
 ## Goal
 After approve or reject (AIAD-176, PR #203, which only commits the decision), the decision transaction enqueues one `agent.resume` job on the Postgres job queue (`app.job`, ADR-007). A single consumer resumes the LangGraph checkpoint by interrupt ID with the stored decision, with the proposal dashboard bound so `propose_widget` is allowed. The job survives a process restart, has an attempt cap and backoff, checks the cost cap (`cap_guard.ensure_under_cap`) before the model call, and handles parallel proposals and an interrupt dropped by a later message. `GET /api/approvals` changes no state.
 
-Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · Sprint: 2 · Branch: `feat/AIAD-309-approval-resume-job`
+Brief: [docs/tasks/AIAD-309.md](../../tasks/AIAD-309.md) · Requirements: REQ-012, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068 · Sprint: 2 · Branches: `feat/AIAD-309-resume-handler` (PR 1), `feat/AIAD-309-resume-wiring` (PR 2)
 
-Consumer process (TL decision relayed by the main session, 2026-12-04): option (i). The `worker` claims the job from `app.job` and does the resume through an `aiad_app` engine (RLS); the `worker` service gets `AIAD_APP_DB_PASSWORD`.
+Delivery: estimate L, planned as two PRs (PR 1 handler and tests, no runtime change; PR 2 enqueue, registration and deploy wiring; see the brief). Lane `low`, so resumes never take sync capacity (REQ-012).
+
+Consumer process (TL decision relayed by the main session, 2026-12-04): option (i), read as: the worker claims with its existing `aiad_worker` engine (all tenants) and does all data work through a new `aiad_app` engine under RLS. The `worker` claims the job from `app.job` and does the resume through an `aiad_app` engine (RLS); the `worker` service gets `AIAD_APP_DB_PASSWORD`.
 
 ## Areas likely touched
 - `backend/src/aiad/dashboards/apply.py` (enqueue in the decision transaction), `backend/src/aiad/api/approvals.py`
@@ -34,6 +36,10 @@ Consumer process (TL decision relayed by the main session, 2026-12-04): option (
 - Given a model error, when the job runs, then it retries with backoff and never writes a second widget or decision audit row.
 - Given a stopped worker, when the lease expires, then another claim runs the job.
 - Given `GET /api/approvals`, when it runs, then no job is enqueued and no model call starts (REQ-068).
+- Given a proposing user whose `app.user_account` row lacks Management, when the job runs, then it reads no proposal and makes no model call; no context holds a role the row does not hold.
+- Given a resumed turn longer than `AI_ANSWER_TIMEOUT_SECONDS`, when the job runs, then the turn is cancelled and the job retries.
+- Given a resumed turn, when it ends, then its model and tool calls have audit rows (REQ-055).
+- Given resume jobs on every general slot, when an incremental sync job is queued, then the high-only slot runs it at once (REQ-012).
 
 ## Dependencies
 - AIAD-176
