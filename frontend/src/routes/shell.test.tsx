@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { axe } from "jest-axe";
 import { makeRouter } from "@/router";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { Button } from "@/components/ui/button";
 
 async function renderApp() {
@@ -170,6 +171,13 @@ describe("sidebar", () => {
     expect(within(crumbs).getByText("Management Overview")).toHaveAttribute("aria-current", "page");
     expect(within(crumbs).getByRole("link", { name: "Dashboards" })).toBeInTheDocument();
   });
+
+  it("[REQ-083] gives only the last breadcrumb aria-current on a dashboard detail page", async () => {
+    await renderAt("/dashboards/d1");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Dashboards" })).not.toHaveAttribute("aria-current");
+    expect(within(crumbs).getByText("Dashboard")).toHaveAttribute("aria-current", "page");
+  });
 });
 
 describe("account menu", () => {
@@ -207,7 +215,7 @@ describe("freshness in the top bar", () => {
     expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
   });
 
-  it("[REQ-013] shows the indicator for admin and not for an employee", async () => {
+  it("[REQ-013] shows the indicator for admin", async () => {
     await renderAt("/", ["admin"]);
     expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
   });
@@ -216,6 +224,37 @@ describe("freshness in the top bar", () => {
     await renderAt("/", ["employee"]);
     expect(within(screen.getByRole("banner")).queryByRole("region", { name: "Data freshness" })).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalledWith("/api/freshness", expect.anything());
+  });
+});
+
+describe("menu keyboard", () => {
+  it("[REQ-076] moves with Home, End, ArrowUp, wraps around and closes on Tab", async () => {
+    render(
+      <Menu label="Test menu" trigger="Open">
+        <MenuItem onSelect={() => {}}>One</MenuItem>
+        <MenuItem onSelect={() => {}}>Two</MenuItem>
+        <MenuItem onSelect={() => {}}>Three</MenuItem>
+      </Menu>,
+    );
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Test menu" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const [one, two, three] = screen.getAllByRole("menuitem");
+    expect(one).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
+    await user.keyboard("{End}");
+    expect(three).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(one).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(three).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(two).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(one).toHaveFocus();
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 

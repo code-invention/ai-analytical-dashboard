@@ -82,11 +82,10 @@ export function Menu({ label, trigger, header, footer, children, triggerClassNam
       </button>
       {open && (
         <div
-          id={menuId}
           className="absolute right-0 z-20 mt-2 w-56 rounded-md border border-border-default bg-bg-surface p-1 shadow-md"
         >
           {header}
-          <div ref={menuRef} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onMenuKeyDown}>
+          <div id={menuId} ref={menuRef} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onMenuKeyDown}>
             <MenuContext.Provider value={{ close: () => close(true) }}>{children}</MenuContext.Provider>
           </div>
           {footer}

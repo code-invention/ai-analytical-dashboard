@@ -12,7 +12,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           return (
             <li key={`${item.label}-${i}`} className="flex items-center gap-2">
               {item.to && !last ? (
-                <Link to={item.to} className="rounded-xs hover:text-text-primary hover:underline">
+                <Link to={item.to} activeOptions={{ exact: true }} className="rounded-xs hover:text-text-primary hover:underline">
                   {item.label}
                 </Link>
               ) : (
