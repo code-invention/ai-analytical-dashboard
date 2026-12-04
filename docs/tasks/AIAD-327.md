@@ -21,7 +21,7 @@ Dev shows real Code Invention data: the MOCO (users, absences, time entries) and
   - MOCO areas: with no config row, the default is on for users, absences and time entries only (`DEFAULT_ON` in `backend/src/aiad/connectors/moco/areas.py`). `aiad moco-areas set` is needed only if `aiad moco-areas show <tenant>` differs (gap 5).
   - Nothing enqueues a first backfill automatically: the Admin queues it, and it waits for `BACKFILL_QUIET_HOURS`. Incremental polls start only after a successful backfill.
   - Jira and HubSpot: no credentials on Dev (AIAD-102). Without them, "Deals" and "Delivery health" stay empty ("No data yet").
-- The API source name of TeamOS is `teamos` (`API_TO_INTERNAL` in `backend/src/aiad/admin/connectors.py`); `notion` answers 404. The CLI steps run in the one-off `migrate` container, because only it holds the owner database password since AIAD-315.
+- The API source name of TeamOS is `teamos` (`API_TO_INTERNAL` in `backend/src/aiad/admin/connectors.py`); `notion` answers 404. The CLI steps run in the one-off `migrate` container: in `deploy/compose.yaml`, only `migrate` and `db` get the owner database password, and `api` does not. The `data-status` step in `deploy/deploy.sh` uses the same pattern (AIAD-315).
 - Progress 2026-12-04: steps 1, 2 and 4 are done (PUT and test 200, both backfills queued 202). Next: step 5 after the first backfill.
 - Steps (Tech Lead, browser console on https://aiad-dev.code-invention.com as Admin of the Code Invention tenant; the CSRF header as in the 2026-12-01 credential step):
   1. After AIAD-316 is deployed: `PUT /api/admin/connectors/teamos` with `{"enabled": true, "projectsDatabaseId": "<TeamOS projects database ID>"}`; then `POST /api/admin/connectors/teamos/test`.
