@@ -1680,6 +1680,11 @@ components:
         x: { type: integer, minimum: 0 }
         y: { type: integer, minimum: 0 }
         createdBy: { type: string, enum: [user, ai_approved, prebuilt] }
+        sources:
+          type: array
+          items: { type: string }
+          readOnly: true
+          description: Data source names of the widget metric from the metric catalog; empty for a dataset widget.
     DashboardSummary:
       type: object
       properties:

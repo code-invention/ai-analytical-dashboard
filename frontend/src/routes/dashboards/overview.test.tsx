@@ -21,9 +21,18 @@ const widgets = [
     createdBy: 'user',
     spec: spec('Deals, all stages', 'pipeline'),
   },
+  {
+    id: 'w3',
+    x: 8,
+    y: 0,
+    createdBy: 'user',
+    spec: spec('Delivery health', 'delivery_health'),
+  },
 ];
+const sourceOf = (metric: string) =>
+  ({ pipeline: 'hubspot', delivery_health: 'jira' })[metric] ?? 'moco';
 
-function open(list: unknown[]) {
+function open(list: unknown[], freshness?: unknown[]) {
   const calls: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -36,6 +45,7 @@ function open(list: unknown[]) {
           roles: ['management'],
           tenants: [],
         });
+      if (path === '/api/freshness' && freshness) return Response.json(freshness);
       if (path === '/api/auth/csrf') return Response.json({ token: 't' });
       if (path === '/api/dashboards') return Response.json(list);
       if (path === '/api/dashboards/d9')
@@ -44,7 +54,9 @@ function open(list: unknown[]) {
           title: 'Management Overview',
           kind: 'shared',
           editable: false,
-          widgets,
+          widgets: freshness
+            ? widgets.map((w) => ({ ...w, sources: [sourceOf(w.spec.query.metric)] }))
+            : widgets,
         });
       if (path === '/api/query')
         return Response.json({
@@ -98,4 +110,21 @@ it('[REQ-029] the overview ignores a shared dashboard that only copies the title
   expect(
     await screen.findByText(/not set up for this tenant/),
   ).toBeInTheDocument();
+});
+
+const prebuilt = [{ id: 'd9', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true }];
+const listed = (...sources: string[]) => sources.map((source) => ({ source, lastSuccessAt: null, status: 'ok', message: '' }));
+
+it('[REQ-029] the overview hides the Jira and HubSpot widgets when they are not listed in the freshness call', async () => {
+  const calls = open(prebuilt, listed('moco'));
+  expect(await screen.findByRole('article', { name: 'Hours' }, { timeout: 8000 })).toBeInTheDocument();
+  expect(screen.queryByRole('article', { name: 'Deals, all stages' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('article', { name: 'Delivery health' })).not.toBeInTheDocument();
+  await waitFor(() => expect(calls.filter((c) => c === '/api/query')).toHaveLength(1));
+});
+
+it('[REQ-029] the overview shows the Jira widget when Jira is listed', async () => {
+  open(prebuilt, listed('moco', 'jira'));
+  expect(await screen.findByRole('article', { name: 'Delivery health' }, { timeout: 8000 })).toBeInTheDocument();
+  expect(screen.queryByRole('article', { name: 'Deals, all stages' })).not.toBeInTheDocument();
 });
