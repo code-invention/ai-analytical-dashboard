@@ -3,7 +3,7 @@ key: AIAD-326
 type: task
 title: "Turn Home into a landing page: freshness, start cards, recent dashboards
   and conversations"
-status: backlog
+status: ready
 parent: AIAD-95
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-326.md](../../tasks/AIAD-326.md) · Requirements: REQ-08
 
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
+- 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
