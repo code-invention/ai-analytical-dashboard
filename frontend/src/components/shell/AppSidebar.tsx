@@ -22,7 +22,7 @@ export function AppSidebar({ user }: { user: Me | null }) {
       {user && <TenantSwitch me={user} />}
       <nav aria-label={strings.navLabel}>
         <ul className="flex flex-col gap-1">
-          {navItems.map(({ label, to, icon: Icon, isActive }) => {
+          {navItems.filter((i) => i.visible?.(user) ?? true).map(({ label, to, icon: Icon, isActive }) => {
             const current = isActive(pathname);
             return (
               <li key={to}>
