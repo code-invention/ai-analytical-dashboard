@@ -11,7 +11,7 @@
       },
       "layout": {
         "w": 4,
-        "h": 3
+        "h": 2
       }
     },
     {
@@ -24,7 +24,7 @@
       },
       "layout": {
         "w": 4,
-        "h": 3
+        "h": 2
       }
     },
     {
@@ -37,22 +37,7 @@
       },
       "layout": {
         "w": 4,
-        "h": 3
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "bar",
-      "title": "Hours per team",
-      "query": {
-        "metric": "hours",
-        "dimensions": [
-          "team"
-        ]
-      },
-      "layout": {
-        "w": 8,
-        "h": 6
+        "h": 2
       }
     },
     {
@@ -67,6 +52,21 @@
       },
       "layout": {
         "w": 4,
+        "h": 6
+      }
+    },
+    {
+      "spec_version": 1,
+      "type": "bar",
+      "title": "Hours per team",
+      "query": {
+        "metric": "hours",
+        "dimensions": [
+          "team"
+        ]
+      },
+      "layout": {
+        "w": 8,
         "h": 6
       }
     },
