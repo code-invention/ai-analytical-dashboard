@@ -3,7 +3,7 @@ key: AIAD-321
 type: task
 title: Add a Clients list page that opens Client 360, with a Clients item in the
   sidebar
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-321.md](../../tasks/AIAD-321.md) · Requirements: REQ-03
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04 (orchestrator): in_review -> done
