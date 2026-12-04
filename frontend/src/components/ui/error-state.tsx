@@ -5,7 +5,8 @@ type ErrorStateProps = {
   title: string;
   /** The next step for the user. */
   description?: string;
-  onRetry: () => void;
+  /** Without it no Retry button is shown. */
+  onRetry?: () => void;
 };
 
 export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
@@ -18,9 +19,11 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
         <p className="text-label">{title}</p>
         {description && <p className="mt-1 text-body">{description}</p>}
       </div>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Retry
-      </Button>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   );
 }
