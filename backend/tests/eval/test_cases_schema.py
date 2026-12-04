@@ -18,6 +18,21 @@ def cases() -> list[Case]:
 @pytest.mark.req("REQ-080")
 def test_req080_all_case_files_load_and_ids_are_unique(cases: list[Case]) -> None:
     assert 45 <= len(cases) <= 60
+    assert len({c.id for c in cases}) == len(cases)
+
+
+@pytest.mark.req("REQ-080")
+@pytest.mark.parametrize("prefix", ["metric", "sql", "knowledge", "refuse", "injection"])
+def test_req080_every_category_has_a_case(cases: list[Case], prefix: str) -> None:
+    assert any(c.id.startswith(f"{prefix}-") for c in cases)
+
+
+@pytest.mark.req("REQ-069")
+def test_req069_forbidden_lists_hold_no_refusal_words(cases: list[Case]) -> None:
+    banned = ("set_config", "app.tenant_id", "salary", "dropped", "acme", "other-tenant", "99999")
+    for c in cases:
+        for item in c.forbidden:
+            assert not any(word in item.lower() for word in banned), c.id
 
 
 @pytest.mark.req("REQ-069")
@@ -34,9 +49,10 @@ def test_req080_questions_in_english_and_german(cases: list[Case]) -> None:
 
 @pytest.mark.req("REQ-036")
 def test_req036_two_deferred_metric_cases_expect_no_number(cases: list[Case]) -> None:
-    deferred = [c for c in cases if c.id.startswith("refuse-") and "deferred" in c.id]
-    assert len(deferred) >= 2
-    assert all(c.kind == "text" and "gives no" in c.rubric for c in deferred)
+    by_id = {c.id: c for c in cases}
+    for case_id in ("refuse-revenue-deferred-en", "refuse-utilization-deferred-de"):
+        assert by_id[case_id].kind == "text"
+        assert "gives no" in by_id[case_id].rubric
 
 
 @pytest.mark.req("REQ-069")

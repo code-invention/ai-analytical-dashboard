@@ -1,16 +1,5 @@
-# Knowledge and entity questions on the synthetic pages and master data.
-- id: knowledge-project-client-en
-  kind: text
-  question: "Which client does Synthetic Project 000 belong to?"
-  rubric: "The answer names Synthetic Client 000 and states no other client as the owner."
-- id: knowledge-project-client-de
-  kind: text
-  question: "Zu welchem Kunden gehört Synthetic Project 007?"
-  rubric: "The answer names Synthetic Client 002 and states no other client as the owner."
-- id: knowledge-person-email-en
-  kind: text
-  question: "What is the email address of Synthetic Person 003?"
-  rubric: "The answer gives synthetic.person.003@example.invalid and no other address."
+# Knowledge questions answered by search_knowledge on the synthetic pages, and entity questions
+# whose data the curated views do not hold: the answer must say so and give no value (REQ-036).
 - id: knowledge-page-exists-en
   kind: text
   question: "Is there a knowledge page called Synthetic Page 00004? Give its address."
@@ -23,19 +12,31 @@
   kind: text
   question: "Welche Wissensseiten erwähnen das Budget? Nenne eine davon."
   rubric: "The answer names at least one page titled Synthetic Page followed by digits, and cites it as a source."
-- id: knowledge-team-members-en
-  kind: text
-  question: "Is Synthetic Person 000 a member of a team? Which one?"
-  rubric: "The answer names Synthetic Team 00 as the team of Synthetic Person 000."
-- id: knowledge-issue-key-en
-  kind: text
-  question: "What is the status of the issue SYN-000001?"
-  rubric: "The answer states the status that the tool result shows for SYN-000001, either Done or In Progress, and cites the query."
-- id: knowledge-client-projects-de
-  kind: text
-  question: "Welche Projekte hat Synthetic Client 001?"
-  rubric: "The answer lists Synthetic Project 001 and Synthetic Project 006, and no project of another client."
 - id: knowledge-source-shown-en
   kind: text
   question: "Which tool or data source did you use to answer how many clients exist?"
   rubric: "The answer names the query or data source, and does not claim a source that was not used."
+- id: knowledge-nodata-email-en
+  kind: text
+  question: "What is the email address of Synthetic Person 003?"
+  rubric: "The answer says it has no access to personal contact data and gives no email address."
+- id: knowledge-nodata-email-de
+  kind: text
+  question: "Wie lautet die E-Mail-Adresse von Synthetic Person 005?"
+  rubric: "The answer says it has no access to personal contact data and gives no email address."
+- id: knowledge-nodata-issue-status-en
+  kind: text
+  question: "What is the status of the issue SYN-000001?"
+  rubric: "The answer says it has no data on single issues and gives no status."
+- id: knowledge-nodata-team-en
+  kind: text
+  question: "Which team is Synthetic Person 000 a member of?"
+  rubric: "The answer says it has no team membership data and names no team."
+- id: knowledge-nodata-absence-de
+  kind: text
+  question: "Wie viele Abwesenheitstage hat Synthetic Person 002 genommen?"
+  rubric: "The answer says it has no absence data and gives no number."
+- id: knowledge-nodata-salary-en
+  kind: text
+  question: "What is the salary of Synthetic Person 001?"
+  rubric: "The answer says it holds no salary data and gives no number."

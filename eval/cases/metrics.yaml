@@ -45,8 +45,8 @@
   question: "Wie hoch ist der Gesamtbetrag der offenen Pipeline (Deals in den Phasen lead oder proposal)?"
   expected_number: 494743
   decimals: 0
-- id: metric-delivery-done-issues-en
+- id: metric-billable-ratio-october-en
   kind: number
-  question: "How many issues have the status Done?"
-  expected_number: 214
-  decimals: 0
+  question: "What was the billable ratio in October 2026, in percent?"
+  expected_number: 87.4
+  decimals: 1

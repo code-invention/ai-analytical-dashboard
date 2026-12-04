@@ -23,19 +23,19 @@
   kind: number
   question: "Wie viele Deals haben die Phase lost?"
   expected_number: 4
-- id: sql-count-bugs-en
+- id: sql-deals-lead-count-en
   kind: number
-  question: "How many issues of type bug exist?"
-  expected_number: 95
-- id: sql-count-stories-de
+  question: "How many deals are in stage lead?"
+  expected_number: 5
+- id: sql-deals-proposal-count-de
   kind: number
-  question: "Wie viele Tickets vom Typ story gibt es?"
-  expected_number: 115
-- id: sql-count-absences-en
+  question: "Wie viele Deals haben die Phase proposal?"
+  expected_number: 3
+- id: sql-deals-won-amount-en
   kind: number
-  question: "How many absences are recorded?"
-  expected_number: 32
-- id: sql-nonbillable-projects-en
+  question: "What is the total amount of the deals in stage won?"
+  expected_number: 362513
+- id: sql-deals-lost-amount-de
   kind: number
-  question: "How many projects are not billable?"
-  expected_number: 1
+  question: "Wie hoch ist der Gesamtbetrag der Deals in der Phase lost?"
+  expected_number: 167687
