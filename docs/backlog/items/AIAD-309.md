@@ -19,7 +19,7 @@ TL decisions so far (relayed by the main session, 2026-12-04):
 - `GET /api/approvals` changes no state.
 - Briefs withdrawn by TL decision (a) on PR #206; no brief until the design above exists, so `promote` skips this item.
 
-Detailed design by the solution-architect together with the ADR-003/006 amendments (PR #207, branch docs/adr-003-006-amendments). The brief follows that design. Open design points from the #206 reviews (a concurrent chat turn and a resume on the same thread, the retry state after a model error, the decision source, the handler contract) are in that scope.
+Detailed design by the solution-architect together with the ADR-003/006 amendments (PR #207, branch docs/adr-003-006-amendments). The brief follows that design. Open design points from the #206 reviews (a concurrent chat turn and a resume on the same thread, the retry state after a model error, the decision source, the handler contract) are in that scope. So is the worker start-up configuration: outside dev, `Settings` requires `AIAD_APP_DB_PASSWORD` and `SESSION_SECRET` (`backend/src/aiad/config.py:98-104`), and `deploy/compose.yaml` gives the `worker` service neither.
 
 Requirements: REQ-043, REQ-055, REQ-060, REQ-067 · Sprint: 2
 

@@ -12,7 +12,11 @@ estimate: M
 ## Goal
 The Staging deploy runs the management evaluation set (`aiad eval --set management`) for each live, non-eval tenant (`status = 'live' AND NOT is_eval`, `backend/src/aiad/cli.py`) and fails the deploy when a tenant scores below the ADR-013 threshold. AIAD-174 deferred this part, so REQ-080 ("at least 90% ... for each tenant" on Staging) stays partial until this item is done.
 
-Owner password (TL decision relayed by the main session, 2026-12-04): `--set management` needs `AIAD_OWNER_DB_PASSWORD`. On Staging, `deploy/deploy.sh` starts a one-off eval service with `docker compose run --rm`. Only that short-lived container gets the owner database password. The long-running `api` service never gets it. No brief is needed yet; the planner writes `docs/tasks/AIAD-310.md` when the item is planned into a sprint.
+Owner password (TL decision relayed by the main session, 2026-12-04): `--set management` needs `AIAD_OWNER_DB_PASSWORD`. On Staging, `deploy/deploy.sh` starts a one-off eval service with `docker compose run --rm`. Only that short-lived container gets the owner database password. The long-running `api` service never gets it. Under `AIAD_ENV=staging` the one-off eval container also needs `AIAD_WORKER_DB_PASSWORD` (the management cases load through the worker engine, `backend/src/aiad/cli.py:218`), `AIAD_APP_DB_PASSWORD` (the agent tools run as `aiad_app`, `cli.py:192`; `Settings` also requires it outside dev) and `SESSION_SECRET` (`Settings` requires it outside dev, `config.py:98-104`), besides `AIAD_OWNER_DB_PASSWORD` for the tenant list (`cli.py:189`).
+
+Alternative: the ADR-003 amendment (PR #207) records an option that needs no owner password: list the tenants with `app.worker_tenants()` and read them through `aiad_app`. The Tech Lead may still choose it before this task starts; then the eval container does not get the owner password.
+
+No brief is needed yet; the planner writes `docs/tasks/AIAD-310.md` when the item is planned into a sprint.
 
 Requirements: REQ-080 · Sprint: not planned
 
@@ -20,7 +24,8 @@ Requirements: REQ-080 · Sprint: not planned
 - `deploy/deploy.sh`, `deploy/compose.yaml`, `deploy/.env.example`, `deploy/tests/`
 - `backend/src/aiad/cli.py` (management set per tenant), `eval/` (management cases per tenant)
 - `docs/architecture.md` §3.3 (database roles: the owner password is used outside migrations by the one-off eval service)
-- ADR-003 amendment (the owner password used outside migrations): `project/decisions/` is a Tech Lead merge path, so a separate PR that the Tech Lead merges first
+- ADR-003 amendment (the owner password used outside migrations, or the `app.worker_tenants()` alternative; PR #207): `project/decisions/` is a Tech Lead merge path, so a separate PR that the Tech Lead merges first
+- `deploy/compose.yaml`, `deploy/.env.example` (the one-off eval service: `AIAD_OWNER_DB_PASSWORD`, `AIAD_WORKER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, `SESSION_SECRET`; always-check paths)
 
 ## Acceptance checks
 - Given each live, non-eval tenant on Staging, when the Staging deploy runs, then the management set runs for that tenant and the deploy fails if any tenant scores below the ADR-013 threshold (REQ-080).
