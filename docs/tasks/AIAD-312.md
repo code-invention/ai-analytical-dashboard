@@ -40,7 +40,7 @@ A refusal after the claim rolls back the savepoint, so no job exists. Only one r
 ### Chat lock
 - `post_message` takes `thread_lock(request.app.state.engine, thread, wait_seconds=0)` after the cap check and before it returns the `StreamingResponse`. On `ThreadBusyError` it returns Problem 409: "An earlier answer in this chat is still running. Send your message again in a moment." It does not update `chat_session` in that case.
 - The stream holds the lock until the turn ends. Release it on every path: the stream ends, the stream fails, the client disconnects, and the response never starts. Use an `AsyncExitStack` that the generator closes in `finally`, and close it again (idempotent) in a `BackgroundTask` of the response, because an unstarted generator never runs its `finally`.
-- `post_message` passes `timeout_seconds=settings.ai_answer_timeout_seconds` to `run_events` (today it uses the hard-coded 30 s of `agent/stream.py`). Then the chat turn and the resume use the same answer timeout, and the AIAD-309 lock wait bound (`AI_ANSWER_TIMEOUT_SECONDS + 15` s, open question Q1 of AIAD-309) matches the real hold time. The lock is also held after the deadline through `_with_proposals` and the SSE drain; the 15 s margin covers that tail.
+- `post_message` passes `timeout_seconds=settings.ai_answer_timeout_seconds` to `run_events` (today it uses the hard-coded 30 s of `agent/stream.py`). Then the chat turn and the resume use the same answer timeout, and the AIAD-309 lock wait bound (`AI_ANSWER_TIMEOUT_SECONDS + 15` s, Tech Lead decision 2026-12-04, relayed by the Orchestrator) matches the real hold time. The lock is also held after the deadline through `_with_proposals` and the SSE drain; the 15 s margin covers that tail.
 - Each running chat turn now holds one more pooled `aiad_app` connection for its duration. Note the effect on `DATABASE_POOL_SIZE` (default 5) in the PR.
 - `GET /api/approvals`, `GET /api/chat/sessions/{id}` and `DELETE /api/chat/sessions/{id}` do not take the lock.
 
@@ -51,7 +51,7 @@ A refusal after the claim rolls back the savepoint, so no job exists. Only one r
 - §6: the fair-share note: the limiter runs in the `api` process, and resumed turns run in the `worker`. The apply row stays true: the API writes the widget. Record the REQ-081 gap here (see below).
 
 ### REQ-081 for resumed turns
-ADR-006, Amendment 2026-12-04, Limits: "either the resume counts toward the fair share, or AIAD-312 records the gap and its effect for the Tech Lead". No fair-share limiter exists in the code today (`grep -ri fair backend/src` finds only the job queue). Open question Q1 in the item names the choice. Until the Orchestrator relays an answer, do this:
+ADR-006, Amendment 2026-12-04, Limits: "either the resume counts toward the fair share, or AIAD-312 records the gap and its effect for the Tech Lead". No fair-share limiter exists in the code today (`grep -ri fair backend/src` finds only the job queue). Decided (Tech Lead decision 2026-12-04, relayed by the Orchestrator): record the gap and add the cost cap check; no fair-share limiter task. Do this:
 - Add the REQ-081 check for resumed turns: Given a tenant at its cap and a decided proposal, when the job runs through the real wiring (approve → job → `process()`), then the provider gets no request and the job ends `done`.
 - Record the fair-share gap and its effect in §6 and as a comment on the item.
 
@@ -68,7 +68,7 @@ ADR-006, Amendment 2026-12-04, Limits: "either the resume counts toward the fair
 
 ## Out of scope
 - The handler and its tests: AIAD-309. The thread lock and the `before_model` hook: AIAD-334.
-- A fair-share limiter across processes (REQ-081): only when the Tech Lead picks it (open question Q1); then it is a new task.
+- A fair-share limiter across processes (REQ-081): not planned (Tech Lead decision 2026-12-04, relayed by the Orchestrator).
 - Streaming a resumed answer into an open chat, and a "busy" state in the chat UI (ADR-006, Limits).
 - The AIAD-310 evaluation container.
 - Anything else not named in the Goal; note it as a comment on the item.
