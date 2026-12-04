@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-326.md](../../tasks/AIAD-326.md) · Requirements: REQ-08
 - 2026-12-04 (planner): brief updated: board screenshot files in docs/design/boards/ for the screenshot check (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (frontend-engineer): ready -> in_progress
 - 2026-12-04 (frontend-engineer): in_progress -> in_review
+- 2026-12-04: Follow-up: deep link from a recent conversation row to that conversation (chat page has no per-session route yet); rows are plain text until then.
