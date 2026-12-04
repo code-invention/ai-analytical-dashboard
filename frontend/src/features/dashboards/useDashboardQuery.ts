@@ -18,6 +18,8 @@ export const NO_FILTERS: DashboardFilters = {
 export interface WidgetResult extends QueryResult {
   // Names of filters the widget cannot apply, e.g. "client" (from `filter_not_applicable:client`).
   notApplicable: string[];
+  // True when the source never synced: every freshness entry is `not_connected`.
+  notConnected: boolean;
 }
 
 interface ApiResult {
@@ -25,6 +27,7 @@ interface ApiResult {
   columns: { name: string }[];
   rows: QueryResult['rows'];
   filterNotes: string[];
+  freshness?: { status: string }[];
 }
 
 const PREFIX = 'filter_not_applicable:';
@@ -58,6 +61,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
           columns: r.columns.map((c) => c.name),
           rows: r.rows,
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
+          notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };
       }
       return byWidget;

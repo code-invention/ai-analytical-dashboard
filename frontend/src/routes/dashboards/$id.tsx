@@ -81,15 +81,22 @@ export function DashboardView({ id }: { id: string }) {
         editable={dashboard.data.editable}
         arrange={arrange}
         renderWidget={(widget) => {
-          if (data.isError) return <p role="alert">{fs.dataFailed}</p>;
           const result = data.data?.[widget.id];
-          if (!result) return <p role="status">{fs.dataLoading}</p>;
+          // A missing result after a successful query is a failure, not an endless loading state.
+          const status = data.isPending || (data.isFetching && !result) ? 'loading' : !result ? 'error' : 'ready';
           return (
             <>
-              {result.notApplicable.length > 0 && (
+              {result && result.notApplicable.length > 0 && (
                 <p className="mb-2 text-caption text-warning-fg">{fs.notApplicable}</p>
               )}
-              <WidgetRenderer spec={widget.spec} data={result} hideTitle />
+              <WidgetRenderer
+                spec={widget.spec}
+                data={result ?? { columns: [], rows: [] }}
+                hideTitle
+                status={status}
+                onRetry={() => void data.refetch()}
+                notConnected={result?.notConnected}
+              />
             </>
           );
         }}
