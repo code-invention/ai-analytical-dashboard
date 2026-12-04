@@ -19,6 +19,8 @@ Requirements: REQ-080 · Sprint: not planned
 ## Areas likely touched
 - `deploy/deploy.sh`, `deploy/compose.yaml`, `deploy/.env.example`, `deploy/tests/`
 - `backend/src/aiad/cli.py` (management set per tenant), `eval/` (management cases per tenant)
+- `docs/architecture.md` §3.3 (database roles: the owner password is used outside migrations by the one-off eval service)
+- ADR-003 amendment (the owner password used outside migrations): `project/decisions/` is a Tech Lead merge path, so a separate PR that the Tech Lead merges first
 
 ## Acceptance checks
 - Given each onboarded tenant on Staging, when the Staging deploy runs, then the management set runs for that tenant and the deploy fails if any tenant scores below the ADR-013 threshold (REQ-080).
