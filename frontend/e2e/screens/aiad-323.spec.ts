@@ -86,11 +86,11 @@ test('[REQ-024] [REQ-034] [REQ-076] widgets: stat card, quiet charts, table and 
   await saveScreens(page, 'aiad-323-widgets');
 });
 
-test('[REQ-024] a failed query shows the page error state', async ({ page, browserName }) => {
+test('[REQ-024] a failed query shows the widget error state', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
   await mockApi(page, 500);
   await page.goto('/dashboards/d1');
-  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not load this widget' })).toHaveCount(widgets.length);
   await checkAxe(page);
   await saveScreens(page, 'aiad-323-failed');
 });

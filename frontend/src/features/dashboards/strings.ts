@@ -18,7 +18,6 @@ export const filterStrings = {
   invalidRange: 'The start date must not be after the end date.',
   notApplicable: 'Filter does not apply',
   dataLoading: 'Loading the widget data',
-  dataFailed: 'The widget data could not be loaded. Reload the page to try again.',
 };
 
 // Dashboards list page copy (AIAD-317).
