@@ -1,7 +1,7 @@
 ---
 key: AIAD-309
 type: task
-title: Build the approval resume job handler (lock, timeout, tests; no runtime change)
+title: Build the approval resume job handler
 status: backlog
 parent: AIAD-55
 labels:
