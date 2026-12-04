@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createRoute, Link } from '@tanstack/react-router';
 import { rootRoute } from '../__root';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -9,6 +9,7 @@ import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
 import { FilterBar } from '@/features/dashboards/FilterBar';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
 import { useDashboard } from '@/features/dashboards/api';
+import { hiddenByConnector } from '@/features/dashboards/connectorRule';
 import { NO_FILTERS, useDashboardQuery, type DashboardFilters } from '@/features/dashboards/useDashboardQuery';
 import { filterStrings as fs } from '@/features/dashboards/strings';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
@@ -31,7 +32,13 @@ export function DashboardView({ id }: { id: string }) {
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
   const [arrange, setArrange] = useState(false);
   const freshness = useFreshness();
-  const data = useDashboardQuery(id, dashboard.data?.widgets ?? [], filters);
+  const allWidgets = dashboard.data?.widgets;
+  const widgets = useMemo(
+    () => (allWidgets ?? []).filter((w) => !hiddenByConnector(w, freshness)),
+    [allWidgets, freshness.isPending, freshness.isError, freshness.data], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // One batched query with the final widget set: wait until the freshness call has settled.
+  const data = useDashboardQuery(id, freshness.isPending ? [] : widgets, filters);
   const updated = updatedAgo(freshness.data);
   if (dashboard.isPending) return <p role="status">{strings.loading}</p>;
   if (dashboard.isError) return <p role="alert">{strings.loadFailed}</p>;
@@ -68,9 +75,9 @@ export function DashboardView({ id }: { id: string }) {
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
       <FilterBar onChange={setFilters} />
       <DashboardGrid
-        key={`${id}:${dashboard.data.widgets.map((w) => w.id).join(',')}`}
+        key={`${id}:${widgets.map((w) => w.id).join(',')}`}
         dashboardId={id}
-        widgets={dashboard.data.widgets}
+        widgets={widgets}
         editable={dashboard.data.editable}
         arrange={arrange}
         renderWidget={(widget) => {

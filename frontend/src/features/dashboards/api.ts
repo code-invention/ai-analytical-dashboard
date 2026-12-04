@@ -8,6 +8,8 @@ export interface DashboardWidget {
   spec: WidgetSpec;
   x: number;
   y: number;
+  // Data sources of the widget metric; a missing field counts as not gated.
+  sources?: string[];
 }
 
 export function useSaveLayout(dashboardId: string) {

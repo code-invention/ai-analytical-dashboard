@@ -23,7 +23,7 @@ const widgets = [
   },
 ];
 
-function open(list: unknown[]) {
+function open(list: unknown[], freshness?: unknown[]) {
   const calls: string[] = [];
   vi.stubGlobal(
     'fetch',
@@ -36,6 +36,7 @@ function open(list: unknown[]) {
           roles: ['management'],
           tenants: [],
         });
+      if (path === '/api/freshness' && freshness) return Response.json(freshness);
       if (path === '/api/auth/csrf') return Response.json({ token: 't' });
       if (path === '/api/dashboards') return Response.json(list);
       if (path === '/api/dashboards/d9')
@@ -44,7 +45,9 @@ function open(list: unknown[]) {
           title: 'Management Overview',
           kind: 'shared',
           editable: false,
-          widgets,
+          widgets: freshness
+            ? widgets.map((w) => ({ ...w, sources: [w.spec.query.metric === 'pipeline' ? 'hubspot' : 'moco'] }))
+            : widgets,
         });
       if (path === '/api/query')
         return Response.json({
@@ -98,4 +101,15 @@ it('[REQ-029] the overview ignores a shared dashboard that only copies the title
   expect(
     await screen.findByText(/not set up for this tenant/),
   ).toBeInTheDocument();
+});
+
+it('[REQ-029] the overview hides the HubSpot widget when HubSpot is not listed in the freshness call', async () => {
+  const calls = open(
+    [{ id: 'd9', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true }],
+    [{ source: 'moco', lastSuccessAt: null, status: 'ok', message: '' }],
+  );
+  expect(await screen.findByRole('article', { name: 'Hours' }, { timeout: 8000 })).toBeInTheDocument();
+  expect(screen.queryByRole('article', { name: 'Deals, all stages' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Delivery health')).not.toBeInTheDocument();
+  await waitFor(() => expect(calls.filter((c) => c === '/api/query')).toHaveLength(1));
 });
