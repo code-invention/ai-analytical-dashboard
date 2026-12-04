@@ -24,6 +24,7 @@ Brief: [docs/tasks/AIAD-315.md](../../tasks/AIAD-315.md) · Requirements: REQ-01
 ## Acceptance checks
 - Given a seeded synthetic tenant with one enabled connector, one successful backfill and rows in core and curated, when `aiad data-status` runs, then the JSON has that tenant with `enabled`, `hasCredentials`, the last run per job type, job counts per kind and state, and non-zero table counts (REQ-013, REQ-058).
 - Given seeded names and titles, when the command runs, then none of them appears in the output (REQ-078).
+- Given the worker container, when `deploy.sh` builds the summary, then the `worker` object has exactly the keys `state`, `health`, `exitCode` and `restartCount`, and no other field of `docker compose ps` appears in the output (deploy test).
 - Given a deploy where `aiad data-status` fails or does not exist, when `deploy.sh` runs, then the summary has `"data": null` and the status is unchanged (deploy test).
 - Given the next Dev deploy after the merge, when the Orchestrator reads the `deploy-dev.yml` run summary, then it shows the `data` and `worker` blocks for Dev; the Orchestrator copies the per-connector state (no counts of personal data needed beyond row counts) into a comment on AIAD-327.
 

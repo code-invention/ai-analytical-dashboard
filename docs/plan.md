@@ -396,7 +396,7 @@ AIAD-138 (in progress on its own branch) has no state change. Its comments name 
 | AIAD-322 | frontend | low | M | Dashboard detail: header, filter toolbar, widget frames, "Arrange" mode, dialog | 313, 314, 317 |
 | AIAD-323 | frontend | low | M | Widgets: KPI stat card, quiet charts, DS table, widget states | 314 |
 | AIAD-324 | frontend | medium | M | Chat answers as safe Markdown, sources as numbered chips; adds `react-markdown`, `remark-gfm` | 320 |
-| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout (prebuilt JSON layout + page header) | 322, 323 |
+| AIAD-325 | frontend, backend | low | S | Management Overview in the template A layout: row 1 the KPIs (three, or four if Delivery health becomes a KPI without a spec change), then the per-team and per-person bar charts; page header | 322, 323 |
 | AIAD-326 | frontend | low | S | Home landing page: start cards, freshness, recent dashboards and conversations | 313, 314 |
 | AIAD-327 | devops, external | high | S | Tech Lead on Dev: enable MOCO and TeamOS, first backfills, confirm links, seed dashboards, check real data | 315, 316 |
 
@@ -406,7 +406,7 @@ Ranks 2101 to 2133 put them ahead of every open Sprint 2 feature task (the lowes
 
 | Batch | Tasks | Shared-file rule |
 | --- | --- | --- |
-| 1 | AIAD-313, AIAD-314, AIAD-315, AIAD-316 | Only AIAD-313 changes `frontend/package.json`, `src/strings.ts` and `__root.tsx`. AIAD-314 only adds `components/ui/*` (and `button.tsx`). |
+| 1 | AIAD-313, AIAD-314, AIAD-315, AIAD-316 | Only AIAD-313 changes `frontend/package.json`, `src/strings.ts` and `__root.tsx`. AIAD-314 only adds `components/ui/*` (and `button.tsx`). AIAD-315 and AIAD-316 both change `docs/runbook.md`: AIAD-315 owns it in this batch; AIAD-316 commits its runbook change last, after AIAD-315 has merged and `origin/development` is merged into its branch. |
 | 2 | AIAD-317, AIAD-318, AIAD-319, AIAD-320 (AIAD-326 when a slot is free) | Each task stays in its own feature folder. None edits `src/strings.ts`: new strings go to the feature `strings.ts`. |
 | 3 | AIAD-321, AIAD-322, AIAD-323, AIAD-324 | AIAD-322 is the only task that edits `src/strings.ts`. AIAD-323 owns `src/widgets/*` and `lib/theme.ts`. AIAD-324 owns `package.json` in this batch. |
 | 4 | AIAD-325, AIAD-326 (if not done), then the feature tasks below | |

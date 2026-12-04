@@ -20,7 +20,7 @@ After every Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has a
 - Approach:
   1. New module `backend/src/aiad/ops/data_status.py` with `async def data_status(engine) -> dict` that runs as the owner role (like `_moco_areas` in `backend/src/aiad/cli.py`, `owner_database_url()`), loops over `app.tenant`, and returns only counts, booleans, enum states, timestamps and error classes. For `sync_run` errors, return the error class or code column only; if the table has only free text, return `"error": true`.
   2. New CLI command `aiad data-status` (prints one JSON line).
-  3. `deploy/deploy.sh`: after the `eval` step, run `docker compose exec -T api aiad data-status` (skip when the command does not exist, like the eval step) and `docker compose ps --format json worker` (state and restart count). Add `"data": <json>` and `"worker": <json>` to the summary line. A failure of this step never fails the deploy: it sets `"data": null` and prints a warning.
+  3. `deploy/deploy.sh`: after the `eval` step, run `docker compose exec -T api aiad data-status` (skip when the command does not exist, like the eval step) and a worker status with only four fields: `State`, `Health` and `ExitCode` from `docker compose ps --format json worker`, and `RestartCount` from `docker inspect --format '{{.RestartCount}}' <worker container>`. Build the `worker` object from these four fields only: the raw `docker compose ps` JSON (it has the image, command, labels and ports) is never copied into the summary or the Actions log. Add `"data": <json>` and `"worker": {"state", "health", "exitCode", "restartCount"}` to the summary line. A failure of this step never fails the deploy: it sets `"data": null` and prints a warning.
   4. `docs/runbook.md`: a section "Data status in the deploy summary" that explains each field and the usual causes (connector disabled, no backfill queued, backfill waiting for quiet hours, worker restarting, no mapping to core).
 - Files to change or add: `backend/src/aiad/ops/__init__.py`, `backend/src/aiad/ops/data_status.py`, `backend/src/aiad/cli.py`, `backend/tests/ops/test_data_status.py` (synthetic tenants, `aiad seed-synthetic` style fixtures), `deploy/deploy.sh`, `deploy/tests/test_deploy.py` (+ fixtures), `docs/runbook.md`.
 - Repository layout: `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`), `deploy/` (Compose, VM scripts).
@@ -33,6 +33,7 @@ After every Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has a
 - The deploy result stays as it is: the new step cannot turn an `ok` deploy into `failed`.
 - One PR into `development`, Conventional Commits, under 400 changed lines. `deploy/` is an always-check path: name it in the PR.
 - Synthetic data only in tests and fixtures (ADR-008).
+- `docs/runbook.md`: AIAD-316 (same batch) also edits it. This task owns its new section "Data status in the deploy summary". AIAD-316 adds its runbook change only after this task has merged (rule in `docs/plan.md` §13, batch 1).
 
 ## Out of scope
 - Fixing the blockers that the status shows (AIAD-316 and AIAD-327).
@@ -43,6 +44,7 @@ After every Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has a
 ## Done when
 - [ ] Given a seeded synthetic tenant with one enabled connector, one successful backfill and rows in core and curated, when `aiad data-status` runs, then the JSON has that tenant with `enabled`, `hasCredentials`, the last run per job type, job counts per kind and state, and non-zero table counts (REQ-013, REQ-058).
 - [ ] Given seeded names and titles, when the command runs, then none of them appears in the output (REQ-078).
+- [ ] Given the worker container, when `deploy.sh` builds the summary, then the `worker` object has exactly the keys `state`, `health`, `exitCode` and `restartCount`, and no other field of `docker compose ps` appears in the output (deploy test).
 - [ ] Given a deploy where `aiad data-status` fails or does not exist, when `deploy.sh` runs, then the summary has `"data": null` and the status is unchanged (deploy test).
 - [ ] Given the next Dev deploy after the merge, when the Orchestrator reads the `deploy-dev.yml` run summary, then it shows the `data` and `worker` blocks for Dev; the Orchestrator copies the per-connector state (no counts of personal data needed beyond row counts) into a comment on AIAD-327.
 - [ ] Tests: pytest (`@pytest.mark.req("REQ-013")`) and the deploy tests. Coverage >= 80% on changed lines.

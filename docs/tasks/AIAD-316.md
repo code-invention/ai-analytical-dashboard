@@ -36,6 +36,8 @@ A TeamOS sync runs with only the projects database configured. The client of eac
 - Never-store list (REQ-077) unchanged. No new table and no migration.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 
+- `docs/runbook.md`: AIAD-315 (same batch) also edits it. Make the runbook change last: after AIAD-315 has merged, merge `origin/development` into this branch (a merge commit, no rebase), then commit the runbook change. Until then, do not touch `docs/runbook.md` (rule in `docs/plan.md` §13, batch 1).
+
 ## Out of scope
 - Enabling the connector and starting the backfill on Dev (AIAD-327, Tech Lead).
 - Link suggestions between the new clients and MOCO/HubSpot (existing `link.suggest` job).
