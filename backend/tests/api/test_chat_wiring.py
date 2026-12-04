@@ -366,7 +366,7 @@ async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_
         theirs = (await http.post(f"/api/dashboards/{other}/widgets", json=PROPOSE_SPEC)).json()
         sid = await _create(http)
 
-    async def propose(widget_id: str) -> list[str]:
+    async def propose(widget_id: str) -> list[tuple[str, dict[str, Any]]]:
         args = json.dumps({"spec": PROPOSE_SPEC, "target_widget_id": widget_id})
         call = ToolCall("c1", "propose_widget", args)
         provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(text="No."))
@@ -374,11 +374,13 @@ async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_
             response = await http.post(
                 f"/api/chat/sessions/{sid}/messages", json={"text": "Edit", "dashboardId": board}
             )
-        return [name for name, _ in parse(response.text)]
+        return parse(response.text)
 
-    assert "proposal" in await propose(mine["id"])
-    assert "proposal" not in await propose(theirs["id"])
-    assert "proposal" not in await propose("not-a-uuid")
+    changed = dict(await propose(mine["id"]))["proposal"]["proposal"]
+    assert changed["targetWidgetId"] == mine["id"]
+    assert changed["current"] == mine["spec"]
+    for foreign in (theirs["id"], "not-a-uuid"):
+        assert "proposal" not in [name for name, _ in await propose(foreign)]
 
 
 @pytest.mark.req("REQ-043")
