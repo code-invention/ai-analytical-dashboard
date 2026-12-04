@@ -19,7 +19,9 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 
 ## Areas likely touched
 - `deploy/deploy.sh`, `deploy/tests/*`
-- `deploy/.env.example` (`EVAL_SMOKE_CASES`)
+- `deploy/.env.example` (`EVAL_SMOKE_CASES`), `deploy/compose.yaml` (`api` environment: `AIAD_WORKER_DB_PASSWORD`), `deploy/compose.e2e.yaml` (`api.build`)
+- `backend/Dockerfile` (ship `eval/cases`, set `EVAL_CASES_DIR`), `.github/workflows/deploy-dev.yml` and `.github/workflows/promote-staging.yml` (`api` build context)
+- `backend/src/aiad/cli.py` (comment above `SYNTHETIC_CASES`)
 
 ## Acceptance checks
 - Given an eval exit code 1, when the deploy runs, then the JSON summary has `"eval":"failed"` and the workflow fails (REQ-041).
