@@ -385,7 +385,10 @@ async def test_req033_each_widget_names_the_sources_of_its_metric(db: str) -> No
             assert added.status_code == 201
         detail = (await http.get(f"/api/dashboards/{board['id']}")).json()
 
-    by_title = {tuple(w["spec"]["query"].values())[0]: w["sources"] for w in detail["widgets"]}
+    by_title = {
+        (w["spec"]["query"].get("metric") or w["spec"]["query"].get("dataset")): w["sources"]
+        for w in detail["widgets"]
+    }
     assert by_title == {
         "hours": ["moco"],
         "pipeline": ["hubspot"],
