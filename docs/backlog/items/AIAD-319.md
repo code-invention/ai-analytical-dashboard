@@ -3,7 +3,7 @@ key: AIAD-319
 type: task
 title: Restyle the Metrics page as a catalog table with status badges and a
   detail panel
-status: ready
+status: in_review
 parent: AIAD-32
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2113
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/222
 ---
 ## Goal
 The Metrics page is a dense catalog like the admin template: a page header with the metric count, a table of metrics (name, key in mono, version in mono, status badge "Approved" or "Draft", approved by and date), and a detail card for the selected metric with its definition and the approve and add-draft actions. Today it is a plain heading and list.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-319.md](../../tasks/AIAD-319.md) · Requirements: REQ-01
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-04 (frontend-engineer): ready -> in_review
