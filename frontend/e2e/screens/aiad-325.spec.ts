@@ -181,7 +181,11 @@ test('[REQ-029] [REQ-076] Jira and HubSpot enabled: KPI row, 1/3 + 2/3 split, pe
   await expect(page.getByRole('heading', { level: 1, name: 'Management Overview' })).toBeVisible();
   for (const w of widgets) await expect(card(page, w.spec.title)).toBeVisible();
   await expect(page.getByText('Loading the widget data')).toHaveCount(0);
-  const b = await expectRows(page);
+  let b!: Awaited<ReturnType<typeof expectRows>>;
+  // The grid animates its items for a moment after load; retry until the boxes settle.
+  await expect(async () => {
+    b = await expectRows(page);
+  }).toPass();
   expect(b['Delivery health'].y).toBeGreaterThan(b['Hours per person'].y + b['Hours per person'].height - 2);
   expect(b['Delivery health'].width).toBeGreaterThan(b['Hours'].width * 2.9);
   await checkAxe(page);
@@ -198,7 +202,7 @@ test('[REQ-029] [REQ-076] Jira not enabled: Delivery health is not in the page a
   await expect(card(page, 'Billable ratio per person')).toBeVisible();
   await expect(page.getByText('Delivery health')).toHaveCount(0);
   await expect(page.getByText('No data yet')).toHaveCount(0);
-  await expectRows(page, ['Delivery health']);
+  await expect(() => expectRows(page, ['Delivery health'])).toPass();
   await checkAxe(page);
   await saveScreens(page, 'aiad-325-overview-no-jira');
 });
@@ -214,18 +218,19 @@ test('[REQ-029] [REQ-076] Jira and HubSpot not enabled: Deals and Delivery healt
   await expect(page.getByText('Delivery health')).toHaveCount(0);
   await expect(page.getByText('Deals, all stages')).toHaveCount(0);
   await expect(page.getByText('No data yet')).toHaveCount(0);
-  await expectRows(page, ['Deals, all stages', 'Delivery health']);
+  await expect(() => expectRows(page, ['Deals, all stages', 'Delivery health'])).toPass();
   await checkAxe(page);
   await saveScreens(page, 'aiad-325-overview-no-jira-hubspot');
 });
 
-test('[REQ-029] the 1/3-width chart: the card shows 2 of the 4 teams', async ({ page, browserName }) => {
+test('[REQ-029] the 1/3-width chart shows all 4 teams', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Chromium only');
+  // Known gap: EChart has a fixed 560 px canvas, so the card shows 2 of 4 teams. Follow-up AIAD-339 removes this test.fail().
+  test.fail();
   await mockApi(page, ['moco', 'jira', 'hubspot']);
   await page.goto('/dashboards/overview');
   const chart = card(page, 'Billable ratio per team');
   await expect(chart).toBeVisible();
-  // EChart has a fixed 560 px canvas (out of scope here), so the card clips it.
   const visible = () =>
     chart.evaluate((el, names) => {
       const edge = el.getBoundingClientRect().right;
@@ -235,7 +240,7 @@ test('[REQ-029] the 1/3-width chart: the card shows 2 of the 4 teams', async ({ 
         ),
       ).length;
     }, TEAMS);
-  await expect.poll(visible).toBe(2);
+  await expect.poll(visible, { timeout: 2000 }).toBe(TEAMS.length);
 });
 
 for (const [name, handler] of [
