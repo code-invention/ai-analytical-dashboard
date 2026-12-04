@@ -32,43 +32,67 @@ AIAD stores data of three tenants (Code Invention, EW-Tec, futurebrains). The da
 - pgvector HNSW indexes serve the knowledge index; `tsvector` columns serve full-text search (REQ-022).
 
 ## Amendment 2026-12-04: `aiad_app` in the worker for the agent resume job
-- **Status:** accepted. TL decision relayed by the main session, 2026-12-04. The Tech Lead's merge of this PR records the decision.
+- **Status:** accepted. Tech Lead decision relayed by the main session, 2026-12-04. The Tech Lead's merge of this PR records the decision.
 - The text above stays as it was decided. This amendment changes the `aiad_app` mapping of the "Database roles" line and the two lines above it (each marked). The `aiad_owner` mapping does not change. Grants, policies, role memberships and migrations do not change.
-- **Work items.** AIAD-309 (resume handler), AIAD-312 (resume wiring and deploy) and AIAD-310 (management evaluation set per tenant on Staging; see "Option considered and dropped") are planned work items. PR #206 creates them. Until PR #206 merges, their items and briefs exist only on the branch `docs/AIAD-176-resume-followups`. This amendment refers to them by key only.
+- **Work items.** PR #206 created AIAD-309 (resume handler), AIAD-310 (management evaluation set per tenant on Staging) and AIAD-312 (resume wiring and deploy). The briefs of AIAD-309 and AIAD-312 are withdrawn. New briefs follow this amendment and ADR-006, Amendment 2026-12-04.
 
 **Context.**
 - The role line maps `aiad_app` to the API, `aiad_worker` to sync and jobs, and `aiad_owner` to migrations only. Architecture §3.3 already lists two more `aiad_owner` uses: the backup script and the operator CLI.
 - Today these containers hold the database passwords (`deploy/compose.yaml`):
   - `db` (long-running): the `aiad_owner`, `aiad_app` and `aiad_worker` passwords. `db-init/01-roles.sh` uses them at initdb to create the roles.
   - `migrate` (one-off, `docker compose run --rm migrate`, started by `deploy/deploy.sh`): the `aiad_owner` password.
-  - `api`: the `aiad_app` password. `worker`: the `aiad_worker` password.
-- The approval resume job does not fit this mapping (ADR-006, Amendment 2026-12-04; handler AIAD-309, wiring AIAD-312). After a widget decision, the worker resumes the paused agent turn. The turn reads the user account, the proposal, the checkpointer tables in `agent` and the curated views through the agent tools. All of these are under RLS with tenant, user and roles. `aiad_worker` has no grants on `agent`, is not a member of `aiad_ai`, and its policies are tenant-only.
+  - `api`: the `aiad_app` password and `SESSION_SECRET`. `worker`: the `aiad_worker` password.
+- The worker loads the same `Settings` class as the API (`backend/src/aiad/config.py`). Outside `AIAD_ENV=dev`, its validation requires `AIAD_APP_DB_PASSWORD` and `SESSION_SECRET` in every process.
+- The approval resume job does not fit the role mapping (ADR-006, Amendment 2026-12-04; handler AIAD-309, wiring AIAD-312). After a widget decision, the worker resumes the paused agent turn. The turn reads the user account, the proposal, the checkpointer tables in `agent` and the curated views through the agent tools. All of these are under RLS with tenant, user and roles. `aiad_worker` has no grants on `agent`, is not a member of `aiad_ai`, and its policies are tenant-only.
 
 **Decision.**
 - **The `worker` service also connects as `aiad_app`**, for the data work of the `agent.resume` job only. The worker still claims, leases, completes and fails jobs as `aiad_worker`, because the claim spans all tenants (exception to REQ-066 above, AIAD-128). The handler opens its own transactions as `aiad_app`. It sets `app.tenant_id` from the job, and `app.user_id` and `app.roles` from the user's `app.user_account` row. It reads the decision from `app.widget_proposal`. It never takes the roles or the decision from the payload, and the payload user ID must match the proposal's user. The agent tools then run `SET LOCAL ROLE aiad_ai` as in the API. The deploy gives the `worker` service `AIAD_APP_DB_PASSWORD` (AIAD-312, `deploy/compose.yaml`).
+- **The `worker` does not get `SESSION_SECRET`.** The worker signs and reads no session cookie. AIAD-312 changes the `Settings` validation so that the requirement depends on the process: the `api` process still refuses to start without `SESSION_SECRET` outside dev; the `worker` process does not require it.
 - **`aiad_owner` stays migrations-only**, plus the existing uses in architecture §3.3 (the backup script and the operator CLI). No application service (`api`, `worker`, `web`) and no evaluation container gets the owner password. The existing holders `db` (initdb) and the one-off `migrate` service do not change.
 
 **Reasons.**
-- RLS stays the isolation control for the resume. With `aiad_app`, the resume has exactly the rights of the user's chat turn in the API, under the same policies. The alternatives are worse: new grants on `agent` and `app` and an `aiad_ai` membership for `aiad_worker` widen a cross-tenant role; a resume in the API process is not durable (a restart loses it) and has no retry. The worker job queue (ADR-007) gives durability, an attempt cap and backoff.
+- RLS stays the isolation control for the resume. With `aiad_app`, the resume has exactly the rights of the user's chat turn in the API, under the same policies.
+- The worker job queue (ADR-007) gives durability, an attempt cap and backoff.
+- A secret that a process does not use must not be in that process. The session secret lets its holder forge a login session for any user.
 
-**Option considered and dropped: the `aiad_owner` password in a one-off Staging evaluation container.** Today `aiad eval --set management` (`backend/src/aiad/cli.py`) opens the owner engine for one query only: it reads the live, non-eval tenants from `app.tenant` across all tenants. One option was to give the owner password (BYPASSRLS) to a one-off `docker compose run --rm` evaluation container on Staging for the per-tenant management set (AIAD-310, REQ-080). The Tech Lead dropped this option (TL decision relayed by the main session, 2026-12-04) for least privilege. Instead, AIAD-310 changes the CLI:
-- It lists the tenants through `app.worker_tenants()` (SECURITY DEFINER, EXECUTE granted to `aiad_worker`, migration 0010).
-- It reads `status` and `is_eval` for each tenant as `aiad_app`, under RLS with that tenant's context.
-- This needs no new grant and no ADR exception.
+**Alternatives considered for the resume.**
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **The worker uses `aiad_app` for the `agent.resume` job only (chosen)** | Same rights and the same RLS policies as the user's chat turn in the API; no new grant, role or migration | One more holder of the `aiad_app` password; the worker process must build a second engine |
+| Widen `aiad_worker`: grants on `agent` and `app.widget_proposal`, membership in `aiad_ai` | One engine and one password in the worker | Widens a role that already reads and leases jobs of all tenants; new grants and policies need a migration and new isolation tests |
+| Keep the resume in the API process | No password change | Not durable: a restart loses the resume; no attempt cap or backoff (ADR-006, Amendment 2026-12-04) |
+
+**Option considered and dropped for the evaluation tenant list (AIAD-310).**
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **`app.worker_tenants()` (SECURITY DEFINER, EXECUTE granted to `aiad_worker`, migration 0010), then a per-tenant read of `status` and `is_eval` as `aiad_app` under RLS (chosen; the merged PR #208 changed the CLI)** | No new grant; no owner password outside migrations; least privilege | A CLI change |
+| The `aiad_owner` password (BYPASSRLS) in a one-off `docker compose run --rm` evaluation container on Staging | No CLI change: the CLI already read the tenant list with the owner engine | One more holder of a BYPASSRLS and DDL password. The Tech Lead dropped it for least privilege (Tech Lead decision relayed by the main session, 2026-12-04) |
 
 **Limits.**
 - The `worker` uses `aiad_app` only for the `agent.resume` job. Sync, outbox, retention and every other job stay on `aiad_worker`.
+- The `worker` holds no `SESSION_SECRET`. Only the `api` holds it.
 - No new grant, policy, role membership or BYPASSRLS role.
 
 **Risks.**
 - Wider credential spread. Today the `api` and `db` hold the `aiad_app` password; now the `worker` also holds it. A compromised worker can act as any user of any tenant through `aiad_app` (it already can write `raw`, `core` and `curated` of all tenants through `aiad_worker`).
-- A code change can use the `aiad_app` engine in the worker for other jobs without a new decision.
+- A code change can give the `aiad_app` engine in the worker to other jobs without a new decision.
 
 **Mitigations.**
-- The worker builds the `aiad_app` engine only for the `agent.resume` handler (registered in `build_registry`). The handler sets the tenant context in every transaction (`set_config(..., true)`), so a pooled connection keeps no context. It verifies the user's Management role from `app.user_account` before any proposal read or model call. It never writes a widget, a decision or a decision audit row (REQ-067). The isolation suite and the grant tests (REQ-066, REQ-067, REQ-055) do not change and still pass.
-- Changes to `deploy/` are always-check paths. A new use of the `aiad_app` password in the worker needs a new ADR amendment, which is a Tech Lead merge path.
+- **Technical control (acceptance check of AIAD-309 and AIAD-312).** `build_registry` gives the `aiad_app` engine to the `agent.resume` handler only. A test builds the registry and asserts that no other handler receives the `aiad_app` engine.
+- The handler sets the tenant context in every transaction (`set_config(..., true)`), so a pooled connection keeps no context. It verifies the user's Management role from `app.user_account` before any proposal read or model call. It never writes a widget, a decision or a decision audit row (REQ-067). The isolation suite and the grant tests (REQ-066, REQ-067, REQ-055) do not change and still pass.
+- Secondary, procedural only: the code reviewer examines a change to `deploy/` (an always-check path) with extra care. Since ADR-014, Amendment 2026-12-03 (AIAD-306), this does not hold the merge.
 
 **Consequences.**
-- AIAD-312 adds `AIAD_APP_DB_PASSWORD` to the `worker` service and `worker` to the "Used by" column of the `aiad_app` row in architecture §3.3.
+- AIAD-312 adds `AIAD_APP_DB_PASSWORD` to the `worker` service in `deploy/compose.yaml`, and no `SESSION_SECRET`.
+- Acceptance checks of AIAD-312:
+  - The registry test above passes.
+  - Given `AIAD_ENV=staging` and no `SESSION_SECRET`, when the `worker` process loads its settings, then it starts. When the `api` process loads its settings, then it refuses to start.
+  - A test of `deploy/compose.yaml` asserts that the `worker` service has no `SESSION_SECRET`.
+  - A REQ-081 check for resumed turns (ADR-006, Amendment 2026-12-04, Limits).
+- Architecture follow-ups for AIAD-312:
+  - §1.2 (container diagram): the `worker` also runs the agent resume.
+  - §2 ("Agent (inside `api`)" row and `worker` row): the agent also runs in the `worker` for the resume job.
+  - §3.3: `worker` in the "Used by" column of the `aiad_app` row.
+  - §6: the fair-share note (the limiter runs in the `api` process; resumed turns run in the `worker`).
 - AIAD-312 must not merge before this amendment.
 - AIAD-310 needs no ADR exception. The `aiad_owner` row in architecture §3.3 does not change.
