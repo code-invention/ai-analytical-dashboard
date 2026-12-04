@@ -9,6 +9,14 @@ This file grows with the operations runbook (AIAD-222). It holds the setup rules
 - The worker sends the header `Notion-Version: 2022-06-28` (`NOTION_VERSION` in `aiad.connectors.teamos.connector`).
 - Before the first sync on Dev (AIAD-102), check that the property names in `connectors/teamos/mapping.py` match the TeamOS databases.
 
+### Clients from the project rows (AIAD-316)
+
+- The TeamOS sync needs only the projects database. Save this config: `{"enabled": true, "projectsDatabaseId": "<id>"}`. Add `clientsDatabaseId` only if a separate clients database exists.
+- Without a clients database, the sync reads the client of each project from the "Client" property of the project row. The property can be a relation, a select, a multi-select, rich text or a title. If the column has another name, set `clientProperty`, for example `"clientProperty": "Kunde"`.
+- The sync creates one client for each distinct client name. It ignores case and extra spaces, so "Acme GmbH" and " acme  gmbh" are one client. The first spelling it sees is the display name, and a later spelling does not rename it.
+- A client stays while at least one project row names it. The next reconcile deletes a client that no row names.
+- A project row on an excluded page stores neither the project nor its client name. A client cell that holds only a mention makes no client.
+
 ## Source credentials (AIAD-270)
 
 The Admin API stores `secret` and `account` encrypted. The worker builds the request header from them.
