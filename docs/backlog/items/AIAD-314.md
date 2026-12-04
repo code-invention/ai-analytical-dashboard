@@ -3,7 +3,7 @@ key: AIAD-314
 type: task
 title: "Add the shared UI components from the design system: card, stat card,
   badge, tabs, empty, error and loading states"
-status: ready
+status: in_progress
 parent: AIAD-88
 labels:
   - frontend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-314.md](../../tasks/AIAD-314.md) · Requirements: REQ-07
 ## Log
 - 2026-12-04 (planner): created (Tech Lead request 2026-12-04: UI from the design boards and real data on Dev, docs/plan.md §13)
 - 2026-12-04 (planner): backlog -> ready (dependencies done)
+- 2026-12-04: ready -> in_progress
