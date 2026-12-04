@@ -58,6 +58,11 @@ export function Button({
         aria-disabled={disabled || loading || undefined}
         aria-busy={loading || undefined}
         {...props}
+        // aria-disabled alone does not stop a link: block the navigation while disabled or loading.
+        onClick={(e) => {
+          if (disabled || loading) e.preventDefault();
+          else (props.onClick as React.MouseEventHandler<HTMLElement> | undefined)?.(e);
+        }}
       >
         {children}
       </Slot>
@@ -65,8 +70,8 @@ export function Button({
   }
   return (
     <button className={classes} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
-      {/* The label stays in the flow (hidden while loading) so the button keeps its width. */}
-      <span className={cn('inline-flex items-center gap-2', loading && 'invisible')}>{children}</span>
+      {/* The label stays in the flow so the button keeps its width. opacity-0, not invisible: visibility:hidden removes the accessible name. */}
+      <span className={cn('inline-flex items-center gap-2', loading && 'opacity-0')}>{children}</span>
       {loading && (
         <span
           aria-hidden="true"

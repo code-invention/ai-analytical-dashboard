@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'jest-axe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Alert } from './alert';
 import { Badge } from './badge';
 import { Button } from './button';
@@ -100,5 +100,44 @@ describe('review fixes', () => {
     expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Loading…')).toHaveClass('sr-only');
     expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe('second review round', () => {
+  it('[REQ-076] a loading Button keeps its accessible name when visibility:hidden is applied', () => {
+    const style = document.createElement('style');
+    style.textContent = '.invisible{visibility:hidden}.opacity-0{opacity:0}';
+    document.head.append(style);
+    render(<Button loading>Save</Button>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button.querySelector('.invisible')).toBeNull();
+    expect(button.querySelector('.opacity-0')).not.toBeNull();
+    style.remove();
+  });
+
+  it('[REQ-076] asChild link does not navigate while loading or disabled', () => {
+    const clicks = vi.fn();
+    render(
+      <Button asChild disabled onClick={clicks}>
+        <a href="/x">Go</a>
+      </Button>,
+    );
+    const event = createEvent.click(screen.getByRole('link', { name: 'Go' }));
+    fireEvent(screen.getByRole('link', { name: 'Go' }), event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it('[REQ-076] asChild link keeps its click when enabled', () => {
+    const clicks = vi.fn();
+    render(
+      <Button asChild onClick={clicks}>
+        <a href="/x">Go</a>
+      </Button>,
+    );
+    const event = createEvent.click(screen.getByRole('link', { name: 'Go' }));
+    fireEvent(screen.getByRole('link', { name: 'Go' }), event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(clicks).toHaveBeenCalledTimes(1);
   });
 });
