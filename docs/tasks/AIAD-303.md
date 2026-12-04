@@ -1,7 +1,7 @@
 # AIAD-303: Decide how to audit refused agent tool calls, then implement it
 
 **Story:** AIAD-67 · **Requirement IDs:** REQ-055 · **Labels:** backend · **Estimate:** S · **Sprint:** 2
-**Risk:** risk:medium — Changes what the audit trail records for the agent. Option A1 adds no migration, no auth logic, no new personal data and no config.
+**Risk:** risk:medium — The Tech Lead set risk:medium explicitly on 2026-12-04 (relayed by the main session), although AIAD-160 and AIAD-168 were risk:high. Changes what the audit trail records for the agent. Option A1 adds no migration, no auth logic, no new personal data and no config.
 **Depends on:** AIAD-168 (agent guards, PR #192, done), AIAD-160 (audit callback, done)
 **Branch:** `feat/AIAD-303-audit-refused-tool-calls` off `development`
 **ADRs:** ADR-006 (`project/decisions/adr-006-ai-agent-framework.md`), ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`)
@@ -68,9 +68,9 @@ Points that apply to every audit-row option (A1, A2, C):
 
 ## Done when
 - [ ] The Tech Lead decision (option A1, marker-only) is in the Log of `docs/backlog/items/AIAD-303.md` (done 2026-12-04).
-- [ ] Given a model call to a tool outside the fixed set, when `run_tools` runs, then the tool does not run, the model gets `NOT_ALLOWED`, and exactly one `app.audit_event` row exists with `status = failed`, `step_type = tool_call`, `input_summary` exactly `refused:not_in_allowlist`, and the tenant, the user and the request ID (REQ-055).
-- [ ] Given a `run_curated_sql` call that names a sensitive column, when `run_tools` runs, then the query does not run and exactly one row exists with `status = failed`, `step_type = sql`, `tool_name = run_curated_sql` and `input_summary` exactly `refused:sensitive_sql`. No row holds the SQL text.
-- [ ] Given a turn with one allowed and one refused call, when it ends, then the allowed call has its normal audit row and the refused call has exactly one row.
+- [ ] Given a model call to a tool outside the fixed set, when `run_tools` runs, then the tool does not run, the model gets `NOT_ALLOWED`, and exactly one `app.audit_event` row whose `input_summary` starts with `refused:` exists for that call, with `status = failed`, `step_type = tool_call`, `tool_name` = the requested name, `input_summary` exactly `refused:not_in_allowlist`, and the tenant, the user and the request ID (REQ-055).
+- [ ] Given a `run_curated_sql` call that names a sensitive column, when `run_tools` runs, then the query does not run and exactly one row whose `input_summary` starts with `refused:` exists, with `status = failed`, `step_type = sql`, `tool_name = run_curated_sql` and `input_summary` exactly `refused:sensitive_sql`. No row holds the SQL text.
+- [ ] Given a turn with one allowed and one refused call, when it ends, then the allowed call has its normal audit row and the refused call has exactly one row whose `input_summary` starts with `refused:`, with `tool_name` = the requested name.
 - [ ] Given a requested tool name with characters outside `[A-Za-z0-9_.-]` or longer than 64 characters, when it is recorded, then the row stores `tool_name = unknown`.
 - [ ] Tests: pytest; names contain REQ-055. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-055")`), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_graph.py tests/agent/test_injection.py tests/audit/test_audit.py`

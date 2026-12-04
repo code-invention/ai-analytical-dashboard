@@ -36,6 +36,7 @@ The deploy script runs `aiad eval` inside the environment after the health check
 - Remove the `aiad eval --help` check from `deploy/deploy.sh` (AIAD-110, PR #28 review). The evaluation always runs after the health check, and any failure, including a failed `exec`, fails the deploy.
 - A `NO_CASES_WARNING` line in the eval output fails the `eval` step, even when the exit code is 0.
 - Add only the variables that the synthetic run needs to the `api` service. The api container is on the proxy network, so every extra password there widens what a compromise of the api exposes. Name each new variable and the reason for it in the PR body.
+- This PR changes `.github/workflows/`. Per the `code-host` skill (ADR-014), a PR that changes `.github/workflows/` ends with a local commit and merges as a batch of one. If the agent token cannot push or merge a workflow change, the Tech Lead pushes or merges it. Stop and report to the Orchestrator in that case.
 - In the build workflows, change only the `api` build steps. Do not change scan, SBOM, digest or cache steps, and do not change the production deploy workflow.
 - CLI contract used by `deploy/deploy.sh`: `aiad eval --cases <n>`. `n=0` runs the full synthetic set; `n>0` runs the first `n` cases. The command exits non-zero when the score is below the ADR-013 threshold. Never read `0` as "zero cases".
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.

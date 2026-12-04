@@ -9,7 +9,7 @@ labels:
   - devops
   - risk:high
   - sprint-2
-estimate: S
+estimate: M
 rank: 2240
 ---
 ## Goal
@@ -25,6 +25,10 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 
 ## Acceptance checks
 - Given an eval exit code 1, when the deploy runs, then the JSON summary has `"eval":"failed"` and the workflow fails (REQ-041).
+- Given eval output with `NO_CASES_WARNING` and exit code 0, when the deploy runs, then the JSON summary has `"eval":"failed"` and the workflow fails (REQ-080).
+- Given the api image built with the `eval` context, when you list `$EVAL_CASES_DIR` in the image, then it is `/app/eval/cases` and holds the `*.yaml` files of `eval/cases/`; the `api` builds in `deploy-dev.yml`, `promote-staging.yml` and `deploy/compose.e2e.yaml` succeed in CI.
+- `deploy/compose.yaml` gives the `api` service `AIAD_WORKER_DB_PASSWORD` and every other variable that the synthetic run needs, and no `AIAD_OWNER_DB_PASSWORD`; `deploy/.env.example` lists every new variable with a placeholder.
+- Given the merge commit on Dev, when the Dev deploy runs, then the 10-case smoke (`aiad eval --set synthetic --cases 10`) prints a score, no `NO_CASES_WARNING`, and `"eval":"ok"` (REQ-080, REQ-041). This closes AIAD-173 acceptance check 2.
 
 ## Dependencies
 - AIAD-173

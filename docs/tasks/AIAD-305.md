@@ -23,7 +23,8 @@ Each entry of `links[]` in `GET /api/clients/{id}/360` carries `url` (an https U
   | `jira` | project | `<baseUrl>/browse/<sourceId>` (`sourceId` is the project key, `backend/src/aiad/connectors/jira/core_mapping.py`) | no connector row or no valid `baseUrl` |
   | `teamos` | client | `https://www.notion.so/<sourceId without hyphens>` | `sourceId` is not a Notion page ID (32 hex digits after removing hyphens) |
   | `hubspot` | client | always `null` in this task | the web URL needs the HubSpot portal ID and region host, which AIAD does not store |
-  - Pass `baseUrl` through `validate_base_url(source, base_url)` again when you read it. On `InvalidBaseUrlError`, the URL is `null`.
+  - Pass `baseUrl` through `validate_base_url(source, base_url)` again when you read it, and build the URL from the normalised origin that it returns (`https://<host>`), never from the raw stored string. On `InvalidBaseUrlError`, the URL is `null`.
+  - Showing the MOCO and Jira host to Management users is deliberate. Until now no API returned `baseUrl` (see the `_filters` docstring in `backend/src/aiad/admin/connectors.py`: "`baseUrl` and `areas` never leave the database"; that docstring describes the admin filters endpoint and stays true). This task returns only the normalised origin, inside source links, on the Management-only 360 endpoint. Say this in the PR body.
   - Percent-encode `sourceId` as one path segment (`urllib.parse.quote(source_id, safe="")`).
   - Check the MOCO and Jira web URL patterns against their public web UI docs. If a pattern is not certain, return `null` for that source and say so in the PR.
 - Contract: `docs/api/openapi.yaml`, schema `Client360`, `links.items`: add `url: { type: [string, "null"], format: uri }` and document the rule "https only, built by the server, null when unknown".
@@ -57,7 +58,11 @@ Each entry of `links[]` in `GET /api/clients/{id}/360` carries `url` (an https U
 - [ ] Given a client with a confirmed MOCO project link and a MOCO connector with `baseUrl` `https://synthetic.mocoapp.com`, when I call `GET /api/clients/{id}/360`, then that entry has `url` `https://synthetic.mocoapp.com/projects/<sourceId>` (REQ-030).
 - [ ] Given a confirmed Jira project link with key `SYN`, when I call the endpoint, then the entry has `url` `<baseUrl>/browse/SYN`.
 - [ ] Given a confirmed TeamOS client link with a Notion page ID, when I call the endpoint, then the entry has a `https://www.notion.so/<32 hex>` URL.
-- [ ] Given a HubSpot link, a source without a connector row, a stored `baseUrl` that fails `validate_base_url`, or a `sourceId` with `/`, `?` or `#`, when I call the endpoint, then `url` is `null` or the ID is percent-encoded in one path segment; never a URL on another host.
+- [ ] Given a HubSpot link, when I call the endpoint, then its `url` is `null`.
+- [ ] Given a MOCO or Jira link and no `app.connector` row for that source, when I call the endpoint, then its `url` is `null`.
+- [ ] Given a stored `baseUrl` that fails `validate_base_url` (for example `http://synthetic.mocoapp.com` or `https://evil.example`), when I call the endpoint, then its `url` is `null`.
+- [ ] Given a MOCO or Jira `sourceId` that contains `/`, `?` or `#`, when I call the endpoint, then `url` is on the connector host and the ID is percent-encoded in one path segment (for example `SYN%2F1%3Fa%23b`).
+- [ ] Given a TeamOS `sourceId` that is not 32 hex digits after removing hyphens, when I call the endpoint, then its `url` is `null`.
 - [ ] Given a link with a URL, when the Client 360 page renders, then it shows a link with an accessible name that names the record. Given a link with `url: null` or a non-http(s) URL such as `javascript:alert(1)`, then it shows plain text.
 - [ ] `docs/api/openapi.yaml` documents `url` in `Client360.links.items`.
 - [ ] Tests: pytest and Vitest; names contain REQ-030. Coverage >= 80% on changed lines. Every new test carries its requirement ID (pytest `@pytest.mark.req("REQ-030")`, Vitest in the title), so `node scripts/trace.mjs` links it.
