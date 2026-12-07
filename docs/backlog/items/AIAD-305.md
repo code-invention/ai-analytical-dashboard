@@ -2,7 +2,7 @@
 key: AIAD-305
 type: task
 title: Show Client 360 source records as links to the source systems
-status: ready
+status: in_progress
 parent: AIAD-42
 labels:
   - frontend
@@ -50,3 +50,4 @@ Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: A
 - 2026-12-04 (planner): depends on AIAD-318, AIAD-321 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-318 restyles `Client360View.tsx` and AIAD-321 changes `features/client360/api.ts` first); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-07 (backend-engineer): ready -> in_progress
