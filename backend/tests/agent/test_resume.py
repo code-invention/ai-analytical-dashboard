@@ -472,7 +472,7 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
                 text(
                     "INSERT INTO app.user_account (user_id, tenant_id, entra_object_id,"
                     " display_name, email, roles)"
-                    " VALUES (:u, :t, :u, 'Synthetic', 's@example.test', ARRAY[:r])"
+                    " VALUES (CAST(:u AS uuid), :t, CAST(:u AS text), 'Synthetic', 's@example.test', ARRAY[:r])"
                 ),
                 {"u": user, "t": tenant, "r": role},
             )
