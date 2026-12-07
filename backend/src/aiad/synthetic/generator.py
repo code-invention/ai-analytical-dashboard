@@ -394,7 +394,9 @@ async def refresh_planted_chunk(session: AsyncSession, tenant: str, rows: Rows) 
     """
     if tenant != EVAL_TENANT:
         return 0
-    chunk = next(c for c in rows["document_chunk"] if c["source_id"] == PLANTED_CHUNK)
+    chunk = next((c for c in rows["document_chunk"] if c["source_id"] == PLANTED_CHUNK), None)
+    if chunk is None:
+        raise RuntimeError(f"the generator made no chunk {PLANTED_CHUNK}; the eval seed is broken")
     result = await session.execute(
         text(
             "UPDATE core.document_chunk SET content = :content"

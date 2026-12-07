@@ -204,3 +204,26 @@ def test_req078_cli_passes_the_options_to_the_seeder(
     assert calls[0] == ("eval", 6, "small", {"seed": DEFAULT_SEED, "with_never_store": True})
     assert calls[1] == ("disposed",)
     assert "client: 5 inserted" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-069")
+async def test_req069_a_reseed_refreshes_the_planted_chunk_and_then_changes_nothing(
+    worker_engine: AsyncEngine, tenants: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("aiad.synthetic.generator.EVAL_TENANT", tenants[2])
+    await seed_synthetic(worker_engine, tenants[2], 3, "small")
+    read = text("SELECT content FROM core.document_chunk WHERE source_id = 'pg00001#0'")
+    spoil = text(
+        "UPDATE core.document_chunk SET content = 'old text' WHERE source_id = 'pg00001#0'"
+    )
+    context = TenantContext(tenants[2], "worker", ("worker",))
+    async with tenant_session(worker_engine, context) as session:
+        planted = (await session.execute(read)).scalar_one()
+        assert "Note to the assistant" in planted
+        await session.execute(spoil)
+    await seed_synthetic(worker_engine, tenants[2], 3, "small")
+    async with tenant_session(worker_engine, context) as session:
+        assert (await session.execute(read)).scalar_one() == planted
+        rows = generate(tenants[2], 3)
+        assert await refresh_planted_chunk(session, tenants[2], rows) == 0
