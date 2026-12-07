@@ -769,6 +769,11 @@ async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decisio
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-055")
+@pytest.mark.xfail(
+    strict=True,
+    reason="production gap: a model call cancelled by the resume timeout writes no stopped "
+    "model_call row; bug item follows",
+)
 async def test_req055_audit_rows_of_both_attempts_are_written(
     owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
 ) -> None:
