@@ -5,6 +5,7 @@ runs on an in-memory saver. The tests marked `integration` run on Postgres as ro
 """
 
 import asyncio
+import contextlib
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
@@ -37,7 +38,7 @@ from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
 TENANT, OTHER_TENANT = "resume-t", "resume-o"
-USER, STRANGER = (str(uuid.UUID(int=n)) for n in (0x501, 0x502))
+USER, STRANGER, FOREIGN = (str(uuid.UUID(int=n)) for n in (0x501, 0x502, 0x503))
 SESSION, BOARD = (str(uuid.UUID(int=n)) for n in (0x601, 0x701))
 SPEC = {
     "spec_version": 1,
@@ -461,7 +462,12 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
                 ),
                 {"t": tenant},
             )
-        for tenant, user, role in ((TENANT, USER, "management"), (TENANT, STRANGER, "admin")):
+        accounts = (
+            (TENANT, USER, "management"),
+            (TENANT, STRANGER, "admin"),
+            (OTHER_TENANT, FOREIGN, "management"),
+        )
+        for tenant, user, role in accounts:
             conn.execute(
                 text(
                     "INSERT INTO app.user_account (user_id, tenant_id, entra_object_id,"
@@ -574,15 +580,20 @@ async def test_req066_req067_postgres_resume_as_aiad_app_changes_no_widget_or_de
 @pytest.mark.integration
 @pytest.mark.req("REQ-066")
 @pytest.mark.req("REQ-067")
-@pytest.mark.parametrize("case", ["not_management", "other_tenant"])
+@pytest.mark.parametrize(
+    ("who", "tenant", "reason"),
+    [
+        (STRANGER, TENANT, "not_management"),
+        (FOREIGN, OTHER_TENANT, "no_proposal"),  # a Management user of another tenant
+    ],
+)
 async def test_req066_req067_rls_hides_what_the_user_may_not_resume(
-    owner: Engine, app_engine: AsyncEngine, case: str
+    owner: Engine, app_engine: AsyncEngine, who: str, tenant: str, reason: str
 ) -> None:
     saver = InMemorySaver()
     await run_turn(saver, model(propose("p1")), "Add it")
     (proposal,) = await pending_proposals(saver)
     store(owner, proposal)
-    who, tenant = (STRANGER, TENANT) if case == "not_management" else (USER, OTHER_TENANT)
     after = model(AIMessage("never"))
     handler = resume.make_resume_handler(app_engine, settings(), turn_factory=turns(saver, after))
     body = Job(
@@ -592,7 +603,7 @@ async def test_req066_req067_rls_hides_what_the_user_may_not_resume(
     with structlog.testing.capture_logs() as logs:
         await handler(None, body)  # type: ignore[arg-type]
     assert after.calls == 0 and counts(owner) == before
-    assert [e["event"] for e in logs] == ["agent_resume_skipped"]
+    assert [(e["event"], e["reason"]) for e in logs] == [("agent_resume_skipped", reason)]
 
 
 @pytest.mark.integration
@@ -623,3 +634,5 @@ async def test_req035_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     with pytest.raises(ThreadBusyError):
         await handler(None, job(proposal["id"]))  # type: ignore[arg-type]
     holder.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await holder
