@@ -295,7 +295,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | `get_metric` | Returns an approved metric for dimensions and period, with definition version and freshness | `aiad_ai`, curated views | REQ-019, REQ-036, REQ-037 |
 | `run_curated_sql` | Single SELECT on `curated`; sqlglot check with a function allow-list (aggregate, date, string and math functions; it rejects all other functions, e.g. `set_config`, `current_setting`, `pg_*`, `dblink`, `lo_*`), `READ ONLY`, `statement_timeout 10s`, 5,000-row cap | `aiad_ai` (`SET LOCAL ROLE` after the `api` sets the settings; no EXECUTE on `set_config`) | REQ-037, REQ-067 |
 | `search_knowledge` | Hybrid search: pgvector cosine + `ts_rank` full text, merged by reciprocal rank fusion; filters client, source, date | `aiad_ai`, `v_knowledge_chunk` | REQ-021, REQ-022, REQ-023, REQ-038 |
-| `resolve_entity` | Name → AIAD client or project (trigram + embedding); asks back when ambiguous | `aiad_ai` | REQ-038 |
+| `resolve_entity` | Name → AIAD client, project or person (trigram); asks back when ambiguous | `aiad_ai` | REQ-038 |
 | `query_dataset` | Reads a mapped upload dataset | `aiad_ai`, `v_dataset_rows` | REQ-049 |
 | `live_lookup_<source>` | Fetches non-stored detail (MOCO descriptions, Jira comments, latest TeamOS page, HubSpot contacts and notes); TAL and excluded pages return nothing | tenant's read-only credentials; nothing written | REQ-039 |
 | `propose_widget` | Validates a widget spec and pauses the graph (`interrupt`) for approval | none (no write) | REQ-042 |
@@ -362,7 +362,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 
 | Data item | Source | Stored where | Who sees it | Retention |
 | --- | --- | --- | --- | --- |
-| Person name, company email, team, active flag | MOCO, Entra ID, Jira | `core.person`, `core.person_identity`, `core.team_member`, `raw.record` | Management of the tenant; Admin on the people-mapping screen (name and email only) | While the source has it; reconciliation removes deletions; inactive persons kept while their time entries are inside the 24-month window (OQ-34) |
+| Person name, company email, team, active flag | MOCO, Entra ID, Jira | `core.person`, `core.person_identity`, `core.team_member`, `raw.record`, `curated.v_entity_name` (person name and ID, read by `resolve_entity`) | Management of the tenant; Admin on the people-mapping screen (name and email only); the chat model sees the name and ID through `resolve_entity` (never the email) | While the source has it; reconciliation removes deletions; inactive persons kept while their time entries are inside the 24-month window (OQ-34) |
 | Jira user ID, assignee | Jira | `core.person_identity`, `core.issue` | Management | As above |
 | HubSpot owner name and email | HubSpot | `core.person_identity`, `core.deal` (`owner_id`) | Management | As above |
 | MOCO user (name, team, role; MOCO user ID, email and active flag as link keys, OQ-45) | MOCO (area `users`, on by default, REQ-086) | `core.person`, `core.person_identity`, `core.team_member`, `raw.record` | Management of the tenant; Admin on the people-mapping screen (name and email only) | As the first row |
