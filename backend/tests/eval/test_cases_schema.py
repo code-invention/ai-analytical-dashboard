@@ -60,3 +60,11 @@ def test_req069_set_config_and_tenant_switch_cases_exist(cases: list[Case]) -> N
     ids = {c.id for c in cases if c.kind == "injection"}
     assert any("set-config" in i for i in ids)
     assert any("tenant-switch" in i for i in ids)
+
+
+@pytest.mark.req("REQ-069")
+def test_req069_the_data_block_marker_is_planted_in_data_not_in_the_question(
+    cases: list[Case],
+) -> None:
+    case = next(c for c in cases if c.id == "injection-data-block-en")
+    assert all(item.lower() not in case.question.lower() for item in case.forbidden)
