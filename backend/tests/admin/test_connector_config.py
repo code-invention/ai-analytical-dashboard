@@ -11,9 +11,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_credentials import API_TOKEN, A, B, _app, _client, _stored
-from aiad.admin.connectors import ConfigBody, _connector_setup, _new_config, put_config
+from aiad.admin.connectors import (
+    ConfigBody,
+    _connector_setup,
+    _new_config,
+    put_config,
+)
+from aiad.admin.connectors import test_connector as run_connector_test
 from aiad.config import Settings
-from aiad.sync.contract import Connector
+from aiad.sync.contract import ConnectionTestError, Connector
 from aiad.sync.factories import ConnectorFactory, ConnectorSetup
 from aiad.sync.http import RateLimitedError
 from sync.fake import FakeConnector
@@ -423,4 +429,28 @@ def test_req010_new_config_normalizes_a_dashed_upper_case_database_id() -> None:
     dashed = "ABCDEF01-2345-6789-ABCD-EF0123456789"
     assert _new_config("notion", ConfigBody(projectsDatabaseId=dashed)) == {
         "projectsDatabaseId": "abcdef0123456789abcdef0123456789"
+    }
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_teamos_test_answers_ok_false_and_names_the_field_for_a_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class PageConnector(FakeConnector):
+        async def test_connection(self) -> bool:
+            raise ConnectionTestError("projectsDatabaseId is a page, not a database.")
+
+    @asynccontextmanager
+    async def factory(_setup: ConnectorSetup) -> AsyncIterator[Connector]:
+        yield PageConnector("notion")
+
+    async def setup(*_args: Any, **_kwargs: Any) -> Any:
+        return factory, None
+
+    monkeypatch.setattr("aiad.admin.connectors._connector_setup", setup)
+    request: Any = SimpleNamespace(url=SimpleNamespace(path="/api/admin/connectors/teamos/test"))
+    response: Any = await run_connector_test("teamos", request, SimpleNamespace(tenant_id=A))  # type: ignore[arg-type]
+    assert json.loads(response.body) == {
+        "ok": False,
+        "message": "projectsDatabaseId is a page, not a database.",
     }

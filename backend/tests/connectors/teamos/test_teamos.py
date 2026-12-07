@@ -622,3 +622,43 @@ async def test_req005_test_connection_without_clients_database_checks_only_proje
     conn, recorder = build(router, [], clients_db=None)
     assert await conn.test_connection() is True
     assert not any(CLIENTS_DB.replace("-", "") in str(call) for call in router.calls)
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_a_generic_not_found_is_not_reported_as_a_page(
+    router: respx.MockRouter,
+) -> None:
+    body = {
+        "code": "object_not_found",
+        "message": "Could not find database with ID. Make sure the relevant pages and databases "
+        "are shared with your integration.",
+    }
+    conn, _ = build(
+        router, [], database_errors={PROJECTS_DB.replace("-", ""): httpx.Response(404, json=body)}
+    )
+    with pytest.raises(ConnectionTestError, match="not a database that the integration can read"):
+        await conn.test_connection()
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_test_connection_with_no_configured_id_checks_no_database(
+    router: respx.MockRouter,
+) -> None:
+    from aiad.sync.factories import ConnectorSetup, notion_factory
+
+    async def no_pages() -> Collection[str]:
+        return ()
+
+    router.get("/v1/users/me").respond(200, json={})
+    setup = ConnectorSetup(
+        "notion",
+        BASE,
+        {"secret": "s"},
+        RequestBudget(limit=100, window_seconds=60),
+        {},
+        no_pages,
+        for_sync=False,
+    )
+    async with notion_factory(setup) as connector:
+        assert await connector.test_connection() is True
+    assert [call.request.url.path for call in router.calls] == ["/v1/users/me"]
