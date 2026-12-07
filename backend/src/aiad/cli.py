@@ -32,7 +32,13 @@ from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.ops.data_status import data_status
-from aiad.synthetic.generator import DEFAULT_SEED, SCALES, ScaleName, seed_synthetic
+from aiad.synthetic.generator import (
+    DEFAULT_SEED,
+    EVAL_TENANT,
+    SCALES,
+    ScaleName,
+    seed_synthetic,
+)
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import create_worker_engine
 
@@ -172,7 +178,6 @@ async def _data_status() -> int:
     return 0
 
 
-EVAL_TENANT = "eval"
 NO_CASES_WARNING = "WARNING: no evaluation cases found, eval skipped"
 LOGGER = logging.getLogger(__name__)
 # EVAL_CASES_DIR overrides the path; the image sets it to /app/eval/cases. A source checkout
