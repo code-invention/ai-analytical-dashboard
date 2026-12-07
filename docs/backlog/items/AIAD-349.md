@@ -4,7 +4,7 @@ type: task
 title: "Validate the TeamOS connector config: reject a value that is not a
   Notion ID, and make the connection test reject a page ID in place of a
   database ID"
-status: in_review
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -39,3 +39,4 @@ Requirements: REQ-005, REQ-010 · Sprint: 2 (rank 313)
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07 (backend-engineer): ready -> in_progress
 - 2026-12-07 (backend-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): in_review -> done
