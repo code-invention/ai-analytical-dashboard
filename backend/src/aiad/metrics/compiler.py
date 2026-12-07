@@ -76,6 +76,14 @@ METRICS = {
         snapshot=True,
     ),
 }
+
+
+def widget_sources(query: WidgetQuery) -> list[str]:
+    """Source names of the query's metric; none for a dataset or an unknown metric."""
+    metric = METRICS.get(query.metric) if query.metric else None
+    return list(metric.sources) if metric else []
+
+
 _PERIOD = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])(?:/(\d{4})-(0[1-9]|1[0-2]))?$")
 
 

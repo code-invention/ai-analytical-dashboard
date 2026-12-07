@@ -114,7 +114,7 @@ Exit codes:
 - `1`: a score under 90%, a failed injection case, no tenant to evaluate, `AI_PROVIDER` or `AI_SMALL_MODEL` not set, or a bad case file.
 - `2`: wrong arguments.
 
-No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set), or a tenant has no management cases, the command prints `WARNING: no evaluation cases found, eval skipped`, writes a log warning, writes no `app.eval_run` row, and exits 0. It opens no database connection for that case. Treat the warning as a gap in the setup: the cases come with AIAD-173.
+No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set), or a tenant has no management cases, the command prints `WARNING: no evaluation cases found, eval skipped`, writes a log warning, writes no `app.eval_run` row, and exits 0. It opens no database connection for that case. Treat the warning as a gap in the setup. The deploy script fails the `eval` step when it sees this line (AIAD-174). The api image holds the synthetic cases in `/app/eval/cases` (`EVAL_CASES_DIR`).
 
 Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). The management set stores no answer text. The agent runs with an in-memory checkpointer, so no eval thread reaches `agent.checkpoints`.
 

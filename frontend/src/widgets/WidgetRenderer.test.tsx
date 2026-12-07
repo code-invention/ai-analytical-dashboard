@@ -97,7 +97,7 @@ describe('WidgetRenderer', () => {
   it.each(['kpi', 'table', 'line', 'bar'] as const)('[REQ-024] shows a %s skeleton while loading', (type) => {
     render(<WidgetRenderer spec={spec(type)} data={{ columns: [], rows: [] }} status="loading" />);
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByText('Loading widget')).toBeInTheDocument();
+    expect(screen.getByText('Loading the widget data')).toBeInTheDocument();
     expect(screen.queryByText('No data yet')).not.toBeInTheDocument();
   });
 
@@ -107,6 +107,12 @@ describe('WidgetRenderer', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load this widget');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('[REQ-024] shows no Retry button in the error state without onRetry', () => {
+    render(<WidgetRenderer spec={spec('kpi')} data={{ columns: [], rows: [] }} status="error" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load this widget');
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('[REQ-034] [REQ-076] shows a success badge, the unit label and the target for a KPI above target', () => {
@@ -131,7 +137,10 @@ describe('WidgetRenderer', () => {
   it('[REQ-076] styles the chart with subtle gridlines, mono muted axis labels and the legend on top', () => {
     const option = buildOption('bar', data, 'label') as {
       legend: { top: number };
-      yAxis: { splitLine: { lineStyle: { color: string } }; axisLabel: { fontFamily: string; color: string } };
+      yAxis: {
+        splitLine: { lineStyle: { color: string } };
+        axisLabel: { fontFamily: string; color: string };
+      };
       tooltip: { borderColor: string };
     };
     const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

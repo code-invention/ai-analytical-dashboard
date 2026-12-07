@@ -61,6 +61,8 @@ services:
       <<: [*database, *ai]
       AIAD_PUBLIC_URL: ${AIAD_PUBLIC_URL}
       AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}
+      # `aiad eval` in this container stores its run rows as the worker role (AIAD-174).
+      AIAD_WORKER_DB_PASSWORD: ${AIAD_WORKER_DB_PASSWORD}
       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
       ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID}
       ENTRA_REDIRECT_URI: ${ENTRA_REDIRECT_URI}

@@ -41,14 +41,18 @@ async def test_req035_a_second_holder_with_no_wait_gets_busy_at_once(wide: Async
 
 @pytest.mark.req("REQ-035")
 async def test_req035_a_waiter_gets_the_lock_after_the_release(wide: AsyncEngine) -> None:
+    leaving = asyncio.Event()
+
     async def hold() -> None:
         async with thread_lock(wide, "t-wait", wait_seconds=0):
             await asyncio.sleep(0.3)
+            # The lock frees at COMMIT in the exit below, so this is set before any release.
+            leaving.set()
 
     holder = asyncio.create_task(hold())
     await asyncio.sleep(0.1)
     async with thread_lock(wide, "t-wait", wait_seconds=5):
-        assert holder.done()  # the lock came only after the holder left
+        assert leaving.is_set()  # the lock came only after the holder left
     await holder
 
 

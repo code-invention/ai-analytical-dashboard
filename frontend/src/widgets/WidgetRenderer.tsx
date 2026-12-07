@@ -59,7 +59,7 @@ export function WidgetRenderer({
         )}
       </header>
       {status === 'loading' && <LoadingWidget type={spec.type} />}
-      {status === 'error' && <ErrorWidget onRetry={onRetry ?? (() => undefined)} />}
+      {status === 'error' && <ErrorWidget onRetry={onRetry} />}
       {ready && empty && <EmptyWidget notConnected={notConnected} />}
       {ready && !empty && spec.type === 'kpi' && <KpiTile data={data} target={spec.query.target} />}
       {ready && !empty && spec.type === 'table' && <BasicTable data={data} caption={spec.title} />}
