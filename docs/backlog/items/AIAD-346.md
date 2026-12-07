@@ -1,0 +1,36 @@
+---
+key: AIAD-346
+type: bug
+title: English questions are answered in Dutch or German by the agent on Dev
+status: backlog
+parent: AIAD-47
+labels:
+  - backend
+  - risk:medium
+estimate: S
+rank: 4030
+---
+Environment: dev; Dev eval runs of 2026-12-07 (deploys 55913dd, c4d4377, 09fd8fd), synthetic tenant `eval`, model gpt-5.4-2026-03-05.
+
+## Steps to reproduce
+1. Run the synthetic eval on Dev (`aiad eval --set synthetic --cases 10`, the deploy eval step).
+2. Read the answers of the English (`-en`) cases in `app.eval_run.answer_text`.
+
+## Expected / Actual
+Expected: the agent answers in the language of the question (REQ-035, REQ-083; rule 1 of `SYSTEM_PROMPT`).
+Actual: all three answers that IT Operations looked at were in Dutch or German, for English questions.
+
+Note: AIAD has no locale setting per tenant or user, so the cause is in the model inputs (system prompt, tool results, fixed messages) or the provider settings. Find the root cause; keep the rule "the user's language", not "always English".
+
+Severity: major (wrong-language answers for every user of an English question)
+
+Linked story: AIAD-47, requirement: REQ-035 (also REQ-083)
+
+Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Estimate: S. Sprint: not planned (rank 4030; the Tech Lead decides).
+
+## Dependencies
+- None.
+
+## Log
+- 2026-12-07 (planner): created
+- 2026-12-07 (planner): created from the IT Operations evidence of 2026-12-07 (relayed by the Orchestrator). No sprint label; rank 4030. AIAD-343 also changes SYSTEM_PROMPT: the second PR to merge keeps both changes.
