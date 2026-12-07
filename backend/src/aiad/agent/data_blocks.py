@@ -42,6 +42,25 @@ def _is_data(text: str, sources: Collection[str] | None) -> bool:
     return True
 
 
+def block_bodies(text: str, source: str | None = None) -> list[dict[str, Any]]:
+    """The JSON objects inside the data blocks of a saved tool result; empty if it has none.
+
+    With `source`, only blocks of that source count: `wrap` gives the tool's own name, and a
+    block a tool wrote itself (another source) is not the tool's metric or freshness.
+    """
+    bodies: list[dict[str, Any]] = []
+    for block_source, body in _ONE.findall(text):
+        if source is not None and unescape(block_source) != source:
+            continue
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict):
+            bodies.append(parsed)
+    return bodies
+
+
 def wrap(
     source: str,
     id: str,

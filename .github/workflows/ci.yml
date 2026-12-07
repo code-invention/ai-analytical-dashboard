@@ -272,13 +272,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - name: Install Chromium
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-firefox
+      - name: Install Chromium and Firefox
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend
-        run: npx playwright install chromium
+        run: npx playwright install chromium firefox
       # The OS libraries are never cached; apt retries a short outage and fails fast on a long one.
-      - name: Install Chromium OS dependencies
+      - name: Install browser OS dependencies
         working-directory: frontend
         run: |
           sudo tee /etc/apt/apt.conf.d/80-ci-retries >/dev/null <<'APT'
@@ -286,19 +286,25 @@ jobs:
           Acquire::http::Timeout "20";
           Acquire::https::Timeout "20";
           APT
-          sudo env "PATH=$PATH" npx playwright install-deps chromium
+          sudo env "PATH=$PATH" npx playwright install-deps chromium firefox
       - name: Build, migrate and start web, api and db
         run: |
           docker network create edge
           $COMPOSE build web api
           $COMPOSE run --rm migrate
           $COMPOSE up -d --wait --wait-timeout 180 web api db
-      # One worker and one project: the rate-limit test shares the probe bucket with the others.
+      # One worker: the rate-limit test shares the probe bucket with the others.
       - name: End-to-end tests against the stack
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
         run: npx playwright test e2e/skeleton.spec.ts --project=chromium --workers=1
+      # AIAD-187 (REQ-076, REQ-083): axe on every route, and the English-only check, in both browsers.
+      - name: Accessibility and English-only checks against the stack (Chromium and Firefox)
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8080
+        run: npx playwright test e2e/a11y.spec.ts --project=chromium --project=firefox --workers=1
       - name: Logs of web and api
         if: failure()
         run: $COMPOSE logs web api

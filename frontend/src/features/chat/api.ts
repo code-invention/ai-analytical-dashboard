@@ -23,10 +23,10 @@ export function useHistory(id: string | null) {
     queryKey: ['chat', 'history', id],
     queryFn: async () => {
       const { messages } = await apiJson<{
-        messages: { role: 'user' | 'assistant'; text: string }[];
+        messages: { role: 'user' | 'assistant'; text: string; sources?: unknown }[];
       }>(`/api/chat/sessions/${id}`);
       return messages.map((m): ChatMessage => ({
-        ...m,
+        ...m, // `sources` is present only on an answer that used a tool
         steps: [],
         widgets: [],
       }));
