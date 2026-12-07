@@ -2,7 +2,7 @@
 key: AIAD-305
 type: task
 title: Show Client 360 source records as links to the source systems
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -54,3 +54,5 @@ Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: A
 - 2026-12-07 (backend-engineer): ready -> in_progress
 - 2026-12-07 (backend-engineer): in_progress -> in_review
 - 2026-12-07 (backend-engineer): HubSpot record links are out of scope: they need the HubSpot portal ID (connector config change). REQ-030 stays partial for HubSpot until a follow-up item stores the portal ID. Orchestrator: tell the Tech Lead.
+- 2026-12-07 (orchestrator): PR #251 review (APPROVE, head 5ee63a2) left two non-blocking findings, not fixed in this PR, for the planner: (1) minor: no Postgres integration test checks the new app.connector read under RLS (seed moco connector rows for two tenants and assert no cross-tenant baseUrl); (2) nit: frontend api.ts types url as optional although the server always sends it. Also open: HubSpot record links need the portal ID (REQ-030 partial).
+- 2026-12-07 (orchestrator): in_review -> done
