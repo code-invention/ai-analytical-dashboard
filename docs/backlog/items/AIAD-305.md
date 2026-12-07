@@ -2,7 +2,7 @@
 key: AIAD-305
 type: task
 title: Show Client 360 source records as links to the source systems
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - risk:medium
   - sprint-2
 rank: 2258
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/251
 ---
 ## Goal
 The Client 360 page (AIAD-183, PR #195) shows MOCO, HubSpot and Jira source records as plain text (`MOCO: <name> <sourceId>`), not as links, because `GET /api/clients/{id}/360` returns no source URL per link. Only TeamOS pages are links. REQ-030 asks for links to the source records, so REQ-030 stays partial until this item is done. The Tech Lead accepted plain text for now (2026-12-03, PR #195 `Tech Lead: approve`) and asked for this follow-up.
@@ -51,3 +52,5 @@ Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: A
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (backend-engineer): ready -> in_progress
+- 2026-12-07 (backend-engineer): in_progress -> in_review
+- 2026-12-07 (backend-engineer): HubSpot record links are out of scope: they need the HubSpot portal ID (connector config change). REQ-030 stays partial for HubSpot until a follow-up item stores the portal ID. Orchestrator: tell the Tech Lead.
