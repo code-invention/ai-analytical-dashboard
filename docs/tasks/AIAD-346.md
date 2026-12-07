@@ -1,6 +1,6 @@
 # AIAD-346: English questions are answered in Dutch or German by the agent on Dev
 
-**Story:** AIAD-47 · **Requirement IDs:** REQ-035, REQ-083 · **Labels:** backend · **Estimate:** S · **Sprint:** not planned (the Tech Lead decides)
+**Story:** AIAD-47 · **Requirement IDs:** REQ-035, REQ-083 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 310, ranked next; Tech Lead 2026-12-07)
 **Risk:** risk:medium — The fix changes the agent system prompt, which every answer uses; no personal data, no auth, no infrastructure. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none. Coordinate with AIAD-343, which also changes `SYSTEM_PROMPT`: whichever PR merges second merges `origin/development` and keeps both changes.
 **Branch:** `fix/AIAD-346-answer-language` off `development`

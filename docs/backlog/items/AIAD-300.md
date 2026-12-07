@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-300.md](../../tasks/AIAD-300.md) · Requirements: REQ-02
 - 2026-12-07 (frontend-engineer): in_progress -> in_review
 - 2026-12-07 (frontend-engineer): Out of scope note: filter not saved in URL or per user.
 - 2026-12-07 (orchestrator): in_review -> done
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: the hand-built ARIA combobox (in place of the shadcn Popover and Command components) is accepted. The reuse of useClientList is accepted. The item stays done.
