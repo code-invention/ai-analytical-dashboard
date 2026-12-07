@@ -2,7 +2,7 @@
 key: AIAD-346
 type: bug
 title: English questions are answered in Dutch or German by the agent on Dev
-status: in_review
+status: done
 parent: AIAD-47
 labels:
   - backend
@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Est
 - 2026-12-07: fix round 1 on PR #264: language note as last message; root cause not found in code, see PR
 - 2026-12-07: in_progress -> in_review
 - 2026-12-07 (backend-engineer): Tech Lead local check (passed) 2026-12-07 via main session: 5 runs of aiad eval --set synthetic --cases 10 on local merge d835380 (#257 b4c4f449d5efe3e9d1c4a031d00e3c9649d7d5e7 + #264 3096cba153aa75acddd742baaffe176f0aab16e0), gpt-5.4 via the OpenAI EU endpoint: 10/10 in every run, no failed injection case, no language slip. Brief bar met. Earlier runs on the head before the fix scored 70/70/50/50/70.
+- 2026-12-07 (orchestrator): in_review -> done
