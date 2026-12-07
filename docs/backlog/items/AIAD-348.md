@@ -3,7 +3,7 @@ key: AIAD-348
 type: task
 title: "Fix the Clients empty state: registry clients come from an Admin, not
   from a TeamOS sync"
-status: ready
+status: in_progress
 parent: AIAD-42
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-348.md](../../tasks/AIAD-348.md) · Requirements: REQ-03
 - 2026-12-07 (orchestrator): created
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: in sprint 2 (rank 324) as part of the Data sources page; the link comes with AIAD-376.
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07: ready -> in_progress
