@@ -4,6 +4,7 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from aiad.config import Settings
+from aiad.main import create_app
 
 SECRET_FIELDS = [name for name, f in Settings.model_fields.items() if f.annotation is SecretStr]
 
@@ -72,3 +73,21 @@ def test_req066_worker_loads_settings_without_app_secrets(
     key = base64.b64encode(bytes(range(32))).decode()
     _stage_env(monkeypatch, AIAD_WORKER_DB_PASSWORD="worker-pw", CREDENTIALS_ENCRYPTION_KEY=key)  # noqa: S106
     assert Settings().worker_database_url().password == "worker-pw"  # noqa: S105
+
+
+@pytest.mark.req("REQ-068")
+def test_req068_worker_loads_both_db_roles_without_session_secret_and_api_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = base64.b64encode(bytes(range(32))).decode()
+    _stage_env(
+        monkeypatch,
+        AIAD_WORKER_DB_PASSWORD="worker-pw",  # noqa: S106
+        AIAD_APP_DB_PASSWORD="app-pw",  # noqa: S106
+        CREDENTIALS_ENCRYPTION_KEY=key,
+    )
+    settings = Settings()
+    assert settings.database_url().password == "app-pw"  # noqa: S105
+    assert settings.worker_database_url().password == "worker-pw"  # noqa: S105
+    with pytest.raises(ValueError, match="SESSION_SECRET"):
+        create_app(settings)
