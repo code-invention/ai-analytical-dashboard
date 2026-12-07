@@ -17,6 +17,8 @@ const widgets = capacity.widgets.map((spec, i) => ({
   sources: [health(spec.query.metric) ? 'jira' : 'moco'],
 }));
 const values = (metric: string) => (health(metric) ? [0.2, 0.5, 3] : metric === 'hours' ? [10, 8] : [0.8]);
+const projects = ['Synthetic Project Alpha', 'Synthetic Project Beta', 'Synthetic Project Gamma'];
+const labels = (metric: string) => (health(metric) ? projects : ['Synthetic A', 'Synthetic B']);
 const names = (metric: string) =>
   health(metric) ? ['overdue_share', 'sprint_completion', 'open_bugs'] : metric === 'hours' ? ['booked_hours', 'billable_hours'] : ['billable_ratio'];
 
@@ -43,10 +45,7 @@ async function open(page: Page, connectors: string[]) {
           widgetId: w.id,
           columns: [...w.spec.query.dimensions.map((d) => ({ name: d })), ...names(w.spec.query.metric).map((name) => ({ name }))],
           rows: w.spec.query.dimensions.length
-            ? [
-                ['Synthetic A', ...values(w.spec.query.metric)],
-                ['Synthetic B', ...values(w.spec.query.metric)],
-              ]
+            ? labels(w.spec.query.metric).map((label) => [label, ...values(w.spec.query.metric)])
             : [values(w.spec.query.metric)],
           filterNotes: [],
         })),
@@ -61,6 +60,9 @@ test('[REQ-031] the dashboard renders the widgets per person, team and project',
   await open(page, ['moco', 'jira']);
   for (const w of widgets) await expect(page.getByRole('article', { name: w.spec.title, exact: true })).toBeVisible();
   await expect(page.getByText('Loading the widget data')).toHaveCount(0);
+  const table = page.getByRole('article', { name: 'Delivery health per project', exact: true });
+  for (const project of projects) await expect(table.getByText(project)).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(projects.length + 1);
   await expect(page.getByText(/utilization/i)).toHaveCount(0);
   await expect(page.getByText('View only')).toBeVisible();
 });

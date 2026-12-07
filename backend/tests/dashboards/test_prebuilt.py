@@ -56,6 +56,7 @@ def test_req031_capacity_delivery_compiles_has_no_deferred_metric_and_rows_sum_t
         assert compile_query(w.query, T).sql
     # Delivery health is the full-width last row, so a hidden widget leaves no gap.
     assert (widgets[-1].query.metric, widgets[-1].layout.w) == ("delivery_health", 12)
+    assert widgets[-1].query.dimensions == ["project"]
     rows: list[int] = [0]
     used = 0
     for w in widgets:
@@ -98,6 +99,26 @@ def test_req029_snapshot_metrics_have_their_own_view_and_flag_global_filters() -
     assert "curated.v_pipeline" in compile_query(WidgetQuery(metric="pipeline"), T).sql
     flagged = compile_query(query, T, GlobalFilters(date(2026, 1, 1), None, (UUID(int=1),)))
     assert flagged.notes == ["filter_not_applicable:date", "filter_not_applicable:client"]
+
+
+@pytest.mark.req("REQ-031")
+def test_req031_delivery_health_groups_by_project_and_only_by_project() -> None:
+    compiled = compile_query(WidgetQuery(metric="delivery_health", dimensions=["project"]), T)
+    assert "project_id" in compiled.sql
+    assert "GROUP BY project_id" in compiled.sql
+    assert "WHERE tenant_id = :tenant_id" in compiled.sql
+    assert compiled.params == {"tenant_id": T}
+    assert [c["name"] for c in compiled.columns] == [
+        "project",
+        "overdue_share",
+        "sprint_completion",
+        "open_bugs",
+    ]
+    for bad in (["person"], ["project", "team"]):
+        with pytest.raises(CompileError):
+            compile_query(WidgetQuery(metric="delivery_health", dimensions=bad), T)
+    with pytest.raises(CompileError):
+        compile_query(WidgetQuery(metric="pipeline", dimensions=["project"]), T)
 
 
 @pytest.mark.parametrize(
@@ -291,6 +312,21 @@ async def test_req031_seed_adds_capacity_delivery_next_to_the_overview_and_is_re
         await seed_management_overview(engine, tenant)
         assert await seed_capacity_delivery(engine, tenant) == 2
         assert await seed_capacity_delivery(engine, tenant) == 2
+        # Two seeds of the dashboard must leave one copy shared with the Management users only.
+        async with engine.connect() as conn:
+            sharers = {
+                r[0]
+                for r in await conn.execute(
+                    text(
+                        "SELECT u.entra_object_id FROM app.dashboard_share s"
+                        " JOIN app.dashboard d ON d.id = s.dashboard_id"
+                        " JOIN app.user_account u ON u.user_id = s.user_id"
+                        " WHERE s.tenant_id = :t AND d.title = 'Capacity and Delivery'"
+                    ),
+                    {"t": tenant},
+                )
+            }
+        assert sharers == {"m1", "m2"}
         viewer = await _user(engine, "m1")
         context = TenantContext(tenant, "test", ("management",))
         async with tenant_session(engine, context) as session:

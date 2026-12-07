@@ -93,7 +93,9 @@
       "title": "Delivery health per project",
       "query": {
         "metric": "delivery_health",
-        "dimensions": []
+        "dimensions": [
+          "project"
+        ]
       },
       "layout": {
         "w": 12,
