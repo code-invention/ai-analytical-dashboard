@@ -27,6 +27,7 @@ _USAGE = text(
     "SELECT COALESCE(sum(tokens_in + tokens_out), 0), COALESCE(sum(cost_usd), 0)"
     " FROM app.audit_event"
     " WHERE occurred_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'"
+    " AND step_type <> 'admin_change'"
 )
 _CAPS = text("SELECT monthly_token_cap, monthly_cost_cap_usd FROM app.ai_cap")
 

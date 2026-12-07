@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.logging import get_request_id
 
-StepType = Literal["question", "model_call", "tool_call", "sql", "approval"]
+StepType = Literal["question", "model_call", "tool_call", "sql", "approval", "admin_change"]
 Status = Literal["ok", "failed", "stopped"]
 
 MAX_SUMMARY = 2000

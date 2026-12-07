@@ -2,7 +2,7 @@
 key: AIAD-367
 type: task
 title: Record connector changes in the audit log with a new step type admin_change
-status: ready
+status: in_progress
 parent: AIAD-14
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-367.md](../../tasks/AIAD-367.md) · Requirements: REQ-00
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07: ready -> in_progress

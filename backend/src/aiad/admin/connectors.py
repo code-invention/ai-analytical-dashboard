@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
@@ -140,7 +141,17 @@ async def put_credentials(
     values = {"secret": body.secret.get_secret_value()}
     if body.account:
         values["account"] = body.account
+    had_access = (
+        await session.execute(
+            select(ConnectorCredential.source).where(
+                ConnectorCredential.tenant_id == context.tenant_id,
+                ConnectorCredential.source == source,
+            )
+        )
+    ).first()
     await save_credentials(session, key, context.tenant_id, source, values)
+    action = "connector.access_replaced" if had_access else "connector.access_saved"
+    await record_admin_change(session, context, action, INTERNAL_TO_API.get(source, source))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -353,6 +364,14 @@ async def put_config(
             set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
         )
     )
+    if changed:
+        await record_admin_change(
+            session, context, "connector.selection_changed", INTERNAL_TO_API.get(source, source)
+        )
+    if enabled != (row.enabled if row else False):
+        await record_admin_change(
+            session, context, "connector.enabled_changed", INTERNAL_TO_API.get(source, source)
+        )
     queued = False
     # Without credentials the job would only record a failed run (POST /sync answers 409 too).
     has_credentials = (
