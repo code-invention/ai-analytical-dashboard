@@ -2,7 +2,7 @@
 key: AIAD-369
 type: task
 title: Add the dialog, stepper and toast components from design board 05
-status: ready
+status: in_progress
 parent: AIAD-366
 labels:
   - frontend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-369.md](../../tasks/AIAD-369.md) · Requirements: REQ-08
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07: ready -> in_progress
