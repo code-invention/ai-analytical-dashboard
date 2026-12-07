@@ -10,6 +10,8 @@ services:
   api:
     build:
       context: ../backend
+      additional_contexts:
+        eval: ../eval
     environment:
       # Fixed CI-only test values, not secrets. The e2e stack must not depend on
       # the values in .env.example (AIAD-261).

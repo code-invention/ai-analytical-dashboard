@@ -41,6 +41,29 @@ def test_req029_every_widget_compiles_and_none_shows_a_deferred_metric() -> None
         assert compile_query(w.query, T).sql
 
 
+def test_req029_layout_follows_template_a_rows_that_each_sum_to_twelve() -> None:
+    _, widgets = load_management_overview()
+    assert [(w.title, w.type, w.layout.w) for w in widgets] == [
+        ("Hours", "kpi", 4),
+        ("Billable ratio", "kpi", 4),
+        ("Deals, all stages", "kpi", 4),
+        ("Billable ratio per team", "bar", 4),
+        ("Hours per team", "bar", 8),
+        ("Hours per person", "bar", 6),
+        ("Billable ratio per person", "bar", 6),
+        ("Delivery health", "table", 12),
+    ]
+    rows: list[int] = []
+    used = 12
+    for w in widgets:
+        if used + w.layout.w > 12:
+            rows.append(0)
+            used = 0
+        rows[-1] += w.layout.w
+        used += w.layout.w
+    assert rows == [12, 12, 12, 12]
+
+
 def test_req029_snapshot_metrics_have_their_own_view_and_flag_global_filters() -> None:
     query = WidgetQuery(metric="delivery_health")
     compiled = compile_query(query, T, GlobalFilters())

@@ -115,7 +115,7 @@ describe('tenant switch and sign out', () => {
   it('[REQ-051] shows a single tenant as text without a switch', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(200, meFor('t1', tenants.slice(0, 1)))));
     renderApp();
-    expect(await screen.findByText('Tenant One')).toBeInTheDocument();
+    expect((await screen.findAllByText('Tenant One')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 

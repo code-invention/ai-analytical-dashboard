@@ -41,7 +41,7 @@ export const widgetStrings = {
   emptyTitle: 'No data yet',
   emptyDescription: 'This widget has no data for the selected filters.',
   notConnected: 'The source is not connected yet.',
-  loading: 'Loading widget',
+  loading: 'Loading the widget data',
   errorTitle: 'Could not load this widget',
   errorDescription: 'The query failed. Try again.',
   target: 'Target',
