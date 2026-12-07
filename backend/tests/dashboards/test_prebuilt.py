@@ -11,7 +11,12 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.dashboards import service
-from aiad.dashboards.prebuilt import load_management_overview, seed_management_overview
+from aiad.dashboards.prebuilt import (
+    load_capacity_delivery,
+    load_management_overview,
+    seed_capacity_delivery,
+    seed_management_overview,
+)
 from aiad.dashboards.spec import WidgetQuery
 from aiad.metrics.compiler import DEFERRED, CompileError, GlobalFilters, compile_query
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -39,6 +44,27 @@ def test_req029_every_widget_compiles_and_none_shows_a_deferred_metric() -> None
     assert metrics.isdisjoint(DEFERRED)
     for w in widgets:
         assert compile_query(w.query, T).sql
+
+
+@pytest.mark.req("REQ-031")
+def test_req031_capacity_delivery_compiles_has_no_deferred_metric_and_rows_sum_to_twelve() -> None:
+    title, widgets = load_capacity_delivery()
+    assert title == "Capacity and Delivery"
+    assert {w.query.metric for w in widgets} == {"hours", "billable_ratio", "delivery_health"}
+    assert not {w.query.metric for w in widgets} & DEFERRED
+    for w in widgets:
+        assert compile_query(w.query, T).sql
+    # Delivery health is the full-width last row, so a hidden widget leaves no gap.
+    assert (widgets[-1].query.metric, widgets[-1].layout.w) == ("delivery_health", 12)
+    rows: list[int] = [0]
+    used = 0
+    for w in widgets:
+        if used + w.layout.w > 12:
+            rows.append(0)
+            used = 0
+        rows[-1] += w.layout.w
+        used += w.layout.w
+    assert rows == [12, 12, 12, 12]
 
 
 def test_req029_layout_follows_template_a_rows_that_each_sum_to_twelve() -> None:
@@ -253,6 +279,30 @@ async def test_req029_seed_shares_with_management_only_and_is_repeatable(
     assert [counts[(n, T2)] for n in ("dashboard", "widget", "dashboard_share")] == [0, 0, 0]
 
 
+@pytest.mark.integration
+@pytest.mark.req("REQ-031")
+async def test_req031_seed_adds_capacity_delivery_next_to_the_overview_and_is_repeatable(
+    owner_url: str,  # noqa: F811
+    tenant: str,
+) -> None:
+    url = make_url(owner_url).set(drivername="postgresql+psycopg")
+    engine = create_async_engine(url.render_as_string(hide_password=False))
+    try:
+        await seed_management_overview(engine, tenant)
+        assert await seed_capacity_delivery(engine, tenant) == 2
+        assert await seed_capacity_delivery(engine, tenant) == 2
+        viewer = await _user(engine, "m1")
+        context = TenantContext(tenant, "test", ("management",))
+        async with tenant_session(engine, context) as session:
+            listing = await service.list_dashboards(session, service.Caller(tenant, str(viewer)))
+    finally:
+        await engine.dispose()
+    assert sorted((d["title"], d["prebuilt"]) for d in listing) == [
+        ("Capacity and Delivery", True),
+        ("Management Overview", True),
+    ]
+
+
 class _Settings:
     def owner_database_url(self) -> str:
         return "postgresql+psycopg://unused"
@@ -275,6 +325,7 @@ def _fake_cli(monkeypatch: pytest.MonkeyPatch, viewers: int | Exception) -> list
     monkeypatch.setattr(cli, "get_settings", lambda: _Settings())
     monkeypatch.setattr(cli, "create_async_engine", lambda _url: _Engine())
     monkeypatch.setattr(cli, "seed_management_overview", fake_seed)
+    monkeypatch.setattr(cli, "seed_capacity_delivery", fake_seed)
     return disposed
 
 
@@ -285,7 +336,9 @@ def test_req029_cli_seeds_and_reports_the_viewers(
 
     disposed = _fake_cli(monkeypatch, 3)
     assert main(["seed-dashboards", "eval"]) == 0
-    assert "eval: Management Overview shared with 3 users" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "eval: Management Overview shared with 3 users" in out
+    assert "eval: Capacity and Delivery shared with 3 users" in out
     assert disposed == ["disposed"]
 
 

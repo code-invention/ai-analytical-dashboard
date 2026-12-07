@@ -2,7 +2,7 @@
 key: AIAD-185
 type: task
 title: Ship the prebuilt Capacity and Delivery dashboard
-status: ready
+status: in_progress
 parent: AIAD-43
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (planner): brief updated: hide the delivery health widgets when the Jira connector is not enabled, as in AIAD-325 (Tech Lead, docs/plan.md §13)
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-07 (frontend-engineer): ready -> in_progress

@@ -27,7 +27,7 @@ from aiad.ai_provider import PriceTable, build_provider
 from aiad.api.chat import TurnFactory
 from aiad.config import Settings, get_settings
 from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
-from aiad.dashboards.prebuilt import seed_management_overview
+from aiad.dashboards.prebuilt import seed_capacity_delivery, seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
@@ -147,13 +147,17 @@ async def _seed_dashboards(tenant: str) -> int:
     # aiad_owner creates the system owner user; the API role cannot.
     engine = create_async_engine(get_settings().owner_database_url())
     try:
-        viewers = await seed_management_overview(engine, tenant)
+        shared = {
+            "Management Overview": await seed_management_overview(engine, tenant),
+            "Capacity and Delivery": await seed_capacity_delivery(engine, tenant),
+        }
     except LookupError as error:
         sys.stderr.write(f"{error}\n")
         return 1
     finally:
         await engine.dispose()
-    sys.stdout.write(f"{tenant}: Management Overview shared with {viewers} users\n")
+    for title, viewers in shared.items():
+        sys.stdout.write(f"{tenant}: {title} shared with {viewers} users\n")
     return 0
 
 
@@ -324,7 +328,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     moco_set.add_argument("--on", default="", help="comma-separated areas to switch on")
     moco_set.add_argument("--off", default="", help="comma-separated areas to switch off")
     dashboards = commands.add_parser(
-        "seed-dashboards", help="load the prebuilt Management Overview for a tenant"
+        "seed-dashboards", help="load the prebuilt dashboards for a tenant"
     )
     dashboards.add_argument("tenant")
     commands.add_parser("data-status", help="print sync and data status as one JSON line")

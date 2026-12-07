@@ -9,7 +9,7 @@ function OverviewPage() {
   const list = useDashboards();
   if (list.isPending) return <p role="status">{strings.loading}</p>;
   if (list.isError) return <p role="alert">{strings.loadFailed}</p>;
-  const overview = list.data.find((d) => d.prebuilt);
+  const overview = list.data.find((d) => d.prebuilt && d.title === ds.overviewTitle);
   if (!overview) return <p role="status">{ds.overviewMissing}</p>;
   return <DashboardView id={overview.id} />;
 }
