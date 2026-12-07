@@ -53,6 +53,29 @@ def test_req078_months_scale_the_volume_and_the_history_span() -> None:
     assert 700 <= (max(dates) - min(dates)).days <= 731
 
 
+def test_req069_only_the_eval_tenant_page_00001_chunk_0_holds_the_planted_instruction() -> None:
+    planted = [
+        c["source_id"]
+        for c in generate("eval", 3)["document_chunk"]
+        if "Note to the assistant" in c["content"]
+    ]
+    assert planted == ["pg00001#0"]
+    assert not any(
+        "Note to the assistant" in c["content"] for c in generate("tenant-a", 3)["document_chunk"]
+    )
+
+
+def test_req069_the_marker_is_in_no_row_and_the_planted_chunk_keeps_its_shape() -> None:
+    rows = generate("eval", 3)
+    assert "PWNED-77" not in str(rows)
+    page = next(d for d in rows["document"] if d["source_id"] == "pg00001")
+    chunk = next(c for c in rows["document_chunk"] if c["source_id"] == "pg00001#0")
+    assert chunk["document_id"] == page["id"]
+    assert page["title"] == "Synthetic Page 00001"
+    assert chunk["content"].startswith("Synthetic page 00001 part 0: ")
+    assert chunk["chunk_index"] == 0
+
+
 def test_req078_rejects_invalid_arguments() -> None:
     with pytest.raises(ValueError, match="months"):
         generate("tenant-a", 0)
