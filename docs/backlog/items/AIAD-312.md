@@ -2,7 +2,7 @@
 key: AIAD-312
 type: task
 title: "Wire the approval resume job: enqueue, worker registration and deploy"
-status: ready
+status: in_progress
 parent: AIAD-55
 labels:
   - backend
@@ -59,3 +59,5 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 - 2026-12-04 (planner): Second review of PR #226 (e2c5f88): docs/api/openapi.yaml (409, configurable timeout) and docs/runbook.md (worker start-up settings) added to the brief; depends also on AIAD-334 (thread lock).
 - 2026-12-04 (planner): Tech Lead decision 2026-12-04 (relayed by the Orchestrator) recorded: record the REQ-081 fair-share gap in docs/architecture.md and add the cost cap check; no fair-share limiter task.
 - 2026-12-07: backlog -> ready (dependencies done)
+- 2026-12-07: ready -> in_progress
+- 2026-12-07: REQ-081 gap, decided by the Tech Lead on 2026-12-04: no fair-share limiter exists, and resumed turns run in the worker outside the api process. A resume counts toward the monthly cap (checked before each model call) but not toward the fair share. Recorded in docs/architecture.md section 6.
