@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, text
 from agent.test_graph import model
 from aiad.agent.checkpointer import open_checkpointer, thread_id
 from aiad.agent.graph import build_graph
-from aiad.agent.tools.propose_widget import make_propose_widget, spec_hash
+from aiad.agent.tools.propose_widget import ONE_PER_TURN, make_propose_widget, spec_hash
 from aiad.dashboards.spec import WidgetSpec
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
@@ -138,3 +138,82 @@ async def test_req042_req040_proposal_stays_pending_after_restart_and_writes_no_
     )
     assert app_rows() == before
     engine.dispose()
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_second_proposal_of_one_message_is_refused_without_an_interrupt() -> None:
+    calls = [{"name": "propose_widget", "args": {"spec": SPEC}, "id": i} for i in ("a", "b")]
+    graph = graph_for(AIMessage("Done."))
+    # The fake model gives every call of a message the same ID, so seed the two calls.
+    seed = {"messages": [HumanMessage("two"), AIMessage("", tool_calls=calls)], "tool_calls": 2}
+    await graph.aupdate_state(config(), seed, "agent")
+    result = await graph.ainvoke(None, config())
+    assert len(result["__interrupt__"]) == 1
+    assert (await pending(graph, config()))["id"] == result["__interrupt__"][0].value["proposal"][
+        "id"
+    ]
+    done = await graph.ainvoke(Command(resume={"approved": True}), config())
+    results = {
+        m.tool_call_id: str(m.content) for m in done["messages"] if isinstance(m, ToolMessage)
+    }
+    assert "approved" in results["a"] and ONE_PER_TURN in results["b"]
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_new_user_message_allows_a_new_proposal() -> None:
+    first = AIMessage(
+        "", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "a"}]
+    )
+    second = AIMessage(
+        "", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "b"}]
+    )
+    graph = graph_for(first, AIMessage("Done."), second)
+    await graph.ainvoke({"messages": [HumanMessage("one")]}, config())
+    await graph.ainvoke(Command(resume={"approved": True}), config())
+    cfg = {"configurable": {"thread_id": "t1", "run_id": "r2"}}
+    result = await graph.ainvoke({"messages": [HumanMessage("two")]}, cfg)
+    assert result["__interrupt__"][0].value["proposal"]["id"]
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.parametrize(
+    "bad_args",
+    [{"spec": {"type": "pie"}}, {"spec": SPEC, "target_widget_id": "other-users-widget"}],
+    ids=["invalid_spec", "unknown_target"],
+)
+async def test_req042_a_rejected_call_does_not_use_up_the_turn(bad_args: dict[str, Any]) -> None:
+    graph = graph_for(propose(bad_args), propose({"spec": SPEC}))
+    result = await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
+    assert result["__interrupt__"][0].value["proposal"]["id"]
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.parametrize("approved", [True, False])
+async def test_req042_a_second_proposal_in_a_later_step_is_refused_as_an_error(
+    approved: bool,
+) -> None:
+    graph = graph_for(propose({"spec": SPEC}), propose({"spec": SPEC}), AIMessage("Done."))
+    await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
+    done = await graph.ainvoke(Command(resume={"approved": approved}), config())
+    assert "__interrupt__" not in done
+    first, second = [m for m in done["messages"] if isinstance(m, ToolMessage)]
+    assert first.status != "error" and second.status == "error"
+    assert ONE_PER_TURN in str(second.content)
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_invalid_call_one_then_valid_call_two_both_error_and_next_works() -> None:
+    calls = [
+        {"name": "propose_widget", "args": {"spec": {"type": "pie"}}, "id": "a"},
+        {"name": "propose_widget", "args": {"spec": SPEC}, "id": "b"},
+    ]
+    third = AIMessage(
+        "", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "x"}]
+    )
+    graph = graph_for(third)
+    seed = {"messages": [HumanMessage("two"), AIMessage("", tool_calls=calls)], "tool_calls": 2}
+    await graph.aupdate_state(config(), seed, "agent")
+    result = await graph.ainvoke(None, config())
+    errors = [m.tool_call_id for m in result["messages"] if getattr(m, "status", "") == "error"]
+    assert errors == ["a", "b"]  # both errors, so neither counts and the next call may pause
+    assert result["__interrupt__"][0].value["proposal"]["id"]
