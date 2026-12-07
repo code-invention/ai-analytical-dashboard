@@ -38,6 +38,8 @@ class Metric:
     view: str = _VIEW
     # A snapshot metric has one row per tenant: no dimension, period or global filter applies.
     snapshot: bool = False
+    # The one dimension a snapshot view can group by (its view has one row per such entity).
+    snapshot_dimension: str | None = None
 
 
 METRICS = {
@@ -74,6 +76,7 @@ METRICS = {
         ("jira",),
         "curated.v_delivery_health",
         snapshot=True,
+        snapshot_dimension="project",
     ),
 }
 
@@ -127,18 +130,27 @@ def _month(year: str, month: str) -> date:
 def _compile_snapshot(
     query: WidgetQuery, metric: Metric, tenant_id: str, g: GlobalFilters
 ) -> Compiled:
-    if query.dimensions or query.filters or query.time_range or query.compare_to:
-        raise CompileError(
-            f"metric {query.metric} takes no dimension, filter, time_range or compare_to"
-        )
+    if query.filters or query.time_range or query.compare_to:
+        raise CompileError(f"metric {query.metric} takes no filter, time_range or compare_to")
+    if len(query.dimensions) > 1 or (
+        query.dimensions and query.dimensions[0] != metric.snapshot_dimension
+    ):
+        allowed = metric.snapshot_dimension or "no dimension"
+        raise CompileError(f"metric {query.metric} takes {allowed} only")
+    dimension = metric.snapshot_dimension if query.dimensions else None
     notes = [
         f"filter_not_applicable:{n}"
         for n, on in (("date", g.date_from or g.date_to), ("client", g.client_ids))
         if on
     ]
     select = ", ".join(f"{sql} AS {name}" for name, sql in metric.columns)
-    sql = f"SELECT {select} FROM {metric.view} WHERE tenant_id = :tenant_id"  # noqa: S608
     columns = [{"name": name, "type": "number"} for name, _ in metric.columns]
+    tail = ""
+    if dimension is not None:
+        select = f"{dimension}_id, {select}"
+        tail = f" GROUP BY {dimension}_id ORDER BY {dimension}_id"
+        columns.insert(0, {"name": dimension, "type": "uuid"})
+    sql = f"SELECT {select} FROM {metric.view} WHERE tenant_id = :tenant_id{tail}"  # noqa: S608
     return Compiled(str(query.metric), sql, {"tenant_id": tenant_id}, columns, notes)
 
 

@@ -128,3 +128,11 @@ it('[REQ-029] the overview shows the Jira widget when Jira is listed', async () 
   expect(await screen.findByRole('article', { name: 'Delivery health' }, { timeout: 8000 })).toBeInTheDocument();
   expect(screen.queryByRole('article', { name: 'Deals, all stages' })).not.toBeInTheDocument();
 });
+
+it('[REQ-031] the overview opens the Management Overview even when the Capacity and Delivery dashboard is listed first', async () => {
+  open([
+    { id: 'd5', title: 'Capacity and Delivery', kind: 'shared', editable: false, prebuilt: true },
+    ...prebuilt,
+  ]);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Management Overview' })).toBeInTheDocument();
+});
