@@ -324,7 +324,7 @@ async def test_req043_a_second_run_after_the_reply_is_a_no_op(offline: SimpleNam
     assert after.calls == 1
 
 
-@pytest.mark.req("REQ-035")
+@pytest.mark.req("REQ-043")
 async def test_req035_the_handler_waits_for_the_lock_up_to_the_answer_timeout_plus_margin(
     offline: SimpleNamespace,
 ) -> None:
@@ -364,6 +364,26 @@ async def test_req072_a_slow_model_raises_the_resume_timeout(offline: SimpleName
     with structlog.testing.capture_logs() as logs, pytest.raises(resume.ResumeTimeoutError):
         await run(saver, model(AIMessage("late"), slow=1), proposal)
     assert [e["log_level"] for e in logs if e["event"] == "agent_resume_timeout"] == ["error"]
+
+
+@pytest.mark.req("REQ-072")
+async def test_req072_a_timeout_error_from_the_set_up_is_not_a_resume_timeout(
+    offline: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saver = InMemorySaver()
+    await run_turn(saver, model(propose("p1")), "Add it")
+    (proposal,) = await pending_proposals(saver)
+    offline.row = decided(proposal)
+
+    @asynccontextmanager
+    async def broken(*_: Any) -> AsyncIterator[Any]:
+        raise TimeoutError
+        yield
+
+    monkeypatch.setattr(resume, "turn_config", broken)
+    with pytest.raises(TimeoutError) as caught:
+        await run(saver, model(AIMessage("x")), proposal)
+    assert not isinstance(caught.value, resume.ResumeTimeoutError)
 
 
 @pytest.mark.req("REQ-066")
@@ -611,7 +631,7 @@ async def test_req066_req067_rls_hides_what_the_user_may_not_resume(
 
 
 @pytest.mark.integration
-@pytest.mark.req("REQ-035")
+@pytest.mark.req("REQ-043")
 async def test_req035_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     owner: Engine, app_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
