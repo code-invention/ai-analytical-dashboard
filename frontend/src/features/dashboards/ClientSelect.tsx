@@ -14,18 +14,29 @@ export function ClientSelect({ selected, onChange }: Props) {
   const clients = useClientList('');
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  // -1 = no option highlighted: focus alone must not make Enter pick the first client.
+  const [active, setActive] = useState(-1);
+  const [note, setNote] = useState('');
 
   const options = (clients.data ?? []).filter((c) => c.name.toLowerCase().includes(text.trim().toLowerCase()));
+  const noMatch = !!clients.data && !options.length;
   const isPicked = (c: ClientSummary) => selected.some((p) => p.id === c.id);
-  const toggle = (c: ClientSummary) => onChange(isPicked(c) ? selected.filter((p) => p.id !== c.id) : [...selected, c]);
+  const toggle = (c: ClientSummary) => {
+    const picked = isPicked(c);
+    onChange(picked ? selected.filter((p) => p.id !== c.id) : [...selected, c]);
+    setNote(picked ? s.removedClient(c.name) : s.addedClient(c.name));
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setOpen(true);
       const step = e.key === 'ArrowDown' ? 1 : -1;
-      setActive((i) => (options.length ? (i + step + options.length) % options.length : 0));
+      setActive((i) => {
+        if (!options.length) return -1;
+        if (i < 0) return step === 1 ? 0 : options.length - 1;
+        return (i + step + options.length) % options.length;
+      });
     } else if (e.key === 'Enter' && open) {
       // Enter picks inside the list; it must not submit the filter form.
       e.preventDefault();
@@ -35,7 +46,9 @@ export function ClientSelect({ selected, onChange }: Props) {
       e.preventDefault();
       setOpen(false);
     } else if (e.key === 'Backspace' && !text && selected.length) {
+      const last = selected[selected.length - 1];
       onChange(selected.slice(0, -1));
+      setNote(s.removedClient(last.name));
     }
   };
 
@@ -49,16 +62,19 @@ export function ClientSelect({ selected, onChange }: Props) {
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={open && options[active] ? `${id}-opt-${options[active].id}` : undefined}
+          aria-activedescendant={open && active >= 0 && options[active] ? `${id}-opt-${options[active].id}` : undefined}
           aria-describedby={`${id}-hint`}
           autoComplete="off"
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            setActive(0);
+            setActive(-1);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setActive(-1);
+            setOpen(true);
+          }}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
           className="mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3"
@@ -90,13 +106,13 @@ export function ClientSelect({ selected, onChange }: Props) {
           ))}
         </ul>
       </div>
-      <p id={`${id}-hint`} className="mt-1 text-caption text-text-muted">
+      <p id={`${id}-hint`} aria-live="polite" className="mt-1 text-caption text-text-muted">
         {clients.isPending
           ? s.clientsLoading
           : clients.isError
             ? null
             : clients.data?.length
-              ? s.clientsHint
+              ? s.clientsSearchHint
               : s.clientsNone}
       </p>
       {clients.isError && (
@@ -104,9 +120,14 @@ export function ClientSelect({ selected, onChange }: Props) {
           {s.clientsError}
         </p>
       )}
-      {open && !!text && !options.length && !clients.isPending && !clients.isError && (
-        <p className="mt-1 text-caption text-text-muted">{s.clientsNone}</p>
+      {noMatch && !!text && open && (
+        <p role="status" className="mt-1 text-caption text-text-muted">
+          {s.clientsNone}
+        </p>
       )}
+      <p aria-live="polite" className="sr-only">
+        {note}
+      </p>
       <ul aria-label={s.clientsSelected} className="mt-2 flex flex-wrap gap-2">
         {selected.map((c) => (
           <li

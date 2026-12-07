@@ -37,6 +37,8 @@ export function FilterBar({ onChange }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [clients, setClients] = useState<ClientSummary[]>([]);
+  // Remounting the select on Clear also empties its search text.
+  const [selectKey, setSelectKey] = useState(0);
   const [error, setError] = useState('');
 
   const pick = (value: string) => {
@@ -71,6 +73,7 @@ export function FilterBar({ onChange }: Props) {
     setFrom('');
     setTo('');
     setClients([]);
+    setSelectKey((k) => k + 1);
     setError('');
     onChange(NO_FILTERS);
   };
@@ -105,7 +108,7 @@ export function FilterBar({ onChange }: Props) {
             </div>
           </>
         )}
-        <ClientSelect selected={clients} onChange={setClients} />
+        <ClientSelect key={selectKey} selected={clients} onChange={setClients} />
         <div className="flex gap-2">
           <Button type="button" variant="ghost" size="sm" aria-label={s.clear} onClick={clear}>
             {s.clearShort}

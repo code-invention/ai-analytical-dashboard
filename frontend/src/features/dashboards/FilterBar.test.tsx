@@ -103,7 +103,7 @@ async function pickClients(...names: string[]) {
   const box = screen.getByRole('combobox', { name: 'Clients' });
   for (const name of names) {
     await userEvent.type(box, name);
-    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
     await userEvent.clear(box);
   }
 }
@@ -219,7 +219,7 @@ it('[REQ-076] works with the keyboard only: search, arrows, pick, Escape, remove
   expect(box).toHaveAttribute('aria-expanded', 'true');
   expect(await screen.findAllByRole('option')).toHaveLength(2);
   await userEvent.type(box, 'client');
-  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
   expect(screen.getByRole('option', { name: /Synthetic Client B/ })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('button', { name: 'Remove client Synthetic Client B' })).toBeInTheDocument();
   expect(screen.getByRole('list', { name: 'Selected clients' })).toHaveTextContent('Synthetic Client B');
@@ -228,6 +228,7 @@ it('[REQ-076] works with the keyboard only: search, arrows, pick, Escape, remove
   await userEvent.clear(box);
   await userEvent.keyboard('{Backspace}');
   expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
+  expect(screen.getByText('Removed Synthetic Client B')).toBeInTheDocument();
   await pickClients('Synthetic Client A', 'Synthetic Client B');
   await userEvent.click(screen.getByRole('button', { name: 'Remove client Synthetic Client A' }));
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
@@ -265,4 +266,44 @@ it('[REQ-076] shows a no-match note when the search finds nothing', async () => 
   const box = screen.getByRole('combobox', { name: 'Clients' });
   await userEvent.type(box, 'zzz');
   expect(screen.getByText('No clients')).toBeInTheDocument();
+});
+
+it('[REQ-076] Enter right after focus selects nothing, and ArrowUp from no highlight goes to the last option', async () => {
+  renderHarness();
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.click(box);
+  await screen.findAllByRole('option');
+  expect(box).not.toHaveAttribute('aria-activedescendant');
+  await userEvent.keyboard('{Enter}');
+  expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
+  await userEvent.keyboard('{ArrowUp}');
+  expect(box.getAttribute('aria-activedescendant')).toMatch(new RegExp(`${CLIENT_B}$`));
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('button', { name: 'Remove client Synthetic Client B' })).toBeInTheDocument();
+});
+
+it('[REQ-076] a pointer click picks and unpicks a client and a live region announces it', async () => {
+  renderHarness();
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.click(box);
+  await userEvent.click(await screen.findByRole('option', { name: 'Synthetic Client A' }));
+  expect(box).toHaveFocus();
+  expect(screen.getByText('Added Synthetic Client A')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('option', { name: /Synthetic Client A/ }));
+  expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
+  expect(screen.getByText('Removed Synthetic Client A')).toBeInTheDocument();
+});
+
+it('[REQ-027] Clear filters also empties the client search text', async () => {
+  renderHarness();
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.type(box, 'Synth');
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(screen.getByRole('combobox', { name: 'Clients' })).toHaveValue('');
+});
+
+it('[REQ-076] shows the loading text until the client list arrives', async () => {
+  clientsFetch.mockReturnValue(new Promise(() => {}));
+  renderHarness();
+  expect(screen.getByText('Loading clients...')).toBeInTheDocument();
 });
