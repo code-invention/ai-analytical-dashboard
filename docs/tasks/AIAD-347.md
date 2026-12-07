@@ -1,6 +1,6 @@
 # AIAD-347: Audit input summaries hold the raw LangChain repr for questions and are empty for model calls after a tool call
 
-**Story:** AIAD-67 · **Requirement IDs:** REQ-055, REQ-056 · **Labels:** backend · **Estimate:** S · **Sprint:** not planned (the Tech Lead decides)
+**Story:** AIAD-67 · **Requirement IDs:** REQ-055, REQ-056 · **Labels:** backend · **Estimate:** S · **Sprint:** 3 (Tech Lead 2026-12-07)
 **Risk:** risk:high — The audit log holds questions, tool arguments and SQL about business and personal data; the fix decides which text enters `app.audit_event` (personal data, OQ-05). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-347-audit-input-summary` off `development`
