@@ -2,7 +2,7 @@
 key: AIAD-309
 type: task
 title: Build the approval resume job handler
-status: in_progress
+status: in_review
 parent: AIAD-55
 labels:
   - backend
@@ -65,3 +65,4 @@ TL decision 2026-12-05, option (a) (relayed by the Orchestrator, 2026-12-07): on
 - 2026-12-04 (backend-engineer): ready -> in_progress
 - 2026-12-07 (planner): TL decision 2026-12-05, option (a) (relayed by the Orchestrator, 2026-12-07): one widget proposal per turn (ADR-006, Amendment 2026-12-07, PR #248). Brief updated: the two-interrupts check is replaced by the propose_widget refusal (tool and tests); the process()-based timeout test and the audit test of both attempts move to the follow-up AIAD-341; the engineer continues from 1a1d583, drops the parallel-proposal test and keeps the diff under 400 changed lines. REQ-055 moves to AIAD-341; REQ-042 added.
 - 2026-12-07: PR 1 of 2 (Tech Lead option c, 2026-12-07): the propose_widget refusal, one widget proposal per turn (ADR-006 Amendment 2026-12-07). PR 2 carries the resume handler.
+- 2026-12-07: in_progress -> in_review
