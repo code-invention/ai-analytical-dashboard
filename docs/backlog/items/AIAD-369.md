@@ -2,7 +2,7 @@
 key: AIAD-369
 type: task
 title: Add the dialog, stepper and toast components from design board 05
-status: in_review
+status: done
 parent: AIAD-366
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-369.md](../../tasks/AIAD-369.md) · Requirements: REQ-08
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: in_progress -> in_review
 - 2026-12-07 (orchestrator): Orchestrator accepts PR size overrun (~490 lines, ~210 tests)
+- 2026-12-07 (orchestrator): in_review -> done
