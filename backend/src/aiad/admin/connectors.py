@@ -150,8 +150,12 @@ async def put_credentials(
         )
     ).first()
     await save_credentials(session, key, context.tenant_id, source, values)
-    action = "connector.access_replaced" if had_access else "connector.access_saved"
-    await record_admin_change(session, context, action, INTERNAL_TO_API.get(source, source))
+    await record_admin_change(
+        session,
+        context,
+        "connector.access_replaced" if had_access else "connector.access_saved",
+        INTERNAL_TO_API.get(source, source),
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
