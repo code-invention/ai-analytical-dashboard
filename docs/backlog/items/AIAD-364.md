@@ -1,9 +1,9 @@
 ---
-key: AIAD-352
+key: AIAD-364
 type: story
 title: REQ-087 Open the Data sources page from the sidebar
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - frontend
   - backend
@@ -28,3 +28,4 @@ Tests tagged [REQ-087], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-12-07 (product-analyst): created
+- 2026-12-07 (planner): re-keyed from AIAD-364

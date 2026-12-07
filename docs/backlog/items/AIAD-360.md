@@ -3,7 +3,7 @@ key: AIAD-360
 type: story
 title: REQ-095 Manage a connected data source
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - frontend
   - backend

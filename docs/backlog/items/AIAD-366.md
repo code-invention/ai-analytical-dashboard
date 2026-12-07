@@ -1,9 +1,9 @@
 ---
-key: AIAD-354
+key: AIAD-366
 type: story
 title: REQ-089 Connect a data source with an API key in a guided dialog
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - frontend
   - backend
@@ -32,3 +32,4 @@ Tests tagged [REQ-089], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-12-07 (product-analyst): created
+- 2026-12-07 (planner): re-keyed from AIAD-366

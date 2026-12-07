@@ -1,9 +1,9 @@
 ---
-key: AIAD-353
+key: AIAD-365
 type: story
 title: REQ-088 Show one card per data source with status and counts
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - frontend
   - backend
@@ -31,3 +31,4 @@ Tests tagged [REQ-088], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-12-07 (product-analyst): created
+- 2026-12-07 (planner): re-keyed from AIAD-365

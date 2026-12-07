@@ -3,7 +3,7 @@ key: AIAD-355
 type: story
 title: REQ-090 Test the connection and explain the result in plain language
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - backend
   - frontend

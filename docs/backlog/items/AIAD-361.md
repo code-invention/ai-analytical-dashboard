@@ -3,7 +3,7 @@ key: AIAD-361
 type: story
 title: REQ-096 Connect TeamOS with Notion OAuth
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - backend
   - frontend

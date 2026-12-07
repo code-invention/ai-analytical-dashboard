@@ -3,7 +3,7 @@ key: AIAD-362
 type: story
 title: REQ-097 Connect Jira and HubSpot with OAuth
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - backend
   - frontend

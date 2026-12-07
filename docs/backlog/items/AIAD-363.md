@@ -1,5 +1,5 @@
 ---
-key: AIAD-351
+key: AIAD-363
 type: epic
 title: "Data sources: connector setup by the Admin in the app"
 status: backlog
@@ -13,7 +13,7 @@ A non-technical Admin sets up the sources of the tenant in the app, on a "Data s
 PRD reference: features 4.1 and 4.11, Appendix A.2. Priority: Must.
 
 ## Stories
-Child items are listed on the board. Requirements: REQ-087 to REQ-097 in docs/requirements.md (AIAD-352 to AIAD-362). Changed with this epic: REQ-002, REQ-030 and REQ-085; notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Open questions: OQ-51 to OQ-57.
+Child items are listed on the board. Requirements: REQ-087 to REQ-097 in docs/requirements.md (AIAD-364 to AIAD-362). Changed with this epic: REQ-002, REQ-030 and REQ-085; notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Open questions: OQ-51 to OQ-57.
 
 ## Dependencies
 - An amendment of ADR-009 (OAuth token storage and refresh) by the solution-architect, before REQ-096 and REQ-097.
@@ -22,3 +22,4 @@ Child items are listed on the board. Requirements: REQ-087 to REQ-097 in docs/re
 
 ## Log
 - 2026-12-07 (product-analyst): created
+- 2026-12-07 (planner): re-keyed from AIAD-363

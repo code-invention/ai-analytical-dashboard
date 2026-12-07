@@ -3,7 +3,7 @@ key: AIAD-359
 type: story
 title: REQ-094 Create the standard dashboards after the first import
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - backend
   - risk:medium

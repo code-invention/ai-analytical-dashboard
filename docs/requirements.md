@@ -148,7 +148,7 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 | Access control and audit | AIAD-10 | 4.10, 3, A.2 | Must | REQ-050 to REQ-056, REQ-085 |
 | Admin area, operations and documentation | AIAD-11 | 4.11 | Must | REQ-057 to REQ-065 |
 | Non-functional requirements | AIAD-12 | 5, 6, 7 | Must | REQ-066 to REQ-084 |
-| Data sources: connector setup by the Admin in the app | AIAD-351 | 4.1, 4.11 | Must | REQ-087 to REQ-097 |
+| Data sources: connector setup by the Admin in the app | AIAD-363 | 4.1, 4.11 | Must | REQ-087 to REQ-097 |
 
 Totals: 97 requirements (78 user stories, 19 non-functional). Must 88, Should 3, Could 6.
 Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 1 (REQ-097, OAuth stage 3, Tech Lead 2026-12-07). Withdrawn: 0.
@@ -1272,7 +1272,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). The excluded areas are listed in REQ-003. **Changed 2026-11-30 (Tech Lead, OQ-47):** (a) No Admin screen in v1. The delivery team changes the config with the `aiad moco-areas` CLI through a reviewed `risk:high` change, after a Management decision. (b) "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch and deletes nothing. The earlier criterion "the nightly reconciliation removes the stored records of a switched-off area" is removed. For these records, this Tech Lead decision takes priority over the minimization rule of REQ-077.
 
-**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-351). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (onboarding checklist) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
+**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (onboarding checklist) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
 
 Access and choices per source (the examples are synthetic):
 
@@ -1285,8 +1285,8 @@ Access and choices per source (the examples are synthetic):
 
 ### REQ-087: Open the Data sources page from the sidebar
 
-- **Tracker:** AIAD-352 · **Priority:** Must · **PRD:** 2, 4.11 · **Labels:** frontend, backend, risk:medium
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Tracker:** AIAD-364 · **Priority:** Must · **PRD:** 2, 4.11 · **Labels:** frontend, backend, risk:medium
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want a "Data sources" entry in the sidebar, so that I find the setup of all sources in one place without help.
 
 **Acceptance criteria**
@@ -1301,8 +1301,8 @@ Access and choices per source (the examples are synthetic):
 
 ### REQ-088: Show one card per data source with status and counts
 
-- **Tracker:** AIAD-353 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Tracker:** AIAD-365 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want one card per source with its status, its last sync and its record counts, so that I see at once which sources work and what I must do next.
 
 **Acceptance criteria**
@@ -1321,8 +1321,8 @@ Access and choices per source (the examples are synthetic):
 
 ### REQ-089: Connect a data source with an API key in a guided dialog
 
-- **Tracker:** AIAD-354 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Tracker:** AIAD-366 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin without technical training, I want a guided dialog that asks only for the access of one source, so that I connect the source myself, without the browser console and without IT Operations.
 
 **Acceptance criteria**
@@ -1342,7 +1342,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-090: Test the connection and explain the result in plain language
 
 - **Tracker:** AIAD-355 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** backend, frontend, risk:medium
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want AIAD to test the access at once and to tell me in plain words what works and what to fix, so that I can fix a problem without technical help.
 
 **Acceptance criteria**
@@ -1361,7 +1361,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-091: Choose what to sync from lists in the connect dialog
 
 - **Tracker:** AIAD-356 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** backend, frontend, risk:medium
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want to choose what AIAD syncs from lists of what my access can see, so that I never copy or type a technical ID.
 
 **Acceptance criteria**
@@ -1381,7 +1381,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-092: Schedule the first import in quiet hours or start it now
 
 - **Tracker:** AIAD-357 · **Priority:** Must · **PRD:** 4.1, A.2 · **Labels:** backend, frontend, risk:medium
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want to see when the first import starts and to start it at once when I need the data today, so that the import does not slow other tools in business hours unless I decide so.
 - **Rule (against OQ-14):** The Gate 2 default of OQ-14 says that backfills run outside 08:00–18:00 Europe/Berlin "when possible". This requirement defines "when possible". When the Admin finishes the dialog inside the business-hours window (`BACKFILL_QUIET_HOURS`, default 08:00–18:00 Europe/Berlin), AIAD plans the first import for the end of the window. Outside the window, AIAD starts it at once. A "Start now" by an Admin is the only way to start a first import inside business hours. The quota share of REQ-011 (at most 50% of the remaining quota per window, OQ-14) and the job priority of REQ-012 (incremental syncs first, tenants in turn) apply also then. Confirmed (Tech Lead 2026-12-07 via main session: OQ-51 a). When a first import waits for the end of the window and the Admin selects "Start now" later, AIAD moves that import to now; it queues no second import.
 
@@ -1400,7 +1400,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-093: Show the import result and create clients from a source
 
 - **Tracker:** AIAD-358 · **Priority:** Must · **PRD:** 4.3, 4.11 · **Labels:** frontend, backend, risk:high
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want to see what the first import brought in and to create the AIAD clients from it with one action, so that Client 360 and the client filter work without a manual setup of each client.
 
 **Acceptance criteria**
@@ -1420,7 +1420,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-094: Create the standard dashboards after the first import
 
 - **Tracker:** AIAD-359 · **Priority:** Must · **PRD:** 4.5, 4.11 · **Labels:** backend, risk:medium
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As a Management user, I want the standard dashboards to be there after the first data arrives, so that I can use AIAD without a setup step by IT Operations.
 
 **Acceptance criteria**
@@ -1436,7 +1436,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-095: Manage a connected data source
 
 - **Tracker:** AIAD-360 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Story:** As an Admin, I want to check, change, pause or remove the connection of a source from its card, so that I keep the source working without technical help.
 
 **Acceptance criteria**
@@ -1454,7 +1454,7 @@ Access and choices per source (the examples are synthetic):
 ### REQ-096: Connect TeamOS with Notion OAuth
 
 - **Tracker:** AIAD-361 · **Priority:** Should (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Notion public integration) · **Labels:** backend, frontend, risk:high
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Stage:** 2, after the API key path (REQ-089).
 - **Depends on:** an amendment of ADR-009 by the solution-architect for the storage and the refresh of OAuth tokens, and a registered Notion public integration with its client ID and secret in the app secrets of each environment (Tech Lead 2026-12-07 via main session: OQ-57 a, one integration with one redirect URI per environment). The build starts only after the amendment is approved.
 - **Story:** As an Admin, I want to connect TeamOS when I sign in to Notion and approve the access, so that I do not create an integration and copy a secret.
@@ -1476,7 +1476,7 @@ Access and choices per source (the examples are synthetic):
 
 - **Tracker:** AIAD-362 · **Priority:** Could (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
 - **Status:** Deferred (stage 3). **Reason:** Tech Lead decision, 2026-12-07: "Jira and HubSpot OAuth come later". Not part of the v1 acceptance until the decision changes. Until then, Jira and HubSpot use the API key path (REQ-089).
-- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
 - **Depends on:** the ADR-009 amendment of REQ-096, an Atlassian OAuth 2.0 app and a HubSpot public app (OQ-57).
 - **Story:** As an Admin, I want to connect Jira and HubSpot when I sign in to the provider, so that I do not create and copy tokens.
 
@@ -1522,5 +1522,5 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-30 | Management decision on the MOCO scope (input through the Tech Lead): REQ-003 now syncs MOCO users, absences and time entries only, and time entries keep only the project and task ID and name and the billable flag. Added REQ-086 (per-tenant MOCO area config; the code of the excluded areas stays). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred. Partly deferred: REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032, REQ-053. Notes on REQ-018 and REQ-080, goal G2, the Management user persona and the success criteria. New open questions OQ-45 to OQ-49. The PRD is not changed (Tech Lead); superseded by the OQ-49 answer in the next row. | product-analyst |
 | 2026-11-30 | Tech Lead answers to OQ-45 to OQ-49 and the AIAD-167 contact decision (recorded as OQ-50). OQ-45: defaults confirmed (REQ-003, REQ-018). OQ-46: the mapping screen uses the MOCO time entry project ID and name (new REQ-017 criterion; REQ-030 and success criteria notes). OQ-47 a: the delivery team changes the MOCO area config with the `aiad moco-areas` CLI. OQ-47 b: switching a MOCO area off stops the fetch and deletes no stored record (REQ-086 reconciliation criterion replaced, REQ-009 note). MOCO contacts: not synced or stored, but the agent may look them up live (scope, REQ-003, REQ-039). OQ-48: questions on data on hold expect "no data yet" (REQ-080). OQ-49: dated notes in the PRD and the Gate 1 record. | product-analyst |
 | 2026-12-04 | Tech Lead request (AIAD-332): REQ-038 also resolves person names to person IDs for the person filter of a metric. New criterion and note on REQ-038. No new requirement: entity resolution for questions without system IDs is the scope of REQ-038. | planner |
-| 2026-12-07 | Tech Lead decision (relayed by the main session): a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. New epic AIAD-351 with REQ-087 to REQ-097 (AIAD-352 to AIAD-362): Data sources page in the sidebar for Admins, one card per source, a guided connect dialog (access, test with plain-language result, choice of what to sync, first import), the OQ-14 rule for the first import ("Start now"), the import result and "Review clients", automatic standard dashboards, "Manage", Notion OAuth (stage 2) and Jira and HubSpot OAuth (stage 3, deferred). MOCO supports API keys only (MOCO API documentation, checked 2026-12-07). Changed: REQ-002 (in-app path; audit of connector changes), REQ-030 (Clients empty state, AIAD-348), REQ-085 (checklist links to the data steps); notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Scope, personas, goals, epics and totals updated. New open questions OQ-51 to OQ-57. The OAuth token storage and refresh need an ADR-009 amendment (solution-architect). The PRD is not changed (OQ-56). | product-analyst |
+| 2026-12-07 | Tech Lead decision (relayed by the main session): a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. New epic AIAD-363 with REQ-087 to REQ-097 (AIAD-364 to AIAD-362): Data sources page in the sidebar for Admins, one card per source, a guided connect dialog (access, test with plain-language result, choice of what to sync, first import), the OQ-14 rule for the first import ("Start now"), the import result and "Review clients", automatic standard dashboards, "Manage", Notion OAuth (stage 2) and Jira and HubSpot OAuth (stage 3, deferred). MOCO supports API keys only (MOCO API documentation, checked 2026-12-07). Changed: REQ-002 (in-app path; audit of connector changes), REQ-030 (Clients empty state, AIAD-348), REQ-085 (checklist links to the data steps); notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Scope, personas, goals, epics and totals updated. New open questions OQ-51 to OQ-57. The OAuth token storage and refresh need an ADR-009 amendment (solution-architect). The PRD is not changed (OQ-56). | product-analyst |
 | 2026-12-07 | Tech Lead 2026-12-07 via main session: answers to OQ-51 to OQ-57, all option (a). REQ-092 rule confirmed ("Start now" for the first import only; a later "Start now" moves the waiting import). REQ-093 look-alike rule confirmed. REQ-095: "Remove access" keeps the data and pauses the source. REQ-096 Should and REQ-097 Could. REQ-087 and REQ-076: WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8 for the Data sources page. REQ-096: one Notion public integration with one redirect URI per environment. REQ-097: service user. The PRD note is for the Tech Lead to add (the Tech Lead owns `docs/prd.md`). | planner |

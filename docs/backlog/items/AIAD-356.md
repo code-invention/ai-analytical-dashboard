@@ -3,7 +3,7 @@ key: AIAD-356
 type: story
 title: REQ-091 Choose what to sync from lists in the connect dialog
 status: backlog
-parent: AIAD-351
+parent: AIAD-363
 labels:
   - backend
   - frontend
