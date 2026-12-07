@@ -60,3 +60,4 @@ Requirements: REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ
 - 2026-12-04 (planner): Tech Lead decisions 2026-12-04 (relayed by the Orchestrator) recorded: lock wait = AI_ANSWER_TIMEOUT_SECONDS + 15 s, computed in code, no new setting; a user without the Management role ends the job done, with no retry.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07: PR 1 of 2 (Tech Lead option c, 2026-12-07): the propose_widget refusal, one widget proposal per turn (ADR-006 Amendment 2026-12-07). PR 2 carries the resume handler.
+- 2026-12-07 (orchestrator): PR 1 of 2 (#254, refusal of a second widget proposal in one turn) closes with APPROVE on d560704; the item stays in_review until PR 2 (#255) merges.
