@@ -9,13 +9,13 @@ const none = { status: 'no_linked_record' };
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };
 
 // Every route in src/routes. A new route must be added here (the guard below fails otherwise).
-// AIAD-185 adds /dashboards/capacity; its PR adds the entry.
 const ROUTES = [
   { path: '/', h1: 'Welcome to AIAD' },
   { path: '/metrics' },
   { path: '/chat' },
   { path: '/dashboards' },
   { path: '/dashboards/overview' },
+  { path: '/dashboards/capacity' },
   { path: '/dashboards/d1' },
   { path: '/clients' },
   { path: '/clients/c1' },
@@ -28,6 +28,7 @@ const PATTERNS = [
   '/chat',
   '/dashboards',
   '/dashboards/overview',
+  '/dashboards/capacity',
   '/dashboards/$id',
   '/clients',
   '/clients/$id',
@@ -74,8 +75,10 @@ async function mockApi(page: Page) {
           title: 'Team Hours',
           kind: 'shared',
           editable: false,
-          prebuilt: true,
+          prebuilt: false,
         },
+        { id: 'd2', title: 'Capacity and Delivery', kind: 'shared', editable: false, prebuilt: true },
+        { id: 'd3', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true },
       ],
     }),
   );
@@ -90,6 +93,14 @@ async function mockApi(page: Page) {
       },
     }),
   );
+  for (const [id, title] of [
+    ['d2', 'Capacity and Delivery'],
+    ['d3', 'Management Overview'],
+  ]) {
+    await page.route(`**/api/dashboards/${id}`, (route) =>
+      route.fulfill({ json: { id, title, kind: 'shared', editable: false, widgets: [] } }),
+    );
+  }
   await page.route('**/api/query', (route) => route.fulfill({ json: { results: [] } }));
 }
 
