@@ -115,6 +115,45 @@ async def test_req036_sources_event_comes_before_done(db: str) -> None:  # noqa:
     assert events[2][1]["sources"]["metrics"][0]["version"] == 3
 
 
+@pytest.mark.req("REQ-036")
+async def test_req036_reopened_answers_carry_only_the_sources_of_their_own_turn(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()  # each turn builds its own model, as in production
+    async with chat_as(db, OWNER, turns(saver, call("hours"), AIMessage("Hours are 42."))) as http:
+        sid = await _create(http)
+        streamed = parse(
+            (await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hours?"})).text
+        )
+    async with chat_as(db, OWNER, turns(saver, AIMessage("Hello again."))) as http:
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Thanks"})
+        messages = (await http.get(f"/api/chat/sessions/{sid}")).json()["messages"]
+
+    sources = next(data["sources"] for name, data in streamed if name == "sources")
+    assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
+    assert messages[1]["sources"] == sources
+    assert "sources" not in messages[0]
+    assert "sources" not in messages[3]
+
+
+@pytest.mark.req("REQ-040")
+async def test_req040_sources_of_a_saved_answer_are_not_served_to_other_users(
+    db: str,  # noqa: F811
+) -> None:
+    saver = InMemorySaver()
+    factory = turns(saver, call("hours"), AIMessage("Hours are 42."))
+    async with chat_as(db, OWNER, factory) as mine:
+        sid = await _create(mine)
+        await mine.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hours?"})
+    async with chat_as(db, VIEWER, turns(saver, AIMessage("Hi"))) as same_tenant:
+        colleague = await same_tenant.get(f"/api/chat/sessions/{sid}")
+    async with chat_as(db, STRANGER, turns(saver), tenant="ew-tec") as other_tenant:
+        stranger = await other_tenant.get(f"/api/chat/sessions/{sid}")
+
+    assert [colleague.status_code, stranger.status_code] == [404, 404]
+    assert "sources" not in colleague.text + stranger.text
+
+
 @pytest.mark.req("REQ-040")
 async def test_req040_another_user_gets_404_for_my_session(db: str) -> None:  # noqa: F811
     saver = InMemorySaver()
