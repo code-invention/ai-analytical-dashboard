@@ -2,13 +2,14 @@
 key: AIAD-312
 type: task
 title: "Wire the approval resume job: enqueue, worker registration and deploy"
-status: in_progress
+status: in_review
 parent: AIAD-55
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/261
 ---
 ## Goal
 The wiring for the `agent.resume` job: the approve and reject decision transaction enqueues the job, the `worker` registers and runs the AIAD-309 handler, and the deploy configuration gives the `worker` what it needs. Risk: risk:high. Estimate: M.
@@ -61,3 +62,4 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 - 2026-12-07: backlog -> ready (dependencies done)
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: REQ-081 gap, decided by the Tech Lead on 2026-12-04: no fair-share limiter exists, and resumed turns run in the worker outside the api process. A resume counts toward the monthly cap (checked before each model call) but not toward the fair share. Recorded in docs/architecture.md section 6.
+- 2026-12-07: in_progress -> in_review
