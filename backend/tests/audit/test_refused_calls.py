@@ -10,6 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.test_graph import FakeModel, model
 from aiad.agent.graph import NOT_ALLOWED, ask, build_graph
+from aiad.agent.prompts import LANGUAGE_NOTE
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditEvent, AuditWriter
 
@@ -103,3 +104,14 @@ async def test_req055_untrusted_tool_name_is_stored_as_unknown(name: str) -> Non
     await _turn(writer, ran, _calls((name, {})))
     (row,) = writer.refused()
     assert row.tool_name == "unknown"
+
+
+async def test_req055_model_call_summary_is_the_question_not_the_language_note() -> None:
+    writer, ran = FakeWriter(), list[str]()
+    m = await _turn(writer, ran, _calls(("plain", {"query": "x"})))
+    assert str(m.seen[0][-1].content) == LANGUAGE_NOTE  # the note is the last model input
+    summaries = [e.input_summary for e in writer.events if e.step_type == "model_call"]
+    assert len(summaries) == 2
+    assert summaries[0] == "What is open?"
+    assert LANGUAGE_NOTE not in summaries
+    assert all(not s.startswith("Reply in the language") for s in summaries)

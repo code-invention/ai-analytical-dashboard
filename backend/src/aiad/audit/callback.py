@@ -17,7 +17,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import LLMResult
 
 from aiad.agent.tools.live_lookup import LOOKUP_TOOLS
@@ -52,8 +52,11 @@ def _summarize(value: object) -> str:
 
 def _last_summarizable(messages: list[BaseMessage]) -> Any:
     """The last message that is not a result of an unaudited tool (live lookup, knowledge search,
-    entity resolution): those hold personal or source text."""
+    entity resolution): those hold personal or source text. A system message is a fixed note of
+    the agent (such as the language note), never what the user or a tool said."""
     for m in reversed(messages):
+        if isinstance(m, SystemMessage):
+            continue
         if isinstance(m, ToolMessage) and m.name in UNAUDITED_RESULTS:
             continue
         return m.content

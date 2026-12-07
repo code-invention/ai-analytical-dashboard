@@ -14,7 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from aiad.agent.checkpointer import open_checkpointer, thread_id
 from aiad.agent.graph import ask, build_graph
-from aiad.agent.prompts import LANGUAGE_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
+from aiad.agent.prompts import LANGUAGE_NOTE, LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
@@ -242,4 +242,8 @@ async def test_req035_language_note_is_last_after_tool_results_and_at_the_call_l
     m = model(call(), call(), call(), AIMessage("I am not sure."))
     graph = build_graph(m, [get_metric], InMemorySaver(), max_tool_calls=2)
     await ask(graph, "q", "t1")
-    assert all(request[-1].content in (LANGUAGE_NOTE,) for request in m.seen)
+    assert len(m.seen) == 4  # three agent calls and the limit call
+    assert all(request[-1].content == LANGUAGE_NOTE for request in m.seen)
+    # The limit call: system prompt, question, 2 tool results kept, then the two notes in order.
+    final = m.seen[-1]
+    assert [x.content for x in final[-2:]] == [LIMIT_NOTE, LANGUAGE_NOTE]
