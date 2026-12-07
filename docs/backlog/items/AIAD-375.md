@@ -3,7 +3,7 @@ key: AIAD-375
 type: task
 title: "Add the Review clients API: look-alike groups and create clients from a
   source"
-status: ready
+status: in_progress
 parent: AIAD-358
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-375.md](../../tasks/AIAD-375.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07: ready -> in_progress
