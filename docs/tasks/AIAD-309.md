@@ -10,6 +10,9 @@
 ## Goal
 A tested `agent.resume` job handler. After a widget decision, the handler resumes the paused agent turn of that proposal, as `aiad_app` under RLS, with a cost cap check before each model call, the answer timeout and the audit callback. It uses the thread lock and the `cap_each_model_call` switch of AIAD-334. `propose_widget` refuses a second widget proposal in the same agent turn (ADR-006, Amendment 2026-12-07). Apart from this refusal, this task changes no runtime behaviour: nothing enqueues the job and the worker does not register the handler yet. AIAD-312 does the enqueue, the worker start-up, the chat lock and the deploy wiring.
 
+## Two PRs (Tech Lead option c, 2026-12-07)
+The `propose_widget` refusal, its tests and the `docs/architecture.md` row ship in PR 1 (branch `feat/AIAD-309-one-proposal-per-turn`, PR #254). This PR (PR 2) carries the handler, the registry entry and their tests, and merges after PR 1 and PR #248. The Tech Lead accepted a PR size far over 400 changed lines for PR 2 (2026-12-07).
+
 ## Continue from the WIP commit (read this first)
 The work on this branch is in progress. Continue from commit `1a1d583` (`feat(agent): agent.resume handler (AIAD-309), WIP: design gap on parallel proposals`). Do not start again.
 - The WIP found a design gap: LangGraph 1.2.25 holds only one pending interrupt for two `propose_widget` calls of one AI message. The test `test_req043_two_proposals_in_one_message_pin_the_langgraph_1_2_25_behaviour` in `backend/tests/agent/test_resume.py` pins it. The Tech Lead chose option (a) on 2026-12-05: one widget proposal per agent turn. The ADR text is ADR-006, Amendment 2026-12-07 (PR #248, branch `docs/adr-006-one-proposal-per-turn`). Until PR #248 merges, read it with `git show origin/docs/adr-006-one-proposal-per-turn:project/decisions/adr-006-ai-agent-framework.md`. Do not change `project/decisions/`.
