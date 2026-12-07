@@ -3,7 +3,7 @@ key: AIAD-300
 type: task
 title: Replace the client UUID field in the dashboard filter bar with an
   accessible client select
-status: in_progress
+status: in_review
 parent: AIAD-39
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2430
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/259
 ---
 ## Goal
 The dashboard filter bar lets the user pick one or more clients by name from `GET /api/clients` in an accessible select (WCAG 2.1 AA, REQ-076), in place of the free-text client UUID field from AIAD-181 (PR #186). The filter still sends client IDs to `POST /api/query` (REQ-027).
@@ -37,3 +38,5 @@ Brief: [docs/tasks/AIAD-300.md](../../tasks/AIAD-300.md) · Requirements: REQ-02
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (frontend-engineer): ready -> in_progress
+- 2026-12-07 (frontend-engineer): in_progress -> in_review
+- 2026-12-07 (frontend-engineer): Out of scope note: filter not saved in URL or per user.
