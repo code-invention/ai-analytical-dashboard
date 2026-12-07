@@ -1501,6 +1501,13 @@ components:
               source: { type: string, enum: [moco, jira, teamos, hubspot] }
               sourceId: { type: string }
               name: { type: [string, "null"] }
+              url:
+                type: [string, "null"]
+                format: uri
+                description: >-
+                  Link to the record in the source system. https only, built by the server from
+                  the connector host and the source ID, never from record content. Null when
+                  unknown (no connector, invalid base URL, HubSpot, or a malformed TeamOS page ID).
         hours:
           oneOf:
             - { $ref: "#/components/schemas/NoLinkedRecord" }
