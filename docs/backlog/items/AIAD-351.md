@@ -3,7 +3,7 @@ key: AIAD-351
 type: task
 title: Stop a reconcile that would delete more than a set share of a source's
   rows (mass-delete guard in the worker)
-status: in_review
+status: done
 parent: AIAD-21
 labels:
   - backend
@@ -44,3 +44,4 @@ Requirements: REQ-009, REQ-010, REQ-057, REQ-058, REQ-077 · Risk: risk:high (de
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: in_progress -> in_review
 - 2026-12-07 (orchestrator): Orchestrator accepts PR size overrun (~565 lines, mostly tests); no split
+- 2026-12-07 (orchestrator): in_review -> done
