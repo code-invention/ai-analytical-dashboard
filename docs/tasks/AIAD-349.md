@@ -29,7 +29,7 @@ An Admin cannot save a TeamOS database ID that is not a Notion ID, and the conne
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 
 ## Out of scope
-- A mass-delete guard for the reconcile (not planned; the Orchestrator raises it with the Tech Lead).
+- A mass-delete guard for the reconcile: AIAD-351 and AIAD-352 (Tech Lead decision 2026-12-07).
 - Validation of the other sources.
 - Anything else; note it as a comment on the item.
 

@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.agent.resume import KIND as AGENT_RESUME
 from aiad.agent.resume import make_resume_handler
@@ -80,7 +80,11 @@ async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
     engine = create_worker_engine(settings)
-    registry = build_registry(engine, settings)
+    # Role aiad_app, only for the agent resume handler (ADR-003, Amendment 2026-12-04).
+    app_engine = create_async_engine(
+        settings.database_url(), pool_size=settings.database_pool_size, pool_pre_ping=True
+    )
+    registry = build_registry(engine, settings, app_engine=app_engine)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -102,6 +106,7 @@ async def main() -> None:
         )
     finally:
         scheduler.shutdown(wait=False)
+        await app_engine.dispose()
         await engine.dispose()
 
 

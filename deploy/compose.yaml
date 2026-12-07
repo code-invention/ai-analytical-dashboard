@@ -104,6 +104,13 @@ services:
     environment:
       <<: [*database, *ai]
       AIAD_WORKER_DB_PASSWORD: ${AIAD_WORKER_DB_PASSWORD}
+      # Role aiad_app, only for the agent resume job (ADR-003, Amendment 2026-12-04). No SESSION_SECRET.
+      AIAD_APP_DB_PASSWORD: ${AIAD_APP_DB_PASSWORD}
+      # The same turn limits as the api: a resumed turn runs under the same controls (ADR-006).
+      AI_ANSWER_TIMEOUT_SECONDS: ${AI_ANSWER_TIMEOUT_SECONDS}
+      AI_SQL_TIMEOUT_MS: ${AI_SQL_TIMEOUT_MS}
+      AI_SQL_ROW_CAP: ${AI_SQL_ROW_CAP}
+      AI_MAX_TOOL_CALLS: ${AI_MAX_TOOL_CALLS}
       CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
       UPLOAD_DIR: ${UPLOAD_DIR}
       SCHEDULER_TIMEZONE: ${SCHEDULER_TIMEZONE}

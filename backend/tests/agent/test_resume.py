@@ -6,9 +6,12 @@ runs on an in-memory saver. The tests marked `integration` run on Postgres as ro
 
 import asyncio
 import contextlib
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
+from datetime import timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -31,8 +34,11 @@ from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.agent.tools.live_lookup import JIRA_TOOL, REMOVED
 from aiad.agent.tools.propose_widget import ONE_PER_TURN, make_propose_widget
 from aiad.api.chat import Turn
+from aiad.audit.callback import AuditCallback
+from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
-from aiad.sync.queue import Job
+from aiad.sync.queue import Job, claim
+from aiad.sync.worker import ALL_LANES, process
 from aiad.tenancy.context import TenantContext
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
@@ -594,6 +600,13 @@ async def app_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: 
     await engine.dispose()
 
 
+@pytest.fixture
+async def worker_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+    engine = create_async_engine(role_url(migrated_url, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"))
+    yield engine
+    await engine.dispose()
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-066")
 @pytest.mark.req("REQ-067")
@@ -690,3 +703,111 @@ async def test_req043_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     holder.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await holder
+
+
+async def attempts(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine, scripted: Scripted, n: int
+) -> tuple[list[dict[str, Any]], str]:
+    """Run the queued job n times through process(); return its rows and the proposal ID."""
+    saver = InMemorySaver()
+    await run_turn(saver, model(propose("p1")), "Add it")
+    (proposal,) = await pending_proposals(saver)
+    store(owner, proposal)
+    audit = AuditCallback(AuditWriter(app_engine), lambda *_: Decimal(0), TENANT, USER)
+    handler = resume.make_resume_handler(
+        app_engine, settings(), turn_factory=turns(saver, scripted, callbacks=(audit,))
+    )
+    with owner.begin() as conn:
+        # claim() takes any tenant's due job, so the queue holds only this one.
+        conn.execute(text("DELETE FROM app.job"))
+        job_id = conn.execute(
+            text(
+                "INSERT INTO app.job (tenant_id, lane, kind, payload, max_attempts)"
+                " VALUES (:t, 'low', :k, CAST(:p AS jsonb), 2) RETURNING id"
+            ),
+            {
+                "t": TENANT,
+                "k": resume.KIND,
+                "p": json.dumps(job(proposal["id"]).payload),
+            },
+        ).scalar_one()
+    rows: list[dict[str, Any]] = []
+    for _ in range(n):
+        with owner.begin() as conn:
+            conn.execute(text("UPDATE app.job SET run_after = now() WHERE id = :i"), {"i": job_id})
+        claimed = await claim(worker_engine, "w1", ALL_LANES, timedelta(minutes=5))
+        if claimed is None or claimed.id != job_id:
+            raise RuntimeError(
+                "the worker did not claim the test's job"
+            )  # a queue fault, not an audit gap
+        await process(worker_engine, {resume.KIND: handler}, claimed)
+        with owner.connect() as conn:
+            rows.append(
+                dict(
+                    conn.execute(text("SELECT * FROM app.job WHERE id = :i"), {"i": job_id})
+                    .mappings()
+                    .one()
+                )
+            )
+    return rows, proposal["id"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-072")
+async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decision(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    rows, proposal_id = await attempts(
+        owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2
+    )
+    assert [r["status"] for r in rows] == ["queued", "failed"]
+    assert [r["attempts"] for r in rows] == [1, 2]
+    assert [r["last_error"] for r in rows] == ["ResumeTimeoutError"] * 2
+    with owner.connect() as conn:
+        status = conn.execute(
+            text("SELECT status FROM app.widget_proposal WHERE id = :i AND tenant_id = :t"),
+            {"i": proposal_id, "t": TENANT},
+        ).scalar_one()
+    assert status == "approved"
+
+
+def model_call_statuses(owner: Engine) -> list[str]:
+    with owner.connect() as conn:
+        return list(
+            conn.execute(
+                text(
+                    "SELECT status FROM app.audit_event WHERE step_type = 'model_call'"
+                    " AND tenant_id = :t AND user_id = :u ORDER BY occurred_at"
+                ),
+                {"t": TENANT, "u": USER},
+            )
+            .scalars()
+            .all()
+        )
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-055")
+async def test_req055_attempt_two_ends_done_and_writes_an_ok_model_call_row(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    rows, _ = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    assert [r["status"] for r in rows] == ["queued", "done"]
+    assert rows[0]["last_error"] == "ResumeTimeoutError"
+    statuses = model_call_statuses(owner)
+    assert statuses[-1] == "ok" and statuses.count("ok") == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-055")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="AIAD-354: a model call cancelled by the resume timeout writes no stopped "
+    "model_call row",
+)
+async def test_req055_the_timed_out_attempt_writes_a_stopped_model_call_row(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    assert model_call_statuses(owner) == ["stopped", "ok"]

@@ -4,9 +4,10 @@ Management only. Sessions are private: row-level security hides another user's s
 every foreign ID is a 404. The questions and answers live in the agent checkpointer.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
 from typing import Annotated, Any
 from uuid import UUID
@@ -17,9 +18,11 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
+from starlette.background import BackgroundTask
 
 from aiad.agent.checkpointer import thread_id
 from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
+from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards import service as dashboards
@@ -225,24 +228,52 @@ async def post_message(
         proposing = body.dashboard_id if dashboard.own else None
     # Before the stream starts: an error inside the stream cannot become a 429.
     await request.app.state.cap_guard.ensure_under_cap(context)
-    await session.execute(
-        text(
-            "UPDATE app.chat_session SET updated_at = now(),"
-            " title = CASE WHEN title = '' THEN :title ELSE title END WHERE id = :id"
-        ),
-        {"id": session_id, "title": body.text[:TITLE_LENGTH]},
-    )
     thread = _thread(context, session_id)
+    # One graph run per thread: a resume of a decided proposal may hold the lock (AIAD-312).
+    lock = AsyncExitStack()
+    try:
+        await lock.enter_async_context(
+            thread_lock(request.app.state.engine, thread, wait_seconds=0)
+        )
+    except ThreadBusyError:
+        return problem(
+            409,
+            "Chat busy",
+            "An earlier answer in this chat is still running. Send your message again in a moment.",
+            path,
+        )
+    try:
+        await session.execute(
+            text(
+                "UPDATE app.chat_session SET updated_at = now(),"
+                " title = CASE WHEN title = '' THEN :title ELSE title END WHERE id = :id"
+            ),
+            {"id": session_id, "title": body.text[:TITLE_LENGTH]},
+        )
+    except BaseException:
+        await lock.aclose()
+        raise
+    timeout = request.app.state.settings.ai_answer_timeout_seconds
 
     async def stream() -> AsyncIterator[str]:
-        opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
-        async with opened as turn:
-            events = run_events(turn.graph, body.text, thread, callbacks=turn.callbacks)
-            async for chunk in sse_frames(_with_proposals(turn.graph, thread, session_id, events)):
-                yield chunk
+        try:
+            opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
+            async with opened as turn:
+                events = run_events(
+                    turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
+                )
+                async for chunk in sse_frames(
+                    _with_proposals(turn.graph, thread, session_id, events)
+                ):
+                    yield chunk
+        finally:
+            # Shielded: a client disconnect cancels this task, and the lock must still go.
+            await asyncio.shield(lock.aclose())
 
+    # The task closes the lock when the response never starts (the generator never runs).
     return StreamingResponse(
         stream(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        background=BackgroundTask(lock.aclose),
     )
