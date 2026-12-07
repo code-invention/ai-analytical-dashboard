@@ -3,7 +3,7 @@ key: AIAD-375
 type: task
 title: "Add the Review clients API: look-alike groups and create clients from a
   source"
-status: in_progress
+status: in_review
 parent: AIAD-358
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 325
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/272
 ---
 ## Goal
 An Admin sees the unlinked client records of a source with look-alike hints and creates one AIAD client per selected record in one action.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-375.md](../../tasks/AIAD-375.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07: ready -> in_progress
+- 2026-12-07: in_progress -> in_review
