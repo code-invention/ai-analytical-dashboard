@@ -1,7 +1,4 @@
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_connector_config import JIRA, JIRA_BODY
@@ -12,17 +9,6 @@ ROWS = (
     " WHERE tenant_id = '{t}' AND step_type = 'admin_change' ORDER BY occurred_at, tool_name"
 )
 ALL_COLUMNS = "SELECT row_to_json(e)::text FROM app.audit_event e WHERE step_type = 'admin_change'"
-
-
-@pytest.fixture(autouse=True)
-def _clean_audit(migrated_url: str) -> Iterator[None]:
-    yield
-    engine = create_engine(migrated_url)
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE app.audit_event DISABLE ROW LEVEL SECURITY"))
-        conn.execute(text("DELETE FROM app.audit_event WHERE step_type = 'admin_change'"))
-        conn.execute(text("ALTER TABLE app.audit_event ENABLE ROW LEVEL SECURITY"))
-    engine.dispose()
 
 
 def _rows(url: str, tenant: str = A) -> list[tuple[str, ...]]:

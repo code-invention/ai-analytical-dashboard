@@ -323,7 +323,11 @@ def _put(monkeypatch: pytest.MonkeyPatch, row: Any, credentials: Any, body: dict
     async def fake_enqueue(*_args: Any, **_kwargs: Any) -> bool:
         return True
 
+    async def no_audit(*_args: Any) -> None:
+        return None
+
     monkeypatch.setattr("aiad.admin.connectors.enqueue", fake_enqueue)
+    monkeypatch.setattr("aiad.admin.connectors.record_admin_change", no_audit)
     request: Any = SimpleNamespace(url=SimpleNamespace(path="/api/admin/connectors/jira"))
     context: Any = SimpleNamespace(tenant_id=A)
     return put_config(
