@@ -100,6 +100,10 @@ async def _run_job(db_url: str, worker: AsyncEngine, scripted: Scripted, cap: bo
         Settings(aiad_env="dev", ai_answer_timeout_seconds=10),
         turn_factory=pg_turns(db_url, scripted, cap=cap),
     )
+    owner = create_engine(db_url)
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM app.job WHERE kind <> 'agent.resume'"))
+    owner.dispose()
     job = await queue.claim(worker, "w1", ("high", "low"), timedelta(minutes=5))
     assert job is not None
     await process(worker, {resume.KIND: handler}, job, timedelta(minutes=5))
@@ -107,7 +111,8 @@ async def _run_job(db_url: str, worker: AsyncEngine, scripted: Scripted, cap: bo
 
 
 def _jobs(db_url: str) -> list[Any]:
-    sql = "SELECT kind, lane, dedupe_key, payload, status FROM app.job"
+    # Other kinds (a new widget queues a link suggestion) are not under test.
+    sql = "SELECT kind, lane, dedupe_key, payload, status FROM app.job WHERE kind = 'agent.resume'"
     return [tuple(r) for r in _query(db_url, sql)]
 
 
