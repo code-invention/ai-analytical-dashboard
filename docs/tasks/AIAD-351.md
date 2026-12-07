@@ -6,7 +6,7 @@
 **Branch:** `feat/AIAD-351-reconcile-mass-delete-guard` off `development`
 
 ## Goal
-A reconcile that would delete more than `RECONCILE_MAX_DELETE_PERCENT` (default 20) of the stored rows of a source stops before it deletes them. It writes a failed `app.sync_run` row with a clear reason and the counts. A reconcile job that carries the ID of a stopped run as an Admin confirmation (AIAD-352 queues it) deletes the rows, but only up to the counts that the stopped run recorded.
+A reconcile that would delete more than `RECONCILE_MAX_DELETE_PERCENT` (default 20) of the stored rows of any entity of a source stops before it deletes them. It writes a failed `app.sync_run` row with a clear reason and the counts. A reconcile job that carries the ID of a stopped run as an Admin confirmation (AIAD-352 queues it) deletes the rows, but only up to the counts that the stopped run recorded.
 
 ## Context
 Tech Lead decision 2026-12-07 (main session): a reconcile that would delete more than 20% of a source's rows stops. The threshold is configurable. When it stops, it writes a failed `sync_run` with a clear reason. An Admin confirms through the admin API, and then the reconcile proceeds. The guard must cover the TeamOS case where the configured database ID is wrong, or points to an empty or wrong database.
@@ -22,11 +22,11 @@ Tech Lead decision 2026-12-07 (main session): a reconcile that would delete more
 - `backend/src/aiad/sync/reconcile.py`: the guard (see "Design").
 - `backend/src/aiad/config.py`: `reconcile_max_delete_percent: int = Field(20, ge=1, le=100)` in `Settings` (env `RECONCILE_MAX_DELETE_PERCENT`).
 - `backend/src/aiad/worker.py`: `build_registry` passes `settings.reconcile_max_delete_percent` to `make_reconcile_handler`.
-- `deploy/compose.yaml`: the `worker` service gets `RECONCILE_MAX_DELETE_PERCENT: ${RECONCILE_MAX_DELETE_PERCENT}`, next to `RECONCILE_CRON`.
+- `deploy/compose.yaml`: the `worker` service gets `RECONCILE_MAX_DELETE_PERCENT: ${RECONCILE_MAX_DELETE_PERCENT:-20}`, next to `RECONCILE_CRON`. The default is required: the `.env` files on the VM do not have the new name yet, so without `:-20` Compose passes an empty string, `Settings` rejects it for an integer, and the worker fails to start at the next deploy.
 - `deploy/.env.example`: `RECONCILE_MAX_DELETE_PERCENT=20`, next to `SYNC_POLL_INTERVAL_MINUTES`. The agent sandbox may deny a read of `.env*` files. If it does, add the line with a shell append and tell the Orchestrator.
 - `docs/architecture.md` §12, table "worker": a row `RECONCILE_MAX_DELETE_PERCENT` | | 20.
 - `docs/runbook.md`, section "Nightly reconciliation (AIAD-154)": the guard, the stopped run, and how to read it (see "Done when").
-- Tests: `backend/tests/sync/test_reconcile.py`, `backend/tests/sync/test_build_registry.py`, `backend/tests/test_config.py`.
+- Tests: `backend/tests/sync/test_reconcile.py`, `backend/tests/sync/test_build_registry.py`, `backend/tests/test_config.py`, `backend/tests/test_compose_reconcile_env.py` (new).
 
 ### Existing code to use (read these)
 - `run_reconcile`, `_purge`, `_stale`, `make_reconcile_handler` in `backend/src/aiad/sync/reconcile.py`. `_STORED` already reads every stored row of an entity with its `settled` flag, so the stored count needs no new query.
@@ -73,9 +73,10 @@ Tech Lead decision 2026-12-07 (main session): a reconcile that would delete more
 - [ ] Given an excluded page that holds more than the threshold of the TeamOS documents, and a listing that has every other page, then the reconcile deletes it and ends `success` (REQ-057).
 - [ ] Given a stopped run with `toDelete` = 3 for `issue`, when a reconcile runs with `confirmedRunId` = that run and the listing misses the same 3 rows, then it deletes them and ends `success`. When the listing misses 4 rows, it deletes nothing and writes a new `MassDeleteStopped` run. When `confirmedRunId` is unknown or belongs to another source, it deletes nothing (REQ-009).
 - [ ] Given `RECONCILE_MAX_DELETE_PERCENT=50`, then a 30% delete runs; given `0` or `101`, then `Settings` raises (REQ-009).
+- [ ] `deploy/compose.yaml` has `RECONCILE_MAX_DELETE_PERCENT: ${RECONCILE_MAX_DELETE_PERCENT:-20}` in the `worker` service. A new test `backend/tests/test_compose_reconcile_env.py` reads the file with `yaml.safe_load` and asserts that exact value, with the `:-20` default (REQ-009). `pyyaml` is in the backend environment; CI runs `deploy/tests/` without a YAML parser, so the test goes in `backend/tests/`.
 - [ ] `build_registry` passes the setting to the reconcile handler; `test_build_registry.py` passes.
 - [ ] `docs/runbook.md` ("Nightly reconciliation") explains: the guard and its setting; `lastRuns.reconcile.error = MassDeleteStopped` in the deploy summary; the counts in `app.sync_run.counts`; that the excluded pages are still purged; and that an Admin confirms through the admin API (AIAD-352).
 - [ ] Tests: integration tests against Postgres (the `test_reconcile.py` fixtures) and unit tests for the setting. Every new test carries its requirement ID in the name and `@pytest.mark.req("REQ-0xx")`, so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/sync/test_reconcile.py tests/sync/test_build_registry.py tests/test_config.py`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/sync/test_reconcile.py tests/sync/test_build_registry.py tests/test_config.py tests/test_compose_reconcile_env.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (risk:high, ADR-014).
 - [ ] Item AIAD-351 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

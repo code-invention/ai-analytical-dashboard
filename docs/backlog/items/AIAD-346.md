@@ -2,7 +2,7 @@
 key: AIAD-346
 type: bug
 title: English questions are answered in Dutch or German by the agent on Dev
-status: backlog
+status: ready
 parent: AIAD-47
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Est
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the IT Operations evidence of 2026-12-07 (relayed by the Orchestrator). No sprint label; rank 4030. AIAD-343 also changes SYSTEM_PROMPT: the second PR to merge keeps both changes.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: AIAD-346 goes into sprint 2 and is ranked next. Label sprint-2 added. Rank set to 310.
+- 2026-12-07 (planner): backlog -> ready

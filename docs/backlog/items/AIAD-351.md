@@ -20,14 +20,14 @@ Brief: [docs/tasks/AIAD-351.md](../../tasks/AIAD-351.md).
 Requirements: REQ-009, REQ-010, REQ-057, REQ-058, REQ-077 · Risk: risk:high (deletes personal data; worker setting) · Estimate: M · Sprint: 2 (rank 311)
 
 ## Areas likely touched
-- `backend/src/aiad/sync/reconcile.py`, `backend/src/aiad/config.py`, `backend/src/aiad/worker.py`, `deploy/compose.yaml`, `deploy/.env.example`, `docs/architecture.md` §12, `docs/runbook.md`, `backend/tests/sync/test_reconcile.py`, `backend/tests/sync/test_build_registry.py`, `backend/tests/test_config.py`
-- New setting (not a secret): `RECONCILE_MAX_DELETE_PERCENT`, integer 1 to 100, default 20.
+- `backend/src/aiad/sync/reconcile.py`, `backend/src/aiad/config.py`, `backend/src/aiad/worker.py`, `deploy/compose.yaml`, `deploy/.env.example`, `docs/architecture.md` §12, `docs/runbook.md`, `backend/tests/sync/test_reconcile.py`, `backend/tests/sync/test_build_registry.py`, `backend/tests/test_config.py`, `backend/tests/test_compose_reconcile_env.py` (new)
+- New setting (not a secret): `RECONCILE_MAX_DELETE_PERCENT`, integer 1 to 100, default 20. In `deploy/compose.yaml` it is `${RECONCILE_MAX_DELETE_PERCENT:-20}`, because the `.env` files on the VM do not have it yet and an empty value stops the worker.
 
 ## Acceptance checks
 - Given a listing that misses 30% of the stored rows of an entity, when the reconcile runs, then nothing is deleted, the run is `failed` with `MassDeleteStopped` and counts, and the job is not retried.
 - Given a TeamOS listing with documents but no project and no client, then nothing is deleted and the run stops.
 - Given an excluded page and a listing that trips the guard, then the excluded page is still purged.
-- End-to-end check: `cd backend && uv run pytest -q tests/sync/test_reconcile.py tests/sync/test_build_registry.py tests/test_config.py`
+- End-to-end check: `cd backend && uv run pytest -q tests/sync/test_reconcile.py tests/sync/test_build_registry.py tests/test_config.py tests/test_compose_reconcile_env.py`
 
 ## Dependencies
 - None.
@@ -36,3 +36,4 @@ Requirements: REQ-009, REQ-010, REQ-057, REQ-058, REQ-077 · Risk: risk:high (de
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the Tech Lead decision of 2026-12-07 (main session, relayed by the Orchestrator). The work is over 400 lines, so it is split: this item (worker guard) and AIAD-352 (admin confirm API). The guard checks each entity, because a check on the source total misses the TeamOS wrong-database case. risk:high. Rank 311.
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07 (planner): Review of PR #263 (head cf115fc): compose uses ${RECONCILE_MAX_DELETE_PERCENT:-20}, because the .env files on the VM do not have the name yet and an empty value stops the worker. A compose test checks the default. Goal says 'any entity of a source'.
