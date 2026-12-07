@@ -2,7 +2,7 @@
 key: AIAD-177
 type: task
 title: Show AI widget previews in the chat with approve and reject
-status: in_progress
+status: in_review
 parent: AIAD-54
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2270
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/253
 ---
 ## Goal
 A `proposal` event renders the proposed widget (and the current one for a change) with the `WidgetRenderer`, plus keyboard-accessible "Approve" and "Reject" buttons; after approval the dashboard shows the widget.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-177.md](../../tasks/AIAD-177.md) · Requirements: REQ-04
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (frontend-engineer): ready -> in_progress
+- 2026-12-07 (frontend-engineer): in_progress -> in_review
