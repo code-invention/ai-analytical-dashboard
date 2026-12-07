@@ -758,7 +758,8 @@ async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decisio
         owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2
     )
     assert [r["status"] for r in rows] == ["queued", "failed"]
-    assert rows[1]["last_error"] == "ResumeTimeoutError"
+    assert [r["attempts"] for r in rows] == [1, 2]
+    assert [r["last_error"] for r in rows] == ["ResumeTimeoutError"] * 2
     with owner.connect() as conn:
         status = conn.execute(
             text("SELECT status FROM app.widget_proposal WHERE id = :i AND tenant_id = :t"),
@@ -767,20 +768,9 @@ async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decisio
     assert status == "approved"
 
 
-@pytest.mark.integration
-@pytest.mark.req("REQ-055")
-@pytest.mark.xfail(
-    strict=True,
-    reason="production gap: a model call cancelled by the resume timeout writes no stopped "
-    "model_call row; bug item follows",
-)
-async def test_req055_audit_rows_of_both_attempts_are_written(
-    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
-) -> None:
-    rows, _ = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
-    assert rows[1]["status"] == "done"
+def model_call_statuses(owner: Engine) -> list[str]:
     with owner.connect() as conn:
-        found = (
+        return list(
             conn.execute(
                 text(
                     "SELECT status FROM app.audit_event WHERE step_type = 'model_call'"
@@ -791,4 +781,29 @@ async def test_req055_audit_rows_of_both_attempts_are_written(
             .scalars()
             .all()
         )
-    assert list(found) == ["stopped", "ok"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-055")
+async def test_req055_attempt_two_ends_done_and_writes_an_ok_model_call_row(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    rows, _ = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    assert [r["status"] for r in rows] == ["queued", "done"]
+    assert rows[0]["last_error"] == "ResumeTimeoutError"
+    assert model_call_statuses(owner)[-1] == "ok"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-055")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="AIAD-354: a model call cancelled by the resume timeout writes no stopped "
+    "model_call row",
+)
+async def test_req055_the_timed_out_attempt_writes_a_stopped_model_call_row(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    assert model_call_statuses(owner) == ["stopped", "ok"]

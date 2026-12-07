@@ -39,3 +39,4 @@ Requirements: REQ-055, REQ-072 · Sprint: 2
 - 2026-12-07: backlog -> ready (dependencies done)
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: in_progress -> in_review
+- 2026-12-07 (backend-engineer): The REQ-055 stopped-row test is xfail(strict=True, raises=AssertionError) because a model call cancelled by the answer timeout writes no stopped model_call row (production gap, bug item AIAD-354). The attempt 2 ok row is tested without xfail.
