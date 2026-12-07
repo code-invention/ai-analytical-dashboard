@@ -184,3 +184,21 @@ async def test_req042_a_rejected_invalid_call_does_not_use_up_the_turn() -> None
     graph = graph_for(bad, good)
     result = await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
     assert result["__interrupt__"][0].value["proposal"]["id"]
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_invalid_call_one_then_valid_call_two_both_error_and_next_works() -> None:
+    calls = [
+        {"name": "propose_widget", "args": {"spec": {"type": "pie"}}, "id": "a"},
+        {"name": "propose_widget", "args": {"spec": SPEC}, "id": "b"},
+    ]
+    third = AIMessage(
+        "", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "x"}]
+    )
+    graph = graph_for(third)
+    seed = {"messages": [HumanMessage("two"), AIMessage("", tool_calls=calls)], "tool_calls": 2}
+    await graph.aupdate_state(config(), seed, "agent")
+    result = await graph.ainvoke(None, config())
+    errors = [m.tool_call_id for m in result["messages"] if getattr(m, "status", "") == "error"]
+    assert errors == ["a", "b"]  # both errors, so neither counts and the next call may pause
+    assert result["__interrupt__"][0].value["proposal"]["id"]
