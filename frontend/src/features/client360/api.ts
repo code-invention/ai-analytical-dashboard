@@ -14,7 +14,7 @@ export type Section<T> = NoLinkedRecord | ({ status: 'ok' } & T);
 export interface Client360 {
   clientId: string;
   name: string;
-  links: { source: SourceName; sourceId: string; name: string | null }[];
+  links: { source: SourceName; sourceId: string; name: string | null; url?: string | null }[];
   hours: Section<{
     total: number;
     persons: { personId: string; name: string; hours: number }[];

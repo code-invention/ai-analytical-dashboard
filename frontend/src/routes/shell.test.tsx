@@ -142,12 +142,13 @@ async function renderAt(path: string, roles = ["management"]) {
 }
 
 describe("sidebar", () => {
-  it("[REQ-083] lists the six pages for Management and marks only the current one", async () => {
+  it("[REQ-083] lists the seven pages for Management and marks only the current one", async () => {
     await renderAt("/metrics");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Home",
       "Management Overview",
+      "Capacity and Delivery",
       "Dashboards",
       "Metrics",
       "Chat",

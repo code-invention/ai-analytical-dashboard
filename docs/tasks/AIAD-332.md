@@ -3,7 +3,7 @@
 **Story:** AIAD-50 · **Requirement IDs:** REQ-038 (criterion 4, added 2026-12-04), REQ-037, REQ-066, REQ-053, REQ-054, REQ-069, REQ-077, REQ-078 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — The tool reads personal data (person names) and sends them to the model; the change adds a curated view branch (migration) on `core.person`.
 **Depends on:** none (AIAD-165, `resolve_entity`, is done)
-**Branch:** `feat/AIAD-332-resolve-person-name` off `development`
+**Branch:** `feat/AIAD-332-resolve-person` off `development`
 **ADRs:** ADR-003 (data model, curated views, RLS), ADR-006 (agent framework and tools), ADR-008 (real data outside production), ADR-013 (evaluation)
 **Origin:** Tech Lead request 2026-12-04. On Dev, a user asked the chat for the hours of a named person. The agent answered that the person filter of the hours metric takes only a person UUID and that no tool maps a person name to an ID, so the query failed ("person filters require UUID values").
 

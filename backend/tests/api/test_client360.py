@@ -102,6 +102,80 @@ def _person(number: int, name: str, hours: str) -> SimpleNamespace:
 _NAME = {"v_entity_name": [SimpleNamespace(name="Synthetic Client")]}
 
 
+def _link(source: str, source_id: str, level: str) -> SimpleNamespace:
+    return SimpleNamespace(entity_type=level, source=source, source_id=source_id, link_name=None)
+
+
+def _connector(source: str, base_url: str | None) -> SimpleNamespace:
+    return SimpleNamespace(source=source, base_url=base_url)
+
+
+async def _urls(links: list[Any], connectors: list[Any]) -> dict[str, str | None]:
+    results = {**_NAME, "v_client_360_link": links, "app.connector": connectors}
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+    return {f"{x['source']}:{x['sourceId']}": x["url"] for x in body["links"]}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_links_carry_source_urls_built_by_the_server() -> None:
+    page = "0123456789abcdef0123456789abcdef"
+    urls = await _urls(
+        [
+            _link("moco", "42", "project"),
+            _link("jira", "SYN", "project"),
+            _link("notion", "01234567-89ab-cdef-0123-456789abcdef", "client"),
+            _link("hubspot", "h-1", "client"),
+        ],
+        [
+            _connector("moco", "https://synthetic.mocoapp.com"),
+            _connector("jira", "https://synthetic.atlassian.net/"),
+        ],
+    )
+
+    assert urls == {
+        "moco:42": "https://synthetic.mocoapp.com/projects/42",
+        "jira:SYN": "https://synthetic.atlassian.net/browse/SYN",
+        "teamos:01234567-89ab-cdef-0123-456789abcdef": f"https://www.notion.so/{page}",
+        "hubspot:h-1": None,
+    }
+
+
+@pytest.mark.req("REQ-030")
+@pytest.mark.parametrize(
+    "connectors",
+    [
+        [],
+        [_connector("moco", "http://synthetic.mocoapp.com")],
+        [_connector("moco", "https://evil.example")],
+        [_connector("moco", None)],
+    ],
+)
+async def test_req030_a_missing_or_invalid_connector_host_gives_a_null_url(
+    connectors: list[Any],
+) -> None:
+    urls = await _urls([_link("moco", "42", "project")], connectors)
+
+    assert urls == {"moco:42": None}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_the_source_id_is_one_encoded_path_segment() -> None:
+    urls = await _urls(
+        [_link("jira", "SYN/1?a#b", "project")],
+        [_connector("jira", "https://synthetic.atlassian.net")],
+    )
+
+    assert urls == {"jira:SYN/1?a#b": "https://synthetic.atlassian.net/browse/SYN%2F1%3Fa%23b"}
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_malformed_teamos_page_id_gives_a_null_url() -> None:
+    urls = await _urls([_link("notion", "not-a-page-id", "client")], [])
+
+    assert urls == {"teamos:not-a-page-id": None}
+
+
 @pytest.mark.req("REQ-030")
 async def test_req030_a_source_without_a_link_returns_no_linked_record() -> None:
     async with _stub_client(("management",), _NAME) as http:

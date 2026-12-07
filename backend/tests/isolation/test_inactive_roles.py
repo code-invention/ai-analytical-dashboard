@@ -290,3 +290,16 @@ async def test_req054_an_employee_context_cannot_be_built_for_a_session() -> Non
 def test_req054_active_roles_still_pass() -> None:
     for roles in (("management",), ("admin",), ("management", "admin"), ("worker",)):
         assert TenantContext("tenant-a", "user-1", roles).roles == roles
+
+
+@integration
+@pytest.mark.req("REQ-054")
+@pytest.mark.req("REQ-038")
+def test_req054_req038_inactive_roles_see_no_person_in_the_entity_name_view(
+    engine_for: Callable[[str], Engine], fx: Fixture
+) -> None:
+    app = engine_for("aiad_app")
+    sql = "SELECT id FROM curated.v_entity_name WHERE kind = 'person'"
+    assert col(read(app, Scope("management"), sql))  # control: Management sees persons
+    for scope in (Scope("employee", person=fx.person), Scope("team_lead", teams=fx.team)):
+        assert read(app, scope, sql) == []
