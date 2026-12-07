@@ -1,6 +1,6 @@
 # AIAD-353: Remove tenant names from the public Dev and Staging deploy summary
 
-**Story:** AIAD-25 · **Requirement IDs:** REQ-013, REQ-058, REQ-078 · **Labels:** devops · **Estimate:** S · **Sprint:** not planned (rank 4060; the Tech Lead assigns it)
+**Story:** AIAD-25 · **Requirement IDs:** REQ-013, REQ-058, REQ-078 · **Labels:** backend, devops · **Estimate:** S · **Sprint:** not planned (rank 4061; the Tech Lead assigns it)
 **Risk:** risk:medium — It changes what the deploy pipeline prints into public logs (data exposure) and the output contract of `aiad data-status`. No auth, no migration, no production config. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014). If the PR changes `deploy/` (for example `deploy/tests/`), name each changed path in the PR as FYI: `deploy/` is an always-check path.
 **Depends on:** none
 **Branch:** `fix/AIAD-353-deploy-summary-totals` off `development`
@@ -18,7 +18,7 @@ The public GitHub Actions logs and job summaries of the Dev and Staging deploys 
   - `.github/workflows/deploy-dev.yml`, step "Deploy over SSH" (lines ~251-262): `cat summary.json` (job log) and `jq . summary.json >> "$GITHUB_STEP_SUMMARY"` (job summary).
   - `.github/workflows/promote-staging.yml` (lines ~268-279): the same for Staging, with the same tenants.
   - `deploy/deploy.sh` writes docker output and the `aiad eval` report to stderr, which SSH copies into the job log. The deploy runs the synthetic set (`--set synthetic` is the default, `cli.py:337`), so the report names only the synthetic tenant `eval`. Check this; do not change it unless it prints a real tenant name.
-- Why labels such as `t1`, `t2` do not work (review of PR #263): all tenants are seeded in one `INSERT` (`backend/migrations/versions/0002_app_tenancy.py:64`) with the same `created_at`, so an order by `created_at` falls back to the `tenant_id` order. The IDs are in that public migration, so a reader can reverse the labels. An `isEval` flag also marks one tenant. A plain hash of a short, known tenant ID is just as easy to reverse.
+- Why labels such as `t1`, `t2` do not work (review of PR #263): all tenants are seeded in one `INSERT` (`backend/migrations/versions/0002_app_tenancy.py:64`) with the same `created_at`, so an order by `created_at` falls back to the `tenant_id` order. The IDs are in that public migration, so a reader can reverse the labels. A flag that marks the eval tenant, if one were added, would also single out one tenant. A plain hash of a short, known tenant ID is just as easy to reverse.
 - The deploy gate does not need a per-tenant view. In `deploy/deploy.sh`, `status` comes from the `pull`, `migrate`, `up`, `health` and `eval` steps only; the `data` block is best effort and never changes `status`. The workflows read only `.status` and `.images` from the summary.
 - Tests: `backend/tests/ops/test_data_status.py` (fixtures in `backend/tests/ops/conftest.py`), `backend/tests/ops/test_cli.py`. The `deploy/tests/test_deploy.py` stub (`DATA_OUT`, line 28) is any one-line JSON object, because `deploy.sh` does not parse the block.
 

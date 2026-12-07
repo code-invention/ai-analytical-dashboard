@@ -11,7 +11,9 @@ labels:
 estimate: S
 rank: 4065
 ---
-Environment: all environments (code path); found by the AIAD-341 engineer in the tests of PR #260 (branch `test/AIAD-341-resume-process-tests`), langchain-core 1.8.5.
+Linked story: AIAD-67 · Requirement: REQ-055
+
+Environment: all environments (code path), `development` at c724c34, langchain-core 1.8.5; found by the AIAD-341 engineer in the tests of PR #260 (branch `test/AIAD-341-resume-process-tests`, CI run 47821527955).
 
 ## Steps to reproduce
 1. Pause a chat turn on `propose_widget` and decide the proposal, so that the `agent.resume` job runs (`backend/src/aiad/agent/resume.py`).

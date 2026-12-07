@@ -5,17 +5,18 @@ title: Remove tenant names from the public Dev and Staging deploy summary
 status: ready
 parent: AIAD-25
 labels:
+  - backend
   - devops
   - risk:medium
 estimate: S
-rank: 4060
+rank: 4061
 ---
 ## Goal
 The public GitHub Actions logs and job summaries of the Dev and Staging deploys show totals only: no tenant name, no tenant label and no per-tenant row. No value in the public output can be linked to one tenant from public data. `aiad data-status` prints totals over the non-eval tenants; an operator on the VM reads the per-tenant view with `aiad data-status --by-tenant`. Problem (Tech Lead 2026-12-07, main session): the repository is public for now, so the deploy logs are public, and the summary prints tenant names and per-tenant counts.
 
 Brief: [docs/tasks/AIAD-353.md](../../tasks/AIAD-353.md).
 
-Requirements: REQ-013, REQ-058, REQ-078 · Risk: risk:medium (data exposure in public logs) · Estimate: S · Sprint: not planned (rank 4060; the Tech Lead assigns it)
+Requirements: REQ-013, REQ-058, REQ-078 · Risk: risk:medium (data exposure in public logs) · Estimate: S · Sprint: not planned (rank 4061; the Tech Lead assigns it)
 
 ## Areas likely touched
 - `backend/src/aiad/ops/data_status.py`, `backend/src/aiad/cli.py`, `backend/tests/ops/test_data_status.py`, `backend/tests/ops/test_cli.py`, `docs/runbook.md`
