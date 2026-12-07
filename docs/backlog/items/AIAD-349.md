@@ -4,7 +4,7 @@ type: task
 title: "Validate the TeamOS connector config: reject a value that is not a
   Notion ID, and make the connection test reject a page ID in place of a
   database ID"
-status: in_progress
+status: in_review
 parent: AIAD-17
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 313
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/267
 ---
 ## Goal
 An Admin cannot save a TeamOS database ID that is not a Notion ID, and the connection test reports a configured ID that is a page, not a database. Found on Dev on 2026-12-07 (AIAD-327 step 4): `projectsDatabaseId` held the ID of the "Projects" page, the test said `ok: true`, and the backfill can write no TeamOS project from a page ID (`connector.py:179`); PUT also accepted the literal placeholder `<the 32 characters>` with 200. Risk: risk:medium (Admin API contract; a changed config queues a reconcile that deletes data). Estimate: S.
@@ -37,3 +38,4 @@ Requirements: REQ-005, REQ-010 · Sprint: 2 (rank 313)
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 313), before REQ-091.
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07 (backend-engineer): ready -> in_progress
+- 2026-12-07 (backend-engineer): in_progress -> in_review
