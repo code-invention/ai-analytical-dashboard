@@ -11,20 +11,10 @@ import { DataTable } from './DataTable';
 import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
+import { safeHref } from './safe-href';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
 const num = new Intl.NumberFormat('en');
-
-// Only http(s) URLs become links; any other scheme (javascript:, data:) shows the plain title.
-function safeHref(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
-}
 
 function dealTotals(deals: { amount: number | null; currency: string }[]): string {
   const sums = new Map<string, number>();
