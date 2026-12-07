@@ -1124,6 +1124,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - **Tracker:** AIAD-88 · **Priority:** Must · **PRD:** 5 · **Labels:** frontend
 - **Requirement:** WCAG 2.1 AA: text contrast at least 4.5:1; information never by color alone (chart series also use labels or patterns); every function usable by keyboard with a visible focus; accessible names for inputs, buttons and charts; usable layout at 200% text size.
 - **Measurable target:** 0 serious or critical axe-core violations on every page; manual keyboard and 200% zoom check passes on every page before Gate 4.
+- **Data sources page (Tech Lead 2026-12-07 via main session: OQ-55 a):** REQ-076 stays at WCAG 2.1 AA for all pages. The Data sources page and its dialogs (REQ-087 to REQ-097) also meet the WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8.
 - **Exception:** WCAG 1.4.10 Reflow (content at 320 CSS px without horizontal scrolling) is out of scope. The minimum supported width is 1280 px (ADR-015).
 - **Story:** As a Management user, I want AIAD to be usable with a keyboard, screen reader and large text, so that every colleague can use it.
 
@@ -1294,7 +1295,7 @@ Access and choices per source (the examples are synthetic):
 - Given a user without the Admin role (for example Management only), when the user opens any page, then the sidebar shows no "Data sources" entry.
 - Given a user without the Admin role, when the user opens the address of the Data sources page or calls its API, then AIAD shows the "no access" page and the API returns HTTP 403.
 - Given an Admin without the Management role, when the Admin uses the Data sources page, then the page shows no business record. The only exception is the names of the source client records in the "Review clients" step (REQ-093): the PRD gives client mapping to the Admin (section 2, REQ-053).
-- Given the Data sources page and its dialogs, when the automated accessibility check and the keyboard check of REQ-076 run, then they pass.
+- Given the Data sources page and its dialogs, when the automated accessibility check and the keyboard check of REQ-076 run, then they pass. The page and its dialogs also meet the WCAG 2.2 criteria 2.4.11 (focus not obscured), 2.5.8 (target size) and 3.3.8 (accessible authentication) (Tech Lead 2026-12-07 via main session: OQ-55 a).
 
 **Notes:** The route and the position of the entry in the sidebar are choices of the build task (board 07 navigation). The page is for the Admin of the active tenant only (REQ-051).
 
@@ -1382,7 +1383,7 @@ Access and choices per source (the examples are synthetic):
 - **Tracker:** AIAD-357 · **Priority:** Must · **PRD:** 4.1, A.2 · **Labels:** backend, frontend, risk:medium
 - **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
 - **Story:** As an Admin, I want to see when the first import starts and to start it at once when I need the data today, so that the import does not slow other tools in business hours unless I decide so.
-- **Rule (against OQ-14):** The Gate 2 default of OQ-14 says that backfills run outside 08:00–18:00 Europe/Berlin "when possible". This requirement defines "when possible". When the Admin finishes the dialog inside the business-hours window (`BACKFILL_QUIET_HOURS`, default 08:00–18:00 Europe/Berlin), AIAD plans the first import for the end of the window. Outside the window, AIAD starts it at once. A "Start now" by an Admin is the only way to start a first import inside business hours. The quota share of REQ-011 (at most 50% of the remaining quota per window, OQ-14) and the job priority of REQ-012 (incremental syncs first, tenants in turn) apply also then. The Tech Lead confirms the rule (OQ-51); until then it is the proposed default.
+- **Rule (against OQ-14):** The Gate 2 default of OQ-14 says that backfills run outside 08:00–18:00 Europe/Berlin "when possible". This requirement defines "when possible". When the Admin finishes the dialog inside the business-hours window (`BACKFILL_QUIET_HOURS`, default 08:00–18:00 Europe/Berlin), AIAD plans the first import for the end of the window. Outside the window, AIAD starts it at once. A "Start now" by an Admin is the only way to start a first import inside business hours. The quota share of REQ-011 (at most 50% of the remaining quota per window, OQ-14) and the job priority of REQ-012 (incremental syncs first, tenants in turn) apply also then. Confirmed (Tech Lead 2026-12-07 via main session: OQ-51 a). When a first import waits for the end of the window and the Admin selects "Start now" later, AIAD moves that import to now; it queues no second import.
 
 **Acceptance criteria**
 
@@ -1408,7 +1409,7 @@ Access and choices per source (the examples are synthetic):
 - Given a first import that failed, when the card shows, then it shows "Sync failed" with the plain-language cause (REQ-090) and "Try again". A new try continues from the last checkpoint (REQ-007).
 - Given a finished import of a source that delivers client records, when unlinked client records of that source exist, then the card offers the step "Review clients" with the number of these records.
 - Given the "Review clients" step, when it opens, then it lists the unlinked client records of the source by name, and it has one main action, "Create clients from <source>" (for example "Create clients from TeamOS").
-- Given two or more records whose names are equal when AIAD ignores case, spaces, punctuation and legal-form endings (for example "Example Client GmbH" and "example client gmbh."), when the list shows them, then it groups them with a hint that the names look alike and that AIAD creates one client and suggests the other records as links. Only the first record of the group is selected (proposed rule, OQ-54).
+- Given two or more records whose names are equal when AIAD ignores case, spaces, punctuation and legal-form endings (for example "Example Client GmbH" and "example client gmbh."), when the list shows them, then it groups them with a hint that the names look alike and that AIAD creates one client and suggests the other records as links. Only the first record of the group is selected (OQ-54 a, Tech Lead 2026-12-07 via main session).
 - Given a record whose name is equal to the name of an existing AIAD client by the same rule, when the list shows it, then it shows the hint "Looks like the client <name>", and the record is not selected.
 - Given the main action, when the Admin selects it, then AIAD creates one AIAD client for each selected record, with a confirmed link to that record (AIAD-291), and shows the result (for example "AIAD created 10 clients. 2 records did not change.").
 - Given records that the Admin did not select, when the creation ends, then they stay unlinked, and the link suggestions of REQ-017 offer them on the mapping screen.
@@ -1445,17 +1446,17 @@ Access and choices per source (the examples are synthetic):
 - Given "Replace access", when the Admin enters new access, then AIAD tests it first and replaces the stored access only after the test passes. Until then, AIAD uses the old access.
 - Given "Change what to sync", when the Admin opens it, then it shows step 3 (REQ-091) with the current selection and the warning about data that AIAD removes.
 - Given "Pause sync", when the Admin confirms it, then AIAD queues no import, sync or reconciliation for the source until "Resume sync", keeps the stored data and the access, and the card says "Sync paused".
-- Given "Remove access", when the Admin confirms a plain-language warning, then AIAD deletes the stored access, queues no more runs for the source, and the card shows "Not connected". What happens to the stored data follows OQ-53 (proposed: the data stays, and the warning says so).
+- Given "Remove access", when the Admin confirms a plain-language warning, then AIAD deletes the stored access, queues no more runs for the source, and the card shows "Not connected". The stored data stays, and the warning says so (Tech Lead 2026-12-07 via main session: OQ-53 a). AIAD also pauses the source, so the scheduler queues no failed run.
 - Given any action that changes the connection, when AIAD saves it, then the audit log records it (REQ-002).
 
 **Notes:** "Manage" shows no MOCO area control (REQ-086). A mass-delete guard for the reconciliation is not part of this requirement.
 
 ### REQ-096: Connect TeamOS with Notion OAuth
 
-- **Tracker:** AIAD-361 · **Priority:** Should (proposed, OQ-56) · **PRD:** 4.1, A.2 (product phase: Notion public integration) · **Labels:** backend, frontend, risk:high
+- **Tracker:** AIAD-361 · **Priority:** Should (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Notion public integration) · **Labels:** backend, frontend, risk:high
 - **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
 - **Stage:** 2, after the API key path (REQ-089).
-- **Depends on:** an amendment of ADR-009 by the solution-architect for the storage and the refresh of OAuth tokens, and a registered Notion public integration with its client ID and secret in the app secrets of each environment (OQ-57). The build starts only after the amendment is approved.
+- **Depends on:** an amendment of ADR-009 by the solution-architect for the storage and the refresh of OAuth tokens, and a registered Notion public integration with its client ID and secret in the app secrets of each environment (Tech Lead 2026-12-07 via main session: OQ-57 a, one integration with one redirect URI per environment). The build starts only after the amendment is approved.
 - **Story:** As an Admin, I want to connect TeamOS when I sign in to Notion and approve the access, so that I do not create an integration and copy a secret.
 
 **Acceptance criteria**
@@ -1469,11 +1470,11 @@ Access and choices per source (the examples are synthetic):
 - Given a token that ends or that the Notion workspace revokes, when AIAD cannot refresh it, then the card shows "Sync failed" with the text that the Notion access ended and that the Admin must connect TeamOS again.
 - Given the OAuth path, when the test passes, then steps 3 and 4 are the same as for the API key path (REQ-091, REQ-092).
 
-**Notes:** PRD Appendix A.2 lists the Notion public integration under "Installable connector apps (product phase)". The Tech Lead moved it into v1 as stage 2 on 2026-12-07 (OQ-56). The client ID, the client secret and the return address of each environment are app secrets (ADR-009) that IT Operations sets once per environment, not per tenant.
+**Notes:** PRD Appendix A.2 lists the Notion public integration under "Installable connector apps (product phase)". The Tech Lead moved it into v1 as stage 2 on 2026-12-07 (OQ-56 a). The Tech Lead adds a dated note to PRD 4.11 and A.2; the planning PR of 2026-12-07 has the text. The client ID, the client secret and the return address of each environment are app secrets (ADR-009) that IT Operations sets once per environment, not per tenant.
 
 ### REQ-097: Connect Jira and HubSpot with OAuth
 
-- **Tracker:** AIAD-362 · **Priority:** Could (proposed, OQ-56) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
+- **Tracker:** AIAD-362 · **Priority:** Could (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
 - **Status:** Deferred (stage 3). **Reason:** Tech Lead decision, 2026-12-07: "Jira and HubSpot OAuth come later". Not part of the v1 acceptance until the decision changes. Until then, Jira and HubSpot use the API key path (REQ-089).
 - **Epic:** Data sources: connector setup by the Admin in the app (AIAD-351)
 - **Depends on:** the ADR-009 amendment of REQ-096, an Atlassian OAuth 2.0 app and a HubSpot public app (OQ-57).
@@ -1483,7 +1484,7 @@ Access and choices per source (the examples are synthetic):
 
 - Given step 1 for Jira or HubSpot with OAuth in this release, when the dialog shows it, then it offers "Connect with Jira" or "Connect with HubSpot" first and "Use an API key instead".
 - Given the request from AIAD to the provider, when AIAD asks for scopes, then it asks only for the read scopes that REQ-004 or REQ-006 needs.
-- Given the provider sign-in, when the provider asks for an account, then the help text tells the Admin to sign in as the AIAD service user of the tenant (OQ-52).
+- Given the provider sign-in, when the provider asks for an account, then the help text tells the Admin to sign in as the AIAD service user of the tenant (OQ-52 a, Tech Lead 2026-12-07 via main session).
 - Given the Jira or HubSpot OAuth path, when it runs, then the state, storage, stop and token-end criteria of REQ-096 apply in the same way.
 
 **Notes:** An OAuth token of Jira or HubSpot acts as the person who approves it. REQ-002 asks for dedicated read-only service accounts, so the Admin signs in as the service user (OQ-52).
@@ -1522,3 +1523,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-30 | Tech Lead answers to OQ-45 to OQ-49 and the AIAD-167 contact decision (recorded as OQ-50). OQ-45: defaults confirmed (REQ-003, REQ-018). OQ-46: the mapping screen uses the MOCO time entry project ID and name (new REQ-017 criterion; REQ-030 and success criteria notes). OQ-47 a: the delivery team changes the MOCO area config with the `aiad moco-areas` CLI. OQ-47 b: switching a MOCO area off stops the fetch and deletes no stored record (REQ-086 reconciliation criterion replaced, REQ-009 note). MOCO contacts: not synced or stored, but the agent may look them up live (scope, REQ-003, REQ-039). OQ-48: questions on data on hold expect "no data yet" (REQ-080). OQ-49: dated notes in the PRD and the Gate 1 record. | product-analyst |
 | 2026-12-04 | Tech Lead request (AIAD-332): REQ-038 also resolves person names to person IDs for the person filter of a metric. New criterion and note on REQ-038. No new requirement: entity resolution for questions without system IDs is the scope of REQ-038. | planner |
 | 2026-12-07 | Tech Lead decision (relayed by the main session): a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. New epic AIAD-351 with REQ-087 to REQ-097 (AIAD-352 to AIAD-362): Data sources page in the sidebar for Admins, one card per source, a guided connect dialog (access, test with plain-language result, choice of what to sync, first import), the OQ-14 rule for the first import ("Start now"), the import result and "Review clients", automatic standard dashboards, "Manage", Notion OAuth (stage 2) and Jira and HubSpot OAuth (stage 3, deferred). MOCO supports API keys only (MOCO API documentation, checked 2026-12-07). Changed: REQ-002 (in-app path; audit of connector changes), REQ-030 (Clients empty state, AIAD-348), REQ-085 (checklist links to the data steps); notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Scope, personas, goals, epics and totals updated. New open questions OQ-51 to OQ-57. The OAuth token storage and refresh need an ADR-009 amendment (solution-architect). The PRD is not changed (OQ-56). | product-analyst |
+| 2026-12-07 | Tech Lead 2026-12-07 via main session: answers to OQ-51 to OQ-57, all option (a). REQ-092 rule confirmed ("Start now" for the first import only; a later "Start now" moves the waiting import). REQ-093 look-alike rule confirmed. REQ-095: "Remove access" keeps the data and pauses the source. REQ-096 Should and REQ-097 Could. REQ-087 and REQ-076: WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8 for the Data sources page. REQ-096: one Notion public integration with one redirect URI per environment. REQ-097: service user. The PRD note is for the Tech Lead to add (the Tech Lead owns `docs/prd.md`). | planner |
