@@ -17,10 +17,10 @@ The empty state of the Clients page tells the user how clients get there today. 
 Brief: [docs/tasks/AIAD-348.md](../../tasks/AIAD-348.md) · Requirements: REQ-030 · Sprint: not planned (the Tech Lead assigns it) · Branch: `fix/AIAD-348-clients-empty-state`
 
 ## Areas likely touched
-- `frontend/src/features/client360/strings.ts` (`emptyBody`, line 55), the Clients list component that shows it, and its test (`clients-list.test.tsx`).
+- `frontend/src/features/client360/strings.ts` (`emptyBody`, line 55), the Clients list component that shows it, and its test (`clients-list.test.tsx`). The role check follows `frontend/src/components/shell/TopBar.tsx:12` (`user.roles.includes('admin')`).
 
 ## Acceptance checks
-- Given no registry client, when an Admin opens the Clients page, then the empty state says that an Admin creates clients from source records on the unlinked records page, with a link to `/unlinked-records` (REQ-030).
+- Given no registry client, when an Admin opens the Clients page, then the empty state says that an Admin creates clients from source records through the Admin registry API until the mapping screen (AIAD-191) ships, with no link: the frontend has no `/unlinked-records` route (REQ-030).
 - Given no registry client, when a user without the Admin role opens the page, then the empty state says that an Admin must create clients first, with no link to an Admin page.
 - The text names no TeamOS sync. The tests carry REQ-030 in the name.
 
