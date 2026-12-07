@@ -707,8 +707,8 @@ async def test_req043_the_handler_waits_for_a_busy_thread_and_then_gives_up(
 
 async def attempts(
     owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine, scripted: Scripted, n: int
-) -> list[dict[str, Any]]:
-    """Run the queued job n times through process(); return its row after each attempt."""
+) -> tuple[list[dict[str, Any]], str]:
+    """Run the queued job n times through process(); return its rows and the proposal ID."""
     saver = InMemorySaver()
     await run_turn(saver, model(propose("p1")), "Add it")
     (proposal,) = await pending_proposals(saver)
@@ -718,29 +718,35 @@ async def attempts(
         app_engine, settings(), turn_factory=turns(saver, scripted, callbacks=(audit,))
     )
     with owner.begin() as conn:
-        conn.execute(
+        # claim() takes any tenant's due job, so the queue holds only this one.
+        conn.execute(text("DELETE FROM app.job"))
+        job_id = conn.execute(
             text(
                 "INSERT INTO app.job (tenant_id, lane, kind, payload, max_attempts)"
-                " VALUES (:t, 'low', :k, CAST(:p AS jsonb), 2)"
+                " VALUES (:t, 'low', :k, CAST(:p AS jsonb), 2) RETURNING id"
             ),
             {
                 "t": TENANT,
                 "k": resume.KIND,
                 "p": json.dumps(job(proposal["id"]).payload),
             },
-        )
+        ).scalar_one()
     rows: list[dict[str, Any]] = []
     for _ in range(n):
         with owner.begin() as conn:
-            conn.execute(
-                text("UPDATE app.job SET run_after = now() WHERE kind = :k"), {"k": resume.KIND}
-            )
+            conn.execute(text("UPDATE app.job SET run_after = now() WHERE id = :i"), {"i": job_id})
         claimed = await claim(worker_engine, "w1", ALL_LANES, timedelta(minutes=5))
-        assert claimed is not None
+        assert claimed is not None and claimed.id == job_id
         await process(worker_engine, {resume.KIND: handler}, claimed)
         with owner.connect() as conn:
-            rows.append(dict(conn.execute(text("SELECT * FROM app.job")).mappings().one()))
-    return rows
+            rows.append(
+                dict(
+                    conn.execute(text("SELECT * FROM app.job WHERE id = :i"), {"i": job_id})
+                    .mappings()
+                    .one()
+                )
+            )
+    return rows, proposal["id"]
 
 
 @pytest.mark.integration
@@ -748,11 +754,16 @@ async def attempts(
 async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decision(
     owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
 ) -> None:
-    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2)
+    rows, proposal_id = await attempts(
+        owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2
+    )
     assert [r["status"] for r in rows] == ["queued", "failed"]
     assert rows[1]["last_error"] == "ResumeTimeoutError"
     with owner.connect() as conn:
-        status = conn.execute(text("SELECT status FROM app.widget_proposal")).scalar_one()
+        status = conn.execute(
+            text("SELECT status FROM app.widget_proposal WHERE id = :i AND tenant_id = :t"),
+            {"i": proposal_id, "t": TENANT},
+        ).scalar_one()
     assert status == "approved"
 
 
@@ -761,7 +772,7 @@ async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decisio
 async def test_req055_audit_rows_of_both_attempts_are_written(
     owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
 ) -> None:
-    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    rows, _ = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
     assert rows[1]["status"] == "done"
     with owner.connect() as conn:
         found = (
