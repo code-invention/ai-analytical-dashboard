@@ -12,12 +12,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.agent import resume
 from aiad.agent.tools.propose_widget import spec_hash
 from aiad.audit.writer import safe_request_id
 from aiad.dashboards import service
 from aiad.dashboards.service import Caller, NotFoundError
 from aiad.dashboards.spec import WidgetSpec
 from aiad.logging import get_request_id
+from aiad.sync.queue import enqueue
 
 
 class NotYourProposalError(Exception):
@@ -163,6 +165,18 @@ async def _claim(session: AsyncSession, who: Caller, row: Any, status: str) -> N
         raise ProposalStateError("The proposal was already decided.")
 
 
+async def _enqueue_resume(session: AsyncSession, who: Caller, row: Any) -> None:
+    """One agent.resume job per decided proposal, in the decision transaction (AIAD-312)."""
+    await enqueue(
+        session,
+        who.tenant_id,
+        resume.KIND,
+        resume.LANE,
+        payload=resume.resume_payload(row.id, who.user_id),
+        dedupe_key=resume.dedupe_key(row.id),
+    )
+
+
 def _pending_own(who: Caller, row: Any) -> None:
     if str(row.user_id) != who.user_id:
         raise NotYourProposalError
@@ -189,6 +203,7 @@ async def approve(
         else:
             widget = await _replace(session, who, row, spec)
         await _audit(session, who, row, "approved", widget["id"])
+        await _enqueue_resume(session, who, row)
     return widget
 
 
@@ -209,3 +224,4 @@ async def reject(session: AsyncSession, who: Caller, row: Any) -> None:
     async with session.begin_nested():
         await _claim(session, who, row, "rejected")
         await _audit(session, who, row, "rejected")
+        await _enqueue_resume(session, who, row)

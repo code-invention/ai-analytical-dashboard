@@ -2,13 +2,14 @@
 key: AIAD-312
 type: task
 title: "Wire the approval resume job: enqueue, worker registration and deploy"
-status: ready
+status: done
 parent: AIAD-55
 labels:
   - backend
   - risk:high
   - sprint-2
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/261
 ---
 ## Goal
 The wiring for the `agent.resume` job: the approve and reject decision transaction enqueues the job, the `worker` registers and runs the AIAD-309 handler, and the deploy configuration gives the `worker` what it needs. Risk: risk:high. Estimate: M.
@@ -59,3 +60,8 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 - 2026-12-04 (planner): Second review of PR #226 (e2c5f88): docs/api/openapi.yaml (409, configurable timeout) and docs/runbook.md (worker start-up settings) added to the brief; depends also on AIAD-334 (thread lock).
 - 2026-12-04 (planner): Tech Lead decision 2026-12-04 (relayed by the Orchestrator) recorded: record the REQ-081 fair-share gap in docs/architecture.md and add the cost cap check; no fair-share limiter task.
 - 2026-12-07: backlog -> ready (dependencies done)
+- 2026-12-07: ready -> in_progress
+- 2026-12-07: REQ-081 gap, decided by the Tech Lead on 2026-12-04: no fair-share limiter exists, and resumed turns run in the worker outside the api process. A resume counts toward the monthly cap (checked before each model call) but not toward the fair share. Recorded in docs/architecture.md section 6.
+- 2026-12-07: in_progress -> in_review
+- 2026-12-07 (orchestrator): Tech Lead 2026-12-07 via main session: no split. PR #261 merges as is (about 615 changed lines) when the review approves. Review of 5795d93 (APPROVE) left non-blocking findings for a follow-up item: (1) chat.py:246, the thread lock is not released if the commit of the request session fails before the response starts; (2) chat.py:278, on a disconnect during backpressure the BackgroundTask can release the lock while pump() still runs the turn; (3) worker.py:84, engines not disposed if start-up fails before the try; (4) architecture.md:79 still says a 30 s deadline instead of AI_ANSWER_TIMEOUT_SECONDS; (5) test_approval_resume.py:105, the job delete hits every tenant. IT Ops after the Dev deploy: confirm AIAD_APP_DB_PASSWORD, AI_ANSWER_TIMEOUT_SECONDS, AI_SQL_TIMEOUT_MS, AI_SQL_ROW_CAP and AI_MAX_TOOL_CALLS in the Dev .env and that the worker stays running.
+- 2026-12-07 (orchestrator): in_review -> done

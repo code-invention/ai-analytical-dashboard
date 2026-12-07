@@ -3,8 +3,8 @@
 Management only. The agent pauses on `propose_widget`; the pending proposal lives in the agent
 checkpoint of the proposing user. List reads it. Approve and reject store it in
 app.widget_proposal, check the decision against the proposing user and the spec hash, and commit
-the decision (claim, widget write as aiad_app, audit row) in one transaction. They do not resume
-the paused graph; AIAD-309 (resume through the job queue) does.
+the decision (claim, widget write as aiad_app, audit row, `agent.resume` job) in one transaction.
+They do not run the graph; the worker resumes the paused turn from the job (AIAD-309, AIAD-312).
 """
 
 import re
