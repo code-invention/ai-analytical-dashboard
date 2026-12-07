@@ -2,7 +2,7 @@
 key: AIAD-185
 type: task
 title: Ship the prebuilt Capacity and Delivery dashboard
-status: in_review
+status: done
 parent: AIAD-43
 labels:
   - frontend
@@ -41,3 +41,5 @@ Brief: [docs/tasks/AIAD-185.md](../../tasks/AIAD-185.md) · Requirements: REQ-03
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (frontend-engineer): ready -> in_progress
 - 2026-12-07 (frontend-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): PR #252 review (APPROVE, head 0186334) left non-blocking findings for the planner: (1) dimension labels (project, person, team) show as UUIDs with real data; compiler.py returns the raw IDs and nothing resolves names (also true for the per-person widgets before this PR); (3) shared file backend/src/aiad/metrics/compiler.py gained Metric.snapshot_dimension (delivery_health by project) and is not named in the PR's shared-files list; (4) no REQ-071 load-time evidence (< 2 s) for either prebuilt dashboard: cover it in the performance or hardening task. PR size 475 lines, over the 400 target (mostly tests).
+- 2026-12-07 (orchestrator): in_review -> done
