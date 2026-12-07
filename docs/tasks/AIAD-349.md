@@ -1,6 +1,6 @@
 # AIAD-349: Validate the TeamOS connector config: reject a value that is not a Notion ID, and make the connection test reject a page ID in place of a database ID
 
-**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-010 · **Labels:** backend · **Estimate:** S · **Sprint:** not planned (the Tech Lead assigns it)
+**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-010, REQ-091 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 313). Tech Lead 2026-12-07 via main session: pulled into sprint 2, before REQ-091 (the TeamOS database list AIAD-371 and the access test AIAD-368 build on it).
 **Risk:** risk:medium — It changes the contract of the Admin connector API (a new 422) and adds one read call to the TeamOS connection test. A changed config queues a reconcile that deletes data, so a wrong ID that passes today can remove TeamOS records. No auth, no migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-349-teamos-config-validation` off `development`

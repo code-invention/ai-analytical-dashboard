@@ -8,9 +8,9 @@ parent: AIAD-56
 labels:
   - backend
   - risk:high
-  - sprint-2
+  - sprint-3
 estimate: M
-rank: 2390
+rank: 3390
 ---
 ## Goal
 A `connectors/claude` module implements the contract for usage and cost at the grain decided in OQ-29 and shows its runs in `app.sync_run`.
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-189.md](../../tasks/AIAD-189.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:high, RLS and PII checks added (PR #6 review round 3)
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q7: moved to sprint 3 (rank 3390).
