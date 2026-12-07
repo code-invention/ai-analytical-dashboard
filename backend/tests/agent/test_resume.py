@@ -59,6 +59,7 @@ class Scripted(BaseChatModel):
 
     script: list[AIMessage]
     failures: int = 0
+    fail_from: int = 0  # when set, every call after the first `fail_from` raises
     slow: int = 0
     seen: list[list[BaseMessage]] = []
     calls: int = 0
@@ -78,7 +79,7 @@ class Scripted(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         self.calls += 1
-        if self.calls <= self.failures:
+        if self.calls <= self.failures or (self.fail_from and self.calls > self.fail_from):
             raise ModelDownError
         if self.calls <= self.slow:
             await asyncio.sleep(5)
@@ -296,6 +297,35 @@ async def test_req043_a_stale_proposal_calls_no_model(offline: SimpleNamespace, 
 
 
 @pytest.mark.req("REQ-043")
+@pytest.mark.parametrize("then", ["ai_message", "human_message"])
+async def test_req043_a_thread_that_went_on_after_the_result_is_not_resumed(
+    offline: SimpleNamespace, then: str
+) -> None:
+    saver = InMemorySaver()
+    await run_turn(saver, model(propose("p1")), "Add it")
+    (proposal,) = await pending_proposals(saver)
+    offline.row = decided(proposal)
+    call = AIMessage(
+        "", tool_calls=[{"name": JIRA_TOOL, "args": {"issue_key": "SYN-1"}, "id": "l1"}]
+    )
+    # The result of p1 is in the thread, then an AI message and its result; the model then fails.
+    with pytest.raises(ModelDownError):
+        await run(saver, model(call, fail_from=1), proposal)
+    if then == "human_message":
+        graph = build_graph(model(AIMessage("x")), [lookup], saver)
+        await graph.aupdate_state(
+            {"configurable": {"thread_id": THREAD}}, {"messages": [HumanMessage("Next")]}, "tools"
+        )
+    after = model(AIMessage("never"))
+    with structlog.testing.capture_logs() as logs:
+        await run(saver, after, proposal)
+    assert after.calls == 0
+    assert [e["reason"] for e in logs if e["event"] == "agent_resume_skipped"] == [
+        "nothing_to_resume"
+    ]
+
+
+@pytest.mark.req("REQ-043")
 async def test_req043_a_retry_after_a_model_error_continues_from_the_checkpoint(
     offline: SimpleNamespace,
 ) -> None:
@@ -325,7 +355,7 @@ async def test_req043_a_second_run_after_the_reply_is_a_no_op(offline: SimpleNam
 
 
 @pytest.mark.req("REQ-043")
-async def test_req035_the_handler_waits_for_the_lock_up_to_the_answer_timeout_plus_margin(
+async def test_req043_the_handler_waits_for_the_lock_up_to_the_answer_timeout_plus_margin(
     offline: SimpleNamespace,
 ) -> None:
     saver = InMemorySaver()
@@ -632,7 +662,7 @@ async def test_req066_req067_rls_hides_what_the_user_may_not_resume(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-043")
-async def test_req035_the_handler_waits_for_a_busy_thread_and_then_gives_up(
+async def test_req043_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     owner: Engine, app_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     saver = InMemorySaver()
