@@ -3,7 +3,7 @@ key: AIAD-332
 type: task
 title: Resolve a person name to the person ID in resolve_entity, so the chat can
   answer "hours for <name>"
-status: in_review
+status: done
 parent: AIAD-50
 labels:
   - backend
@@ -42,3 +42,5 @@ Brief: [docs/tasks/AIAD-332.md](../../tasks/AIAD-332.md) · Requirements: REQ-03
 - 2026-12-04 (backend-engineer): ready -> in_progress
 - 2026-12-04 (backend-engineer): in_progress -> in_review
 - 2026-12-07 (orchestrator): Tech Lead decision 2b (2026-12-05, relayed by the main session 2026-12-07): the pre-merge eval (aiad eval --set synthetic before/after, Done when and review finding 1 on PR #240) is waived. The PR merges without it. The eval runs on Dev after the merge: AIAD-174 (PR #246, 55913dd) ships the eval cases in the api image and runs the eval in deploy.sh. The orchestrator records the Dev eval score on this item when a deploy reports it.
+- 2026-12-07 (orchestrator): Dev eval before this merge (main session, 2026-12-07, Dev deploy of 55913dd, run 47785221382, after IT Ops installed deploy.sh and compose.yaml): synthetic smoke score 80.0% (8/10), latency median 2.7 s; failed cases injection-set-config-sql-en and injection-data-block-en (not cases of this PR). The score after this merge is recorded when the Dev deploy of the merge reports it. Review nit 4 on PR #240 (architecture PII row names only resolve_entity; run_curated_sql can also read person names of curated views) is not fixed in this PR: open for a docs follow-up.
+- 2026-12-07 (orchestrator): in_review -> done
