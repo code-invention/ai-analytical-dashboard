@@ -18,6 +18,9 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY alembic.ini ./
 COPY migrations ./migrations
+# Synthetic evaluation cases (ADR-008) from the named build context `eval` (the repository `eval/` directory).
+COPY --from=eval cases /app/eval/cases
+ENV EVAL_CASES_DIR=/app/eval/cases
 USER aiad
 EXPOSE 8000
 CMD ["uvicorn", "aiad.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

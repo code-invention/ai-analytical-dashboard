@@ -64,14 +64,20 @@ collect_images() {
 # Accept the forms Compose accepts: quotes, trailing spaces, a comment, CRLF.
 # A line that is present but malformed fails the step, so a typo cannot start the full set.
 EVAL_CASES_RE="^EVAL_SMOKE_CASES=(\"[0-9]+\"|'[0-9]+'|[0-9]+)[[:space:]]*(#.*)?$"
+NO_CASES_WARNING="WARNING: no evaluation cases found"
 run_eval() {
-  local n=0 line
+  local n=0 line out
   line=$(grep -E '^EVAL_SMOKE_CASES=' .env 2>/dev/null | tail -n1 | tr -d '\r') || true
   if [[ -n "$line" ]]; then
     [[ "$line" =~ $EVAL_CASES_RE ]] || { echo "deploy: EVAL_SMOKE_CASES in .env is not a number" >&2; return 1; }
     n=${BASH_REMATCH[1]//[\"\']/}
   fi
-  docker compose exec -T api aiad eval --cases "$n"
+  # The CLI exits 0 when it finds no cases; that is a failed run here (AIAD-173 ships the cases).
+  out=$(docker compose exec -T api aiad eval --cases "$n") || { printf '%s
+' "$out" >&2; return 1; }
+  printf '%s
+' "$out" >&2
+  ! grep -qF "$NO_CASES_WARNING" <<<"$out"
 }
 
 [[ $status == ok ]] && step pull docker compose pull
@@ -79,10 +85,7 @@ run_eval() {
 [[ $status == ok ]] && step up docker compose up -d
 [[ $status == ok ]] && step health health_check
 [[ $status == ok ]] && { collect_images || { echo "deploy: image digests not found" >&2; status=failed; }; }
-# The eval CLI lands in a later task; skip until `aiad eval` exists in the api image.
-if [[ $status == ok ]] && docker compose exec -T api aiad eval --help >/dev/null 2>&1; then
-  step eval run_eval
-fi
+[[ $status == ok ]] && step eval run_eval
 
 # Data status (AIAD-315): counts, states and error classes only. Both blocks are best effort and
 # never change the deploy status; a failure gives null and a warning on stderr.
