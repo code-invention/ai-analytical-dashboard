@@ -2,7 +2,7 @@
 key: AIAD-187
 type: task
 title: Run axe-core on every page and the E2E suite on Chromium and Firefox in CI
-status: in_review
+status: done
 parent: AIAD-88
 labels:
   - qa
@@ -42,3 +42,5 @@ Brief: [docs/tasks/AIAD-187.md](../../tasks/AIAD-187.md) · Requirements: REQ-07
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (qa-engineer): ready -> in_progress
 - 2026-12-07 (qa-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): PR #256 review (APPROVE, head 7ededb4) left non-blocking findings for a follow-up: (1) the English-only regex needs two dots, so a two-part key like strings.navOverview passes; (2) the route guard matches only single-quoted path: '...'; accept double quotes and template literals; (3) the Firefox axe skip should point at AIAD-295 (the crash bug), not AIAD-318 to 322.
+- 2026-12-07 (orchestrator): in_review -> done
