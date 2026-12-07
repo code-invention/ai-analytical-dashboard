@@ -36,6 +36,7 @@ export const client360Strings = {
   deliveryColumns: ['Project', 'Open issues', 'Overdue', 'Overdue share', 'Sprint completion', 'Open bugs'],
   sources: { moco: 'MOCO', jira: 'Jira', teamos: 'TeamOS', hubspot: 'HubSpot' },
   openLink: (title: string) => `Open ${title} in TeamOS`,
+  openRecord: (source: string, name: string) => `Open ${name} in ${source}`,
   edited: (date: string) => `edited ${date}`,
 };
 

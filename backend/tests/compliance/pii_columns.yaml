@@ -3,6 +3,7 @@
 # contain. A new column whose name suggests personal data fails test_pii_inventory.py until
 # it is listed here (personal) or under reviewed_not_personal, with the reviewer's decision.
 personal:
+  curated.v_entity_name.name: "`core.person`"
   agent.checkpoint_blobs.blob: "`agent` checkpointer tables"
   agent.checkpoint_writes.blob: "`agent` checkpointer tables"
   agent.checkpoints.checkpoint: "`agent` checkpointer tables"
@@ -59,7 +60,6 @@ reviewed_not_personal:
   - core.sprint.name
   - core.task.name
   - core.team.name
-  - curated.v_entity_name.name
   - curated.v_client_360_deal.deal_name
   - curated.v_client_360_delivery.project_name
   - curated.v_client_360_link.link_name
