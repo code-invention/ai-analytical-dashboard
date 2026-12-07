@@ -91,3 +91,19 @@ def test_req068_worker_loads_both_db_roles_without_session_secret_and_api_refuse
     assert settings.worker_database_url().password == "worker-pw"  # noqa: S105
     with pytest.raises(ValueError, match="SESSION_SECRET"):
         create_app(settings)
+
+
+@pytest.mark.req("REQ-009")
+def test_req_009_reconcile_max_delete_percent_defaults_to_20_and_reads_the_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings(aiad_env="dev").reconcile_max_delete_percent == 20
+    monkeypatch.setenv("RECONCILE_MAX_DELETE_PERCENT", "50")
+    assert Settings(aiad_env="dev").reconcile_max_delete_percent == 50
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.parametrize("value", [0, 101])
+def test_req_009_reconcile_max_delete_percent_outside_1_to_100_is_rejected(value: int) -> None:
+    with pytest.raises(ValidationError, match="reconcile_max_delete_percent"):
+        Settings(aiad_env="dev", reconcile_max_delete_percent=value)

@@ -13,6 +13,11 @@ Rules that keep the delete safe:
   sync wrote while the listing ran is not removed.
 - The excluded-pages list is read at purge time, in the purge transaction, so a page added while
   a reconcile runs is still purged (AIAD-135).
+- Mass-delete guard (AIAD-351): if the listing would delete more than `max_delete_percent` of the
+  stored rows of any entity, nothing is deleted except the excluded pages (REQ-057). The run ends
+  `failed` with `error = MassDeleteStopped` and the counts. An entity with fewer than
+  MIN_DELETE_ROWS rows to delete is ignored, unless all its rows would go. A job that carries the
+  ID of a stopped run deletes up to the `toDelete` count of that run, not more.
 """
 
 import uuid
@@ -56,6 +61,8 @@ CORE_TABLES: Mapping[tuple[str, str], str] = {
     ("hubspot", "company"): "core.company",
     ("hubspot", "deal"): "core.deal",
 }
+# The guard ignores an entity with fewer rows to delete, unless all of its rows would go.
+MIN_DELETE_ROWS = 5
 # Entities whose text is indexed as chunks `<source_id>:<n>` in core.document_chunk.
 CHUNKED = frozenset({("notion", "document"), ("jira", "issue")})
 # TeamOS stores a page as a client, a project and a document row under the same page ID.
@@ -68,6 +75,11 @@ _EXCLUDED = text("SELECT page_id FROM app.excluded_page")
 _STORED = text(
     "SELECT source_id, synced_at < :started AS settled FROM raw.record"
     " WHERE tenant_id = current_setting('app.tenant_id') AND source = :s AND entity = :e"
+)
+_CONFIRMED = text(
+    "SELECT counts -> :e ->> 'toDelete' FROM app.sync_run WHERE id = :id"
+    " AND tenant_id = current_setting('app.tenant_id') AND source = :s"
+    " AND job_type = 'reconcile' AND error = 'MassDeleteStopped'"
 )
 _DELETE_RAW = text(
     "DELETE FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
@@ -123,6 +135,23 @@ _UNLINK_SOURCE = tuple(
 class Purged:
     raw: int = 0
     core: int = 0
+
+
+@dataclass
+class PurgeResult:
+    purged: dict[str, Purged]
+    # entity -> (stored rows, rows the listing would delete), for the listed entities
+    shares: dict[str, tuple[int, int]]
+    stopped: bool
+
+
+class MassDeleteStopped(Exception):
+    """The listing would delete too many rows. Carries counts only, no record content."""
+
+    def __init__(self, run_id: uuid.UUID | None, entities: Mapping[str, Mapping[str, int]]):
+        super().__init__("reconcile stopped by the mass-delete guard")
+        self.run_id = run_id
+        self.entities = entities
 
 
 async def _core_ids(
@@ -183,26 +212,32 @@ async def _delete_people(session: AsyncSession, source: str, ids: list[str]) -> 
 
 async def _stale(
     session: AsyncSession, source: str, entity: str, keep: frozenset[str], started: datetime
-) -> set[str]:
-    rows = await session.execute(_STORED, {"s": source, "e": entity, "started": started})
-    return {row.source_id for row in rows if row.settled and row.source_id not in keep}
+) -> tuple[int, set[str]]:
+    rows = list(await session.execute(_STORED, {"s": source, "e": entity, "started": started}))
+    stale = {row.source_id for row in rows if row.settled and row.source_id not in keep}
+    return len(rows), stale
 
 
-async def _purge(
-    session: AsyncSession,
-    source: str,
-    listed: Mapping[str, frozenset[str]],
-    started: datetime,
+def _trips(stored: int, stale: int, max_percent: int) -> bool:
+    if stored == 0 or stale == 0:
+        return False
+    return stale * 100 > stored * max_percent and (stale >= MIN_DELETE_ROWS or stale == stored)
+
+
+async def _allowed(
+    session: AsyncSession, source: str, entity: str, stale: int, run_id: uuid.UUID | None
+) -> bool:
+    """True when a stopped run that an Admin confirmed recorded at least this many rows."""
+    if run_id is None:
+        return False
+    params = {"e": entity, "id": run_id, "s": source}
+    recorded = (await session.execute(_CONFIRMED, params)).scalar_one_or_none()
+    return recorded is not None and stale <= int(recorded)
+
+
+async def _delete(
+    session: AsyncSession, source: str, stale: Mapping[str, set[str]]
 ) -> dict[str, Purged]:
-    stale = {
-        entity: await _stale(session, source, entity, keep, started)
-        for entity, keep in listed.items()
-    }
-    if source == TEAMOS_SOURCE:
-        # Read now, not when the job was queued: a page added during the run is purged too.
-        excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
-        for entity in PAGE_ENTITIES:
-            stale.setdefault(entity, set()).update(excluded)
     purged: dict[str, Purged] = {}
     for entity, found in stale.items():
         if not found:
@@ -230,8 +265,50 @@ async def _purge(
     return purged
 
 
+async def _purge(
+    session: AsyncSession,
+    source: str,
+    listed: Mapping[str, frozenset[str]],
+    started: datetime,
+    max_delete_percent: int,
+    confirmed_run_id: uuid.UUID | None,
+) -> PurgeResult:
+    stale: dict[str, set[str]] = {}
+    shares: dict[str, tuple[int, int]] = {}
+    excluded: set[str] = set()
+    if source == TEAMOS_SOURCE:
+        # Read now, not when the job was queued: a page added during the run is purged too.
+        excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
+    stopped = False
+    for entity, keep in listed.items():
+        stored, found = await _stale(session, source, entity, keep, started)
+        stale[entity] = found
+        # An Admin excluded these pages on purpose (REQ-057): they never count toward the share.
+        counted = len(found - excluded) if entity in PAGE_ENTITIES else len(found)
+        shares[entity] = (stored, counted)
+        if _trips(stored, counted, max_delete_percent) and not await _allowed(
+            session, source, entity, counted, confirmed_run_id
+        ):
+            stopped = True
+    for entity in PAGE_ENTITIES:
+        if excluded:
+            stale.setdefault(entity, set()).update(excluded)
+    if stopped:
+        # Only the excluded pages go; the commit of this transaction keeps that purge.
+        stale = {
+            e: (found & excluded if e in PAGE_ENTITIES else set()) for e, found in stale.items()
+        }
+    return PurgeResult(await _delete(session, source, stale), shares, stopped)
+
+
 async def run_reconcile(
-    engine: AsyncEngine, tenant_id: str, source: str, open_connector: OpenConnector
+    engine: AsyncEngine,
+    tenant_id: str,
+    source: str,
+    open_connector: OpenConnector,
+    *,
+    max_delete_percent: int,
+    confirmed_run_id: uuid.UUID | None = None,
 ) -> None:
     async def clock(session: AsyncSession) -> datetime:
         now: datetime = (await session.execute(_NOW)).scalar_one()
@@ -249,10 +326,23 @@ async def run_reconcile(
         if unknown:
             raise ValueError(f"reconcile listed undeclared entities: {', '.join(unknown)}")
 
-        async def purge(session: AsyncSession) -> dict[str, Purged]:
-            return await _purge(session, source, listed, started)
+        async def purge(session: AsyncSession) -> PurgeResult:
+            return await _purge(
+                session, source, listed, started, max_delete_percent, confirmed_run_id
+            )
 
-        purged = await run_job(engine, tenant_id, purge)
+        result = await run_job(engine, tenant_id, purge)
+        purged = result.purged
+        if result.stopped:
+            for entity in listed.keys() | purged.keys():
+                stored, to_delete = result.shares.get(entity, (0, 0))
+                deleted = purged.get(entity, Purged()).raw
+                counts.by_entity[entity] = {
+                    "stored": stored,
+                    "toDelete": to_delete,
+                    "deleted": deleted,
+                }
+            raise MassDeleteStopped(counts.run_id, counts.by_entity)
         for entity in listed.keys() | purged.keys():
             done = purged.get(entity, Purged())
             kept = len(listed.get(entity, ()))
@@ -266,10 +356,37 @@ async def run_reconcile(
         )
 
 
-def make_reconcile_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:
+def _confirmed_run_id(payload: Mapping[str, object]) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(payload["confirmedRunId"]))
+    except (KeyError, ValueError):
+        return None  # an unknown ID confirms nothing: the guard decides as without one
+
+
+def make_reconcile_handler(
+    engine: AsyncEngine, open_connector: OpenConnector, max_delete_percent: int
+) -> Handler:
     """The `sync.reconcile` handler; it runs its own transactions, not the job session."""
 
     async def handle(_: AsyncSession, job: Job) -> None:
-        await run_reconcile(engine, job.tenant_id, str(job.payload["source"]), open_connector)
+        source = str(job.payload["source"])
+        try:
+            await run_reconcile(
+                engine,
+                job.tenant_id,
+                source,
+                open_connector,
+                max_delete_percent=max_delete_percent,
+                confirmed_run_id=_confirmed_run_id(job.payload),
+            )
+        except MassDeleteStopped as stopped:
+            # No retry: it would only stop again and write more failed runs.
+            log.warning(
+                "reconcile_stopped",
+                tenant_id=job.tenant_id,
+                source=source,
+                run_id=str(stopped.run_id),
+                entities=stopped.entities,
+            )
 
     return handle

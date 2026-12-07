@@ -3,7 +3,7 @@ key: AIAD-351
 type: task
 title: Stop a reconcile that would delete more than a set share of a source's
   rows (mass-delete guard in the worker)
-status: ready
+status: in_progress
 parent: AIAD-21
 labels:
   - backend
@@ -40,3 +40,4 @@ Requirements: REQ-009, REQ-010, REQ-057, REQ-058, REQ-077 · Risk: risk:high (de
 - 2026-12-07 (planner): Review of PR #263 (head cf115fc): compose uses ${RECONCILE_MAX_DELETE_PERCENT:-20}, because the .env files on the VM do not have the name yet and an empty value stops the worker. A compose test checks the default. Goal says 'any entity of a source'.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: the check runs per entity type, confirmed. The other three guard questions (minimum row count, purge of excluded pages when the guard stops a run, a Jira deselect that stops until an Admin confirms) are open; the brief marks each one 'Proposal, awaiting Tech Lead approval' with a recommendation: (b) minimum of 5 rows unless all rows go, (a) purge excluded pages anyway (REQ-057), (b) the deselect dialog confirms the deselected projects only.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: the guard checks each entity type (confirmed). Q1 (b): ignore an entity when fewer than 5 rows would go, unless all would go. Q2 (a): purge excluded TeamOS pages also when the guard stops. Q3 (b): the confirmed deselect in the dialog counts as the confirmation for the deselected projects only; split out to AIAD-383 because the dialog does not exist yet. Brief and item updated, including the PR #263 review notes (Q2 wording, .env.example fallback).
+- 2026-12-07: ready -> in_progress

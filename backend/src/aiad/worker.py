@@ -69,7 +69,9 @@ def build_registry(
         "people.match": handle_people_match,
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
-        RECONCILE: make_reconcile_handler(engine, open_connector),
+        RECONCILE: make_reconcile_handler(
+            engine, open_connector, settings.reconcile_max_delete_percent
+        ),
     }
     if app_engine is not None:
         registry[AGENT_RESUME] = make_resume_handler(app_engine, settings)
