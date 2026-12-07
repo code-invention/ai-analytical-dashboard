@@ -3,7 +3,7 @@ key: AIAD-174
 type: task
 title: "Run the evaluation in the deploy script: 10-case smoke on Dev, full set
   on Staging"
-status: in_progress
+status: done
 parent: AIAD-53
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2240
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/246
 ---
 ## Goal
 The deploy script runs `aiad eval` inside the environment after the health check (Dev `EVAL_SMOKE_CASES=10`, Staging and Production full synthetic set) and fails the deploy on a failed run. The Staging management set per onboarded tenant is out of scope (see the brief): REQ-080's per-tenant Staging criterion stays partial until a follow-up item exists.
@@ -41,3 +42,4 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 - 2026-12-03 (backend-engineer): PR #194 review: the deploy eval step runs aiad eval inside a container that has the worker database password (AIAD_WORKER_DB_PASSWORD) and, for --set management, the owner password (AIAD_OWNER_DB_PASSWORD). The api service in deploy/compose.yaml has neither today. With no cases the command opens no engine and exits 0, so it does not crash, but real runs need those passwords.
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (devops-engineer): ready -> in_progress
+- 2026-12-07 (orchestrator): in_progress -> done
