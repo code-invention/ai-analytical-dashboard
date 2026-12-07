@@ -451,6 +451,9 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
             conn.execute(text(f"DELETE FROM app.{table} WHERE tenant_id LIKE 'resume-%'"))  # noqa: S608
         conn.execute(text("DELETE FROM app.user_account WHERE tenant_id LIKE 'resume-%'"))
         conn.execute(text("DELETE FROM app.tenant WHERE tenant_id LIKE 'resume-%'"))
+        # test_live_lookup scans every checkpoint row for data blocks, so leave none behind.
+        for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes"):
+            conn.execute(text(f"DELETE FROM agent.{table} WHERE thread_id = :t"), {"t": THREAD})  # noqa: S608
 
     with engine.begin() as conn:
         wipe(conn)
