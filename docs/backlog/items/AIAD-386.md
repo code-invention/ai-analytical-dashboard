@@ -14,15 +14,17 @@ rank: 2905
 ## Goal
 A Management user who signs in for the first time after the standard dashboards exist sees them as shared.
 
-Brief: [docs/tasks/AIAD-386.md](../../tasks/AIAD-386.md) · Requirements: REQ-094, REQ-052 · Risk: risk:high · Estimate: S · Sprint: 3 (rank 2905) · Branch: `feat/AIAD-386-share-prebuilt-at-sign-in` · Approx. lines: 160 · Tokens: ≈0.6M
+Brief: [docs/tasks/AIAD-386.md](../../tasks/AIAD-386.md) · Requirements: REQ-094, REQ-052 · Risk: risk:high · Estimate: S · Sprint: 3 (rank 2905) · Branch: `feat/AIAD-386-share-prebuilt-at-sign-in` · Approx. lines: 180 · Tokens: ≈0.6M
 
 ## Areas likely touched
 - `backend/src/aiad/dashboards/prebuilt/__init__.py`
 - `backend/src/aiad/auth/`
+- `backend/migrations/versions/` (new migration for the function)
 
 ## Acceptance checks
 - Given existing prebuilt dashboards and a new Management user, when the user signs in, then both dashboards are shared with the user once (REQ-094).
 - Given a user without the Management role, then no share is added (REQ-052).
+- Given a direct call of the function in a session with the `admin` role only, then it shares nothing; EXECUTE is revoked from PUBLIC and granted to `aiad_app` only (REQ-052).
 - End-to-end check: `cd backend && uv run pytest -q tests/auth tests/dashboards`
 
 ## Dependencies

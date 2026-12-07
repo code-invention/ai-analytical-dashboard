@@ -6,7 +6,7 @@ status: backlog
 parent: AIAD-363
 labels:
   - backend
-  - risk:medium
+  - risk:high
 ---
 As a Management user, I want the standard dashboards to be there after the first data arrives, so that I can use AIAD without a setup step by IT Operations.
 

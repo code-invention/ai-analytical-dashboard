@@ -7,6 +7,7 @@ parent: AIAD-363
 labels:
   - frontend
   - backend
+  - risk:high
 ---
 As an Admin, I want one card per source with its status, its last sync and its record counts, so that I see at once which sources work and what I must do next.
 

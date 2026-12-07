@@ -16,7 +16,7 @@ An Admin sees the newest stopped reconcile of a source with the rows per entity 
 
 Brief: [docs/tasks/AIAD-352.md](../../tasks/AIAD-352.md).
 
-Requirements: REQ-009, REQ-010, REQ-058 · Risk: risk:high (Admin authorization path that releases a delete of personal data) · Estimate: M · Sprint: 2 (rank 312)
+Requirements: REQ-009, REQ-010, REQ-058, REQ-095, REQ-002 · Risk: risk:high (Admin authorization path that releases a delete of personal data) · Estimate: M · Sprint: 2 (rank 312)
 
 ## Areas likely touched
 - `backend/src/aiad/admin/connectors.py`, `docs/api/openapi.yaml`, `docs/runbook.md`, `backend/tests/admin/test_reconcile_confirm.py` (new)

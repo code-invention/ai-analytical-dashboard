@@ -327,7 +327,9 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 **Choose what to sync (REQ-091)**
 
 - `GET /api/admin/connectors/teamos/databases` returns the title, the parent title and the ID of each Notion database that the stored access can read (Notion search with the database filter).
-- `POST /api/admin/connectors/teamos/resolve-link` with `{url}` returns `{id, title}`, or 422 with a failure class (for example `not_a_database`). The API takes the ID from the link text and reads the database through the fixed Notion API host. It never fetches the pasted URL (§8 A10).
+- Excluded pages (REQ-057): both endpoints use the ancestor check of the TeamOS connector (`_is_excluded` in `connectors/teamos/connector.py`). It fails closed. The list skips a database when the database or one of its ancestors is on the excluded list, or when an ancestor cannot be read. The check runs before the API uses any title. The API never returns or logs the title, parent title or ID of a skipped database, or the title of an excluded page. The log holds a count of skipped databases only.
+- The titles are read live for the dialog and are not stored (§9).
+- `POST /api/admin/connectors/teamos/resolve-link` with `{url}` returns `{id, title}`, or 422 with a failure class (for example `not_a_database`, or `excluded_page` for a database under an excluded page, without its title). The API takes the ID from the link text and reads the database through the fixed Notion API host. It never fetches the pasted URL (§8 A10).
 - Jira uses `GET /api/admin/connectors/jira/projects` (TAL cannot be selected). MOCO and HubSpot have nothing to choose.
 - `PUT /api/admin/connectors/{source}` saves the selection as today (§5.0).
 
@@ -350,7 +352,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - `GET /api/admin/registry/clients/review?source=` returns the unlinked client records of the source, with look-alike groups and hints.
 - `POST /api/admin/registry/clients/from-source` with `{source, sourceIds[]}` returns `{created, unchanged}`. It uses one transaction per record through the AIAD-291 functions (migration 0030, `admin/registry.py`). A record that another Admin linked in the meantime counts as unchanged.
 - Look-alike rule: compare names after case folding, removal of whitespace and punctuation, and removal of a fixed list of trailing legal-form endings (for example GmbH, AG, KG, SE, UG, Ltd, Inc, LLC, "& Co.", "GmbH & Co. KG"). Synthetic example: "Example Client GmbH" and "Example-Client GmbH" look alike.
-- The names of the source client records are the only business data that an Admin sees on this page (REQ-087, REQ-053).
+- On this page an Admin sees two kinds of business data only: the names of the source client records in "Review clients", and the titles of the readable TeamOS databases and their parent pages in the connect dialog (live, not stored; databases under excluded pages are skipped). Both are in §9 (REQ-087, REQ-053).
 
 **Standard dashboards (REQ-094)**
 
@@ -468,7 +470,9 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | TeamOS page text (may name client contacts) | Notion | `core.document`, `core.document_chunk` | Management | While shared and not excluded; excluded pages removed nightly |
 | Raw source payloads (may hold names, emails, free text) | Jira, TeamOS (Notion), HubSpot, MOCO | `raw.record` | Management of the tenant (through curated views only) | Only for stored entities; removed with the source record |
 | TeamOS project team (Notion user IDs, roles) | Notion | `raw.record` (later `core.team_member`) | Management | While shared and not excluded |
-| TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management | While shared and not excluded |
+| TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management; the Admin sees the titles of readable databases and their parent pages live (next row), never other page titles | While shared and not excluded |
+| TeamOS database title and parent page title (may name a client) | Notion | Not stored: read live for the connect dialog (§5.2, REQ-091) | Admin of the tenant in the connect dialog (Admin-only endpoints); databases under an excluded page are skipped (REQ-057) | Not stored |
+| Source client record name (may name a person, for example a sole trader) | The connected sources (for example TeamOS, HubSpot) | `core.client`, `raw.record` | Management; the Admin in "Review clients" (§5.2, REQ-093) and on the link-suggestion screen (row below) | While the source has it |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management; the Admin reads the reason and both record names through two SECURITY DEFINER functions (migration 0027) | Until the suggestion is confirmed or rejected, then follows the link |
 | Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
 | App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |

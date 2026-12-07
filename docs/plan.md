@@ -493,7 +493,7 @@ An Admin connects MOCO, TeamOS, Jira and HubSpot with an API key on the Data sou
 | 317 | AIAD-369 | Add the dialog, stepper and toast components from design board 05 | risk:low | M | none | 300 | 0.9M | 65.9M |
 | 318 | AIAD-370 | Add the connect API: test the unsaved access and save it only after a pass | risk:high | M | AIAD-367, AIAD-368 | 320 | 1.3M | 67.2M |
 | 319 | AIAD-202 | Build the Data sources page: Admin sidebar entry, route and one card per source | risk:medium | M | AIAD-201 | 380 | 1.3M | 68.5M |
-| 320 | AIAD-371 | List the Notion databases of the TeamOS access and resolve a pasted Notion link | risk:medium | M | AIAD-349, AIAD-368 | 300 | 1M | 69.5M |
+| 320 | AIAD-371 | List the Notion databases of the TeamOS access and resolve a pasted Notion link | risk:medium | M | AIAD-349, AIAD-368 | 340 | 1M | 69.5M |
 | 321 | AIAD-372 | Start the first import after business hours or now (OQ-51 a), with audit | risk:medium | S | AIAD-367 | 160 | 0.6M | 70.1M |
 | 322 | AIAD-373 | Build the connect dialog: access and test steps for the API key path | risk:medium | M | AIAD-369, AIAD-370, AIAD-202 | 390 | 1.3M | 71.4M |
 | 323 | AIAD-374 | Add the "Choose what to sync" and "First import" steps to the connect dialog | risk:medium | M | AIAD-373, AIAD-371, AIAD-372 | 390 | 1.3M | 72.7M |
@@ -523,7 +523,7 @@ The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this plannin
 | 2902.5 | AIAD-383 | Count a confirmed Jira deselect in "Change what to sync" as the reconcile guard confirmation (deselected projects only) | risk:high | M | AIAD-351, AIAD-352, AIAD-382 | 260 | 1.3M |
 | 2903 | AIAD-384 | Connect TeamOS with Notion OAuth: start, callback with state check and encrypted token storage | risk:high | M | AIAD-379, AIAD-380, AIAD-370 | 390 | 1.3M |
 | 2904 | AIAD-385 | Add "Connect with Notion" to step 1 of the connect dialog | risk:high | S | AIAD-384, AIAD-373 | 150 | 0.6M |
-| 2905 | AIAD-386 | Share the standard dashboards with a Management user at the first sign-in | risk:high | S | AIAD-377 | 160 | 0.6M |
+| 2905 | AIAD-386 | Share the standard dashboards with a Management user at the first sign-in | risk:high | S | AIAD-377 | 180 | 0.6M |
 | 2906 | AIAD-387 | Build the project mapping screen: link MOCO time-entry and Jira projects to AIAD projects | risk:low | M | AIAD-191 | 350 | 1.2M |
 | 2907 | AIAD-388 | Build the people mapping screen: unmatched people and the manual override | risk:low | M | AIAD-191 | 330 | 1.2M |
 | 2908 | AIAD-389 | E2E: connect a source, choose what to sync, start the first import and review clients (Chromium and Firefox) | risk:low | M | AIAD-374, AIAD-376, AIAD-378 | 300 | 1M |

@@ -1,6 +1,6 @@
 # AIAD-352: Let an Admin review and confirm a stopped reconcile through the admin API
 
-**Story:** AIAD-21 · **Requirement IDs:** REQ-009, REQ-010, REQ-058 · **Labels:** backend · **Estimate:** M · **Sprint:** 2 (rank 312)
+**Story:** AIAD-21 · **Requirement IDs:** REQ-009, REQ-010, REQ-058, REQ-095, REQ-002 · **Labels:** backend · **Estimate:** M · **Sprint:** 2 (rank 312)
 **Risk:** risk:high — The endpoint lets an Admin release a delete of stored records (personal data) that the mass-delete guard stopped. A wrong check lets a non-Admin, another tenant or a stale confirmation release a mass delete. It is an authorization path on the Admin API. No migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-351, AIAD-367
 **Branch:** `feat/AIAD-352-confirm-stopped-reconcile` off `development`
