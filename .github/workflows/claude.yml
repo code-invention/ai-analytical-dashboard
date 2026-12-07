@@ -45,9 +45,12 @@ jobs:
 
             Use the code-reviewer subagent to review this pull request against CLAUDE.md
             and the linked work item. Post one PR comment that starts with the heading
-            "## Code review" (the /fix-review command finds the review by it), then the
+            "## Code review" (the /fix-review command finds the review by it), then a line
+            "Reviewed head: <sha>" with the full 40-character PR head SHA (read it with
+            `gh pr view <n> --json headRefOid` before you read the diff, and copy it
+            unchanged; never a short SHA: the merge checklist needs the full SHA), then the
             verdict (APPROVE or REQUEST_CHANGES), the risk level and the numbered findings,
-            with inline comments for specific lines.
+            with inline comments for specific lines. Use `gh pr comment`, never `gh pr review`.
             If the repository contains a `.template-only` file, it is the agent-team template itself:
             template maintenance has no work item, so don't flag a missing ticket key or work item.
           claude_args: |
