@@ -52,6 +52,7 @@ export const chatStrings = {
   reject: 'Reject',
   proposalApproved: 'Approved. The widget is on your dashboard.',
   proposalRejected: 'Rejected. Your dashboard is unchanged.',
+  proposalFinal: 'This proposal can no longer be decided. Ask the AI for a new proposal.',
   proposalFailed: 'The decision could not be saved. Try again.',
   ago: {
     now: 'just now',

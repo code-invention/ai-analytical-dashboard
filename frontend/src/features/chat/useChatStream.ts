@@ -9,7 +9,7 @@ export interface ChatMessage {
   steps: string[];
   widgets: unknown[];
   sources?: unknown;
-  proposal?: unknown;
+  proposals?: unknown[];
   error?: string;
 }
 
@@ -107,7 +107,7 @@ export function useChatStream(sessionId: string, history: ChatMessage[], dashboa
               widgets: [...a.widgets, event.widget!],
             }));
           else if (event.event === 'proposal' && event.proposal)
-            patchAnswer((a) => ({ ...a, proposal: event.proposal }));
+            patchAnswer((a) => ({ ...a, proposals: [...(a.proposals ?? []), event.proposal] }));
           else if (event.event === 'sources' && event.sources) patchAnswer((a) => ({ ...a, sources: event.sources }));
           else if (event.event === 'error') patchAnswer((a) => ({ ...a, error: event.text ?? s.interrupted }));
           else if (event.event === 'done') finished = true;

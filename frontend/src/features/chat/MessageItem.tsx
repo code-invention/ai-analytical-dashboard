@@ -48,7 +48,6 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
       </li>
     );
   }
-  const proposal = asProposal(message.proposal);
   return (
     <li className="flex flex-col gap-2">
       <p className="flex items-center gap-2 text-label text-text-secondary">
@@ -68,7 +67,10 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
           <ChatWidget spec={widget} />
         </div>
       ))}
-      {proposal && <ProposalCard proposal={proposal} />}
+      {(message.proposals ?? []).map((raw, i) => {
+        const proposal = asProposal(raw);
+        return proposal && <ProposalCard key={proposal.id + i} proposal={proposal} />;
+      })}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.text && !busy && (
         <div>

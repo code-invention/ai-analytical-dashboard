@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/api/client';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -7,41 +7,49 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { ChatWidget } from './ChatWidget';
 import { chatStrings as s } from './strings';
 
-// The `proposal` stream event (REQ-042). The event is untrusted: asProposal checks the fields.
+// The `proposal` stream event: the API WidgetProposal (docs/api/openapi.yaml, REQ-042).
+// The event is untrusted: asProposal checks the fields.
 export interface Proposal {
   id: string;
-  spec: unknown;
+  proposed: unknown;
   specHash: string;
   dashboardId: string;
-  currentSpec: unknown;
+  current: unknown;
 }
 
-type Phase = 'idle' | 'busy' | 'approved' | 'rejected' | 'failed';
+type Phase = 'idle' | 'busy' | 'approved' | 'rejected' | 'retry' | 'final';
 
 export function asProposal(value: unknown): Proposal | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
   if (
     typeof v.id !== 'string' ||
-    typeof v.spec_hash !== 'string' ||
-    typeof v.spec !== 'object' ||
-    !v.spec
+    typeof v.specHash !== 'string' ||
+    typeof v.proposed !== 'object' ||
+    !v.proposed
   )
     return null;
   return {
     id: v.id,
-    spec: v.spec,
-    specHash: v.spec_hash,
-    dashboardId: typeof v.dashboard_id === 'string' ? v.dashboard_id : '',
-    currentSpec: v.current_spec ?? null,
+    proposed: v.proposed,
+    specHash: v.specHash,
+    dashboardId: typeof v.dashboardId === 'string' ? v.dashboardId : '',
+    current: v.current ?? null,
   };
 }
 
-// One card per agent turn (ADR-006). Nothing is written until the user approves (REQ-043).
+// Nothing is written until the user approves (REQ-043). One card per proposal event.
 export function ProposalCard({ proposal }: { proposal: Proposal }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const client = useQueryClient();
-  const change = proposal.currentSpec !== null;
+  const result = useRef<HTMLDivElement>(null);
+  const change = proposal.current !== null;
+  const decided = phase === 'approved' || phase === 'rejected' || phase === 'final';
+
+  // The buttons disappear after a decision: move focus to the result (WCAG 2.4.3).
+  useEffect(() => {
+    if (decided) result.current?.focus();
+  }, [decided]);
 
   async function decide(approve: boolean) {
     setPhase('busy');
@@ -54,67 +62,64 @@ export function ProposalCard({ proposal }: { proposal: Proposal }) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               specHash: proposal.specHash,
-              ...(proposal.dashboardId && {
-                dashboardId: proposal.dashboardId,
-              }),
+              ...(proposal.dashboardId && { dashboardId: proposal.dashboardId }),
             }),
           }),
         },
       );
-      if (!response.ok) throw new Error(String(response.status));
+      if (!response.ok) {
+        // 403, 404 and 409 do not change on a retry; a 5xx may.
+        setPhase(response.status >= 500 ? 'retry' : 'final');
+        return;
+      }
       setPhase(approve ? 'approved' : 'rejected');
       if (approve) await client.invalidateQueries({ queryKey: ['dashboards'] });
     } catch {
-      setPhase('failed');
+      setPhase('retry');
     }
   }
 
   return (
-    <Card compact aria-label={s.proposalLabel}>
-      <CardHeader
-        title={change ? s.proposalChange : s.proposalNew}
-        meta={s.proposalHint}
-        headingLevel={4}
-      />
-      <div className={change ? 'grid gap-4 md:grid-cols-2' : ''}>
-        {change && (
-          <section aria-label={s.proposalCurrent}>
-            <p className='mb-2 text-label text-text-secondary'>
-              {s.proposalCurrent}
-            </p>
-            <ChatWidget spec={proposal.currentSpec} />
+    <Card compact>
+      <section aria-label={s.proposalLabel}>
+        <CardHeader
+          title={change ? s.proposalChange : s.proposalNew}
+          meta={s.proposalHint}
+          headingLevel={4}
+        />
+        <div className={change ? 'grid gap-4 md:grid-cols-2' : ''}>
+          {change && (
+            <section aria-label={s.proposalCurrent}>
+              <p className="mb-2 text-label text-text-secondary">{s.proposalCurrent}</p>
+              <ChatWidget spec={proposal.current} />
+            </section>
+          )}
+          <section aria-label={s.proposalProposed}>
+            <p className="mb-2 text-label text-text-secondary">{s.proposalProposed}</p>
+            <ChatWidget spec={proposal.proposed} />
           </section>
-        )}
-        <section aria-label={s.proposalProposed}>
-          <p className='mb-2 text-label text-text-secondary'>
-            {s.proposalProposed}
-          </p>
-          <ChatWidget spec={proposal.spec} />
-        </section>
-      </div>
-      {phase === 'approved' && (
-        <Alert status='success' title={s.proposalApproved} className='mt-4' />
-      )}
-      {phase === 'rejected' && (
-        <Alert status='info' title={s.proposalRejected} className='mt-4' />
-      )}
-      {phase === 'failed' && (
-        <Alert status='error' title={s.proposalFailed} className='mt-4' />
-      )}
-      {(phase === 'idle' || phase === 'busy' || phase === 'failed') && (
-        <div className='mt-4 flex gap-2'>
-          <Button onClick={() => void decide(true)} disabled={phase === 'busy'}>
-            {s.approve}
-          </Button>
-          <Button
-            variant='secondary'
-            onClick={() => void decide(false)}
-            disabled={phase === 'busy'}
-          >
-            {s.reject}
-          </Button>
         </div>
-      )}
+        <div ref={result} tabIndex={-1} className="mt-4 outline-none">
+          {phase === 'approved' && <Alert status="success" title={s.proposalApproved} />}
+          {phase === 'rejected' && <Alert status="info" title={s.proposalRejected} />}
+          {phase === 'final' && <Alert status="error" title={s.proposalFinal} />}
+          {phase === 'retry' && <Alert status="error" title={s.proposalFailed} />}
+        </div>
+        {!decided && (
+          <div className="mt-4 flex gap-2">
+            <Button onClick={() => void decide(true)} disabled={phase === 'busy'}>
+              {s.approve}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void decide(false)}
+              disabled={phase === 'busy'}
+            >
+              {s.reject}
+            </Button>
+          </div>
+        )}
+      </section>
     </Card>
   );
 }
