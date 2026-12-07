@@ -176,14 +176,29 @@ async def test_req042_a_new_user_message_allows_a_new_proposal() -> None:
 
 
 @pytest.mark.req("REQ-042")
-async def test_req042_a_rejected_invalid_call_does_not_use_up_the_turn() -> None:
-    bad = AIMessage(
-        "", tool_calls=[{"name": "propose_widget", "args": {"spec": {"type": "pie"}}, "id": "x"}]
-    )
-    good = AIMessage("", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "x"}])
-    graph = graph_for(bad, good)
+@pytest.mark.parametrize(
+    "bad_args",
+    [{"spec": {"type": "pie"}}, {"spec": SPEC, "target_widget_id": "other-users-widget"}],
+    ids=["invalid_spec", "unknown_target"],
+)
+async def test_req042_a_rejected_call_does_not_use_up_the_turn(bad_args: dict[str, Any]) -> None:
+    graph = graph_for(propose(bad_args), propose({"spec": SPEC}))
     result = await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
     assert result["__interrupt__"][0].value["proposal"]["id"]
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.parametrize("approved", [True, False])
+async def test_req042_a_second_proposal_in_a_later_step_is_refused_as_an_error(
+    approved: bool,
+) -> None:
+    graph = graph_for(propose({"spec": SPEC}), propose({"spec": SPEC}), AIMessage("Done."))
+    await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
+    done = await graph.ainvoke(Command(resume={"approved": approved}), config())
+    assert "__interrupt__" not in done
+    first, second = [m for m in done["messages"] if isinstance(m, ToolMessage)]
+    assert first.status != "error" and second.status == "error"
+    assert ONE_PER_TURN in str(second.content)
 
 
 @pytest.mark.req("REQ-042")
