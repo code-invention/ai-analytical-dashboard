@@ -2,7 +2,7 @@
 key: AIAD-369
 type: task
 title: Add the dialog, stepper and toast components from design board 05
-status: in_progress
+status: in_review
 parent: AIAD-366
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 317
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/269
 ---
 ## Goal
 The frontend has an accessible modal dialog, a step indicator and a toast, styled from board 05, for the connect dialog and later Admin screens.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-369.md](../../tasks/AIAD-369.md) · Requirements: REQ-08
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07: ready -> in_progress
+- 2026-12-07: in_progress -> in_review
