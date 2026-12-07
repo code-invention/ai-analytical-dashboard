@@ -67,22 +67,41 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Confirm' })).toHaveAttribute('open');
   });
 
-  it('[REQ-076] a native cancel event does not close the dialog', () => {
+  it('[REQ-076] a native cancel event (Escape with the focus on the page) calls onRequestClose and keeps the dialog open', () => {
+    const onRequestClose = vi.fn();
     render(
-      <Dialog open title="Confirm" onRequestClose={() => {}}>
+      <Dialog open title="Confirm" onRequestClose={onRequestClose}>
         x
       </Dialog>,
     );
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
     expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(false);
+    expect(onRequestClose).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('[REQ-076] a native close while open is true tells the caller', () => {
+    const onRequestClose = vi.fn();
+    render(
+      <Dialog open title="Confirm" onRequestClose={onRequestClose}>
+        x
+      </Dialog>,
+    );
+    fireEvent(screen.getByRole('dialog', { name: 'Confirm' }), new Event('close'));
+    expect(onRequestClose).toHaveBeenCalledTimes(1);
   });
 
   it('[REQ-076] headingRef lets the caller move the focus to the title', () => {
     let heading: HTMLHeadingElement | null = null;
     render(
-      <Dialog open title="Step heading" onRequestClose={() => {}} headingRef={(el) => {
+      <Dialog
+        open
+        title="Step heading"
+        onRequestClose={() => {}}
+        headingRef={(el) => {
           heading = el;
-        }}>
+        }}
+      >
         x
       </Dialog>,
     );
@@ -139,9 +158,10 @@ describe('Toast', () => {
     fireEvent.click(screen.getByText('fail'));
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
   it('[REQ-076] a success toast has role status and hides after 8 s', () => {
@@ -154,9 +174,10 @@ describe('Toast', () => {
     fireEvent.click(screen.getByText('ok'));
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
     act(() => vi.advanceTimersByTime(7_900));
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(200));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeInTheDocument();
   });
 
   it('[REQ-076] hover and focus pause the success timer, leaving resumes it', () => {
@@ -167,7 +188,7 @@ describe('Toast', () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByText('ok'));
-    const toast = screen.getByRole('status');
+    const toast = screen.getByText('Saved').parentElement as HTMLElement;
     act(() => vi.advanceTimersByTime(5_000));
     fireEvent.mouseEnter(toast);
     act(() => vi.advanceTimersByTime(60_000));

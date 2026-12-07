@@ -11,7 +11,7 @@ interface StepperProps {
 export function Stepper({ steps, current, className }: StepperProps) {
   const name = steps[current - 1] ?? '';
   return (
-    <nav aria-label={strings.stepperLabel} className={cn('flex flex-col gap-3', className)}>
+    <div role="group" aria-label={strings.stepperLabel} className={cn('flex flex-col gap-3', className)}>
       <p className="text-label text-text-secondary">{strings.stepOf(current, steps.length, name)}</p>
       <ol className="flex items-center gap-2">
         {steps.map((step, i) => {
@@ -51,6 +51,6 @@ export function Stepper({ steps, current, className }: StepperProps) {
           );
         })}
       </ol>
-    </nav>
+    </div>
   );
 }

@@ -24,6 +24,7 @@ export function useToast(): ToastApi {
   return api;
 }
 
+// Not for use inside a modal dialog: the region is not in the top layer, so the dialog covers it. Show errors inline there.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
@@ -54,9 +55,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div ref={regionRef} className="fixed bottom-4 right-4 z-50 flex w-[24rem] flex-col gap-2">
-        {toasts.map((t) => (
-          <Toast key={t.id} toast={t} onClose={remove} />
-        ))}
+        {/* Live regions stay mounted, so a screen reader announces the toasts added to them (WCAG 4.1.3). */}
+        <div role="status" className="flex flex-col gap-2">
+          {toasts
+            .filter((t) => t.kind === 'success')
+            .map((t) => (
+              <Toast key={t.id} toast={t} onClose={remove} />
+            ))}
+        </div>
+        <div role="alert" className="flex flex-col gap-2">
+          {toasts
+            .filter((t) => t.kind === 'error')
+            .map((t) => (
+              <Toast key={t.id} toast={t} onClose={remove} />
+            ))}
+        </div>
       </div>
     </ToastContext.Provider>
   );
@@ -95,7 +108,6 @@ function Toast({ toast, onClose }: { toast: ToastItem; onClose: (id: number) => 
 
   return (
     <div
-      role={kind === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => set(hovered, true)}
       onMouseLeave={() => set(hovered, false)}
       onFocus={() => set(focused, true)}

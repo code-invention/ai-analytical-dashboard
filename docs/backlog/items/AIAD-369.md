@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-369.md](../../tasks/AIAD-369.md) · Requirements: REQ-08
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: in_progress -> in_review
+- 2026-12-07 (orchestrator): Orchestrator accepts PR size overrun (~490 lines, ~210 tests)

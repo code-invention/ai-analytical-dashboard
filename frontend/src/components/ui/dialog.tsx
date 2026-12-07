@@ -13,10 +13,15 @@ interface DialogProps {
 }
 
 // Native modal <dialog>: the browser traps the focus and makes the page behind it inert.
+// A flow inside it shows errors inline, not with useToast: the toast region is not in the top layer.
 export function Dialog({ open, title, onRequestClose, children, footer, headingRef }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
 
   useEffect(() => {
     const el = ref.current;
@@ -50,8 +55,17 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
       ref={ref}
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
-      // Block the native close so only the caller decides.
-      onCancel={(e) => e.preventDefault()}
+      // Escape with the focus outside the dialog fires cancel only: block the native close, the caller decides.
+      onCancel={(e) => {
+        e.preventDefault();
+        onRequestClose();
+      }}
+      // A native close while `open` is still true (for example <form method="dialog">): tell the caller.
+      onClose={() => {
+        if (!openRef.current) return;
+        openerRef.current?.focus();
+        onRequestClose();
+      }}
       className="m-auto w-[32rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg"
     >
       <div className="flex items-start gap-3 p-5 pb-0">
@@ -67,7 +81,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
           type="button"
           aria-label={strings.dialogClose}
           onClick={onRequestClose}
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+          className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-none stroke-current stroke-2">
             <path d="M6 6l12 12M18 6 6 18" />
