@@ -1,16 +1,26 @@
 # AIAD-309: Build the approval resume job handler
 
-**Story:** AIAD-55 · **Requirement IDs:** REQ-039, REQ-043, REQ-055, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
+**Story:** AIAD-55 · **Requirement IDs:** REQ-039, REQ-042, REQ-043, REQ-060, REQ-066, REQ-067, REQ-072, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 2
 **Risk:** risk:high — The handler acts as a signed-in user (role `aiad_app`, user context from `app.user_account`) in a process without a login session, and it runs model calls that count toward the tenant's AI cost cap (auth context, personal data). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-334 (thread lock and `before_model` hook), AIAD-176 (done, PR #203)
+**Follow-up:** AIAD-341 (the `process()`-based timeout test and the audit test of both attempts; Tech Lead, 2026-12-05)
 **Branch:** `feat/AIAD-309-resume-handler` off `development`
-**ADRs:** ADR-006, Amendment 2026-12-04 (`project/decisions/adr-006-ai-agent-framework.md`); ADR-003, Amendment 2026-12-04 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`); ADR-007 (job queue)
+**ADRs:** ADR-006, Amendment 2026-12-04 and Amendment 2026-12-07 (`project/decisions/adr-006-ai-agent-framework.md`); ADR-003, Amendment 2026-12-04 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`); ADR-007 (job queue)
 
 ## Goal
-A tested `agent.resume` job handler. After a widget decision, the handler resumes the paused agent turn of that proposal, as `aiad_app` under RLS, with a cost cap check before each model call, the answer timeout and the audit callback. It uses the thread lock and the `cap_each_model_call` switch of AIAD-334. This task changes no runtime behaviour: nothing enqueues the job and the worker does not register the handler yet. AIAD-312 does the enqueue, the worker start-up, the chat lock and the deploy wiring.
+A tested `agent.resume` job handler. After a widget decision, the handler resumes the paused agent turn of that proposal, as `aiad_app` under RLS, with a cost cap check before each model call, the answer timeout and the audit callback. It uses the thread lock and the `cap_each_model_call` switch of AIAD-334. `propose_widget` refuses a second widget proposal in the same agent turn (ADR-006, Amendment 2026-12-07). Apart from this refusal, this task changes no runtime behaviour: nothing enqueues the job and the worker does not register the handler yet. AIAD-312 does the enqueue, the worker start-up, the chat lock and the deploy wiring.
+
+## Continue from the WIP commit (read this first)
+The work on this branch is in progress. Continue from commit `1a1d583` (`feat(agent): agent.resume handler (AIAD-309), WIP: design gap on parallel proposals`). Do not start again.
+- The WIP found a design gap: LangGraph 1.2.25 holds only one pending interrupt for two `propose_widget` calls of one AI message. The test `test_req043_two_proposals_in_one_message_pin_the_langgraph_1_2_25_behaviour` in `backend/tests/agent/test_resume.py` pins it. The Tech Lead chose option (a) on 2026-12-05: one widget proposal per agent turn. The ADR text is ADR-006, Amendment 2026-12-07 (PR #248, branch `docs/adr-006-one-proposal-per-turn`). Until PR #248 merges, read it with `git show origin/docs/adr-006-one-proposal-per-turn:project/decisions/adr-006-ai-agent-framework.md`. Do not change `project/decisions/`.
+- The WIP diff is about 954 changed lines (`git diff --stat origin/development...HEAD`). Cut it:
+  1. Delete the parallel-proposal test above. The refusal test of this task replaces it.
+  2. Move the `process()`-based tests out of this PR: `attempts()`, the `worker_engine` fixture, `test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decision` and `test_req055_audit_rows_of_both_attempts_are_written`. They go to AIAD-341 (follow-up PR, after this one merges). AIAD-341 takes them from commit `1a1d583`, so do not rework them here.
+  3. Shorten the shared helpers and fixtures where tests repeat set-up.
+- Keep the unit timeout test (`test_req072_a_slow_model_raises_the_resume_timeout`): the handler still raises `ResumeTimeoutError`.
 
 ## Context
-Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amendment 2026-12-04"). They are the design of this task. The points below repeat what the code needs.
+Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amendment 2026-12-04"), then ADR-006, Amendment 2026-12-07. They are the design of this task. The points below repeat what the code needs.
 
 ### Files to add
 - `backend/src/aiad/agent/resume.py`: the job kind, the payload contract and the handler factory.
@@ -19,6 +29,8 @@ Read the two amendments of 2026-12-04 first (ADR-006 and ADR-003, section "Amend
 ### Files to change
 - `backend/src/aiad/worker.py`: `build_registry` gets an optional `app_engine`; `main()` does not pass it yet.
 - `backend/tests/sync/test_build_registry.py`.
+- `backend/src/aiad/agent/tools/propose_widget.py`: refuse a second proposal in the same turn (see "One widget proposal per turn" below).
+- `backend/tests/agent/tools/test_propose_widget.py`: the refusal tests.
 
 ### Existing code to use (read these)
 - AIAD-334 (must be merged first): `thread_lock(engine, thread, *, wait_seconds)` and `ThreadBusyError` in `backend/src/aiad/agent/thread_lock.py`; `factory(context, *, dashboard_id=None, cap_each_model_call=False)` in `backend/src/aiad/agent/compose.py` (with `True`, `CapGuard.ensure_under_cap` runs right before each model call and raises `CapReachedError`). Read `docs/tasks/AIAD-334.md`.
@@ -85,39 +97,50 @@ The handler ignores the `aiad_worker` session that `process()` gives it. It does
 
 **Log events.** Use `structlog.get_logger()` as in `sync/worker.py`. Fields: `tenant_id`, `proposal_id`, `attempt` (`job.attempts`), `reason`. Never log message text, the spec, the payload as a whole or an exception text (REQ-077); the exception class name only.
 
+### One widget proposal per turn (ADR-006, Amendment 2026-12-07)
+An agent turn holds at most one widget proposal. A turn starts at the last `HumanMessage` of the thread and includes the resumed part of the turn.
+- `propose_widget` refuses every `propose_widget` call of the turn except the first one. A refused call creates no interrupt. So it creates no proposal row either: `api/approvals.py` registers the `app.widget_proposal` row only from a pending interrupt (`apply.register`). Its tool result tells the model that only one widget proposal per turn is allowed and that the user can ask for the next widget in a new message. Use plain text with no spec or argument echo (REQ-077).
+- The refusal must be deterministic. The tool re-runs from the top on resume, and `ToolNode` re-runs every call of the AI message, so the same call must get the same answer on every run. Decide from the thread messages, not from a counter in the tool closure. A counter also resets in the resumed run of the worker, and an interrupt there has no approval card (the worker has no `_with_proposals`). One way: read the messages with `InjectedState` and find the first `propose_widget` tool call in the `AIMessage`s after the last `HumanMessage`. Only that call ID may pause.
+- Check the refusal before the spec validation and the interrupt, so a refused call never pauses.
+- The existing behaviour of a single proposal does not change: the proposal ID, the interrupt value and the resume value stay as they are.
+
 ## Constraints
-- No runtime change: no enqueue, no change to `main()` in `worker.py`, no change to `api/chat.py` or `api/approvals.py`, no change to `deploy/`.
+- No runtime change except the `propose_widget` refusal: no enqueue, no change to `main()` in `worker.py`, no change to `api/chat.py` or `api/approvals.py`, no change to `deploy/`.
 - No migration, no new grant, policy, role membership or role (ADR-003, Amendment 2026-12-04, Limits). The isolation suite and the grant tests do not change and still pass.
 - The handler never writes a widget, a `widget_proposal` row or a decision audit row (REQ-067). Its only writes are the checkpoints of the turn and the audit rows of the audit callback.
 - Every transaction sets the tenant context with `tenant_session` (`set_config(..., true)`).
 - No new runtime dependency.
 - Synthetic data only in code, tests and fixtures (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
-- One PR into `development`, Conventional Commits, under 400 changed lines. The tests make up most of the diff: share one fixture for the tenant, user, dashboard, chat session and paused thread. If it grows past 400 lines, stop and tell the Orchestrator; the split point is the `process()`-based timeout and audit tests as a follow-up PR.
+- One PR into `development`, Conventional Commits, under 400 changed lines. The tests make up most of the diff: share one fixture for the tenant, user, dashboard, chat session and paused thread. The `process()`-based timeout and audit tests are already split out to AIAD-341 (see "Continue from the WIP commit"). If the diff is still over 400 lines after the cuts, stop and tell the Orchestrator with the changed lines per file. Do not drop a "Done when" test to get under the limit.
 - Stack per ADR-001; no GPL-3.0/AGPL-3.0/SSPL licences.
 
 ## Out of scope
 - The thread lock and the `before_model` hook: AIAD-334.
 - The enqueue in the approve and reject transaction, the `aiad_app` engine in `worker.main()`, the chat lock with Problem 409 in `post_message`, `deploy/compose.yaml`, the REQ-081 check for resumed turns and the architecture follow-ups: AIAD-312.
+- The `process()`-based timeout test (repeated `ResumeTimeoutError` until `max_attempts`) and the audit test (`model_call` rows of both attempts): AIAD-341.
+- Two widget proposals in one turn: not supported (ADR-006, Amendment 2026-12-07). No handler logic for a second pending interrupt.
 - Rescheduling a capped resume after the month boundary (ADR-006: not done).
 - Streaming a resumed answer into an open chat (ADR-006, Limits).
 - Anything else not named in the Goal; note it as a comment on the item.
 
 ## Done when
 - [ ] Given an approved proposal and a thread paused on its interrupt, when the handler runs, then it resumes that interrupt by its ID, the `propose_widget` result says `approved`, the model runs, and the thread ends with an AI reply (REQ-043). The same for a rejected proposal with `rejected`.
-- [ ] Given two `propose_widget` calls in one AI message, both pending on one thread, when the job of proposal A runs, then only interrupt A gets a decision and proposal B stays pending; when the job of B runs, then B gets its own decision and the model runs once. If LangGraph 1.2.25 cannot hold two pending interrupts from one AI message, pin the observed behaviour in the test and stop and tell the Orchestrator: that is a design gap, not a test to rewrite. Do not replace this case with two proposals in two turns: the `guard` node of the second turn removes the dangling `propose_widget` call of the first turn (`graph.py`, `_dangling_calls`), so the first proposal is stale (REQ-043).
+- [ ] Given one AI message with two `propose_widget` calls (A first, B second), when the turn runs, then the thread has exactly one pending interrupt (proposal A) and B creates no interrupt. When the handler resumes A, then the thread has one result per call: `approved` or `rejected` for A, the one-proposal-per-turn refusal for B, and the model runs once. Test this in `test_propose_widget.py` and in `test_resume.py` (REQ-042, REQ-043).
+- [ ] Given a resumed turn whose model calls `propose_widget` again, when the tool runs, then it returns the refusal and the thread has no pending interrupt (REQ-042, REQ-043).
+- [ ] Given a new `HumanMessage` after a turn with a proposal, when the model calls `propose_widget` in the new turn, then it pauses with a new proposal as before (REQ-042). The existing tests in `test_propose_widget.py` pass unchanged.
 - [ ] Given a stale proposal, when the handler runs, then it ends with `reason="nothing_to_resume"` and no model call. Test two stale cases: a thread that went on after the proposal's result (an AI reply or a `HumanMessage`), and a proposal of turn 1 whose dangling call the `guard` node of turn 2 removed (REQ-043).
 - [ ] Given a model error on attempt 1 after the resume, when the job runs again, then the thread is in the safe retry state, the handler continues from the checkpoint, the model runs once more, and the thread has exactly one result for the proposal (REQ-043).
 - [ ] Given the thread lock held by another holder for less than the bound, when the handler runs, then it waits and then resumes. Given the lock held longer than the bound, then the handler raises `ThreadBusyError` (one attempt). The lock itself is tested in AIAD-334.
 - [ ] Given a tenant at its cost cap, when the handler runs, then the model gets no call, the log has `agent_resume_capped`, and the job ends `done` (REQ-060). The hook itself is tested in AIAD-334.
-- [ ] Given a model slower than the answer timeout, when the job runs through `process()` until `max_attempts`, then every attempt raises `ResumeTimeoutError`, the job ends `failed` with `last_error = 'ResumeTimeoutError'`, and the committed decision and widget stay (REQ-072).
-- [ ] Given a timeout on attempt 1 and success on attempt 2, then `app.audit_event` has `model_call` rows of both attempts for the tenant and the user (REQ-055).
+- [ ] Given a model slower than the answer timeout, when the handler runs, then it logs `agent_resume_timeout` and raises `ResumeTimeoutError` (unit test, REQ-072). The run through `process()` until `max_attempts` and the audit rows of both attempts are AIAD-341.
 - [ ] Given a payload user without the `management` role in `app.user_account`, a payload user who is not the proposal's user, an undecided proposal, or a proposal of another tenant, when the handler runs, then the model gets no call and nothing is written (REQ-066, REQ-067).
 - [ ] Given any handler run, then the counts of `app.widget`, the `app.widget_proposal` rows and the `approval` audit rows do not change (REQ-067).
 - [ ] Given a paused turn with a live lookup result before the proposal, when the handler resumes it, then the resumed model sees the `REMOVED` placeholder in place of that result, and no lookup result is in the checkpoint (REQ-039, REQ-077).
 - [ ] Given `build_registry(engine, settings, app_engine=sentinel)`, when every handler factory that `build_registry` calls is patched with a recorder, then only `make_resume_handler` receives the sentinel, and `KIND` is in the registry. Without `app_engine`, `KIND` is not in the registry (ADR-003, Amendment 2026-12-04, technical control; REQ-067).
 - [ ] At least one handler test runs on Postgres: role `aiad_app` (`role_url`), the Postgres checkpointer (`open_checkpointer`), a synthetic tenant, user, dashboard, chat session and decided proposal (REQ-066).
-- [ ] The existing tests of `test_graph.py`, `tests/api/test_chat.py`, `tests/api/test_approvals.py`, `tests/isolation` and `tests/db/test_roles.py` pass unchanged.
+- [ ] The existing tests of `test_graph.py`, `tests/api/test_chat.py`, `tests/api/test_chat_wiring.py`, `tests/api/test_approvals.py`, `tests/isolation` and `tests/db/test_roles.py` pass unchanged.
+- [ ] The parallel-proposal test of the WIP and the `process()`-based timeout and audit tests are not in this PR (they are replaced by the refusal tests, or moved to AIAD-341). The PR has under 400 changed lines, or the Orchestrator has the per-file count.
 - [ ] Tests: unit and integration tests; every new test carries its requirement ID in the name and `@pytest.mark.req("REQ-0xx")`, so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/isolation tests/db/test_roles.py`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/agent/test_resume.py tests/agent/tools/test_propose_widget.py tests/agent/test_graph.py tests/sync/test_build_registry.py tests/api/test_approvals.py tests/api/test_chat_wiring.py tests/isolation tests/db/test_roles.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (risk:high, ADR-014).
 - [ ] Item AIAD-309 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
