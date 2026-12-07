@@ -736,7 +736,10 @@ async def attempts(
         with owner.begin() as conn:
             conn.execute(text("UPDATE app.job SET run_after = now() WHERE id = :i"), {"i": job_id})
         claimed = await claim(worker_engine, "w1", ALL_LANES, timedelta(minutes=5))
-        assert claimed is not None and claimed.id == job_id
+        if claimed is None or claimed.id != job_id:
+            raise RuntimeError(
+                "the worker did not claim the test's job"
+            )  # a queue fault, not an audit gap
         await process(worker_engine, {resume.KIND: handler}, claimed)
         with owner.connect() as conn:
             rows.append(
@@ -791,7 +794,8 @@ async def test_req055_attempt_two_ends_done_and_writes_an_ok_model_call_row(
     rows, _ = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
     assert [r["status"] for r in rows] == ["queued", "done"]
     assert rows[0]["last_error"] == "ResumeTimeoutError"
-    assert model_call_statuses(owner)[-1] == "ok"
+    statuses = model_call_statuses(owner)
+    assert statuses[-1] == "ok" and statuses.count("ok") == 1
 
 
 @pytest.mark.integration
