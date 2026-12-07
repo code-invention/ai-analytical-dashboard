@@ -68,7 +68,7 @@ async def test_req055_unknown_tool_writes_one_refused_row() -> None:
     writer, ran = FakeWriter(), list[str]()
     m = await _turn(writer, ran, _calls(("delete_everything", {"x": "1"})))
     assert ran == []
-    assert NOT_ALLOWED in str(m.seen[1][-1].content)
+    assert NOT_ALLOWED in str(m.seen[1][-2].content)
     (row,) = writer.refused()
     assert (row.step_type, row.status) == ("tool_call", "failed")
     assert row.tool_name == "delete_everything"

@@ -28,7 +28,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 
 from aiad.agent.data_blocks import wrap
-from aiad.agent.prompts import LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
+from aiad.agent.prompts import LANGUAGE_NOTE, LIMIT_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
 from aiad.agent.sql_guard import names_sensitive_data
 from aiad.agent.state import AgentState
 from aiad.agent.tools.live_lookup import (
@@ -158,7 +158,9 @@ def build_graph(
         history = restore_results(state["messages"], _run(config))
         if before_model:
             await before_model()  # raises to stop the turn, e.g. at the cost cap (REQ-060)
-        response = await with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *history])
+        response = await with_tools.ainvoke(
+            [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LANGUAGE_NOTE)]
+        )
         return {
             "messages": [response],
             "tool_calls": state["tool_calls"] + len(response.tool_calls),
@@ -179,7 +181,12 @@ def build_graph(
         if before_model:
             await before_model()
         final = await model.ainvoke(
-            [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LIMIT_NOTE)]
+            [
+                SystemMessage(SYSTEM_PROMPT),
+                *history,
+                SystemMessage(LIMIT_NOTE),
+                SystemMessage(LANGUAGE_NOTE),
+            ]
         )
         return {"messages": [RemoveMessage(id=str(last.id)), final]}
 

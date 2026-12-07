@@ -9,6 +9,7 @@ labels:
   - risk:medium
 estimate: S
 rank: 4030
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/264
 ---
 Environment: dev; Dev eval runs of 2026-12-07 (deploys 55913dd, c4d4377, 09fd8fd), synthetic tenant `eval`, model gpt-5.4-2026-03-05.
 
@@ -35,3 +36,6 @@ Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Est
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the IT Operations evidence of 2026-12-07 (relayed by the Orchestrator). No sprint label; rank 4030. AIAD-343 also changes SYSTEM_PROMPT: the second PR to merge keeps both changes.
 - 2026-12-07: backlog -> in_review
+- 2026-12-07: in_review -> in_progress
+- 2026-12-07: fix round 1 on PR #264: language note as last message; root cause not found in code, see PR
+- 2026-12-07: in_progress -> in_review
