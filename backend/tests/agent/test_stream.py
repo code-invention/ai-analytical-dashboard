@@ -13,7 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent.test_graph import call, model
 from aiad.agent.graph import build_graph
 from aiad.agent.prompts import STOP_MESSAGE
-from aiad.agent.stream import Event, frame, run_events, sse_frames
+from aiad.agent.stream import Event, frame, run_events, sse_frames, turn_sources
 
 
 @tool
@@ -158,3 +158,23 @@ async def test_req035_heartbeat_comment_while_the_agent_is_silent() -> None:
     assert frames[0] == ": heartbeat\n\n"
     assert frames[-1] == frame({"event": "done"})
     assert frames[-1].startswith("event: done\ndata: ")
+
+
+@pytest.mark.req("REQ-036")
+async def test_req036_saved_turn_sources_equal_the_streamed_sources_event() -> None:
+    m = model(
+        call("hours"),
+        tool_call("run_curated_sql", {"query": "select 1"}, "y"),
+        AIMessage("Hours are 42."),
+    )
+    graph = build_graph(m, [get_metric, run_curated_sql], InMemorySaver())
+    events = await collect(run_events(graph, "Hours?", "t1"))
+    state = await graph.aget_state({"configurable": {"thread_id": "t1"}})
+
+    streamed = next(e for e in events if e["event"] == "sources")
+    assert turn_sources(state.values["messages"]) == streamed["sources"]
+
+
+@pytest.mark.req("REQ-036")
+def test_req036_saved_turn_without_a_tool_has_no_sources() -> None:
+    assert turn_sources([AIMessage("Hello.")]) is None

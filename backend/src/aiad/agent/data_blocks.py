@@ -42,6 +42,19 @@ def _is_data(text: str, sources: Collection[str] | None) -> bool:
     return True
 
 
+def block_bodies(text: str) -> list[dict[str, Any]]:
+    """The JSON objects inside the data blocks of a saved tool result; empty if it has none."""
+    bodies: list[dict[str, Any]] = []
+    for _, body in _ONE.findall(text):
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict):
+            bodies.append(parsed)
+    return bodies
+
+
 def wrap(
     source: str,
     id: str,

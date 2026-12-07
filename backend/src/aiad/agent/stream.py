@@ -13,9 +13,10 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.graph.state import CompiledStateGraph
 
+from aiad.agent.data_blocks import block_bodies
 from aiad.agent.graph import turn_config
 from aiad.agent.prompts import STOP_MESSAGE
 from aiad.audit.callback import SQL_TOOLS
@@ -82,6 +83,20 @@ class _Collector:
                 "toolCalls": self.tool_calls,
             },
         }
+
+
+def turn_sources(messages: Sequence[BaseMessage]) -> dict[str, Any] | None:
+    """The `sources` of one saved turn, in the shape of the streamed event; None if no tool ran."""
+    collector = _Collector()
+    for message in messages:
+        if isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                collector.started(call["name"], call["args"])
+        elif isinstance(message, ToolMessage):
+            # The checkpoint holds the result as a data block, not as the raw tool output.
+            for body in block_bodies(str(message.content)):
+                collector.finished(body)
+    return collector.event()["sources"] if collector.tool_calls else None
 
 
 async def _events(graph: Graph, question: str, config: Any) -> AsyncIterator[Event]:

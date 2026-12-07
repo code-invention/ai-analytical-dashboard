@@ -2,7 +2,7 @@
 key: AIAD-299
 type: task
 title: Show the sources of an answer reopened from chat history
-status: ready
+status: in_progress
 parent: AIAD-48
 labels:
   - backend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-299.md](../../tasks/AIAD-299.md) · Requirements: REQ-03
 - 2026-12-04 (planner): depends on AIAD-320, AIAD-324 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-320 and AIAD-324 restyle the chat files (`ChatPanel.tsx`, `AnswerSources.tsx`, `chat.test.tsx`) first); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-07 (backend-engineer): ready -> in_progress
