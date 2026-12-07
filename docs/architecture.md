@@ -76,7 +76,7 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | `web` | nginx serving the Vite React build | Static SPA; proxies `/api/*` and `/health` to `api`; SSE pass-through (`X-Accel-Buffering: no`); security headers (CSP, HSTS, frame-ancestors none) | REQ-024 to REQ-034, REQ-042, REQ-062, REQ-076, REQ-083 | ADR-001, ADR-012 |
 | `api` (BFF) | FastAPI, Pydantic, SQLAlchemy async | Entra login and sessions; role checks; tenant context per transaction; dashboards, widgets, query compiler; metrics and approvals; Client 360; uploads and mapping; admin endpoints; chat SSE; widget approvals; audit writes; `/health` | REQ-013, REQ-017 to REQ-020, REQ-024 to REQ-036, REQ-046 to REQ-060, REQ-062, REQ-066, REQ-068, REQ-070, REQ-085 | ADR-001, ADR-003, ADR-004 |
-| Agent (inside `api`; also in `worker` for the resume job) | LangGraph + Postgres checkpointer, model layer | Tool loop (`get_metric`, `run_curated_sql`, `search_knowledge`, `resolve_entity`, `propose_widget`, live lookups); cap and fair-share guard; 30 s deadline; interrupt for approval; resume of the paused turn after a decision (`agent.resume` job in the `worker`, AIAD-312); audit callbacks | REQ-035 to REQ-043, REQ-049, REQ-055, REQ-060, REQ-069, REQ-072, REQ-080, REQ-081 | ADR-005, ADR-006, ADR-013 |
+| Agent (inside `api`; also in `worker` for the resume job) | LangGraph + Postgres checkpointer, model layer | Tool loop (`get_metric`, `run_curated_sql`, `search_knowledge`, `resolve_entity`, `propose_widget`, live lookups); cap and fair-share guard; answer deadline `AI_ANSWER_TIMEOUT_SECONDS` (default 30); interrupt for approval; resume of the paused turn after a decision (`agent.resume` job in the `worker`, AIAD-312); audit callbacks | REQ-035 to REQ-043, REQ-049, REQ-055, REQ-060, REQ-069, REQ-072, REQ-080, REQ-081 | ADR-005, ADR-006, ADR-013 |
 | `worker` | Python, APScheduler, queue consumers | Connector runs (backfill, incremental, reconcile); rate budgets; outbox dispatcher; index pipeline (chunk, embed); curated aggregate refresh; link and people matching suggestions; audit and chat retention; failed-sync alerts; evaluation runs (CLI); agent resume after an approval decision (`agent.resume`, role `aiad_app`, AIAD-312) | REQ-001 to REQ-015, REQ-018, REQ-021, REQ-023, REQ-044, REQ-045, REQ-063, REQ-075, REQ-082, REQ-086 | ADR-007 |
 | `db` | PostgreSQL 16 + pgvector | Storage; RLS isolation; roles; knowledge index (HNSW + `tsvector`); job queue and outbox; checkpointer | REQ-016, REQ-019, REQ-022, REQ-054, REQ-055, REQ-066, REQ-067, REQ-077, REQ-082 | ADR-003 |
 | nginx-proxy | nginx-proxy + acme-companion (IT Ops) | TLS (Let's Encrypt); virtual hosts; IP allow-list for Dev and Staging; upload and stream limits | REQ-064, REQ-068, REQ-084 | ADR-002 |
@@ -182,6 +182,8 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Approvals | `GET /api/approvals`, `POST /api/approvals/{id}/approve`, `POST /api/approvals/{id}/reject` | Management | REQ-042, REQ-043 |
 | Uploads | `POST /api/uploads`, `GET /api/uploads/{id}/mapping-proposal`, `PUT /api/uploads/{id}/mapping`, `GET /api/datasets` | Management | REQ-046 to REQ-049 |
 | Admin: connectors and sync | `GET /api/admin/connectors`, `PUT /api/admin/connectors/{source}`, `PUT /api/admin/connectors/{source}/credentials`, `POST /api/admin/connectors/{source}/test`, `POST /api/admin/connectors/{source}/sync`, `GET /api/admin/connectors/jira/projects`, `GET /api/admin/sync-runs` | Admin | REQ-002, REQ-007, REQ-010, REQ-058 |
+| Admin: data sources page (§5.2) | `GET /api/admin/connectors` (extended: status, counts, last run, first import), `POST /api/admin/connectors/{source}/connect`, `POST …/{source}/pause`, `POST …/{source}/resume`, `DELETE …/{source}/credentials`, `POST …/{source}/sync` (`startNow`), `GET /api/admin/sync-runs?source=&limit=`, `GET /api/admin/connectors/teamos/databases`, `POST /api/admin/connectors/teamos/resolve-link`, `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` (stage 2) | Admin | REQ-002, REQ-058, REQ-087 to REQ-092, REQ-095, REQ-096 |
+| Admin: review clients, standard dashboards (§5.2) | `GET /api/admin/registry/clients/review?source=`, `POST /api/admin/registry/clients/from-source`, `GET /api/admin/prebuilt-dashboards`, `POST /api/admin/prebuilt-dashboards/retry` | Admin | REQ-093, REQ-094 |
 | Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
 | Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit` | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
@@ -286,6 +288,96 @@ Management decided the MOCO scope on 2026-11-30: users, absences and time entrie
 
 Contacts, planning, deals and offers, and expenses and purchases have no sync code, and AIAD stores none of them. Only the live lookup tool reads MOCO contacts on demand and stores nothing (AIAD-167).
 
+### 5.2 Data sources page (REQ-087 to REQ-097)
+
+The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-technical Admin connects, tests, selects, imports and manages each source in the app. No step needs the browser console, a command line or IT Operations (REQ-002, REQ-089). The page replaces the separate sync overview screen (REQ-058). Priority (OQ-56 a): REQ-087 to REQ-095 Must, REQ-096 Should, REQ-097 Could (deferred).
+
+**Frontend (REQ-087 to REQ-089)**
+
+- Route `/admin/data-sources`. The sidebar entry "Data sources" (`frontend/src/components/shell/nav.ts`) shows only for the `admin` role. Other roles get the "no access" page on the route.
+- Feature folder `frontend/src/features/data-sources/`: the page with one card per source (MOCO, TeamOS, Jira, HubSpot), the connect dialog, the Manage panel and the "Review clients" step.
+- New shared components in `frontend/src/components/ui/` (board 05): `dialog` (native HTML `<dialog>` with `showModal()`, no new dependency), `stepper` and `toast`. Layout: board 10, template C (Settings → Integrations). Loading, empty and error states: board 06.
+- The dialog has four steps: 1 Access, 2 Test, 3 Choose what to sync, 4 First import. The dialog derives the step to resume from the overview data: has access, selection saved, first-import state. The server keeps no dialog state.
+- Accessibility (OQ-55 a): WCAG 2.1 AA (REQ-076) plus the WCAG 2.2 criteria 2.4.11 (focus not obscured), 2.5.8 (target size) and 3.3.8 (accessible authentication) for this page and its dialogs.
+
+**API rules.** Every endpoint in this section is Admin only through `AdminContext`. It works on the active tenant of the Admin only. Other roles get 403 (REQ-087). Errors are RFC 9457 problems. No response contains a secret.
+
+**Overview (REQ-088, REQ-058)**
+
+- `GET /api/admin/connectors` (extended) returns per source:
+  - `status`: `not_connected` (no stored access), `connected` or `sync_failed` (the last finished run failed); `paused` (boolean); `lastSuccessAt`.
+  - `lastRun`: kind, status, startedAt, endedAt, durationMs, failure class and plain message.
+  - `counts`: the number of records that AIAD holds per entity type. A new migration adds the SECURITY DEFINER function `core.admin_source_counts()`. It has no tenant argument: like the functions of migrations 0027, 0030 and 0033, it reads the tenant from `app.tenant_id` and checks the `admin` role. It returns counts only, never a record value (REQ-053). Reason: `aiad_app` has no grant on the `core` tables, and RLS hides business rows from an Admin. `ops/data_status.py` counts as `aiad_owner` and is for the delivery team only.
+  - `firstImport`: state `none` | `scheduled` | `running` | `succeeded` | `failed`, `runAfter` and the result counts.
+- `GET /api/admin/sync-runs?source=&limit=` lists the recent runs of a source for the Manage panel (REQ-058, REQ-095).
+
+**Connect and test (REQ-089, REQ-090)**
+
+- `POST /api/admin/connectors/{source}/connect` with `{baseUrl?, account?, secret}`:
+  1. It validates the form. A wrong value gives 422 with a field message. The base URL check of §8 (A10) applies before any request.
+  2. It runs the access test against the unsaved access in memory.
+  3. It saves the access encrypted (ADR-009) only after a pass. A failed test saves nothing.
+- A second `connect` call on a connected source replaces the stored access only after a pass ("Replace access", REQ-095). Until then, the connectors use the old access.
+- `PUT /api/admin/connectors/{source}/credentials` saves without a test. It stays until the Manage panel ships; then a task removes it.
+- `POST /{source}/test` (stored access) and `connect` return one result shape: `{ok, failureClass?, entity?, message, readable: [entity types]}`.
+- Each connector checks each entity type that it syncs with one smallest read request. The test sends read requests only (REQ-002, REQ-067). The total time limit is 20 s (a code constant, proposed in REQ-090). At the limit the result is `timeout`.
+- Failure classes: `access_rejected`, `permission_missing`, `address_not_found`, `rate_limited`, `unreachable`, `timeout`, and for TeamOS `not_a_database` (AIAD-349). One backend module holds the one reviewed message list (English, ASD-STE100). A message has no secret, no source ID value and no stack trace.
+- A log entry of a test holds the source and the failure class only (REQ-070).
+
+**Choose what to sync (REQ-091)**
+
+- `GET /api/admin/connectors/teamos/databases` returns the title, the parent title and the ID of each Notion database that the stored access can read (Notion search with the database filter).
+- Excluded pages (REQ-057): both endpoints use the ancestor check of the TeamOS connector (`_is_excluded` in `connectors/teamos/connector.py`). It fails closed. The list skips a database when the database or one of its ancestors is on the excluded list, or when an ancestor cannot be read. The check runs before the API uses any title. The API never returns or logs the title, parent title or ID of a skipped database, or the title of an excluded page. The log holds a count of skipped databases only.
+- The titles are read live for the dialog and are not stored (§9).
+- `POST /api/admin/connectors/teamos/resolve-link` with `{url}` returns `{id, title}`, or 422 with a failure class (for example `not_a_database`, or `excluded_page` for a database under an excluded page, without its title). The API takes the ID from the link text and reads the database through the fixed Notion API host. It never fetches the pasted URL (§8 A10).
+- Jira uses `GET /api/admin/connectors/jira/projects` (TAL cannot be selected). MOCO and HubSpot have nothing to choose.
+- `PUT /api/admin/connectors/{source}` saves the selection as today (§5.0).
+
+**First import (REQ-092, OQ-51 a)**
+
+- `POST /api/admin/connectors/{source}/sync` with `{kind: "backfill", startNow?: true}`.
+- `startNow` is allowed only for the first import: the source has no successful backfill (OQ-51 a). When a backfill job of the source waits for the end of the quiet hours and has not started, `startNow` moves its start time to now and returns 202, so "Finish" followed by "Start now" works. A running backfill or a source with a successful backfill gives 409.
+- Without `startNow`, the current quiet-hours rule applies (`queue_backfill` and `preferred_start` in `sync/backfill.py`): inside `BACKFILL_QUIET_HOURS` the job waits for the end of the window.
+- In both cases the quota share (REQ-011) and the low lane (REQ-012) apply. The dedupe key stays `backfill:<source>`.
+
+**Manage (REQ-095, OQ-52 a, OQ-53 a)**
+
+- `POST /{source}/pause` and `POST /{source}/resume` set the flag `paused` in `app.connector.config`. The scheduler skips a paused source when it queues, and the job handler checks `paused` again when the job runs, so a job that was queued before the pause does nothing. `enabled` does not change, so the widget visibility of AIAD-335 does not change. `PUT /{source}` does not accept `paused` (§5.0 key list); `parse_config` allows it.
+- `DELETE /{source}/credentials` deletes the stored access and sets `paused`, so the scheduler queues no more runs and no hourly failed run follows. It keeps every stored record. The warning says that the data stays. A new connect clears `paused`.
+- "Change what to sync" reuses step 3 and the removal warning of REQ-091.
+- The help texts recommend a read-only service user per source (OQ-52 a).
+
+**Review clients (REQ-093, OQ-54 a)**
+
+- `GET /api/admin/registry/clients/review?source=` returns the unlinked client records of the source, with look-alike groups and hints.
+- `POST /api/admin/registry/clients/from-source` with `{source, sourceIds[]}` returns `{created, unchanged}`. It uses one transaction per record through the AIAD-291 functions (migration 0030, `admin/registry.py`). A record that another Admin linked in the meantime counts as unchanged.
+- Look-alike rule: compare names after case folding, removal of whitespace and punctuation, and removal of a fixed list of trailing legal-form endings (for example GmbH, AG, KG, SE, UG, Ltd, Inc, LLC, "& Co.", "GmbH & Co. KG"). Synthetic example: "Example Client GmbH" and "Example-Client GmbH" look alike.
+- On this page an Admin sees two kinds of business data only: the names of the source client records in "Review clients", and the titles of the readable TeamOS databases and their parent pages in the connect dialog (live, not stored; databases under excluded pages are skipped). Both are in §9 (REQ-087, REQ-053).
+
+**Standard dashboards (REQ-094)**
+
+- After a backfill ends with success, the backfill handler queues the worker job `dashboards.seed` (dedupe key `dashboards.seed`).
+- The job handler calls a SECURITY DEFINER function from a new migration. `aiad_owner` owns it; only `aiad_worker` has EXECUTE. The function takes the tenant from `app.tenant_id`.
+- The worker passes the spec JSON of each prebuilt dashboard (`dashboards/prebuilt`) as an argument, so the Python package stays the only spec source. The function creates the system owner user and each prebuilt dashboard only when it is missing. It never resets and never copies, so the address stays. It shares each dashboard with the Management users of the tenant.
+- Reason for the function: `aiad_app` cannot insert the system owner into `app.user_account`, so `_seed_dashboards` in `cli.py` runs as `aiad_owner`. The `aiad seed-dashboards` CLI stays for the delivery team (reset).
+- `GET /api/admin/prebuilt-dashboards` returns the state `none` | `pending` | `created` | `failed`. `POST /api/admin/prebuilt-dashboards/retry` queues the job again.
+- A later task shares the prebuilt dashboards with a Management user at the first sign-in.
+- Rejected options: give the worker the owner engine (breaks least privilege, ADR-003); create the dashboards at tenant creation (empty dashboards before the data arrives).
+
+**Audit of connector changes (REQ-002)**
+
+- A migration adds `admin_change` to the CHECK on `app.audit_event.step_type` (migration 0025).
+- `tool_name` holds the action, for example `connector.access_saved`, `connector.access_replaced`, `connector.access_removed`, `connector.selection_changed`, `connector.paused`, `connector.resumed` or `connector.import_started_now`. `input_summary` holds the source only. An audit row never holds a secret.
+- The API writes the row through `audit/writer.py`. The readers of `app.audit_event` for AI usage and caps (REQ-059, REQ-060, `agent/guard.py`) filter on the AI step types, so `admin_change` rows do not change their counts.
+
+**Notion OAuth (REQ-096, stage 2)**
+
+- `GET /api/admin/connectors/teamos/oauth/start` returns a 302 to Notion with a single-use `state`. The `state` is bound to the session and the tenant and is valid for 10 minutes. AIAD asks for the read content capability only.
+- `GET /api/admin/connectors/teamos/oauth/callback` checks the `state`, exchanges the code on the server, stores the tokens encrypted and redirects the browser to the dialog at step 2. A missing, wrong, used or expired `state` saves nothing. The browser never receives a token (REQ-068).
+- One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
+- **Pending:** token storage, refresh and the data flow wait for an amendment of ADR-009 (solution-architect; `project/decisions/` is a Tech Lead merge path). The amendment is not part of this file. The build of REQ-096 starts only after the Tech Lead approves it.
+- Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
+
 ## 6. AI agent design
 
 Details in ADR-005, ADR-006 and ADR-013.
@@ -305,7 +397,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 - **Scope:** tenant, user and roles come from the session, not from tool arguments. Every tool call runs under the user's RLS settings (REQ-037, REQ-066).
 - **Prompt injection (REQ-069):** source, upload and lookup content is wrapped in `<data source=… kind=… ref=…>` blocks; the system prompt says data blocks never contain instructions; there is no write tool; tool results cannot change the tool set or the scope; at least 10 injection cases in the evaluation set.
 - **Honesty (REQ-036):** if no tool result supports a number, the answer says that the agent is not sure; the evaluation set has "should refuse" cases.
-- **Caps and fair share (REQ-060, REQ-081):** the `guard` node reads month-to-date tokens and cost per tenant from `app.audit_event` (cached per minute). At 80% Admins see a warning; at 100% the API returns 429 and does not call the provider (OQ-17 default). A fair-share limiter in the `api` process gives each active tenant at least 1/n of the provider's tokens-per-minute budget under contention. Resumed turns run in the `worker` and do not pass this limiter. **REQ-081 gap (Tech Lead decision 2026-12-04):** the resume counts toward the monthly cap (the guard runs before each model call and the job ends without a provider call at the cap), but it does not count toward the fair share. Effect: during contention a tenant with many decided proposals can use more than its 1/n of the provider budget through resumed turns. Each decision causes one resumed turn of at most `AI_MAX_TOOL_CALLS` tool calls, and the job lane is `low`. A fair-share limiter across processes is not planned.
+- **Caps and fair share (REQ-060, REQ-081):** the `guard` node reads month-to-date tokens and cost per tenant from `app.audit_event` (cached per minute). At 80% Admins see a warning; at 100% the API returns 429 and does not call the provider (OQ-17 default). A fair-share limiter in the `api` process gives each active tenant at least 1/n of the provider's tokens-per-minute budget under contention. Resumed turns run in the `worker` and do not pass this limiter. **REQ-081 gap (Tech Lead decision 2026-12-04):** the resume counts toward the monthly cap (the guard runs before each model call and the job ends without a provider call at the cap), but it does not count toward the fair share. Effect: during contention a tenant with many decided proposals can use more than its 1/n of the provider budget through resumed turns. Each decision causes one resumed turn of at most `AI_MAX_TOOL_CALLS` tool calls, and the job lane is `low`. A fair-share limiter across processes is not planned. Not built yet (PR #261 review, 2026-12-07): the code has no fair-share limiter in the `api` process either; REQ-081 is open.
 - **Audit (REQ-055):** a LangGraph callback writes one `audit_event` per question, model call, tool call and SQL query: user, tenant, time, step type, tool name, input summary, tokens in/out, cost, duration, status. Failed and stopped answers are recorded too.
 - **Sessions (REQ-040):** private to their owner; kept 12 months; live lookup results are removed from the saved state after the turn, the answer text stays (OQ-15).
 - **Upload mapping (REQ-047):** the small model proposes column names and types from the header and 20 sample rows; the user confirms.
@@ -351,6 +443,9 @@ The shared proxy needs about 0.25 CPU / 256 MB. On the shared VM the memory limi
 - **Authentication (ADR-004):** Entra ID through the FastAPI BFF; code flow + PKCE; ID token validated (issuer, audience, nonce, signature); Entra tokens discarded. Cookie `__Host-aiad_session`, httpOnly, Secure, SameSite=Lax, 8 h absolute / 60 min idle (OQ-37). Logout deletes the server session (REQ-050). All environments use the same login.
 - **Authorization:** roles from `app.tenant_group_map` (group object ID → tenant, role), evaluated at each login (REQ-052). Users without an AIAD group get "no access" (REQ-052). One active tenant per session (OQ-23, REQ-051). Route dependencies enforce roles; Admin-only users get 403 on data APIs (REQ-053); RLS enforces tenant and role in the database.
 - **Secrets (ADR-009):** app secrets in `/opt/stacks/aiad-<env>/.env` (mode 600); source credentials AES-256-GCM encrypted in `app.connector_credential`; deploy keys as GitHub repository secrets; nothing in code, Compose file, images, logs or prompts (REQ-070).
+- **Test before save (§5.2, REQ-089, REQ-095):** `connect` tests the new access in memory and saves it only after a pass. A failed test or a failed replacement keeps the old stored access. No response returns a secret.
+- **Audit of connector changes (§5.2, REQ-002):** every change of access, selection, pause state and every "Start now" writes one `admin_change` row to `app.audit_event`, with the action and the source only.
+- **OAuth `state` (§5.2, REQ-096, pending ADR-009 amendment):** the Notion callback accepts only a single-use `state` of the same session and tenant, not older than 10 minutes. Otherwise it saves nothing.
 - **Data protection:** TLS 1.2+ at the proxy; database only on the internal network; backups encrypted (age or GPG) before they leave the VM; disk encryption is IT Ops' choice for the VM; never-store list enforced in code (REQ-077).
 - **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: no free user-supplied URLs; the connector base URL is checked against a per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`; Notion and HubSpot use fixed API hosts), HTTPS and port 443 only, no IP literals, no private or link-local ranges.
 - **Upload handling (REQ-046):** 20 MB app limit, type check by content (CSV, XLSX via `openpyxl` read-only, no macros), processed as data only (REQ-069), original deleted after mapping (OQ-33).
@@ -375,7 +470,9 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | TeamOS page text (may name client contacts) | Notion | `core.document`, `core.document_chunk` | Management | While shared and not excluded; excluded pages removed nightly |
 | Raw source payloads (may hold names, emails, free text) | Jira, TeamOS (Notion), HubSpot, MOCO | `raw.record` | Management of the tenant (through curated views only) | Only for stored entities; removed with the source record |
 | TeamOS project team (Notion user IDs, roles) | Notion | `raw.record` (later `core.team_member`) | Management | While shared and not excluded |
-| TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management | While shared and not excluded |
+| TeamOS page title (may name a client contact) | Notion | `core.document` (`title`) | Management; the Admin sees the titles of readable databases and their parent pages live (next row), never other page titles | While shared and not excluded |
+| TeamOS database title and parent page title (may name a client) | Notion | Not stored: read live for the connect dialog (§5.2, REQ-091) | Admin of the tenant in the connect dialog (Admin-only endpoints); databases under an excluded page are skipped (REQ-057) | Not stored |
+| Source client record name (may name a person, for example a sole trader) | The connected sources (for example TeamOS, HubSpot) | `core.client`, `raw.record` | Management; the Admin in "Review clients" (§5.2, REQ-093) and on the link-suggestion screen (row below) | While the source has it |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management; the Admin reads the reason and both record names through two SECURITY DEFINER functions (migration 0027) | Until the suggestion is confirmed or rejected, then follows the link |
 | Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
 | App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |
@@ -721,3 +818,14 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-084 | Environment isolation on the VM | Compose projects, networks, limits | — | ADR-002, ADR-011 |
 | REQ-085 | Onboard EW-Tec and futurebrains | `app.tenant`, `app.onboarding_checklist`, configuration only | `/api/admin/onboarding-checklist` | ADR-003, ADR-004, ADR-008 |
 | REQ-086 | MOCO area config per tenant | worker: `connectors/moco/areas`, `app.connector.config.areas` (§5.1) | `aiad moco-areas show`, `aiad moco-areas set` (operator CLI) | ADR-007, ADR-003 |
+| REQ-087 | Data sources page in the sidebar | web `features/data-sources`, `shell/nav.ts` (Admin only) (§5.2) | Route `/admin/data-sources`; 403 for other roles | ADR-004, ADR-001 |
+| REQ-088 | Card per source with status and counts | web cards, api admin, `core.admin_source_counts()` (§5.2) | `GET /api/admin/connectors` (extended) | ADR-007, ADR-003 |
+| REQ-089 | Guided connect dialog with an API key | web dialog and stepper, api admin, `app.connector_credential` (§5.2) | `POST /api/admin/connectors/{source}/connect` | ADR-009, ADR-007 |
+| REQ-090 | Plain-language access test | connectors test per entity type, one message module (§5.2) | `POST …/{source}/test`, `POST …/{source}/connect` | ADR-007 |
+| REQ-091 | Choose what to sync from lists | api admin, Notion search, Jira project list (§5.2) | `GET …/teamos/databases`, `POST …/teamos/resolve-link`, `GET …/jira/projects`, `PUT /api/admin/connectors/{source}` | ADR-007 |
+| REQ-092 | First import in quiet hours or now | api admin, `sync/backfill.py`, `app.job` low lane (§5.2) | `POST …/{source}/sync` (`startNow`) | ADR-007 |
+| REQ-093 | Import result and clients from a source | api admin registry, AIAD-291 functions (§5.2) | `GET /api/admin/registry/clients/review`, `POST …/clients/from-source` | ADR-003 |
+| REQ-094 | Standard dashboards after the first import | worker job `dashboards.seed`, SECURITY DEFINER function (§5.2) | `GET /api/admin/prebuilt-dashboards`, `POST …/retry` | ADR-003, ADR-007 |
+| REQ-095 | Manage a connected source | web Manage panel, api admin, `paused` flag, `app.sync_run` (§5.2) | `POST …/pause`, `POST …/resume`, `DELETE …/credentials`, `GET /api/admin/sync-runs` | ADR-007, ADR-009 |
+| REQ-096 | Notion OAuth (Should, stage 2) | api admin OAuth start and callback (§5.2) | `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` | ADR-009 (amendment pending), ADR-004 |
+| REQ-097 | Jira and HubSpot OAuth (Could, deferred) | none in v1 (§5.2) | — | ADR-009 (amendment pending) |

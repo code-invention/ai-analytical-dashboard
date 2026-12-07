@@ -1,0 +1,38 @@
+---
+key: AIAD-381
+type: task
+title: "Add the Manage API: pause, resume and remove access, with audit"
+status: backlog
+parent: AIAD-360
+labels:
+  - backend
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 2901
+---
+## Goal
+An Admin pauses, resumes or removes the access of a source through the API. Removed access keeps every stored record (OQ-53 a), and no more runs follow.
+
+Brief: [docs/tasks/AIAD-381.md](../../tasks/AIAD-381.md) · Requirements: REQ-095, REQ-002, REQ-009, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 2901) · Branch: `feat/AIAD-381-manage-connector-api` · Approx. lines: 300 · Tokens: ≈1.3M
+
+## Areas likely touched
+- `backend/src/aiad/admin/connectors.py`
+- `backend/src/aiad/sync/connector_config.py`
+- `backend/src/aiad/sync/scheduler.py`
+- `docs/runbook.md`
+- `docs/api/openapi.yaml`
+
+## Acceptance checks
+- Given a paused source, then the scheduler queues no job for it, and a job queued before the pause ends without a source request (REQ-095).
+- Given "remove access", then the credential row is gone, every stored record stays, `paused` is set, and the next scheduler tick queues nothing (REQ-095, OQ-53 a).
+- Given `PUT /{source}` with `paused`, then 422 (REQ-095).
+- End-to-end check: `cd backend && uv run pytest -q tests/admin/test_connector_manage.py tests/sync/test_scheduler.py`
+
+## Dependencies
+- AIAD-367
+- AIAD-370
+- AIAD-201
+
+## Log
+- 2026-12-07 (planner): created

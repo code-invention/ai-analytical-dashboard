@@ -1,0 +1,35 @@
+---
+key: AIAD-384
+type: task
+title: "Connect TeamOS with Notion OAuth: start, callback with state check and
+  encrypted token storage"
+status: backlog
+parent: AIAD-361
+labels:
+  - backend
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 2903
+---
+## Goal
+An Admin connects TeamOS by signing in to Notion. AIAD checks the `state`, exchanges the code on the server, stores the tokens encrypted for the tenant, and runs the access test.
+
+Brief: [docs/tasks/AIAD-384.md](../../tasks/AIAD-384.md) · Requirements: REQ-096, REQ-002, REQ-067, REQ-068, REQ-070 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 2903) · Branch: `feat/AIAD-384-notion-oauth-api` · Approx. lines: 390 · Tokens: ≈1.3M
+
+## Areas likely touched
+- See the brief.
+
+## Acceptance checks
+- Given a callback with a wrong or reused `state`, then 400 and nothing is saved (REQ-096).
+- Given a valid callback (fake Notion token endpoint), then the tokens are stored encrypted and the test runs (REQ-096).
+- Given `error=access_denied`, then the redirect carries the stopped state and nothing is saved (REQ-096).
+- End-to-end check: `cd backend && uv run pytest -q tests/admin/test_notion_oauth.py`
+
+## Dependencies
+- AIAD-379
+- AIAD-380
+- AIAD-370
+
+## Log
+- 2026-12-07 (planner): created

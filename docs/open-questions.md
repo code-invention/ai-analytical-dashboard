@@ -1,7 +1,7 @@
 # Open questions: AIAD Discovery
 
 - **Source:** `docs/prd.md`, `project/project.yaml`, `CLAUDE.md`, `docs/ai-usage-policy.md`
-- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44), and on 2026-11-30 with the Management decision on the MOCO scope (OQ-45 to OQ-49) and the Tech Lead's answers of the same day (OQ-45 to OQ-50). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
+- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44), and on 2026-11-30 with the Management decision on the MOCO scope (OQ-45 to OQ-49) and the Tech Lead's answers of the same day (OQ-45 to OQ-50), and on 2026-12-07 with the questions on the Data sources page (OQ-51 to OQ-57) and the Tech Lead's answers of the same day (all option (a)). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
 - **Requirements:** `docs/requirements.md` (REQ IDs below).
 
 Each question has: why it matters, a proposed default, and when it must be answered.
@@ -65,6 +65,13 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-48 | Evaluation questions on the deferred MOCO metrics | **Answered 2026-11-30** (expected answer "no data yet") | REQ-041, REQ-080 |
 | OQ-49 | PRD and gate records for the MOCO scope of 2026-11-30 | **Answered 2026-11-30** (PRD updated; dated note in Gate 1) | REQ-003, REQ-019, SC2, SC4, SC5 |
 | OQ-50 | MOCO contacts: live lookup without sync (AIAD-167) | **Answered 2026-11-30** (live lookup allowed; nothing stored) | REQ-003, REQ-039, OQ-26 |
+| OQ-51 | First import inside business hours: the "Start now" rule against OQ-14 | **Answered 2026-12-07** (a: "Start now" for the first import only; quota share and priority apply) | REQ-092, REQ-011, REQ-012, OQ-14 |
+| OQ-52 | Whose account gives the access: service user or the Admin's own account | **Answered 2026-12-07** (a: read-only service user) | REQ-002, REQ-089, REQ-096, REQ-097 |
+| OQ-53 | "Remove access": what happens to the stored data of the source | **Answered 2026-12-07** (a: "Remove access" keeps the data) | REQ-095, REQ-077, OQ-47 |
+| OQ-54 | "Review clients": the rule for names that look alike | **Answered 2026-12-07** (a: normalised look-alike match) | REQ-093, REQ-017 |
+| OQ-55 | Accessibility level: WCAG 2.1 AA (REQ-076) or WCAG 2.2 AA | **Answered 2026-12-07** (a: WCAG 2.1 AA plus 2.2 criteria 2.4.11, 2.5.8, 3.3.8 on the new page) | REQ-076, REQ-087 to REQ-097 |
+| OQ-56 | PRD update and priorities for the staged access methods | **Answered 2026-12-07** (a: dated PRD note; REQ-087 to REQ-095 Must, REQ-096 Should, REQ-097 Could) | REQ-096, REQ-097, PRD 4.11 and A.2 |
+| OQ-57 | Registration of the OAuth apps and their app secrets | **Answered 2026-12-07** (a: one Notion public integration, one redirect URI per environment) | REQ-096, REQ-097, ADR-009 |
 
 **Blocking Gate 1:** none. The Tech Lead answered OQ-01, OQ-03, OQ-04 and OQ-22 on 2026-11-10.
 
@@ -384,4 +391,60 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Why it matters:** The AIAD-167 brief was narrowed to time entry descriptions only. REQ-039 lists MOCO contact details as live detail.
 - **Proposed default:** None. The question came up in the AIAD-167 re-plan.
 - **Answer (Tech Lead, 2026-11-30):** Yes. A live lookup is not a sync, and AIAD stores nothing from it. AIAD does not sync or store MOCO contacts, but the agent may look them up live. The MOCO tool uses the MOCO MCP server if the OQ-26 check supports it; otherwise it uses the read-only API.
+- **When:** Answered.
+
+### OQ-51: First import inside business hours: the "Start now" rule against OQ-14
+- **Question:** OQ-14 (Gate 2 default) says that backfills run outside 08:00–18:00 Europe/Berlin "when possible". The Tech Lead asks for a "Start now" action for the first import (2026-12-07). When may an Admin start an import inside business hours?
+- **Why it matters:** A backfill inside business hours uses the API quota that n8n and other tools share (PRD risk 6). Without "Start now", an Admin who connects a source at 09:00 waits 9 hours for data.
+- **Options:** (a) "Start now" for the first import of a source only. The quota share of REQ-011 (at most 50% of the remaining quota) and the priority of REQ-012 (incremental syncs first) apply. Later backfills wait for the quiet hours. (b) "Start now" for every import that an Admin starts, also a new import after "Change what to sync". (c) No "Start now": every import waits for the quiet hours.
+- **Proposed default and recommendation:** (a). It gives the Admin data on the same day once, and the quota share protects the other tools. REQ-092 uses (a).
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). "Start now" is for the first import of a source only. The quota share of REQ-011 and the priority of REQ-012 still apply. Later backfills wait for the quiet hours. REQ-092 follows.
+- **When:** Answered.
+
+### OQ-52: Whose account gives the access: service user or the Admin's own account
+- **Question:** REQ-002 asks for dedicated read-only service accounts. With an API key, the Admin can paste the key of a service account. With OAuth (REQ-096, REQ-097), the token acts as the person who approves it. Must the Admin approve with the AIAD service user of the tenant, or may the Admin use the Admin's own account?
+- **Why it matters:** A token of a person's own account reads everything that this person can read, and it stops working when the person leaves. A service user limits the access to the in-scope data.
+- **Options:** (a) Service user. MOCO: an account API key with read-only access. Jira and HubSpot (key or OAuth): the AIAD service user that IT Operations creates (PRD section 7). Notion: the Notion token belongs to the integration, not to a person, so the Admin approves and shares only the pages that AIAD needs. (b) The Admin's own account is allowed for all sources.
+- **Proposed default and recommendation:** (a). The help texts of REQ-089 and REQ-097 say so. AIAD cannot check which account a key belongs to, so the rule is a help text and a checklist item, not a technical block.
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). A read-only service user. The help texts of REQ-089 and REQ-097 say so; it is a help text and a checklist item, not a technical block.
+- **When:** Answered.
+
+### OQ-53: "Remove access": what happens to the stored data of the source
+- **Question:** When an Admin removes the access of a source (REQ-095), does AIAD keep or delete the data that it imported from that source?
+- **Why it matters:** REQ-077 says that AIAD stores only what it needs. OQ-47 b decided that switching a MOCO area off deletes nothing. A deletion is not reversible: a new connection needs a new 24-month import.
+- **Options:** (a) Keep the data. The dashboards show it with the freshness warning of REQ-013. The warning in "Remove access" says that the data stays. (b) Delete the data of the source at the next reconciliation. The warning says so. (c) The warning asks the Admin: keep or delete.
+- **Proposed default and recommendation:** (a), the same rule as OQ-47 b. It is the smallest build and is reversible. A deletion stays a reviewed delivery-team task.
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). "Remove access" keeps the data. The warning says that the data stays. REQ-095 follows.
+- **When:** Answered.
+
+### OQ-54: "Review clients": the rule for names that look alike
+- **Question:** The "Review clients" step (REQ-093) gives hints for duplicate spellings. Which rule finds names that look alike?
+- **Why it matters:** A rule that is too strict creates duplicate clients. A rule that is too loose joins different clients. The hint changes which records the action selects.
+- **Options:** (a) Equal names after AIAD ignores case, spaces, punctuation and a fixed list of legal-form endings (for example GmbH, AG, KG, SE, Ltd, Inc, LLC, "& Co."). Other look-alike names come later from the link suggestions (REQ-017). (b) Option (a) plus a similarity measure with a threshold (for example at most 2 different characters). (c) The AI link suggestions run before the creation and give the hints.
+- **Proposed default and recommendation:** (a). It is simple to test and to explain. The link suggestions of AIAD-157 already catch the other cases after the creation.
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). A normalised look-alike match: equal names after AIAD ignores case, spaces, punctuation and a fixed list of legal-form endings. REQ-093 follows.
+- **When:** Answered.
+
+### OQ-55: Accessibility level: WCAG 2.1 AA (REQ-076) or WCAG 2.2 AA
+- **Question:** The request of 2026-12-07 names "WCAG 2.2 AA, existing REQ-076". REQ-076 and PRD section 5 say WCAG 2.1 AA. Which level applies?
+- **Why it matters:** WCAG 2.2 AA adds criteria, for example 2.4.11 (focus not obscured), 2.5.8 (target size) and 3.3.8 (accessible authentication: paste must work in the key fields). A change for all pages means a review of every page.
+- **Options:** (a) Keep REQ-076 at WCAG 2.1 AA for all pages. The Data sources page and its dialogs also meet 2.4.11, 2.5.8 and 3.3.8 (REQ-089 already asks for paste in secret fields). (b) Raise REQ-076 to WCAG 2.2 AA for all pages (PRD section 5 and the axe rule set change). (c) Keep WCAG 2.1 AA everywhere, and take no WCAG 2.2 criterion into the Data sources page.
+- **Proposed default and recommendation:** (a). It covers the WCAG 2.2 risks of the new page and does not reopen the finished pages. Until the answer, the requirements reference REQ-076 (WCAG 2.1 AA).
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). REQ-076 stays at WCAG 2.1 AA for all pages. The Data sources page and its dialogs also meet the WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8. REQ-076 and REQ-087 follow.
+- **When:** Answered.
+
+### OQ-56: PRD update and priorities for the staged access methods
+- **Question:** PRD Appendix A.2 lists the Notion public integration, the Atlassian OAuth app and the HubSpot public app under "Installable connector apps (product phase)". PRD section 4.11 does not describe a guided setup. Do you update the PRD? Which priorities do REQ-096 (Notion OAuth) and REQ-097 (Jira and HubSpot OAuth) get?
+- **Why it matters:** The PRD is the source of the requirements. A Must requirement blocks Gate 4; a Should or Could requirement can be cut (priority rule).
+- **Options:** (a) The Tech Lead updates PRD 4.11 and A.2 with a dated note "Data sources page 2026-12-07" (the same way as OQ-49). REQ-087 to REQ-095 are Must, REQ-096 is Should, REQ-097 is Could and deferred. No change request. (b) As (a), but REQ-096 is Must. (c) No PRD change; the requirements and this record are enough.
+- **Proposed default and recommendation:** (a). The requirements use these priorities, marked "proposed".
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). A dated PRD note "Data sources page 2026-12-07" in PRD 4.11 and A.2. The Tech Lead adds it, because the Tech Lead owns `docs/prd.md`; the planning PR of 2026-12-07 lists the text. REQ-087 to REQ-095 are Must, REQ-096 is Should, REQ-097 is Could and deferred. No change request.
+- **When:** Answered.
+
+### OQ-57: Registration of the OAuth apps and their app secrets
+- **Question:** Notion OAuth (REQ-096) needs a Notion public integration that Code Invention registers, with a client ID, a client secret and the return address of each environment. Who registers it, and is it one integration for all environments or one per environment? The same question comes later for the Atlassian OAuth app and the HubSpot public app (REQ-097).
+- **Why it matters:** Without a registered integration, "Connect with Notion" cannot work. The client secret is an app secret (ADR-009): it lives in the environment file, which IT Operations manages. This is a one-time step per environment, not a step per tenant or per connection.
+- **Options:** (a) The Tech Lead registers one Notion public integration for Code Invention with the return addresses of Dev, Staging and Production. IT Operations puts the client ID and secret in the environment file of each environment once. (b) One integration per environment, each with its own secret.
+- **Proposed default and recommendation:** (a): one registration to maintain. The solution-architect confirms it in the ADR-009 amendment for OAuth tokens.
+- **Answer:** Tech Lead 2026-12-07 via main session: (a). One Notion public integration of Code Invention, with one redirect URI per environment (Dev, Staging, Production). IT Operations puts the client ID and the client secret in the environment file of each environment once. The ADR-009 amendment confirms the names.
 - **When:** Answered.

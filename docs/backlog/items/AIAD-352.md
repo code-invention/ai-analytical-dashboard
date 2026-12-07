@@ -16,7 +16,7 @@ An Admin sees the newest stopped reconcile of a source with the rows per entity 
 
 Brief: [docs/tasks/AIAD-352.md](../../tasks/AIAD-352.md).
 
-Requirements: REQ-009, REQ-010, REQ-058 · Risk: risk:high (Admin authorization path that releases a delete of personal data) · Estimate: M · Sprint: 2 (rank 312)
+Requirements: REQ-009, REQ-010, REQ-058, REQ-095, REQ-002 · Risk: risk:high (Admin authorization path that releases a delete of personal data) · Estimate: M · Sprint: 2 (rank 312)
 
 ## Areas likely touched
 - `backend/src/aiad/admin/connectors.py`, `docs/api/openapi.yaml`, `docs/runbook.md`, `backend/tests/admin/test_reconcile_confirm.py` (new)
@@ -29,7 +29,9 @@ Requirements: REQ-009, REQ-010, REQ-058 · Risk: risk:high (Admin authorization 
 
 ## Dependencies
 - AIAD-351
+- AIAD-367
 
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created as the second part of the reconcile mass-delete guard (Tech Lead decision 2026-12-07, main session, relayed by the Orchestrator). risk:high. Rank 312.
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q4 (a): the Manage panel gets "Confirm the cleanup" (AIAD-382), and REQ-095 has the criterion. This task writes the audit row connector.cleanup_confirmed; it now depends on AIAD-367 (rank 311.5).

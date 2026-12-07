@@ -1,8 +1,8 @@
 # AIAD-352: Let an Admin review and confirm a stopped reconcile through the admin API
 
-**Story:** AIAD-21 · **Requirement IDs:** REQ-009, REQ-010, REQ-058 · **Labels:** backend · **Estimate:** M · **Sprint:** 2 (rank 312)
+**Story:** AIAD-21 · **Requirement IDs:** REQ-009, REQ-010, REQ-058, REQ-095, REQ-002 · **Labels:** backend · **Estimate:** M · **Sprint:** 2 (rank 312)
 **Risk:** risk:high — The endpoint lets an Admin release a delete of stored records (personal data) that the mass-delete guard stopped. A wrong check lets a non-Admin, another tenant or a stale confirmation release a mass delete. It is an authorization path on the Admin API. No migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-351
+**Depends on:** AIAD-351, AIAD-367
 **Branch:** `feat/AIAD-352-confirm-stopped-reconcile` off `development`
 
 ## Goal
@@ -55,7 +55,7 @@ Admins cannot find a run ID today: `GET /api/admin/sync-runs` is in `docs/api/op
 
 ## Out of scope
 - The guard and the confirmed run in the worker: AIAD-351.
-- A UI for the confirmation, and the full `GET /api/admin/sync-runs` history (REQ-058, not planned here).
+- The UI: "Confirm the cleanup" in the Manage panel (AIAD-382, REQ-095 changed by Tech Lead 2026-12-07 via main session: Q4 a). The full `GET /api/admin/sync-runs` history (REQ-058, not planned here).
 - Anything else; note it as a comment on the item.
 
 ## Done when
@@ -67,6 +67,7 @@ Admins cannot find a run ID today: `GET /api/admin/sync-runs` is in `docs/api/op
 - [ ] Given an open `reconcile:jira` job, when an Admin confirms, then the answer is 409 and the open job is unchanged (REQ-009).
 - [ ] Given a Management user, then both endpoints answer 403; given no CSRF header, then the POST is refused as on the other admin POSTs (REQ-009).
 - [ ] End-to-end: given a stopped run from a real `run_reconcile` call with a fake connector (AIAD-351), when an Admin confirms through the API and the job runs through `queue.claim()` and `process()` with the registry handler, then the stale rows are gone and the new run ends `success` (REQ-009).
+- [ ] Given a confirmation, then one `admin_change` audit row with `tool_name = connector.cleanup_confirmed` and `source=<name>` exists, written with the helper `backend/src/aiad/admin/audit.py` of AIAD-367 (REQ-095, REQ-002).
 - [ ] `docs/api/openapi.yaml` lists both paths with their answers; the existing OpenAPI checks pass.
 - [ ] `docs/runbook.md` ("Nightly reconciliation") explains the two calls for an Admin.
 - [ ] Tests: API integration tests against Postgres. Every new test carries its requirement ID in the name and `@pytest.mark.req("REQ-0xx")`, so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.

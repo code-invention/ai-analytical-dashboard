@@ -8,9 +8,9 @@ parent: AIAD-57
 labels:
   - backend
   - risk:high
-  - sprint-2
+  - sprint-3
 estimate: M
-rank: 2400
+rank: 3400
 ---
 ## Goal
 A `connectors/github` module implements the contract for repositories, pull requests and commits with the fields decided in OQ-29.
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-190.md](../../tasks/AIAD-190.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:high, RLS and PII checks added (PR #6 review round 3)
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q7: moved to sprint 3 (rank 3400).

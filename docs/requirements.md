@@ -2,7 +2,7 @@
 
 - **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09, and the tenant change from the Tech Lead, 2026-11-10)
 - **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog/items/`)
-- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10 and 2026-11-30 (MOCO scope, Management). **Status:** for Gate 1 (Scope)
+- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10, 2026-11-30 (MOCO scope, Management) and 2026-12-07 (Data sources page, Tech Lead). **Status:** for Gate 1 (Scope)
 - **Open questions:** `docs/open-questions.md` (OQ-xx references below)
 
 ## How to read this document
@@ -24,7 +24,7 @@
 
 | ID | Goal (PRD section 1) | Main requirements |
 | --- | --- | --- |
-| G1 | Unify company data: one model for clients, projects, people and teams | REQ-001 to REQ-018 |
+| G1 | Unify company data: one model for clients, projects, people and teams | REQ-001 to REQ-018, REQ-087 to REQ-097 (setup of the sources in the app) |
 | G2 | See profitability and capacity: revenue, budget burn, margin and utilization per person and team. **Partly deferred (MOCO scope, Management 2026-11-30):** revenue, budget burn, margin and utilization wait until the MOCO scope widens. Hours and billable ratio per person and team stay. | REQ-019, REQ-029 to REQ-032 |
 | G3 | Ask in plain language: sourced answers, charts and tables in seconds | REQ-035 to REQ-041, REQ-072, REQ-080 |
 | G4 | Let AI build the dashboard, with approval: nothing changes without the user's OK | REQ-042, REQ-043 |
@@ -43,6 +43,7 @@
 - An AI assistant that answers questions (4.6) and proposes widgets for approval (4.7, Should).
 - Microsoft Entra ID login, roles, row-level security and an audit log (4.10).
 - Admin area, sync status, production deployment and documentation (4.11).
+- A "Data sources" page (Tech Lead decision, 2026-12-07): the Admin of each tenant connects, tests and configures each source in the app and starts its first import. The Admin needs no browser console and no IT Operations step. Access methods come in stages: API keys first, Notion OAuth next, Jira and HubSpot OAuth later (REQ-087 to REQ-097).
 
 ### Decided after Sprint 1
 - Extended sources on the same connector contract: Claude usage and cost, GitHub activity (4.8, Could). The Tech Lead decides. Requirements REQ-044 and REQ-045 stay listed as Could.
@@ -54,8 +55,9 @@
 - Weekly summaries, alerts to business users, finance data and bank data.
 - Teams or other chat interfaces. The CI Assistant never accesses AIAD data.
 - AI memory across sessions. Dedicated AI tracing tools such as Langfuse (optional after v1).
-- Per-user logins to MOCO, Jira or Notion (product phase).
-- Self-service tenant onboarding and billing. The delivery team sets up all three tenants manually (REQ-051, REQ-085).
+- Per-user logins to MOCO, Jira or Notion (product phase). An OAuth connection on the Data sources page (REQ-096, REQ-097) is not a per-user login: an Admin approves it once for the tenant, and the connectors use it for the whole tenant.
+- Jira and HubSpot OAuth in v1: deferred to a later stage (REQ-097, Tech Lead 2026-12-07).
+- Self-service tenant onboarding and billing. The delivery team sets up all three tenants manually (REQ-051, REQ-085). The Admin of a tenant connects the sources of that tenant in the app (REQ-089, Tech Lead 2026-12-07).
 - Mobile layouts, pivot tables, PDF export and penetration testing.
 - CI and delivery tooling details (workflows, runners, SBOM). The engineering standards and the Architecture phase cover them.
 
@@ -84,7 +86,7 @@ These requirements depend on the excluded MOCO areas or on the deferred metrics.
 | REQ-032 | Flag projects at risk with configurable thresholds | Partial | The two budget burn rules and the margin rule. |
 | REQ-053 | Restrict the Admin role to configuration only | Partial | The criterion on internal cost rates. |
 
-No requirement is deferred in full. No requirement is withdrawn.
+No requirement is deferred in full for the MOCO scope. REQ-097 (Jira and HubSpot OAuth) is deferred in full for another reason: the Tech Lead put it in a later stage on 2026-12-07. No requirement is withdrawn.
 
 ### Not decided yet (PRD section 3; no requirement until decided)
 - Offers and resource planning data.
@@ -110,11 +112,11 @@ A cut needs a change request. The cut feature's success criterion then moves to 
 | Persona | Entra group (per tenant) | Status in v1 | Needs and access |
 | --- | --- | --- | --- |
 | Management user | AIAD Management | Active | Sees all business data of its own company (including margin and internal cost rates, which are deferred with the MOCO scope of 2026-11-30) and no data of the other companies. Uses the AI chat, approves AI widgets and metric definitions (the COO), builds and shares dashboards within management, uploads files. |
-| Admin | AIAD Admin | Active | Configuration only: connectors, Jira project selection, client and project mapping, TeamOS excluded-pages list, sync status, AI usage and caps, audit log. No extra business-data access. |
+| Admin | AIAD Admin | Active | Configuration only: connectors, Jira project selection, client and project mapping, TeamOS excluded-pages list, sync status, AI usage and caps, audit log. No extra business-data access. The Admin is not a technical user: the Admin sets up the sources of the tenant in the app, without the browser console and without IT Operations (Data sources page, Tech Lead 2026-12-07). |
 | Employee | — | Designed, not active (V2) | Will see only their own records ("My overview"). |
 | Team lead | — | Designed, not active | Own team (scope TBD when activated). |
 | Client | — | Designed, not active | Own projects (product phase). |
-| IT Operations admin | — (stakeholder) | Active (operations) | Runs the VM, reverse proxy, backups and alerts. Receives alerts. Not an app user. |
+| IT Operations admin | — (stakeholder) | Active (operations) | Runs the VM, reverse proxy, backups and alerts. Receives alerts. Not an app user. Sets the app secrets of each environment once. Does not connect the sources of a tenant and runs no setup command for them (Tech Lead 2026-12-07). |
 | Tech Lead | — (stakeholder) | Active (delivery) | Owns the PRD, gates, release merges into `main`, Tech Lead merge path PRs, reading Tech Lead checks on PRs (information, ADR-014 2026-12-03) and the production deploy. |
 
 Initial assignment (PRD section 2): Orges Avdiu is Admin in the Code Invention and EW-Tec tenants and Management in Code Invention only.
@@ -146,9 +148,10 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 | Access control and audit | AIAD-10 | 4.10, 3, A.2 | Must | REQ-050 to REQ-056, REQ-085 |
 | Admin area, operations and documentation | AIAD-11 | 4.11 | Must | REQ-057 to REQ-065 |
 | Non-functional requirements | AIAD-12 | 5, 6, 7 | Must | REQ-066 to REQ-084 |
+| Data sources: connector setup by the Admin in the app | AIAD-363 | 4.1, 4.11 | Must | REQ-087 to REQ-097 |
 
-Totals: 86 requirements (67 user stories, 19 non-functional). Must 79, Should 2, Could 5.
-Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 0. Withdrawn: 0.
+Totals: 97 requirements (78 user stories, 19 non-functional). Must 88, Should 3, Could 6.
+Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 1 (REQ-097, OAuth stage 3, Tech Lead 2026-12-07). Withdrawn: 0.
 
 ## Epic: Source connectors, backfill and polling (AIAD-1)
 
@@ -170,6 +173,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 ### REQ-002: Connect tenant source accounts with read-only service accounts
 
 - **Tracker:** AIAD-14 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, risk:high
+- **Changed 2026-12-07 (Tech Lead, relayed by the main session):** A non-technical Admin connects every source in the app, on the Data sources page (REQ-087 to REQ-095). No step needs the browser console or IT Operations. Two new criteria: the in-app path, and the audit of connector changes. The test result texts are in REQ-090.
 - **Story:** As an Admin, I want to connect my tenant's MOCO, Jira, TeamOS and HubSpot accounts with dedicated read-only credentials, so that AIAD reads only in-scope data and never uses the admin-level keys of other tools.
 
 **Acceptance criteria**
@@ -178,8 +182,10 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 - Given saved credentials, when the Admin selects "Test connection", then AIAD shows success or a clear error message without the secret value.
 - Given an Admin of tenant A, when the Admin opens the connector settings, then the Admin sees no connector or credential of tenant B.
 - Given any connector, when it calls the source API, then it sends no request that creates, changes or deletes source data.
+- Given a tenant whose onboarding checklist is complete (REQ-085), when an Admin connects a source and starts its first import, then the Admin does all steps on the Data sources page (REQ-089), and no step needs the browser console, a hand-written API call, a command line or IT Operations.
+- Given an Admin who saves, replaces or removes access, changes what to sync, pauses or resumes a sync, or starts an import now (REQ-089 to REQ-096), when AIAD saves the change, then the audit log records the Admin, the tenant, the source, the action and the time, and no secret value.
 
-**Notes:** Where app credentials are stored is a Gate 2 decision (open questions OQ-02). Service users come from IT Operations (PRD section 7, Dependencies).
+**Notes:** Where app credentials are stored is a Gate 2 decision (open questions OQ-02). Service users come from IT Operations (PRD section 7, Dependencies). **Audit (2026-12-07):** REQ-055 and REQ-056 cover AI activity only, and no other requirement covered connector changes. The last criterion adds connector changes to the same audit log. The Admin finds them with REQ-056, and REQ-082 (12 months) applies. **OAuth tokens (REQ-096, REQ-097):** their storage and refresh need an amendment of ADR-009 by the solution-architect.
 
 ### REQ-003: Sync MOCO users, absences and time entries
 
@@ -221,7 +227,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 - Given a page on the excluded-pages list (REQ-057), when the TeamOS sync runs, then AIAD stores and indexes nothing from that page.
 - Given a page that is not shared with the integration, when the TeamOS sync runs, then AIAD has no data from that page.
 
-**Notes:** TeamOS gives context and knowledge, not metrics. Text indexing is REQ-021.
+**Notes:** TeamOS gives context and knowledge, not metrics. Text indexing is REQ-021. **Changed 2026-12-07:** the Admin chooses the projects database in the connect dialog, from a list of the databases that the access can read or from a pasted Notion link (REQ-091). AIAD rejects a page in place of a database (AIAD-349).
 
 ### REQ-006: Sync HubSpot companies, deals and owners
 
@@ -244,7 +250,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 - Given a running backfill, when the worker stops (restart, crash or rate limit), then the backfill resumes from its last checkpoint and creates no duplicate records.
 - Given a finished backfill, when an Admin opens the sync overview, then the run shows as complete with record counts per entity.
 
-**Notes:** History beyond 24 months is "not decided yet" (PRD section 3).
+**Notes:** History beyond 24 months is "not decided yet" (PRD section 3). **Changed 2026-12-07:** the first import of a source is this backfill. When it starts (quiet hours, or "Start now" by an Admin) is REQ-092. Its result line is REQ-093.
 
 ### REQ-008: Poll sources hourly for incremental updates
 
@@ -280,7 +286,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 - Given the project list, when the Admin opens it, then the TAL project cannot be selected.
 - Given changed filters, when the Admin saves them, then the next sync applies them and the reconciliation (REQ-009) removes data that is now out of scope.
 
-**Notes:** The PRD says "users choose" Jira projects (4.1) and lists Jira project selection under Admin (section 2). Default: Admin. See OQ-13.
+**Notes:** The PRD says "users choose" Jira projects (4.1) and lists Jira project selection under Admin (section 2). Default: Admin. See OQ-13. **Changed 2026-12-07:** the Admin selects the Jira projects and the TeamOS projects database in step 3 of the connect dialog (REQ-091), and changes them later with "Manage" (REQ-095).
 
 ### REQ-011: Respect source rate limits per tenant and source
 
@@ -373,7 +379,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 - Given an unconfirmed suggestion, when a dashboard or answer uses the client, then AIAD uses only confirmed links.
 - Given MOCO time entries with a project ID and name, when the Admin opens the mapping screen, then each distinct MOCO project ID from the time entries shows as a MOCO project record with ID and name only, and the Admin can link it to an AIAD project. AIAD stores no MOCO client; the client comes from the AIAD registry link (OQ-46, Tech Lead 2026-11-30).
 
-**Notes:** No master system: each source stays authoritative for its own data.
+**Notes:** No master system: each source stays authoritative for its own data. **Changed 2026-12-07:** after the first import of a source, the "Review clients" step on the Data sources page creates AIAD clients from the client records of that source in one Admin action (REQ-093). The mapping screen stays the place to confirm link suggestions. The action is an Admin decision, not an automatic seed, so the "no master system" rule (PRD 4.3, AIAD-291) still applies.
 
 ### REQ-018: Link people across Entra ID, MOCO and Jira
 
@@ -526,16 +532,24 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 - Given the Management Overview, when I look at utilization and billable ratio, then I can see them per person and per team.
 - Given 24 months of data, when I open the dashboard, then it loads within the target of REQ-071.
 
+**Notes:** **Changed 2026-12-07:** AIAD creates the prebuilt dashboards of a tenant after the first successful import, with no IT Operations step (REQ-094).
+
 ### REQ-030: View the Client 360 page
 
 - **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
 - **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS client page summary, links to the source records and the "no linked record" criterion. Hours per person for a client come from the link of the MOCO time entry project to an AIAD project on the mapping screen (REQ-017, OQ-46, Tech Lead 2026-11-30).
+- **Changed 2026-12-07 (Tech Lead, AIAD-348):** Three new criteria for the empty state of the Clients page. Clients come from an Admin action (REQ-093), not from a sync.
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**
 
 - Given a client with confirmed links, when I open Client 360, then it shows revenue and forecast, margin, budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary and links to the source records.
 - Given a client without a linked record in a source, when I open Client 360, then the section for that source says "no linked record".
+- Given a tenant without AIAD clients, when a user with the Admin role opens the Clients page, then the empty state says that no clients exist yet and that an Admin creates them from a data source, with a link to the "Review clients" step on the Data sources page (REQ-093).
+- Given a tenant without AIAD clients, when a user without the Admin role opens the Clients page, then the empty state says that an Admin creates the clients from the data sources, and it shows no link to an Admin page.
+- Given the empty state, when any user reads it, then no text says that clients appear after a sync.
+
+**Notes:** AIAD-348 can ship the empty-state text without the link first. The link comes with the "Review clients" step (REQ-093).
 
 ### REQ-031: View the Capacity and Delivery dashboard
 
@@ -898,6 +912,8 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 - Given the sync overview, when I open it, then I see per connector its status, last run time, duration, record counts and the last error message.
 - Given a connector, when I open its history, then I see its recent runs with their results.
 
+**Notes:** **Changed 2026-12-07:** the sync overview is part of the Data sources page. The cards show the status, the last sync and the record counts (REQ-088). "Manage" shows the run history and the last error (REQ-095). No separate sync overview screen is needed.
+
 ### REQ-059: Track AI usage per tenant
 
 - **Tracker:** AIAD-71 · **Priority:** Must · **PRD:** 4.11, 5 · **Labels:** backend, frontend, ai
@@ -1108,6 +1124,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - **Tracker:** AIAD-88 · **Priority:** Must · **PRD:** 5 · **Labels:** frontend
 - **Requirement:** WCAG 2.1 AA: text contrast at least 4.5:1; information never by color alone (chart series also use labels or patterns); every function usable by keyboard with a visible focus; accessible names for inputs, buttons and charts; usable layout at 200% text size.
 - **Measurable target:** 0 serious or critical axe-core violations on every page; manual keyboard and 200% zoom check passes on every page before Gate 4.
+- **Data sources page (Tech Lead 2026-12-07 via main session: OQ-55 a):** REQ-076 stays at WCAG 2.1 AA for all pages. The Data sources page and its dialogs (REQ-087 to REQ-097) also meet the WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8.
 - **Exception:** WCAG 1.4.10 Reflow (content at 320 CSS px without horizontal scrolling) is out of scope. The minimum supported width is 1280 px (ADR-015).
 - **Story:** As a Management user, I want AIAD to be usable with a keyboard, screen reader and large text, so that every colleague can use it.
 
@@ -1232,8 +1249,10 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - Given a complete checklist, when the Admin onboards the tenant, then only configuration changes are needed (connectors, credentials, Entra group mapping, excluded pages, AI caps) and no code change or new release.
 - Given a tenant that is already live, when another tenant is onboarded and its backfill runs, then the live tenant still meets the freshness target (REQ-075) and has no downtime.
 - Given the onboarded tenant, when the isolation test suite (REQ-066) runs, then it includes the new tenant and finds no row of another tenant.
+- Given the onboarding checklist of a tenant, when an Admin opens it, then it also lists the data steps "Connect the sources", "Run the first import", "Review clients" and "Standard dashboards", each with its state (done or open), and each open step links to the matching place on the Data sources page (REQ-088 to REQ-094).
+- Given a checklist item that is missing, when an Admin opens the Data sources page, then the page says in text which items are open and links to the checklist (REQ-088).
 
-**Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). No written agreement, no signed sign-off document, no change request and no fixed date are needed (Tech Lead decision, 2026-11-10; OQ-01, OQ-03, OQ-44).
+**Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). No written agreement, no signed sign-off document, no change request and no fixed date are needed (Tech Lead decision, 2026-11-10; OQ-01, OQ-03, OQ-44). **Changed 2026-12-07 (Tech Lead):** the checklist links to the steps of the Data sources page. The data steps show progress only and block nothing. The configuration items still block real connections (second criterion). "Configuration changes" in the third criterion: the Admin connects the sources in the app (REQ-089).
 
 ### REQ-086: Configure the MOCO areas to sync per tenant
 
@@ -1252,6 +1271,225 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 - Given an area that was on and is now off, when the next MOCO run and the nightly reconciliation of that tenant run, then AIAD stops the fetch of that area and deletes no stored record of it. The records that AIAD stored before stay in `raw`, `core` and `curated` (OQ-47 b, Tech Lead 2026-11-30).
 
 **Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). The excluded areas are listed in REQ-003. **Changed 2026-11-30 (Tech Lead, OQ-47):** (a) No Admin screen in v1. The delivery team changes the config with the `aiad moco-areas` CLI through a reviewed `risk:high` change, after a Management decision. (b) "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch and deletes nothing. The earlier criterion "the nightly reconciliation removes the stored records of a switched-off area" is removed. For these records, this Tech Lead decision takes priority over the minimization rule of REQ-077.
+
+**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (onboarding checklist) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
+
+Access and choices per source (the examples are synthetic):
+
+| Source | Step 1: access with an API key (stage 1) | OAuth | Step 3: what to sync |
+| --- | --- | --- | --- |
+| MOCO | Account address (for example `example.mocoapp.com`) and an API key. The help text recommends an account API key with read-only access. | None: the MOCO API documents API keys only (REQ-089 notes). | Nothing to choose. The MOCO areas come from REQ-086. |
+| TeamOS (Notion) | The secret of a Notion internal integration that has read access only. | Stage 2: "Connect with Notion" (REQ-096). | The projects database, from a list or from a pasted Notion link (REQ-091). |
+| Jira | Site address (for example `example.atlassian.net`), the email of the AIAD service user and its API token. | Stage 3, later (REQ-097). | The Jira projects, from the list (REQ-010). |
+| HubSpot | The access token of a HubSpot private app with read scopes for companies, deals and owners. | Stage 3, later (REQ-097). | Nothing to choose (REQ-006). |
+
+### REQ-087: Open the Data sources page from the sidebar
+
+- **Tracker:** AIAD-364 · **Priority:** Must · **PRD:** 2, 4.11 · **Labels:** frontend, backend, risk:medium
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want a "Data sources" entry in the sidebar, so that I find the setup of all sources in one place without help.
+
+**Acceptance criteria**
+
+- Given a user with the Admin role, when the user opens any page, then the sidebar shows the entry "Data sources", and the entry opens the Data sources page.
+- Given a user without the Admin role (for example Management only), when the user opens any page, then the sidebar shows no "Data sources" entry.
+- Given a user without the Admin role, when the user opens the address of the Data sources page or calls its API, then AIAD shows the "no access" page and the API returns HTTP 403.
+- Given an Admin without the Management role, when the Admin uses the Data sources page, then the page shows no business record. The only exception is the names of the source client records in the "Review clients" step (REQ-093): the PRD gives client mapping to the Admin (section 2, REQ-053).
+- Given the Data sources page and its dialogs, when the automated accessibility check and the keyboard check of REQ-076 run, then they pass. The page and its dialogs also meet the WCAG 2.2 criteria 2.4.11 (focus not obscured), 2.5.8 (target size) and 3.3.8 (accessible authentication) (Tech Lead 2026-12-07 via main session: OQ-55 a).
+
+**Notes:** The route and the position of the entry in the sidebar are choices of the build task (board 07 navigation). The page is for the Admin of the active tenant only (REQ-051).
+
+### REQ-088: Show one card per data source with status and counts
+
+- **Tracker:** AIAD-365 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want one card per source with its status, its last sync and its record counts, so that I see at once which sources work and what I must do next.
+
+**Acceptance criteria**
+
+- Given the Data sources page, when an Admin opens it, then it shows one card each for MOCO, TeamOS, Jira and HubSpot.
+- Given a source without saved access, when its card shows, then the status is "Not connected" and the card offers "Connect".
+- Given a source with saved access whose last finished run did not fail, when its card shows, then the status is "Connected" and the card offers "Manage".
+- Given a source whose last finished run (import, sync or reconciliation) failed, when its card shows, then the status is "Sync failed", the card shows the plain-language cause (REQ-090) and offers "Manage".
+- Given a connected source, when its card shows, then it shows the date and time of the last successful sync (Europe/Berlin) or "Not synced yet", and the number of records that AIAD holds per entity type (for example "1,234 time entries · 56 people · 78 absences").
+- Given a connected source whose first import is scheduled or running, when its card shows, then it says "First import scheduled for <time>" or "First import running".
+- Given a source whose sync an Admin paused (REQ-095), when its card shows, then the status stays "Connected" and the card adds the text "Sync paused".
+- Given any status, when the card shows it, then the status has a text label and an icon, not only a color (REQ-076).
+- Given a tenant whose onboarding checklist is not complete (REQ-085), when an Admin opens the page, then "Connect" is not available on any card, and the page says in text which checklist items are open, with a link to the checklist.
+
+**Notes:** The three status values come from the Tech Lead decision. The counts are numbers of stored records, not record values (REQ-053). The card replaces the separate sync overview screen (REQ-058); the run history opens from "Manage" (REQ-095).
+
+### REQ-089: Connect a data source with an API key in a guided dialog
+
+- **Tracker:** AIAD-366 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin without technical training, I want a guided dialog that asks only for the access of one source, so that I connect the source myself, without the browser console and without IT Operations.
+
+**Acceptance criteria**
+
+- Given a "Not connected" card, when the Admin selects "Connect", then a dialog opens with four steps in this order: 1 Access, 2 Test, 3 Choose what to sync, 4 First import. The dialog shows the current step and the number of steps in text.
+- Given step 1 of a source, when the dialog shows it, then it shows only the fields that the source needs (table above). Each field has a label, a short help text that tells where the value is in the source app, and an example of the correct form (for example `example.mocoapp.com`).
+- Given step 1 of a source with OAuth in this release (REQ-096, REQ-097), when the dialog shows it, then it offers "Connect with <provider>" first and always offers "Use an API key instead". Given a source without OAuth in this release, when the dialog shows step 1, then it shows the API key fields only.
+- Given a secret field (API key, token or secret), when the Admin pastes a value, then the field accepts it and masks it, and a "Show" control shows it in clear text on request.
+- Given a field with a value of the wrong form (for example a MOCO address that is not `<name>.mocoapp.com`, or an empty field), when the Admin selects "Next", then the dialog shows a plain-language message next to the field and stays on step 1.
+- Given valid values, when the Admin selects "Next", then AIAD runs the test of step 2 (REQ-090). AIAD keeps the access for the tenant only after the test passes. Until then, the card stays "Not connected".
+- Given an Admin who closes the dialog after a passed test, when the Admin opens the card again, then the dialog continues at the first open step, and AIAD still has the access.
+- Given a tenant whose onboarding checklist is complete, when an Admin connects a source and starts its first import, then no step needs the browser console, a hand-written API call, a command line or IT Operations (REQ-002).
+- Given a keyboard user, when the user works through the steps, then the focus moves to the heading of each new step, Escape closes the dialog (after a confirmation when values are not saved), and the focus goes back to the card (REQ-076).
+
+**Notes:** **MOCO has API keys only (checked 2026-12-07).** The public MOCO API documentation lists a user API key, an account API key ("with either read-only or full access on all endpoints") and a session endpoint that returns a user API key. It does not mention OAuth: https://everii-group.github.io/mocoapp-api-docs/authentication. REQ-002 asks for read-only access, so the MOCO help text recommends an account API key with read-only access. The secret never goes back to the browser after it is saved (REQ-002). Steps 2 to 4: REQ-090 to REQ-092.
+
+### REQ-090: Test the connection and explain the result in plain language
+
+- **Tracker:** AIAD-355 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** backend, frontend, risk:medium
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want AIAD to test the access at once and to tell me in plain words what works and what to fix, so that I can fix a problem without technical help.
+
+**Acceptance criteria**
+
+- Given access from step 1, when the test runs, then AIAD checks that the source accepts the access, and that the access can read each entity type that AIAD syncs from that source. The test sends read requests only (REQ-002, REQ-067).
+- Given a test that passes, when the result shows, then it says so in one sentence and names what AIAD can read (for example "MOCO accepted the key. AIAD can read users, absences and time entries.").
+- Given a check that fails, when the result shows, then the message says what failed, the likely cause and the next action, in plain language (for example "MOCO did not accept the key. Copy the whole key again from MOCO." or "The key works, but it cannot read time entries. Use an account API key with read access.").
+- Given each failure class (access rejected, read permission missing, address not found, source rate limit, source not reachable, time-out), when the test meets it, then AIAD shows the message of that class from one reviewed list of messages.
+- Given any test message, when it shows, then it contains no secret, no source ID value and no stack trace, and an HTTP status code is never the only content.
+- Given a test that takes longer than 20 seconds (proposed), when the time ends, then AIAD stops the test and says that the source did not answer in time and that the Admin can try again in a few minutes.
+- Given a failed test, when the Admin selects "Back" and changes the access, then the Admin can run the test again.
+- Given a test result, when AIAD writes a log entry, then the entry has the source and the failure class and no secret (REQ-070).
+
+**Notes:** The test runs automatically after step 1 and again with "Test again" (REQ-095). This requirement makes the "clear error message" of REQ-002 measurable. The messages are in English (REQ-083) and in ASD-STE100. The pull request that adds them shows the full list for review.
+
+### REQ-091: Choose what to sync from lists in the connect dialog
+
+- **Tracker:** AIAD-356 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** backend, frontend, risk:medium
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want to choose what AIAD syncs from lists of what my access can see, so that I never copy or type a technical ID.
+
+**Acceptance criteria**
+
+- Given a passed TeamOS test, when step 3 opens, then it lists the Notion databases that the access can read, by title (with the title of the parent page when there is one), and the Admin selects one as the projects database.
+- Given more than 10 databases, when the list shows, then a search field filters the list by title.
+- Given no database that the access can read, when step 3 opens, then it says that AIAD cannot see a database, tells the Admin to share the projects database with the AIAD integration in Notion, and offers "Refresh".
+- Given a Notion link that the Admin pastes in place of a list choice, when the link points to a database that the access can read, then AIAD accepts it and shows the title of the database for confirmation.
+- Given a pasted link to a page, to a database that the access cannot read, or a text that is not a Notion link, when the Admin selects "Next", then AIAD saves nothing and says what is wrong (for example "This link opens a page, not a database. Open the projects database in Notion and copy its link.") (AIAD-349).
+- Given a passed Jira test, when step 3 opens, then it shows the Jira project list of REQ-010 (TAL cannot be selected), and "Next" needs at least one selected project.
+- Given a passed MOCO test, when step 3 opens, then it says that there is nothing to choose and that AIAD imports users, absences and time entries. It shows no control for the MOCO areas (REQ-086).
+- Given a passed HubSpot test, when step 3 opens, then it says that there is nothing to choose and that AIAD imports companies, deals and owners (REQ-006).
+- Given a connected source whose selection the Admin changes later (REQ-095), when the change makes the reconciliation remove data (REQ-009), then the dialog says before it saves which data AIAD removes (for example "AIAD removes the TeamOS projects of the old database at the next reconciliation.") and saves only after the Admin confirms.
+
+**Notes:** The TeamOS list needs a new Admin API endpoint that returns the databases that the stored TeamOS access can see (title, parent page title and ID only), for the tenant of the Admin only, like `GET /api/admin/connectors/jira/projects`. It skips every database under a page on the excluded-pages list (REQ-057) and shows nothing of it (AIAD-371). The validation of AIAD-349 comes first. The mass-delete guard for the reconciliation is not part of this requirement: AIAD-351 builds the guard and AIAD-352 the confirmation API (REQ-009, REQ-095).
+
+### REQ-092: Schedule the first import in quiet hours or start it now
+
+- **Tracker:** AIAD-357 · **Priority:** Must · **PRD:** 4.1, A.2 · **Labels:** backend, frontend, risk:medium
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want to see when the first import starts and to start it at once when I need the data today, so that the import does not slow other tools in business hours unless I decide so.
+- **Rule (against OQ-14):** The Gate 2 default of OQ-14 says that backfills run outside 08:00–18:00 Europe/Berlin "when possible". This requirement defines "when possible". When the Admin finishes the dialog inside the business-hours window (`BACKFILL_QUIET_HOURS`, default 08:00–18:00 Europe/Berlin), AIAD plans the first import for the end of the window. Outside the window, AIAD starts it at once. A "Start now" by an Admin is the only way to start a first import inside business hours. The quota share of REQ-011 (at most 50% of the remaining quota per window, OQ-14) and the job priority of REQ-012 (incremental syncs first, tenants in turn) apply also then. Confirmed (Tech Lead 2026-12-07 via main session: OQ-51 a). When a first import waits for the end of the window and the Admin selects "Start now" later, AIAD moves that import to now; it queues no second import.
+
+**Acceptance criteria**
+
+- Given step 4 inside the business-hours window, when it opens, then it says that the first import starts today at 18:00 (Europe/Berlin), after business hours, and it offers "Start now" and "Finish".
+- Given step 4 outside the business-hours window, when it opens, then it says that the first import starts now, and it offers no "Start now".
+- Given "Start now", when the Admin selects it, then the dialog first says that the import uses part of the request limit of the source in business hours and that other tools that use the source can become slower. AIAD starts the import only after the Admin confirms.
+- Given a confirmed "Start now", when the worker takes jobs, then the import starts within 5 minutes (proposed), stays inside the quota share of REQ-011 and runs after the queued incremental jobs (REQ-012).
+- Given a first import that is already scheduled or running for the source, when step 4 opens, then it shows that state and AIAD queues no second import.
+- Given "Start now" or "Finish", when the dialog closes, then the card shows the planned start time or "First import running" (REQ-088).
+- Given a confirmed "Start now", when AIAD queues the import, then the audit log records it (REQ-002).
+
+**Notes:** Today the API plans every backfill after the window (`queue_backfill` in `backend/src/aiad/sync/backfill.py`), and no Admin path starts one at once. The first import is the 24-month backfill of REQ-007.
+
+### REQ-093: Show the import result and create clients from a source
+
+- **Tracker:** AIAD-358 · **Priority:** Must · **PRD:** 4.3, 4.11 · **Labels:** frontend, backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want to see what the first import brought in and to create the AIAD clients from it with one action, so that Client 360 and the client filter work without a manual setup of each client.
+
+**Acceptance criteria**
+
+- Given a first import that ended with success, when an Admin opens the Data sources page, then the card shows one result line with the end time and the counts per entity type (for example "Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.").
+- Given a first import that failed, when the card shows, then it shows "Sync failed" with the plain-language cause (REQ-090) and "Try again". A new try continues from the last checkpoint (REQ-007).
+- Given a finished import of a source that delivers client records, when unlinked client records of that source exist, then the card offers the step "Review clients" with the number of these records.
+- Given the "Review clients" step, when it opens, then it lists the unlinked client records of the source by name, and it has one main action, "Create clients from <source>" (for example "Create clients from TeamOS").
+- Given two or more records whose names are equal when AIAD ignores case, spaces, punctuation and legal-form endings (for example "Example Client GmbH" and "example client gmbh."), when the list shows them, then it groups them with a hint that the names look alike and that AIAD creates one client and suggests the other records as links. Only the first record of the group is selected (OQ-54 a, Tech Lead 2026-12-07 via main session).
+- Given a record whose name is equal to the name of an existing AIAD client by the same rule, when the list shows it, then it shows the hint "Looks like the client <name>", and the record is not selected.
+- Given the main action, when the Admin selects it, then AIAD creates one AIAD client for each selected record, with a confirmed link to that record (AIAD-291), and shows the result (for example "AIAD created 10 clients. 2 records did not change.").
+- Given records that the Admin did not select, when the creation ends, then they stay unlinked, and the link suggestions of REQ-017 offer them on the mapping screen.
+- Given a selected record that another Admin linked in the meantime, when the action runs, then AIAD skips that record, counts it as "did not change" and creates the other clients.
+
+**Notes:** The registry rules of AIAD-291 apply (one transaction per record, a name is unique per tenant, a new client starts a link suggestion run). The action is an Admin decision, so the "no master system" rule of PRD 4.3 stays. MOCO delivers no client records while MOCO clients are deferred (REQ-003). Projects (for example MOCO time-entry projects and Jira projects) stay on the mapping screen (REQ-017, AIAD-191). The Clients page empty state links to this step (REQ-030).
+
+### REQ-094: Create the standard dashboards after the first import
+
+- **Tracker:** AIAD-359 · **Priority:** Must · **PRD:** 4.5, 4.11 · **Labels:** backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As a Management user, I want the standard dashboards to be there after the first data arrives, so that I can use AIAD without a setup step by IT Operations.
+
+**Acceptance criteria**
+
+- Given a tenant without the prebuilt dashboards (Management Overview, Capacity and Delivery), when the first import of any source of the tenant ends with success, then AIAD creates the two dashboards for the tenant within 10 minutes (proposed) and shares them with the Management users of the tenant.
+- Given a tenant that already has a prebuilt dashboard, when a later import ends, then AIAD does not create it again, does not reset it and does not make a copy, and its address stays the same.
+- Given a Management user who signs in for the first time after the creation, when the user opens the dashboard list, then the user sees the prebuilt dashboards as shared with them.
+- Given a creation that fails, when an Admin opens the Data sources page, then the page says that AIAD could not create the standard dashboards and offers "Try again".
+- Given the automatic creation, when it runs, then no IT Operations step and no command line step is needed.
+
+**Notes:** Today IT Operations runs `aiad seed-dashboards <tenant>` (`docs/runbook.md`, AIAD-327 step 7). The command shares the dashboards only with the Management users who exist at that time ("Automatic sharing for new users is a follow-up", runbook). The command stays for the delivery team, for example to reset a dashboard after a change of its spec. The command runs as `aiad_owner`. Which part of the system creates the dashboards automatically, and with which database role, is a design decision of the solution-architect. Related: REQ-029, REQ-031.
+
+### REQ-095: Manage a connected data source
+
+- **Tracker:** AIAD-360 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin, I want to check, change, pause or remove the connection of a source from its card, so that I keep the source working without technical help.
+
+**Acceptance criteria**
+
+- Given a "Connected" or "Sync failed" card, when the Admin selects "Manage", then AIAD shows the status, the last successful sync, the recent runs with their results and the last error (REQ-058), and the actions "Test again", "Replace access", "Change what to sync", "Pause sync" or "Resume sync", and "Remove access".
+- Given "Test again", when the Admin selects it, then AIAD runs the test of REQ-090 with the stored access and shows the result.
+- Given "Replace access", when the Admin enters new access, then AIAD tests it first and replaces the stored access only after the test passes. Until then, AIAD uses the old access.
+- Given "Change what to sync", when the Admin opens it, then it shows step 3 (REQ-091) with the current selection and the warning about data that AIAD removes.
+- Given "Pause sync", when the Admin confirms it, then AIAD queues no import, sync or reconciliation for the source until "Resume sync", keeps the stored data and the access, and the card says "Sync paused".
+- Given "Remove access", when the Admin confirms a plain-language warning, then AIAD deletes the stored access, queues no more runs for the source, and the card shows "Not connected". The stored data stays, and the warning says so (Tech Lead 2026-12-07 via main session: OQ-53 a). AIAD also pauses the source, so the scheduler queues no failed run.
+- Given a reconciliation that the mass-delete guard stopped (AIAD-351), when the Admin selects "Manage", then AIAD says in plain language that it stopped a cleanup that would remove many records, shows the number of records per entity type that the cleanup removes, and offers "Confirm the cleanup".
+- Given "Confirm the cleanup", when the Admin confirms, then AIAD runs the cleanup and removes no more records than it showed, and the audit log records the confirmation (REQ-002).
+- Given any action that changes the connection, when AIAD saves it, then the audit log records it (REQ-002).
+
+**Notes:** "Manage" shows no MOCO area control (REQ-086). The mass-delete guard itself is AIAD-351 and its admin API AIAD-352; the "Confirm the cleanup" criteria were added by the Tech Lead 2026-12-07 via main session (Q4 a), so that an Admin confirms a stopped cleanup in the app.
+
+### REQ-096: Connect TeamOS with Notion OAuth
+
+- **Tracker:** AIAD-361 · **Priority:** Should (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Notion public integration) · **Labels:** backend, frontend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Stage:** 2, after the API key path (REQ-089).
+- **Depends on:** an amendment of ADR-009 by the solution-architect for the storage and the refresh of OAuth tokens, and a registered Notion public integration with its client ID and secret in the app secrets of each environment (Tech Lead 2026-12-07 via main session: OQ-57 a, one integration with one redirect URI per environment). The build starts only after the amendment is approved.
+- **Story:** As an Admin, I want to connect TeamOS when I sign in to Notion and approve the access, so that I do not create an integration and copy a secret.
+
+**Acceptance criteria**
+
+- Given step 1 for TeamOS with Notion OAuth in this release, when the dialog shows it, then it offers "Connect with Notion" first and "Use an API key instead".
+- Given "Connect with Notion", when the Admin approves the access on the Notion page and selects the pages to share, then Notion sends the Admin back to step 2 of the same dialog, and the test runs (REQ-090).
+- Given the request from AIAD to Notion, when AIAD asks for capabilities, then it asks to read content only, and it asks for no capability to insert or update content or comments (REQ-002, REQ-067).
+- Given a return from Notion with a missing or wrong state value, or with a state value of another session or tenant, when AIAD receives it, then AIAD rejects it and saves nothing.
+- Given an approval, when AIAD stores the tokens, then it stores them encrypted on the server for the tenant only (ADR-009 amendment), and the browser never receives them (REQ-068).
+- Given an Admin who stops on the Notion page, when Notion sends the Admin back, then step 1 says that the Admin stopped the Notion connection and that AIAD saved nothing.
+- Given a token that ends or that the Notion workspace revokes, when AIAD cannot refresh it, then the card shows "Sync failed" with the text that the Notion access ended and that the Admin must connect TeamOS again.
+- Given the OAuth path, when the test passes, then steps 3 and 4 are the same as for the API key path (REQ-091, REQ-092).
+
+**Notes:** PRD Appendix A.2 lists the Notion public integration under "Installable connector apps (product phase)". The Tech Lead moved it into v1 as stage 2 on 2026-12-07 (OQ-56 a). The Tech Lead adds a dated note to PRD 4.11 and A.2; the planning PR of 2026-12-07 has the text. The client ID, the client secret and the return address of each environment are app secrets (ADR-009) that IT Operations sets once per environment, not per tenant.
+
+### REQ-097: Connect Jira and HubSpot with OAuth
+
+- **Tracker:** AIAD-362 · **Priority:** Could (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
+- **Status:** Deferred (stage 3). **Reason:** Tech Lead decision, 2026-12-07: "Jira and HubSpot OAuth come later". Not part of the v1 acceptance until the decision changes. Until then, Jira and HubSpot use the API key path (REQ-089).
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Depends on:** the ADR-009 amendment of REQ-096, an Atlassian OAuth 2.0 app and a HubSpot public app (OQ-57).
+- **Story:** As an Admin, I want to connect Jira and HubSpot when I sign in to the provider, so that I do not create and copy tokens.
+
+**Acceptance criteria**
+
+- Given step 1 for Jira or HubSpot with OAuth in this release, when the dialog shows it, then it offers "Connect with Jira" or "Connect with HubSpot" first and "Use an API key instead".
+- Given the request from AIAD to the provider, when AIAD asks for scopes, then it asks only for the read scopes that REQ-004 or REQ-006 needs.
+- Given the provider sign-in, when the provider asks for an account, then the help text tells the Admin to sign in as the AIAD service user of the tenant (OQ-52 a, Tech Lead 2026-12-07 via main session).
+- Given the Jira or HubSpot OAuth path, when it runs, then the state, storage, stop and token-end criteria of REQ-096 apply in the same way.
+
+**Notes:** An OAuth token of Jira or HubSpot acts as the person who approves it. REQ-002 asks for dedicated read-only service accounts, so the Admin signs in as the service user (OQ-52).
 
 ## Success criteria (PRD section 10) to requirements
 
@@ -1286,3 +1524,6 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-11-30 | Management decision on the MOCO scope (input through the Tech Lead): REQ-003 now syncs MOCO users, absences and time entries only, and time entries keep only the project and task ID and name and the billable flag. Added REQ-086 (per-tenant MOCO area config; the code of the excluded areas stays). Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours are deferred. Partly deferred: REQ-016, REQ-017, REQ-019, REQ-029, REQ-030, REQ-031, REQ-032, REQ-053. Notes on REQ-018 and REQ-080, goal G2, the Management user persona and the success criteria. New open questions OQ-45 to OQ-49. The PRD is not changed (Tech Lead); superseded by the OQ-49 answer in the next row. | product-analyst |
 | 2026-11-30 | Tech Lead answers to OQ-45 to OQ-49 and the AIAD-167 contact decision (recorded as OQ-50). OQ-45: defaults confirmed (REQ-003, REQ-018). OQ-46: the mapping screen uses the MOCO time entry project ID and name (new REQ-017 criterion; REQ-030 and success criteria notes). OQ-47 a: the delivery team changes the MOCO area config with the `aiad moco-areas` CLI. OQ-47 b: switching a MOCO area off stops the fetch and deletes no stored record (REQ-086 reconciliation criterion replaced, REQ-009 note). MOCO contacts: not synced or stored, but the agent may look them up live (scope, REQ-003, REQ-039). OQ-48: questions on data on hold expect "no data yet" (REQ-080). OQ-49: dated notes in the PRD and the Gate 1 record. | product-analyst |
 | 2026-12-04 | Tech Lead request (AIAD-332): REQ-038 also resolves person names to person IDs for the person filter of a metric. New criterion and note on REQ-038. No new requirement: entity resolution for questions without system IDs is the scope of REQ-038. | planner |
+| 2026-12-07 | Tech Lead decision (relayed by the main session): a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. New epic AIAD-363 with REQ-087 to REQ-097 (stories AIAD-355 to AIAD-362 and AIAD-364 to AIAD-366): Data sources page in the sidebar for Admins, one card per source, a guided connect dialog (access, test with plain-language result, choice of what to sync, first import), the OQ-14 rule for the first import ("Start now"), the import result and "Review clients", automatic standard dashboards, "Manage", Notion OAuth (stage 2) and Jira and HubSpot OAuth (stage 3, deferred). MOCO supports API keys only (MOCO API documentation, checked 2026-12-07). Changed: REQ-002 (in-app path; audit of connector changes), REQ-030 (Clients empty state, AIAD-348), REQ-085 (checklist links to the data steps); notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Scope, personas, goals, epics and totals updated. New open questions OQ-51 to OQ-57. The OAuth token storage and refresh need an ADR-009 amendment (solution-architect). The PRD is not changed (OQ-56). | product-analyst |
+| 2026-12-07 | Tech Lead 2026-12-07 via main session: answers to OQ-51 to OQ-57, all option (a). REQ-092 rule confirmed ("Start now" for the first import only; a later "Start now" moves the waiting import). REQ-093 look-alike rule confirmed. REQ-095: "Remove access" keeps the data and pauses the source. REQ-096 Should and REQ-097 Could. REQ-087 and REQ-076: WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8 for the Data sources page. REQ-096: one Notion public integration with one redirect URI per environment. REQ-097: service user. The PRD note is for the Tech Lead to add (the Tech Lead owns `docs/prd.md`). | planner |
+| 2026-12-07 | Tech Lead 2026-12-07 via main session: Q4 (a) of the planning PR. REQ-095 gets two criteria: "Manage" shows a cleanup that the mass-delete guard stopped (AIAD-351), with the counts per entity type, and offers "Confirm the cleanup"; the confirmation is audited. | planner |
