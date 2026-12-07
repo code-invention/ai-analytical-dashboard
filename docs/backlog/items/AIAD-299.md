@@ -2,7 +2,7 @@
 key: AIAD-299
 type: task
 title: Show the sources of an answer reopened from chat history
-status: in_review
+status: done
 parent: AIAD-48
 labels:
   - backend
@@ -44,3 +44,5 @@ Brief: [docs/tasks/AIAD-299.md](../../tasks/AIAD-299.md) · Requirements: REQ-03
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (backend-engineer): ready -> in_progress
 - 2026-12-07 (backend-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): PR #258 (APPROVE on d978886): a reopened answer lists a live-lookup tool call but not its freshness, because lookup results are removed from the checkpoint (hide_results); a turn that ends without a final answer (e.g. a pending proposal) keeps no sources. Both are intended; noted for the sprint review.
+- 2026-12-07 (orchestrator): in_review -> done
