@@ -88,3 +88,14 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
   - §6: the fair-share note (the limiter runs in the `api` process; resumed turns run in the `worker`). The apply row stays true: the API writes the widget.
 - AIAD-312 must add a REQ-081 check for resumed turns (see Limits).
 - The tests of AIAD-309 and AIAD-312 cover parallel proposals, retries after a model error, lock contention, the cost cap (the job ends without a model call), repeated timeouts up to `max_attempts`, and the audit rows of every attempt.
+
+## Amendment 2026-12-07: one widget proposal per agent turn
+- **Status:** accepted. Tech Lead decision of 2026-12-05, option (a), relayed by the main session on 2026-12-07. The Tech Lead's merge of this PR records the decision.
+- **Context.** The AIAD-309 work (local branch, head 1a1d583) found a design gap. LangGraph 1.2.25 holds only one pending interrupt for two `propose_widget` calls of one AI message. The second interrupt appears only after the first one is resumed, and at that time the first `ToolMessage` is not yet in the checkpoint. So the handler cannot give each of two proposals of one turn its own decision, as the Amendment 2026-12-04 expected ("Resume by interrupt ID gives each proposal its own decision, also with two proposals in one turn").
+- **Decision.** An agent turn holds at most one widget proposal. `propose_widget` refuses a second proposal in the same turn: it creates no proposal row and no interrupt, and its tool result tells the model that only one widget proposal per turn is allowed and that the user can ask for the next widget in a new message.
+- **Changes to the Amendment 2026-12-04.**
+  - The reason "Resume by interrupt ID gives each proposal its own decision, also with two proposals in one turn" now reads: resume by interrupt ID gives the decision to the one proposal of the turn and never to a stale proposal.
+  - The consequence "The tests of AIAD-309 and AIAD-312 cover parallel proposals" now reads: the tests cover the refusal of a second proposal in one turn. The handler tests for retries, lock contention and the cost cap stay. The `process()`-based timeout and audit tests move to a follow-up item after AIAD-309 (Tech Lead, 2026-12-05).
+- **Reasons.** One proposal per turn fits the approval card in the chat (one decision at a time). It removes the gap without a dependency on undocumented LangGraph behaviour for several interrupts from one AI message.
+- **Alternatives considered.** Two proposals in two turns was rejected earlier: the `guard` node of the second turn removes the unanswered `propose_widget` call of the first turn. A handler that resumes the second interrupt after the first one depends on the gap described above.
+- **Consequences.** A user who asks for two widgets in one message gets one proposal and asks again for the next one. AIAD-309 implements the refusal and its test.
