@@ -298,7 +298,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | `resolve_entity` | Name → AIAD client or project (trigram + embedding); asks back when ambiguous | `aiad_ai` | REQ-038 |
 | `query_dataset` | Reads a mapped upload dataset | `aiad_ai`, `v_dataset_rows` | REQ-049 |
 | `live_lookup_<source>` | Fetches non-stored detail (MOCO descriptions, Jira comments, latest TeamOS page, HubSpot contacts and notes); TAL and excluded pages return nothing | tenant's read-only credentials; nothing written | REQ-039 |
-| `propose_widget` | Validates a widget spec and pauses the graph (`interrupt`) for approval | none (no write) | REQ-042 |
+| `propose_widget` | Validates a widget spec and pauses the graph (`interrupt`) for approval; one proposal per agent turn, a second call is refused (ADR-006, Amendment 2026-12-07) | none (no write) | REQ-042 |
 | apply (server-side) | On approval, the API writes the widget as `aiad_app` if the approval matches the user and spec hash | `aiad_app` | REQ-043 |
 
 - **Order:** the system prompt and the tool descriptions make the agent call `get_metric` before `run_curated_sql` (REQ-037); the evaluation set checks it.

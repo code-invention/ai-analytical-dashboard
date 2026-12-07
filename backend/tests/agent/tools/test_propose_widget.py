@@ -173,3 +173,14 @@ async def test_req042_a_new_user_message_allows_a_new_proposal() -> None:
     cfg = {"configurable": {"thread_id": "t1", "run_id": "r2"}}
     result = await graph.ainvoke({"messages": [HumanMessage("two")]}, cfg)
     assert result["__interrupt__"][0].value["proposal"]["id"]
+
+
+@pytest.mark.req("REQ-042")
+async def test_req042_a_rejected_invalid_call_does_not_use_up_the_turn() -> None:
+    bad = AIMessage(
+        "", tool_calls=[{"name": "propose_widget", "args": {"spec": {"type": "pie"}}, "id": "x"}]
+    )
+    good = AIMessage("", tool_calls=[{"name": "propose_widget", "args": {"spec": SPEC}, "id": "x"}])
+    graph = graph_for(bad, good)
+    result = await graph.ainvoke({"messages": [HumanMessage("add")]}, config())
+    assert result["__interrupt__"][0].value["proposal"]["id"]

@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 from uuid import NAMESPACE_URL, uuid5
 
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, ToolException, tool
 from langgraph.prebuilt import InjectedState
 from langgraph.types import interrupt
@@ -29,18 +29,27 @@ ONE_PER_TURN = (
 )
 
 
-def _first_proposal_call(messages: list[AnyMessage]) -> str | None:
-    """ID of the first propose_widget call since the last user message (ADR-006, 2026-12-07).
+def _turn_has_proposal(messages: list[AnyMessage], call_id: str) -> bool:
+    """True when an earlier propose_widget call of this turn counts as its proposal.
 
-    Read from the thread, not from a counter: the tool re-runs on resume, also in another process.
+    A call counts when it has no result yet (paused) or its result is not an error. A call the
+    tool rejected (invalid spec) does not count, so the model can correct it (ADR-006, 2026-12-07).
+    Read from the thread, not a counter: the tool re-runs on resume, also in another process.
     """
     start = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
+    failed = {
+        m.tool_call_id
+        for m in messages[start + 1 :]
+        if isinstance(m, ToolMessage) and m.status == "error"
+    }
     for message in messages[start + 1 :]:
         if isinstance(message, AIMessage):
             for call in message.tool_calls:
-                if call["name"] == "propose_widget":
-                    return str(call["id"])
-    return None
+                if call["id"] == call_id:
+                    return False
+                if call["name"] == "propose_widget" and call["id"] not in failed:
+                    return True
+    return False
 
 
 def spec_hash(spec: WidgetSpec) -> str:
@@ -64,8 +73,8 @@ def make_propose_widget(
         Pass the full widget spec. Set target_widget_id to change that widget. Nothing is
         saved until the user approves; the result tells whether the user approved or rejected.
         """
-        if _first_proposal_call(state["messages"]) != tool_call_id:
-            return ONE_PER_TURN
+        if _turn_has_proposal(state["messages"], tool_call_id):
+            raise ToolException(ONE_PER_TURN)
         try:
             valid = WidgetSpec.model_validate(spec)
         except ValidationError as error:
