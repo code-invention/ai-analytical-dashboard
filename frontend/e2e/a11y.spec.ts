@@ -8,31 +8,19 @@ import { checkAxe } from './support/screens';
 const none = { status: 'no_linked_record' };
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };
 
-// Every route in src/routes. A new route must be added here (the guard below fails otherwise).
+// One entry per route in src/routes: the pattern as declared, an example URL and the h1 of the loaded page.
+// The guard below fails when a route file has a pattern that is not listed here.
 const ROUTES = [
-  { path: '/', h1: 'Welcome to AIAD' },
-  { path: '/metrics' },
-  { path: '/chat' },
-  { path: '/dashboards' },
-  { path: '/dashboards/overview' },
-  { path: '/dashboards/capacity' },
-  { path: '/dashboards/d1' },
-  { path: '/clients' },
-  { path: '/clients/c1' },
-  { path: '/no-access' },
-];
-// Route patterns in the files that the list above covers by an example URL.
-const PATTERNS = [
-  '/',
-  '/metrics',
-  '/chat',
-  '/dashboards',
-  '/dashboards/overview',
-  '/dashboards/capacity',
-  '/dashboards/$id',
-  '/clients',
-  '/clients/$id',
-  '/no-access',
+  { pattern: '/', path: '/', h1: 'Welcome, Ada' },
+  { pattern: '/metrics', path: '/metrics', h1: 'Metrics' },
+  { pattern: '/chat', path: '/chat', h1: 'Ask AIAD' },
+  { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
+  { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
+  { pattern: '/dashboards/capacity', path: '/dashboards/capacity', h1: 'Capacity and Delivery' },
+  { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
+  { pattern: '/clients', path: '/clients', h1: 'Clients' },
+  { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
+  { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 
 async function mockApi(page: Page) {
@@ -108,28 +96,36 @@ function routePaths(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const file = join(dir, name);
     if (statSync(file).isDirectory()) return routePaths(file);
-    if (!name.endsWith('.tsx') || name.includes('.test.')) return [];
+    if (!/\.tsx?$/.test(name) || name.includes('.test.')) return [];
     return [...readFileSync(file, 'utf8').matchAll(/^\s*path: '([^']+)'/gm)].map((m) => m[1]);
   });
 }
 
 test('[REQ-076] the route list covers every route in src/routes', () => {
-  expect(routePaths(fileURLToPath(new URL('../src/routes', import.meta.url))).sort()).toEqual([...PATTERNS].sort());
+  expect(routePaths(fileURLToPath(new URL('../src/routes', import.meta.url))).sort()).toEqual(
+    ROUTES.map((r) => r.pattern).sort(),
+  );
 });
 
-for (const { path } of ROUTES) {
+for (const { path, h1, ...rest } of ROUTES) {
   test(`[REQ-076] [REQ-083] ${path} has no serious or critical axe violation and no untranslated key`, async ({
     page,
     browserName,
   }) => {
     await mockApi(page);
+    // A user in no group gets the no-access page; a user with a role is redirected away from it.
+    if ('signedInWithoutGroup' in rest)
+      await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: h1, exact: true })).toBeVisible();
+    // Ready state: no skeleton and no loading text, so axe never scans a loading screen.
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText(/^Loading/)).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    // REQ-083: the interface is English only, so a dotted lower-case token (for example "chat.empty.title") is a missing translation.
+    // REQ-083: the interface is English only, so a dotted key (for example "chat.empty.title" or "strings.navOverview") is a missing translation.
     const text = await page.locator('body').innerText();
-    expect(text.match(/(?<![@\w.])[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*){2,}(?![@\w])/g) ?? []).toEqual([]);
+    expect(text.match(/(?<![@\w.])[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*){2,}(?![@\w])/g) ?? []).toEqual([]);
     // Axe crashes the Firefox page on several screens (AIAD-318 to AIAD-322), so Firefox skips the scan.
     if (browserName !== 'firefox') await checkAxe(page);
   });

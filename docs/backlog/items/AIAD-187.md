@@ -2,7 +2,7 @@
 key: AIAD-187
 type: task
 title: Run axe-core on every page and the E2E suite on Chromium and Firefox in CI
-status: in_progress
+status: in_review
 parent: AIAD-88
 labels:
   - qa
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2370
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/256
 ---
 ## Goal
 CI runs the Playwright suite against a local Compose stack with synthetic data in the Chromium and Firefox projects, and an axe-core check on every route (0 serious or critical); an English-only check fails on untranslated keys.
@@ -40,3 +41,4 @@ Brief: [docs/tasks/AIAD-187.md](../../tasks/AIAD-187.md) · Requirements: REQ-07
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (qa-engineer): ready -> in_progress
+- 2026-12-07 (qa-engineer): in_progress -> in_review
