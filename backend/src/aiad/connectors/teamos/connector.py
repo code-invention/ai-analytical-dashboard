@@ -19,7 +19,13 @@ from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.connectors.teamos import mapping
-from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
+from aiad.sync.contract import (
+    ConnectionTestError,
+    ConnectorDescription,
+    RawRecord,
+    SyncPage,
+    require_utc,
+)
 from aiad.sync.http import SourceClient
 
 SOURCE = "notion"
@@ -60,7 +66,25 @@ class TeamOsConnector:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
 
     async def test_connection(self) -> bool:
-        return (await self._client.get("/v1/users/me")).status_code == 200
+        if (await self._client.get("/v1/users/me")).status_code != 200:
+            return False
+        configured = (
+            ("projectsDatabaseId", self._projects_db),
+            ("clientsDatabaseId", self._clients_db),
+        )
+        for field, database_id in configured:
+            if database_id is not None:
+                await self._check_database(field, database_id)
+        return True
+
+    async def _check_database(self, field: str, database_id: str) -> None:
+        """Raise a message that names the field when the ID is not a readable database."""
+        response = await self._client.get(f"/v1/databases/{database_id}")
+        if response.status_code == 200:
+            return
+        if response.status_code in (400, 404) and "page" in response.text.lower():
+            raise ConnectionTestError(f"{field} is a page, not a database.")
+        raise ConnectionTestError(f"{field} is not a database that the integration can read.")
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)

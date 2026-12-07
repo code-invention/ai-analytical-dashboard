@@ -18,7 +18,7 @@ from aiad.connectors.teamos.connector import (
 )
 from aiad.connectors.teamos.mapping import ALLOWLISTS
 from aiad.sync.budget import RequestBudget
-from aiad.sync.contract import Connector, RawRecord
+from aiad.sync.contract import ConnectionTestError, Connector, RawRecord
 from aiad.sync.http import SourceClient
 from aiad.sync.raw_writer import filter_payload
 from sync.recorder import CallRecorder
@@ -76,6 +76,7 @@ def make_responder(
     per_page: int = 100,
     block_pages: int = 1,
     block_text: list[dict[str, Any]] | None = None,
+    database_errors: dict[str, httpx.Response] | None = None,
 ) -> Callable[[httpx.Request], httpx.Response]:
     workspace = {"parent": {"type": "workspace", "workspace": True}}
     nodes = {
@@ -107,7 +108,10 @@ def make_responder(
             return httpx.Response(
                 200, json={"results": [block], "has_more": more, "next_cursor": str(n + 1)}
             )
-        node = nodes.get(path.rsplit("/", 1)[1].replace("-", ""))
+        node_id = path.rsplit("/", 1)[1].replace("-", "")
+        if path.startswith("/v1/databases/") and node_id in (database_errors or {}):
+            return (database_errors or {})[node_id]
+        node = nodes.get(node_id)
         if node is None:
             return httpx.Response(404)
         return httpx.Response(200, json=node)
@@ -131,9 +135,10 @@ def build(
     block_text: list[dict[str, Any]] | None = None,
     clients_db: str | None = CLIENTS_DB,
     client_property: str = "Client",
+    database_errors: dict[str, httpx.Response] | None = None,
 ) -> tuple[TeamOsConnector, CallRecorder]:
     recorder = CallRecorder(
-        make_responder(pages, nodes, per_page, block_pages, block_text),
+        make_responder(pages, nodes, per_page, block_pages, block_text, database_errors),
         allowed_posts=POST_ALLOWLIST,
     )
     recorder.install(router)
@@ -581,3 +586,39 @@ async def test_req057_a_mention_in_the_client_cell_makes_no_client(
     records = await collect(conn)
     assert not [r for r in records if r.entity == "client"]
     assert "Hidden Page" not in json.dumps([dict(r.payload) for r in records])
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_test_connection_names_the_field_that_is_a_page(
+    router: respx.MockRouter,
+) -> None:
+    page_id = PROJECTS_DB.replace("-", "")
+    conn, _ = build(
+        router,
+        [],
+        database_errors={
+            page_id: httpx.Response(400, json={"message": "Provided ID is a page, not a database."})
+        },
+    )
+    with pytest.raises(ConnectionTestError) as error:
+        await conn.test_connection()
+    assert str(error.value) == "projectsDatabaseId is a page, not a database."
+    assert page_id not in str(error.value)
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_test_connection_rejects_an_unknown_clients_database(
+    router: respx.MockRouter,
+) -> None:
+    conn, _ = build(router, [], database_errors={CLIENTS_DB.replace("-", ""): httpx.Response(404)})
+    with pytest.raises(ConnectionTestError, match="clientsDatabaseId is not a database"):
+        await conn.test_connection()
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_test_connection_without_clients_database_checks_only_projects(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router, [], clients_db=None)
+    assert await conn.test_connection() is True
+    assert not any(CLIENTS_DB.replace("-", "") in str(call) for call in router.calls)
