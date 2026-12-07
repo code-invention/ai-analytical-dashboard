@@ -13,6 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
+from starlette.responses import StreamingResponse
 
 from agent.test_graph import call, model
 from agent.test_resume import Scripted
@@ -451,3 +452,27 @@ async def test_req035_the_chat_turn_uses_the_configured_answer_timeout(
         await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
 
     assert seen == [7]
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_the_lock_is_released_when_the_response_never_starts(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Unstarted(StreamingResponse):
+        """Sends an empty reply and runs only the background task; the body never streams."""
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+            held = not await _is_free(http, sid)
+            await self.background()  # type: ignore[misc]
+            assert held
+
+    monkeypatch.setattr("aiad.api.chat.StreamingResponse", Unstarted)
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("Hello."))) as http:
+        sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        free = await _is_free(http, sid)
+
+    assert free

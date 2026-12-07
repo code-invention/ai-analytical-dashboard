@@ -14,9 +14,9 @@ from langchain_core.messages import AIMessage
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from agent.test_resume import Scripted, model, propose, turns
+from agent.test_resume import Scripted, messages, model, propose, turns
 from aiad.agent import resume
-from aiad.agent.checkpointer import open_checkpointer
+from aiad.agent.checkpointer import open_checkpointer, thread_id
 from aiad.agent.guard import CapGuard
 from aiad.api.chat import Turn, TurnFactory
 from aiad.config import Settings
@@ -86,7 +86,8 @@ async def _paused_chat(db_url: str) -> None:
 
 
 async def _decide(db_url: str, verb: str) -> None:
-    async with chat_as(db_url, OWNER, None) as http:
+    # A factory is needed: without one the approvals list is empty.
+    async with chat_as(db_url, OWNER, pg_turns(db_url, model(AIMessage("unused")))) as http:
         item = await _pending(http)
         body = {"specHash": item["specHash"]} if verb == "approve" else None
         await http.post(f"/api/approvals/{item['id']}/{verb}", json=body)
@@ -141,6 +142,11 @@ async def test_req043_req067_approve_then_the_job_resumes_the_turn_and_writes_no
     assert [j[4] for j in _jobs(db)] == ["done"]
     assert after.calls == 1
     assert _counts(db) == before == (1, 1)
+    session_id = _query(db, "SELECT id::text FROM app.chat_session")[0][0]
+    conninfo = role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD").replace("+psycopg", "")
+    async with open_checkpointer(conninfo, T, OWNER) as saver:
+        thread = await messages(saver, thread_id(T, OWNER, session_id))
+    assert isinstance(thread[-1], AIMessage) and thread[-1].content == "Done."
 
 
 @pytest.mark.req("REQ-012")
