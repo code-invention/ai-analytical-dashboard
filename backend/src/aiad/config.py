@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # Business hours (Europe/Berlin) that a backfill avoids when it can (OQ-14).
     backfill_quiet_hours: str = Field("08:00-18:00", pattern=r"^\d{2}:\d{2}-\d{2}:\d{2}$")
     sync_poll_interval_minutes: int = Field(60, ge=1)
+    # A reconcile that would delete more than this share of an entity's rows stops (AIAD-351).
+    reconcile_max_delete_percent: int = Field(20, ge=1, le=100)
     source_quota_share: float = Field(default=0.5, gt=0, le=1)
     database_host: str = "db"
     database_port: int = 5432

@@ -1,15 +1,19 @@
 """Nightly reconciliation (AIAD-154, REQ-009, REQ-010, REQ-057, REQ-075). Synthetic data only."""
 
 import asyncio
+import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
+import structlog.testing
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.sync.contract import ConnectorDescription, SyncPage
-from aiad.sync.reconcile import run_reconcile
+from aiad.sync.queue import Job
+from aiad.sync.reconcile import MassDeleteStopped, make_reconcile_handler, run_reconcile
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from sync.conftest import opened
 
@@ -64,6 +68,13 @@ class Listing:
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         return {}
+
+
+async def _reconcile(
+    engine: AsyncEngine, source: str, listing: Listing, percent: int = 100, **kwargs: Any
+) -> None:
+    """The old tests delete most of small sets, so they run with the guard at 100 percent."""
+    await run_reconcile(engine, T, source, opened(listing), max_delete_percent=percent, **kwargs)
 
 
 def _exec(url: str, sql: str, **params: Any) -> None:
@@ -137,7 +148,7 @@ async def test_req009_deleted_records_leave_raw_core_and_aggregates(
         ("project", "time_entry", "user"),
         {"project": {"p1"}, "time_entry": {"t1", "t3"}, "user": {"u1"}},
     )
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     raw = "SELECT source_id FROM raw.record WHERE source = 'moco' AND tenant_id = :t ORDER BY 1"
     assert _col(migrated_url, raw, t=T) == ["p1", "t1", "t3", "u1"]
     projects = "SELECT source_id FROM core.project WHERE tenant_id = :t ORDER BY 1"
@@ -170,7 +181,7 @@ async def test_req017_a_deleted_source_project_removes_its_links_and_suggestions
         r=registry,
     )
     listing = Listing("moco", ("project",), {"project": {"p1"}})
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     for table in ("source_ref", "link_suggestion"):
         sql = f"SELECT source_id FROM core.{table} WHERE tenant_id = :t"  # noqa: S608
         assert _col(migrated_url, sql, t=T) == ["p1"]
@@ -184,7 +195,7 @@ async def test_req009_deleted_user_removes_the_person_and_their_time(
 ) -> None:
     _seed_moco(migrated_url)
     listing = Listing("moco", ("user",), {"user": set()})
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     assert _col(migrated_url, "SELECT id FROM core.person WHERE tenant_id = :t", t=T) == []
     assert _col(migrated_url, "SELECT 1 FROM core.time_entry WHERE tenant_id = :t", t=T) == []
 
@@ -198,7 +209,7 @@ async def test_req009_off_moco_area_keeps_its_stored_records(
     _seed_moco(migrated_url)
     # Projects are off: the connector returns no "project" key, only time entries.
     listing = Listing("moco", ("project", "time_entry"), {"time_entry": {"t1", "t3"}})
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     core = "SELECT source_id FROM core.project WHERE tenant_id = :t ORDER BY 1"
     assert _col(migrated_url, core, t=T) == ["p1", "p2"]
     raw = "SELECT source_id FROM raw.record WHERE entity = 'project' AND tenant_id = :t ORDER BY 1"
@@ -219,7 +230,7 @@ async def test_req009_failed_listing_deletes_nothing(
 
     listing.on_reconcile = boom
     with pytest.raises(RuntimeError):
-        await run_reconcile(worker_engine, T, "moco", opened(listing))
+        await _reconcile(worker_engine, "moco", listing)
     assert len(_col(migrated_url, "SELECT 1 FROM core.time_entry WHERE tenant_id = :t", t=T)) == 3
     status = "SELECT status FROM app.sync_run WHERE job_type = 'reconcile' AND tenant_id = :t"
     assert _col(migrated_url, status, t=T) == ["failed"]
@@ -238,7 +249,7 @@ async def test_req009_record_synced_during_the_listing_is_kept(
         " VALUES (:t, 'moco', 'time_entry', 'new', '{}', 'h')",
         t=T,
     )
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
     assert _col(migrated_url, raw, t=T) == ["new"]
 
@@ -263,7 +274,7 @@ async def test_req009_other_tenant_is_untouched(
         p1=P1,
     )
     listing = Listing("moco", ("time_entry",), {"time_entry": set()})
-    await run_reconcile(worker_engine, T, "moco", opened(listing))
+    await _reconcile(worker_engine, "moco", listing)
     raw = "SELECT tenant_id FROM raw.record WHERE source_id = 'x'"
     assert _col(migrated_url, raw) == [OTHER]
     core = "SELECT tenant_id FROM core.time_entry WHERE source_id = 'x'"
@@ -286,7 +297,7 @@ async def test_req010_deselected_jira_project_issues_are_removed(
     _raw(migrated_url, "jira", "issue", "1", "2")
     # The connector lists only the selected project's issue.
     listing = Listing("jira", ("issue",), {"issue": {"1"}})
-    await run_reconcile(worker_engine, T, "jira", opened(listing))
+    await _reconcile(worker_engine, "jira", listing)
     keys = "SELECT issue_key FROM core.issue WHERE tenant_id = :t"
     assert _col(migrated_url, keys, t=T) == ["SYN-1"]
     raw = "SELECT source_id FROM raw.record WHERE source = 'jira' AND tenant_id = :t"
@@ -318,7 +329,7 @@ async def test_req057_excluded_page_leaves_raw_core_and_index(
     _seed_pages(migrated_url)
     # The connector skips excluded pages, so it lists only page B.
     listing = Listing("notion", ("document",), {"document": {PAGE_B}})
-    await run_reconcile(worker_engine, T, "notion", opened(listing))
+    await _reconcile(worker_engine, "notion", listing)
     docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
     chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
     assert _col(migrated_url, docs, t=T) == [PAGE_B]
@@ -340,7 +351,7 @@ async def test_req057_page_excluded_while_the_job_runs_is_purged(
         t=T,
         p=PAGE_A,
     )
-    await run_reconcile(worker_engine, T, "notion", opened(listing))
+    await _reconcile(worker_engine, "notion", listing)
     docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
     chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
     raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
@@ -358,7 +369,7 @@ async def test_req075_undeclared_entity_stops_the_run_and_deletes_nothing(
     _raw(migrated_url, "moco", "time_entry", "x")
     listing = Listing("moco", ("time_entry",), {"time_entry": set(), "bogus": set()})
     with pytest.raises(ValueError, match="undeclared"):
-        await run_reconcile(worker_engine, T, "moco", opened(listing))
+        await _reconcile(worker_engine, "moco", listing)
     raw = "SELECT source_id FROM raw.record WHERE tenant_id = :t"
     assert _col(migrated_url, raw, t=T) == ["x"]
 
@@ -377,7 +388,7 @@ async def test_req057_purge_waits_for_an_index_job_that_holds_the_page_lock(
             text("SELECT pg_advisory_xact_lock(hashtext('aiad.index:' || :t || ':' || :p))"),
             {"t": T, "p": PAGE_A},
         )
-        task = asyncio.create_task(run_reconcile(worker_engine, T, "notion", opened(listing)))
+        task = asyncio.create_task(_reconcile(worker_engine, "notion", listing))
         await asyncio.sleep(1.5)
         assert not task.done()
         conn.commit()
@@ -385,3 +396,304 @@ async def test_req057_purge_waits_for_an_index_job_that_holds_the_page_lock(
     engine.dispose()
     docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
     assert _col(migrated_url, docs, t=T) == [PAGE_B]
+
+
+def _one(source: str, entity: str, keep: Any) -> Listing:
+    return Listing(source, (entity,), {entity: set(keep)})
+
+
+def _exclude(url: str, page: str) -> None:
+    sql = "INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)"
+    _exec(url, sql, t=T, p=page)
+
+
+def _job(payload: dict[str, Any]) -> Job:
+    return Job(uuid.uuid4(), T, "high", "sync.reconcile", payload, 1, 5, "w")
+
+
+def _ids(prefix: str, n: int) -> list[str]:
+    return [f"{prefix}{i:02d}" for i in range(n)]
+
+
+def _hex(n: int) -> str:
+    return f"{n:032x}"
+
+
+def _runs_of(url: str, source: str) -> list[str]:
+    sql = (
+        "SELECT status || ':' || coalesce(error, '') FROM app.sync_run"
+        " WHERE job_type = 'reconcile' AND tenant_id = :t AND source = :s ORDER BY started_at, id"
+    )
+    return _col(url, sql, t=T, s=source)
+
+
+def _raw_ids(url: str, source: str, entity: str) -> list[str]:
+    sql = "SELECT source_id FROM raw.record WHERE tenant_id = :t AND source = :s AND entity = :e"
+    return sorted(_col(url, sql + " ORDER BY 1", t=T, s=source, e=entity))
+
+
+async def _stopped(engine: AsyncEngine, source: str, listing: Listing, **kwargs: Any) -> None:
+    with pytest.raises(MassDeleteStopped):
+        await _reconcile(engine, source, listing, 20, **kwargs)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-058")
+async def test_req009_req058_a_30_percent_delete_stops_and_records_the_counts(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    listing = _one("jira", "issue", ids[9:])
+    await _stopped(worker_engine, "jira", listing)
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 30
+    assert _runs_of(migrated_url, "jira") == ["failed:MassDeleteStopped"]
+    counts = "SELECT counts -> 'issue' FROM app.sync_run WHERE tenant_id = :t"
+    assert _col(migrated_url, counts, t=T) == [{"stored": 30, "toDelete": 9, "deleted": 0}]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_20_percent_delete_runs(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    await _reconcile(worker_engine, "jira", _one("jira", "issue", ids[6:]), 20)
+    assert _raw_ids(migrated_url, "jira", "issue") == ids[6:]
+    assert _runs_of(migrated_url, "jira") == ["success:"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_the_threshold_is_configurable(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    await _reconcile(worker_engine, "jira", _one("jira", "issue", ids[9:]), 50)
+    assert _raw_ids(migrated_url, "jira", "issue") == ids[9:]
+
+
+def _seed_teamos(url: str) -> None:
+    for entity in ("client", "project", "document"):
+        _raw(url, "notion", entity, *[_hex(n) for n in range(10)])
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-010")
+async def test_req009_req010_teamos_wrong_database_stops_on_projects_and_clients(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_teamos(migrated_url)
+    documents = {_hex(n) for n in range(10)}
+    listing = Listing(
+        "notion",
+        ("client", "project", "document"),
+        {"client": set(), "project": set(), "document": documents},
+    )
+    await _stopped(worker_engine, "notion", listing)
+    for entity in ("client", "project", "document"):
+        assert len(_raw_ids(migrated_url, "notion", entity)) == 10
+    assert _runs_of(migrated_url, "notion") == ["failed:MassDeleteStopped"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_teamos_empty_workspace_stops(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_teamos(migrated_url)
+    empty: dict[str, set[str]] = {"client": set(), "project": set(), "document": set()}
+    await _stopped(worker_engine, "notion", Listing("notion", tuple(empty), empty))
+    assert sum(len(_raw_ids(migrated_url, "notion", e)) for e in empty) == 30
+    assert _runs_of(migrated_url, "notion") == ["failed:MassDeleteStopped"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_excluded_page_is_purged_when_the_guard_stops_the_run(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_pages(migrated_url)
+    _raw(migrated_url, "notion", "project", *[_hex(n) for n in range(10)])
+    _exec(
+        migrated_url,
+        "INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)",
+        t=T,
+        p=PAGE_A,
+    )
+    # The listing has page B only and no project: the projects trip the guard.
+    listing = Listing("notion", ("project", "document"), {"project": set(), "document": {PAGE_B}})
+    await _stopped(worker_engine, "notion", listing)
+    docs = "SELECT source_id FROM core.document WHERE tenant_id = :t"
+    chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
+    assert _col(migrated_url, docs, t=T) == [PAGE_B]
+    assert _col(migrated_url, chunks, t=T) == [f"{PAGE_B}:0"]
+    assert _raw_ids(migrated_url, "notion", "document") == [PAGE_B]
+    assert len(_raw_ids(migrated_url, "notion", "project")) == 10
+    counts = "SELECT counts -> 'document' ->> 'deleted' FROM app.sync_run WHERE tenant_id = :t"
+    assert _col(migrated_url, counts, t=T) == ["1"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_excluded_pages_do_not_count_toward_the_share(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    pages = [_hex(n) for n in range(10)]
+    _raw(migrated_url, "notion", "document", *pages)
+    for page in pages[:4]:  # 40 percent of the pages
+        _exec(
+            migrated_url,
+            "INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)",
+            t=T,
+            p=page,
+        )
+    listing = Listing("notion", ("document",), {"document": set(pages[4:])})
+    await _reconcile(worker_engine, "notion", listing, 20)
+    assert _raw_ids(migrated_url, "notion", "document") == pages[4:]
+    assert _runs_of(migrated_url, "notion") == ["success:"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_confirmed_run_deletes_up_to_the_recorded_count(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]))
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    # A larger delete than the Admin saw stops again.
+    larger = Listing("jira", ("issue",), {"issue": set(ids[10:])})
+    await _stopped(worker_engine, "jira", larger, confirmed_run_id=run_id)
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 30
+    # The same 9 rows are deleted.
+    same = _one("jira", "issue", ids[9:])
+    await _reconcile(worker_engine, "jira", same, 20, confirmed_run_id=run_id)
+    assert _raw_ids(migrated_url, "jira", "issue") == ids[9:]
+    assert _runs_of(migrated_url, "jira")[-1] == "success:"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_an_excluded_page_does_not_hide_that_all_rows_go(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    projects = [_hex(n) for n in range(3)]
+    _raw(migrated_url, "notion", "project", *projects, PAGE_A)
+    _exclude(migrated_url, PAGE_A)
+    await _stopped(worker_engine, "notion", _one("notion", "project", []))
+    assert _raw_ids(migrated_url, "notion", "project") == sorted(projects)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_confirmation_expires_after_a_later_successful_reconcile(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]))
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    await _reconcile(worker_engine, "jira", _one("jira", "issue", ids), 20)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]), confirmed_run_id=run_id)
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 30
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_an_unknown_or_foreign_confirmation_confirms_nothing(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    _raw(migrated_url, "linear", "issue", *ids)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]))
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE source = 'jira'")
+    listing = Listing("linear", ("issue",), {"issue": set(ids[9:])})
+    await _stopped(worker_engine, "linear", listing, confirmed_run_id=run_id)
+    await _stopped(worker_engine, "linear", listing, confirmed_run_id=uuid.uuid4())
+    assert len(_raw_ids(migrated_url, "linear", "issue")) == 30
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_small_deletes_are_ignored_unless_all_rows_go(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    six = _ids("a", 6)
+    three = _ids("b", 3)
+    _raw(migrated_url, "moco", "absence", *six)
+    await _reconcile(worker_engine, "moco", _one("moco", "absence", six[2:]), 20)
+    assert _raw_ids(migrated_url, "moco", "absence") == six[2:]
+    _raw(migrated_url, "hubspot", "deal", *three)
+    await _stopped(worker_engine, "hubspot", Listing("hubspot", ("deal",), {"deal": set()}))
+    assert _raw_ids(migrated_url, "hubspot", "deal") == three
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-010")
+async def test_req010_a_deselected_project_stops_until_it_is_confirmed(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 10)
+    _raw(migrated_url, "jira", "issue", *ids)
+    listing = Listing("jira", ("issue",), {"issue": set(ids[5:])})
+    await _stopped(worker_engine, "jira", listing)
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 10
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    await _reconcile(worker_engine, "jira", listing, 20, confirmed_run_id=run_id)
+    assert _raw_ids(migrated_url, "jira", "issue") == ids[5:]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-058")
+async def test_req058_the_handler_ends_the_job_and_logs_the_run_id(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    listing = _one("jira", "issue", ids[9:])
+    handler = make_reconcile_handler(worker_engine, opened(listing), 20)
+    job = _job({"source": "jira"})
+    with structlog.testing.capture_logs() as logs:
+        await handler(AsyncMock(), job)
+    (entry,) = [e for e in logs if e["event"] == "reconcile_stopped"]
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    assert entry["run_id"] == str(run_id)
+    assert entry["entities"]["issue"] == {"stored": 30, "toDelete": 9, "deleted": 0}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_the_handler_passes_the_confirmed_run_id(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    listing = _one("jira", "issue", ids[9:])
+    handler = make_reconcile_handler(worker_engine, opened(listing), 20)
+    await handler(AsyncMock(), _job({"source": "jira"}))
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    payload = {"source": "jira", "confirmedRunId": str(run_id)}
+    await handler(AsyncMock(), _job(payload))
+    assert _raw_ids(migrated_url, "jira", "issue") == ids[9:]

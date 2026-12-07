@@ -171,3 +171,13 @@ async def test_req001_failed_close_does_not_hide_the_job_error(
         async with record_run(worker_engine, TENANT, source, "incremental"):
             raise RuntimeError("job error")
     assert calls == 2
+
+
+@pytest.mark.req("REQ-058")
+async def test_req058_the_run_id_is_set_on_the_counters_and_matches_the_row(
+    worker_engine: AsyncEngine, source: str
+) -> None:
+    async with record_run(worker_engine, TENANT, source, "reconcile") as counts:
+        assert counts.run_id is not None
+    (row,) = await _runs(worker_engine, source)
+    assert row["id"] == counts.run_id
