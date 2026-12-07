@@ -88,15 +88,16 @@ The counts are in `app.sync_run` (`job_type = 'reconcile'`): `counts -> <entity>
 
 To recover from a wrong listing, run the backfill for the source again. The backfill rebuilds `raw` and `core` from the source. The index job rebuilds the chunks of TeamOS pages.
 
-## Management Overview dashboard (AIAD-184)
+## Prebuilt dashboards (AIAD-184, AIAD-185)
 
-The prebuilt dashboard comes from `backend/src/aiad/dashboards/prebuilt/management_overview.json`. Load it per tenant with the owner database role:
+Two prebuilt dashboards exist: the Management Overview (`management_overview.json`, page `/dashboards/overview`) and Capacity and Delivery (`capacity_delivery.json`, page `/dashboards/capacity`). Load both per tenant with the owner database role:
 
     aiad seed-dashboards <tenant>
 
-The command is repeatable. It replaces the dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. The page is `/dashboards/overview`.
+The command is repeatable. It replaces each dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. 
+Existing tenants get the Capacity and Delivery dashboard only after you run `aiad seed-dashboards <tenant>` again. On the VM, run the command in the migrate container with `docker compose run migrate aiad seed-dashboards <tenant>`; `docker compose` needs `IMAGE_TAG` set to the deployed tag. Without the run, `/dashboards/capacity` shows that the dashboard is not set up.
 
-Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview`, which finds the dashboard by its system owner. Automatic sharing for new users is a follow-up.
+Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview` or `/dashboards/capacity`, which find the dashboard by its system owner and title. Automatic sharing for new users is a follow-up.
 
 ## AI evaluation (AIAD-172)
 

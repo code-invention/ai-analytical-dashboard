@@ -2,7 +2,7 @@
 key: AIAD-305
 type: task
 title: Show Client 360 source records as links to the source systems
-status: ready
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - risk:medium
   - sprint-2
 rank: 2258
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/251
 ---
 ## Goal
 The Client 360 page (AIAD-183, PR #195) shows MOCO, HubSpot and Jira source records as plain text (`MOCO: <name> <sourceId>`), not as links, because `GET /api/clients/{id}/360` returns no source URL per link. Only TeamOS pages are links. REQ-030 asks for links to the source records, so REQ-030 stays partial until this item is done. The Tech Lead accepted plain text for now (2026-12-03, PR #195 `Tech Lead: approve`) and asked for this follow-up.
@@ -50,3 +51,8 @@ Source: PR #195 review (head f48fad9), Tech Lead check and finding 1. Related: A
 - 2026-12-04 (planner): depends on AIAD-318, AIAD-321 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-318 restyles `Client360View.tsx` and AIAD-321 changes `features/client360/api.ts` first); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-07 (backend-engineer): ready -> in_progress
+- 2026-12-07 (backend-engineer): in_progress -> in_review
+- 2026-12-07 (backend-engineer): HubSpot record links are out of scope: they need the HubSpot portal ID (connector config change). REQ-030 stays partial for HubSpot until a follow-up item stores the portal ID. Orchestrator: tell the Tech Lead.
+- 2026-12-07 (orchestrator): PR #251 review (APPROVE, head 5ee63a2) left two non-blocking findings, not fixed in this PR, for the planner: (1) minor: no Postgres integration test checks the new app.connector read under RLS (seed moco connector rows for two tenants and assert no cross-tenant baseUrl); (2) nit: frontend api.ts types url as optional although the server always sends it. Also open: HubSpot record links need the portal ID (REQ-030 partial).
+- 2026-12-07 (orchestrator): in_review -> done

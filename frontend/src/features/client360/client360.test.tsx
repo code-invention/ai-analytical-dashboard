@@ -275,3 +275,21 @@ it('[REQ-030] a TeamOS page with a non-http URL shows the plain title, not a lin
   expect(await screen.findByText('Bad page')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Bad page/ })).not.toBeInTheDocument();
 });
+
+it('[REQ-030] [REQ-076] a source record with a safe URL is a link; null and javascript: URLs stay text', async () => {
+  const links = [
+    { source: 'moco', sourceId: 'm-1', name: 'Acme MOCO', url: 'https://synthetic.mocoapp.com/projects/m-1' },
+    { source: 'jira', sourceId: 'j-1', name: 'ACME', url: null },
+    { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS', url: 'javascript:alert(1)' },
+  ];
+  open({ ...full, links });
+  const records = await screen.findByRole('region', { name: 'Source records' });
+  expect(within(records).getByRole('link', { name: 'Open Acme MOCO in MOCO' })).toHaveAttribute(
+    'href',
+    'https://synthetic.mocoapp.com/projects/m-1',
+  );
+  expect(within(records).getAllByRole('link')).toHaveLength(1);
+  expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
+  expect(within(records).getByText(/HubSpot: Acme HS/)).toBeInTheDocument();
+  expect(within(records).getByText('m-1')).toBeInTheDocument();
+});

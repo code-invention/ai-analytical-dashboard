@@ -1,4 +1,4 @@
-import { Building2, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, type LucideIcon } from 'lucide-react';
+import { Building2, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
@@ -25,10 +25,16 @@ export const navItems: NavItem[] = [
     isActive: (p) => p === '/dashboards/overview',
   },
   {
+    label: strings.navCapacity,
+    to: '/dashboards/capacity',
+    icon: Users,
+    isActive: (p) => p === '/dashboards/capacity',
+  },
+  {
     label: strings.navDashboards,
     to: '/dashboards',
     icon: LayoutDashboard,
-    isActive: (p) => prefix('/dashboards')(p) && p !== '/dashboards/overview',
+    isActive: (p) => prefix('/dashboards')(p) && p !== '/dashboards/overview' && p !== '/dashboards/capacity',
   },
   { label: strings.navMetrics, to: '/metrics', icon: LineChart, isActive: prefix('/metrics') },
   { label: strings.navChat, to: '/chat', icon: MessageSquare, isActive: prefix('/chat') },
@@ -51,6 +57,9 @@ export function crumbsFor(pathname: string): Crumb[] {
   const home: Crumb = { label: strings.navHome, to: '/' };
   if (pathname === '/dashboards/overview') {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.navOverview }];
+  }
+  if (pathname === '/dashboards/capacity') {
+    return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.navCapacity }];
   }
   if (pathname.startsWith('/dashboards/')) {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.crumbDashboard }];

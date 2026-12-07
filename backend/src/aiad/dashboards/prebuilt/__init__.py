@@ -15,19 +15,32 @@ from aiad.dashboards.spec import WidgetSpec
 SYSTEM_OBJECT_ID = "system:prebuilt-dashboards"
 
 
-def load_management_overview() -> tuple[str, list[WidgetSpec]]:
-    raw = json.loads(
-        resources.files(__package__).joinpath("management_overview.json").read_text("utf-8")
-    )
+def _load(file: str) -> tuple[str, list[WidgetSpec]]:
+    raw = json.loads(resources.files(__package__).joinpath(file).read_text("utf-8"))
     return raw["title"], [WidgetSpec.model_validate(w) for w in raw["widgets"]]
 
 
+def load_management_overview() -> tuple[str, list[WidgetSpec]]:
+    return _load("management_overview.json")
+
+
+def load_capacity_delivery() -> tuple[str, list[WidgetSpec]]:
+    return _load("capacity_delivery.json")
+
+
 async def seed_management_overview(engine: AsyncEngine, tenant: str) -> int:
-    """Create or reset the dashboard for `tenant`; return how many users can view it.
+    return await _seed(engine, tenant, *load_management_overview())
+
+
+async def seed_capacity_delivery(engine: AsyncEngine, tenant: str) -> int:
+    return await _seed(engine, tenant, *load_capacity_delivery())
+
+
+async def _seed(engine: AsyncEngine, tenant: str, title: str, widgets: list[WidgetSpec]) -> int:
+    """Create or reset one prebuilt dashboard for `tenant`; return how many users can view it.
 
     Runs as aiad_owner (BYPASSRLS): every statement names the tenant. Repeatable.
     """
-    title, widgets = load_management_overview()
     async with engine.begin() as conn:
         if (
             await conn.scalar(text("SELECT 1 FROM app.tenant WHERE tenant_id = :t"), {"t": tenant})
