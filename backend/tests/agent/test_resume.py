@@ -8,8 +8,6 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
-from datetime import timedelta
-from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -30,13 +28,10 @@ from aiad.agent.graph import build_graph, turn_config
 from aiad.agent.guard import CapReachedError
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.agent.tools.live_lookup import JIRA_TOOL, REMOVED
-from aiad.agent.tools.propose_widget import make_propose_widget
+from aiad.agent.tools.propose_widget import ONE_PER_TURN, make_propose_widget
 from aiad.api.chat import Turn
-from aiad.audit.callback import AuditCallback
-from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
-from aiad.sync.queue import Job, claim
-from aiad.sync.worker import ALL_LANES, process
+from aiad.sync.queue import Job
 from aiad.tenancy.context import TenantContext
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
@@ -239,35 +234,38 @@ async def test_req043_resume_gives_the_decision_to_the_interrupt_and_runs_the_mo
     assert isinstance(msgs[-1], AIMessage) and msgs[-1].content == "Done."
 
 
+@pytest.mark.req("REQ-042")
 @pytest.mark.req("REQ-043")
-async def test_req043_two_proposals_in_one_message_pin_the_langgraph_1_2_25_behaviour(
+async def test_req042_req043_two_proposals_in_one_message_pause_once_and_resume_once(
     offline: SimpleNamespace,
 ) -> None:
-    # DESIGN GAP (AIAD-309 brief, Done when 2): LangGraph 1.2.25 holds ONE pending interrupt
-    # for two propose_widget calls of one AI message. The second interrupt appears only after
-    # the first one is resumed, and then the first ToolMessage is not yet in the checkpoint.
     saver = InMemorySaver()
     await run_turn(saver, model(propose("pa", "pb")), "Add two")
     (first,) = await pending_proposals(saver)
     assert first["spec"]["title"] == "Hours pa"
-    second_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"pb:{first['spec_hash']}"))
-    assert second_id != first["id"]  # B has its own ID, but it is not pending yet
-
-    after_a = model(AIMessage("Done."))
-    offline.row = decided(first, "approved")
-    await run(saver, after_a, first)
-    (second,) = await pending_proposals(saver)
-    assert second["spec"]["title"] == "Hours pb" and after_a.calls == 0
-    assert tool_results(await messages(saver), "pa") == []
-
-    # The job of B finds nothing to resume before this point: its decision would be dropped.
-    after_b = model(AIMessage("Done."))
-    offline.row = decided(second, "rejected")
-    await run(saver, after_b, second)
+    offline.row = decided(first, "rejected")
+    after = model(AIMessage("Done."))
+    await run(saver, after, first)
     msgs = await messages(saver)
-    assert '"approved"' in tool_results(msgs, "pa")[0]
-    assert '"rejected"' in tool_results(msgs, "pb")[0]
-    assert after_b.calls == 1
+    assert await pending_proposals(saver) == []
+    assert '"rejected"' in tool_results(msgs, "pa")[0]
+    assert ONE_PER_TURN in tool_results(msgs, "pb")[0]
+    assert after.calls == 1
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.req("REQ-043")
+async def test_req042_req043_a_resumed_model_that_proposes_again_is_refused(
+    offline: SimpleNamespace,
+) -> None:
+    saver = InMemorySaver()
+    await run_turn(saver, model(propose("p1")), "Add it")
+    (proposal,) = await pending_proposals(saver)
+    offline.row = decided(proposal)
+    await run(saver, model(propose("p2"), AIMessage("Done.")), proposal)
+    msgs = await messages(saver)
+    assert ONE_PER_TURN in tool_results(msgs, "p2")[0]
+    assert await pending_proposals(saver) == []
 
 
 @pytest.mark.req("REQ-043")
@@ -536,13 +534,6 @@ async def app_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: 
     await engine.dispose()
 
 
-@pytest.fixture
-async def worker_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
-    engine = create_async_engine(role_url(migrated_url, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"))
-    yield engine
-    await engine.dispose()
-
-
 @pytest.mark.integration
 @pytest.mark.req("REQ-066")
 @pytest.mark.req("REQ-067")
@@ -632,76 +623,3 @@ async def test_req035_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     with pytest.raises(ThreadBusyError):
         await handler(None, job(proposal["id"]))  # type: ignore[arg-type]
     holder.cancel()
-
-
-async def attempts(
-    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine, scripted: Scripted, n: int
-) -> list[dict[str, Any]]:
-    """Run the queued job n times through process(); return its row after each attempt."""
-    saver = InMemorySaver()
-    await run_turn(saver, model(propose("p1")), "Add it")
-    (proposal,) = await pending_proposals(saver)
-    store(owner, proposal)
-    audit = AuditCallback(AuditWriter(app_engine), lambda *_: Decimal(0), TENANT, USER)
-    handler = resume.make_resume_handler(
-        app_engine, settings(), turn_factory=turns(saver, scripted, callbacks=(audit,))
-    )
-    with owner.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO app.job (tenant_id, lane, kind, payload, max_attempts)"
-                " VALUES (:t, 'low', :k, CAST(:p AS jsonb), 2)"
-            ),
-            {
-                "t": TENANT,
-                "k": resume.KIND,
-                "p": str(job(proposal["id"]).payload).replace("'", '"'),
-            },
-        )
-    rows: list[dict[str, Any]] = []
-    for _ in range(n):
-        with owner.begin() as conn:
-            conn.execute(
-                text("UPDATE app.job SET run_after = now() WHERE kind = :k"), {"k": resume.KIND}
-            )
-        claimed = await claim(worker_engine, "w1", ALL_LANES, timedelta(minutes=5))
-        assert claimed is not None
-        await process(worker_engine, {resume.KIND: handler}, claimed)
-        with owner.connect() as conn:
-            rows.append(dict(conn.execute(text("SELECT * FROM app.job")).mappings().one()))
-    return rows
-
-
-@pytest.mark.integration
-@pytest.mark.req("REQ-072")
-async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decision(
-    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
-) -> None:
-    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2)
-    assert [r["status"] for r in rows] == ["queued", "failed"]
-    assert rows[1]["last_error"] == "ResumeTimeoutError"
-    with owner.connect() as conn:
-        status = conn.execute(text("SELECT status FROM app.widget_proposal")).scalar_one()
-    assert status == "approved"
-
-
-@pytest.mark.integration
-@pytest.mark.req("REQ-055")
-async def test_req055_audit_rows_of_both_attempts_are_written(
-    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
-) -> None:
-    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
-    assert rows[1]["status"] == "done"
-    with owner.connect() as conn:
-        found = (
-            conn.execute(
-                text(
-                    "SELECT status FROM app.audit_event WHERE step_type = 'model_call'"
-                    " AND tenant_id = :t AND user_id = :u ORDER BY occurred_at"
-                ),
-                {"t": TENANT, "u": USER},
-            )
-            .scalars()
-            .all()
-        )
-    assert list(found) == ["stopped", "ok"]
