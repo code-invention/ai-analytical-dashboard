@@ -32,7 +32,7 @@ The deploy script runs `aiad eval` in a one-off Compose service, the same way it
 
 ## Done when
 - [ ] Given a deploy, when the `eval` step runs, then `deploy.sh` runs the one-off service with `docker compose run --rm`, and a failed or empty eval still fails the step (tests in `deploy/tests/test_deploy.py`, REQ-041).
-- [ ] `docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --format json` shows no `AIAD_WORKER_DB_PASSWORD` under `api`, and shows it under the new service (REQ-067).
+- [ ] `docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json` shows no `AIAD_WORKER_DB_PASSWORD` under `api`, and shows it under the new service (REQ-067).
 - [ ] After the merge and the IT Operations install, the Dev deploy JSON summary has `"eval":"ok"` (read it with the `deploy` skill), and `docker compose exec api env` on Dev has no `AIAD_WORKER_DB_PASSWORD` (ask the Orchestrator; IT Operations checks it). Comment the run ID on the item.
 - [ ] End-to-end check: `cd deploy && uvx --from pytest==8.4.2 pytest -q tests && cd .. && docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs && shellcheck deploy/deploy.sh`
 - [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (risk:high, ADR-014).

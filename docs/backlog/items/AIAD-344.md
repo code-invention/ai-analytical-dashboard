@@ -24,7 +24,7 @@ Requirements: REQ-041, REQ-067 · Sprint: not planned (rank 4010, after sprint 3
 ## Acceptance checks
 - Given a deploy, when the eval step runs, then it uses the one-off service (`docker compose run --rm ...`), and the result rules of `run_eval` stay the same (no cases = failed step, non-zero exit = failed step).
 - Given the running `api` container, then its environment has no `AIAD_WORKER_DB_PASSWORD`.
-- End-to-end check: `cd deploy && python -m pytest -q tests/test_deploy.py`
+- End-to-end check: `cd deploy && uvx --from pytest==8.4.2 pytest -q tests && cd .. && docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile '*' config --format json | node scripts/check-compose.mjs && shellcheck deploy/deploy.sh`
 
 ## Dependencies
 - AIAD-343
