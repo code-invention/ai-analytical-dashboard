@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
 import { useState } from 'react';
-import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi, type Mock } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import type { DashboardWidget } from './api';
 import { FilterBar } from './FilterBar';
@@ -251,7 +251,7 @@ it('[REQ-076] shows an alert when the client list fails and the date filters sti
   expect(lastBody().globalFilters.clientIds).toBeUndefined();
 });
 
-it('[REQ-076] shows No clients for an empty list and for a search without a match', async () => {
+it('[REQ-076] shows No clients for an empty list', async () => {
   clientsFetch.mockResolvedValue({
     ok: true,
     status: 200,
@@ -306,4 +306,25 @@ it('[REQ-076] shows the loading text until the client list arrives', async () =>
   clientsFetch.mockReturnValue(new Promise(() => {}));
   renderHarness();
   expect(screen.getByText('Loading clients...')).toBeInTheDocument();
+});
+
+it('[REQ-076] the highlighted option has a token-based indicator and is scrolled into view', async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+  renderHarness();
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.click(box);
+  await screen.findAllByRole('option');
+  await userEvent.keyboard('{ArrowDown}');
+  const option = screen.getByRole('option', { name: 'Synthetic Client A' });
+  expect(option).toHaveClass('border-action-primary', 'bg-bg-brand-subtle');
+  expect(screen.getByRole('option', { name: 'Synthetic Client B' })).not.toHaveClass('border-action-primary');
+  expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  // no popup when nothing matches
+  await userEvent.type(box, 'zzz');
+  expect(box).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 });

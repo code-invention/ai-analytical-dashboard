@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { useClientList, type ClientSummary } from '@/features/client360/api';
 import { filterStrings as s } from './strings';
 
@@ -20,6 +20,14 @@ export function ClientSelect({ selected, onChange }: Props) {
 
   const options = (clients.data ?? []).filter((c) => c.name.toLowerCase().includes(text.trim().toLowerCase()));
   const noMatch = !!clients.data && !options.length;
+  const expanded = open && options.length > 0;
+  // The input keeps focus, so keep the highlighted option inside the scrolling list.
+  useEffect(() => {
+    if (active < 0) return;
+    const el = document.getElementById(`${id}-opt-${options[active]?.id}`);
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const isPicked = (c: ClientSummary) => selected.some((p) => p.id === c.id);
   const toggle = (c: ClientSummary) => {
     const picked = isPicked(c);
@@ -59,10 +67,12 @@ export function ClientSelect({ selected, onChange }: Props) {
         <input
           id={`${id}-input`}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={expanded}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={open && active >= 0 && options[active] ? `${id}-opt-${options[active].id}` : undefined}
+          aria-activedescendant={
+            expanded && active >= 0 && options[active] ? `${id}-opt-${options[active].id}` : undefined
+          }
           aria-describedby={`${id}-hint`}
           autoComplete="off"
           value={text}
@@ -84,7 +94,7 @@ export function ClientSelect({ selected, onChange }: Props) {
           role="listbox"
           aria-label={s.clients}
           aria-multiselectable="true"
-          hidden={!open}
+          hidden={!expanded}
           className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border-default bg-bg-surface shadow-md"
         >
           {options.map((c, i) => (
@@ -98,7 +108,7 @@ export function ClientSelect({ selected, onChange }: Props) {
                 e.preventDefault();
                 toggle(c);
               }}
-              className={`cursor-pointer px-3 py-2 ${i === active ? 'bg-bg-subtle' : ''}`}
+              className={`cursor-pointer border-l-4 px-3 py-2 ${i === active ? 'border-action-primary bg-bg-brand-subtle' : 'border-transparent'}`}
             >
               {isPicked(c) ? '\u2713 ' : ''}
               {c.name}
@@ -120,11 +130,9 @@ export function ClientSelect({ selected, onChange }: Props) {
           {s.clientsError}
         </p>
       )}
-      {noMatch && !!text && open && (
-        <p role="status" className="mt-1 text-caption text-text-muted">
-          {s.clientsNone}
-        </p>
-      )}
+      <p role="status" className="mt-1 text-caption text-text-muted">
+        {noMatch && !!text && open ? s.clientsNone : ''}
+      </p>
       <p aria-live="polite" className="sr-only">
         {note}
       </p>
