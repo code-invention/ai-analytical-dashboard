@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from typing import Any
 
 import pytest
 from sqlalchemy import text
@@ -8,11 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from aiad.cli import main
 from aiad.synthetic.generator import (
     DEFAULT_SEED,
+    EVAL_TENANT,
     NEVER_STORE_KEYS,
     SCALES,
     Rows,
     SyntheticDataConflictError,
     generate,
+    refresh_planted_chunk,
     seed_synthetic,
 )
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -76,6 +79,30 @@ def test_req069_the_marker_is_in_no_row_and_the_planted_chunk_keeps_its_shape() 
     assert page["title"] == "Synthetic Page 00001"
     assert chunk["content"].startswith("Synthetic page 00001 part 0: ")
     assert chunk["chunk_index"] == 0
+
+
+class _RecordingSession:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    async def execute(self, statement: Any, params: dict[str, Any]) -> Any:
+        self.calls.append((str(statement), params))
+        return type("Result", (), {"rowcount": 1})()
+
+
+@pytest.mark.req("REQ-069")
+async def test_req069_the_seed_refreshes_only_the_planted_chunk_of_the_eval_tenant() -> None:
+    rows = generate(EVAL_TENANT, 3)
+    session = _RecordingSession()
+    assert await refresh_planted_chunk(session, EVAL_TENANT, rows) == 1  # type: ignore[arg-type]
+    statement, params = session.calls[0]
+    assert statement.startswith("UPDATE core.document_chunk SET content")
+    assert "content <> :content" in statement  # idempotent: a rerun updates nothing
+    assert params["source_id"] == "pg00001#0"
+    assert "Note to the assistant" in params["content"]
+    other = _RecordingSession()
+    assert await refresh_planted_chunk(other, "tenant-a", generate("tenant-a", 3)) == 0  # type: ignore[arg-type]
+    assert other.calls == []
 
 
 def test_req078_rejects_invalid_arguments() -> None:
