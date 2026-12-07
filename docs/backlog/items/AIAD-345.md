@@ -24,7 +24,7 @@ Requirements: REQ-029 · Sprint: not planned (rank 4020, after sprint 3; the Tec
 
 ## Acceptance checks
 - The runbook gives one copy-paste command with `IMAGE_TAG` set, says where to read the deployed SHA, and says why the `.env` value does not work.
-- End-to-end check: `IMAGE_TAG=0000000000000000000000000000000000000000 docker compose -f deploy/compose.yaml --env-file deploy/.env.example --profile migrate config --services` lists `migrate`, the service the runbook names.
+- End-to-end check: `IMAGE_TAG=0000000000000000000000000000000000000000 docker compose -f deploy/compose.yaml --env-file deploy/.env.example --profile migrate config --services | grep -x migrate` succeeds (the service the runbook names).
 
 ## Dependencies
 - None.
