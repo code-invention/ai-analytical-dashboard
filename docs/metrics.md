@@ -42,6 +42,7 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 | 2026-12-01 | 4 Build (Sprint 1) | orchestrator | Accepted the high-water mark rule for incremental syncs (AIAD-269) | Review finding on #122 | not measured |
 | 2026-12-01 | 4 Build (Sprint 1) | devops-engineer | AIAD-252 option (a) started at once; AIAD-141 moved to Sprint 2 | Close Sprint 1 before the CVE exception expires | not measured |
 | 2026-12-01 | 4 Build (Sprint 1) | planner | AIAD-276: the worker fails at start without valid AI settings | Fail fast | not measured |
+| 2026-12-07 | 4 Build (Sprint 2) | orchestrator | Sprint 2 cap 60M → 80M (pause 64M) | Spend at ≈45M near the 48M pause, with tasks left | not measured |
 
 ## Token usage per phase and agent
 
@@ -121,3 +122,5 @@ The team records spend as token counts per phase and per agent. The project runs
 **Cap change, 2026-11-30:** the Tech Lead raised the cap for each build sprint from 17M to 60M tokens, with the pause at 48M (80%). The counting basis stays uncached input + cache writes + output. On 2026-11-30 Sprint 1 is at ≈37.03M, about 62% of the new cap. See the 2026-11-30 note in `project/decisions/gate-2.md`.
 
 **Cap change for Sprint 1, 2026-11-30 (later):** the Tech Lead raised the Sprint 1 cap from 60M to 80M tokens, with the pause at 64M (80%), so that the remaining Sprint 1 tasks finish without a pause. Sprint 1 is at ≈42M (estimate). Sprints 2 and 3 keep 60M. See the second 2026-11-30 note in `project/decisions/gate-2.md`.
+
+**Cap change for Sprint 2, 2026-12-07:** the Tech Lead raised the Sprint 2 cap from 60M to 80M tokens, with the pause at 64M (80%), so that Sprint 2 continues with #240, AIAD-309 and new tasks. Sprint 2 is at ≈45M (Orchestrator estimate). Sprint 3 keeps 60M. See the 2026-12-07 note in `project/decisions/gate-2.md`.
