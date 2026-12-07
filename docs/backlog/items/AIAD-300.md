@@ -3,7 +3,7 @@ key: AIAD-300
 type: task
 title: Replace the client UUID field in the dashboard filter bar with an
   accessible client select
-status: in_review
+status: done
 parent: AIAD-39
 labels:
   - frontend
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-300.md](../../tasks/AIAD-300.md) · Requirements: REQ-02
 - 2026-12-07 (frontend-engineer): ready -> in_progress
 - 2026-12-07 (frontend-engineer): in_progress -> in_review
 - 2026-12-07 (frontend-engineer): Out of scope note: filter not saved in URL or per user.
+- 2026-12-07 (orchestrator): in_review -> done
