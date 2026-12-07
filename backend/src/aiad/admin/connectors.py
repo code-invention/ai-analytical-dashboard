@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.admin.excluded_pages import normalize_page_id
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
@@ -26,6 +27,7 @@ from aiad.model.sync import ConnectorCredential
 from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.connector_config import parse_config
+from aiad.sync.contract import ConnectionTestError
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -207,6 +209,8 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
         return JSONResponse(
             {"ok": False, "retryLater": True, "message": "The source limits requests. Try later."}
         )
+    except ConnectionTestError as exc:
+        return JSONResponse({"ok": False, "message": str(exc)})
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
         log.warning("connector_test_failed", source=source, error_type=type(exc).__name__)
         message = f"The connection failed ({type(exc).__name__})."
@@ -298,6 +302,13 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
         if not all(_PROJECT_KEY.fullmatch(key) for key in projects):
             return "A project key is invalid."
         values["projects"] = list(dict.fromkeys(projects))
+    for field in ("projectsDatabaseId", "clientsDatabaseId"):
+        if field in values:
+            try:
+                # Store the canonical form: the connector compares it.
+                values[field] = normalize_page_id(values[field])
+            except ValueError:
+                return f"{field} must be a Notion ID (32 hex characters)."
     return values
 
 

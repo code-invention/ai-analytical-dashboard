@@ -19,7 +19,13 @@ from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.connectors.teamos import mapping
-from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
+from aiad.sync.contract import (
+    ConnectionTestError,
+    ConnectorDescription,
+    RawRecord,
+    SyncPage,
+    require_utc,
+)
 from aiad.sync.http import SourceClient
 
 SOURCE = "notion"
@@ -37,6 +43,15 @@ _PARENT_PATHS = {
 }
 
 
+def _is_page_answer(response: Any) -> bool:
+    """True when Notion says the ID is a page (not the generic "pages and databases" 404)."""
+    try:
+        message = response.json().get("message", "")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(message, str) and "is a page" in message.lower()
+
+
 class TeamOsConnector:
     def __init__(
         self,
@@ -46,12 +61,15 @@ class TeamOsConnector:
         projects_database_id: str,
         clients_database_id: str | None = None,
         client_property: str = "Client",
+        check_projects_database: bool = True,
     ) -> None:
         self._client = client
         self._load_excluded = load_excluded
         self._projects_db = normalize_page_id(projects_database_id)
         self._clients_db = normalize_page_id(clients_database_id) if clients_database_id else None
         self._client_property = client_property
+        # False when the Admin configured no projects ID: the ID is a placeholder then.
+        self._check_projects = check_projects_database
         self._client_names: dict[str, str] = {}
         self._excluded: frozenset[str] = frozenset()
         self._verdicts: dict[str, bool] = {}
@@ -60,7 +78,25 @@ class TeamOsConnector:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
 
     async def test_connection(self) -> bool:
-        return (await self._client.get("/v1/users/me")).status_code == 200
+        if (await self._client.get("/v1/users/me")).status_code != 200:
+            return False
+        configured = (
+            ("projectsDatabaseId", self._projects_db if self._check_projects else None),
+            ("clientsDatabaseId", self._clients_db),
+        )
+        for field, database_id in configured:
+            if database_id is not None:
+                await self._check_database(field, database_id)
+        return True
+
+    async def _check_database(self, field: str, database_id: str) -> None:
+        """Raise a message that names the field when the ID is not a readable database."""
+        response = await self._client.get(f"/v1/databases/{database_id}")
+        if response.status_code == 200:
+            return
+        if response.status_code in (400, 404) and _is_page_answer(response):
+            raise ConnectionTestError(f"{field} is a page, not a database.")
+        raise ConnectionTestError(f"{field} is not a database that the integration can read.")
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)
