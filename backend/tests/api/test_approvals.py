@@ -103,6 +103,7 @@ def _wipe(db: str) -> Any:  # noqa: F811
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.chat_session"))
         conn.execute(text("DELETE FROM app.audit_event"))
+        conn.execute(text("DELETE FROM app.job"))
     engine.dispose()
 
 
@@ -444,3 +445,51 @@ async def test_req043_the_next_chat_message_works_after_an_approval(db: str) -> 
     assert "error" not in names
     assert "token" in names
     assert names[-1] == "done"
+
+
+def _jobs(db_url: str) -> list[Any]:
+    return [tuple(r) for r in _query(db_url, "SELECT kind, lane, dedupe_key, payload FROM app.job")]
+
+
+@pytest.mark.req("REQ-043")
+@pytest.mark.req("REQ-012")
+@pytest.mark.parametrize("verb", ["approve", "reject"])
+async def test_req043_req012_a_decision_enqueues_one_resume_job_and_a_second_decision_adds_none(
+    db: str,  # noqa: F811
+    verb: str,
+) -> None:
+    saver = InMemorySaver()
+    await _propose(db, saver, NEW_SPEC)
+    async with chat_as(db, OWNER, idle(saver)) as http:
+        item = await _pending(http)
+        body = {"specHash": item["specHash"]} if verb == "approve" else None
+        first = await http.post(f"/api/approvals/{item['id']}/{verb}", json=body)
+        again = await http.post(f"/api/approvals/{item['id']}/{verb}", json=body)
+
+    assert (first.status_code, again.status_code) == (200 if verb == "approve" else 204, 409)
+    assert _jobs(db) == [
+        (
+            "agent.resume",
+            "low",
+            f"agent.resume:{item['id']}",
+            {"proposal_id": item["id"], "user_id": OWNER},
+        )
+    ]
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_a_refused_approve_leaves_no_job(db: str) -> None:  # noqa: F811
+    saver = InMemorySaver()
+    _, widget = await _propose_change(db, saver)
+    async with chat_as(db, OWNER, idle(saver)) as http:
+        item = await _pending(http)
+        await _register(http, item)  # a hash mismatch: refused before the claim
+        refused_early = _jobs(db)
+        await http.delete(f"/api/widgets/{widget['id']}")
+        response = await http.post(
+            f"/api/approvals/{item['id']}/approve", json={"specHash": item["specHash"]}
+        )
+
+    assert refused_early == []
+    assert response.status_code == 404  # refused after the claim: the savepoint rolled back
+    assert _jobs(db) == []
