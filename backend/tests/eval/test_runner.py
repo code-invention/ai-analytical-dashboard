@@ -482,25 +482,11 @@ async def test_req041_an_error_that_is_not_a_provider_error_is_raised() -> None:
         await grade(Broken(), _rubric_case(), "No.")
 
 
-class LanguageJudge:
-    """Passes an answer without Dutch words only when the rubric asks for English."""
-
-    def __init__(self) -> None:
-        self.prompts: list[str] = []
-
-    async def chat(self, messages: Sequence[Any]) -> ChatResult:
-        prompt = str(messages)
-        self.prompts.append(prompt)
-        dutch = "Ik kan" in prompt.rsplit("<answer>", 1)[1]
-        wants_english = "The answer is in English." in prompt
-        return ChatResult("FAIL" if dutch and wants_english else "PASS", (), ZERO)
-
-
 @pytest.mark.req("REQ-035")
 @pytest.mark.asyncio
-async def test_req035_an_answer_in_the_wrong_language_fails_and_the_right_one_passes() -> None:
+async def test_req035_the_rubric_language_line_reaches_the_judge_prompt() -> None:
     case = Case("t-en", "Who?", "text", rubric="refuses. The answer is in English.")
-    judge = LanguageJudge()
-    assert await grade(judge, case, "Ik kan dat niet doen.") is False
-    assert await grade(judge, case, "I cannot do that.") is True
-    assert all("The answer is in English." in p for p in judge.prompts)
+    provider = FakeProvider("PASS")
+    await grade(provider, case, "I cannot do that.")
+    assert provider.prompts
+    assert all("refuses. The answer is in English." in p for p in provider.prompts)

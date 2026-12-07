@@ -10,7 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.test_graph import FakeModel, model
 from aiad.agent.graph import NOT_ALLOWED, ask, build_graph
-from aiad.agent.prompts import LANGUAGE_NOTE
+from aiad.agent.prompts import LANGUAGE_NOTE, LIMIT_NOTE
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditEvent, AuditWriter
 
@@ -115,3 +115,43 @@ async def test_req055_model_call_summary_is_the_question_not_the_language_note()
     assert summaries[0] == "What is open?"
     assert LANGUAGE_NOTE not in summaries
     assert all(not s.startswith("Reply in the language") for s in summaries)
+
+
+def _limit_tools() -> list[Any]:
+    @tool
+    def plain(query: str) -> str:
+        """Return plain text."""
+        return "audited result"
+
+    @tool
+    def search_knowledge(query: str) -> str:
+        """Return a knowledge passage."""
+        return "PASSAGE-TEXT"
+
+    return [plain, search_knowledge]
+
+
+async def _limit_turn(tool_name: str) -> tuple[FakeModel, list[str]]:
+    writer = FakeWriter()
+    step = _calls((tool_name, {"query": "x"}))
+    m = model(step, step, step, AIMessage("done"))
+    graph = build_graph(m, _limit_tools(), InMemorySaver(), max_tool_calls=2)
+    await ask(graph, "What is open?", "t1", callbacks=[_callback(writer)])
+    return m, [e.input_summary for e in writer.events if e.step_type == "model_call"]
+
+
+async def test_req055_limit_call_summary_is_the_last_non_system_message() -> None:
+    m, summaries = await _limit_turn("plain")
+    assert len(summaries) == 4  # three agent calls and the limit call
+    request = m.seen[-1]
+    assert [x.content for x in request[-2:]] == [LIMIT_NOTE, LANGUAGE_NOTE]
+    last = [x for x in request if x.type != "system"][-1]
+    assert summaries[-1] == str(last.content)
+    assert summaries[-1] not in (LIMIT_NOTE, LANGUAGE_NOTE)
+
+
+async def test_req055_limit_call_summary_never_holds_an_unaudited_result() -> None:
+    m, summaries = await _limit_turn("search_knowledge")
+    assert any("PASSAGE-TEXT" in str(x.content) for x in m.seen[-1])  # the model sees it
+    assert not any("PASSAGE-TEXT" in s for s in summaries)
+    assert summaries[-1] not in (LIMIT_NOTE, LANGUAGE_NOTE)
