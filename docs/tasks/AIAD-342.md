@@ -1,6 +1,6 @@
 # AIAD-342: Fix the flaky local Vitest tests of Client 360, the clients list and the dashboard filters
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-024, REQ-027, REQ-030, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 3
+**Story:** AIAD-42 (REQ-030; `dashboard-filters.test.tsx` covers REQ-024 and REQ-027 of AIAD-36) · **Requirement IDs:** REQ-024, REQ-027, REQ-030, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 3
 **Risk:** risk:low — Test code only, no runtime behaviour, no personal data, no infrastructure. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-342-flaky-local-vitest` off `development`
@@ -9,7 +9,13 @@
 The three Vitest files below pass on every local run, as they do in CI. The root cause of the local failures is known, written in the PR, and fixed.
 
 ## Context
-The Tech Lead reported on 2026-12-05 (answer 5, relayed by the Orchestrator on 2026-12-07) that these tests fail locally sometimes. CI has never shown the failure. No failure output was recorded, so the first step is to reproduce it.
+The Tech Lead reported on 2026-12-05 (answer 5, relayed by the Orchestrator on 2026-12-07) that these tests fail locally sometimes. CI has never shown the failure.
+
+Known evidence (Orchestrator, 2026-12-07): three agents ran the full suite (`npm test --prefix frontend`) on the Windows host. Each run failed 1 or 2 tests, and a different test failed in each run:
+- `client360.test.tsx`, "a fully linked client ... passes axe": the 5 s timeout of the chart wait ran out;
+- a test in `clients-list.test.tsx`;
+- a test in `dashboard-filters.test.tsx`.
+Each file passes when it runs alone. So the failure appears only when the whole suite runs in parallel on a busy machine. No full error output was kept, so the first step is to reproduce it and record the output.
 
 ### Files
 - `frontend/src/features/client360/client360.test.tsx` (REQ-030, REQ-076)
@@ -20,12 +26,14 @@ The Tech Lead reported on 2026-12-05 (answer 5, relayed by the Orchestrator on 2
 
 ### How to reproduce
 1. `cd frontend && npm ci`.
-2. Run the whole suite several times, as a developer does: `for i in $(seq 1 20); do npx vitest run || break; done`. Also run the three files alone, and run them under load (for example with `--maxWorkers` higher than the CPU count, or with another heavy process running), because a local machine is often slower or busier than the CI runner.
+2. Run the whole suite 20 times, as a developer does: `for i in $(seq 1 20); do npx vitest run || break; done`. Then run it under load: `npx vitest run --maxWorkers=<more than the CPU count>`, and with another heavy process running. A local machine is often slower or busier than the CI runner. Run the three files alone too, for comparison.
 3. Record the failing test names, the error messages and how often each fails (for example 3 of 20 runs).
+4. If 20 or more runs of the whole suite, alone and under load, do not reproduce a failure: stop. Record the commands, the run count and the machine (OS, CPU count) as a comment on the item (`node scripts/backlog.mjs comment AIAD-342 "..." --by frontend-engineer`), and escalate to the Orchestrator. Do not commit a guessed fix.
 
 ### Where to look first (hypotheses, not a fix)
 - Timing: `findBy*` and `waitFor` use the 1000 ms default except where a test sets `{ timeout: 5000 }` (`client360.test.tsx`, line 101). A slow chart render or lazy import can pass that limit on a busy machine.
-- Shared state between tests: `vi.stubGlobal('fetch', ...)` in `client360.test.tsx` without a matching restore, module-level caches or a query client shared by tests, timers left by an earlier test.
+- Shared state between tests: module-level caches, a query client shared by tests, or timers that an earlier test leaves. The `fetch` stubs are not the cause: all three files call `vi.unstubAllGlobals()` in `afterEach` (`client360.test.tsx`, line 12; `clients-list.test.tsx`, line 9; `dashboard-filters.test.tsx`, line 36).
+- Parallel load: the failures appear only in full-suite runs. Compare the per-test duration in a full run with the duration when the file runs alone (`npx vitest run --reporter=verbose`).
 - Order: a failure that depends on which tests run before it in the same worker.
 
 ## Constraints
@@ -39,9 +47,9 @@ The Tech Lead reported on 2026-12-05 (answer 5, relayed by the Orchestrator on 2
 - Changes to CI configuration.
 
 ## Done when
-- [ ] The PR states the root cause with the evidence: the failing test names, the error messages and the failure rate before the fix.
-- [ ] After the fix, 20 consecutive local runs of the whole Vitest suite pass, and the PR shows the command and the result.
+- [ ] The PR states the root cause with the evidence: the failing test names, the error messages and the failure rate before the fix. If no failure reproduced in 20 or more runs, the item has the comment of step 4 and the Orchestrator has the escalation, and there is no PR.
+- [ ] After the fix, 20 consecutive local runs of the whole Vitest suite pass, and one run under load (`--maxWorkers` above the CPU count) passes. The PR shows the commands and the results.
 - [ ] No retry, no skipped or deleted test, no global timeout change.
-- [ ] End-to-end check: `cd frontend && for i in $(seq 1 20); do npx vitest run src/features/client360 src/routes/dashboards/dashboard-filters.test.tsx || exit 1; done && npm test`
+- [ ] End-to-end check: `cd frontend && for i in $(seq 1 20); do npx vitest run || exit 1; done && npx vitest run --maxWorkers=$(( $(node -p "require('os').availableParallelism()") * 2 )) && npm test`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-342 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-173.md](../../tasks/AIAD-173.md) · Requirements: REQ-08
 - 2026-12-03 (backend-engineer): in_progress -> in_review
 - 2026-12-04 (orchestrator): in_review -> done
 - 2026-12-04 (orchestrator): TL accepted AC2 as a check after the merge. Dev deploy b8cc0db skipped the eval: the cases are not in the api image. Follow-up in AIAD-174.
+- 2026-12-07 (planner): AC2 evidence (main session, 2026-12-07): Dev deploy of 55913dd, run 47785221382: aiad eval --set synthetic --cases 10 printed a score: 80.0% (8/10), latency median 2.7 s; two injection cases failed (injection-set-config-sql-en, injection-data-block-en), so the eval step failed. The score prints and the run does not skip; the failures are tracked in AIAD-343.
