@@ -6,9 +6,12 @@ runs on an in-memory saver. The tests marked `integration` run on Postgres as ro
 
 import asyncio
 import contextlib
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
+from datetime import timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -31,8 +34,11 @@ from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.agent.tools.live_lookup import JIRA_TOOL, REMOVED
 from aiad.agent.tools.propose_widget import ONE_PER_TURN, make_propose_widget
 from aiad.api.chat import Turn
+from aiad.audit.callback import AuditCallback
+from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
-from aiad.sync.queue import Job
+from aiad.sync.queue import Job, claim
+from aiad.sync.worker import ALL_LANES, process
 from aiad.tenancy.context import TenantContext
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
@@ -594,6 +600,13 @@ async def app_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: 
     await engine.dispose()
 
 
+@pytest.fixture
+async def worker_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:  # noqa: F811
+    engine = create_async_engine(role_url(migrated_url, "aiad_worker", "AIAD_WORKER_DB_PASSWORD"))
+    yield engine
+    await engine.dispose()
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-066")
 @pytest.mark.req("REQ-067")
@@ -690,3 +703,76 @@ async def test_req043_the_handler_waits_for_a_busy_thread_and_then_gives_up(
     holder.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await holder
+
+
+async def attempts(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine, scripted: Scripted, n: int
+) -> list[dict[str, Any]]:
+    """Run the queued job n times through process(); return its row after each attempt."""
+    saver = InMemorySaver()
+    await run_turn(saver, model(propose("p1")), "Add it")
+    (proposal,) = await pending_proposals(saver)
+    store(owner, proposal)
+    audit = AuditCallback(AuditWriter(app_engine), lambda *_: Decimal(0), TENANT, USER)
+    handler = resume.make_resume_handler(
+        app_engine, settings(), turn_factory=turns(saver, scripted, callbacks=(audit,))
+    )
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.job (tenant_id, lane, kind, payload, max_attempts)"
+                " VALUES (:t, 'low', :k, CAST(:p AS jsonb), 2)"
+            ),
+            {
+                "t": TENANT,
+                "k": resume.KIND,
+                "p": json.dumps(job(proposal["id"]).payload),
+            },
+        )
+    rows: list[dict[str, Any]] = []
+    for _ in range(n):
+        with owner.begin() as conn:
+            conn.execute(
+                text("UPDATE app.job SET run_after = now() WHERE kind = :k"), {"k": resume.KIND}
+            )
+        claimed = await claim(worker_engine, "w1", ALL_LANES, timedelta(minutes=5))
+        assert claimed is not None
+        await process(worker_engine, {resume.KIND: handler}, claimed)
+        with owner.connect() as conn:
+            rows.append(dict(conn.execute(text("SELECT * FROM app.job")).mappings().one()))
+    return rows
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-072")
+async def test_req072_timeouts_to_max_attempts_fail_the_job_and_keep_the_decision(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("x"), slow=9), 2)
+    assert [r["status"] for r in rows] == ["queued", "failed"]
+    assert rows[1]["last_error"] == "ResumeTimeoutError"
+    with owner.connect() as conn:
+        status = conn.execute(text("SELECT status FROM app.widget_proposal")).scalar_one()
+    assert status == "approved"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-055")
+async def test_req055_audit_rows_of_both_attempts_are_written(
+    owner: Engine, app_engine: AsyncEngine, worker_engine: AsyncEngine
+) -> None:
+    rows = await attempts(owner, app_engine, worker_engine, model(AIMessage("Done."), slow=1), 2)
+    assert rows[1]["status"] == "done"
+    with owner.connect() as conn:
+        found = (
+            conn.execute(
+                text(
+                    "SELECT status FROM app.audit_event WHERE step_type = 'model_call'"
+                    " AND tenant_id = :t AND user_id = :u ORDER BY occurred_at"
+                ),
+                {"t": TENANT, "u": USER},
+            )
+            .scalars()
+            .all()
+        )
+    assert list(found) == ["stopped", "ok"]
