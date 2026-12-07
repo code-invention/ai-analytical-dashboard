@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
+import { useMe } from '@/api/me';
 import { useClientList } from '@/features/client360/api';
 import { clientListStrings as s } from '@/features/client360/strings';
 
@@ -18,6 +19,8 @@ function ClientsPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
   const list = useClientList(q);
+  const me = useMe();
+  const isAdmin = me.data && 'roles' in me.data && me.data.roles.includes('admin');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -67,7 +70,7 @@ function ClientsPage() {
           headingLevel={2}
           icon={<Building2 className="size-5" />}
           title={q ? s.noMatchTitle : s.emptyTitle}
-          description={q ? s.noMatchBody : s.emptyBody}
+          description={q ? s.noMatchBody : isAdmin ? s.emptyBodyAdmin : s.emptyBody}
         />
       )}
       {list.isSuccess && rows.length > 0 && (

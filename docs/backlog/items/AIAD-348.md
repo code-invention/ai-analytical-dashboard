@@ -3,7 +3,7 @@ key: AIAD-348
 type: task
 title: "Fix the Clients empty state: registry clients come from an Admin, not
   from a TeamOS sync"
-status: ready
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: XS
 rank: 324
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/268
 ---
 ## Goal
 The empty state of the Clients page tells the user how clients get there today. Since AIAD-291, AIAD registry clients are created by an Admin from source records; no sync creates them. The current text "Clients appear after the first TeamOS sync." is wrong (seen on Dev, main session 2026-12-07: the list is empty because no registry client exists yet).
@@ -32,3 +33,6 @@ Brief: [docs/tasks/AIAD-348.md](../../tasks/AIAD-348.md) · Requirements: REQ-03
 - 2026-12-07 (orchestrator): created
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: in sprint 2 (rank 324) as part of the Data sources page; the link comes with AIAD-376.
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-07: ready -> in_progress
+- 2026-12-07: in_progress -> in_review
+- 2026-12-07 (orchestrator): in_review -> done
