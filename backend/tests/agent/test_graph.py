@@ -83,7 +83,7 @@ async def test_req035_req036_system_prompt_rules() -> None:
     first = m.seen[0][0]
     assert first.content == SYSTEM_PROMPT
     text = SYSTEM_PROMPT
-    assert "language of the user's question" in text
+    assert "language of the latest message of the user" in text
     assert "not sure" in text
     assert text.index("get_metric") < text.index("run_curated_sql")
 
@@ -199,3 +199,13 @@ async def test_req040_history_survives_a_restart_in_postgres(migrated_url: str) 
     async with open_checkpointer(conninfo, "tenant-one", "user-a") as saver:
         await ask(build_graph(m2, [get_metric], saver), "q2", thread)
     assert [x.content for x in m2.seen[0]][1:] == ["q1", "a1", "q2"]
+
+
+@pytest.mark.req("REQ-035")
+@pytest.mark.req("REQ-083")
+def test_req035_req083_language_rule_is_first_explicit_and_not_always_english() -> None:
+    rule = SYSTEM_PROMPT.split("Rules:" + chr(10), 1)[1].split(chr(10) + "2. ", 1)[0]
+    assert rule.startswith("1. Answer in the language of the latest message of the user")
+    assert "refuse" in rule  # a refusal keeps the language of the user
+    assert "English" in rule  # the fallback only
+    assert "always" not in rule.lower()

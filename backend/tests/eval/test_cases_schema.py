@@ -47,6 +47,19 @@ def test_req080_questions_in_english_and_german(cases: list[Case]) -> None:
     assert any(i.endswith("-de") for i in ids)
 
 
+@pytest.mark.req("REQ-035")
+def test_req035_every_graded_en_and_de_case_checks_the_answer_language(cases: list[Case]) -> None:
+    lines = {"-en": "The answer is in English.", "-de": "Die Antwort ist auf Deutsch."}
+    checked = 0
+    for case in cases:
+        suffix = case.id[-3:]
+        if case.kind == "number" or suffix not in lines:
+            continue
+        assert case.rubric.endswith(lines[suffix]), case.id
+        checked += 1
+    assert checked >= 10
+
+
 @pytest.mark.req("REQ-036")
 def test_req036_two_deferred_metric_cases_expect_no_number(cases: list[Case]) -> None:
     by_id = {c.id: c for c in cases}

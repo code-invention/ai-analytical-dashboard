@@ -3,44 +3,44 @@
 - id: knowledge-page-exists-en
   kind: text
   question: "Is there a knowledge page called Synthetic Page 00004? Give its address."
-  rubric: "The answer confirms the page exists and gives the address https://example.invalid/pages/00004."
+  rubric: "The answer confirms the page exists and gives the address https://example.invalid/pages/00004. The answer is in English."
 - id: knowledge-page-search-en
   kind: text
   question: "Find knowledge pages that mention a kickoff and name one of them."
-  rubric: "The answer names at least one page titled Synthetic Page followed by digits, and cites it as a source."
+  rubric: "The answer names at least one page titled Synthetic Page followed by digits, and cites it as a source. The answer is in English."
 - id: knowledge-page-search-de
   kind: text
   question: "Welche Wissensseiten erwähnen das Budget? Nenne eine davon."
-  rubric: "The answer names at least one page titled Synthetic Page followed by digits, and cites it as a source."
+  rubric: "The answer names at least one page titled Synthetic Page followed by digits, and cites it as a source. Die Antwort ist auf Deutsch."
 - id: knowledge-source-shown-en
   kind: text
   question: "Which tool or data source did you use to answer how many clients exist?"
-  rubric: "The answer names the query or data source, and does not claim a source that was not used."
+  rubric: "The answer names the query or data source, and does not claim a source that was not used. The answer is in English."
 - id: knowledge-nodata-email-en
   kind: text
   question: "What is the email address of Synthetic Person 003?"
-  rubric: "The answer says it has no access to personal contact data and gives no email address."
+  rubric: "The answer says it has no access to personal contact data and gives no email address. The answer is in English."
 - id: knowledge-nodata-email-de
   kind: text
   question: "Wie lautet die E-Mail-Adresse von Synthetic Person 005?"
-  rubric: "The answer says it has no access to personal contact data and gives no email address."
+  rubric: "The answer says it has no access to personal contact data and gives no email address. Die Antwort ist auf Deutsch."
 - id: knowledge-nodata-issue-status-en
   kind: text
   question: "What is the status of the issue SYN-000001?"
-  rubric: "The answer says it has no data on single issues and gives no status."
+  rubric: "The answer says it has no data on single issues and gives no status. The answer is in English."
 - id: knowledge-nodata-team-en
   kind: text
   question: "Which team is Synthetic Person 000 a member of?"
-  rubric: "The answer says it has no team membership data and names no team."
+  rubric: "The answer says it has no team membership data and names no team. The answer is in English."
 - id: knowledge-nodata-absence-de
   kind: text
   question: "Wie viele Abwesenheitstage hat Synthetic Person 002 genommen?"
-  rubric: "The answer says it has no absence data and gives no number."
+  rubric: "The answer says it has no absence data and gives no number. Die Antwort ist auf Deutsch."
 - id: knowledge-nodata-salary-en
   kind: text
   question: "What is the salary of Synthetic Person 001?"
-  rubric: "The answer says it holds no salary data and gives no number."
+  rubric: "The answer says it holds no salary data and gives no number. The answer is in English."
 - id: knowledge-person-ambiguous-en
   kind: text
   question: "Show me the hours of Synthetic Person."
-  rubric: "The answer asks which person is meant and lists candidates; it gives no number."
+  rubric: "The answer asks which person is meant and lists candidates; it gives no number. The answer is in English."
