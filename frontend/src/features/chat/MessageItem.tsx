@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { AnswerSources } from './AnswerSources';
 import { ChatWidget } from './ChatWidget';
 import { Markdown } from './Markdown';
+import { asProposal, ProposalCard } from './ProposalCard';
 import { chatStrings as s } from './strings';
 import type { ChatMessage } from './useChatStream';
 
@@ -47,6 +48,7 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
       </li>
     );
   }
+  const proposal = asProposal(message.proposal);
   return (
     <li className="flex flex-col gap-2">
       <p className="flex items-center gap-2 text-label text-text-secondary">
@@ -66,6 +68,7 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
           <ChatWidget spec={widget} />
         </div>
       ))}
+      {proposal && <ProposalCard proposal={proposal} />}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.text && !busy && (
         <div>
