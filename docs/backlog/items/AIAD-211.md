@@ -32,6 +32,11 @@ Brief: [docs/tasks/AIAD-211.md](../../tasks/AIAD-211.md) · Requirements: REQ-08
 - AIAD-135
 - AIAD-169
 - AIAD-120
+- AIAD-201
+- AIAD-370
+- AIAD-375
+- AIAD-377
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q6 (a): stays in sprint 3. Planner: scope widened with the REQ-085 changes of 2026-12-07 (data steps, live tenant migration).

@@ -8,7 +8,7 @@ labels:
   - frontend
   - risk:medium
   - sprint-3
-estimate: S
+estimate: M
 rank: 3220
 ---
 ## Goal
@@ -24,6 +24,9 @@ Brief: [docs/tasks/AIAD-212.md](../../tasks/AIAD-212.md) · Requirements: REQ-08
 
 ## Dependencies
 - AIAD-211
+- AIAD-202
+- AIAD-376
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q6 (a): stays in sprint 3. Planner: scope widened with the checklist links and the Data sources page block (REQ-085, REQ-088); estimate S to M.

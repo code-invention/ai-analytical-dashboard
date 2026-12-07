@@ -1,0 +1,32 @@
+---
+key: AIAD-385
+type: task
+title: Add "Connect with Notion" to step 1 of the connect dialog
+status: backlog
+parent: AIAD-361
+labels:
+  - frontend
+  - risk:high
+  - sprint-3
+estimate: S
+rank: 2904
+---
+## Goal
+Step 1 for TeamOS offers "Connect with Notion" first and always "Use an API key instead"; the return from Notion opens step 2 or shows the stopped state.
+
+Brief: [docs/tasks/AIAD-385.md](../../tasks/AIAD-385.md) · Requirements: REQ-096, REQ-089, REQ-076 · Risk: risk:high · Estimate: S · Sprint: 3 (rank 2904) · Branch: `feat/AIAD-385-connect-with-notion` · Approx. lines: 150 · Tokens: ≈0.6M
+
+## Areas likely touched
+- See the brief.
+
+## Acceptance checks
+- Given TeamOS step 1, then "Connect with Notion" shows first and "Use an API key instead" shows the key fields (REQ-096, REQ-089).
+- Given the stopped return, then step 1 says that the Admin stopped the Notion connection and that AIAD saved nothing (REQ-096).
+- End-to-end check: `cd frontend && npm test -- src/features/data-sources`
+
+## Dependencies
+- AIAD-384
+- AIAD-373
+
+## Log
+- 2026-12-07 (planner): created

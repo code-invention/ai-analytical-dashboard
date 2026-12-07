@@ -1,37 +1,45 @@
-# AIAD-191: Build the client/project mapping screen and the people mapping screen
+# AIAD-191: Build the client mapping screen: link suggestions, confirm and reject, and the registry client actions
 
-**Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-018 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
-**Depends on:** AIAD-157, AIAD-139, AIAD-291 (registry endpoints: the mapping screen must include the "create AIAD record" actions: create by name, create from an unlinked source record, rename, delete)
-**Scope note (MOCO scope, Management 2026-11-30):** Narrowed. MOCO appears on the mapping screen only as project rows with ID and name from time entries; there are no MOCO clients (REQ-017 partial deferral, OQ-46 decided, Tech Lead 2026-11-30: the mapping screen may use the project ID and name from time entries).
-**Branch:** `feat/AIAD-191-mapping-screens` off `development`
-**ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
+**Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2 (rank 331)
+**Risk:** risk:low — UI over existing APIs (AIAD-157, AIAD-291). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Depends on:** AIAD-157, AIAD-139, AIAD-291
+**Branch:** `feat/AIAD-191-client-mapping-screen` off `development` · **Approx. changed lines:** 380
+**Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
 
 ## Goal
-Admins see suggestions with reason and confidence, confirm or reject them, link several records of one source to a client, and see unmatched people with a manual override form.
+An Admin sees the client link suggestions with reason and confidence, confirms or rejects them, links several records of one source to one client, and creates, renames or deletes AIAD clients.
 
 ## Context
-- Files to change or add:
-  - `frontend/src/routes/admin/mapping.tsx`, `frontend/src/routes/admin/people.tsx`, `frontend/src/features/mapping/*`
-  - tests next to the components
-- Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-017`, `### REQ-018`).
-- Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
-- Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
+- Narrowed on 2026-12-07 (Tech Lead: pull AIAD-191 into sprint 2, at least the clients part): this task is the client part. The project part and the people part are their own sprint-3 tasks.
+- APIs: link suggestions with confirm and reject (`backend/src/aiad/admin/links.py`, AIAD-157), registry clients (`/api/admin/registry/clients`, `.../unlinked-records`, create, rename, delete; `backend/src/aiad/admin/registry.py`, brief `docs/tasks/AIAD-291.md`). Contracts in `docs/api/openapi.yaml`.
+- Route `frontend/src/routes/admin/mapping/clients.tsx`, feature folder `frontend/src/features/mapping/`. Admin only (same guard as the Data sources page). The Data sources page header links to it ("Map clients"); no sidebar entry.
+- MOCO scope note (2026-11-30): MOCO delivers no client records now.
+- Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-017`, `### REQ-076`.
+- Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.
+- Repository layout: `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/`, `docs/api/openapi.yaml`.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
-- One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
-- Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+- Design source of truth: `design.url` and `design.design_system_url` in `project/project.yaml`; read them with the Artifact tool. Boards in the repo: `docs/design/boards/10-admin-documents-c-d.png` (template C, Admin platform, Settings → Integrations), `docs/design/boards/05-components.png`, `05-components-1.png`, `05-components-2.png`, `05-components-3.png` (dialog, badge, toast, card, forms and validation), `docs/design/boards/06-interaction-states.png` (loading, empty, error, input states). Use the semantic tokens only: no raw hex colour, font or arbitrary spacing. If the Artifact read fails, stop and comment on the item with the failed link. Never guess a style.
+- Accessibility: WCAG 2.1 AA (REQ-076) and, for the Data sources page and its dialogs, also WCAG 2.2 criteria 2.4.11 (focus not obscured), 2.5.8 (target size at least 24 × 24 CSS px) and 3.3.8 (accessible authentication: paste works in every key, token and secret field; no memory or transcription test) (OQ-55 a). A status shows as text and an icon, never by colour only. Minimum width 1280 px (ADR-015).
+- All copy in `frontend/src/strings.ts` or the feature `strings.ts`, English, ASD-STE100 (short sentences, active voice).
+- Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). The repository is public: no real tenant name, host name, ID, person name or secret in the code, the tests, this PR or a log.
+- One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400 lines, stop and tell the Orchestrator.
+- Stack per ADR-001; no new runtime dependency without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
 
 ## Out of scope
+- Projects and people mapping (sprint 3).
+- The bulk "Create clients from <source>" (Review clients task).
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given a suggestion, when the Admin confirms it, then it leaves the list and shows as linked (REQ-017).
-- [ ] Given an unmatched person, when the Admin sets identities, then the person leaves the unmatched list (REQ-018).
-- [ ] Keyboard only: all actions work with visible focus (REQ-076).
-- [ ] Tests: Vitest with mocked API; names contain REQ-017, REQ-018. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-017")`, or `REQ-017` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
+- [ ] Given a suggestion, when the Admin confirms it, then it leaves the list and shows as linked; a rejected one leaves the list (REQ-017).
+- [ ] Given two records of one source, then the Admin can link both to one client (REQ-017).
+- [ ] Given an unlinked record, then the Admin can create an AIAD client from it, rename it and delete it (REQ-017).
+- [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
+- [ ] The new route or dialog is in the axe-core suite of AIAD-187 (Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
+- [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-017")`, or `REQ-017` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-191 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

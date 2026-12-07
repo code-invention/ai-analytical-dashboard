@@ -474,3 +474,99 @@ AIAD-325 now depends on AIAD-335 (the hide rule lives in `DashboardView`) and is
 ### Added 2026-12-04: person name lookup in the chat (AIAD-332)
 
 The Tech Lead (2026-12-04) asked for a task after a Dev chat question "hours for <name>" failed: the person filter of `get_metric` takes only a person ID, and `resolve_entity` maps only client and project names. AIAD-332 (backend, risk:high, M, rank 2134, `ready`, no dependencies) adds a `person` kind to `resolve_entity` through `curated.v_entity_name` (RLS on `core.person`: Management of the own tenant only; name and ID only, no email or role). It traces to REQ-038, which gets a fourth criterion for person names (no new requirement). It runs after the UI batches of this section and before the open Sprint 2 feature tasks. It touches no frontend file, so it can run in a free slot next to a UI batch; if another open task changes `eval/cases/*.yaml` or `docs/architecture.md`, the later PR merges `origin/development` before review.
+
+## 14. Re-plan: Data sources page (Tech Lead, 2026-12-07)
+
+The Tech Lead decided on 2026-12-07 that a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. The product-analyst added REQ-087 to REQ-097 (epic AIAD-363, stories AIAD-355 to AIAD-362 and AIAD-364 to AIAD-366). The solution-architect added the design in `docs/architecture.md` §5.2. The Tech Lead answered OQ-51 to OQ-57 with option (a). **No build task of this plan starts before the Tech Lead approves the planning PR.**
+
+### Goal of the rest of sprint 2
+An Admin connects MOCO, TeamOS, Jira and HubSpot with an API key on the Data sources page, chooses what to sync, starts the first import, and creates the clients from the import, without the console and without IT Operations. This also replaces the console steps of AIAD-327 on Dev.
+
+### Task order (sprint 2; the open sprint-2 work at ranks 300 to 312 comes first)
+
+| Rank | Key | Title | Risk | Est. | Depends on | ≈ lines | ≈ tokens | Cumulative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 311.5 | AIAD-367 | Record connector changes in the audit log with a new step type admin_change | risk:high | S | none | 180 | 0.6M | 62.2M |
+| 313 | AIAD-349 | Validate the TeamOS connector config (Notion ID; page in place of a database) | risk:medium | S | none | 120 | 0.5M | 62.7M |
+| 315 | AIAD-368 | Test each entity type of a source and explain the result in plain language (failure classes, one message list, 20 s limit) | risk:medium | M | AIAD-349 | 380 | 1M | 63.7M |
+| 316 | AIAD-201 | Add the Data sources overview API: status, last successful sync, record counts, first-import state and run history | risk:high | M | AIAD-138, AIAD-368 | 380 | 1.3M | 65.0M |
+| 317 | AIAD-369 | Add the dialog, stepper and toast components from design board 05 | risk:low | M | none | 300 | 0.9M | 65.9M |
+| 318 | AIAD-370 | Add the connect API: test the unsaved access and save it only after a pass | risk:high | M | AIAD-367, AIAD-368 | 320 | 1.3M | 67.2M |
+| 319 | AIAD-202 | Build the Data sources page: Admin sidebar entry, route and one card per source | risk:medium | M | AIAD-201 | 380 | 1.3M | 68.5M |
+| 320 | AIAD-371 | List the Notion databases of the TeamOS access and resolve a pasted Notion link | risk:medium | M | AIAD-349, AIAD-368 | 300 | 1M | 69.5M |
+| 321 | AIAD-372 | Start the first import after business hours or now (OQ-51 a), with audit | risk:medium | S | AIAD-367 | 160 | 0.6M | 70.1M |
+| 322 | AIAD-373 | Build the connect dialog: access and test steps for the API key path | risk:medium | M | AIAD-369, AIAD-370, AIAD-202 | 390 | 1.3M | 71.4M |
+| 323 | AIAD-374 | Add the "Choose what to sync" and "First import" steps to the connect dialog | risk:medium | M | AIAD-373, AIAD-371, AIAD-372 | 390 | 1.3M | 72.7M |
+| 324 | AIAD-348 | Fix the Clients empty state: clients come from an Admin | risk:low | XS | none | 40 | 0.3M | 73.0M |
+| 325 | AIAD-375 | Add the Review clients API: look-alike groups and create clients from a source | risk:high | M | none | 350 | 1.3M | 74.3M |
+| 326 | AIAD-376 | Show the import result line and the Review clients page on the Data sources page | risk:medium | M | AIAD-375, AIAD-202, AIAD-348 | 380 | 1.3M | 75.6M |
+| 327 | AIAD-379 | Amend ADR-009 for OAuth: token storage, refresh, state and the data flow (solution-architect) | risk:high | S | none | 150 | 0.5M | 76.1M |
+| 328 | AIAD-380 | External: register the Notion public integration with one redirect URI per environment (Tech Lead and IT Operations) | risk:high | S | AIAD-379 | — | 0 | 76.1M |
+| 329 | AIAD-377 | Create the standard dashboards automatically after the first successful import | risk:high | M | none | 380 | 1.3M | 77.4M |
+| 330 | AIAD-378 | Show the standard dashboards state with "Try again" on the Data sources page | risk:low | S | AIAD-377, AIAD-202 | 120 | 0.5M | 77.9M |
+| 331 | AIAD-191 | Build the client mapping screen: link suggestions, confirm and reject, and the registry client actions | risk:low | M | AIAD-157, AIAD-139, AIAD-291 | 380 | 1.3M | 79.2M |
+
+The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this planning, and ≈4.1M for the open sprint-2 work at ranks 300 to 312 (AIAD-343, AIAD-346, AIAD-351, AIAD-352). AIAD-367 has rank 311.5, because AIAD-352 writes its audit row with the helper of AIAD-367. The estimates use ≈0.5M for S, ≈1.0M for M and ≈1.3M for an M task with risk:high or with screenshots (sprint 2 average ≈0.75M per task, review rounds included). Error margin: about ±30%.
+
+**Pause and cap.** The sprint pauses at 64M (80% of 80M). That is near rank 315. The Orchestrator then asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈79.2M, near the 80M cap. So the plan has a cut line (Tech Lead 2026-12-07 via main session: Q7 yes, cut line at rank 328):
+
+- **Committed:** ranks up to 328 (≈76.1M).
+- **Moves out first if sprint 2 gets too full** (to the top of sprint 3, in this order): AIAD-191 client mapping (≈1.3M), then AIAD-378 and AIAD-377 standard dashboards (≈1.8M), then AIAD-376 and AIAD-375 Review clients (≈2.6M). The Orchestrator moves them when the measured spend passes 76M, or earlier when the Tech Lead decides at the 64M pause.
+- **Moved now (Tech Lead 2026-12-07 via main session: Q7):** AIAD-189 and AIAD-190 (Could, waiting for AIAD-188) from sprint 2 to sprint 3 (ranks 3390 and 3400).
+
+### Sprint 3 (Data sources part, ranks 2901 and later, before the rest of sprint 3)
+
+| Rank | Key | Title | Risk | Est. | Depends on | ≈ lines | ≈ tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2901 | AIAD-381 | Add the Manage API: pause, resume and remove access, with audit | risk:high | M | AIAD-367, AIAD-370, AIAD-201 | 300 | 1.3M |
+| 2902 | AIAD-382 | Build the Manage panel of a data source: runs, last error and the actions | risk:medium | M | AIAD-381, AIAD-374, AIAD-201, AIAD-352 | 390 | 1.3M |
+| 2902.5 | AIAD-383 | Count a confirmed Jira deselect in "Change what to sync" as the reconcile guard confirmation (deselected projects only) | risk:high | M | AIAD-351, AIAD-352, AIAD-382 | 260 | 1.3M |
+| 2903 | AIAD-384 | Connect TeamOS with Notion OAuth: start, callback with state check and encrypted token storage | risk:high | M | AIAD-379, AIAD-380, AIAD-370 | 390 | 1.3M |
+| 2904 | AIAD-385 | Add "Connect with Notion" to step 1 of the connect dialog | risk:high | S | AIAD-384, AIAD-373 | 150 | 0.6M |
+| 2905 | AIAD-386 | Share the standard dashboards with a Management user at the first sign-in | risk:high | S | AIAD-377 | 160 | 0.6M |
+| 2906 | AIAD-387 | Build the project mapping screen: link MOCO time-entry and Jira projects to AIAD projects | risk:low | M | AIAD-191 | 350 | 1.2M |
+| 2907 | AIAD-388 | Build the people mapping screen: unmatched people and the manual override | risk:low | M | AIAD-191 | 330 | 1.2M |
+| 2908 | AIAD-389 | E2E: connect a source, choose what to sync, start the first import and review clients (Chromium and Firefox) | risk:low | M | AIAD-374, AIAD-376, AIAD-378 | 300 | 1M |
+
+AIAD-211 and AIAD-212 (onboarding checklist) **stay in sprint 3** (ranks 3210 and 3220; Tech Lead 2026-12-07 via main session: Q6 a). Reason: only the first tenant is live, the onboarding of the other two tenants has no date (OQ-44), and sprint 2 has no budget left. Their briefs now include the REQ-085 changes of 2026-12-07 (data steps and links) and the checklist block on the Data sources page (REQ-088, last criterion). The migration of AIAD-211 marks every tenant with a connector row as complete, so the live tenant keeps its connections.
+
+### Not planned (backlog)
+
+| Rank | Key | Title | Risk | Note |
+| --- | --- | --- | --- | --- |
+| 4070 | AIAD-394 | Fix the PR #261 review findings: thread lock release, engine disposal and the tenant scope of a test | risk:medium | PR #261 review follow-up; ready, the Tech Lead assigns a sprint |
+| 5010 | AIAD-390 | External: register an Atlassian OAuth 2.0 app (only when a tenant connects Jira with OAuth) | risk:high | Deferred (REQ-097, stage 3) |
+| 5020 | AIAD-391 | External: register a HubSpot public app (only when a tenant connects HubSpot with OAuth) | risk:high | Deferred (REQ-097, stage 3) |
+| 5030 | AIAD-392 | Connect Jira with OAuth as the AIAD service user (stage 3, deferred) | risk:high | Deferred (REQ-097, stage 3) |
+| 5040 | AIAD-393 | Connect HubSpot with OAuth as the AIAD service user (stage 3, deferred) | risk:high | Deferred (REQ-097, stage 3) |
+
+### Tech Lead decisions on the planning proposals (2026-12-07)
+- Tech Lead 2026-12-07 via main session: Q1 (b): the reconcile guard ignores an entity when fewer than 5 rows would go, unless all of its rows would go (AIAD-351).
+- Tech Lead 2026-12-07 via main session: Q2 (a): the excluded TeamOS pages are purged also when the guard stops a run (AIAD-351).
+- Tech Lead 2026-12-07 via main session: Q3 (b): the confirmed deselect in the dialog counts as the confirmation, for the deselected projects only. Split out of AIAD-351 to AIAD-383, which depends on the Manage panel AIAD-382 ("Change what to sync").
+- Tech Lead 2026-12-07 via main session: Q4 (a): REQ-095 gets "Confirm the cleanup" in Manage (AIAD-382); AIAD-352 audits the confirmation and now depends on AIAD-367.
+- Tech Lead 2026-12-07 via main session: Q5 (a): the standard dashboards come from a SECURITY DEFINER function that only `aiad_worker` may run, tenant from `app.tenant_id`, create-if-missing (AIAD-377).
+- Tech Lead 2026-12-07 via main session: Q6 (a): AIAD-211 and AIAD-212 stay in sprint 3.
+- Tech Lead 2026-12-07 via main session: Q7: the cut line is rank 328; AIAD-189 and AIAD-190 move to sprint 3.
+
+### Access methods (Tech Lead, 2026-12-07)
+- API key path: sprint 2 (REQ-089).
+- Notion OAuth: the next tasks after the API key path (AIAD-384, AIAD-385, risk:high, top of sprint 3). They are not ready until the ADR-009 amendment (AIAD-379, solution-architect, a Tech Lead merge path) is approved and the Notion public integration is registered (AIAD-380, Tech Lead and IT Operations).
+- Jira and HubSpot OAuth: backlog until a tenant connects them (AIAD-392, AIAD-393, with the external registrations AIAD-390 and AIAD-391, which have no brief on purpose so that `promote` never starts them).
+- MOCO: API key only. MOCO has no OAuth (https://everii-group.github.io/mocoapp-api-docs/authentication).
+
+### Critical path
+AIAD-367 and AIAD-368 → AIAD-370 → AIAD-373 → AIAD-374, with AIAD-201 → AIAD-202 and AIAD-371, AIAD-372 in parallel. Up to 4 tasks in flight: lane 1 backend (AIAD-367, AIAD-368, AIAD-370, AIAD-372), lane 2 backend (AIAD-349, AIAD-201, AIAD-371, AIAD-375, AIAD-377), lane 3 frontend (AIAD-369, AIAD-202, AIAD-373, AIAD-374), lane 4 frontend (AIAD-348, AIAD-376, AIAD-378, AIAD-191). Tasks of one lane touch the same files, so they run in order.
+
+### Definition of done for the UI tasks
+Each UI brief requires screenshots of every new state at 1280 px and at 200% zoom, next to the crop of board 10 (template C), board 05 or board 06, and the route in the axe-core suite (REQ-076 plus WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8, OQ-55 a).
+
+### Risks
+- **Token budget.** Sprint 2 reaches the 64M pause after about three Data sources tasks. Mitigation: the cut line above.
+- **Seed design.** AIAD-377 adds a SECURITY DEFINER function that only `aiad_worker` may run (decided, Tech Lead 2026-12-07 via main session: Q5 a).
+- **Audit table.** `admin_change` rows go into `app.audit_event`, which the AI cap guard reads. AIAD-367 checks every reader.
+- **Reconcile guard, gap until sprint 3.** "Confirm the cleanup" (AIAD-382) and the confirmed-deselect rule (AIAD-383) are sprint-3 tasks. In sprint 2, a stopped cleanup can only be confirmed through the AIAD-352 API, which needs a hand-written call. Mitigation: the guard stops only real mass deletes (more than 20% and at least 5 rows, or all rows of an entity), and the Data sources card shows the stop as "Sync failed" with a plain cause (AIAD-201).
+- **OAuth.** Notion OAuth waits for an external registration and a Tech Lead merge; it can slip out of sprint 3.
+
+### Follow-up from the PR #261 review
+AIAD-394 (backend, risk:medium, no sprint) fixes the thread lock release, the engine disposal and the tenant scope of a test. This PR already fixed `docs/architecture.md` line 79 and added the note that the fair-share limiter of REQ-081 is not built.

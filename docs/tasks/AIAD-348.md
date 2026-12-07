@@ -1,6 +1,6 @@
 # AIAD-348: Fix the Clients empty state: registry clients come from an Admin, not from a TeamOS sync
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-030 · **Labels:** frontend · **Estimate:** XS · **Sprint:** not planned (the Tech Lead assigns it)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-030 · **Labels:** frontend · **Estimate:** XS · **Sprint:** 2 (rank 324). Tech Lead 2026-12-07 via main session: part of the Data sources page plan (REQ-030 changed on 2026-12-07).
 **Risk:** risk:low — Copy and one role-dependent text in the frontend. No API, auth or data change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-348-clients-empty-state` off `development`
@@ -21,12 +21,12 @@ The empty state of the Clients page tells the user how clients get there today.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 
 ## Out of scope
-- The AIAD-191 mapping screen. When it ships, its task adds a link from this empty state to the screen.
+- The link to the Data sources page: AIAD-376 adds it when the "Review clients" page exists (REQ-030 notes).
 - Creating registry clients on Dev (the Tech Lead does it by hand; AIAD-327 step 6).
 
 ## Done when
-- [ ] Given no registry client, when an Admin opens the Clients page, then the empty state says that an Admin creates clients from source records through the Admin registry API until the mapping screen (AIAD-191) ships. It shows no link: no frontend page for this exists yet (REQ-030).
-- [ ] Given no registry client, when a non-Admin user opens the page, then the empty state says that an Admin must create clients first, with no Admin link.
+- [ ] Given no registry client, when an Admin opens the Clients page, then the empty state says that no clients exist yet and that an Admin creates them from a data source. It shows no link yet (REQ-030).
+- [ ] Given no registry client, when a non-Admin user opens the page, then the empty state says that an Admin creates the clients from the data sources, with no link to an Admin page (REQ-030).
 - [ ] No text names a TeamOS sync. Tests carry REQ-030 in the name.
 - [ ] End-to-end check: `cd frontend && npm test -- clients-list`
 - [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green.
