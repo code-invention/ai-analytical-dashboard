@@ -34,6 +34,7 @@ async function mockApi(page: Page, editable: boolean) {
     }),
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/freshness', (route) =>
     route.fulfill({
       json: [

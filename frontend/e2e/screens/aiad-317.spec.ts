@@ -29,6 +29,7 @@ async function mockApi(page: Page, dashboards: unknown[]) {
       },
     }),
   );
+  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/dashboards', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: dashboards }) : route.fulfill({ status: 500 }),
