@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { AnswerSources } from './AnswerSources';
 import { ChatWidget } from './ChatWidget';
 import { Markdown } from './Markdown';
+import { asProposal, ProposalCard } from './ProposalCard';
 import { chatStrings as s } from './strings';
 import type { ChatMessage } from './useChatStream';
 
@@ -66,6 +67,10 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
           <ChatWidget spec={widget} />
         </div>
       ))}
+      {(message.proposals ?? []).map((raw, i) => {
+        const proposal = asProposal(raw);
+        return proposal && <ProposalCard key={proposal.id + i} proposal={proposal} />;
+      })}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.text && !busy && (
         <div>
