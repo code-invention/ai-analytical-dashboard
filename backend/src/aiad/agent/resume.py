@@ -173,11 +173,9 @@ def make_resume_handler(
                 command = None
             else:
                 return skip("nothing_to_resume")
+            deadline = asyncio.timeout(timeout)  # made first: the except path reads it
             try:
-                async with (
-                    turn_config(thread, turn.callbacks) as config,
-                    asyncio.timeout(timeout) as deadline,
-                ):
+                async with turn_config(thread, turn.callbacks) as config, deadline:
                     await turn.graph.ainvoke(command, config)
             except CapReachedError:
                 log.info("agent_resume_capped")
