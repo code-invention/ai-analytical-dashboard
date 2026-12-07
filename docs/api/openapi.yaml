@@ -681,7 +681,8 @@ paths:
       description: |
         Event types: `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done`.
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
-        The answer stops at 30 s with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
+        The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
+        HTTP 409 when a resume of a decided proposal or an earlier answer still runs on this chat (REQ-035).
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -709,6 +710,7 @@ paths:
             text/event-stream:
               schema: { $ref: "#/components/schemas/ChatEvent" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
