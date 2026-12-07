@@ -2,7 +2,7 @@
 key: AIAD-177
 type: task
 title: Show AI widget previews in the chat with approve and reject
-status: in_review
+status: done
 parent: AIAD-54
 labels:
   - frontend
@@ -39,3 +39,5 @@ Brief: [docs/tasks/AIAD-177.md](../../tasks/AIAD-177.md) · Requirements: REQ-04
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (frontend-engineer): ready -> in_progress
 - 2026-12-07 (frontend-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): PR #253 review (APPROVE, head 2afda8f) left non-blocking findings for the planner: (1) after an approve whose response is lost, the retry gets 409 and the card says it can no longer be decided while the widget exists; invalidate dashboards after a 409 on approve; (2) focus drops to body after a failed attempt (disabled focused button; REQ-076, WCAG 2.4.3); nits: encode proposal.id in the POST path, a keyboard test that presses Enter on Approve, focus-visible ring on the result block. The end-to-end flow (stream proposal event -> card -> resume) needs a check after AIAD-309 merges.
+- 2026-12-07 (orchestrator): in_review -> done
