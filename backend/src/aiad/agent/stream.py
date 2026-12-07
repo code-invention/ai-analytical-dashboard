@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.graph.state import CompiledStateGraph
 
 from aiad.agent.data_blocks import block_bodies
-from aiad.agent.graph import turn_config
+from aiad.agent.graph import NOT_ALLOWED, turn_config
 from aiad.agent.prompts import STOP_MESSAGE
 from aiad.audit.callback import SQL_TOOLS
 
@@ -88,13 +88,18 @@ class _Collector:
 def turn_sources(messages: Sequence[BaseMessage]) -> dict[str, Any] | None:
     """The `sources` of one saved turn, in the shape of the streamed event; None if no tool ran."""
     collector = _Collector()
+    # A refused call never ran, so the live stream leaves it out; so does the history.
+    refused = {
+        m.tool_call_id for m in messages if isinstance(m, ToolMessage) and m.content == NOT_ALLOWED
+    }
     for message in messages:
         if isinstance(message, AIMessage):
             for call in message.tool_calls:
-                collector.started(call["name"], call["args"])
-        elif isinstance(message, ToolMessage):
-            # The checkpoint holds the result as a data block, not as the raw tool output.
-            for body in block_bodies(str(message.content)):
+                if call["id"] not in refused:
+                    collector.started(call["name"], call["args"])
+        elif isinstance(message, ToolMessage) and message.tool_call_id not in refused:
+            # The checkpoint holds the result as the tool's own data block, not as raw output.
+            for body in block_bodies(str(message.content), source=message.name):
                 collector.finished(body)
     return collector.event()["sources"] if collector.tool_calls else None
 

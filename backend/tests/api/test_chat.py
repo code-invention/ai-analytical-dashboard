@@ -119,13 +119,13 @@ async def test_req036_sources_event_comes_before_done(db: str) -> None:  # noqa:
 async def test_req036_reopened_answers_carry_only_the_sources_of_their_own_turn(
     db: str,  # noqa: F811
 ) -> None:
-    saver = InMemorySaver()
-    script = (call("hours"), AIMessage("Hours are 42."), AIMessage("Hello again."))
-    async with chat_as(db, OWNER, turns(saver, *script)) as http:
+    saver = InMemorySaver()  # each turn builds its own model, as in production
+    async with chat_as(db, OWNER, turns(saver, call("hours"), AIMessage("Hours are 42."))) as http:
         sid = await _create(http)
         streamed = parse(
             (await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hours?"})).text
         )
+    async with chat_as(db, OWNER, turns(saver, AIMessage("Hello again."))) as http:
         await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Thanks"})
         messages = (await http.get(f"/api/chat/sessions/{sid}")).json()["messages"]
 

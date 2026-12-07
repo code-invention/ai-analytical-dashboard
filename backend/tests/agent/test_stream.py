@@ -6,14 +6,16 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool, tool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.test_graph import call, model
+from aiad.agent.data_blocks import block_bodies, data_block
 from aiad.agent.graph import build_graph
 from aiad.agent.prompts import STOP_MESSAGE
 from aiad.agent.stream import Event, frame, run_events, sse_frames, turn_sources
+from aiad.agent.tools.live_lookup import LOOKUP_TOOLS, REMOVED
 
 
 @tool
@@ -160,19 +162,72 @@ async def test_req035_heartbeat_comment_while_the_agent_is_silent() -> None:
     assert frames[-1].startswith("event: done\ndata: ")
 
 
+def _equal_script(case: str) -> tuple[list[AIMessage], list[BaseTool]]:
+    sql = tool_call("run_curated_sql", {"sql": "select 1"}, "y")
+    sensitive = tool_call("run_curated_sql", {"sql": "select salary from t"}, "z")
+    unknown = tool_call("drop_everything", {}, "u")
+    done = AIMessage("Hours are 42.")
+    scripts = {
+        "tools": [call("hours"), sql, done],
+        "real_metric": [call("hours"), done],
+        "refused_sensitive_sql": [call("hours"), sensitive, done],
+        "refused_not_allowed": [call("hours"), unknown, done],
+        "only_refused": [sensitive, done],
+    }
+    tools = [real_get_metric(False)] if case == "real_metric" else [get_metric]
+    return scripts[case], [*tools, run_curated_sql]
+
+
 @pytest.mark.req("REQ-036")
-async def test_req036_saved_turn_sources_equal_the_streamed_sources_event() -> None:
-    m = model(
-        call("hours"),
-        tool_call("run_curated_sql", {"query": "select 1"}, "y"),
-        AIMessage("Hours are 42."),
-    )
-    graph = build_graph(m, [get_metric, run_curated_sql], InMemorySaver())
+@pytest.mark.parametrize(
+    "case",
+    ["tools", "real_metric", "refused_sensitive_sql", "refused_not_allowed", "only_refused"],
+)
+async def test_req036_saved_turn_sources_equal_the_streamed_sources_event(case: str) -> None:
+    script, tools = _equal_script(case)
+    graph = build_graph(model(*script), tools, InMemorySaver())
     events = await collect(run_events(graph, "Hours?", "t1"))
     state = await graph.aget_state({"configurable": {"thread_id": "t1"}})
 
-    streamed = next(e for e in events if e["event"] == "sources")
-    assert turn_sources(state.values["messages"]) == streamed["sources"]
+    streamed = next((e["sources"] for e in events if e["event"] == "sources"), None)
+    saved = turn_sources(state.values["messages"])
+    assert saved == streamed
+    assert "salary" not in json.dumps(saved) and "drop_everything" not in json.dumps(saved)
+
+
+@pytest.mark.req("REQ-036")
+def test_req036_hidden_lookup_result_keeps_the_call_but_has_no_freshness() -> None:
+    name = next(iter(LOOKUP_TOOLS))
+    messages = [
+        AIMessage("", tool_calls=[{"name": name, "args": {}, "id": "l"}]),
+        ToolMessage(REMOVED, tool_call_id="l", name=name),
+        AIMessage("Done."),
+    ]
+    sources = turn_sources(messages)
+    assert sources is not None
+    assert sources["toolCalls"] == [name]
+    assert sources["freshness"] == []
+
+
+@pytest.mark.req("REQ-036")
+def test_req036_block_of_another_source_is_not_the_tools_own_result() -> None:
+    other = data_block("client", "c1", {"metric": {"key": "x", "version": 1, "draft": False}})
+    messages = [
+        AIMessage("", tool_calls=[{"name": "resolve_entity", "args": {}, "id": "r"}]),
+        ToolMessage(other, tool_call_id="r", name="resolve_entity"),
+    ]
+    sources = turn_sources(messages)
+    assert sources is not None
+    assert sources["metrics"] == []
+
+
+@pytest.mark.req("REQ-036")
+def test_req036_block_bodies_skip_invalid_json_and_non_objects() -> None:
+    invalid = '<data source="t" id="1">\n{not json\n</data>'
+    array = '<data source="t" id="1">\n[1, 2]\n</data>'
+    assert block_bodies(invalid) == []
+    assert block_bodies(array) == []
+    assert block_bodies(data_block("t", "1", {"a": 1})) == [{"a": 1}]
 
 
 @pytest.mark.req("REQ-036")
