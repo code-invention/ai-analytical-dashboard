@@ -2,7 +2,7 @@
 key: AIAD-299
 type: task
 title: Show the sources of an answer reopened from chat history
-status: in_progress
+status: in_review
 parent: AIAD-48
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2420
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/258
 ---
 ## Goal
 An answer that is reopened from chat history shows the same Sources section as when it was streamed: metrics with definition version and draft label, freshness and the queries and tool calls (REQ-036). Today `GET /api/chat/sessions/{id}` returns only `role` and `text`, and `useHistory` (`frontend/src/features/chat/api.ts`) sets no `sources`, so a reopened answer shows no Sources section.
@@ -42,3 +43,4 @@ Brief: [docs/tasks/AIAD-299.md](../../tasks/AIAD-299.md) · Requirements: REQ-03
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-07 (backend-engineer): ready -> in_progress
+- 2026-12-07 (backend-engineer): in_progress -> in_review
