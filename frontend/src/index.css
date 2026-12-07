@@ -177,6 +177,11 @@
   }
 }
 
+/* The dialog scrim is 45% black (design system, Dialog). */
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
 /* react-grid-layout needs its own positioning rules; the design tokens style the rest (AIAD-179). */
 .react-grid-layout {
   position: relative;
