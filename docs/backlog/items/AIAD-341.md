@@ -3,7 +3,7 @@ key: AIAD-341
 type: task
 title: "Test the resume job through process(): repeated answer timeouts to
   max_attempts and audit rows of both attempts"
-status: in_review
+status: done
 parent: AIAD-55
 labels:
   - backend
@@ -41,3 +41,4 @@ Requirements: REQ-055, REQ-072 · Sprint: 2
 - 2026-12-07: in_progress -> in_review
 - 2026-12-07 (backend-engineer): The REQ-055 stopped-row test is xfail(strict=True, raises=AssertionError) because a model call cancelled by the answer timeout writes no stopped model_call row (production gap, bug item AIAD-354). The attempt 2 ok row is tested without xfail.
 - 2026-12-07 (backend-engineer): Tech Lead 2026-12-07 via main session: option (a). AIAD-341 merges with test_req055_the_timed_out_attempt_writes_a_stopped_model_call_row as xfail(strict=True); bug AIAD-354 (REQ-055, REQ-060) closes the gap.
+- 2026-12-07 (orchestrator): in_review -> done
