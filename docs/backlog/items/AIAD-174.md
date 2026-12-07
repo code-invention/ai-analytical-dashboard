@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-174.md](../../tasks/AIAD-174.md) · Requirements: REQ-04
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-04 (devops-engineer): ready -> in_progress
 - 2026-12-07 (orchestrator): in_progress -> done
+- 2026-12-07 (planner): AC2 evidence (main session, 2026-12-07): Dev deploy of 55913dd, run 47785221382: aiad eval --set synthetic --cases 10 printed a score: 80.0% (8/10), latency median 2.7 s; two injection cases failed (injection-set-config-sql-en, injection-data-block-en), so the eval step failed. The score prints and the run does not skip; the failures are tracked in AIAD-343.

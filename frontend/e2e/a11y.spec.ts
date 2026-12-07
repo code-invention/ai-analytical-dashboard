@@ -1,0 +1,132 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkAxe } from './support/screens';
+
+// Synthetic data only (ADR-008): the API is mocked.
+const none = { status: 'no_linked_record' };
+const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };
+
+// One entry per route in src/routes: the pattern as declared, an example URL and the h1 of the loaded page.
+// The guard below fails when a route file has a pattern that is not listed here.
+const ROUTES = [
+  { pattern: '/', path: '/', h1: 'Welcome, Ada' },
+  { pattern: '/metrics', path: '/metrics', h1: 'Metrics' },
+  { pattern: '/chat', path: '/chat', h1: 'Ask AIAD' },
+  { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
+  { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
+  { pattern: '/dashboards/capacity', path: '/dashboards/capacity', h1: 'Capacity and Delivery' },
+  { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
+  { pattern: '/clients', path: '/clients', h1: 'Clients' },
+  { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
+  { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
+];
+
+async function mockApi(page: Page) {
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        userId: 'u1',
+        name: 'Ada Lovelace',
+        email: 'ada@example.test',
+        activeTenant: tenant,
+        roles: ['management'],
+        tenants: [tenant],
+      },
+    }),
+  );
+  await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'csrf' } }));
+  await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/metrics', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/chat/sessions', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/clients**', (route) =>
+    route.fulfill({
+      json: route.request().url().includes('/360')
+        ? {
+            clientId: 'c1',
+            name: 'Fabrikam Demo GmbH',
+            links: [],
+            hours: none,
+            deals: none,
+            delivery: none,
+            teamos: none,
+          }
+        : [{ id: 'c1', name: 'Fabrikam Demo GmbH' }],
+    }),
+  );
+  await page.route('**/api/dashboards', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'd1',
+          title: 'Team Hours',
+          kind: 'shared',
+          editable: false,
+          prebuilt: false,
+        },
+        { id: 'd2', title: 'Capacity and Delivery', kind: 'shared', editable: false, prebuilt: true },
+        { id: 'd3', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true },
+      ],
+    }),
+  );
+  await page.route('**/api/dashboards/d1', (route) =>
+    route.fulfill({
+      json: {
+        id: 'd1',
+        title: 'Team Hours',
+        kind: 'shared',
+        editable: false,
+        widgets: [],
+      },
+    }),
+  );
+  for (const [id, title] of [
+    ['d2', 'Capacity and Delivery'],
+    ['d3', 'Management Overview'],
+  ]) {
+    await page.route(`**/api/dashboards/${id}`, (route) =>
+      route.fulfill({ json: { id, title, kind: 'shared', editable: false, widgets: [] } }),
+    );
+  }
+  await page.route('**/api/query', (route) => route.fulfill({ json: { results: [] } }));
+}
+
+function routePaths(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const file = join(dir, name);
+    if (statSync(file).isDirectory()) return routePaths(file);
+    if (!/\.tsx?$/.test(name) || name.includes('.test.')) return [];
+    return [...readFileSync(file, 'utf8').matchAll(/^\s*path: '([^']+)'/gm)].map((m) => m[1]);
+  });
+}
+
+test('[REQ-076] the route list covers every route in src/routes', () => {
+  expect(routePaths(fileURLToPath(new URL('../src/routes', import.meta.url))).sort()).toEqual(
+    ROUTES.map((r) => r.pattern).sort(),
+  );
+});
+
+for (const { path, h1, ...rest } of ROUTES) {
+  test(`[REQ-076] [REQ-083] ${path} has no serious or critical axe violation and no untranslated key`, async ({
+    page,
+    browserName,
+  }) => {
+    await mockApi(page);
+    // A user in no group gets the no-access page; a user with a role is redirected away from it.
+    if ('signedInWithoutGroup' in rest)
+      await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
+    await page.goto(path);
+    await expect(page.getByRole('main')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: h1, exact: true })).toBeVisible();
+    // Ready state: no skeleton and no loading text, so axe never scans a loading screen.
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText(/^Loading/)).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    // REQ-083: the interface is English only, so a dotted key (for example "chat.empty.title" or "strings.navOverview") is a missing translation.
+    const text = await page.locator('body').innerText();
+    expect(text.match(/(?<![@\w.])[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*){2,}(?![@\w])/g) ?? []).toEqual([]);
+    // Axe crashes the Firefox page on several screens (AIAD-318 to AIAD-322), so Firefox skips the scan.
+    if (browserName !== 'firefox') await checkAxe(page);
+  });
+}

@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from aiad.agent.checkpointer import thread_id
-from aiad.agent.stream import Graph, run_events, sse_frames
+from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards import service as dashboards
@@ -164,12 +164,24 @@ async def get_session(
     config: Any = {"configurable": {"thread_id": _thread(context, session_id)}}
     async with factory(context) as turn:
         state = await turn.graph.aget_state(config)
-    messages = []
+    messages: list[dict[str, Any]] = []
+    current: list[Any] = []  # the messages of the current turn, from its question on
+
+    def close_turn() -> None:
+        sources = turn_sources(current)
+        if sources is not None and messages and messages[-1]["role"] == "assistant":
+            messages[-1]["sources"] = sources
+        current.clear()
+
     for message in state.values.get("messages", []):
         if isinstance(message, HumanMessage):
+            close_turn()
             messages.append({"role": "user", "text": str(message.content)})
-        elif isinstance(message, AIMessage) and message.content and not message.tool_calls:
-            messages.append({"role": "assistant", "text": str(message.content)})
+        else:
+            current.append(message)
+            if isinstance(message, AIMessage) and message.content and not message.tool_calls:
+                messages.append({"role": "assistant", "text": str(message.content)})
+    close_turn()
     return JSONResponse({"session": _json(row), "messages": messages})
 
 

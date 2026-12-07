@@ -25,7 +25,7 @@ function stubApi(
   options: {
     messageStatus?: number;
     queryStatus?: number;
-    history?: { role: string; text: string }[];
+    history?: { role: string; text: string; sources?: unknown }[];
   } = {},
 ) {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -231,6 +231,25 @@ describe('chat panel', () => {
     expect(await screen.findByText('Earlier question')).toBeInTheDocument();
     expect(screen.getByText('Earlier answer')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Utilization last month' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('[REQ-036] shows the sources of a reopened answer, and none for an answer without a tool', async () => {
+    stubApi({
+      history: [
+        { role: 'user', text: 'Utilization?' },
+        {
+          role: 'assistant',
+          text: 'Utilization is 70%.',
+          sources: { metrics: [{ key: 'utilization', version: 2, draft: false }], toolCalls: ['get_metric'] },
+        },
+        { role: 'user', text: 'Thanks' },
+        { role: 'assistant', text: 'You are welcome.' },
+      ],
+    });
+    const user = userEvent.setup();
+    await openSession(user);
+    expect(await screen.findByText('utilization v2')).toBeInTheDocument();
+    expect(screen.getAllByText('Sources')).toHaveLength(1);
   });
 
   it('[REQ-040] starts a new session', async () => {
