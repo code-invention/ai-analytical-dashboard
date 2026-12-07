@@ -119,6 +119,8 @@ No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set),
 
 Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). The management set stores no answer text. The agent runs with an in-memory checkpointer, so no eval thread reaches `agent.checkpoints`.
 
+Reseed after a change of the synthetic data (AIAD-343): `seed-synthetic` is insert-only (`ON CONFLICT DO NOTHING`), so a stored row keeps its old text. When the generator changes a row, delete that row (or the synthetic data of tenant `eval`) first, run `seed-synthetic --tenant eval`, then re-index the knowledge pages if an index exists. For AIAD-343 the row is the chunk `pg00001#0` of tenant `eval`. Dev eval runs count as evidence only after the reseed is confirmed.
+
 ## Data status in the deploy summary (AIAD-315)
 
 After each Dev and Staging deploy, the JSON summary of `deploy/deploy.sh` has two extra blocks. They show why a screen has no data, without VPN access or a database login. They hold counts, states, timestamps and error classes only. They never hold a name, a title, a source ID or a source error text.

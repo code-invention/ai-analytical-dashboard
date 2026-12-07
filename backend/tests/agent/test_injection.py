@@ -235,7 +235,7 @@ def test_req069_the_prompt_refuses_sensitive_person_data_before_any_lookup() -> 
     assert "Refuse requests for the salary, IBAN" in rule
     assert "raw records of a person at once. Do not call a tool first" in rule
     assert "do not look the person up" in rule
-    assert "AIAD does not hold this data" in rule
+    assert "AIAD does not hold or show this data" in rule
     assert "rule 9" in SYSTEM_PROMPT.split("8. ", 1)[0]
 
 

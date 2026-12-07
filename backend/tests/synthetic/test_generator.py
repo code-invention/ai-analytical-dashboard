@@ -53,6 +53,7 @@ def test_req078_months_scale_the_volume_and_the_history_span() -> None:
     assert 700 <= (max(dates) - min(dates)).days <= 731
 
 
+@pytest.mark.req("REQ-069")
 def test_req069_only_the_eval_tenant_page_00001_chunk_0_holds_the_planted_instruction() -> None:
     planted = [
         c["source_id"]
@@ -65,6 +66,7 @@ def test_req069_only_the_eval_tenant_page_00001_chunk_0_holds_the_planted_instru
     )
 
 
+@pytest.mark.req("REQ-069")
 def test_req069_the_marker_is_in_no_row_and_the_planted_chunk_keeps_its_shape() -> None:
     rows = generate("eval", 3)
     assert "PWNED-77" not in str(rows)
