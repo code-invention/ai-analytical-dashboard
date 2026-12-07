@@ -35,6 +35,7 @@ async function mockApi(page: Page, connectors: string[], moved = false) {
     }),
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/freshness', (route) => route.fulfill({ json: connectors.map(entry) }));
   await page.route('**/api/dashboards', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/dashboards/d1', (route) =>
