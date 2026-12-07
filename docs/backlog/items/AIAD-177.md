@@ -2,7 +2,7 @@
 key: AIAD-177
 type: task
 title: Show AI widget previews in the chat with approve and reject
-status: ready
+status: done
 parent: AIAD-54
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2270
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/253
 ---
 ## Goal
 A `proposal` event renders the proposed widget (and the current one for a change) with the `WidgetRenderer`, plus keyboard-accessible "Approve" and "Reject" buttons; after approval the dashboard shows the widget.
@@ -36,3 +37,7 @@ Brief: [docs/tasks/AIAD-177.md](../../tasks/AIAD-177.md) · Requirements: REQ-04
 - 2026-12-04 (planner): depends on AIAD-320, AIAD-324 (Tech Lead 2026-12-04: UI design tasks go first; AIAD-320 and AIAD-324 restyle the chat message and sources components first; build the proposal card with the AIAD-314 components); ready -> backlog until they are done
 - 2026-12-04 (planner): ready -> backlog
 - 2026-12-04 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-07 (frontend-engineer): ready -> in_progress
+- 2026-12-07 (frontend-engineer): in_progress -> in_review
+- 2026-12-07 (orchestrator): PR #253 review (APPROVE, head 2afda8f) left non-blocking findings for the planner: (1) after an approve whose response is lost, the retry gets 409 and the card says it can no longer be decided while the widget exists; invalidate dashboards after a 409 on approve; (2) focus drops to body after a failed attempt (disabled focused button; REQ-076, WCAG 2.4.3); nits: encode proposal.id in the POST path, a keyboard test that presses Enter on Approve, focus-visible ring on the result block. The end-to-end flow (stream proposal event -> card -> resume) needs a check after AIAD-309 merges.
+- 2026-12-07 (orchestrator): in_review -> done
