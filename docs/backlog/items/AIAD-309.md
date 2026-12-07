@@ -2,7 +2,7 @@
 key: AIAD-309
 type: task
 title: Build the approval resume job handler
-status: in_review
+status: done
 parent: AIAD-55
 labels:
   - backend
@@ -67,3 +67,4 @@ TL decision 2026-12-05, option (a) (relayed by the Orchestrator, 2026-12-07): on
 - 2026-12-07: PR 1 of 2 (Tech Lead option c, 2026-12-07): the propose_widget refusal, one widget proposal per turn (ADR-006 Amendment 2026-12-07). PR 2 carries the resume handler.
 - 2026-12-07: in_progress -> in_review
 - 2026-12-07 (orchestrator): PR 1 of 2 (#254, refusal of a second widget proposal in one turn) closes with APPROVE on d560704; the item stays in_review until PR 2 (#255) merges.
+- 2026-12-07: in_review -> done

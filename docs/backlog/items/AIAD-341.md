@@ -3,7 +3,7 @@ key: AIAD-341
 type: task
 title: "Test the resume job through process(): repeated answer timeouts to
   max_attempts and audit rows of both attempts"
-status: backlog
+status: ready
 parent: AIAD-55
 labels:
   - backend
@@ -35,3 +35,4 @@ Requirements: REQ-055, REQ-072 · Sprint: 2
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): follow-up of AIAD-309 on TL decision 2026-12-05 (relayed by the Orchestrator, 2026-12-07); brief written; rank 309.5 (right after AIAD-309).
+- 2026-12-07: backlog -> ready (dependencies done)

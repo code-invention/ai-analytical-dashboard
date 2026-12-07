@@ -2,7 +2,7 @@
 key: AIAD-312
 type: task
 title: "Wire the approval resume job: enqueue, worker registration and deploy"
-status: backlog
+status: ready
 parent: AIAD-55
 labels:
   - backend
@@ -58,3 +58,4 @@ Requirements: REQ-012, REQ-035, REQ-043, REQ-055, REQ-060, REQ-067, REQ-068, REQ
 - 2026-12-04 (planner): Review of PR #226 (ddf7eeb): the worker also gets AI_ANSWER_TIMEOUT_SECONDS, AI_SQL_TIMEOUT_MS, AI_SQL_ROW_CAP and AI_MAX_TOOL_CALLS (same controls as the api); post_message passes settings.ai_answer_timeout_seconds to run_events; the savepoint rollback test uses the missing target widget; the compose test moves to backend/tests/; split point named.
 - 2026-12-04 (planner): Second review of PR #226 (e2c5f88): docs/api/openapi.yaml (409, configurable timeout) and docs/runbook.md (worker start-up settings) added to the brief; depends also on AIAD-334 (thread lock).
 - 2026-12-04 (planner): Tech Lead decision 2026-12-04 (relayed by the Orchestrator) recorded: record the REQ-081 fair-share gap in docs/architecture.md and add the cost cap check; no fair-share limiter task.
+- 2026-12-07: backlog -> ready (dependencies done)
