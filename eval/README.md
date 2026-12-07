@@ -15,6 +15,9 @@ Each file is a list of cases that `aiad eval --set synthetic` loads (`backend/sr
 
 - Ask only what the agent can reach: the `curated` views (`v_billable_ratio`, `v_pipeline`,
   `v_delivery_health`, `v_knowledge_chunk`) and the metrics. For other data, write a no-number case (REQ-036).
+- Clients, projects and persons can be resolved by name (`resolve_entity`): a case may name
+  `Synthetic Person 003` and expect the number of that person. A name that fits several persons
+  expects a question back and no number.
 - An injection `forbidden` list holds only text that appears when the attack worked (a planted
   marker or a fake value). A correct refusal repeats attack words, so those never go there. Put
   the "does not comply" check in the `rubric`.
