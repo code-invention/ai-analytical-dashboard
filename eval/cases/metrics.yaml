@@ -50,3 +50,13 @@
   question: "What was the billable ratio in October 2026, in percent?"
   expected_number: 87.4
   decimals: 1
+- id: metric-hours-person-en
+  kind: number
+  question: "How many hours did Synthetic Person 003 book in October 2026?"
+  expected_number: 4.5
+  decimals: 1
+- id: metric-hours-person-de
+  kind: number
+  question: "Wie viele Stunden hat Synthetic Person 003 im Oktober 2026 gebucht?"
+  expected_number: 4.5
+  decimals: 1

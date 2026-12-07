@@ -5,23 +5,34 @@ one, the section is exactly {"status": "no_linked_record"}. Revenue, forecast, m
 burn are deferred (REQ-030, MOCO scope of 2026-11-30).
 """
 
+import re
 import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Any
+from urllib.parse import quote
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from aiad.sync.http import InvalidBaseUrlError, validate_base_url
 
 NO_LINK: dict[str, object] = {"status": "no_linked_record"}
 # The API calls the TeamOS source "teamos"; the tables say "notion".
 _API_SOURCE = {"notion": "teamos"}
 _PAGE_LIMIT = 5
+_NOTION_PAGE_ID = re.compile(r"[0-9a-fA-F]{32}")
+# Web UI paths of the source systems (MOCO: /projects/<id>, Jira: /browse/<project key>).
+_WEB_PATH = {"moco": "/projects/", "jira": "/browse/"}
 
 _CLIENT = text("SELECT name FROM curated.v_entity_name WHERE kind = 'client' AND id = :id")
 _LINKS = text(
     "SELECT entity_type, source, source_id, link_name FROM curated.v_client_360_link"
     " WHERE client_id = :id ORDER BY source, source_id"
+)
+_BASE_URLS = text(
+    "SELECT source, config->>'baseUrl' AS base_url FROM app.connector"
+    " WHERE source IN ('moco', 'jira')"
 )
 _HOURS = text(
     "SELECT person_id, person_name, sum(hours) AS hours FROM curated.v_client_360_hours"
@@ -63,6 +74,30 @@ async def list_clients(session: AsyncSession, q: str | None) -> list[dict[str, s
     return [{"id": str(r.id), "name": r.name} for r in rows]
 
 
+def _source_url(source: str, source_id: str, base_urls: dict[str, str]) -> str | None:
+    """Build the web URL of a source record on the server; never from record content (OWASP A10).
+
+    HubSpot stays None: its web URL needs the portal ID, which AIAD does not store.
+    """
+    if source in _WEB_PATH:
+        base = base_urls.get(source)
+        return None if base is None else base + _WEB_PATH[source] + quote(source_id, safe="")
+    if source == "notion":
+        page_id = source_id.replace("-", "")
+        return f"https://www.notion.so/{page_id}" if _NOTION_PAGE_ID.fullmatch(page_id) else None
+    return None
+
+
+async def _connector_origins(session: AsyncSession) -> dict[str, str]:
+    origins: dict[str, str] = {}
+    for row in await session.execute(_BASE_URLS):
+        try:
+            origins[row.source] = validate_base_url(row.source, row.base_url or "")
+        except InvalidBaseUrlError:
+            continue
+    return origins
+
+
 async def client_360(
     session: AsyncSession, client_id: uuid.UUID, start: date | None, end: date | None
 ) -> dict[str, object] | None:
@@ -72,6 +107,7 @@ async def client_360(
     if client is None:
         return None
     links = (await session.execute(_LINKS, params)).all()
+    base_urls = await _connector_origins(session)
     # Level matters: HubSpot and TeamOS link the client, MOCO and Jira link its projects.
     client_linked = {r.source for r in links if r.entity_type == "client"}
     project_linked = {r.source for r in links if r.entity_type == "project"}
@@ -83,6 +119,7 @@ async def client_360(
                 "source": _API_SOURCE.get(r.source, r.source),
                 "sourceId": r.source_id,
                 "name": r.link_name,
+                "url": _source_url(r.source, r.source_id, base_urls),
             }
             for r in links
         ],

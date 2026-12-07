@@ -29,7 +29,8 @@ OpenSession = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 DESCRIPTION = (
     "Read one approved metric (hours, billable_ratio) per month, optionally grouped by one"
-    " dimension (person, team, client, project) and limited by dimension ids. Returns the rows,"
+    " dimension (person, team, client, project) and limited by dimension ids (when the user gives a"
+    " name, get the id from resolve_entity first). Returns the rows,"
     " the definition version and status (a draft definition must be labelled as such) and the"
     " freshness of each source. period is YYYY-MM or YYYY-MM/YYYY-MM."
 )
