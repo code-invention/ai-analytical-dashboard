@@ -587,6 +587,34 @@ async def test_req009_a_confirmed_run_deletes_up_to_the_recorded_count(
 
 
 @pytest.mark.integration
+@pytest.mark.req("REQ-057")
+async def test_req057_an_excluded_page_does_not_hide_that_all_rows_go(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    projects = [_hex(n) for n in range(3)]
+    _raw(migrated_url, "notion", "project", *projects, PAGE_A)
+    _exclude(migrated_url, PAGE_A)
+    await _stopped(worker_engine, "notion", _one("notion", "project", []))
+    assert _raw_ids(migrated_url, "notion", "project") == sorted(projects)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_confirmation_expires_after_a_later_successful_reconcile(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("i", 30)
+    _raw(migrated_url, "jira", "issue", *ids)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]))
+    (run_id,) = _col(migrated_url, "SELECT id FROM app.sync_run WHERE tenant_id = :t", t=T)
+    await _reconcile(worker_engine, "jira", _one("jira", "issue", ids), 20)
+    await _stopped(worker_engine, "jira", _one("jira", "issue", ids[9:]), confirmed_run_id=run_id)
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 30
+
+
+@pytest.mark.integration
 @pytest.mark.req("REQ-009")
 async def test_req009_an_unknown_or_foreign_confirmation_confirms_nothing(
     worker_engine: AsyncEngine,

@@ -92,7 +92,7 @@ The counts are in `app.sync_run` (`job_type = 'reconcile'`): `counts -> <entity>
 
 ### Mass-delete guard (AIAD-351)
 
-A reconcile stops before it deletes when, for any entity of the source, more than `RECONCILE_MAX_DELETE_PERCENT` of the stored rows would go. The default is 20. The value is an integer from 1 to 100; the worker does not start with another value. The check runs per entity, because a wrong TeamOS database ID removes all projects and clients but no documents.
+A reconcile stops before it deletes when, for any entity of the source, more than `RECONCILE_MAX_DELETE_PERCENT` of the stored rows would go. The default is 20. The value is an integer from 1 to 100; the worker does not start with another value. The value 100 turns the guard off. The check runs per entity, because a wrong TeamOS database ID removes all projects and clients but no documents.
 
 - An entity with fewer than 5 rows to delete is ignored, unless all its rows would go. Example: 2 of 6 rows go, so the run continues. 3 of 3 rows go, so the run stops.
 - A stopped run deletes nothing, with one exception: the excluded TeamOS pages are still purged (REQ-057). They never count toward the share.
@@ -101,6 +101,7 @@ A reconcile stops before it deletes when, for any entity of the source, more tha
 - The worker log line `reconcile_stopped` carries the same counts and the run ID (`run_id` is `app.sync_run.id`).
 - Check the source first: a wrong database ID, a lost integration access or a deselected Jira project are the usual causes.
 - An Admin confirms through the admin API (AIAD-352). The confirmed reconcile carries the ID of the stopped run. It deletes up to the `toDelete` count of that run and not more. A larger delete stops the run again.
+- A confirmation expires when a later reconcile of the same source succeeds. Then the Admin must wait for a new stop and confirm that run.
 - A deselected Jira project stops the run in the same way until an Admin confirms it.
 
 To recover from a wrong listing, run the backfill for the source again. The backfill rebuilds `raw` and `core` from the source. The index job rebuilds the chunks of TeamOS pages.

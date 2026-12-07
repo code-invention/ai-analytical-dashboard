@@ -43,3 +43,4 @@ Requirements: REQ-009, REQ-010, REQ-057, REQ-058, REQ-077 · Risk: risk:high (de
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: the guard checks each entity type (confirmed). Q1 (b): ignore an entity when fewer than 5 rows would go, unless all would go. Q2 (a): purge excluded TeamOS pages also when the guard stops. Q3 (b): the confirmed deselect in the dialog counts as the confirmation for the deselected projects only; split out to AIAD-383 because the dialog does not exist yet. Brief and item updated, including the PR #263 review notes (Q2 wording, .env.example fallback).
 - 2026-12-07: ready -> in_progress
 - 2026-12-07: in_progress -> in_review
+- 2026-12-07 (orchestrator): Orchestrator accepts PR size overrun (~565 lines, mostly tests); no split

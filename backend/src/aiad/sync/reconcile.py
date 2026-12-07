@@ -77,9 +77,13 @@ _STORED = text(
     " WHERE tenant_id = current_setting('app.tenant_id') AND source = :s AND entity = :e"
 )
 _CONFIRMED = text(
-    "SELECT counts -> :e ->> 'toDelete' FROM app.sync_run WHERE id = :id"
-    " AND tenant_id = current_setting('app.tenant_id') AND source = :s"
-    " AND job_type = 'reconcile' AND error = 'MassDeleteStopped'"
+    "SELECT r.counts -> :e ->> 'toDelete' FROM app.sync_run r WHERE r.id = :id"
+    " AND r.tenant_id = current_setting('app.tenant_id') AND r.source = :s"
+    " AND r.job_type = 'reconcile' AND r.error = 'MassDeleteStopped'"
+    # A later successful reconcile replaced what the Admin saw: the confirmation has expired.
+    " AND NOT EXISTS (SELECT 1 FROM app.sync_run n WHERE n.tenant_id = r.tenant_id"
+    " AND n.source = r.source AND n.job_type = 'reconcile' AND n.status = 'success'"
+    " AND n.started_at > r.started_at)"
 )
 _DELETE_RAW = text(
     "DELETE FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
@@ -212,10 +216,10 @@ async def _delete_people(session: AsyncSession, source: str, ids: list[str]) -> 
 
 async def _stale(
     session: AsyncSession, source: str, entity: str, keep: frozenset[str], started: datetime
-) -> tuple[int, set[str]]:
+) -> tuple[set[str], set[str]]:
     rows = list(await session.execute(_STORED, {"s": source, "e": entity, "started": started}))
     stale = {row.source_id for row in rows if row.settled and row.source_id not in keep}
-    return len(rows), stale
+    return {row.source_id for row in rows}, stale
 
 
 def _trips(stored: int, stale: int, max_percent: int) -> bool:
@@ -281,10 +285,11 @@ async def _purge(
         excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
     stopped = False
     for entity, keep in listed.items():
-        stored, found = await _stale(session, source, entity, keep, started)
+        stored_ids, found = await _stale(session, source, entity, keep, started)
         stale[entity] = found
-        # An Admin excluded these pages on purpose (REQ-057): they never count toward the share.
-        counted = len(found - excluded) if entity in PAGE_ENTITIES else len(found)
+        # An Admin excluded these pages on purpose (REQ-057): they count in neither number.
+        skip = excluded if entity in PAGE_ENTITIES else set()
+        stored, counted = len(stored_ids - skip), len(found - skip)
         shares[entity] = (stored, counted)
         if _trips(stored, counted, max_delete_percent) and not await _allowed(
             session, source, entity, counted, confirmed_run_id
