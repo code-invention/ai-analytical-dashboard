@@ -27,6 +27,7 @@ class RunCounts:
     written: int = 0
     unchanged: int = 0
     by_entity: dict[str, dict[str, int]] = field(default_factory=dict)
+    run_id: uuid.UUID | None = None
 
     def add(self, counts: WriteCounts, read: int, entity: str | None = None) -> None:
         self.read += read
@@ -57,6 +58,7 @@ async def record_run(
         return result.scalar_one()
 
     run_id = await run_job(engine, tenant_id, start)
+    counts.run_id = run_id
     error: str | None = None
     try:
         yield counts

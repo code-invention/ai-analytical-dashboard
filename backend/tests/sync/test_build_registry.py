@@ -91,3 +91,26 @@ def test_req067_only_the_resume_handler_gets_the_app_engine(
         "make_resume_handler"
     ]
     assert AGENT_RESUME not in build_registry(ENGINE, settings())
+
+
+@pytest.mark.req("REQ-009")
+def test_req_009_reconcile_handler_gets_the_delete_threshold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import aiad.worker as worker
+
+    seen: list[object] = []
+
+    def recorder(*args: object, **kwargs: object) -> Callable[..., None]:
+        seen.extend(args)
+        return lambda *_: None
+
+    monkeypatch.setattr(worker, "make_reconcile_handler", recorder)
+    monkeypatch.setattr(worker, "make_open_connector", lambda *_: None)
+    monkeypatch.setattr(worker, "make_open_fetcher", lambda *_: None)
+    monkeypatch.setattr(worker, "build_provider", lambda *_: None)
+    for factory in ("make_index_handler", "make_link_handler", "make_backfill_handler"):
+        monkeypatch.setattr(worker, factory, lambda *_: lambda *__: None)
+    monkeypatch.setattr(worker, "make_incremental_handler", lambda *_: lambda *__: None)
+    build_registry(ENGINE, settings(reconcile_max_delete_percent=35))
+    assert seen[-1] == 35

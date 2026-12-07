@@ -586,6 +586,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `WORKER_CONCURRENCY` | | 3 |
 | `SYNC_POLL_INTERVAL_MINUTES` | | 60 |
 | `RECONCILE_CRON` | | `0 2 * * *` |
+| `RECONCILE_MAX_DELETE_PERCENT` | | 20 |
 | `BACKFILL_QUIET_HOURS` | | `08:00-18:00` (OQ-14) |
 | `SOURCE_QUOTA_SHARE` | | 0.5 (OQ-14) |
 | `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 |
