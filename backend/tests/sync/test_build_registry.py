@@ -1,11 +1,13 @@
 import base64
 import json
+from collections.abc import Callable
 from typing import cast
 
 import pytest
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.agent.resume import KIND as AGENT_RESUME
 from aiad.config import Settings
 from aiad.knowledge.index_job import KIND as INDEX_UPDATE
 from aiad.worker import build_registry
@@ -51,3 +53,41 @@ def test_build_registry_price_table_without_small_model_fails_fast() -> None:
     prices = {k: v for k, v in PRICES.items() if k != "small-new"}
     with pytest.raises(ValueError, match="small-new"):
         build_registry(ENGINE, settings(ai_price_table=json.dumps(prices)))
+
+
+@pytest.mark.req("REQ-067")
+def test_req067_only_the_resume_handler_gets_the_app_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """[REQ-067] The aiad_app engine reaches no handler but agent.resume."""
+    import aiad.worker as worker
+
+    sentinel = cast(AsyncEngine, object())
+    received: dict[str, tuple[object, ...]] = {}
+
+    def recorder(name: str) -> Callable[..., Callable[..., None]]:
+        def make(*args: object, **kwargs: object) -> Callable[..., None]:
+            received[name] = (*args, *kwargs.values())
+            return lambda *_: None
+
+        return make
+
+    for factory in (
+        "make_index_handler",
+        "make_link_handler",
+        "make_backfill_handler",
+        "make_incremental_handler",
+        "make_reconcile_handler",
+        "make_resume_handler",
+    ):
+        monkeypatch.setattr(worker, factory, recorder(factory))
+    monkeypatch.setattr(worker, "make_open_connector", lambda *_: None)
+    monkeypatch.setattr(worker, "make_open_fetcher", lambda *_: None)
+    monkeypatch.setattr(worker, "build_provider", lambda *_: None)
+
+    registry = build_registry(ENGINE, settings(), app_engine=sentinel)
+    assert AGENT_RESUME in registry
+    assert [k for k, v in received.items() if any(a is sentinel for a in v)] == [
+        "make_resume_handler"
+    ]
+    assert AGENT_RESUME not in build_registry(ENGINE, settings())

@@ -312,14 +312,17 @@ async def test_req008_one_failing_tenant_does_not_stop_the_others(
 
 
 @pytest.mark.req("REQ-001")
-async def test_req001_main_shuts_down_scheduler_and_disposes_engine(
+async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[str] = []
 
     class FakeEngine:
+        def __init__(self, name: str = "dispose") -> None:
+            self.name = name
+
         async def dispose(self) -> None:
-            calls.append("dispose")
+            calls.append(self.name)
 
     class FakeScheduler:
         def start(self) -> None:
@@ -333,16 +336,30 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_engine(
 
     worker_module = importlib.import_module("aiad.worker")
     settings = SimpleNamespace(
-        log_level="INFO", worker_concurrency=2, sync_poll_interval_minutes=60
+        log_level="INFO",
+        worker_concurrency=2,
+        sync_poll_interval_minutes=60,
+        database_pool_size=1,
+        database_url=lambda: "postgresql+psycopg://app@invalid/db",
     )
+    registries: list[Any] = []
     monkeypatch.setattr(worker_module, "get_settings", lambda: settings)
     monkeypatch.setattr(worker_module, "configure_logging", lambda _level: None)
     monkeypatch.setattr(worker_module, "create_worker_engine", lambda _s: FakeEngine())
-    monkeypatch.setattr(worker_module, "build_registry", lambda _e, _s: {})
+    monkeypatch.setattr(
+        worker_module, "create_async_engine", lambda *_a, **_k: FakeEngine("dispose app")
+    )
+
+    def fake_registry(_e: Any, _s: Any, app_engine: Any = None) -> dict[str, Any]:
+        registries.append(app_engine)
+        return {}
+
+    monkeypatch.setattr(worker_module, "build_registry", fake_registry)
     monkeypatch.setattr(worker_module, "build_scheduler", lambda _e, _r, _s: FakeScheduler())
     monkeypatch.setattr(worker_module, "run_worker", fake_run_worker)
     await worker_module.main()
-    assert calls == ["start", "run", "shutdown wait=False", "dispose"]
+    assert calls == ["start", "run", "shutdown wait=False", "dispose app", "dispose"]
+    assert registries[0].name == "dispose app"  # the aiad_app engine reaches the registry
 
 
 @pytest.mark.req("REQ-012")

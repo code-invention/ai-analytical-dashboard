@@ -8,8 +8,10 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from aiad.agent.resume import KIND as AGENT_RESUME
+from aiad.agent.resume import make_resume_handler
 from aiad.ai_provider import build_provider
 from aiad.config import Settings, get_settings
 from aiad.knowledge.index_job import KIND as INDEX_UPDATE
@@ -24,7 +26,7 @@ from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
 from aiad.sync.reconcile import make_reconcile_handler
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE, build_scheduler, build_schedules
-from aiad.sync.worker import Registry, run_worker
+from aiad.sync.worker import Handler, Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
 
 POLL_INTERVAL_SECONDS = 5.0
@@ -46,8 +48,13 @@ def make_open_fetcher(open_connector: OpenConnector) -> OpenFetcher:
     return open_fetcher
 
 
-def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
+def build_registry(
+    engine: AsyncEngine, settings: Settings, app_engine: AsyncEngine | None = None
+) -> Registry:
     """Job handlers by kind; the connector handlers need the engine and the settings.
+
+    Only the agent resume handler gets `app_engine` (role aiad_app); without it the handler is
+    not registered (ADR-003, Amendment 2026-12-04).
 
     The AI provider is built here, so invalid AI settings stop the worker at start-up.
     """
@@ -55,7 +62,7 @@ def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
     open_fetcher = make_open_fetcher(open_connector)
     # The reason text of a link suggestion comes from the small model (ADR-005).
     small = settings.model_copy(update={"ai_chat_model": settings.ai_small_model})
-    return {
+    registry: dict[str, Handler] = {
         INDEX_UPDATE: make_index_handler(build_provider(settings), open_fetcher),
         LINK_SUGGEST: make_link_handler(build_provider(small)),
         "aggregate.refresh": handle_refresh,
@@ -64,13 +71,20 @@ def build_registry(engine: AsyncEngine, settings: Settings) -> Registry:
         INCREMENTAL: make_incremental_handler(engine, open_connector),
         RECONCILE: make_reconcile_handler(engine, open_connector),
     }
+    if app_engine is not None:
+        registry[AGENT_RESUME] = make_resume_handler(app_engine, settings)
+    return registry
 
 
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
     engine = create_worker_engine(settings)
-    registry = build_registry(engine, settings)
+    # Role aiad_app, only for the agent resume handler (ADR-003, Amendment 2026-12-04).
+    app_engine = create_async_engine(
+        settings.database_url(), pool_size=settings.database_pool_size, pool_pre_ping=True
+    )
+    registry = build_registry(engine, settings, app_engine=app_engine)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -92,6 +106,7 @@ async def main() -> None:
         )
     finally:
         scheduler.shutdown(wait=False)
+        await app_engine.dispose()
         await engine.dispose()
 
 

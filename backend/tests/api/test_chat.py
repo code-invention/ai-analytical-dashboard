@@ -1,5 +1,6 @@
 """Chat sessions and the SSE stream on a migrated database (REQ-035, REQ-036, REQ-040)."""
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -12,10 +13,15 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
+from starlette.responses import StreamingResponse
 
 from agent.test_graph import call, model
+from agent.test_resume import Scripted
 from agent.test_stream import get_metric
+from aiad.agent import stream as agent_stream
+from aiad.agent.checkpointer import thread_id
 from aiad.agent.graph import build_graph
+from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.api.chat import Turn, TurnFactory
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER
 from aiad.auth.session import SESSION_COOKIE, SessionInfo
@@ -44,6 +50,7 @@ async def chat_as(
     tenant: str = T,
     roles: tuple[str, ...] = ("management",),
     csrf: bool = True,
+    answer_timeout: int = 30,
 ) -> AsyncIterator[httpx.AsyncClient]:
     engine = create_async_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
 
@@ -54,6 +61,7 @@ async def chat_as(
         aiad_env="dev",
         session_secret=SecretStr(_SECRET),
         entra_redirect_uri="http://test/api/auth/callback",
+        ai_answer_timeout_seconds=answer_timeout,
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
     app.state.chat_turns = factory
@@ -309,3 +317,162 @@ async def test_req060_a_saved_cap_applies_to_the_next_question(
         blocked = await http.post(url, json={"text": "Again"})
     assert blocked.status_code == 429
     assert provider.calls == 1
+
+
+def _thread_of(session_id: str) -> str:
+    return thread_id(T, OWNER, session_id)
+
+
+async def _is_free(http: httpx.AsyncClient, session_id: str) -> bool:
+    engine = http._transport.app.state.engine  # type: ignore[attr-defined]  # noqa: SLF001
+    try:
+        async with thread_lock(engine, _thread_of(session_id), wait_seconds=0):
+            return True
+    except ThreadBusyError:
+        return False
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_a_busy_thread_gets_409_and_no_turn_starts(db: str) -> None:  # noqa: F811
+    started: list[int] = []
+    inner = turns(InMemorySaver(), AIMessage("Hello."))
+
+    @asynccontextmanager
+    async def counting(context: Any) -> AsyncIterator[Turn]:
+        started.append(1)
+        async with inner(context) as turn:
+            yield turn
+
+    async with chat_as(db, OWNER, counting) as http:
+        sid = await _create(http)
+        engine = http._transport.app.state.engine  # type: ignore[attr-defined]  # noqa: SLF001
+        async with thread_lock(engine, _thread_of(sid), wait_seconds=0):
+            busy = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        title = (await http.get("/api/chat/sessions")).json()[0]["title"]
+        free = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+
+    assert busy.status_code == 409
+    assert busy.headers["content-type"].startswith("application/problem+json")
+    assert "still running" in busy.json()["detail"]
+    assert title == ""
+    assert started == [1]
+    assert free.status_code == 200
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_the_lock_is_released_after_a_normal_and_a_failed_stream(
+    db: str,  # noqa: F811
+) -> None:
+    @asynccontextmanager
+    async def broken(_: Any) -> AsyncIterator[Turn]:
+        raise RuntimeError("synthetic failure")
+        yield  # pragma: no cover
+
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("Hello."))) as http:
+        sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        after_normal = await _is_free(http, sid)
+    async with chat_as(db, OWNER, broken) as http:
+        sid = await _create(http)
+        with pytest.raises(RuntimeError):
+            await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        after_failed = await _is_free(http, sid)
+
+    assert (after_normal, after_failed) == (True, True)
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_the_lock_is_released_after_a_client_disconnect(db: str) -> None:  # noqa: F811
+    slow = Scripted(script=[AIMessage("late")], slow=1, seen=[])
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("x"))) as http:
+        sid = await _create(http)
+        app = http._transport.app  # type: ignore[attr-defined]  # noqa: SLF001
+
+        @asynccontextmanager
+        async def slow_turn(_: Any) -> AsyncIterator[Turn]:
+            yield Turn(build_graph(slow, [get_metric], InMemorySaver()))
+
+        app.state.chat_turns = slow_turn
+        body = json.dumps({"text": "Hi"}).encode()
+        sent = [{"type": "http.request", "body": body, "more_body": False}]
+
+        async def receive() -> dict[str, Any]:
+            if sent:
+                return sent.pop()
+            await asyncio.sleep(0.5)  # the stream is running and holds the lock
+            return {"type": "http.disconnect"}
+
+        async def send(_: Any) -> None: ...
+
+        headers = {
+            "cookie": f"{SESSION_COOKIE}=synthetic; {CSRF_COOKIE}={_TOKEN}",
+            "origin": "http://test",
+            CSRF_HEADER.lower(): _TOKEN,
+            "content-type": "application/json",
+            "content-length": str(len(body)),
+        }
+        path = f"/api/chat/sessions/{sid}/messages"
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "root_path": "",
+            "scheme": "http",
+            "server": ("test", 80),
+            "client": ("127.0.0.1", 1),
+            "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+        }
+        await app(scope, receive, send)
+        free = await _is_free(http, sid)
+
+    assert free
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_the_chat_turn_uses_the_configured_answer_timeout(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[float] = []
+    real = agent_stream.run_events
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs["timeout_seconds"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("aiad.api.chat.run_events", spy)
+    async with chat_as(
+        db, OWNER, turns(InMemorySaver(), AIMessage("Hello.")), answer_timeout=7
+    ) as http:
+        sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+
+    assert seen == [7]
+
+
+@pytest.mark.req("REQ-035")
+async def test_req035_the_lock_is_released_when_the_response_never_starts(
+    db: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Unstarted(StreamingResponse):
+        """Sends an empty reply and runs only the background task; the body never streams."""
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+            held = not await _is_free(http, sid)
+            await self.background()  # type: ignore[misc]
+            assert held
+
+    monkeypatch.setattr("aiad.api.chat.StreamingResponse", Unstarted)
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("Hello."))) as http:
+        sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        free = await _is_free(http, sid)
+
+    assert free

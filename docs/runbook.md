@@ -32,6 +32,10 @@ The worker builds the AI provider at start-up. It needs these settings:
 - `AI_PROVIDER` (`openai` or `azure_openai`) and the provider key or keys.
 - `OPENAI_BASE_URL`, set to the EU endpoint.
 - `AI_PRICE_TABLE`, with an entry for the chat, small and embedding models.
+- `AIAD_APP_DB_PASSWORD`. The worker uses role `aiad_app` only for the `agent.resume` job. Outside dev, the worker refuses to start without it.
+- The four AI turn limits, with the same values as the `api`: `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP` and `AI_MAX_TOOL_CALLS`.
+
+The worker gets no `SESSION_SECRET` and no `AIAD_OWNER_DB_PASSWORD`.
 
 If one setting is missing or wrong, the worker stops at start-up and the container restarts in a loop. `deploy.sh` health-checks only `web`. The deploy still reports ok. After each deploy, check the worker logs (`docker compose logs worker`) and the container state.
 
