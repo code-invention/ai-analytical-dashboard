@@ -33,6 +33,11 @@ export const strings = {
   freshnessNever: 'never synced',
   freshnessWarning: 'Warning',
   freshnessLoadFailed: 'Could not load the sync status.',
+  dialogClose: 'Close',
+  toastClose: 'Close message',
+  stepperLabel: 'Progress',
+  stepDone: 'done',
+  stepOf: (n: number, total: number, name: string) => `Step ${n} of ${total}: ${name}`,
 };
 
 export const widgetStrings = {

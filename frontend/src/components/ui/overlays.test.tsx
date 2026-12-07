@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Dialog } from './dialog';
+import { Stepper } from './stepper';
+import { ToastProvider, useToast } from './toast';
+
+// jsdom has no showModal and close; the real one moves the focus into the dialog.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
+
+afterEach(() => vi.useRealTimers());
+
+function DialogHarness({ onRequestClose }: { onRequestClose?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Open</button>
+      <Dialog
+        open={open}
+        title="Connect source"
+        footer={<button>Next</button>}
+        onRequestClose={() => {
+          onRequestClose?.();
+          setOpen(false);
+        }}
+      >
+        <p>Body text</p>
+      </Dialog>
+    </>
+  );
+}
+
+describe('Dialog', () => {
+  it('[REQ-076] Escape calls onRequestClose and the focus returns to the opener', async () => {
+    const onRequestClose = vi.fn();
+    const user = userEvent.setup();
+    render(<DialogHarness onRequestClose={onRequestClose} />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Connect source' });
+    expect(dialog).toHaveAttribute('open');
+    await user.keyboard('{Escape}');
+    expect(onRequestClose).toHaveBeenCalledTimes(1);
+    expect(dialog).not.toHaveAttribute('open');
+    expect(opener).toHaveFocus();
+  });
+
+  it('[REQ-076] the close button calls onRequestClose and the caller can keep the dialog open', async () => {
+    const onRequestClose = vi.fn();
+    render(
+      <Dialog open title="Confirm" onRequestClose={onRequestClose}>
+        x
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onRequestClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: 'Confirm' })).toHaveAttribute('open');
+  });
+
+  it('[REQ-076] a native cancel event does not close the dialog', () => {
+    render(
+      <Dialog open title="Confirm" onRequestClose={() => {}}>
+        x
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Confirm' });
+    expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(false);
+  });
+
+  it('[REQ-076] headingRef lets the caller move the focus to the title', () => {
+    let heading: HTMLHeadingElement | null = null;
+    render(
+      <Dialog open title="Step heading" onRequestClose={() => {}} headingRef={(el) => {
+          heading = el;
+        }}>
+        x
+      </Dialog>,
+    );
+    act(() => heading?.focus());
+    expect(screen.getByRole('heading', { name: 'Step heading' })).toHaveFocus();
+  });
+
+  it('[REQ-076] an open dialog has no axe violations', async () => {
+    const { container } = render(
+      <Dialog open title="Connect source" onRequestClose={() => {}} footer={<button>Next</button>}>
+        <p>Body</p>
+      </Dialog>,
+    );
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe('Stepper', () => {
+  const steps = ['Choose source', 'Enter access', 'Pick data', 'Review'];
+
+  it('[REQ-089] step 2 of 4 shows the text and only step 2 has aria-current', () => {
+    render(<Stepper steps={steps} current={2} />);
+    expect(screen.getByText('Step 2 of 4: Enter access')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(4);
+    expect(items.filter((li) => li.getAttribute('aria-current') === 'step')).toEqual([items[1]]);
+    expect(items[0]).toHaveTextContent('done');
+  });
+
+  it('[REQ-076] the stepper has no axe violations', async () => {
+    const { container } = render(<Stepper steps={steps} current={3} />);
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+function ToastButtons() {
+  const toast = useToast();
+  return (
+    <>
+      <button onClick={() => toast.success('Saved')}>ok</button>
+      <button onClick={() => toast.error('Failed')}>fail</button>
+    </>
+  );
+}
+
+describe('Toast', () => {
+  it('[REQ-076] an error toast has role alert and stays until closed', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('fail'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] a success toast has role status and hides after 8 s', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('ok'));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    act(() => vi.advanceTimersByTime(7_900));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] hover and focus pause the success timer, leaving resumes it', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('ok'));
+    const toast = screen.getByRole('status');
+    act(() => vi.advanceTimersByTime(5_000));
+    fireEvent.mouseEnter(toast);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(toast).toBeInTheDocument();
+    fireEvent.focus(toast);
+    fireEvent.mouseLeave(toast);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(toast).toBeInTheDocument();
+    fireEvent.blur(toast);
+    act(() => vi.advanceTimersByTime(2_900));
+    expect(toast).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(200));
+    expect(toast).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] the page keeps scroll padding below while a toast shows (2.4.11)', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('fail'));
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('56px');
+    fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('');
+    vi.restoreAllMocks();
+  });
+
+  it('[REQ-076] useToast outside the provider throws and toasts have no axe violations', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<ToastButtons />)).toThrow('useToast needs a ToastProvider');
+    spy.mockRestore();
+    const { container } = render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('fail'));
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
