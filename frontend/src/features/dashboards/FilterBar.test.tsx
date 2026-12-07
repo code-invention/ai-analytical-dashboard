@@ -3,13 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
 import { useState } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import type { DashboardWidget } from './api';
 import { FilterBar } from './FilterBar';
 import { NO_FILTERS, useDashboardQuery, type DashboardFilters } from './useDashboardQuery';
 
-const CLIENT = '3f2b8c1e-5d4a-4b7e-9a10-1c2d3e4f5a6b';
+const CLIENT_A = '3f2b8c1e-5d4a-4b7e-9a10-1c2d3e4f5a6b';
+const CLIENT_B = '7a9d2e44-1b3c-4c5d-8e6f-0a1b2c3d4e5f';
+const CLIENT_LIST = [
+  { id: CLIENT_A, name: 'Synthetic Client A' },
+  { id: CLIENT_B, name: 'Synthetic Client B' },
+];
 const widgets: DashboardWidget[] = [
   {
     id: 'w1',
@@ -35,7 +40,8 @@ const widgets: DashboardWidget[] = [
   },
 ] as DashboardWidget[];
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: Mock;
+let clientsFetch: Mock;
 beforeEach(() => {
   setCsrfToken('test-token');
   fetchMock = vi.fn(async () => ({
@@ -58,7 +64,15 @@ beforeEach(() => {
       ],
     }),
   }));
-  vi.stubGlobal('fetch', fetchMock);
+  clientsFetch = vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => CLIENT_LIST,
+  }));
+  // Client list requests go to their own mock so the query call counts stay exact.
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    url.startsWith('/api/clients') ? clientsFetch(url, init) : fetchMock(url, init),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -85,9 +99,18 @@ const renderHarness = () =>
     </QueryClientProvider>,
   );
 
+async function pickClients(...names: string[]) {
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  for (const name of names) {
+    await userEvent.type(box, name);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.clear(box);
+  }
+}
+
 const lastBody = () => JSON.parse((fetchMock.mock.calls.at(-1)?.[1] as RequestInit).body as string);
 
-it('[REQ-027] sends one batched query for all widgets with the date range and client', async () => {
+it('[REQ-027] sends one batched query for all widgets with the date range and two clients picked by name', async () => {
   renderHarness();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   expect(lastBody().globalFilters).toEqual({});
@@ -95,7 +118,7 @@ it('[REQ-027] sends one batched query for all widgets with the date range and cl
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
   await userEvent.type(screen.getByLabelText('From'), '2026-10-01');
   await userEvent.type(screen.getByLabelText('To'), '2026-10-31');
-  await userEvent.type(screen.getByLabelText('Client IDs'), CLIENT);
+  await pickClients('Synthetic Client A', 'Synthetic Client B');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -105,7 +128,7 @@ it('[REQ-027] sends one batched query for all widgets with the date range and cl
   expect(body.globalFilters).toEqual({
     dateFrom: '2026-10-01',
     dateTo: '2026-10-31',
-    clientIds: [CLIENT],
+    clientIds: [CLIENT_A, CLIENT_B],
   });
 });
 
@@ -115,7 +138,7 @@ it('[REQ-027] shows the note for a widget that returns filter_not_applicable', a
   expect(screen.getByText('w1: ok')).toBeInTheDocument();
 });
 
-it('[REQ-027] rejects a reversed range and a bad client ID without a request', async () => {
+it('[REQ-027] rejects a reversed range without a request', async () => {
   renderHarness();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
@@ -126,22 +149,18 @@ it('[REQ-027] rejects a reversed range and a bad client ID without a request', a
   expect(screen.getByLabelText('From')).toBeInvalid();
   expect(screen.getByLabelText('To')).toBeInvalid();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-  await userEvent.type(screen.getByLabelText('Client IDs'), 'not-a-uuid');
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('valid UUIDs');
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 it('[REQ-027] clear resets the filters and has no axe violations', async () => {
   const { container } = renderHarness();
-  await userEvent.type(screen.getByLabelText('Client IDs'), CLIENT);
+  await pickClients('Synthetic Client A');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
   expect(lastBody().globalFilters).toEqual({});
-  expect(screen.getByLabelText('Client IDs')).toHaveValue('');
+  expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
   expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
 });
 
@@ -190,4 +209,60 @@ it('[REQ-027] 30 days and 12 months presets set the range, and pressing a preset
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('[REQ-076] works with the keyboard only: search, arrows, pick, Escape, remove, apply', async () => {
+  renderHarness();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.click(box);
+  expect(box).toHaveAttribute('aria-expanded', 'true');
+  expect(await screen.findAllByRole('option')).toHaveLength(2);
+  await userEvent.type(box, 'client');
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  expect(screen.getByRole('option', { name: /Synthetic Client B/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('button', { name: 'Remove client Synthetic Client B' })).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Selected clients' })).toHaveTextContent('Synthetic Client B');
+  await userEvent.keyboard('{Escape}');
+  expect(box).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.clear(box);
+  await userEvent.keyboard('{Backspace}');
+  expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
+  await pickClients('Synthetic Client A', 'Synthetic Client B');
+  await userEvent.click(screen.getByRole('button', { name: 'Remove client Synthetic Client A' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(lastBody().globalFilters.clientIds).toEqual([CLIENT_B]);
+});
+
+it('[REQ-076] shows an alert when the client list fails and the date filters still work', async () => {
+  clientsFetch.mockResolvedValue({
+    ok: false,
+    status: 500,
+    json: async () => ({}),
+  });
+  renderHarness();
+  expect(await screen.findByRole('alert')).toHaveTextContent('client list could not be loaded');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  await userEvent.click(screen.getByRole('button', { name: '30 days' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(lastBody().globalFilters.clientIds).toBeUndefined();
+});
+
+it('[REQ-076] shows No clients for an empty list and for a search without a match', async () => {
+  clientsFetch.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => [],
+  });
+  renderHarness();
+  expect(await screen.findByText('No clients')).toBeInTheDocument();
+});
+
+it('[REQ-076] shows a no-match note when the search finds nothing', async () => {
+  renderHarness();
+  const box = screen.getByRole('combobox', { name: 'Clients' });
+  await userEvent.type(box, 'zzz');
+  expect(screen.getByText('No clients')).toBeInTheDocument();
 });

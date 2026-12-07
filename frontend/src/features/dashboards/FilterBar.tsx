@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import type { ClientSummary } from '@/features/client360/api';
+import { ClientSelect } from './ClientSelect';
 import { NO_FILTERS, type DashboardFilters } from './useDashboardQuery';
 import { filterStrings as s } from './strings';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const input = 'mt-1 block h-9 rounded-md border border-border-control bg-bg-surface px-3';
 
 type Preset = '30d' | '90d' | '12m' | 'custom';
@@ -31,31 +32,11 @@ interface Props {
   onChange: (filters: DashboardFilters) => void;
 }
 
-// Kept apart so the client select (AIAD-300) replaces only this field.
-function ClientField({ value, invalid, onChange }: { value: string; invalid: boolean; onChange: (v: string) => void }) {
-  return (
-    <div className="min-w-64 flex-1">
-      <label htmlFor="filter-clients">{s.clients}</label>
-      <input
-        id="filter-clients"
-        value={value}
-        aria-describedby="filter-clients-hint"
-        aria-invalid={invalid}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${input} w-full font-mono`}
-      />
-      <p id="filter-clients-hint" className="mt-1 text-caption text-text-muted">
-        {s.clientsHint}
-      </p>
-    </div>
-  );
-}
-
 export function FilterBar({ onChange }: Props) {
   const [preset, setPreset] = useState<Preset | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [clients, setClients] = useState('');
+  const [clients, setClients] = useState<ClientSummary[]>([]);
   const [error, setError] = useState('');
 
   const pick = (value: string) => {
@@ -76,21 +57,20 @@ export function FilterBar({ onChange }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const clientIds = clients
-      .split(',')
-      .map((c) => c.trim())
-      .filter(Boolean);
     if (from && to && from > to) return setError(s.invalidRange);
-    if (!clientIds.every((c) => UUID.test(c))) return setError(s.invalidClients);
     setError('');
-    onChange({ dateFrom: from, dateTo: to, clientIds });
+    onChange({
+      dateFrom: from,
+      dateTo: to,
+      clientIds: clients.map((c) => c.id),
+    });
   };
 
   const clear = () => {
     setPreset('');
     setFrom('');
     setTo('');
-    setClients('');
+    setClients([]);
     setError('');
     onChange(NO_FILTERS);
   };
@@ -125,7 +105,7 @@ export function FilterBar({ onChange }: Props) {
             </div>
           </>
         )}
-        <ClientField value={clients} invalid={error === s.invalidClients} onChange={setClients} />
+        <ClientSelect selected={clients} onChange={setClients} />
         <div className="flex gap-2">
           <Button type="button" variant="ghost" size="sm" aria-label={s.clear} onClick={clear}>
             {s.clearShort}
