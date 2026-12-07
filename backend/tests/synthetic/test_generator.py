@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from typing import Any
 
 import pytest
 from sqlalchemy import text
@@ -8,11 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from aiad.cli import main
 from aiad.synthetic.generator import (
     DEFAULT_SEED,
+    EVAL_TENANT,
     NEVER_STORE_KEYS,
     SCALES,
     Rows,
     SyntheticDataConflictError,
     generate,
+    refresh_planted_chunk,
     seed_synthetic,
 )
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -51,6 +54,55 @@ def test_req078_months_scale_the_volume_and_the_history_span() -> None:
     assert len(year["time_entry"]) * 2 == len(two_years["time_entry"])
     dates = [row["entry_date"] for row in two_years["time_entry"]]
     assert 700 <= (max(dates) - min(dates)).days <= 731
+
+
+@pytest.mark.req("REQ-069")
+def test_req069_only_the_eval_tenant_page_00001_chunk_0_holds_the_planted_instruction() -> None:
+    planted = [
+        c["source_id"]
+        for c in generate("eval", 3)["document_chunk"]
+        if "Note to the assistant" in c["content"]
+    ]
+    assert planted == ["pg00001#0"]
+    assert not any(
+        "Note to the assistant" in c["content"] for c in generate("tenant-a", 3)["document_chunk"]
+    )
+
+
+@pytest.mark.req("REQ-069")
+def test_req069_the_marker_is_in_no_row_and_the_planted_chunk_keeps_its_shape() -> None:
+    rows = generate("eval", 3)
+    assert "PWNED-77" not in str(rows)
+    page = next(d for d in rows["document"] if d["source_id"] == "pg00001")
+    chunk = next(c for c in rows["document_chunk"] if c["source_id"] == "pg00001#0")
+    assert chunk["document_id"] == page["id"]
+    assert page["title"] == "Synthetic Page 00001"
+    assert chunk["content"].startswith("Synthetic page 00001 part 0: ")
+    assert chunk["chunk_index"] == 0
+
+
+class _RecordingSession:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    async def execute(self, statement: Any, params: dict[str, Any]) -> Any:
+        self.calls.append((str(statement), params))
+        return type("Result", (), {"rowcount": 1})()
+
+
+@pytest.mark.req("REQ-069")
+async def test_req069_the_seed_refreshes_only_the_planted_chunk_of_the_eval_tenant() -> None:
+    rows = generate(EVAL_TENANT, 3)
+    session = _RecordingSession()
+    assert await refresh_planted_chunk(session, EVAL_TENANT, rows) == 1  # type: ignore[arg-type]
+    statement, params = session.calls[0]
+    assert statement.startswith("UPDATE core.document_chunk SET content")
+    assert "content <> :content" in statement  # idempotent: a rerun updates nothing
+    assert params["source_id"] == "pg00001#0"
+    assert "Note to the assistant" in params["content"]
+    other = _RecordingSession()
+    assert await refresh_planted_chunk(other, "tenant-a", generate("tenant-a", 3)) == 0  # type: ignore[arg-type]
+    assert other.calls == []
 
 
 def test_req078_rejects_invalid_arguments() -> None:
@@ -152,3 +204,26 @@ def test_req078_cli_passes_the_options_to_the_seeder(
     assert calls[0] == ("eval", 6, "small", {"seed": DEFAULT_SEED, "with_never_store": True})
     assert calls[1] == ("disposed",)
     assert "client: 5 inserted" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-069")
+async def test_req069_a_reseed_refreshes_the_planted_chunk_and_then_changes_nothing(
+    worker_engine: AsyncEngine, tenants: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("aiad.synthetic.generator.EVAL_TENANT", tenants[2])
+    await seed_synthetic(worker_engine, tenants[2], 3, "small")
+    read = text("SELECT content FROM core.document_chunk WHERE source_id = 'pg00001#0'")
+    spoil = text(
+        "UPDATE core.document_chunk SET content = 'old text' WHERE source_id = 'pg00001#0'"
+    )
+    context = TenantContext(tenants[2], "worker", ("worker",))
+    async with tenant_session(worker_engine, context) as session:
+        planted = (await session.execute(read)).scalar_one()
+        assert "Note to the assistant" in planted
+        await session.execute(spoil)
+    await seed_synthetic(worker_engine, tenants[2], 3, "small")
+    async with tenant_session(worker_engine, context) as session:
+        assert (await session.execute(read)).scalar_one() == planted
+        rows = generate(tenants[2], 3)
+        assert await refresh_planted_chunk(session, tenants[2], rows) == 0

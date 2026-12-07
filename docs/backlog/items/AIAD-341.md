@@ -3,7 +3,7 @@ key: AIAD-341
 type: task
 title: "Test the resume job through process(): repeated answer timeouts to
   max_attempts and audit rows of both attempts"
-status: ready
+status: done
 parent: AIAD-55
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 309.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/260
 ---
 ## Goal
 Two integration tests for the `agent.resume` job of AIAD-309, run through the queue worker loop `process()`: repeated answer timeouts end the job `failed` after `max_attempts` with `last_error = 'ResumeTimeoutError'` and keep the committed decision (REQ-072), and the audit log has the `model_call` rows of both attempts (REQ-055). Tests only. Risk: risk:high. Estimate: S.
@@ -36,3 +37,8 @@ Requirements: REQ-055, REQ-072 · Sprint: 2
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): follow-up of AIAD-309 on TL decision 2026-12-05 (relayed by the Orchestrator, 2026-12-07); brief written; rank 309.5 (right after AIAD-309).
 - 2026-12-07: backlog -> ready (dependencies done)
+- 2026-12-07: ready -> in_progress
+- 2026-12-07: in_progress -> in_review
+- 2026-12-07 (backend-engineer): The REQ-055 stopped-row test is xfail(strict=True, raises=AssertionError) because a model call cancelled by the answer timeout writes no stopped model_call row (production gap, bug item AIAD-354). The attempt 2 ok row is tested without xfail.
+- 2026-12-07 (backend-engineer): Tech Lead 2026-12-07 via main session: option (a). AIAD-341 merges with test_req055_the_timed_out_attempt_writes_a_stopped_model_call_row as xfail(strict=True); bug AIAD-354 (REQ-055, REQ-060) closes the gap.
+- 2026-12-07 (orchestrator): in_review -> done
