@@ -53,6 +53,10 @@ def require_utc(since: datetime | None) -> datetime | None:
     return since.astimezone(UTC)
 
 
+class ConnectionTestError(Exception):
+    """A failed connection test whose message is safe to show to the Admin (no IDs, no secrets)."""
+
+
 @runtime_checkable
 class Connector(Protocol):
     def describe(self) -> ConnectorDescription: ...
