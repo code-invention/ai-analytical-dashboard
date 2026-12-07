@@ -31,5 +31,4 @@ Requirements: REQ-005, REQ-010 · Sprint: not planned (rank 4050; the Tech Lead 
 - None.
 
 ## Log
-- 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the AIAD-327 TeamOS finding (main session, 2026-12-07, relayed by the Orchestrator). risk:medium, not low: a changed config queues a reconcile that deletes data. No sprint label; rank 4050.

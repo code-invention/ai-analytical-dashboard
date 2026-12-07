@@ -12,7 +12,7 @@ The empty state of the Clients page tells the user how clients get there today.
 - Fact (main session, 2026-12-07): on Dev the Clients list is empty. The list reads `curated.v_entity_name` with `source = 'aiad'` only, and no AIAD registry client exists yet. TeamOS clients are source records only.
 - Since AIAD-291, an Admin creates registry clients from source records through the Admin registry API: `GET /api/admin/registry/clients/unlinked-records` lists the source records, and `POST /api/admin/registry/clients` creates a client (`backend/src/aiad/admin/registry.py`). Nothing seeds them automatically. The frontend has no page for this yet: there is no `/unlinked-records` route. The mapping screen AIAD-191 comes later and adds the link.
 - Today `frontend/src/features/client360/strings.ts:55` says `emptyBody: 'Clients appear after the first TeamOS sync.'`. That is wrong.
-- Read the roles of the session user the same way `frontend/src/components/shell/TopBar.tsx` does (line 12: `user.roles.includes('admin')`).
+- The empty state renders in `frontend/src/routes/clients/index.tsx` (line 70). That route has no `user` prop: read the roles with `useMe()` (`@/api/me`, as `routes/__root.tsx:22` does) and check `roles.includes('admin')`, as `frontend/src/components/shell/TopBar.tsx:12` does.
 - Design: read `design:` in `project/project.yaml`; use the existing empty-state component and tokens.
 
 ## Constraints

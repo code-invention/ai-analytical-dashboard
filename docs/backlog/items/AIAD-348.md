@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
 estimate: XS
-rank: 4050
+rank: 4060
 ---
 ## Goal
 The empty state of the Clients page tells the user how clients get there today. Since AIAD-291, AIAD registry clients are created by an Admin from source records; no sync creates them. The current text "Clients appear after the first TeamOS sync." is wrong (seen on Dev, main session 2026-12-07: the list is empty because no registry client exists yet).
