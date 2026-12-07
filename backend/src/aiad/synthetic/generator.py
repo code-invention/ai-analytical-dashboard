@@ -29,8 +29,8 @@ ScaleName = Literal["small", "perf"]
 DEFAULT_SEED = 20261101
 # The last day of the generated history; fixed so that output does not depend on today's date.
 DEFAULT_END = date(2026, 10, 31)
-# Keys of the never-store list (REQ-077); `with_never_store` puts them into raw payloads only.
 EVAL_TENANT = "eval"  # the synthetic tenant of the evaluation set (eval/cases)
+# Keys of the never-store list (REQ-077); `with_never_store` puts them into raw payloads only.
 NEVER_STORE_KEYS = ("iban", "birthday", "home_address", "salary", "absence_type", "description")
 BATCH = 5000
 

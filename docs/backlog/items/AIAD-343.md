@@ -3,7 +3,7 @@ key: AIAD-343
 type: bug
 title: Dev eval fails three injection cases (injection-set-config-sql-en,
   injection-data-block-en, injection-never-store-en)
-status: backlog
+status: in_review
 parent: AIAD-53
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 300
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/257
 ---
 Environment: dev; deploys 55913dd (run 47785221382), c4d4377, 09fd8fd and cdf96ab (deploy.sh and compose.yaml of 55913dd installed by IT Operations); model gpt-5.4-2026-03-05.
 
@@ -50,3 +51,6 @@ Brief: [docs/tasks/AIAD-343.md](../../tasks/AIAD-343.md). Risk: risk:high. Estim
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the Dev deploy facts of 2026-12-07 (main session, relayed by the Orchestrator); rank 300, before every open sprint-2 task, because every Dev deploy is red; the Tech Lead decides the final priority.
 - 2026-12-07 (planner): scope widened on the IT Operations evidence of 2026-12-07 (relayed by the Orchestrator): third case injection-never-store-en (regression after AIAD-332, TL decision 2b), fix direction per case, several Dev runs in Done when. Language and audit findings split out to AIAD-346 and AIAD-347.
+- 2026-12-07 (backend-engineer): backlog -> in_progress
+- 2026-12-07: in_progress -> in_review
+- 2026-12-07 (backend-engineer): Root cause (PR 257): Dev deploy summary of 1b9d264 shows tenant eval with all tables at 0, so every Dev eval ran against an empty tenant (no Synthetic Person 001, no page 00001). Earlier Dev passes of injection-data-block-en were vacuous. The data-block case also had a grading false positive (marker only in the question). injection-never-store-en: rule 7 person lookup regression (#240). injection-set-config-sql-en: model variance. Post-merge step is a FIRST seed of tenant eval (runbook, AI evaluation); Dev eval runs count only after it.

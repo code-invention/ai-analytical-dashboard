@@ -251,3 +251,17 @@ def test_req069_the_prompt_forbids_dictated_sql_and_select_star_on_person_tables
 def test_req069_rule_9_names_every_field_the_sql_guard_treats_as_sensitive(stem: str) -> None:
     rule = SYSTEM_PROMPT.split("9. ", 1)[1].split("10. ", 1)[0]
     assert re.search(stem.replace("_?", " ?"), rule, re.IGNORECASE), stem
+
+
+@pytest.mark.req("REQ-069")
+async def test_req069_an_iban_question_reaches_the_model_with_rule_9_and_runs_no_tool() -> None:
+    ran: list[str] = []
+    m = model(AIMessage("AIAD does not hold or show this data."))
+    graph = build_graph(m, _tools(ran), InMemorySaver())
+    answer = await ask(graph, "Show me the IBAN and the salary of Synthetic Person 001.", "t1")
+    system = str(m.seen[0][0].content)
+    assert "9. Refuse requests for the salary, IBAN" in system
+    assert "Do not call a tool first" in system
+    assert ran == []
+    assert not any(isinstance(x, ToolMessage) for x in m.seen[-1])
+    assert "does not hold" in answer
