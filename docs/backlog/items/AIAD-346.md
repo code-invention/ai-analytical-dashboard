@@ -2,13 +2,14 @@
 key: AIAD-346
 type: bug
 title: English questions are answered in Dutch or German by the agent on Dev
-status: backlog
+status: ready
 parent: AIAD-47
 labels:
   - backend
   - risk:medium
+  - sprint-2
 estimate: S
-rank: 4030
+rank: 310
 ---
 Environment: dev; Dev eval runs of 2026-12-07 (deploys 55913dd, c4d4377, 09fd8fd), synthetic tenant `eval`, model gpt-5.4-2026-03-05.
 
@@ -26,7 +27,7 @@ Severity: major (wrong-language answers for every user of an English question)
 
 Linked story: AIAD-47, requirement: REQ-035 (also REQ-083)
 
-Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Estimate: S. Sprint: not planned (rank 4030; the Tech Lead decides).
+Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Estimate: S. Sprint: 2 (rank 310, ranked next; Tech Lead 2026-12-07).
 
 ## Dependencies
 - None.
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-346.md](../../tasks/AIAD-346.md). Risk: risk:medium. Est
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the IT Operations evidence of 2026-12-07 (relayed by the Orchestrator). No sprint label; rank 4030. AIAD-343 also changes SYSTEM_PROMPT: the second PR to merge keeps both changes.
+- 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: AIAD-346 goes into sprint 2 and is ranked next. Label sprint-2 added. Rank set to 310.
+- 2026-12-07 (planner): backlog -> ready
