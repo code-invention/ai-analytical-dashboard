@@ -1108,6 +1108,73 @@ paths:
         "409": { description: No credentials saved for Jira, or the stored Jira config is invalid }
         "502": { description: The project list could not be read }
         "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/databases:
+    get:
+      tags: [admin-connectors]
+      summary: Notion databases the stored access reads, sorted by title; none under an excluded page (REQ-091, REQ-057)
+      responses:
+        "200":
+          description: Databases, at most 500 (`truncated` is true when more exist). `parentTitle` is left out after 50 parent reads.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [databases, truncated]
+                properties:
+                  databases:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, parentTitle]
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        parentTitle: { type: [string, "null"] }
+                  truncated: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: No credentials saved for TeamOS }
+        "502": { description: The list could not be read }
+        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/resolve-link:
+    post:
+      tags: [admin-connectors]
+      summary: The database ID and title of a pasted Notion link; the link is never fetched (REQ-091, REQ-057)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url]
+              properties:
+                url: { type: string, maxLength: 2048 }
+      responses:
+        "200":
+          description: The database
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, title]
+                properties:
+                  id: { type: string }
+                  title: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: No credentials saved for TeamOS }
+        "422":
+          description: The link is not usable; `failureClass` is not_notion_link, not_a_database, not_readable or excluded_page, and `message` is plain language
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title: { type: string }
+                  status: { type: integer }
+                  failureClass: { type: string, enum: [not_notion_link, not_a_database, not_readable, excluded_page] }
+                  message: { type: string }
+        "502": { description: The database could not be read }
+        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/sync-runs:
     get:
       tags: [admin-connectors]

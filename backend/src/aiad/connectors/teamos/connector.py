@@ -14,8 +14,9 @@ page, so every ancestor of a shared page stays readable (see docs/runbook.md).
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -33,6 +34,8 @@ PAGE_SIZE = 100
 INCREMENTAL_WINDOW = timedelta(days=2)
 MAX_DEPTH = 10
 MAX_LIVE_BLOCK_PAGES = 5
+MAX_DATABASES = 500
+MAX_TITLE_READS = 50
 _PARENT_PATHS = {
     "page_id": "/v1/pages",
     "database_id": "/v1/databases",
@@ -47,6 +50,23 @@ def _is_page_answer(response: Any) -> bool:
     except (ValueError, AttributeError):
         return False
     return isinstance(message, str) and "is a page" in message.lower()
+
+
+@dataclass(frozen=True)
+class DatabaseInfo:
+    id: str
+    title: str
+    parent_title: str | None
+
+
+@dataclass(frozen=True)
+class DatabaseListing:
+    databases: list[DatabaseInfo]
+    truncated: bool
+    skipped: int
+
+
+DatabaseFailure = Literal["not_a_database", "not_readable", "excluded_page"]
 
 
 class TeamOsConnector:
@@ -70,6 +90,7 @@ class TeamOsConnector:
         self._client_names: dict[str, str] = {}
         self._excluded: frozenset[str] = frozenset()
         self._verdicts: dict[str, bool] = {}
+        self._titles: dict[str, str | None] = {}
 
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
@@ -97,6 +118,77 @@ class TeamOsConnector:
             return response
 
         return probe
+
+    async def list_databases(self) -> DatabaseListing:
+        """Databases the access can read, minus those under an excluded page (REQ-091, REQ-057).
+
+        The exclusion check runs before any title is used. A parent title comes from the page
+        the check already read, for the first MAX_TITLE_READS reads; nothing is stored.
+        """
+        await self._refresh()
+        self._titles = {}
+        found: list[DatabaseInfo] = []
+        seen = skipped = 0
+        token: str | None = None
+        while True:
+            body: dict[str, Any] = {
+                "filter": {"property": "object", "value": "database"},
+                "page_size": PAGE_SIZE,
+            }
+            if token:
+                body["start_cursor"] = token
+            response = await self._client.request("POST", SEARCH, json=body)
+            response.raise_for_status()
+            data = response.json()
+            for database in data.get("results", []):
+                if seen == MAX_DATABASES:
+                    return DatabaseListing(_by_title(found), True, skipped)
+                seen += 1
+                info = await self._database_info(database)
+                if info is None:
+                    skipped += 1
+                else:
+                    found.append(info)
+            token = data.get("next_cursor")
+            if not data.get("has_more") or not token:
+                return DatabaseListing(_by_title(found), False, skipped)
+
+    async def _database_info(self, database: Mapping[str, Any]) -> DatabaseInfo | None:
+        database_id = mapping.source_id(database.get("id"))
+        gone = database.get("in_trash") or database.get("archived")
+        if database_id is None or database.get("object") != "database" or gone:
+            return None
+        if await self._is_excluded(database):
+            return None
+        parent = database.get("parent")
+        parent_id = (
+            mapping.source_id(parent.get("page_id")) if isinstance(parent, Mapping) else None
+        )
+        title = mapping.plain_text(database.get("title")) or "Untitled"
+        return DatabaseInfo(database_id, title, self._titles.get(parent_id or ""))
+
+    async def read_database(self, database_id: str) -> DatabaseInfo | DatabaseFailure:
+        """One database by ID for a pasted link; the ID comes from the link text only."""
+        await self._refresh()
+        self._titles = {}
+        database_id = normalize_page_id(database_id)
+        if database_id in self._excluded:
+            return "excluded_page"
+        response = await self._client.get(f"/v1/databases/{database_id}")
+        if response.status_code in (400, 404) and _is_page_answer(response):
+            return "not_a_database"
+        if response.status_code in (400, 401, 403, 404):
+            return "not_readable"
+        response.raise_for_status()
+        database = response.json()
+        if (
+            database.get("object") != "database"
+            or database.get("in_trash")
+            or database.get("archived")
+        ):
+            return "not_readable"
+        info = await self._database_info(database)
+        return info if info is not None else "excluded_page"
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)
@@ -265,7 +357,14 @@ class TeamOsConnector:
             if response.status_code in (403, 404):
                 break
             response.raise_for_status()
-            parent = response.json().get("parent")
+            node = response.json()
+            if kind == "page_id" and len(self._titles) < MAX_TITLE_READS:
+                self._titles[ref] = mapping.title_of(node)
+            parent = node.get("parent")
         for ref in trail:
             self._verdicts[ref] = result
         return result
+
+
+def _by_title(found: list[DatabaseInfo]) -> list[DatabaseInfo]:
+    return sorted(found, key=lambda d: (d.title.casefold(), d.id))
