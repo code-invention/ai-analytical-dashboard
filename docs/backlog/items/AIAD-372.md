@@ -2,7 +2,7 @@
 key: AIAD-372
 type: task
 title: Start the first import after business hours or now (OQ-51 a), with audit
-status: backlog
+status: ready
 parent: AIAD-357
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
