@@ -2,7 +2,7 @@
 key: AIAD-397
 type: task
 title: Sync the TeamOS project link properties and show them per project on Client 360
-status: in_review
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -52,3 +52,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08 (backend-engineer): ready -> in_review
 - 2026-12-08 (backend-engineer): The item went from ready to in_review in one step, because the first push of the branch was the finished work. No in_progress entry exists.
+- 2026-12-08: in_review -> done
