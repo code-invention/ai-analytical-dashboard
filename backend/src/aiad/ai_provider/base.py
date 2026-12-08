@@ -16,15 +16,24 @@ Tool = Mapping[str, Any]
 class ModelProviderError(Exception):
     """Any failure of a provider call. Carries no prompt or response text."""
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+    def __init__(
+        self, message: str, status_code: int | None = None, error_type: str | None = None
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.error_type = error_type  # the SDK class name, for example RateLimitError
+
+    def log_detail(self) -> str:
+        """The SDK class name and the HTTP status for a log line; never the message text."""
+        status = "-" if self.status_code is None else str(self.status_code)
+        return f"{self.error_type or '-'} {status}"
 
 
 def _wrap(err: APIError) -> ModelProviderError:
     return ModelProviderError(
         f"model provider call failed: {type(err).__name__}",
         getattr(err, "status_code", None),
+        type(err).__name__,
     )
 
 

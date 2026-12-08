@@ -4,11 +4,14 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
+import openai
 import pytest
 import respx
 from pydantic import SecretStr, ValidationError
 
 from aiad.ai_provider import ModelProvider, ModelProviderError, PriceTable, build_provider
+from aiad.ai_provider.base import _wrap
 from aiad.config import Settings
 
 PRICES = json.dumps(
@@ -349,3 +352,13 @@ def test_req079_endpoints_must_use_https() -> None:
         Settings.model_validate(
             {**_settings("azure_openai").model_dump(), "azure_openai_endpoint": "http://x"}
         )
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_wrap_keeps_the_sdk_type_and_the_status() -> None:
+    # The openai SDK types its response with its own HTTP client package.
+    request = httpx2.Request("POST", "https://provider.invalid/v1/chat")
+    response = httpx2.Response(429, request=request)
+    error = _wrap(openai.RateLimitError("secret prompt text", response=response, body=None))
+    assert (error.error_type, error.status_code) == ("RateLimitError", 429)
+    assert "secret prompt text" not in str(error)
