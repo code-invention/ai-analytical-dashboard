@@ -3,7 +3,7 @@ key: AIAD-202
 type: task
 title: "Build the Data sources page: Admin sidebar entry, route and one card per
   source"
-status: in_review
+status: done
 parent: AIAD-364
 labels:
   - frontend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-202.md](../../tasks/AIAD-202.md) · Requirements: REQ-08
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
