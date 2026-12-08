@@ -77,6 +77,7 @@ def make_responder(
     block_pages: int = 1,
     block_text: list[dict[str, Any]] | None = None,
     database_errors: dict[str, httpx.Response] | None = None,
+    children: dict[str, list[dict[str, Any]]] | None = None,
 ) -> Callable[[httpx.Request], httpx.Response]:
     workspace = {"parent": {"type": "workspace", "workspace": True}}
     nodes = {
@@ -98,6 +99,9 @@ def make_responder(
                 200,
                 json={"results": chunk, "has_more": more, "next_cursor": str(start + per_page)},
             )
+        if path.endswith("/children") and path.split("/")[-2].replace("-", "") in (children or {}):
+            body = (children or {})[path.split("/")[-2].replace("-", "")]
+            return httpx.Response(200, json={"results": body, "has_more": False})
         if path.endswith("/children"):
             block = {
                 "type": "paragraph",

@@ -266,6 +266,35 @@ class TeamOsConnector:
             truncated = fetched == MAX_LIVE_BLOCK_PAGES
         return blocks, truncated
 
+    async def _team_rows(self, blocks: list[Mapping[str, Any]]) -> list[dict[str, Any]] | None:
+        """Rows of the first table after the heading "Team" (REQ-005); one more read sequence.
+
+        The search stops at the next heading of the same or a higher level. A table without a
+        header row is not read at all. A table the access cannot read gives None.
+        """
+        level: int | None = None
+        for block in blocks:
+            kind = str(block.get("type"))
+            if kind in mapping.HEADINGS:
+                depth = mapping.HEADINGS.index(kind)
+                if level is not None and depth <= level:
+                    return None
+                body = block.get(kind)
+                text = (
+                    mapping.plain_text(body.get("rich_text")) if isinstance(body, Mapping) else ""
+                )
+                if level is None and " ".join((text or "").lower().split()) == "team":
+                    level = depth
+            elif level is not None and kind == "table":
+                table_id = mapping.source_id(block.get("id"))
+                body = block.get("table")
+                header = isinstance(body, Mapping) and body.get("has_column_header") is True
+                if table_id is None or not header:
+                    return None
+                rows, _ = await self._read_blocks(table_id, lenient=True)
+                return mapping.team_table(rows, True)
+        return None
+
     @staticmethod
     def _block_text(block: Mapping[str, Any]) -> str:
         body = block.get(str(block.get("type")))
@@ -337,7 +366,11 @@ class TeamOsConnector:
             # One block read per project page of a sync run; the page is not excluded (above).
             blocks = (await self._read_blocks(page_id, lenient=True))[0] if read_sections else []
             fields = mapping.map_project(
-                page, self._excluded, self._client_property, mapping.page_sections(blocks)
+                page,
+                self._excluded,
+                self._client_property,
+                mapping.page_sections(blocks),
+                await self._team_rows(blocks),
             )
             records.extend(self._named_clients(fields))
             records.append(RawRecord(kind, page_id, fields))

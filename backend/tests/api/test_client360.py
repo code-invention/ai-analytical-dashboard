@@ -118,6 +118,19 @@ def _project(name: str, url: str | None, status: str | None) -> SimpleNamespace:
         overview="Line one\x00\n\n\n\nLine two" if url else None,
         success_criteria="- a\n- b" if url else "   ",
         business_value="w " * 1500 if url else None,
+        team=(
+            [
+                {"role": "Lead", "name": "Alex Example", "responsibilities": "Deli\x00very"},
+                {"role": "Sponsor", "name": "Pat@example.com", "email": "p@example.com"},
+                {"role": None, "name": None, "responsibilities": " "},
+            ]
+            + [
+                {"role": "Dev", "name": f"Dev {i}", "responsibilities": "x" * 300}
+                for i in range(150)
+            ]
+            if url
+            else None
+        ),
     )
 
 
@@ -263,10 +276,17 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
             "overview": "Line one\n\nLine two",
             "successCriteria": "- a\n- b",
             "businessValue": body["teamos"]["projects"][0]["businessValue"],
+            "team": body["teamos"]["projects"][0]["team"],
         }
     ]
     # The API cuts again, whatever the store holds (REQ-077).
     assert len(body["teamos"]["projects"][0]["businessValue"]) <= 2000
+    # The team table is cleaned again: no email, no empty row, at most 100 rows of 200 characters.
+    team = body["teamos"]["projects"][0]["team"]
+    assert team[0] == {"role": "Lead", "name": "Alex Example", "responsibilities": "Delivery"}
+    assert team[1] == {"role": "Sponsor", "name": None, "responsibilities": None}
+    assert len(team) == 100 and len(team[2]["responsibilities"]) == 200
+    assert "example.com" not in str(team)
     assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
 
 

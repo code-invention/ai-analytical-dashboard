@@ -15,7 +15,7 @@ from urllib.parse import quote
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiad.safe_text import clean_section
+from aiad.safe_text import clean_section, clean_team
 from aiad.safe_url import safe_url
 from aiad.sync.http import InvalidBaseUrlError, validate_base_url
 
@@ -53,7 +53,7 @@ _DELIVERY = text(
 )
 _PROJECTS = text(
     "SELECT project_id, project_name, status, url, last_edited_at, start_date, links,"
-    " overview, success_criteria, business_value"
+    " overview, success_criteria, business_value, team"
     " FROM curated.v_client_360_teamos"
     " WHERE client_id = :id ORDER BY last_edited_at DESC NULLS LAST, project_name LIMIT :limit"
 )
@@ -217,6 +217,7 @@ async def client_360(
                     "overview": clean_section(r.overview),
                     "successCriteria": clean_section(r.success_criteria),
                     "businessValue": clean_section(r.business_value),
+                    "team": clean_team(r.team),
                 }
                 for r in rows
             ],

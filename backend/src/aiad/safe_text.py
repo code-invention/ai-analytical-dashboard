@@ -1,11 +1,18 @@
 """One check for a stored or returned page text section (REQ-005, REQ-030, REQ-077)."""
 
+import re
 import unicodedata
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 MAX_SECTION_LENGTH = 2000
 ELLIPSIS = "…"
+MAX_CELL_LENGTH = 200
+MAX_TEAM_ROWS = 100
+TEAM_FIELDS = ("role", "name", "responsibilities")
 _DROPPED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
+# Anything of the form x@y: a person can paste an address into the wrong cell (REQ-077).
+_EMAIL = re.compile(r"[^\s@]+\s*@\s*[^\s@]+")
 
 
 def _kept_joiner(text: str, i: int) -> bool:
@@ -54,3 +61,39 @@ def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
         if boundary > room // 2:
             cut = cut[:boundary]
     return cut.rstrip() + ELLIPSIS
+
+
+def clean_cell(value: Any, limit: int = MAX_CELL_LENGTH) -> str | None:
+    """One line of a table cell, at most `limit` characters; None when empty or an email address.
+
+    Control and format characters go first, so a hidden character cannot split an address. A cell
+    that holds anything like an email address is dropped whole (REQ-077). The check runs on the
+    NFKC form (so the full-width and small at signs count) and allows spaces around the "@". It
+    is a best-effort second control: "alex at example dot com" passes. The first control is that
+    the contact column is never read. Idempotent.
+    """
+    if not isinstance(value, str):
+        return None
+    text = clean_section(value, limit=max(len(value), 1))
+    if text is None:
+        return None
+    text = " ".join(text.split())
+    if _EMAIL.search(unicodedata.normalize("NFKC", text)):
+        return None
+    return clean_section(text, limit)
+
+
+def clean_team(value: Any) -> list[dict[str, str | None]] | None:
+    """The team rows with every cell cleaned; empty rows drop; at most MAX_TEAM_ROWS; else None."""
+    if not isinstance(value, Sequence) or isinstance(value, str):
+        return None
+    rows: list[dict[str, str | None]] = []
+    for item in value:
+        if not isinstance(item, Mapping):
+            continue
+        row = {f: clean_cell(item.get(f)) for f in TEAM_FIELDS}
+        if any(row.values()):
+            rows.append(row)
+        if len(rows) == MAX_TEAM_ROWS:
+            break
+    return rows or None

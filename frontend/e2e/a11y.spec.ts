@@ -68,6 +68,10 @@ async function mockApi(page: Page) {
                   overview: longText,
                   successCriteria: longText,
                   businessValue: 'Fewer manual steps for the demo team.',
+                  team: [
+                    { role: 'Lead', name: 'Alex Example', responsibilities: 'Delivery and planning' },
+                    { role: 'Client sponsor', name: 'Pat Example', responsibilities: null },
+                  ],
                 },
                 {
                   projectId: 'p2',
@@ -208,6 +212,9 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
     await page.keyboard.press('Tab');
     await expect(section.getByRole('button', { name: `Show more of ${name} of Portal` })).toBeFocused();
   }
+  // The team table scrolls on its own, so its region takes one Tab stop.
+  await page.keyboard.press('Tab');
+  await expect(section.getByRole('region', { name: 'Team of Portal' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
 });

@@ -53,6 +53,8 @@ export interface Client360 {
       overview?: string | null;
       successCriteria?: string | null;
       businessValue?: string | null;
+      // Older mocks and responses lack it too; a missing field shows no table (AIAD-399).
+      team?: { role: string | null; name: string | null; responsibilities: string | null }[] | null;
     }[];
   }>;
 }
