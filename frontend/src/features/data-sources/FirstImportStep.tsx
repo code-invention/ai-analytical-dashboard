@@ -98,7 +98,7 @@ export function FirstImportStep({ source, tenantId, guardRef, footerEl, headingR
         <Alert status="error" title={error} />
       )}
       <Footer el={footerEl}>
-        {inside && state !== 'running' && state !== 'succeeded' && (
+        {inside && (state === 'none' || state === 'failed') && (
           <Button key="now" variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
             {t.startNow}
           </Button>

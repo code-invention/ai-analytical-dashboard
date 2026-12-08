@@ -87,7 +87,7 @@ export const syncStrings = {
   starting: 'Starting the import…',
   importFailed: (status: number) =>
     status === 409
-      ? 'AIAD cannot start the import. It may be running already. Close this dialog and check the card.'
+      ? 'AIAD cannot start the import now. Close this dialog and check the card.'
       : status === 403
         ? 'Only an Admin can do this.'
         : 'AIAD could not start the import. Try again in a moment.',

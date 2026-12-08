@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiJson } from '@/api/client';
+import { useConnectors } from './api';
 import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
 import { Footer, RemovalWarning, useGuard, useRefocus, useSave, type StepProps } from './StepParts';
@@ -27,9 +28,17 @@ export function JiraChoice(props: StepProps) {
 
   const projects = list.data ?? [];
   const picked = changed ?? new Set(projects.filter((p) => p.selected && p.selectable).map((p) => p.key));
-  // A project that was selected and now is not: its data goes at the next reconciliation.
-  const dropped = projects.filter((p) => p.selected && !picked.has(p.key)).map((p) => p.name);
-  const commit = () => void save({ projects: [...picked] });
+  // The saved keys come from the connector. The list marks only the projects that it returns.
+  const savedFilter = useConnectors(tenantId).data?.find((c) => c.source === 'jira')?.filters?.projects;
+  const saved = new Set([...(Array.isArray(savedFilter) ? (savedFilter as string[]) : []), ...projects.filter((p) => p.selected).map((p) => p.key)]);
+  // Rule: the Admin can drop only what the list shows. A saved key that the list does not return (archived, unreadable)
+  // stays in the PUT, so no data goes without a choice. The Manage panel can offer to drop it later.
+  const listed = new Set(projects.map((p) => p.key));
+  const kept = [...saved].filter((key) => !listed.has(key));
+  // A listed project that was saved and now is not selected: its data goes at the next reconciliation.
+  const dropped = projects.filter((p) => saved.has(p.key) && !picked.has(p.key)).map((p) => p.name);
+  // Sorted: the server compares lists in order, and the same set in another order would queue a needless reconcile.
+  const commit = () => void save({ projects: [...picked, ...kept].sort() });
   const next = () => {
     if (!picked.size) return setEmpty(true);
     if (dropped.length) setRemoval(true);

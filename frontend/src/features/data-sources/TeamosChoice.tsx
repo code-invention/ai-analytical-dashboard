@@ -25,6 +25,7 @@ export function TeamosChoice(props: StepProps) {
   const [query, setQuery] = useState('');
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string>();
+  const [choiceError, setChoiceError] = useState<string>();
   const [found, setFound] = useState<{ id: string; title: string }>();
   const [pending, setPending] = useState<Pending>(null);
   const { saving, error, setError, save } = useSave(props);
@@ -57,7 +58,13 @@ export function TeamosChoice(props: StepProps) {
       }
       return;
     }
-    if (!picked) return setLinkError(t.chooseOne);
+    if (!picked) {
+      // With no list the link field is the only input; otherwise the list is what is missing.
+      if (!databases.length) return setLinkError(t.chooseOne);
+      setChoiceError(t.chooseOne);
+      root.current?.querySelector<HTMLElement>('input')?.focus();
+      return;
+    }
     if (removes) setPending('removal');
     else commit();
   };
@@ -119,13 +126,18 @@ export function TeamosChoice(props: StepProps) {
             </Button>
           </div>
         ) : (
-          <fieldset className="space-y-2">
+          <fieldset className="space-y-2" aria-describedby={choiceError ? 'database-error' : undefined}>
             <legend className="text-label text-text-primary">{t.databasesLegend}</legend>
             <p className="text-caption text-text-secondary">{t.databasesHelp}</p>
             {databases.length > 10 && (
+              <label htmlFor="database-search" className="sr-only">
+                {t.search}
+              </label>
+            )}
+            {databases.length > 10 && (
               <input
+                id="database-search"
                 type="search"
-                aria-label={t.search}
                 placeholder={t.search}
                 autoComplete="off"
                 value={query}
@@ -139,6 +151,11 @@ export function TeamosChoice(props: StepProps) {
               </p>
             )}
             {list.data?.truncated && <p className="text-caption text-text-secondary">{t.truncated}</p>}
+            {choiceError && (
+              <p id="database-error" role="alert" className="text-caption text-error-fg">
+                {choiceError}
+              </p>
+            )}
             <div className="max-h-56 space-y-1 overflow-y-auto">
               {shown.map((d) => (
                 <label key={d.id} className="flex min-h-6 items-start gap-2 text-body">
@@ -150,6 +167,7 @@ export function TeamosChoice(props: StepProps) {
                     onChange={() => {
                       setPicked(d.id);
                       setFound(undefined);
+                      setChoiceError(undefined);
                       setLinkError(undefined);
                     }}
                   />

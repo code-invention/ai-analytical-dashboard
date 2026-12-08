@@ -102,6 +102,8 @@ const resume = async (name: string) => {
   await userEvent.click(button);
   return { button, dialog: await screen.findByRole('dialog') };
 };
+// The card offers step 3 only without a saved selection: render the dialog at step 3 over the saved card.
+const dialogAtStep3 = async () => ({ dialog: await screen.findByRole('dialog') });
 const heading = (name: string) => screen.getByRole('heading', { level: 2, name });
 const PUT_TEAMOS = 'PUT /api/admin/connectors/teamos';
 const PUT_JIRA = 'PUT /api/admin/connectors/jira';
@@ -178,6 +180,10 @@ it('[REQ-091] Next without a choice asks for one and saves nothing', async () =>
   await within(dialog).findAllByRole('radio');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(within(dialog).getByText('Select a database or paste a link.')).toBeInTheDocument();
+  // The list is what is missing: the error belongs to the list, and the focus goes to its first control.
+  expect(within(dialog).getByRole('group', { name: 'Projects database' })).toHaveAccessibleDescription('Select a database or paste a link.');
+  expect(within(dialog).getByLabelText('Or paste a Notion link')).not.toHaveAttribute('aria-invalid');
+  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
   expect(writes()).toEqual([]);
 });
 
@@ -423,7 +429,7 @@ it('[REQ-092] "Start now" that answers 409 leaves the confirmation and says why'
   const { dialog } = await resume('HubSpot');
   await userEvent.click(await within(dialog).findByRole('button', { name: 'Start now' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Start import now' }));
-  expect(await within(dialog).findByText(/may be running already/)).toBeInTheDocument();
+  expect(await within(dialog).findByText(/cannot start the import now/)).toBeInTheDocument();
 });
 
 it.each([
@@ -633,4 +639,54 @@ it('[REQ-076] the close button closes the dialog while the "Start now" confirmat
   expect(within(dialog).getByText(/uses part of the request limit/)).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('[REQ-091] a saved Jira project that the list does not return stays in the save, and no removal happens without a warning', async () => {
+  const { writes } = setup([card('jira', { filters: { projects: ['ZZZ', 'AAA'] } })], {
+    [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key === 'AAA' }))),
+    [PUT_JIRA]: ok({ reconcileQueued: false }),
+    [WINDOW]: outside,
+  }, { source: 'jira', startAt: 'sync' });
+  const { dialog } = await dialogAtStep3();
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Beta' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB', 'ZZZ'] } }]);
+});
+
+it('[REQ-091] deselecting a listed saved Jira project warns about it only; the unlisted saved key stays in the save', async () => {
+  const { writes } = setup([card('jira', { filters: { projects: ['ZZZ', 'AAA', 'BBB'] } })], {
+    [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key !== 'TAL' }))),
+    [PUT_JIRA]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  }, { source: 'jira', startAt: 'sync' });
+  const { dialog } = await dialogAtStep3();
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Alpha' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('AIAD removes the stored data of Alpha at the next reconciliation.')).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
+  await within(dialog).findByText('The first import starts now.');
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB', 'ZZZ'] } }]);
+});
+
+it('[REQ-091] the Jira save is sorted: the same set in another click order sends the same list', async () => {
+  const { writes } = setup([card('jira')], {
+    [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: false }))),
+    [PUT_JIRA]: ok({ reconcileQueued: false }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('Jira');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Beta' }));
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Alpha' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await within(dialog).findByText('The first import starts now.');
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB'] } }]);
+});
+
+it('[REQ-092] inside business hours a scheduled import offers no "Start now"; a failed one does', async () => {
+  setup([card('hubspot', { firstImport: { state: 'scheduled', runAfter: '2026-12-08T17:00:00Z' } } as Partial<Connector>)], { [WINDOW]: inside }, { source: 'hubspot', startAt: 'import' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(/already scheduled/)).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument();
 });
