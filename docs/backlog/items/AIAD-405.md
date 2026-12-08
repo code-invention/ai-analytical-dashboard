@@ -2,7 +2,7 @@
 key: AIAD-405
 type: task
 title: Add "Link to a client" for an unlinked record on the client mapping screen
-status: backlog
+status: in_review
 parent: AIAD-29
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2905.8
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/313
 ---
 ## Goal
 An Admin links an unlinked source record to an AIAD client that exists already, with a "Link to a client" dialog on the client mapping screen (REQ-017).
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-405.md](../../tasks/AIAD-405.md) · Requirements: REQ-01
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (planner): Tech Lead 2026-12-08: label sprint-2; depends on AIAD-406 too (same files, avoids merge conflicts)
+- 2026-12-08: backlog -> in_progress
+- 2026-12-08: in_progress -> in_review

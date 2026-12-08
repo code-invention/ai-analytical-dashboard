@@ -1,7 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { ApiError, useDeleteClient, useRenameClient, type RegistryClient } from './api';
+import {
+  ApiError,
+  LinkError,
+  useDeleteClient,
+  useLinkRecord,
+  useRenameClient,
+  type RegistryClient,
+  type UnlinkedRecord,
+} from './api';
 import { mappingStrings as s } from './strings';
 
 interface Props {
@@ -131,6 +139,104 @@ export function DeleteDialog({ client, onClose, onDone, onGone }: Props) {
           {error}
         </p>
       )}
+    </Dialog>
+  );
+}
+
+interface LinkProps {
+  record: UnlinkedRecord;
+  clients: RegistryClient[];
+  onClose: () => void;
+  // The message goes to the toast of the screen.
+  onDone: (message: string) => void;
+  // The client or the record is gone, or another Admin linked the record: the screen reloads and explains it.
+  onStale: (message: string) => void;
+}
+
+export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkProps) {
+  const [clientId, setClientId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const select = useRef<HTMLSelectElement>(null);
+  const link = useLinkRecord();
+  const sorted = [...clients].sort((a, b) => a.name.localeCompare(b.name));
+
+  // A field error moves the focus to the field, also on a second submit of the same input.
+  const invalid = (message: string) => {
+    setError(message);
+    select.current?.focus();
+  };
+
+  // A close during the request would drop the result callbacks.
+  const close = () => {
+    if (!link.isPending) onClose();
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const client = clients.find((c) => c.id === clientId);
+    if (!client) return invalid(s.clientRequired);
+    setError(null);
+    link.mutate(
+      { clientId: client.id, record },
+      {
+        onSuccess: () => onDone(s.linked(record.name, client.name)),
+        onError: (err) => {
+          const status = err instanceof ApiError ? err.status : 0;
+          const title = err instanceof LinkError ? err.title : undefined;
+          if (status === 409) return onStale(s.alreadyLinked);
+          if (status === 404 && title === 'Source record not found') return onStale(s.linkRecordGone);
+          if (status === 404) return onStale(s.linkClientGone);
+          invalid(status === 422 ? s.linkInvalid : s.failed);
+        },
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      title={s.linkTitle}
+      onRequestClose={close}
+      footer={
+        <>
+          <Button variant="secondary" aria-disabled={link.isPending || undefined} onClick={close}>
+            {s.cancel}
+          </Button>
+          <Button type="submit" form="link-record" loading={link.isPending}>
+            {s.link}
+          </Button>
+        </>
+      }
+    >
+      <form id="link-record" onSubmit={submit} noValidate>
+        <p className="mb-3">{s.linkIntro(record.name)}</p>
+        <label htmlFor="link-client" className="mb-1.5 block text-label text-text-primary">
+          {s.clientSelectLabel}
+        </label>
+        <select
+          id="link-client"
+          ref={select}
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'link-client-error' : undefined}
+          className={`block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
+            error ? 'border-error' : 'border-border-control hover:border-border-strong'
+          }`}
+        >
+          <option value="">{s.clientSelectPlaceholder}</option>
+          {sorted.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {error && (
+          <p id="link-client-error" role="alert" className="mt-1.5 text-caption text-error-fg">
+            {error}
+          </p>
+        )}
+      </form>
     </Dialog>
   );
 }
