@@ -187,6 +187,108 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
 });
 
+const waiting = 'AIAD creates the standard dashboards after the first import.';
+
+function prebuiltApi(initial: string, retryStatus = 202, afterRetry = retryStatus === 202 ? 'pending' : initial) {
+  let state = initial;
+  const base = fakeApi();
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state });
+    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (path === '/api/admin/prebuilt-dashboards/retry') {
+      state = afterRetry;
+      if (retryStatus !== 202) return new Response(null, { status: retryStatus });
+      return Response.json({ state }, { status: 202 });
+    }
+    return base(path);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return Object.assign(fetchMock, { setState: (next: string) => void (state = next) });
+}
+
+it.each([
+  ['none', waiting],
+  ['pending', waiting],
+  ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
+])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
+  prebuiltApi(state);
+  const { container } = renderPage();
+  // The loading skeleton is a status too, so the notice is the status that holds the text.
+  const notice = within((await screen.findByText(text)).closest('[role="status"]') as HTMLElement);
+  expect(notice.queryByRole('button')).not.toBeInTheDocument();
+  expect(notice.queryByRole('link')).not.toBeInTheDocument();
+  expect(notice.getByText(text).closest('[role="status"]')?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
+  const fetchMock = prebuiltApi('failed');
+  const { container } = renderPage();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
+  expect((await axe(container)).violations).toEqual([]);
+  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(waiting)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/admin/prebuilt-dashboards/retry',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it('[REQ-094] a failed retry keeps the error and the button, and says so', async () => {
+  prebuiltApi('failed', 500);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('AIAD could not start a new try. Try again later.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+it('[REQ-094] the notice stays out of the page when the state does not load', async () => {
+  const base = fakeApi();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      path === '/api/admin/prebuilt-dashboards' ? new Response(null, { status: 500 }) : base(path),
+    ),
+  );
+  renderPage();
+  expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
+  expect(screen.queryByText(/standard dashboards/)).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a 409 on retry refetches the state and shows the pending text', async () => {
+  prebuiltApi('failed', 409, 'pending');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(waiting)).toBeInTheDocument();
+  expect(screen.queryByText('AIAD could not start a new try. Try again later.')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] [REQ-076] after "Try again" the focus moves to the notice, and the pending text is a status', async () => {
+  prebuiltApi('failed');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  const text = await screen.findByText(waiting);
+  const notice = text.closest('[role="status"]') as HTMLElement;
+  expect(notice).toBeInTheDocument();
+  await waitFor(() => expect(notice.parentElement).toHaveFocus());
+});
+
+it('[REQ-094] a pending state refetches every 15 seconds until the job ends', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const api = prebuiltApi('pending');
+    renderPage();
+    await screen.findByText(waiting);
+    api.setState('created');
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(await screen.findByText(/The standard dashboards are ready/)).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
   fakeApi();
   renderPage();

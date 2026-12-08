@@ -159,6 +159,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/prebuilt-dashboards', (route) => route.fulfill({ json: { state: 'none' } }));
       await page.route('**/api/admin/registry/clients/review**', (route) => route.fulfill({ json: { records: [] } }));
     }
     if ('signedInWithoutGroup' in rest)
