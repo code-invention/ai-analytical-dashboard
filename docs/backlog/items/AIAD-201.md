@@ -3,7 +3,7 @@ key: AIAD-201
 type: task
 title: "Add the Data sources overview API: status, last successful sync, record
   counts, first-import state and run history"
-status: in_review
+status: done
 parent: AIAD-365
 labels:
   - backend
@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-201.md](../../tasks/AIAD-201.md) · Requirements: REQ-08
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
 - 2026-12-08: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/283
+- 2026-12-08 (orchestrator): in_review -> done
