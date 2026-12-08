@@ -69,8 +69,8 @@ export const reviewStrings = {
   columnName: 'Name',
   selectRecord: (name: string) => `Select ${name}`,
   groupHint: 'These names look alike. AIAD creates one client and suggests the others as links.',
-  lookalike: (name: string) => `Looks like the client ${name}`,
-  existing: (name: string) => `Already an AIAD client: ${name}`,
+  lookalike: (name: string) => `This name looks like ${name}. AIAD creates one client and suggests this record as a link.`,
+  existing: (name: string) => `Looks like the client ${name}`,
   noneTitle: 'No records to review',
   noneBody: 'Every client record has a client or a link already.',
   loadFailedTitle: 'Could not load the records.',
@@ -81,5 +81,8 @@ export const reviewStrings = {
   summary: (created: number, unchanged: number) =>
     `AIAD created ${created} ${created === 1 ? 'client' : 'clients'}. ${unchanged} ${unchanged === 1 ? 'record' : 'records'} did not change.`,
   createFailed: 'Could not create the clients. Try again in a moment.',
+  createRejected: 'AIAD could not accept this selection. Change the selection or reload the page.',
+  createPartial: (created: number) =>
+    `AIAD created ${created} ${created === 1 ? 'client' : 'clients'} before the error. The list shows the records that are left.`,
   unknownSource: 'This source has no client records to review.',
 };

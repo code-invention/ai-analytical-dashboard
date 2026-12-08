@@ -7,12 +7,13 @@ import { useMe } from '@/api/me';
 import { isReviewSource } from '@/features/data-sources/api';
 import { ReviewClients } from '@/features/data-sources/ReviewClients';
 import { reviewStrings as s } from '@/features/data-sources/strings';
+import { strings } from '@/strings';
 
 // The API answers 403 to a non-Admin, so the page does not even try to load for one.
 function ReviewClientsPage() {
   const me = useMe();
   const { source } = reviewClientsRoute.useParams();
-  if (!me.data || !('roles' in me.data) || !me.data.roles.includes('admin')) return <NoAccessPage />;
+  if (!me.data || !('roles' in me.data) || !me.data.roles.includes('admin')) return <NoAccessPage title={strings.adminOnlyTitle} description={strings.adminOnlyBody} showSignIn={false} />;
   if (!isReviewSource(source))
     return (
       <>

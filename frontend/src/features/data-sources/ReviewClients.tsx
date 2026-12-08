@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { ToastProvider, useToast } from '@/components/ui/toast';
-import { useClientReview, useCreateClients, type ReviewSource } from './api';
+import { CreateClientsError, useClientReview, useCreateClients, type ReviewSource } from './api';
 import { dataSourcesStrings, reviewStrings as s } from './strings';
 
 function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }) {
@@ -44,7 +44,20 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
         setChosen(null);
         toast.success(text);
       },
-      onError: () => toast.error(s.createFailed),
+      onError: (error) => {
+        const failure = error instanceof CreateClientsError ? error : null;
+        const text = [
+          failure?.status != null && failure.status >= 400 && failure.status < 500 ? s.createRejected : s.createFailed,
+          failure && failure.created > 0 ? s.createPartial(failure.created) : null,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        if (failure && failure.created > 0) {
+          setSummary(text);
+          setChosen(null);
+        }
+        toast.error(text);
+      },
     });
 
   return (

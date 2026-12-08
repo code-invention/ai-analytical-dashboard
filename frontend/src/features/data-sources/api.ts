@@ -53,16 +53,42 @@ export const useClientReview = (tenantId: string, source: ReviewSource, enabled 
     retry: false,
   });
 
+// The API accepts at most 500 IDs per call (FromSourceBody.sourceIds).
+export const CREATE_BATCH_SIZE = 500;
+
+export class CreateClientsError extends Error {
+  constructor(
+    readonly status: number | null,
+    readonly created: number,
+    readonly unchanged: number,
+  ) {
+    super('Could not create the clients');
+  }
+}
+
 export function useCreateClients(tenantId: string, source: ReviewSource) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sourceIds: string[]) =>
-      apiJson<{ created: number; unchanged: number }>('/api/admin/registry/clients/from-source', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, sourceIds }),
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: reviewKey(tenantId, source) }),
+    mutationFn: async (sourceIds: string[]) => {
+      let created = 0;
+      let unchanged = 0;
+      for (let i = 0; i < sourceIds.length; i += CREATE_BATCH_SIZE) {
+        try {
+          const batch = await apiJson<{ created: number; unchanged: number }>('/api/admin/registry/clients/from-source', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source, sourceIds: sourceIds.slice(i, i + CREATE_BATCH_SIZE) }),
+          });
+          created += batch.created;
+          unchanged += batch.unchanged;
+        } catch (error) {
+          throw new CreateClientsError(error instanceof ApiError ? error.status : null, created, unchanged);
+        }
+      }
+      return { created, unchanged };
+    },
+    // Also after a failed batch: earlier batches already created clients.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: reviewKey(tenantId, source) }),
   });
 }
 

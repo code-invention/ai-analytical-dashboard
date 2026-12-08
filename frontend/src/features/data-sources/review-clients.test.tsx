@@ -1,12 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import userEvent from '@testing-library/user-event';
-import { axe } from 'jest-axe';
-import { afterEach, expect, it, vi } from 'vitest';
-import { makeRouter } from '@/router';
-import { SourceCard } from './SourceCard';
-import type { Connector } from './api';
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import { afterEach, expect, it, vi } from "vitest";
+import { makeRouter } from "@/router";
+import { SourceCard } from "./SourceCard";
+import type { Connector } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,40 +15,40 @@ const base = {
   lastSuccessAt: null,
   lastRun: null,
   counts: {},
-  firstImport: { state: 'none', runAfter: null },
+  firstImport: { state: "none", runAfter: null },
 };
 const connector = (over: Partial<Connector>): Connector =>
-  ({ source: 'teamos', status: 'connected', ...base, ...over }) as Connector;
+  ({ source: "teamos", status: "connected", ...base, ...over }) as Connector;
 
 // Anonymised from the AIAD-327 case.
 const records = [
   {
-    sourceId: 'a1',
-    name: 'Example Client GmbH',
-    group: 'g1',
+    sourceId: "a1",
+    name: "Example Client GmbH",
+    group: "g1",
     selected: true,
     hint: null,
   },
   {
-    sourceId: 'a2',
-    name: 'Example-Client GmbH',
-    group: 'g1',
+    sourceId: "a2",
+    name: "Example-Client GmbH",
+    group: "g1",
     selected: false,
-    hint: { kind: 'lookalike', name: 'Example Client GmbH' },
+    hint: { kind: "lookalike", name: "Example Client GmbH" },
   },
   {
-    sourceId: 'b1',
-    name: 'Sample AG',
-    group: 'g2',
+    sourceId: "b1",
+    name: "Sample AG",
+    group: "g2",
     selected: true,
     hint: null,
   },
   {
-    sourceId: 'c1',
-    name: 'Demo KG',
-    group: 'g3',
+    sourceId: "c1",
+    name: "Demo KG",
+    group: "g3",
     selected: false,
-    hint: { kind: 'existing_client', clientName: 'Demo KG' },
+    hint: { kind: "existing_client", clientName: "Demo KG" },
   },
 ];
 
@@ -60,24 +60,26 @@ function fakeApi(
   } = {},
 ) {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/me')
+    if (path === "/api/me")
       return Response.json({
-        userId: 'u1',
-        activeTenant: { id: 't', name: 'T' },
-        roles: ['admin'],
-        tenants: [{ id: 't', name: 'T', roles: ['admin'] }],
+        userId: "u1",
+        activeTenant: { id: "t", name: "T" },
+        roles: ["admin"],
+        tenants: [{ id: "t", name: "T", roles: ["admin"] }],
       });
-    if (path === '/api/freshness') return Response.json([]);
-    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
-    if (path === '/api/admin/connectors') return Response.json(opts.connectors ?? [connector({})]);
-    if (path.startsWith('/api/admin/registry/clients/review')) return opts.review?.() ?? Response.json({ records });
-    if (path === '/api/admin/registry/clients/from-source')
+    if (path === "/api/freshness") return Response.json([]);
+    if (path === "/api/auth/csrf") return Response.json({ token: "x" });
+    if (path === "/api/admin/connectors")
+      return Response.json(opts.connectors ?? [connector({})]);
+    if (path.startsWith("/api/admin/registry/clients/review"))
+      return opts.review?.() ?? Response.json({ records });
+    if (path === "/api/admin/registry/clients/from-source")
       return opts.post?.() ?? Response.json({ created: 2, unchanged: 1 });
-    if (path === '/api/admin/connectors/teamos/sync' && init?.method === 'POST')
+    if (path === "/api/admin/connectors/teamos/sync" && init?.method === "POST")
       return new Response(null, { status: 202 });
     return new Response(null, { status: 404 });
   });
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
@@ -90,24 +92,26 @@ function renderAt(path: string) {
   );
 }
 
-const PAGE = '/admin/data-sources/teamos/review-clients';
+const PAGE = "/admin/data-sources/teamos/review-clients";
 
-it('[REQ-093] a finished import shows one result line with the Berlin end time and the counts', () => {
+it("[REQ-093] a finished import shows one result line with the Berlin end time and the counts", () => {
   render(
     <SourceCard
       connector={connector({
-        source: 'moco',
+        source: "moco",
         firstImport: {
-          state: 'succeeded',
+          state: "succeeded",
           runAfter: null,
-          endedAt: '2026-12-08T18:42:00Z',
+          endedAt: "2026-12-08T18:42:00Z",
           counts: { time_entry: 1234, user: 56, absence: 78 },
         },
       })}
     />,
   );
   expect(
-    screen.getByText('Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.'),
+    screen.getByText(
+      "Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.",
+    ),
   ).toBeInTheDocument();
 });
 
@@ -116,16 +120,16 @@ it('[REQ-093] a failed import shows "Sync failed", the cause and "Try again", wh
   render(
     <SourceCard
       connector={connector({
-        status: 'connected',
-        firstImport: { state: 'failed', runAfter: null },
-        lastRun: { status: 'failed', message: 'The source did not answer.' },
+        status: "connected",
+        firstImport: { state: "failed", runAfter: null },
+        lastRun: { status: "failed", message: "The source did not answer." },
       })}
       onRetry={onRetry}
     />,
   );
-  expect(screen.getByText('Sync failed')).toBeInTheDocument();
-  expect(screen.getByText('The source did not answer.')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(screen.getByText("Sync failed")).toBeInTheDocument();
+  expect(screen.getByText("The source did not answer.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onRetry).toHaveBeenCalled();
 });
 
@@ -133,19 +137,21 @@ it('[REQ-093] "Try again" on the page posts a backfill sync', async () => {
   const fetchMock = fakeApi({
     connectors: [
       connector({
-        firstImport: { state: 'failed', runAfter: null },
-        lastRun: { status: 'failed', message: 'Stopped.' },
+        firstImport: { state: "failed", runAfter: null },
+        lastRun: { status: "failed", message: "Stopped." },
       }),
     ],
   });
-  renderAt('/admin/data-sources');
-  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  renderAt("/admin/data-sources");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Try again" }),
+  );
   await waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/admin/connectors/teamos/sync',
+      "/api/admin/connectors/teamos/sync",
       expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ kind: 'backfill' }),
+        method: "POST",
+        body: JSON.stringify({ kind: "backfill" }),
       }),
     ),
   );
@@ -153,87 +159,221 @@ it('[REQ-093] "Try again" on the page posts a backfill sync', async () => {
 
 it('[REQ-093] the card offers "Review clients (n)" and it opens the review route', async () => {
   fakeApi();
-  renderAt('/admin/data-sources');
-  const link = await screen.findByRole('link', {
-    name: 'Review clients (4) from TeamOS',
+  renderAt("/admin/data-sources");
+  const link = await screen.findByRole("link", {
+    name: "Review clients (4) from TeamOS",
   });
-  expect(link).toHaveAttribute('href', PAGE);
+  expect(link).toHaveAttribute("href", PAGE);
   await userEvent.click(link);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Review clients' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Review clients" }),
+  ).toBeInTheDocument();
 });
 
-it('[REQ-093] the card shows no review link when no record is unlinked', async () => {
+it("[REQ-093] the card shows no review link when no record is unlinked", async () => {
   fakeApi({ review: () => Response.json({ records: [] }) });
-  renderAt('/admin/data-sources');
-  await screen.findByRole('heading', { name: 'TeamOS' });
-  await waitFor(() => expect(screen.queryByText(/Review clients/)).not.toBeInTheDocument());
+  renderAt("/admin/data-sources");
+  await screen.findByRole("heading", { name: "TeamOS" });
+  await waitFor(() =>
+    expect(screen.queryByText(/Review clients/)).not.toBeInTheDocument(),
+  );
 });
 
-it('[REQ-093] [REQ-076] two look-alike records form one group with the hint and only the first is selected', async () => {
+it("[REQ-093] [REQ-076] two look-alike records form one group with the hint and only the first is selected", async () => {
   fakeApi();
   const { container } = renderAt(PAGE);
-  const first = await screen.findByRole('checkbox', {
-    name: 'Select Example Client GmbH',
+  const first = await screen.findByRole("checkbox", {
+    name: "Select Example Client GmbH",
   });
-  const second = screen.getByRole('checkbox', {
-    name: 'Select Example-Client GmbH',
+  const second = screen.getByRole("checkbox", {
+    name: "Select Example-Client GmbH",
   });
   expect(first).toBeChecked();
   expect(second).not.toBeChecked();
   expect(first).toHaveAccessibleDescription(
-    'These names look alike. AIAD creates one client and suggests the others as links.',
+    "These names look alike. AIAD creates one client and suggests the others as links.",
   );
-  expect(second).toHaveAccessibleDescription('Looks like the client Example Client GmbH');
-  expect(screen.getByRole('checkbox', { name: 'Select Demo KG' })).toHaveAccessibleDescription(
-    'Already an AIAD client: Demo KG',
+  expect(second).toHaveAccessibleDescription(
+    "This name looks like Example Client GmbH. AIAD creates one client and suggests this record as a link.",
   );
+  expect(
+    screen.getByRole("checkbox", { name: "Select Demo KG" }),
+  ).toHaveAccessibleDescription("Looks like the client Demo KG");
   expect((await axe(container)).violations).toEqual([]);
 });
 
-it('[REQ-093] the main action sends the selection and shows the API counts as toast and summary', async () => {
+it("[REQ-093] the main action sends the selection and shows the API counts as toast and summary", async () => {
   const fetchMock = fakeApi();
   renderAt(PAGE);
-  await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Demo KG' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Create clients from TeamOS' }));
-  const call = fetchMock.mock.calls.find(([path]) => path === '/api/admin/registry/clients/from-source')!;
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Select Demo KG" }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  const call = fetchMock.mock.calls.find(
+    ([path]) => path === "/api/admin/registry/clients/from-source",
+  )!;
   expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({
-    source: 'teamos',
-    sourceIds: ['a1', 'b1', 'c1'],
+    source: "teamos",
+    sourceIds: ["a1", "b1", "c1"],
   });
-  const summary = 'AIAD created 2 clients. 1 record did not change.';
+  const summary = "AIAD created 2 clients. 1 record did not change.";
   const status = await screen.findAllByText(summary);
   expect(status).toHaveLength(2);
 });
 
-it('[REQ-093] the main action is off with no selection, and a failed call shows an error toast', async () => {
+it("[REQ-093] the main action is off with no selection, and a failed call shows an error toast", async () => {
   fakeApi({ post: () => new Response(null, { status: 500 }) });
   renderAt(PAGE);
-  const action = await screen.findByRole('button', {
-    name: 'Create clients from TeamOS',
+  const action = await screen.findByRole("button", {
+    name: "Create clients from TeamOS",
   });
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Select Example Client GmbH' }));
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Select Sample AG' }));
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Select Example Client GmbH" }),
+  );
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Select Sample AG" }),
+  );
   expect(action).toBeDisabled();
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Select Sample AG' }));
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Select Sample AG" }),
+  );
   await userEvent.click(action);
-  expect(await screen.findByText('Could not create the clients. Try again in a moment.')).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      "Could not create the clients. Try again in a moment.",
+    ),
+  ).toBeInTheDocument();
 });
 
-it('[REQ-093] the page shows the empty, error and unknown-source states', async () => {
+it("[REQ-093] the page shows the empty, error and unknown-source states", async () => {
   fakeApi({ review: () => Response.json({ records: [] }) });
   const first = renderAt(PAGE);
-  expect(await screen.findByRole('heading', { name: 'No records to review' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "No records to review" }),
+  ).toBeInTheDocument();
   first.unmount();
   let fail = true;
   fakeApi({
-    review: () => (fail ? new Response(null, { status: 500 }) : Response.json({ records })),
+    review: () =>
+      fail ? new Response(null, { status: 500 }) : Response.json({ records }),
   });
   const second = renderAt(PAGE);
-  const alert = (await screen.findByText('Could not load the records.')).closest('[role="alert"]') as HTMLElement;
+  const alert = (
+    await screen.findByText("Could not load the records.")
+  ).closest('[role="alert"]') as HTMLElement;
   fail = false;
-  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByRole('checkbox', { name: 'Select Sample AG' })).toBeInTheDocument();
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  expect(
+    await screen.findByRole("checkbox", { name: "Select Sample AG" }),
+  ).toBeInTheDocument();
   second.unmount();
-  renderAt('/admin/data-sources/jira/review-clients');
-  expect(await screen.findByText('This source has no client records to review.')).toBeInTheDocument();
+  renderAt("/admin/data-sources/jira/review-clients");
+  expect(
+    await screen.findByText("This source has no client records to review."),
+  ).toBeInTheDocument();
+});
+
+const many = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    sourceId: `m${i}`,
+    name: `Client ${i}`,
+    group: `g${i}`,
+    selected: true,
+    hint: null,
+  }));
+const bodyOf = (call: unknown[]) =>
+  JSON.parse((call[1] as RequestInit).body as string) as {
+    sourceIds: string[];
+  };
+const posts = (fetchMock: ReturnType<typeof fakeApi>) =>
+  fetchMock.mock.calls.filter(
+    ([path]) => path === "/api/admin/registry/clients/from-source",
+  );
+
+it("[REQ-093] a selection of more than 500 records goes in batches of 500 or fewer and the summary adds them up", async () => {
+  const fetchMock = fakeApi({
+    review: () => Response.json({ records: many(1201) }),
+    post: () => Response.json({ created: 400, unchanged: 1 }),
+  });
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  await screen.findAllByText(
+    "AIAD created 1200 clients. 3 records did not change.",
+  );
+  const calls = posts(fetchMock);
+  expect(calls).toHaveLength(3);
+  expect(calls.map((c) => bodyOf(c).sourceIds.length)).toEqual([500, 500, 201]);
+});
+
+it("[REQ-093] a failed later batch stops, tells how many clients AIAD created and refreshes the list", async () => {
+  let n = 0;
+  const fetchMock = fakeApi({
+    review: () => Response.json({ records: many(600) }),
+    post: () =>
+      ++n === 1
+        ? Response.json({ created: 500, unchanged: 0 })
+        : new Response(null, { status: 500 }),
+  });
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  expect(
+    (
+      await screen.findAllByText(
+        /Try again in a moment\. AIAD created 500 clients before the error\./,
+      )
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(posts(fetchMock)).toHaveLength(2);
+  const reviews = () =>
+    fetchMock.mock.calls.filter(([p]) =>
+      String(p).startsWith("/api/admin/registry/clients/review"),
+    );
+  await waitFor(() => expect(reviews().length).toBeGreaterThan(1));
+});
+
+it('[REQ-093] a 4xx answer shows its own message, not "try again in a moment"', async () => {
+  fakeApi({ post: () => new Response(null, { status: 422 }) });
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  expect(
+    await screen.findByText(
+      "AIAD could not accept this selection. Change the selection or reload the page.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Try again in a moment/)).not.toBeInTheDocument();
+});
+
+it("[REQ-093] a management user sees the Admin-only message and the review API is never called", async () => {
+  const fetchMock = fakeApi();
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) =>
+    path === "/api/me"
+      ? Response.json({
+          userId: "u2",
+          activeTenant: { id: "t", name: "T" },
+          roles: ["management"],
+          tenants: [{ id: "t", name: "T", roles: ["management"] }],
+        })
+      : base(path, init),
+  );
+  renderAt(PAGE);
+  expect(
+    await screen.findByText("Only Admins can open this page."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /sign in/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetchMock.mock.calls.some(([p]) => String(p).includes("/clients/review")),
+  ).toBe(false);
 });
