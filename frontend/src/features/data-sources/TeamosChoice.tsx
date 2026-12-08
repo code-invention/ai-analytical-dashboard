@@ -28,7 +28,7 @@ export function TeamosChoice(props: StepProps) {
   const { saving, error, setError, save } = useSave(props);
   const mounted = useMounted();
 
-  useRefocus(pending === null, root, headingRef);
+  useRefocus(pending === 'link' || pending === 'removal', root, headingRef);
   useGuard(guardRef, pending === 'checking' || saving, pending && pending !== 'checking' && !saving ? () => setPending(null) : undefined);
 
   const databases = list.data?.databases ?? [];
@@ -148,12 +148,22 @@ export function TeamosChoice(props: StepProps) {
                   />
                   <span>
                     {d.title}
-                    {d.parentTitle && <span className="text-text-secondary"> {t.inParent(d.parentTitle)}</span>}
+                    {d.parentTitle && (
+                      <>
+                        {' '}
+                        <span className="text-text-secondary">{t.inParent(d.parentTitle)}</span>
+                      </>
+                    )}
                   </span>
                 </label>
               ))}
             </div>
           </fieldset>
+        )}
+        {error && (
+          <p role="alert" className="text-body text-error-fg">
+            {error}
+          </p>
         )}
         <LinkField value={link} error={linkError} onChange={(v) => { setLink(v); setLinkError(undefined); }} />
       </div>

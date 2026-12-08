@@ -21,7 +21,7 @@ export function JiraChoice(props: StepProps) {
   const [empty, setEmpty] = useState(false);
   const [removal, setRemoval] = useState(false);
   const { saving, error, save } = useSave(props);
-  useRefocus(!removal, root, headingRef);
+  useRefocus(removal, root, headingRef);
   useGuard(guardRef, saving, removal && !saving ? () => setRemoval(false) : undefined);
 
   const projects = list.data ?? [];

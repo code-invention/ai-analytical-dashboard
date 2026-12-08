@@ -28,7 +28,7 @@ export function FirstImportStep({ source, tenantId, guardRef, footerEl, headingR
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  useRefocus(!confirming, root, headingRef);
+  useRefocus(confirming, root, headingRef);
   useGuard(guardRef, busy, confirming && !busy ? () => setConfirming(false) : undefined);
 
   const name = s.sourceName(source);

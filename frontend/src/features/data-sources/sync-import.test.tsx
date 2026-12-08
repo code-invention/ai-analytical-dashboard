@@ -1,0 +1,546 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { makeRouter } from '@/router';
+import type { Connector, SourceId } from './api';
+import { ConnectDialog } from './ConnectDialog';
+import type { StartStep } from './sync';
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
+afterEach(() => vi.unstubAllGlobals());
+
+type Reply = { status: number; body?: unknown };
+const ok = (body: unknown, status = 200): Reply => ({ status, body });
+const OLD = 'abcdefabcdefabcdefabcdefabcdef12';
+
+const card = (source: string, extra: Partial<Connector> = {}) =>
+  ({
+    source,
+    status: 'connected',
+    paused: false,
+    lastSuccessAt: null,
+    lastRun: null,
+    counts: {},
+    filters: {},
+    firstImport: { state: 'none', runAfter: null },
+    ...extra,
+  }) as Connector;
+const databases = (n: number, truncated = false) =>
+  ok({
+    databases: Array.from({ length: n }, (_, i) => ({
+      id: `id-${i}`,
+      title: `Database ${i + 1}`,
+      parentTitle: i % 2 ? 'Team space' : null,
+    })),
+    truncated,
+  });
+const projects = [
+  { key: 'AAA', name: 'Alpha', selected: false, selectable: true },
+  { key: 'BBB', name: 'Beta', selected: false, selectable: true },
+  { key: 'TAL', name: 'Talent', selected: false, selectable: false },
+];
+const inside = ok({ insideBusinessHours: true, startsAt: '2026-12-08T18:00:00+01:00' });
+const outside = ok({ insideBusinessHours: false, startsAt: '2026-12-08T20:00:00+01:00' });
+
+type Routes = Record<string, Reply | ((init?: RequestInit) => Reply | Promise<Reply>)>;
+interface Direct {
+  source: SourceId;
+  startAt: StartStep;
+  filters?: Record<string, unknown>;
+}
+
+// `direct` renders the dialog alone, for a state that no card can open (a saved selection at step 3).
+function setup(cards: Connector[], routes: Routes, direct?: Direct) {
+  const calls: { key: string; body: unknown }[] = [];
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${path}`;
+    if (path === '/api/me') {
+      const t = { id: 't', name: 'T', roles: ['admin'] };
+      return Response.json({ userId: 'u1', activeTenant: t, roles: ['admin'], tenants: [t] });
+    }
+    if (path === '/api/freshness') return Response.json([]);
+    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (key === 'GET /api/admin/connectors') return Response.json(cards);
+    const route = routes[key];
+    if (!route) return new Response(null, { status: 404 });
+    calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const reply = typeof route === 'function' ? await route(init) : route;
+    return Response.json(reply.body ?? {}, { status: reply.status });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const client = new QueryClient();
+  const onClose = vi.fn();
+  if (direct) {
+    render(
+      <QueryClientProvider client={client}>
+        <ConnectDialog tenantId="t" onClose={onClose} {...direct} />
+      </QueryClientProvider>,
+    );
+  } else {
+    const router = makeRouter(createMemoryHistory({ initialEntries: ['/admin/data-sources'] }));
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+  }
+  return { onClose, writes: () => calls.filter((c) => !c.key.startsWith('GET')) };
+}
+
+const resume = async (name: string) => {
+  const button = await screen.findByRole('button', { name: `Continue setup of ${name}` });
+  await userEvent.click(button);
+  return { button, dialog: await screen.findByRole('dialog') };
+};
+const heading = (name: string) => screen.getByRole('heading', { level: 2, name });
+const PUT_TEAMOS = 'PUT /api/admin/connectors/teamos';
+const PUT_JIRA = 'PUT /api/admin/connectors/jira';
+const LIST = 'GET /api/admin/connectors/teamos/databases';
+const JIRA_LIST = 'GET /api/admin/connectors/jira/projects';
+const SYNC = (s: string) => `POST /api/admin/connectors/${s}/sync`;
+const WINDOW = 'GET /api/admin/connectors/first-import-window';
+const LINK = 'POST /api/admin/connectors/teamos/resolve-link';
+const puts = (writes: { key: string }[]) => writes.filter((w) => w.key.startsWith('PUT'));
+
+it('[REQ-091] [REQ-076] 12 databases: the search filters by title, a live region counts, no ID shows, the heading has the focus', async () => {
+  setup([card('teamos')], { [LIST]: databases(12) });
+  const { dialog } = await resume('TeamOS');
+  expect(heading('Connect TeamOS: Choose what to sync')).toHaveFocus();
+  expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+  await within(dialog).findByRole('radio', { name: /Database 1$/ });
+  expect(within(dialog).getAllByRole('radio')).toHaveLength(12);
+  expect(within(dialog).getByRole('radio', { name: /Database 2 in Team space/ })).toBeInTheDocument();
+  expect(dialog.textContent).not.toMatch(/id-\d/);
+  expect(within(dialog).getByRole('status')).toHaveTextContent('12 databases');
+  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Search by title' }), 'database 12');
+  expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
+  expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 12 databases');
+  await userEvent.type(within(dialog).getByRole('searchbox'), 'zzz');
+  expect(within(dialog).getByRole('status')).toHaveTextContent('No database has this title.');
+});
+
+it('[REQ-091] 10 databases show no search field', async () => {
+  setup([card('teamos')], { [LIST]: databases(10) });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
+});
+
+it('[REQ-091] a list cut at 500 databases says so and the search still works', async () => {
+  setup([card('teamos')], { [LIST]: databases(520, true) });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  expect(within(dialog).getByText(/first 500 databases/)).toBeInTheDocument();
+  await userEvent.type(within(dialog).getByRole('searchbox'), 'database 519');
+  expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
+}, 20000);
+
+it('[REQ-091] with no database the step shows the sharing help and "Refresh" loads the list again', async () => {
+  let shown = databases(0);
+  setup([card('teamos')], { [LIST]: () => shown });
+  const { dialog } = await resume('TeamOS');
+  expect(await within(dialog).findByText('AIAD cannot see a database.')).toBeInTheDocument();
+  expect(within(dialog).getByText(/share the projects database with the AIAD integration/)).toBeInTheDocument();
+  shown = databases(2);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Refresh' }));
+  expect(await within(dialog).findAllByRole('radio')).toHaveLength(2);
+});
+
+it('[REQ-091] a list choice saves the projects database and opens step 4 with the focus on its heading', async () => {
+  const { writes } = setup([card('teamos')], {
+    [LIST]: databases(3),
+    [PUT_TEAMOS]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('TeamOS');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-0' } }]);
+  expect(heading('Connect TeamOS: First import')).toHaveFocus();
+});
+
+it('[REQ-091] Next without a choice asks for one and saves nothing', async () => {
+  const { writes } = setup([card('teamos')], { [LIST]: databases(3) });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('Select a database or paste a link.')).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+});
+
+it('[REQ-091] a pasted link that opens a page shows the API message and saves nothing', async () => {
+  const message = 'This link opens a page, not a database. Open the projects database in Notion and copy its link.';
+  const { writes } = setup([card('teamos')], {
+    [LIST]: databases(2),
+    [LINK]: ok({ failureClass: 'not_a_database', message }, 422),
+  });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/page');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Or paste a Notion link')).toHaveAttribute('aria-invalid', 'true');
+  expect(puts(writes())).toEqual([]);
+});
+
+it('[REQ-091] [REQ-076] a pasted link of a database shows its title; "Change link" returns the focus to the first field; "Use this database" saves', async () => {
+  const { writes } = setup([card('teamos')], {
+    [LIST]: databases(2),
+    [LINK]: ok({ id: 'id-link', title: 'Client projects' }),
+    [PUT_TEAMOS]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  await userEvent.click(within(dialog).getByLabelText('Or paste a Notion link'));
+  await userEvent.paste('https://example.test/database');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  const use = await within(dialog).findByRole('button', { name: 'Use this database' });
+  expect(within(dialog).getByText('Use the database "Client projects"?')).toBeInTheDocument();
+  expect(use).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Change link' }));
+  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Use this database' }));
+  await within(dialog).findByText('The first import starts now.');
+  expect(puts(writes())).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-link' } }]);
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [409, /connect TeamOS again/],
+  [502, /could not read the databases from TeamOS/],
+  [503, /TeamOS limits requests/],
+  [500, /could not load the databases/],
+])('[REQ-091] the database list answers %s with a plain message and "Try again"', async (status, text) => {
+  setup([card('teamos')], { [LIST]: ok({}, status) });
+  const { dialog } = await resume('TeamOS');
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [409, /connect TeamOS again/],
+  [503, /TeamOS limits requests/],
+  [502, /could not check the link/],
+])('[REQ-091] resolve-link answers %s with a plain message by the field', async (status, text) => {
+  setup([card('teamos')], { [LIST]: databases(2), [LINK]: ok({}, status) });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/x');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [422, 'AIAD cannot save this selection. Choose again.'],
+  [500, 'AIAD could not save the selection. Try again in a moment.'],
+])('[REQ-091] a save that answers %s shows a plain message and stays on step 3', async (status, text) => {
+  setup([card('teamos')], { [LIST]: databases(2), [PUT_TEAMOS]: ok({}, status) });
+  const { dialog } = await resume('TeamOS');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+});
+
+it('[REQ-091] [REQ-076] a changed TeamOS database asks first; "Keep editing" returns the focus to the first field; the save follows the confirmation', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: OLD } })],
+    { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync', filters: { projectsDatabaseId: OLD } },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(
+    within(dialog).getByText('AIAD removes the TeamOS projects of the old database at the next reconciliation.'),
+  ).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-0' } }]);
+});
+
+it('[REQ-010] [REQ-091] Jira: TAL is listed disabled with its reason, and Next needs one project', async () => {
+  const { writes } = setup([card('jira')], {
+    [JIRA_LIST]: ok(projects),
+    [PUT_JIRA]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('Jira');
+  const tal = await within(dialog).findByRole('checkbox', { name: 'Talent' });
+  expect(tal).toBeDisabled();
+  expect(tal).toHaveAccessibleDescription('AIAD never imports this project.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('Select at least one project.')).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Beta' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'] } }]);
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [409, /connect Jira again/],
+  [502, /could not read the projects from Jira/],
+  [503, /Jira limits requests/],
+])('[REQ-010] the Jira project list answers %s with a plain message', async (status, text) => {
+  setup([card('jira')], { [JIRA_LIST]: ok({}, status) });
+  const { dialog } = await resume('Jira');
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+});
+
+it('[REQ-091] [REQ-076] deselecting a saved Jira project shows the removal warning; Escape and "Keep editing" return the focus to the first field; the save follows the confirmation', async () => {
+  const saved = projects.map((p) => (p.key === 'TAL' ? p : { ...p, selected: true }));
+  const { writes } = setup([card('jira')], {
+    [JIRA_LIST]: ok(saved),
+    [PUT_JIRA]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('Jira');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Alpha' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('AIAD removes the stored data of Alpha at the next reconciliation.')).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  const keep = within(dialog).getByRole('button', { name: 'Keep editing' });
+  expect(keep).toHaveFocus();
+  await userEvent.click(keep);
+  expect(within(dialog).getAllByRole('checkbox')[0]).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.keyboard('{Escape}');
+  expect(within(dialog).queryByText(/AIAD removes the stored data/)).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'] } }]);
+});
+
+it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and shows no control for areas', async () => {
+  // After a passed test the dialog moves to step 3; a direct render opens it there.
+  setup([card('moco')], { [WINDOW]: outside }, { source: 'moco', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    within(dialog).getByText('There is nothing to choose. AIAD imports users, absences and time entries.'),
+  ).toBeInTheDocument();
+  expect(dialog.querySelectorAll('input, select, [role="switch"]')).toHaveLength(0);
+  expect(dialog.textContent).not.toMatch(/area/i);
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-091] HubSpot has nothing to choose and says what AIAD imports', async () => {
+  setup([card('hubspot')], { [WINDOW]: outside }, { source: 'hubspot', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    within(dialog).getByText('There is nothing to choose. AIAD imports companies, deals and owners.'),
+  ).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(heading('Connect HubSpot: First import')).toHaveFocus();
+});
+
+it('[REQ-092] inside business hours step 4 says 18:00; "Start now" asks first, "Cancel" returns the focus to the heading, a confirmation starts the import', async () => {
+  const { writes } = setup([card('hubspot')], { [WINDOW]: inside, [SYNC('hubspot')]: ok({ queued: true }, 202) });
+  const { dialog } = await resume('HubSpot');
+  expect(
+    await within(dialog).findByText('The first import starts today at 18:00 (Europe/Berlin), after business hours.'),
+  ).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start now' }));
+  expect(within(dialog).getByText(/uses part of the request limit of HubSpot/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Other tools that use HubSpot can become slower/)).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveFocus();
+  await userEvent.click(cancel);
+  expect(heading('Connect HubSpot: First import')).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start now' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start import now' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(writes()).toEqual([{ key: SYNC('hubspot'), body: { kind: 'backfill', startNow: true } }]);
+});
+
+it('[REQ-092] outside business hours step 4 says that the import starts now, has no "Start now", and "Finish" queues it', async () => {
+  const { writes } = setup([card('hubspot')], { [WINDOW]: outside, [SYNC('hubspot')]: ok({ queued: true }, 202) });
+  const { dialog } = await resume('HubSpot');
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(writes()).toEqual([{ key: SYNC('hubspot'), body: { kind: 'backfill' } }]);
+});
+
+it.each([
+  ['scheduled', { state: 'scheduled', runAfter: '2026-12-08T17:00:00Z' }, /already scheduled for 8 Dec 2026, 18:00/],
+  ['running', { state: 'running', runAfter: null }, /already running/],
+])('[REQ-092] a %s import shows its state and "Finish" queues nothing', async (_name, firstImport, text) => {
+  const { writes, onClose } = setup(
+    [card('hubspot', { firstImport } as Partial<Connector>)],
+    { [WINDOW]: inside, [SYNC('hubspot')]: ok({ queued: false }, 202) },
+    { source: 'hubspot', startAt: 'import' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  expect(onClose).toHaveBeenCalledWith(true);
+  expect(writes()).toEqual([]);
+});
+
+it.each([
+  [409, /cannot start the import/],
+  [403, 'Only an Admin can do this.'],
+  [500, 'AIAD could not start the import. Try again in a moment.'],
+])('[REQ-092] "Finish" that answers %s shows a plain message and keeps the dialog open', async (status, text) => {
+  setup([card('hubspot')], { [WINDOW]: outside, [SYNC('hubspot')]: ok({}, status) });
+  const { dialog } = await resume('HubSpot');
+  await within(dialog).findByText('The first import starts now.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('[REQ-092] "Start now" that answers 409 leaves the confirmation and says why', async () => {
+  setup([card('hubspot')], { [WINDOW]: inside, [SYNC('hubspot')]: ok({}, 409) });
+  const { dialog } = await resume('HubSpot');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Start now' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start import now' }));
+  expect(await within(dialog).findByText(/may be running already/)).toBeInTheDocument();
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [500, 'AIAD could not read the import time. Try again in a moment.'],
+])('[REQ-092] the import window that answers %s shows a plain message with "Try again"', async (status, text) => {
+  setup([card('hubspot')], { [WINDOW]: ok({}, status) });
+  const { dialog } = await resume('HubSpot');
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+it('[REQ-076] Escape, Close and a second click do nothing while the import starts', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const { writes } = setup([card('hubspot')], {
+    [WINDOW]: outside,
+    [SYNC('hubspot')]: async () => {
+      await gate;
+      return ok({ queued: true }, 202);
+    },
+  });
+  const { dialog } = await resume('HubSpot');
+  await within(dialog).findByText('The first import starts now.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  await within(dialog).findByText('Starting the import…');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(writes()).toHaveLength(1);
+});
+
+it('[REQ-076] Escape and a second click do nothing while the selection saves', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const { writes } = setup([card('teamos')], {
+    [LIST]: databases(2),
+    [PUT_TEAMOS]: async () => {
+      await gate;
+      return ok({ reconcileQueued: true });
+    },
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('TeamOS');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toHaveLength(1);
+});
+
+it('[REQ-089] only a source with access and no first import offers "Continue setup"', async () => {
+  setup(
+    [
+      card('moco'),
+      card('teamos', { firstImport: { state: 'scheduled', runAfter: null } } as Partial<Connector>),
+      card('jira', { status: 'not_connected' }),
+      card('hubspot', { firstImport: { state: 'running', runAfter: null } } as Partial<Connector>),
+    ],
+    {},
+  );
+  expect(await screen.findByRole('button', { name: 'Continue setup of MOCO' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Continue setup/ })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Connect Jira' })).toBeInTheDocument();
+});
+
+it('[REQ-089] [REQ-076] with a saved selection the dialog opens at step 4; closing it unchanged returns the focus to "Continue setup"', async () => {
+  setup(
+    [card('teamos', { filters: { projectsDatabaseId: OLD } }), card('jira', { filters: { projects: ['AAA'] } })],
+    { [WINDOW]: outside },
+  );
+  const { button, dialog } = await resume('TeamOS');
+  expect(within(dialog).getByText('Step 4 of 4: First import')).toBeInTheDocument();
+  expect(heading('Connect TeamOS: First import')).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(button).toHaveFocus();
+});
+
+it('[REQ-089] [REQ-092] after "Finish" the card has no "Continue setup" and the focus is on the card heading', async () => {
+  let queued = false;
+  const cards = [card('hubspot')];
+  setup(cards, {
+    [WINDOW]: outside,
+    [SYNC('hubspot')]: () => {
+      queued = true;
+      cards[0] = card('hubspot', { firstImport: { state: 'running', runAfter: null } } as Partial<Connector>);
+      return ok({ queued: true }, 202);
+    },
+  });
+  const { dialog } = await resume('HubSpot');
+  await within(dialog).findByText('The first import starts now.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(queued).toBe(true);
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'HubSpot' })).toHaveFocus());
+  expect(screen.queryByRole('button', { name: /Continue setup/ })).not.toBeInTheDocument();
+});
+
+it('[REQ-076] the dialog has no axe violation on the list, the removal warning and step 4', async () => {
+  setup([card('teamos'), card('jira')], {
+    [LIST]: databases(12),
+    [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key === 'AAA' }))),
+    [WINDOW]: inside,
+  });
+  const first = await resume('TeamOS');
+  await within(first.dialog).findAllByRole('radio');
+  expect((await axe(first.dialog)).violations).toEqual([]);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const jira = await resume('Jira');
+  await userEvent.click(await within(jira.dialog).findByRole('checkbox', { name: 'Alpha' }));
+  await userEvent.click(within(jira.dialog).getByRole('button', { name: 'Next' }));
+  expect((await axe(jira.dialog)).violations).toEqual([]);
+});

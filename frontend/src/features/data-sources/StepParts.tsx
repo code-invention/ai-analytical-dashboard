@@ -32,12 +32,12 @@ export function Footer({ el, children }: { el: HTMLElement | null; children: Rea
 }
 
 // After a confirmation closes, the focus goes to the first field, or to the step heading when there is none (REQ-076).
-export function useRefocus(active: boolean, root: RefObject<HTMLElement | null>, heading: RefObject<HTMLElement | null>) {
+export function useRefocus(confirming: boolean, root: RefObject<HTMLElement | null>, heading: RefObject<HTMLElement | null>) {
   const was = useRef(false);
   useEffect(() => {
-    if (was.current && !active) (root.current?.querySelector<HTMLElement>('input') ?? heading.current)?.focus();
-    was.current = active;
-  }, [active, root, heading]);
+    if (was.current && !confirming) (root.current?.querySelector<HTMLElement>('input') ?? heading.current)?.focus();
+    was.current = confirming;
+  }, [confirming, root, heading]);
 }
 
 interface ConfirmProps {
