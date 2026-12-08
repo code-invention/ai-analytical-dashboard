@@ -9,6 +9,7 @@ import { ConnectDialog } from './ConnectDialog';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
 import { dataSourcesStrings as s } from './strings';
+import { firstOpenStep, type StartStep } from './sync';
 
 const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'hubspot'];
 
@@ -16,10 +17,12 @@ function ConnectedCard({
   connector,
   tenantId,
   onConnect,
+  onContinue,
 }: {
   connector: Connector;
   tenantId: string;
   onConnect: (source: SourceId) => void;
+  onContinue: (connector: Connector) => void;
 }) {
   const { source } = connector;
   const reviewable = isReviewSource(source) && connector.status !== 'not_connected';
@@ -29,6 +32,7 @@ function ConnectedCard({
     <SourceCard
       connector={connector}
       onConnect={onConnect}
+      onContinue={onContinue}
       reviewCount={reviewable ? review.data?.length : undefined}
       onRetry={() => retry.mutate(source)}
       retryPending={retry.isPending}
@@ -40,6 +44,7 @@ function ConnectedCard({
 export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
+  const [startAt, setStartAt] = useState<StartStep>();
   const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
@@ -85,7 +90,14 @@ export function DataSources({ tenantId }: { tenantId: string }) {
               key={connector.source}
               connector={connector}
               tenantId={tenantId}
-              onConnect={setConnecting}
+              onConnect={(source) => {
+                setStartAt(undefined);
+                setConnecting(source);
+              }}
+              onContinue={(c) => {
+                setStartAt(firstOpenStep(c));
+                setConnecting(c.source);
+              }}
             />
           ))}
         </div>
@@ -94,6 +106,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
         <ConnectDialog
           source={connecting}
           tenantId={tenantId}
+          startAt={startAt}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
             setConnecting(null);

@@ -5,7 +5,8 @@ interface DialogProps {
   open: boolean;
   title: string;
   // Escape and the close button call this; the caller may ask for a confirmation before it sets `open` to false.
-  onRequestClose: () => void;
+  // `reason` tells the Escape key from the close button: a caller may let Escape dismiss a confirmation and the button close.
+  onRequestClose: (reason: 'escape' | 'button') => void;
   children: ReactNode;
   footer?: ReactNode;
   // Lets the caller move the focus to the heading, for example on a step change.
@@ -47,7 +48,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
-    onRequestClose();
+    onRequestClose('escape');
   };
 
   return (
@@ -58,13 +59,13 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
       // Escape with the focus outside the dialog fires cancel only: block the native close, the caller decides.
       onCancel={(e) => {
         e.preventDefault();
-        onRequestClose();
+        onRequestClose('escape');
       }}
       // A native close while `open` is still true (for example <form method="dialog">): tell the caller.
       onClose={() => {
         if (!openRef.current) return;
         openerRef.current?.focus();
-        onRequestClose();
+        onRequestClose('button');
       }}
       className="m-auto w-[32rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg"
     >
@@ -80,7 +81,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
         <button
           type="button"
           aria-label={strings.dialogClose}
-          onClick={onRequestClose}
+          onClick={() => onRequestClose('button')}
           className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-none stroke-current stroke-2">

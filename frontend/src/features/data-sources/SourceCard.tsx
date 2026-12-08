@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import type { Connector, ConnectorStatus } from './api';
 import { dataSourcesStrings as s } from './strings';
+import { syncStrings as t } from './sync-strings';
 
 const STATUS: Record<ConnectorStatus, { label: string; tone: 'neutral' | 'success' | 'error'; icon: LucideIcon }> = {
   not_connected: { label: s.statusNotConnected, tone: 'neutral', icon: CircleDashed },
@@ -35,6 +36,8 @@ interface SourceCardProps {
   onRetry?: () => void;
   retryPending?: boolean;
   retryFailed?: boolean;
+  // A source with access and no first import offers "Continue setup" (REQ-089).
+  onContinue?: (connector: Connector) => void;
 }
 
 export function SourceCard({
@@ -45,13 +48,15 @@ export function SourceCard({
   onRetry,
   retryPending,
   retryFailed,
+  onContinue,
 }: SourceCardProps) {
   const { source, status, firstImport } = connector;
   const name = s.sourceName(source);
   const { label, tone, icon: Icon } = STATUS[status];
   const connected = status !== 'not_connected';
-  const handler = connected ? onManage : onConnect;
-  const action = connected ? s.manage : s.connect;
+  const resume = status === 'connected' && firstImport.state === 'none' && onContinue;
+  const handler = resume ? () => onContinue(connector) : connected ? onManage : onConnect;
+  const action = resume ? t.continueSetup : connected ? s.manage : s.connect;
   const counts = s.counts(connector.counts);
 
   return (
@@ -62,7 +67,7 @@ export function SourceCard({
         headingProps={{ id: `source-${source}-heading`, tabIndex: -1 }}
         actions={
           handler && (
-            <Button variant="secondary" size="sm" aria-label={s.cardAction(action, name)} onClick={() => handler(source)}>
+            <Button variant="secondary" size="sm" aria-label={resume ? t.continueLabel(name) : s.cardAction(action, name)} onClick={() => handler(source)}>
               {action}
             </Button>
           )

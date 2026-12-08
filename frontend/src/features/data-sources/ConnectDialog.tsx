@@ -19,8 +19,12 @@ import {
 } from './connect';
 import { connectStrings as t } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
+import { FirstImportStep } from './FirstImportStep';
+import type { Guard, StepProps } from './StepParts';
+import type { StartStep } from './sync';
+import { SyncStep } from './SyncStep';
 
-type Phase = 'access' | 'testing' | 'passed' | 'failed';
+type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
 
 const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
 
@@ -29,14 +33,16 @@ interface ConnectDialogProps {
   tenantId: string;
   // `passed` is true when the test passed and the access is stored.
   onClose: (passed: boolean) => void;
+  // "Continue setup" opens the dialog at the first open step, with the saved selection.
+  startAt?: StartStep;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>('access');
+  const [phase, setPhase] = useState<Phase>(startAt ?? 'access');
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -44,6 +50,9 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   const formRef = useRef<HTMLFormElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const run = useRef(0);
+  const guardRef = useRef<Guard>({ busy: false });
+  const finished = useRef(false);
+  const [footerEl, setFooterEl] = useState<HTMLElement | null>(null);
   const mounted = useRef(true);
   const name = s.sourceName(source);
   const fields = SOURCE_FIELDS[source];
@@ -61,7 +70,7 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      formRef.current?.querySelector<HTMLElement>('input')?.focus();
+      (formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
     headingRef.current?.focus();
@@ -76,12 +85,16 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   }, [confirming]);
 
   const dirty = Object.values(values).some((v) => v !== '');
-  const saved = phase === 'passed';
+  const inSteps = phase === 'sync' || phase === 'import';
+  const saved = phase === 'passed' || inSteps;
 
-  const requestClose = () => {
+  // Escape dismisses a confirmation of a step; the close button always closes the dialog.
+  const requestClose = (reason: 'escape' | 'button' = 'button') => {
     // No close while the test runs: it may store the access, and AIAD keeps nothing until the test passes.
-    if (phase === 'testing') return;
-    if (saved || !dirty) onClose(saved);
+    if (phase === 'testing' || (inSteps && guardRef.current.busy)) return;
+    if (inSteps && reason === 'escape' && guardRef.current.escape) return guardRef.current.escape();
+    // A dialog that opened at a later step reports a change only after the import is queued.
+    if (saved || !dirty) onClose(startAt ? finished.current : saved);
     else setConfirming(true);
   };
 
@@ -134,12 +147,17 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     else void test();
   };
 
+  const done = () => {
+    finished.current = true;
+    onClose(true);
+  };
+
   const back = () => {
     run.current++;
     setPhase('access');
   };
 
-  const stepIndex = phase === 'access' ? 1 : 2;
+  const stepIndex = phase === 'access' ? 1 : phase === 'sync' ? 3 : phase === 'import' ? 4 : 2;
   const title = t.title(name, t.steps[stepIndex - 1]);
 
   // Each button has a key: React must not reuse one node for another (a "Keep editing" click turned into "Next").
@@ -158,7 +176,7 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   } else if (phase === 'access') {
     footer = (
       <>
-        <Button key="cancel" variant="secondary" onClick={requestClose}>
+        <Button key="cancel" variant="secondary" onClick={() => requestClose()}>
           {t.cancel}
         </Button>
         <Button key="next" type="submit" form="connect-form">
@@ -179,10 +197,18 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     );
   } else if (phase === 'passed') {
     footer = (
-      <Button key="close" onClick={() => onClose(true)}>
-        {t.close}
-      </Button>
+      <>
+        <Button key="close" variant="secondary" onClick={() => onClose(true)}>
+          {t.close}
+        </Button>
+        <Button key="next" onClick={() => setPhase('sync')}>
+          {t.next}
+        </Button>
+      </>
     );
+  } else if (inSteps) {
+    // The step puts its own buttons here.
+    footer = <div ref={setFooterEl} className="contents" />;
   }
 
   return (
@@ -218,6 +244,12 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
               <Alert status="success" title={t.passed} icon={<CircleCheck className="size-4" />}>
                 {result.readable.length > 0 && t.canRead(result.readable)}
               </Alert>
+            )}
+            {inSteps && (
+              <StepBody
+                phase={phase}
+                step={{ source, tenantId, guardRef, footerEl, headingRef, onClose: () => requestClose(), onNext: () => (phase === 'sync' ? setPhase('import') : done()) }}
+              />
             )}
             {phase === 'failed' && (
               <Alert status="error" title={t.failedTitle} icon={<CircleAlert className="size-4" />}>
@@ -294,4 +326,8 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
       )}
     </div>
   );
+}
+
+function StepBody({ phase, step }: { phase: Phase; step: StepProps }) {
+  return phase === 'sync' ? <SyncStep {...step} /> : <FirstImportStep {...step} />;
 }

@@ -1,0 +1,96 @@
+import type { SourceId } from './api';
+
+// What AIAD imports from a source that has nothing to choose (REQ-091, REQ-086, REQ-006).
+const imports: Partial<Record<SourceId, string>> = {
+  moco: 'users, absences and time entries',
+  hubspot: 'companies, deals and owners',
+};
+
+// One plain sentence per documented status code of the list and save calls.
+const failure = (what: string, name: string, status: number) => {
+  if (status === 403) return 'Only an Admin can do this.';
+  if (status === 409) return `AIAD has no working access to ${name}. Close this dialog and connect ${name} again.`;
+  if (status === 502) return `AIAD could not read ${what} from ${name}. Try again.`;
+  if (status === 503) return `${name} limits requests right now. Try again in a minute.`;
+  return `AIAD could not load ${what}. Try again in a moment.`;
+};
+
+export const syncStrings = {
+  nothingToChoose: (source: SourceId) => `There is nothing to choose. AIAD imports ${imports[source]}.`,
+  loading: 'Loading the list…',
+  databasesWhat: 'the databases',
+  projectsWhat: 'the projects',
+  listFailed: (what: string, name: string, status: number) => failure(what, name, status),
+  tryAgain: 'Try again',
+  // TeamOS
+  databasesLegend: 'Projects database',
+  databasesHelp: 'Select the Notion database that holds your projects.',
+  inParent: (parent: string) => `in ${parent}`,
+  search: 'Search by title',
+  count: (shown: number, total: number) =>
+    shown === total ? `${total} databases` : `${shown} of ${total} databases`,
+  noMatch: 'No database has this title.',
+  truncated: 'AIAD shows the first 500 databases. Search by title or paste a link.',
+  emptyTitle: 'AIAD cannot see a database.',
+  emptyBody: 'In Notion, share the projects database with the AIAD integration. Then select Refresh.',
+  refresh: 'Refresh',
+  linkLabel: 'Or paste a Notion link',
+  linkHelp: 'Open the projects database in Notion and copy its link. A link replaces the list choice.',
+  linkConfirmTitle: (title: string) => `Use the database "${title}"?`,
+  linkConfirmBody: 'AIAD can read this database. Select "Use this database" to save it.',
+  useDatabase: 'Use this database',
+  changeLink: 'Change link',
+  chooseOne: 'Select a database or paste a link.',
+  linkFailed: (status: number) =>
+    status === 403
+      ? 'Only an Admin can do this.'
+      : status === 409
+        ? 'AIAD has no working access to TeamOS. Close this dialog and connect TeamOS again.'
+        : status === 503
+          ? 'TeamOS limits requests right now. Try again in a minute.'
+          : 'AIAD could not check the link. Try again in a moment.',
+  // Jira
+  projectsLegend: 'Jira projects',
+  projectsHelp: 'Select the projects that AIAD imports.',
+  excludedReason: 'AIAD never imports this project.',
+  selectOne: 'Select at least one project.',
+  // Save
+  saveFailed: (status: number) =>
+    status === 403
+      ? 'Only an Admin can do this.'
+      : status === 422
+        ? 'AIAD cannot save this selection. Choose again.'
+        : 'AIAD could not save the selection. Try again in a moment.',
+  // Removal warning (REQ-091)
+  removalTitle: 'AIAD removes data',
+  removalProjects: (names: string[]) =>
+    `AIAD removes the stored data of ${names.join(', ')} at the next reconciliation.`,
+  removalDatabase: 'AIAD removes the TeamOS projects of the old database at the next reconciliation.',
+  removalConfirm: 'Save and remove',
+  keepEditing: 'Keep editing',
+  // Step 4 (REQ-092)
+  windowFailed: (status: number) =>
+    status === 403 ? 'Only an Admin can do this.' : 'AIAD could not read the import time. Try again in a moment.',
+  startsToday: (time: string) => `The first import starts today at ${time} (Europe/Berlin), after business hours.`,
+  startsNow: 'The first import starts now.',
+  alreadyScheduled: (time: string | null) =>
+    time ? `The first import is already scheduled for ${time}.` : 'The first import is already scheduled.',
+  alreadyRunning: 'The first import is already running.',
+  alreadyDone: 'The first import already ran.',
+  startNow: 'Start now',
+  finish: 'Finish',
+  startNowTitle: 'Start the import in business hours?',
+  startNowBody: (name: string) =>
+    `The import uses part of the request limit of ${name}. Other tools that use ${name} can become slower.`,
+  startNowConfirm: 'Start import now',
+  cancel: 'Cancel',
+  starting: 'Starting the import…',
+  importFailed: (status: number) =>
+    status === 409
+      ? 'AIAD cannot start the import now. Close this dialog and check the card.'
+      : status === 403
+        ? 'Only an Admin can do this.'
+        : 'AIAD could not start the import. Try again in a moment.',
+  continueSetup: 'Continue setup',
+  continueLabel: (name: string) => `Continue setup of ${name}`,
+};
