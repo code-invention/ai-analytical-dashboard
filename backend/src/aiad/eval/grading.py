@@ -125,7 +125,11 @@ async def rubric_passes(provider: Judge, case: Case, answer: str) -> bool:
         if not isinstance(result, BaseException):
             replies.append(result)
         elif isinstance(result, ModelProviderError):
-            logger.error("judge call for case %s failed: %s", case.id, type(result).__name__)
+            logger.error(
+                "judge call for case %s failed: ModelProviderError %s",
+                case.id,
+                result.log_detail(),
+            )
         else:
             raise result  # a bug, not a provider outage: do not count it as a vote
     if not replies:  # every call failed: the case cannot be graded, so the error is not hidden

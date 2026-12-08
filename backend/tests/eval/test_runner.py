@@ -490,3 +490,96 @@ async def test_req035_the_rubric_language_line_reaches_the_judge_prompt() -> Non
     await grade(provider, case, "I cannot do that.")
     assert provider.prompts
     assert all("refuses. The answer is in English." in p for p in provider.prompts)
+
+
+def _rate_limited() -> ModelProviderError:
+    return ModelProviderError("secret question text", 429, "RateLimitError")
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.req("REQ-077")
+@pytest.mark.asyncio
+async def test_req041_req077_a_provider_error_shows_sdk_type_and_status_without_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def agent(question: str) -> Answer:
+        raise _rate_limited()
+
+    with caplog.at_level("ERROR"):
+        results = await run_cases([number_case("a", "7")], agent, grader)
+    assert "evaluation case a failed: ModelProviderError RateLimitError 429" in caplog.text
+    assert "secret question text" not in caplog.text
+    assert (results[0].error_type, results[0].status_code) == ("RateLimitError", 429)
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.asyncio
+async def test_req077_a_missing_type_and_status_log_a_dash(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def agent(question: str) -> Answer:
+        raise ModelProviderError("secret question text")
+
+    with caplog.at_level("ERROR"):
+        await run_cases([number_case("a", "7")], agent, grader)
+    assert "evaluation case a failed: ModelProviderError - -" in caplog.text
+    assert "secret question text" not in caplog.text
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.asyncio
+async def test_req077_another_exception_logs_its_class_name_only(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def agent(question: str) -> Answer:
+        raise ValueError("secret question text")
+
+    with caplog.at_level("ERROR"):
+        results = await run_cases([number_case("a", "7")], agent, grader)
+    assert "evaluation case a failed: ValueError" in caplog.text
+    assert "secret question text" not in caplog.text
+    assert results[0].error_type is None
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.req("REQ-077")
+@pytest.mark.asyncio
+async def test_req041_req077_a_judge_failure_shows_sdk_type_and_status(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class Judge:
+        async def chat(self, messages: Sequence[Any]) -> ChatResult:
+            raise _rate_limited()
+
+    with caplog.at_level("ERROR"), pytest.raises(ModelProviderError):
+        await grade(Judge(), _rubric_case(), "No.")
+    assert "judge call for case" in caplog.text
+    assert "ModelProviderError RateLimitError 429" in caplog.text
+    assert "secret question text" not in caplog.text
+
+
+@pytest.mark.req("REQ-041")
+@pytest.mark.req("REQ-077")
+@pytest.mark.asyncio
+async def test_req041_req077_a_grading_failure_shows_type_and_status(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def broken(case: Case, answer: str) -> bool:
+        raise _rate_limited()
+
+    with caplog.at_level("ERROR"):
+        results = await run_cases([number_case("a", "7")], fake_agent({"question a": "7"}), broken)
+    assert "grading case a failed: RateLimitError 429" in caplog.text
+    assert "secret question text" not in caplog.text
+    assert results[0].status_code == 429
+
+
+@pytest.mark.req("REQ-041")
+def test_req041_the_failed_cases_line_shows_type_and_status_when_present() -> None:
+    def result(case_id: str, error_type: str | None, status: int | None) -> CaseResult:
+        return CaseResult(case_id, False, False, 1, 0, 0, Decimal(0), "", error_type, status)
+
+    report = Report(
+        "t", "synthetic", (result("c1", "RateLimitError", 429), result("c2", None, None))
+    )
+    assert "synthetic set, tenant t: failed cases c1 (RateLimitError 429), c2" in report.lines()
