@@ -10,6 +10,7 @@ import { capacityRoute } from './routes/dashboards/capacity';
 import { overviewRoute } from './routes/dashboards/overview';
 import { clientsRoute } from './routes/clients/index';
 import { clientRoute } from './routes/clients/$id';
+import { mappingClientsRoute } from './routes/admin/mapping/clients';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -23,6 +24,7 @@ export function makeRouter(history?: RouterHistory) {
       dashboardRoute,
       clientsRoute,
       clientRoute,
+      mappingClientsRoute,
       noAccessRoute,
     ]),
     history,
