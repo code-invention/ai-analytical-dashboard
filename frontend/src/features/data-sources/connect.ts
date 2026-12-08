@@ -1,0 +1,91 @@
+import { apiFetch } from '@/api/client';
+import type { SourceId } from './api';
+
+export type FieldName = 'baseUrl' | 'account' | 'secret';
+export type FormValues = Record<FieldName, string>;
+export type FieldErrors = Partial<Record<FieldName, string>>;
+
+export type FailureClass =
+  | 'access_rejected'
+  | 'permission_missing'
+  | 'address_not_found'
+  | 'rate_limited'
+  | 'unreachable'
+  | 'timeout'
+  | 'not_a_database';
+
+export interface AccessTestResult {
+  ok: boolean;
+  failureClass: FailureClass | null;
+  entity: string | null;
+  message: string;
+  readable: string[];
+}
+
+export type ConnectOutcome =
+  { kind: 'result'; result: AccessTestResult } | { kind: 'invalid'; errors: FieldErrors } | { kind: 'failed' };
+
+// Fields per source (requirements table "Access and choices per source").
+export const SOURCE_FIELDS: Record<SourceId, FieldName[]> = {
+  moco: ['baseUrl', 'secret'],
+  teamos: ['secret'],
+  jira: ['baseUrl', 'account', 'secret'],
+  hubspot: ['secret'],
+};
+
+const HOSTS: Partial<Record<SourceId, RegExp>> = {
+  moco: /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i,
+  jira: /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i,
+};
+// The longest value the server takes (ConnectBody max_length).
+export const MAX_LENGTH: Record<FieldName, number> = {
+  secret: 4096,
+  baseUrl: 2048,
+  account: 256,
+};
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Returns the message key per field; the dialog maps a key to its text.
+export function validate(source: SourceId, values: FormValues): Partial<Record<FieldName, 'required' | 'form'>> {
+  const errors: Partial<Record<FieldName, 'required' | 'form'>> = {};
+  for (const field of SOURCE_FIELDS[source]) {
+    const value = values[field].trim();
+    // The server accepts a pasted https:// address with a trailing slash.
+    const host = value.replace(/^https:\/\//i, '').replace(/\/$/, '');
+    if (!value) errors[field] = 'required';
+    else if (field === 'baseUrl' && !HOSTS[source]?.test(host)) errors[field] = 'form';
+    else if (field === 'account' && !EMAIL.test(value)) errors[field] = 'form';
+  }
+  return errors;
+}
+
+// The secret goes in this one request. It is not kept in the query cache or in any storage.
+export async function connectSource(source: SourceId, values: FormValues): Promise<ConnectOutcome> {
+  const body: Partial<FormValues> = { secret: values.secret };
+  if (SOURCE_FIELDS[source].includes('baseUrl')) body.baseUrl = values.baseUrl.trim();
+  if (SOURCE_FIELDS[source].includes('account')) body.account = values.account.trim();
+  try {
+    const response = await apiFetch(`/api/admin/connectors/${source}/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (response.status === 422) {
+      const { errors } = (await response.json()) as {
+        errors?: { field: FieldName; message: string }[];
+      };
+      const byField: FieldErrors = {};
+      for (const e of errors ?? []) if (SOURCE_FIELDS[source].includes(e.field)) byField[e.field] = e.message;
+      // An error with no field of ours (for example a value over max_length) is a plain failure.
+      if (!Object.keys(byField).length) return { kind: 'failed' };
+      return { kind: 'invalid', errors: byField };
+    }
+    if (!response.ok) return { kind: 'failed' };
+    return {
+      kind: 'result',
+      result: (await response.json()) as AccessTestResult,
+    };
+  } catch {
+    return { kind: 'failed' };
+  }
+}
