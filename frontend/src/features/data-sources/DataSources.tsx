@@ -1,4 +1,6 @@
+import { Link } from '@tanstack/react-router';
 import { PageHeader } from '@/components/shell/PageHeader';
+import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
@@ -29,7 +31,15 @@ export function DataSources({ tenantId }: { tenantId: string }) {
 
   return (
     <>
-      <PageHeader title={s.title} meta={s.meta} />
+      <PageHeader
+        title={s.title}
+        meta={s.meta}
+        actions={
+          <Button asChild variant="secondary">
+            <Link to="/admin/mapping/clients">{s.mapClients}</Link>
+          </Button>
+        }
+      />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (

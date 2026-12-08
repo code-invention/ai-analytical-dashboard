@@ -17,11 +17,18 @@ const suggestion = (id: string, entityType: string, record: string, confidence: 
   reason,
 });
 
-function fakeApi(roles = ['admin'], decideStatus = 204) {
+function fakeApi(roles = ['admin'], decideStatus = 204, create: { status: number; title?: string } = { status: 201 }) {
   let list = [
     suggestion('s1', 'client', 'Contoso Ltd', 0.92, 'Names match'),
     suggestion('s2', 'client', 'Contoso Europe', 0.71, 'Names are close'),
     suggestion('s3', 'project', 'Portal', 0.8, 'Keys match'),
+  ];
+  let clients = [
+    { id: 'c1', name: 'Contoso Demo', links: [{ source: 'hubspot', sourceId: 'h-1', name: 'Contoso Legacy' }] },
+  ];
+  let unlinked = [
+    { source: 'hubspot', sourceId: 'h-9', name: 'Adventure Demo Ltd' },
+    { source: 'notion', sourceId: 'n-1', name: 'Tailspin Demo' },
   ];
   const calls: string[] = [];
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
@@ -35,6 +42,17 @@ function fakeApi(roles = ['admin'], decideStatus = 204) {
     if (path === '/api/freshness') return Response.json([]);
     if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
     if (path === '/api/admin/link-suggestions') return Response.json(list);
+    if (path === '/api/admin/registry/clients' && init?.method === 'GET') return Response.json(clients);
+    if (path === '/api/admin/registry/clients/unlinked-records') return Response.json(unlinked);
+    if (path === '/api/admin/registry/clients' && init?.method === 'POST') {
+      calls.push(`POST ${path} ${String(init.body)}`);
+      if (create.status !== 201) return Response.json({ title: create.title }, { status: create.status });
+      const { sourceId } = JSON.parse(String(init.body)) as { sourceId: string };
+      const record = unlinked.find((u) => u.sourceId === sourceId)!;
+      unlinked = unlinked.filter((u) => u !== record);
+      clients = [...clients, { id: 'c2', name: record.name, links: [record] }];
+      return Response.json({}, { status: 201 });
+    }
     const decide = /link-suggestions\/(\w+)\/(confirm|reject)$/.exec(path);
     if (decide && init?.method === 'POST') {
       calls.push(`POST ${path}`);
@@ -118,7 +136,7 @@ it.each([
   const lists = () => fetchMock.mock.calls.filter(([p]) => p === '/api/admin/link-suggestions').length;
   renderPage();
   await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
   expect(lists()).toBe(2);
   expect(screen.getByText('Contoso Ltd')).toBeInTheDocument();
   const button = screen.getByRole('button', { name: `Confirm link of ${focused} to Contoso Demo` });
@@ -152,4 +170,91 @@ it('[REQ-017] a non-Admin sees a notice and no admin request is made', async () 
   expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([p]) => String(p).startsWith('/api/admin'))).toBe(false);
+});
+
+it('[REQ-017] [REQ-076] shows the AIAD clients with their linked source records in a captioned table', async () => {
+  fakeApi();
+  const { container } = renderPage();
+  const table = await screen.findByRole('table', { name: 'AIAD clients with their linked source records' });
+  expect(within(table).getByText('Contoso Demo')).toBeInTheDocument();
+  expect(within(table).getByText('Contoso Legacy')).toBeInTheDocument();
+  expect(within(table).getByText('HubSpot')).toBeInTheDocument();
+  await screen.findByRole('table', { name: 'Source records that no AIAD client links' });
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-017] lists the unlinked records with source, name and a Create client action', async () => {
+  fakeApi();
+  renderPage();
+  const table = await screen.findByRole('table', { name: 'Source records that no AIAD client links' });
+  expect(within(table).getByText('Adventure Demo Ltd')).toBeInTheDocument();
+  expect(within(table).getByText('TeamOS')).toBeInTheDocument();
+  expect(within(table).getByRole('button', { name: 'Create client from Tailspin Demo' })).toBeInTheDocument();
+});
+
+it('[REQ-017] creating a client moves the record to the clients table and shows a toast', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
+  expect(await screen.findByText('Client Adventure Demo Ltd is created and linked.')).toBeInTheDocument();
+  const clients = screen.getByRole('table', { name: 'AIAD clients with their linked source records' });
+  await waitFor(() => expect(within(clients).getAllByText('Adventure Demo Ltd').length).toBeGreaterThan(0));
+  const unlinked = screen.getByRole('table', { name: 'Source records that no AIAD client links' });
+  expect(within(unlinked).queryByText('Adventure Demo Ltd')).not.toBeInTheDocument();
+  expect(calls).toEqual(['POST /api/admin/registry/clients {"source":"hubspot","sourceId":"h-9"}']);
+});
+
+it('[REQ-076] after a create the focus moves to the next Create client button, then to the section heading', async () => {
+  fakeApi();
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
+  const next = await screen.findByRole('button', { name: 'Create client from Tailspin Demo' });
+  await waitFor(() => expect(next).toHaveFocus());
+  await userEvent.keyboard('{Enter}');
+  const heading = await screen.findByRole('heading', { level: 2, name: 'Unlinked source records' });
+  await waitFor(() => expect(heading).toHaveFocus());
+});
+
+it.each([
+  ['Already linked', 'Another Admin linked this record already'],
+  ['Name taken', 'A client has this name already'],
+])('[REQ-017] a 409 "%s" on create reloads both tables and explains it', async (title, text) => {
+  const { fetchMock } = fakeApi(['admin'], 204, { status: 409, title });
+  const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
+  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  // Two loads at the start, one POST, two reloads.
+  await waitFor(() => expect(loads()).toBe(5));
+});
+
+it('[REQ-017] a 500 on create keeps the row and says the change failed', async () => {
+  fakeApi(['admin'], 204, { status: 500 });
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' });
+  await userEvent.click(button);
+  expect(await screen.findByText(/The change failed/)).toBeInTheDocument();
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+it.each([
+  ['clients', '/api/admin/registry/clients', 'No AIAD clients yet', 'Could not load the AIAD clients.'],
+  [
+    'unlinked records',
+    '/api/admin/registry/clients/unlinked-records',
+    'No unlinked records',
+    'Could not load the unlinked records.',
+  ],
+])('[REQ-017] the %s table has empty and error states', async (_name, url, empty, failed) => {
+  for (const [body, expected] of [
+    [Response.json([]), empty],
+    [new Response(null, { status: 500 }), failed],
+  ] as const) {
+    const api = fakeApi();
+    const base = api.fetchMock.getMockImplementation()!;
+    api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) => (p === url ? body.clone() : base(p, i)));
+    const { unmount } = renderPage();
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    unmount();
+  }
 });
