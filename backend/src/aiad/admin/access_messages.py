@@ -52,6 +52,10 @@ LINK_FAILURES: dict[str, str] = {
     "not_readable": (
         "AIAD cannot read this database. Share it with the AIAD connection in Notion and try again."
     ),
+    "access_rejected": (
+        "TeamOS did not accept the saved token. "
+        "Copy a new token from Notion and connect TeamOS again."
+    ),
     "excluded_page": (
         "This database is under a page on the excluded list. "
         "Choose another database or change the excluded pages."
