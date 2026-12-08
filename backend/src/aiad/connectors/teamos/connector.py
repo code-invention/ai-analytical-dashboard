@@ -66,7 +66,7 @@ class DatabaseListing:
     skipped: int
 
 
-DatabaseFailure = Literal["not_a_database", "not_readable", "excluded_page"]
+DatabaseFailure = Literal["not_a_database", "not_readable", "excluded_page", "access_rejected"]
 
 
 class TeamOsConnector:
@@ -177,7 +177,9 @@ class TeamOsConnector:
         response = await self._client.get(f"/v1/databases/{database_id}")
         if response.status_code in (400, 404) and _is_page_answer(response):
             return "not_a_database"
-        if response.status_code in (400, 401, 403, 404):
+        if response.status_code == 401:
+            return "access_rejected"
+        if response.status_code in (400, 403, 404):
             return "not_readable"
         response.raise_for_status()
         database = response.json()

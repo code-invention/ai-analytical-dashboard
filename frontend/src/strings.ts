@@ -21,6 +21,8 @@ export const strings = {
   dbOk: 'db ok',
   dbDown: 'db down',
   loading: 'Loading',
+  adminOnlyTitle: 'Only Admins can open this page.',
+  adminOnlyBody: 'Your account does not have the Admin role. Ask an Admin of your workspace for help.',
   noAccessTitle: 'No access',
   noAccessBody: 'Your account is in no AIAD group. Ask IT Operations to add you, then sign in again.',
   tenantLabel: 'Tenant',
