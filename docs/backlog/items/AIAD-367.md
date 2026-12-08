@@ -2,7 +2,7 @@
 key: AIAD-367
 type: task
 title: Record connector changes in the audit log with a new step type admin_change
-status: in_progress
+status: in_review
 parent: AIAD-14
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 311.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/273
 ---
 ## Goal
 Every connector change that an Admin makes writes one row in `app.audit_event` with `step_type = 'admin_change'`: the Admin, the tenant, the source, the action and the time, and never a secret (REQ-002, last criterion).
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-367.md](../../tasks/AIAD-367.md) · Requirements: REQ-00
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-07: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
