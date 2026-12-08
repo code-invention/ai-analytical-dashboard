@@ -148,7 +148,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations, backups and the operator CLI (`aiad tenant-groups set`, `aiad excluded-pages import`, `aiad moco-areas show` and `aiad moco-areas set` for the MOCO area config, REQ-086) only; EXECUTE `set_config` |
 | `aiad_app` | `api`; `worker` (only for the `agent.resume` job, AIAD-312) | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only, the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding; `app.excluded_page`: Admin writes through the API, Admin or Management reads, and the `aiad_owner` CLI `aiad excluded-pages import` loads the initial list); SELECT on `curated`; SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
-| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `set_config` |
+| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `app.store_refreshed_token()` (OAuth refresh, ADR-009 Amendment 2026-12-07); EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
@@ -375,7 +375,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - `GET /api/admin/connectors/teamos/oauth/start` returns a 302 to Notion with a single-use `state`. The `state` is bound to the session and the tenant and is valid for 10 minutes. AIAD asks for the read content capability only.
 - `GET /api/admin/connectors/teamos/oauth/callback` checks the `state`, exchanges the code on the server, stores the tokens encrypted and redirects the browser to the dialog at step 2. A missing, wrong, used or expired `state` saves nothing. The browser never receives a token (REQ-068).
 - One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
-- **Pending:** token storage, refresh and the data flow wait for an amendment of ADR-009 (solution-architect; `project/decisions/` is a Tech Lead merge path). The amendment is not part of this file. The build of REQ-096 starts only after the Tech Lead approves it.
+- Token storage (`kind = 'oauth'` in `app.connector_credential`), the refresh on demand, the failure class `access_ended`, the `app.oauth_state` table, revocation and the sequence diagram: ADR-009 Amendment 2026-12-07 (proposed). The build of REQ-096 starts only after the Tech Lead merges it.
 - Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
 
 ## 6. AI agent design
@@ -445,7 +445,7 @@ The shared proxy needs about 0.25 CPU / 256 MB. On the shared VM the memory limi
 - **Secrets (ADR-009):** app secrets in `/opt/stacks/aiad-<env>/.env` (mode 600); source credentials AES-256-GCM encrypted in `app.connector_credential`; deploy keys as GitHub repository secrets; nothing in code, Compose file, images, logs or prompts (REQ-070).
 - **Test before save (§5.2, REQ-089, REQ-095):** `connect` tests the new access in memory and saves it only after a pass. A failed test or a failed replacement keeps the old stored access. No response returns a secret.
 - **Audit of connector changes (§5.2, REQ-002):** every change of access, selection, pause state and every "Start now" writes one `admin_change` row to `app.audit_event`, with the action and the source only.
-- **OAuth `state` (§5.2, REQ-096, pending ADR-009 amendment):** the Notion callback accepts only a single-use `state` of the same session and tenant, not older than 10 minutes. Otherwise it saves nothing.
+- **OAuth `state` (§5.2, REQ-096, ADR-009 Amendment 2026-12-07):** the Notion callback accepts only a single-use `state` of the same session and tenant, not older than 10 minutes. Otherwise it saves nothing. A successful code exchange saves the tokens before the test of step 2: this is the one exception to "test before save". No log holds the `code` or the `state`.
 - **Data protection:** TLS 1.2+ at the proxy; database only on the internal network; backups encrypted (age or GPG) before they leave the VM; disk encryption is IT Ops' choice for the VM; never-store list enforced in code (REQ-077).
 - **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: no free user-supplied URLs; the connector base URL is checked against a per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`; Notion and HubSpot use fixed API hosts), HTTPS and port 443 only, no IP literals, no private or link-local ranges.
 - **Upload handling (REQ-046):** 20 MB app limit, type check by content (CSV, XLSX via `openpyxl` read-only, no macros), processed as data only (REQ-069), original deleted after mapping (OQ-33).
@@ -478,6 +478,8 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |
 | Dashboard title (free text, may name a person or client) | Management user | `app.dashboard` (`title`) | Owner and the Management users it is shared with, view only (REQ-033) | Until the owner deletes the dashboard; removed with the owner account |
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
+| OAuth `state` (hash of the state, hashed session ID, tenant, time) | AIAD | `app.oauth_state` | nobody (system) | Deleted at use, or at the next start after 10 minutes (ADR-009 Amendment 2026-12-07) |
+| Notion user who approves the OAuth access (`owner` in the token response: name, avatar, possibly email) | Notion | Not stored: the callback drops it in memory and never logs it | nobody | Not stored |
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
 | Audit entries (user, input summary with question text, tool arguments and SQL, tool name, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |
 | Model inputs (question text, tool results with names, hours and utilisation; TeamOS page text sent as embedding input) | AIAD → OpenAI EU project, EU data and inference residency (ADR-005 amendment, 2026-11-16; until then OpenAI API outside the EU) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
@@ -557,6 +559,8 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `SESSION_SECRET` | S | Signs CSRF tokens |
 | `SESSION_ABSOLUTE_HOURS`, `SESSION_IDLE_MINUTES` | | 8 and 60 (OQ-37) |
 | `CREDENTIALS_ENCRYPTION_KEY` | S | Source credential encryption (also worker) |
+| `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_REDIRECT_URI` | | Notion public integration; URI `https://<environment host>/api/admin/connectors/teamos/oauth/callback` (also worker; ADR-009 Amendment 2026-12-07) |
+| `NOTION_OAUTH_CLIENT_SECRET` | S | Notion public integration secret (also worker) |
 | `UPLOAD_DIR`, `UPLOAD_MAX_BYTES` | | Upload volume path; 20 MB |
 | `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP`, `AI_MAX_TOOL_CALLS` | | 30, 10000, 5000, 8 |
 | `AI_PROVIDER_TPM_LIMIT` | | Provider tokens-per-minute budget for the fair share |
@@ -828,5 +832,5 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-093 | Import result and clients from a source | api admin registry, AIAD-291 functions (§5.2) | `GET /api/admin/registry/clients/review`, `POST …/clients/from-source` | ADR-003 |
 | REQ-094 | Standard dashboards after the first import | worker job `dashboards.seed`, SECURITY DEFINER function (§5.2) | `GET /api/admin/prebuilt-dashboards`, `POST …/retry` | ADR-003, ADR-007 |
 | REQ-095 | Manage a connected source | web Manage panel, api admin, `paused` flag, `app.sync_run` (§5.2) | `POST …/pause`, `POST …/resume`, `DELETE …/credentials`, `GET /api/admin/sync-runs` | ADR-007, ADR-009 |
-| REQ-096 | Notion OAuth (Should, stage 2) | api admin OAuth start and callback (§5.2) | `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` | ADR-009 (amendment pending), ADR-004 |
-| REQ-097 | Jira and HubSpot OAuth (Could, deferred) | none in v1 (§5.2) | — | ADR-009 (amendment pending) |
+| REQ-096 | Notion OAuth (Should, stage 2) | api admin OAuth start and callback (§5.2) | `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` | ADR-009 (Amendment 2026-12-07, proposed), ADR-004 |
+| REQ-097 | Jira and HubSpot OAuth (Could, deferred) | none in v1 (§5.2) | — | ADR-009 (Amendment 2026-12-07, item 9, proposed) |

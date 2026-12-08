@@ -3,7 +3,7 @@ key: AIAD-379
 type: task
 title: "Amend ADR-009 for OAuth: token storage, refresh, state and the data flow
   (solution-architect)"
-status: ready
+status: in_progress
 parent: AIAD-361
 labels:
   - docs
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-379.md](../../tasks/AIAD-379.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-08 (orchestrator): ready -> in_progress
