@@ -1,9 +1,4 @@
-const sourceNames: Record<string, string> = {
-  notion: 'TeamOS',
-  hubspot: 'HubSpot',
-  jira: 'Jira',
-  moco: 'MOCO',
-};
+const sourceNames: Record<string, string> = { notion: 'TeamOS', hubspot: 'HubSpot', jira: 'Jira', moco: 'MOCO' };
 
 export const mappingStrings = {
   title: 'Map clients',

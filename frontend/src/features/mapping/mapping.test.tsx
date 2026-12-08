@@ -45,11 +45,7 @@ function fakeApi(
     suggestion('s3', 'project', 'Portal', 0.8, 'Keys match'),
   ];
   let clients = [
-    {
-      id: 'c1',
-      name: 'Contoso Demo',
-      links: [{ source: 'hubspot', sourceId: 'h-1', name: 'Contoso Legacy' }],
-    },
+    { id: 'c1', name: 'Contoso Demo', links: [{ source: 'hubspot', sourceId: 'h-1', name: 'Contoso Legacy' }] },
   ];
   let unlinked = [
     { source: 'hubspot', sourceId: 'h-9', name: 'Adventure Demo Ltd' },
@@ -72,9 +68,7 @@ function fakeApi(
     if (path === '/api/admin/registry/clients' && init?.method === 'POST') {
       calls.push(`POST ${path} ${String(init.body)}`);
       if (create.status !== 201) return Response.json({ title: create.title }, { status: create.status });
-      const { sourceId } = JSON.parse(String(init.body)) as {
-        sourceId: string;
-      };
+      const { sourceId } = JSON.parse(String(init.body)) as { sourceId: string };
       const record = unlinked.find((u) => u.sourceId === sourceId)!;
       unlinked = unlinked.filter((u) => u !== record);
       clients = [...clients, { id: 'c2', name: record.name, links: [record] }];
@@ -123,9 +117,7 @@ function renderPage() {
 it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confidence, and no project suggestion', async () => {
   fakeApi();
   const { container } = renderPage();
-  const table = await screen.findByRole('table', {
-    name: 'Suggested links between source records and AIAD clients',
-  });
+  const table = await screen.findByRole('table', { name: 'Suggested links between source records and AIAD clients' });
   expect(within(table).getByText('Contoso Ltd')).toBeInTheDocument();
   expect(within(table).getAllByText('HubSpot')).toHaveLength(2);
   expect(within(table).getByText('92%')).toBeInTheDocument();
@@ -137,11 +129,7 @@ it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confide
 it('[REQ-017] confirming a suggestion removes it from the list and says it is linked', async () => {
   const { calls } = fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Confirm link of Contoso Ltd to Contoso Demo',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
   expect(await screen.findByText('Contoso Ltd is linked to Contoso Demo.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Confirm link of Contoso Ltd/ })).not.toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s1/confirm']);
@@ -150,26 +138,13 @@ it('[REQ-017] confirming a suggestion removes it from the list and says it is li
 it('[REQ-076] after a decision the focus moves to the next Confirm button, then to the heading', async () => {
   fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Confirm link of Contoso Ltd to Contoso Demo',
-    }),
-  );
-  const next = await screen.findByRole('button', {
-    name: 'Confirm link of Contoso Europe to Contoso Demo',
-  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
+  const next = await screen.findByRole('button', { name: 'Confirm link of Contoso Europe to Contoso Demo' });
   await waitFor(() => expect(next).toHaveFocus());
   await userEvent.tab();
-  expect(
-    screen.getByRole('button', {
-      name: 'Reject link of Contoso Europe to Contoso Demo',
-    }),
-  ).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Reject link of Contoso Europe to Contoso Demo' })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
-  const heading = await screen.findByRole('heading', {
-    level: 2,
-    name: 'Link suggestions',
-  });
+  const heading = await screen.findByRole('heading', { level: 2, name: 'Link suggestions' });
   await waitFor(() => expect(heading).toHaveFocus());
   expect(document.body).not.toHaveFocus();
 });
@@ -177,16 +152,8 @@ it('[REQ-076] after a decision the focus moves to the next Confirm button, then 
 it('[REQ-017] two records of one source can be confirmed for one client', async () => {
   const { calls } = fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Confirm link of Contoso Ltd to Contoso Demo',
-    }),
-  );
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Confirm link of Contoso Europe to Contoso Demo',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Europe to Contoso Demo' }));
   expect(await screen.findByText('No link suggestions')).toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s1/confirm', 'POST /api/admin/link-suggestions/s2/confirm']);
 });
@@ -194,11 +161,7 @@ it('[REQ-017] two records of one source can be confirmed for one client', async 
 it('[REQ-017] rejecting a suggestion removes it from the list', async () => {
   const { calls } = fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Reject link of Contoso Europe to Contoso Demo',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Reject link of Contoso Europe to Contoso Demo' }));
   expect(await screen.findByText(/The link for Contoso Europe is rejected/)).toBeInTheDocument();
   expect(screen.queryByText('Contoso Europe')).not.toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s2/reject']);
@@ -212,17 +175,11 @@ it.each([
   const { fetchMock } = fakeApi(['admin'], status);
   const lists = () => fetchMock.mock.calls.filter(([p]) => p === '/api/admin/link-suggestions').length;
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Confirm link of Contoso Ltd to Contoso Demo',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
   expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
   expect(lists()).toBe(2);
   expect(screen.getByText('Contoso Ltd')).toBeInTheDocument();
-  const button = screen.getByRole('button', {
-    name: `Confirm link of ${focused} to Contoso Demo`,
-  });
+  const button = screen.getByRole('button', { name: `Confirm link of ${focused} to Contoso Demo` });
   await waitFor(() => expect(button).toHaveFocus());
 });
 
@@ -250,12 +207,7 @@ it('[REQ-017] shows an error with Retry when the list fails to load', async () =
 it('[REQ-017] a non-Admin sees a notice and no admin request is made', async () => {
   const { fetchMock } = fakeApi(['management']);
   renderPage();
-  expect(
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Only Admins can open this page.',
-    }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([p]) => String(p).startsWith('/api/admin'))).toBe(false);
 });
@@ -263,49 +215,31 @@ it('[REQ-017] a non-Admin sees a notice and no admin request is made', async () 
 it('[REQ-017] [REQ-076] shows the AIAD clients with their linked source records in a captioned table', async () => {
   fakeApi();
   const { container } = renderPage();
-  const table = await screen.findByRole('table', {
-    name: 'AIAD clients with their linked source records',
-  });
+  const table = await screen.findByRole('table', { name: 'AIAD clients with their linked source records' });
   expect(within(table).getByText('Contoso Demo')).toBeInTheDocument();
   expect(within(table).getByText('Contoso Legacy')).toBeInTheDocument();
   expect(within(table).getByText('HubSpot')).toBeInTheDocument();
-  await screen.findByRole('table', {
-    name: 'Source records that no AIAD client links',
-  });
+  await screen.findByRole('table', { name: 'Source records that no AIAD client links' });
   expect((await axe(container)).violations).toEqual([]);
 });
 
 it('[REQ-017] lists the unlinked records with source, name and a Create client action', async () => {
   fakeApi();
   renderPage();
-  const table = await screen.findByRole('table', {
-    name: 'Source records that no AIAD client links',
-  });
+  const table = await screen.findByRole('table', { name: 'Source records that no AIAD client links' });
   expect(within(table).getByText('Adventure Demo Ltd')).toBeInTheDocument();
   expect(within(table).getByText('TeamOS')).toBeInTheDocument();
-  expect(
-    within(table).getByRole('button', {
-      name: 'Create client from Tailspin Demo',
-    }),
-  ).toBeInTheDocument();
+  expect(within(table).getByRole('button', { name: 'Create client from Tailspin Demo' })).toBeInTheDocument();
 });
 
 it('[REQ-017] creating a client moves the record to the clients table and shows a toast', async () => {
   const { calls } = fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Create client from Adventure Demo Ltd',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
   expect(await screen.findByText('Client Adventure Demo Ltd is created and linked.')).toBeInTheDocument();
-  const clients = screen.getByRole('table', {
-    name: 'AIAD clients with their linked source records',
-  });
+  const clients = screen.getByRole('table', { name: 'AIAD clients with their linked source records' });
   await waitFor(() => expect(within(clients).getAllByText('Adventure Demo Ltd').length).toBeGreaterThan(0));
-  const unlinked = screen.getByRole('table', {
-    name: 'Source records that no AIAD client links',
-  });
+  const unlinked = screen.getByRole('table', { name: 'Source records that no AIAD client links' });
   expect(within(unlinked).queryByText('Adventure Demo Ltd')).not.toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/registry/clients {"source":"hubspot","sourceId":"h-9"}']);
 });
@@ -313,20 +247,11 @@ it('[REQ-017] creating a client moves the record to the clients table and shows 
 it('[REQ-076] after a create the focus moves to the next Create client button, then to the section heading', async () => {
   fakeApi();
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Create client from Adventure Demo Ltd',
-    }),
-  );
-  const next = await screen.findByRole('button', {
-    name: 'Create client from Tailspin Demo',
-  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
+  const next = await screen.findByRole('button', { name: 'Create client from Tailspin Demo' });
   await waitFor(() => expect(next).toHaveFocus());
   await userEvent.keyboard('{Enter}');
-  const heading = await screen.findByRole('heading', {
-    level: 2,
-    name: 'Unlinked source records',
-  });
+  const heading = await screen.findByRole('heading', { level: 2, name: 'Unlinked source records' });
   await waitFor(() => expect(heading).toHaveFocus());
 });
 
@@ -337,11 +262,7 @@ it.each([
   const { fetchMock } = fakeApi(['admin'], 204, { status: 409, title });
   const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
   renderPage();
-  await userEvent.click(
-    await screen.findByRole('button', {
-      name: 'Create client from Adventure Demo Ltd',
-    }),
-  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
   expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
   // Two loads at the start, one POST, two reloads.
   await waitFor(() => expect(loads()).toBe(5));
@@ -350,9 +271,7 @@ it.each([
 it('[REQ-017] a 500 on create keeps the row and says the change failed', async () => {
   fakeApi(['admin'], 204, { status: 500 });
   renderPage();
-  const button = await screen.findByRole('button', {
-    name: 'Create client from Adventure Demo Ltd',
-  });
+  const button = await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' });
   await userEvent.click(button);
   expect(await screen.findByText(/The change failed/)).toBeInTheDocument();
   await waitFor(() => expect(button).toHaveFocus());
@@ -519,4 +438,41 @@ it('[REQ-076] the rename and delete dialogs have no axe violation', async () => 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   }
+});
+
+it('[REQ-076] a second submit of the same invalid name moves the focus to the field again', async () => {
+  fakeApi();
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  await userEvent.clear(field);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  await waitFor(() => expect(field).toHaveFocus());
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  await waitFor(() => expect(field).toHaveFocus());
+  expect(field).toHaveClass('border-error');
+});
+
+it.each([
+  ['rename', 'Rename Contoso Demo', 'Save name', 'PATCH'],
+  ['delete', 'Delete Contoso Demo', 'Delete', 'DELETE'],
+])('[REQ-017] Cancel and Escape do nothing while the %s request runs', async (_k, open, confirm, method) => {
+  const api = fakeApi();
+  const base = api.fetchMock.getMockImplementation()!;
+  let release = () => {};
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) => {
+    if (i?.method !== method) return base(p, i);
+    await new Promise<void>((resolve) => (release = resolve));
+    return base(p, i);
+  });
+  renderPage();
+  const dialog = await openDialog(open);
+  await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+  const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+  await waitFor(() => expect(cancel).toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(cancel);
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

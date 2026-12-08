@@ -22,7 +22,7 @@ import { DeleteDialog, RenameDialog } from './ClientDialogs';
 import { mappingStrings as s } from './strings';
 
 const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
-const SECTION_H2 = 'mb-3 text-heading-2 text-text-primary outline-none focus-visible:outline-2';
+const SECTION_H2 = 'mb-3 text-heading-2 text-text-primary';
 const CARD = 'overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-sm';
 const LIVE = 'mb-4 flex items-center gap-2 rounded-md border px-4 py-2 text-body';
 

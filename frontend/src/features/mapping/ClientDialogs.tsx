@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { ApiError, useDeleteClient, useRenameClient, type RegistryClient } from './api';
@@ -20,16 +20,22 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const rename = useRenameClient();
 
-  // A field error moves the focus to the field.
-  useEffect(() => {
-    if (error) input.current?.focus();
-  }, [error]);
+  // A field error moves the focus to the field, also on a second submit of the same input.
+  const invalid = (message: string) => {
+    setError(message);
+    input.current?.focus();
+  };
+
+  // A close during the request would drop the result callbacks.
+  const close = () => {
+    if (!rename.isPending) onClose();
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return setError(s.nameRequired);
-    if (trimmed.length > 200) return setError(s.nameTooLong);
+    if (!trimmed) return invalid(s.nameRequired);
+    if (trimmed.length > 200) return invalid(s.nameTooLong);
     setError(null);
     rename.mutate(
       { id: client.id, name: trimmed },
@@ -38,7 +44,7 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
         onError: (err) => {
           const status = err instanceof ApiError ? err.status : 0;
           if (status === 404) return onGone();
-          setError(status === 409 ? s.renameNameTaken : status === 422 ? s.nameRequired : s.failed);
+          invalid(status === 409 ? s.renameNameTaken : status === 422 ? s.nameRequired : s.failed);
         },
       },
     );
@@ -48,10 +54,10 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
     <Dialog
       open
       title={s.renameTitle}
-      onRequestClose={onClose}
+      onRequestClose={close}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" aria-disabled={rename.isPending || undefined} onClick={close}>
             {s.cancel}
           </Button>
           <Button type="submit" form="rename-client" loading={rename.isPending}>
@@ -71,7 +77,9 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
           onChange={(e) => setName(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'client-name-error' : undefined}
-          className="block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 text-body hover:border-border-strong"
+          className={`block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
+            error ? 'border-error' : 'border-border-control hover:border-border-strong'
+          }`}
         />
         {error && (
           <p id="client-name-error" role="alert" className="mt-1.5 text-caption text-error-fg">
@@ -87,14 +95,19 @@ export function DeleteDialog({ client, onClose, onDone, onGone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const remove = useDeleteClient();
 
+  // A close during the request would drop the result callbacks.
+  const close = () => {
+    if (!remove.isPending) onClose();
+  };
+
   return (
     <Dialog
       open
       title={s.deleteTitle}
-      onRequestClose={onClose}
+      onRequestClose={close}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" aria-disabled={remove.isPending || undefined} onClick={close}>
             {s.cancel}
           </Button>
           <Button

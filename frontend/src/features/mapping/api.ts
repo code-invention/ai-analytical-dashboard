@@ -28,11 +28,7 @@ const SUGGESTIONS = [...ROOT, 'suggestions'] as const;
 const REGISTRY = '/api/admin/registry/clients';
 
 export const useRegistryClients = () =>
-  useQuery({
-    queryKey: [...ROOT, 'clients'],
-    queryFn: () => apiJson<RegistryClient[]>(REGISTRY),
-    retry: false,
-  });
+  useQuery({ queryKey: [...ROOT, 'clients'], queryFn: () => apiJson<RegistryClient[]>(REGISTRY), retry: false });
 
 export const useUnlinkedRecords = () =>
   useQuery({
@@ -58,15 +54,10 @@ export function useCreateClient() {
       const response = await apiFetch(REGISTRY, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: record.source,
-          sourceId: record.sourceId,
-        }),
+        body: JSON.stringify({ source: record.source, sourceId: record.sourceId }),
       });
       if (response.status === 409) {
-        const problem = (await response.json().catch(() => ({}))) as {
-          title?: string;
-        };
+        const problem = (await response.json().catch(() => ({}))) as { title?: string };
         throw new ConflictError(REGISTRY, problem.title === 'Name taken' ? 'name' : 'linked');
       }
       if (!response.ok) throw new ApiError(response.status, REGISTRY);
