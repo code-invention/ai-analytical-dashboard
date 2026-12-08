@@ -10,6 +10,7 @@ import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -19,7 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from aiad.admin.access_messages import message_for
+from aiad.admin.access_messages import LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
@@ -714,3 +715,98 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
             for key, name in projects
         ]
     )
+
+
+@router.get("/teamos/databases")
+async def list_teamos_databases(request: Request, context: AdminContext) -> Response:
+    """Databases the stored access reads, by title; none under an excluded page (REQ-091)."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "notion")
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
+    try:
+        async with factory(setup) as connector:
+            listing = await connector.list_databases()  # type: ignore[attr-defined]
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("teamos_databases_failed", error_type=type(exc).__name__)
+        return problem(502, "Source error", "The database list could not be read.", path)
+    # The count only: a skipped database is never named in a log (REQ-057).
+    log.info("teamos_databases_listed", skipped=listing.skipped)
+    return JSONResponse(
+        {
+            "databases": [
+                {"id": d.id, "title": d.title, "parentTitle": d.parent_title}
+                for d in listing.databases
+            ],
+            "truncated": listing.truncated,
+        }
+    )
+
+
+class ResolveLinkBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=2048)
+
+
+_LINK_ID = re.compile(
+    r"(?:^|-)([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+)
+
+
+def _notion_link_id(text: str) -> str | None:
+    """The 32-hex ID in the path of a Notion link. The link is parsed, never fetched (SSRF)."""
+    try:
+        link = urlsplit(text.strip())
+        host = link.hostname or ""
+        _ = link.port
+    except ValueError:
+        return None
+    if link.scheme != "https" or not (
+        host in ("notion.so", "www.notion.so") or host.endswith(".notion.site")
+    ):
+        return None
+    segment = link.path.rstrip("/").rsplit("/", 1)[-1].lower()
+    found = _LINK_ID.search(segment)
+    return found.group(1).replace("-", "") if found else None
+
+
+def _link_failure(failure_class: str) -> JSONResponse:
+    return JSONResponse(
+        {
+            "title": "Invalid link",
+            "status": 422,
+            "failureClass": failure_class,
+            "message": LINK_FAILURES[failure_class],
+        },
+        status_code=422,
+    )
+
+
+@router.post("/teamos/resolve-link")
+async def resolve_teamos_link(
+    body: ResolveLinkBody, request: Request, context: AdminContext
+) -> Response:
+    """The database ID and title of a pasted Notion link (REQ-091)."""
+    path = request.url.path
+    database_id = _notion_link_id(body.url)
+    if database_id is None:
+        return _link_failure("not_notion_link")
+    prepared = await _connector_setup(request, context, "notion")
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
+    try:
+        async with factory(setup) as connector:
+            found = await connector.read_database(database_id)  # type: ignore[attr-defined]
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("teamos_resolve_failed", error_type=type(exc).__name__)
+        return problem(502, "Source error", "The database could not be read.", path)
+    if isinstance(found, str):
+        return _link_failure(found)
+    return JSONResponse({"id": found.id, "title": found.title})

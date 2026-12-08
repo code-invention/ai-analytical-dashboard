@@ -2,7 +2,7 @@
 key: AIAD-371
 type: task
 title: List the Notion databases of the TeamOS access and resolve a pasted Notion link
-status: ready
+status: done
 parent: AIAD-356
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 320
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/288
 ---
 ## Goal
 An Admin chooses the TeamOS projects database from a list of the databases that the stored access can read, or by a pasted Notion link, and never types an ID.
@@ -36,3 +37,6 @@ Brief: [docs/tasks/AIAD-371.md](../../tasks/AIAD-371.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
