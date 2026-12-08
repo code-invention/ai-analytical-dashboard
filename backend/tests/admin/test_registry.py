@@ -443,6 +443,9 @@ async def test_req017_a_link_fails_with_404_409_422_or_403(
             await client.post(
                 f"{BASE}/{plural}/{CLIENT}/links", json={"source": source, "sourceId": "nope"}
             ),
+            await client.post(
+                f"{BASE}/{plural}/{CLIENT}/links", json={"source": "aiad", "sourceId": OTHER_CLIENT}
+            ),
             await client.post(f"{BASE}/{plural}/{CLIENT}/links", json={**ok, "extra": 1}),
             await client.post(f"{BASE}/{plural}/{CLIENT}/links", json={"source": source}),
             await client.post(
@@ -452,8 +455,9 @@ async def test_req017_a_link_fails_with_404_409_422_or_403(
     async with _client(_app(app_engine, roles=("management",))) as client:
         denied = await client.post(f"{BASE}/{plural}/{CLIENT}/links", json=ok)
 
-    assert [r.status_code for r in results] == [201, 409, 404, 404, 404, 422, 422, 422]
+    assert [r.status_code for r in results] == [201, 409, 404, 404, 404, 404, 422, 422, 422]
     assert results[4].json()["title"] == "Source record not found"
+    assert results[5].json()["title"] == "Source record not found"
     assert denied.status_code == 403
     assert _sql(migrated_url, "SELECT count(*) FROM core.source_ref") == [(1,)]
 
@@ -511,6 +515,7 @@ def test_req017_the_database_lock_makes_a_second_link_of_one_record_wait_then_re
         with pytest.raises(OperationalError, match="lock timeout"):
             second.execute(_LINK_SQL, {"i": OTHER_CLIENT})
         second.rollback()
+        second.execute(text("SET lock_timeout = 0"))
         first.commit()
         assert second.execute(_LINK_SQL, {"i": OTHER_CLIENT}).scalar_one() == -2
     finally:
@@ -518,11 +523,12 @@ def test_req017_the_database_lock_makes_a_second_link_of_one_record_wait_then_re
         second.close()
 
 
-def test_req017_a_link_in_flight_blocks_the_delete_of_its_registry_record(
+def test_req017_a_delete_that_starts_while_a_link_is_in_flight_waits_for_its_commit(
     migrated_url: str, clean_rows: None
 ) -> None:
     _registry(migrated_url, "client", CLIENT, "Northwind Traders")
     _company(migrated_url, "h1", "Northwind Traders GmbH")
+    # A delete already past its source_ref delete can still leave an orphan row (AIAD-417).
     link, delete = _app_conn(migrated_url), _app_conn(migrated_url)
     try:
         assert link.execute(_LINK_SQL, {"i": CLIENT}).scalar_one() == 0
@@ -532,6 +538,7 @@ def test_req017_a_link_in_flight_blocks_the_delete_of_its_registry_record(
                 {"i": CLIENT},
             )
         delete.rollback()
+        delete.execute(text("SET lock_timeout = 0"))
         link.commit()
         assert (
             delete.execute(

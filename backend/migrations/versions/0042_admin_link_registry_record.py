@@ -38,7 +38,8 @@ BEGIN
   IF p_type NOT IN ('client', 'project') THEN
     RETURN -1;
   END IF;
-  -- KEY SHARE blocks a concurrent delete of the registry row until this transaction ends.
+  -- KEY SHARE makes a delete that starts after this point wait for this transaction. A delete
+  -- already past its source_ref delete can still leave an orphan row; AIAD-417 fixes it.
   IF p_type = 'client' THEN
     PERFORM 1 FROM core.client c WHERE c.tenant_id = v_tenant AND c.id = p_id
       AND c.source = 'aiad' FOR KEY SHARE;
@@ -61,6 +62,7 @@ BEGIN
     RETURN -6;
   END IF;
   -- The unique key of core.source_ref includes entity_id, so only this lock keeps it to one link.
+  -- It covers only calls of this function; 0027 and 0030 can still race it (AIAD-417).
   PERFORM pg_advisory_xact_lock(
     hashtextextended(concat_ws('|', 'link', v_tenant, p_type, p_source, p_source_id), 0));
   IF EXISTS (SELECT 1 FROM core.source_ref r WHERE r.tenant_id = v_tenant
