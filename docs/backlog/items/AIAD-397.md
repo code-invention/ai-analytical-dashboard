@@ -15,7 +15,7 @@ rank: 4050
 ## Goal
 The TeamOS sync stores the start date and the link properties of each project, and Client 360 shows them per project, as links only when the URL is http or https.
 
-Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4050) · Branch: `feat/AIAD-397-teamos-project-links` · Approx. lines: 350 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-005, REQ-030, REQ-076, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4050) · Branch: `feat/AIAD-397-teamos-project-links` · Approx. lines: 350 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/mapping.py`
@@ -32,10 +32,11 @@ Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-00
 - Given Client 360, then each project shows its start date and one labelled link per stored URL (REQ-030).
 - Given a personal OneDrive link (`-my.sharepoint.com/personal/`), then AIAD stores no value for it (REQ-077).
 - Client 360 with the TeamOS card passes the axe-core suite with 0 serious or critical violations (REQ-076).
-- End-to-end check: `cd backend && uv run pytest -q tests/connectors/teamos tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360`
+- End-to-end check: `cd backend && uv run pytest -q tests/connectors/teamos tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts`
 
 ## Dependencies
 - AIAD-396
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-08 (planner): End-to-end check runs the Playwright axe spec too (PR #282 review finding 4)

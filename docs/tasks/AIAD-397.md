@@ -1,6 +1,6 @@
 # AIAD-397: Sync the TeamOS project link properties and show them per project on Client 360
 
-**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4050)
+**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4050)
 **Risk:** risk:high — It changes the TeamOS sync mapping and adds an Alembic migration (new columns). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-396
 **Branch:** `feat/AIAD-397-teamos-project-links` off `development` · **Approx. changed lines:** 350 (tests included)
@@ -38,6 +38,6 @@ The TeamOS sync stores the start date and seven link properties of each project 
 - [ ] Given Client 360, then each project shows its start date and one labelled link per stored URL, and none for a null value (REQ-030).
 - [ ] Given `alembic downgrade -1`, then the columns and the AIAD-396 view are back.
 - [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-397 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
