@@ -2,7 +2,7 @@
 key: AIAD-377
 type: task
 title: Create the standard dashboards automatically after the first successful import
-status: in_review
+status: done
 parent: AIAD-359
 labels:
   - backend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-377.md](../../tasks/AIAD-377.md) · Requirements: REQ-09
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
 - 2026-12-08 (orchestrator): Tech Lead 2026-12-08 (main session): allows the grant of app.prebuilt_dashboard_count() to aiad_app (admin role, tenant from session, count only), as an exception to the brief constraint 'grants nothing to aiad_app'.
+- 2026-12-08 (orchestrator): in_review -> done
