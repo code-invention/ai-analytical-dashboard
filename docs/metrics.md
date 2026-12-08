@@ -44,6 +44,7 @@ Definitions follow [DORA's software delivery metrics](https://dora.dev/guides/do
 | 2026-12-01 | 4 Build (Sprint 1) | planner | AIAD-276: the worker fails at start without valid AI settings | Fail fast | not measured |
 | 2026-12-07 | 4 Build (Sprint 2) | orchestrator | Sprint 2 cap 60M → 80M (pause 64M) | Spend at ≈45M near the 48M pause, with tasks left | not measured |
 | 2026-12-07 | 4 Build (Sprint 2) | main session | Sprint 2 pause 64M → 78M (cap stays 80M) | Spend at ≈63M; the approved data-sources plan (PR #265) needs ≈76M at its sprint-2 cut line | not measured |
+| 2026-12-08 | 4 Build (Sprint 2) | main session | Sprint 2 cap 80M → 110M, pause 78M → 108M, cut line 76M → 106M | Spend at ≈71M; the Tech Lead keeps all planned and newly unblocked tasks in sprint 2 | not measured |
 
 ## Token usage per phase and agent
 
@@ -127,3 +128,5 @@ The team records spend as token counts per phase and per agent. The project runs
 **Cap change for Sprint 2, 2026-12-07:** the Tech Lead raised the Sprint 2 cap from 60M to 80M tokens, with the pause at 64M (80%), so that Sprint 2 continues with #240, AIAD-309 and new tasks. Sprint 2 is at ≈45M (Orchestrator estimate). Sprint 3 keeps 60M. See the 2026-12-07 note in `project/decisions/gate-2.md`.
 
 **Pause change for Sprint 2, 2026-12-07 (later):** the Tech Lead raised the Sprint 2 pause from 64M to 78M tokens. The cap stays at 80M. Sprint 2 is at ≈63M (Orchestrator estimate). The data-sources plan that the Tech Lead approved (PR #265) needs ≈76M at its sprint-2 cut line (rank 328). The Orchestrator pauses and asks the Tech Lead at 78M. The tasks after the cut line move to sprint 3 when the measured spend passes 76M, in the order given in `docs/plan.md` §14. Sprint 3 keeps 60M, with the pause at 48M. See the second 2026-12-07 note in `project/decisions/gate-2.md`.
+
+**Cap change for Sprint 2, 2026-12-08:** the Tech Lead raised the Sprint 2 limits by 30M tokens. The cap is now 110M, the pause 108M and the cut line 106M. Sprint 2 is at ≈71M. No task moves out of sprint 2 at the old 76M cut line. Sprint 3 keeps 60M, with the pause at 48M. See the 2026-12-08 note in `project/decisions/gate-2.md`.
