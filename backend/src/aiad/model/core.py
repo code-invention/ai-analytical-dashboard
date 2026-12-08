@@ -74,6 +74,7 @@ class Project(Base):
     billable: Mapped[bool] = mapped_column(server_default=text("true"))
     start_date: Mapped[date | None]
     end_date: Mapped[date | None]
+    links: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class Task(Base):

@@ -288,3 +288,10 @@ it('[REQ-094] a pending state refetches every 15 seconds until the job ends', as
     vi.useRealTimers();
   }
 });
+
+it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
+  fakeApi();
+  renderPage();
+  const link = await screen.findByRole('link', { name: 'Map clients' });
+  expect(link).toHaveAttribute('href', '/admin/mapping/clients');
+});

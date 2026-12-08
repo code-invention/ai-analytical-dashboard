@@ -47,9 +47,23 @@ export interface Client360 {
       status: string | null;
       url: string | null;
       lastEditedAt: string | null;
+      // Older mocks and responses may lack both; the UI treats them as null and empty.
+      startDate?: string | null;
+      links?: Partial<Record<ProjectLinkKey, string>>;
     }[];
   }>;
 }
+
+export const PROJECT_LINK_KEYS = [
+  'prd',
+  'figma',
+  'githubBackend',
+  'githubFrontend',
+  'board',
+  'sharedFolder',
+  'teamsChannel',
+] as const;
+export type ProjectLinkKey = (typeof PROJECT_LINK_KEYS)[number];
 
 export function useClient360(clientId: string) {
   return useQuery({
