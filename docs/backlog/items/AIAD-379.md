@@ -3,7 +3,7 @@ key: AIAD-379
 type: task
 title: "Amend ADR-009 for OAuth: token storage, refresh, state and the data flow
   (solution-architect)"
-status: ready
+status: done
 parent: AIAD-361
 labels:
   - docs
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 327
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/274
 ---
 ## Goal
 An approved amendment of ADR-009 says how AIAD stores, refreshes and revokes OAuth tokens and how the OAuth data flow runs, so that the Notion OAuth build can start.
@@ -30,3 +31,6 @@ Brief: [docs/tasks/AIAD-379.md](../../tasks/AIAD-379.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-08 (orchestrator): ready -> in_progress
+- 2026-12-08 (orchestrator): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
