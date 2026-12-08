@@ -1,0 +1,276 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { Stepper } from '@/components/ui/stepper';
+import { cn } from '@/lib/utils';
+import { connectorsKey, type SourceId } from './api';
+import {
+  connectSource,
+  SOURCE_FIELDS,
+  validate,
+  type AccessTestResult,
+  type FieldErrors,
+  type FieldName,
+  type FormValues,
+} from './connect';
+import { connectStrings as t } from './connect-strings';
+import { dataSourcesStrings as s } from './strings';
+
+type Phase = 'access' | 'testing' | 'passed' | 'failed';
+
+const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
+
+interface ConnectDialogProps {
+  source: SourceId;
+  tenantId: string;
+  onClose: () => void;
+}
+
+// The values, and so the secret, live in this component state only (REQ-089).
+export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps) {
+  const queryClient = useQueryClient();
+  const [values, setValues] = useState<FormValues>(EMPTY);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [phase, setPhase] = useState<Phase>('access');
+  const [result, setResult] = useState<AccessTestResult | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const run = useRef(0);
+  const mounted = useRef(true);
+  const name = s.sourceName(source);
+  const fields = SOURCE_FIELDS[source];
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // The focus goes to the heading of each new step (REQ-076). The first focus is the first field.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      // The browser focuses the close button first; the Admin starts at the first field.
+      formRef.current?.querySelector<HTMLElement>('input')?.focus();
+      return;
+    }
+    if (phase !== 'access') headingRef.current?.focus();
+  }, [phase]);
+
+  useEffect(() => {
+    if (confirming) keepRef.current?.focus();
+  }, [confirming]);
+
+  const dirty = Object.values(values).some((v) => v !== '');
+  const saved = phase === 'passed';
+
+  const requestClose = () => {
+    if (saved || !dirty) onClose();
+    else setConfirming(true);
+  };
+
+  const focusFirstError = (found: FieldErrors) => {
+    const field = fields.find((f) => found[f]);
+    if (field) formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+  };
+
+  const test = async () => {
+    const id = ++run.current;
+    setPhase('testing');
+    setUnavailable(false);
+    const outcome = await connectSource(source, values);
+    if (!mounted.current || id !== run.current) return;
+    if (outcome.kind === 'invalid') {
+      setErrors(outcome.errors);
+      setPhase('access');
+      // The form is back in the DOM after this render.
+      setTimeout(() => focusFirstError(outcome.errors), 0);
+      return;
+    }
+    if (outcome.kind === 'failed') {
+      setUnavailable(true);
+      setResult(null);
+      setPhase('failed');
+      return;
+    }
+    setResult(outcome.result);
+    if (outcome.result.ok) {
+      setPhase('passed');
+      void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
+    } else setPhase('failed');
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const keys = validate(source, values);
+    const found: FieldErrors = {};
+    for (const field of fields) {
+      const key = keys[field];
+      if (!key) continue;
+      const label = t.field(source, field).label;
+      found[field] = key === 'required' ? t.required(label) : field === 'baseUrl' ? t.badAddress(source) : t.badEmail;
+    }
+    setErrors(found);
+    if (Object.keys(found).length) focusFirstError(found);
+    else void test();
+  };
+
+  const back = () => {
+    run.current++;
+    setPhase('access');
+  };
+
+  const stepIndex = phase === 'access' ? 1 : 2;
+  const title = t.title(name, t.steps[stepIndex - 1]);
+
+  let footer;
+  if (confirming) {
+    footer = (
+      <>
+        <Button variant="secondary" onClick={onClose}>
+          {t.discard}
+        </Button>
+        <Button ref={keepRef} onClick={() => setConfirming(false)}>
+          {t.keepEditing}
+        </Button>
+      </>
+    );
+  } else if (phase === 'access') {
+    footer = (
+      <>
+        <Button variant="secondary" onClick={requestClose}>
+          {t.cancel}
+        </Button>
+        <Button type="submit" form="connect-form">
+          {t.next}
+        </Button>
+      </>
+    );
+  } else if (phase === 'failed') {
+    footer = (
+      <>
+        <Button variant="secondary" onClick={back}>
+          {t.back}
+        </Button>
+        <Button onClick={() => void test()}>{t.testAgain}</Button>
+      </>
+    );
+  } else if (phase === 'passed') {
+    footer = <Button onClick={onClose}>{t.close}</Button>;
+  }
+
+  return (
+    <Dialog open title={title} onRequestClose={requestClose} headingRef={headingRef} footer={footer}>
+      <div className="space-y-4">
+        <Stepper steps={t.steps} current={stepIndex} />
+        {confirming ? (
+          <Alert status="warning" title={t.discardTitle} icon={<CircleAlert className="size-4" />}>
+            {t.discardBody}
+          </Alert>
+        ) : (
+          <>
+            {phase === 'access' && (
+              <form id="connect-form" ref={formRef} noValidate onSubmit={submit} className="space-y-4">
+                {fields.map((field) => (
+                  <Field
+                    key={field}
+                    source={source}
+                    name={field}
+                    value={values[field]}
+                    error={errors[field]}
+                    onChange={(v) => setValues((all) => ({ ...all, [field]: v }))}
+                  />
+                ))}
+              </form>
+            )}
+            {phase === 'testing' && (
+              <p role="status" aria-busy="true" className="text-body text-text-secondary">
+                {t.testing}
+              </p>
+            )}
+            {phase === 'passed' && result && (
+              <Alert status="success" title={t.passed} icon={<CircleCheck className="size-4" />}>
+                {result.readable.length > 0 && t.canRead(result.readable)}
+              </Alert>
+            )}
+            {phase === 'failed' && (
+              <Alert status="error" title={t.failedTitle} icon={<CircleAlert className="size-4" />}>
+                {unavailable ? t.testUnavailable : result?.message}
+              </Alert>
+            )}
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+interface FieldProps {
+  source: SourceId;
+  name: FieldName;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+}
+
+function Field({ source, name, value, error, onChange }: FieldProps) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const { label, help, example } = t.field(source, name);
+  const secret = name === 'secret';
+  const describedBy = `${id}-help${error ? ` ${id}-error` : ''}`;
+  return (
+    <div>
+      <label htmlFor={id} className="text-label text-text-primary">
+        {label}
+      </label>
+      <div className="mt-1 flex items-center gap-2">
+        <input
+          id={id}
+          name={name}
+          type={secret && !shown ? 'password' : name === 'account' ? 'email' : 'text'}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            'block h-9 w-full rounded-md border bg-bg-surface px-3 text-body',
+            error ? 'border-error' : 'border-border-control hover:border-border-strong',
+            secret && 'font-mono',
+          )}
+        />
+        {secret && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-pressed={shown}
+            aria-label={t.showField(label)}
+            className="min-w-6 shrink-0"
+            onClick={() => setShown((v) => !v)}
+          >
+            {t.show}
+          </Button>
+        )}
+      </div>
+      <p id={`${id}-help`} className="mt-1 text-caption text-text-secondary">
+        {help} {example}
+      </p>
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-caption text-error-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
