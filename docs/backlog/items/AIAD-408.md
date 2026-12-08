@@ -3,7 +3,7 @@ key: AIAD-408
 type: task
 title: Move the TeamOS projects of Client 360 into a full-width Projects section
   and reduce the TeamOS card to a summary
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-408.md](../../tasks/AIAD-408.md) · Requirements: REQ-03
 - 2026-12-08 (planner): axe browsers and the "See all projects" link in the keyboard walk (PR #287 review finding 8)
 - 2026-12-08 (frontend-engineer): ready -> in_progress
 - 2026-12-08 (frontend-engineer): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done

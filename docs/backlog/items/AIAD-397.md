@@ -2,7 +2,7 @@
 key: AIAD-397
 type: task
 title: Sync the TeamOS project link properties and show them per project on Client 360
-status: backlog
+status: ready
 parent: AIAD-17
 labels:
   - backend
@@ -48,3 +48,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): End-to-end check runs the Playwright axe spec too (PR #282 review finding 4)
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.82); layout in the full-width Projects section; depends on AIAD-408; screenshot check added
 - 2026-12-08 (planner): one end-to-end path in item and brief; axe browsers named (PR #287 review findings 7 and 8)
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
