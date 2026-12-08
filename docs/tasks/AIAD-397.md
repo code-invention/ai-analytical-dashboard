@@ -28,10 +28,14 @@ The TeamOS sync stores the start date and seven link properties of each project 
 ## Out of scope
 - Page sections (AIAD-398) and team table (AIAD-399). A config for other property names.
 
+- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
+
 ## Done when
+- [ ] Client 360 with the TeamOS card is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
 - [ ] Given a project row with all eight properties, when the sync runs, then `core.project` holds the start date and the seven links (REQ-005).
 - [ ] Given a link value `javascript:alert(1)`, `file:///x`, `ftp://x` or plain text, then that link is null in `core.project` and no link shows on Client 360 (REQ-005, REQ-030).
 - [ ] Given each property type (`url`, `rich_text`, `files`), then the mapper reads the URL (REQ-005).
+- [ ] Given a link `https://<tenant>-my.sharepoint.com/personal/<name>/...`, then that link is null in `core.project` (REQ-077).
 - [ ] Given Client 360, then each project shows its start date and one labelled link per stored URL, and none for a null value (REQ-030).
 - [ ] Given `alembic downgrade -1`, then the columns and the AIAD-396 view are back.
 - [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
