@@ -3,7 +3,7 @@ key: AIAD-191
 type: task
 title: "Build the client mapping screen: link suggestions, confirm and reject,
   and the registry client actions"
-status: ready
+status: in_review
 parent: AIAD-29
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 331
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/284
 ---
 ## Goal
 An Admin sees the client link suggestions with reason and confidence, confirms or rejects them, links several records of one source to one client, and creates, renames or deletes AIAD clients.
