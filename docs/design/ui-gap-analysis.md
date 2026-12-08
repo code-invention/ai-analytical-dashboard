@@ -28,7 +28,7 @@ Mapping of AIAD pages to frames:
 | Chat | 09 B · AI application |
 | Metrics | 10 C · Admin platform (table, status badges) |
 | Clients list (new) | 10 C · Admin platform |
-| Client 360 | 08 A (header, stat row, 2/3 + 1/3, table) |
+| Client 360 | 08 A (header, stat row, 2/3 + 1/3, table); Projects section: `docs/design/client360-projects.md` (Tech Lead 2026-12-08) |
 | Empty, loading, error | 06 "Loading", "Empty", "Error"; EmptyState, Skeleton, Alert READMEs |
 
 Board 11 (Responsive) shows a rail at 1024 px, a drawer at 768 px and bottom tabs below 640 px. ADR-015 sets a 1280 px minimum and makes WCAG 1.4.10 Reflow an exception, so the tasks build the desktop layout only.
