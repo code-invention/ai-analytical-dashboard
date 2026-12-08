@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 2905.8
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/313
 ---
 ## Goal
 An Admin links an unlinked source record to an AIAD client that exists already, with a "Link to a client" dialog on the client mapping screen (REQ-017).
