@@ -1,6 +1,6 @@
 import { makeRouter } from '@/router';
 
-// The Clients pages (/clients, /clients/$id) and the Admin mapping page show client records; none is a client-role page.
+// The Clients pages (/clients, /clients/$id) the Admin mapping page and the Review clients page show client records; none is a client-role page.
 const INACTIVE_ROLES = ['employee', 'team-lead', 'team_lead', 'client'];
 
 describe('inactive roles', () => {
@@ -10,7 +10,7 @@ describe('inactive roles', () => {
     );
     expect(paths.length).toBeGreaterThan(1);
     for (const role of INACTIVE_ROLES) {
-      expect(paths.filter((path) => !['/clients', '/clients/$id', '/admin/mapping/clients'].includes(path) && path.includes(role))).toEqual([]);
+      expect(paths.filter((path) => !['/clients', '/clients/$id', '/admin/mapping/clients', '/admin/data-sources/$source/review-clients'].includes(path) && path.includes(role))).toEqual([]);
     }
   });
 });

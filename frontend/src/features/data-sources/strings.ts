@@ -36,4 +36,33 @@ export const dataSourcesStrings = {
   loadFailedTitle: 'Could not load the data sources.',
   loadFailedBody: 'Check your connection and try again.',
   retry: 'Try again',
+  importFinished: (day: string, time: string, counts: string) =>
+    `Import finished on ${day} at ${time}${counts ? `: ${counts}` : ''}.`,
+  importFailed: 'The import stopped. It continues where it stopped.',
+  retryFailed: 'Could not start the import. Try again in a moment.',
+  reviewClients: (n: number) => `Review clients (${n})`,
+  reviewClientsFor: (name: string, n: number) => `Review clients (${n}) from ${name}`,
+};
+
+export const reviewStrings = {
+  title: 'Review clients',
+  meta: (name: string) => `Choose the ${name} records that AIAD turns into clients.`,
+  back: 'Back to Data sources',
+  tableCaption: (name: string) => `${name} records`,
+  columnName: 'Name',
+  selectRecord: (name: string) => `Select ${name}`,
+  groupHint: 'These names look alike. AIAD creates one client and suggests the others as links.',
+  lookalike: (name: string) => `Looks like the client ${name}`,
+  existing: (name: string) => `Already an AIAD client: ${name}`,
+  noneTitle: 'No records to review',
+  noneBody: 'Every client record has a client or a link already.',
+  loadFailedTitle: 'Could not load the records.',
+  loadFailedBody: 'Check your connection and try again.',
+  retry: 'Try again',
+  create: (name: string) => `Create clients from ${name}`,
+  selectedCount: (n: number) => `${n} selected`,
+  summary: (created: number, unchanged: number) =>
+    `AIAD created ${created} ${created === 1 ? 'client' : 'clients'}. ${unchanged} ${unchanged === 1 ? 'record' : 'records'} did not change.`,
+  createFailed: 'Could not create the clients. Try again in a moment.',
+  unknownSource: 'This source has no client records to review.',
 };

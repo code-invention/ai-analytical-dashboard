@@ -71,7 +71,7 @@ describe('login and no access', () => {
     const { router } = renderApp('/');
     await screen.findByRole('heading', { level: 1 });
     const paths = Object.keys(router.routesByPath);
-    expect(paths.some((p) => !['/clients', '/clients/$id', '/admin/mapping/clients'].includes(p) && /employee|team-lead|client/i.test(p))).toBe(false);
+    expect(paths.some((p) => !['/clients', '/clients/$id', '/admin/mapping/clients', '/admin/data-sources/$source/review-clients'].includes(p) && /employee|team-lead|client/i.test(p))).toBe(false);
   });
 });
 
