@@ -2,7 +2,7 @@
 key: AIAD-396
 type: task
 title: Show every TeamOS project of a client on Client 360, with a clear empty state
-status: backlog
+status: ready
 parent: AIAD-42
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-396.md](../../tasks/AIAD-396.md) · Requirements: REQ-03
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
