@@ -38,11 +38,15 @@ BEGIN
   IF p_type NOT IN ('client', 'project') THEN
     RETURN -1;
   END IF;
-  IF NOT (
-    EXISTS (SELECT 1 FROM core.client c WHERE p_type = 'client' AND c.tenant_id = v_tenant
-            AND c.id = p_id AND c.source = 'aiad')
-    OR EXISTS (SELECT 1 FROM core.project p WHERE p_type = 'project' AND p.tenant_id = v_tenant
-               AND p.id = p_id AND p.source = 'aiad')) THEN
+  -- KEY SHARE blocks a concurrent delete of the registry row until this transaction ends.
+  IF p_type = 'client' THEN
+    PERFORM 1 FROM core.client c WHERE c.tenant_id = v_tenant AND c.id = p_id
+      AND c.source = 'aiad' FOR KEY SHARE;
+  ELSE
+    PERFORM 1 FROM core.project p WHERE p.tenant_id = v_tenant AND p.id = p_id
+      AND p.source = 'aiad' FOR KEY SHARE;
+  END IF;
+  IF NOT FOUND THEN
     RETURN -1;
   END IF;
   IF NOT (

@@ -1512,7 +1512,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RegistryRecord" }
         "403": { $ref: "#/components/responses/Problem" }
-        "404": { description: Unknown registry record, or unknown source record (of this tenant) }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/admin/people/unmatched:
