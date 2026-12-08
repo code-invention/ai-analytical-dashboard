@@ -126,6 +126,7 @@ async function mockRegistry(page: Page) {
     { source: 'notion', sourceId: 'n1', name: 'Tailspin Demo' },
   ];
   await page.route('**/api/admin/registry/clients/unlinked-records', (route) => route.fulfill({ json: unlinked }));
+  await page.route('**/api/admin/registry/clients/c1', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/admin/registry/clients', (route) =>
     route.request().method() === 'POST' ? route.fulfill({ status: 201, json: {} }) : route.fulfill({ json: clients }),
   );
@@ -216,4 +217,81 @@ test('[REQ-017] [REQ-076] the Create client buttons of the clients screen work w
   await expect(second).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
+});
+
+async function openClientMapping(page: Page) {
+  await mockApi(page);
+  const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+  await page.route('**/api/me', (route) => route.fulfill({ json: me }));
+  await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
+  await mockRegistry(page);
+  await page.goto('/admin/mapping/clients');
+}
+
+test('[REQ-076] the rename and delete dialogs of the clients screen have no serious or critical axe violation', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'firefox', 'Axe scans in Chromium only (AIAD-295).');
+  await openClientMapping(page);
+  for (const open of ['Rename Fabrikam Demo GmbH', 'Delete Fabrikam Demo GmbH']) {
+    await page.getByRole('button', { name: open }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await checkAxe(page);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
+  // The field error state too.
+  await page.getByRole('button', { name: 'Rename Fabrikam Demo GmbH' }).click();
+  await page.getByLabel('Client name').fill('');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Enter a name.')).toBeVisible();
+  await checkAxe(page);
+});
+
+test('[REQ-017] [REQ-076] a keyboard-only walk renames and deletes a client and keeps the focus', async ({ page }) => {
+  await openClientMapping(page);
+  let clients = [{ id: 'c1', name: 'Fabrikam Demo GmbH', links: [] as unknown[] }];
+  await page.route('**/api/admin/registry/clients', (route) => route.fulfill({ json: clients }));
+  await page.route('**/api/admin/registry/clients/c1', (route) => {
+    if (route.request().method() === 'PATCH') {
+      clients = [{ ...clients[0], name: (route.request().postDataJSON() as { name: string }).name }];
+    } else {
+      clients = [];
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await page.reload();
+  const rename = page.getByRole('button', { name: 'Rename Fabrikam Demo GmbH' });
+  await rename.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Escape closes the dialog and the focus goes back to the trigger.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(rename).toBeFocused();
+  await page.keyboard.press('Enter');
+  const field = page.getByLabel('Client name');
+  for (let i = 0; i < 5 && !(await field.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Fabrikam Demo AG');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'The client is renamed to Fabrikam Demo AG.' })).toBeVisible();
+  const renamed = page.getByRole('button', { name: 'Rename Fabrikam Demo AG' });
+  await expect(renamed).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Delete Fabrikam Demo AG' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('Its source records show as unlinked again');
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true });
+  for (let i = 0; i < 5 && !(await confirm.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('No AIAD clients yet')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'AIAD clients' })).toBeFocused();
 });

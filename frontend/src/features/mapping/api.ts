@@ -88,3 +88,34 @@ export function useDecideSuggestion() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
   });
 }
+
+// A rename or delete changes the clients, their links and their suggestions: reload all lists, also after a 404 or 409.
+function useRegistryWrite<V>(request: (variables: V) => { path: string; init: RequestInit }) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: V) => {
+      const { path, init } = request(variables);
+      const response = await apiFetch(path, init);
+      if (!response.ok) throw new ApiError(response.status, path);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
+  });
+}
+
+const clientPath = (id: string) => `${REGISTRY}/${encodeURIComponent(id)}`;
+
+export const useRenameClient = () =>
+  useRegistryWrite(({ id, name }: { id: string; name: string }) => ({
+    path: clientPath(id),
+    init: {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    },
+  }));
+
+export const useDeleteClient = () =>
+  useRegistryWrite((id: string) => ({
+    path: clientPath(id),
+    init: { method: 'DELETE' },
+  }));
