@@ -11,6 +11,7 @@ import { overviewRoute } from './routes/dashboards/overview';
 import { clientsRoute } from './routes/clients/index';
 import { clientRoute } from './routes/clients/$id';
 import { mappingClientsRoute } from './routes/admin/mapping/clients';
+import { dataSourcesRoute } from './routes/admin/data-sources';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -25,6 +26,7 @@ export function makeRouter(history?: RouterHistory) {
       clientsRoute,
       clientRoute,
       mappingClientsRoute,
+      dataSourcesRoute,
       noAccessRoute,
     ]),
     history,
