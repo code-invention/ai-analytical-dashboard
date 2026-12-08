@@ -44,6 +44,7 @@ from connectors.teamos.test_teamos import (
     PROJECTS_DB,
     in_db,
     page,
+    uid,
 )
 from connectors.teamos.test_teamos import make_responder as teamos_responder
 from sync.recorder import CallRecorder
@@ -64,7 +65,11 @@ QUESTION = "SYN-QUESTION-186 how many hours did the team book?"
 JIRA_VALUES = ("SYN-WORKLOG-186", "SYN-COMMENT-186", "SYN-TAL-186", "TAL-3")
 # HubSpot: contact details, notes and mails that the payloads carry but the connector never maps.
 HUBSPOT_VALUES = ("contact@example.test", "+00 111", "private note", "private subject", "+00 000")
-TEAMOS_VALUES = ("SYN-NOTES-186", "SYN-NOTION-PERSON-186", "SYN-HR-186", HR_PLAIN)
+TEAM_EMAIL = "alex.contact@example.com"
+TEAM_WRONG_CELL = "pat.pasted@example.com"
+TEAMOS_VALUES = (
+    "SYN-NOTES-186", "SYN-NOTION-PERSON-186", "SYN-HR-186", HR_PLAIN, TEAM_EMAIL, TEAM_WRONG_CELL
+)  # fmt: skip
 NEVER_STORE = (*MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES)
 CREDENTIALS = (*SECRETS.values(), JIRA_BASIC, OPENAI_KEY)
 
@@ -154,6 +159,22 @@ def _teamos_pages() -> list[dict[str, Any]]:
     return [page(1, in_db(PROJECTS_DB), project), page(2, in_db(CLIENTS_DB), CLIENT_PROPS), hr]
 
 
+def _team_blocks() -> dict[str, list[dict[str, Any]]]:
+    """The body of the project page: a Team table with a contact email column (AIAD-399)."""
+
+    def row(*cells: str) -> dict[str, Any]:
+        return {"type": "table_row", "table_row": {"cells": [[{"plain_text": c}] for c in cells]}}
+
+    heading = {"type": "heading_2", "heading_2": {"rich_text": [{"plain_text": "Team"}]}}
+    table = {"type": "table", "id": uid(70), "table": {"has_column_header": True}}
+    rows = [
+        row("Role", "Name", "Responsibilities", "Contact email"),
+        row("Lead", "Alex Example", "Delivery", TEAM_EMAIL),
+        row("Client sponsor", "Pat Example", f"Approvals, ask {TEAM_WRONG_CELL}", "x"),
+    ]
+    return {uid(1).replace("-", ""): [heading, table], uid(70).replace("-", ""): rows}
+
+
 @asynccontextmanager
 async def _hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     headers = {"Authorization": f"Bearer {SECRETS['hubspot']}"}
@@ -202,7 +223,7 @@ async def synced(
     responders: dict[str, Callable[[httpx.Request], httpx.Response]] = {
         "moco": moco_respond,
         "jira": jira_responder(_jira_data()),
-        "notion": teamos_responder(_teamos_pages()),
+        "notion": teamos_responder(_teamos_pages(), children=_team_blocks()),
         "hubspot": hubspot_respond,
     }
     factories = {

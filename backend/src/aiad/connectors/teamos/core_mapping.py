@@ -23,7 +23,7 @@ from aiad.connectors.teamos.connector import SOURCE
 from aiad.connectors.teamos.mapping import ALLOWLISTS, SECTION_FIELDS
 from aiad.model.core import Client, Document, Project
 from aiad.model.raw import Record
-from aiad.safe_text import clean_section
+from aiad.safe_text import TEAM_FIELDS, clean_section, clean_team
 from aiad.safe_url import safe_url
 from aiad.sync.contract import RawRecord
 from aiad.sync.outbox import Action, Event, publish
@@ -114,6 +114,18 @@ def _links(value: Any) -> dict[str, str] | None:
     return links or None
 
 
+def _team(value: Any) -> list[dict[str, str | None]] | None:
+    """The raw lists (one per field) as rows, cleaned again; None when there is no row."""
+    if not isinstance(value, Mapping):
+        return None
+    columns: dict[str, list[Any]] = {
+        f: v if isinstance(v := value.get(f), list) else [] for f in TEAM_FIELDS
+    }
+    size = max(len(c) for c in columns.values())
+    rows = [{f: c[i] if i < len(c) else None for f, c in columns.items()} for i in range(size)]
+    return clean_team(rows)
+
+
 def _derived(row: Mapping[str, Any]) -> bool:
     return str(row["source_id"]).startswith("name:")
 
@@ -164,6 +176,7 @@ async def map_teamos(
             "client_id": _first(p.get("client_ids"), clients),
             "start_date": _date(p.get("start_date")),
             "links": _links(p.get("links")),
+            "team": _team(p.get("team")),
             **{f: clean_section(p.get(f)) for f in SECTION_FIELDS},
         }
         for i, p in items["project"].items()
@@ -174,7 +187,7 @@ async def map_teamos(
         session,
         Project,
         project_rows,
-        ["name", "status", "client_id", "start_date", "links", *SECTION_FIELDS],
+        ["name", "status", "client_id", "start_date", "links", "team", *SECTION_FIELDS],
     )
 
     # A document of a client or project page links to that page's own row.
