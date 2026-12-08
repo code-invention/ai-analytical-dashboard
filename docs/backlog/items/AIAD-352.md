@@ -2,7 +2,7 @@
 key: AIAD-352
 type: task
 title: Let an Admin review and confirm a stopped reconcile through the admin API
-status: in_progress
+status: in_review
 parent: AIAD-21
 labels:
   - backend
@@ -37,3 +37,5 @@ Requirements: REQ-009, REQ-010, REQ-058, REQ-095, REQ-002 · Risk: risk:high (Ad
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q4 (a): the Manage panel gets "Confirm the cleanup" (AIAD-382), and REQ-095 has the criterion. This task writes the audit row connector.cleanup_confirmed; it now depends on AIAD-367 (rank 311.5).
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
+- 2026-12-08: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/278
+- 2026-12-08: in_progress -> in_review
