@@ -72,6 +72,7 @@ class Notion:
         self.databases = databases
         self.nodes = nodes
         self.calls: list[httpx.Request] = []
+        self.statuses: dict[str, int] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
@@ -83,6 +84,8 @@ class Notion:
             body = {"results": chunk, "has_more": more, "next_cursor": str(start + 100)}
             return httpx.Response(200, json=body)
         node_id = path.rsplit("/", 1)[1]
+        if node_id in self.statuses:
+            return httpx.Response(self.statuses[node_id], json={"message": "Rejected."})
         node = self.nodes.get(node_id)
         if node is None:
             return httpx.Response(404, json={"message": "Could not find it."})
@@ -125,6 +128,25 @@ def serve(monkeypatch: pytest.MonkeyPatch, error: Exception | None = None) -> Ca
 
 
 @pytest.mark.req("REQ-091")
+@pytest.mark.req("REQ-091")
+@pytest.mark.req("REQ-090")
+@pytest.mark.parametrize(
+    ("status", "failure"),
+    [(401, "access_rejected"), (403, "not_readable"), (404, "not_readable")],
+)
+async def test_req091_notion_status_on_the_database_read_sets_the_failure_class(
+    notion: Notion, monkeypatch: pytest.MonkeyPatch, status: int, failure: str
+) -> None:
+    notion.statuses[nid("9")] = status
+    serve(monkeypatch)
+    async with support._client(support._app()) as client:
+        response = await client.post(RESOLVE, json={"url": f"https://notion.so/P-{nid('9')}"})
+    assert response.status_code == 422
+    assert response.json()["failureClass"] == failure
+    assert response.json()["message"] == LINK_FAILURES[failure]
+    assert "401" not in response.json()["message"]
+
+
 @pytest.mark.req("REQ-057")
 async def test_req091_list_is_sorted_with_parents_and_holds_nothing_of_excluded_databases(
     notion: Notion, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture

@@ -1163,7 +1163,7 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { description: No credentials saved for TeamOS }
         "422":
-          description: The link is not usable; `failureClass` is not_notion_link, not_a_database, not_readable or excluded_page, and `message` is plain language
+          description: The link is not usable; `failureClass` is not_notion_link, not_a_database, not_readable, access_rejected or excluded_page, and `message` is plain language
           content:
             application/json:
               schema:
@@ -1171,7 +1171,7 @@ paths:
                 properties:
                   title: { type: string }
                   status: { type: integer }
-                  failureClass: { type: string, enum: [not_notion_link, not_a_database, not_readable, excluded_page] }
+                  failureClass: { type: string, enum: [not_notion_link, not_a_database, not_readable, access_rejected, excluded_page] }
                   message: { type: string }
         "502": { description: The database could not be read }
         "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
