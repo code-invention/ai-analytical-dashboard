@@ -30,6 +30,8 @@ Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-00
 - Given a project row with PRD, Figma Design, GitHub Backend, GitHub Frontend, Project Board, Project Shared Folder, Teams Channel and Start Date, when the sync runs, then `core.project` holds the start date and the seven links (REQ-005).
 - Given a link value that is not an http or https URL (for example `javascript:` or `file:`), then AIAD stores no value for it and Client 360 shows no link (REQ-005, REQ-030).
 - Given Client 360, then each project shows its start date and one labelled link per stored URL (REQ-030).
+- Given a personal OneDrive link (`-my.sharepoint.com/personal/`), then AIAD stores no value for it (REQ-077).
+- Client 360 with the TeamOS card passes the axe-core suite with 0 serious or critical violations (REQ-076).
 - End-to-end check: `cd backend && uv run pytest -q tests/connectors/teamos tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360`
 
 ## Dependencies
