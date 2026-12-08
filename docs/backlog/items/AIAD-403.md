@@ -3,7 +3,7 @@ key: AIAD-403
 type: task
 title: Store a separate error class for a 401 or 403 from a source in the sync
   run row and show it as access_rejected
-status: in_progress
+status: in_review
 parent: AIAD-365
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 316.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/291
 ---
 ## Goal
 When a sync run fails because the source answers 401 or 403, the run row stores the class `SourceAccessRejected`, and the Data sources overview shows the `access_rejected` message for it. Other HTTP errors show the general `sync_failed` message. Follow-up of the AIAD-201 review (PR #283): today the run row stores only `HTTPStatusError`, so a 401 or 403 cannot be told apart from other HTTP errors, and it shows the general `sync_failed` message. The task adds the `SourceAccessRejected` class and maps it to `access_rejected`.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-403.md](../../tasks/AIAD-403.md) · Requirements: REQ-08
 - 2026-12-08 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
