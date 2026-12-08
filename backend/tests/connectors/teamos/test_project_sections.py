@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+import structlog.testing
 
 from aiad.connectors.teamos import mapping
 from aiad.connectors.teamos.connector import POST_ALLOWLIST, TeamOsConnector
@@ -21,6 +22,7 @@ from connectors.teamos.test_teamos import (
     in_db,
     page,
     router,  # noqa: F401, F811
+    uid,
 )
 
 
@@ -127,6 +129,23 @@ def test_req077_sections_are_cleaned_and_a_mention_is_redacted() -> None:
 
 
 @pytest.mark.req("REQ-005")
+def test_req005_a_multi_line_list_item_indents_its_continuation_lines() -> None:
+    nl = chr(10)
+    blocks = [
+        _heading("Success Criteria"),
+        {
+            "type": "bulleted_list_item",
+            "bulleted_list_item": {"rich_text": [{"plain_text": "a" + nl + "b"}]},
+        },
+        _para("c" + nl + "d"),
+    ]
+    assert (
+        mapping.page_sections(blocks)["success_criteria"]
+        == "- a" + nl + "  b" + nl + "c" + nl + "d"
+    )
+
+
+@pytest.mark.req("REQ-005")
 def test_req005_map_project_cleans_sections_again() -> None:
     fields = mapping.map_project(
         page(1, in_db(PROJECTS_DB)),
@@ -135,3 +154,85 @@ def test_req005_map_project_cleans_sections_again() -> None:
     )
     assert fields["overview"] == "xy" and len(fields["success_criteria"]) == MAX_SECTION_LENGTH
     assert fields["business_value"] is None
+
+
+def _status_router(
+    router: respx.MockRouter,  # noqa: F811
+    status: int,
+    project_count: int = 2,
+) -> tuple[TeamOsConnector, list[str]]:
+    pages = [page(n, in_db(PROJECTS_DB), PROJECT_PROPS) for n in range(1, project_count + 1)]
+    seen: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/search":
+            return httpx.Response(200, json={"results": pages, "has_more": False})
+        if path.endswith("/children"):
+            seen.append(path)
+            if uid(1).replace("-", "") in path.replace("-", "") and status != 200:
+                return httpx.Response(status, json={"message": "x"})
+            blocks = [_heading("Project Overview"), _para("text")]
+            return httpx.Response(200, json={"results": blocks, "has_more": False})
+        if path.startswith("/v1/databases/"):
+            return httpx.Response(200, json={"parent": {"type": "workspace", "workspace": True}})
+        return httpx.Response(404)
+
+    router.route().mock(side_effect=respond)
+    client = SourceClient(
+        "notion",
+        BASE,
+        RequestBudget(limit=10_000, window_seconds=60),
+        post_allowlist=POST_ALLOWLIST,
+    )
+
+    async def load() -> list[str]:
+        return [HR]
+
+    return TeamOsConnector(client, load, projects_database_id=PROJECTS_DB), seen
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_reconcile_makes_no_block_read_and_returns_the_same_ids(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    conn, seen = _status_router(router, 200)
+    ids = await conn.reconcile()
+    assert seen == []
+    full = {r.source_id for r in await collect(conn) if r.entity == "project"}
+    assert ids["project"] == full and len(seen) == 2
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_reconcile_survives_a_page_whose_blocks_fail(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    conn, seen = _status_router(router, 500)
+    assert len((await conn.reconcile())["project"]) == 2 and seen == []
+
+
+@pytest.mark.req("REQ-005")
+@pytest.mark.parametrize("status", [403, 404])
+async def test_req005_a_denied_block_read_stores_null_sections_and_the_run_goes_on(
+    router: respx.MockRouter,  # noqa: F811
+    status: int,
+) -> None:
+    conn, _ = _status_router(router, status)
+    with structlog.testing.capture_logs() as logs:
+        projects = [r for r in await collect(conn) if r.entity == "project"]
+    first, second = (dict(r.payload) for r in projects)
+    assert [first[f] for f in mapping.SECTION_FIELDS] == [None, None, None]
+    assert second["overview"] == "text"
+    warnings = [log for log in logs if log["event"] == "teamos_block_read_denied"]
+    assert len(warnings) == 1 and set(warnings[0]) == {"event", "log_level", "page_id"}
+
+
+@pytest.mark.req("REQ-005")
+@pytest.mark.parametrize("status", [401, 500])
+async def test_req005_a_401_or_server_error_on_a_block_read_fails_the_run(
+    router: respx.MockRouter,  # noqa: F811
+    status: int,
+) -> None:
+    conn, _ = _status_router(router, status)
+    with pytest.raises(httpx.HTTPStatusError):
+        await collect(conn)

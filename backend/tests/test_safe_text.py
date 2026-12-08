@@ -41,3 +41,27 @@ def test_req005_one_long_word_is_cut_hard_and_the_ellipsis_counts() -> None:
 def test_req077_the_function_is_idempotent() -> None:
     once = clean_section(" ".join(["w\x00ord"] * 800))
     assert clean_section(once) == once
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_one_very_long_word_keeps_most_of_the_text() -> None:
+    out = clean_section("short " + "z" * 3000)
+    assert out is not None and len(out) == MAX_SECTION_LENGTH and out.endswith(ELLIPSIS)
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_zero_width_joiners_stay_only_between_non_space_characters() -> None:
+    zwj = chr(0x200D)
+    family = "a" + zwj + "b"
+    assert clean_section(family) == family
+    assert clean_section("a " + zwj + "b") == "a b"
+    assert clean_section(zwj + "ab" + zwj) == "ab"
+    assert clean_section("a" + chr(0x202E) + "b") == "ab"  # bidi control still goes
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_a_two_space_indent_stays_and_blank_lines_stay_empty() -> None:
+    nl = chr(10)
+    text = "- a" + nl + "  b" + nl + "   " + nl + "     c"
+    assert clean_section(text) == "- a" + nl + "  b" + nl + nl + "  c"
+    assert clean_section(clean_section(text)) == clean_section(text)

@@ -261,7 +261,7 @@ async def test_req057_an_unreadable_table_gives_null_team_and_the_run_continues(
     records = await collect(_failing(router, status))
     assert _project(records)["team"] is None
     assert any(r.entity == "document" for r in records)
-    assert "teamos_team_table_unreadable" in capsys.readouterr().out
+    assert "teamos_block_read_denied" in capsys.readouterr().out
 
 
 @pytest.mark.req("REQ-057")
@@ -272,3 +272,13 @@ async def test_req057_a_401_or_a_server_error_on_the_table_fails_the_run(
 ) -> None:
     with pytest.raises(httpx.HTTPStatusError):
         await collect(_failing(router, status))
+
+
+@pytest.mark.req("REQ-009")
+async def test_req009_reconcile_reads_no_blocks_and_no_table_rows(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    rows = [HEADER, _row("Lead", "Alex Example", "Delivery", "")]
+    connector, calls = _build_with_rows(router, _blocks(), rows)
+    ids = await connector.reconcile()
+    assert calls == [] and len(ids["project"]) == 1
