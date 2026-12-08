@@ -11,6 +11,7 @@ from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
 from aiad.admin.people import router as people_router
+from aiad.admin.prebuilt_dashboards import router as prebuilt_dashboards_router
 from aiad.admin.registry import router as registry_router
 from aiad.admin.sync_overview import router as sync_runs_router
 from aiad.agent.compose import build_turn_factory
@@ -103,6 +104,7 @@ def create_app(
     app.include_router(ai_caps_router, dependencies=[Depends(require_admin)])
     app.include_router(links_router, dependencies=[Depends(require_admin)])
     app.include_router(registry_router, dependencies=[Depends(require_admin)])
+    app.include_router(prebuilt_dashboards_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
     app.include_router(clients_router, dependencies=[Depends(require_management)])

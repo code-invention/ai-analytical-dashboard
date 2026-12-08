@@ -358,6 +358,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 
 - After a backfill ends with success, the backfill handler queues the worker job `dashboards.seed` (dedupe key `dashboards.seed`).
 - The job handler calls a SECURITY DEFINER function from a new migration. `aiad_owner` owns it; only `aiad_worker` has EXECUTE. The function takes the tenant from `app.tenant_id`.
+- A second SECURITY DEFINER function, `app.prebuilt_dashboard_count()`, is granted to `aiad_app`. It needs the `admin` role, takes the tenant from the session and returns a count only. The state endpoint uses it, because row-level security hides every dashboard from an Admin. Tech Lead decision of 2026-12-08 (exception to the grant constraint of the brief).
 - The worker passes the spec JSON of each prebuilt dashboard (`dashboards/prebuilt`) as an argument, so the Python package stays the only spec source. The function creates the system owner user and each prebuilt dashboard only when it is missing. It never resets and never copies, so the address stays. It shares each dashboard with the Management users of the tenant.
 - Reason for the function: `aiad_app` cannot insert the system owner into `app.user_account`, so `_seed_dashboards` in `cli.py` runs as `aiad_owner`. The `aiad seed-dashboards` CLI stays for the delivery team (reset).
 - `GET /api/admin/prebuilt-dashboards` returns the state `none` | `pending` | `created` | `failed`. `POST /api/admin/prebuilt-dashboards/retry` queues the job again.

@@ -14,6 +14,8 @@ from aiad.agent.resume import KIND as AGENT_RESUME
 from aiad.agent.resume import make_resume_handler
 from aiad.ai_provider import build_provider
 from aiad.config import Settings, get_settings
+from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
+from aiad.dashboards.seed_job import handle_seed
 from aiad.knowledge.index_job import KIND as INDEX_UPDATE
 from aiad.knowledge.index_job import OpenFetcher, PageFetcher, make_index_handler
 from aiad.logging import configure_logging
@@ -67,6 +69,7 @@ def build_registry(
         LINK_SUGGEST: make_link_handler(build_provider(small)),
         "aggregate.refresh": handle_refresh,
         "people.match": handle_people_match,
+        SEED_DASHBOARDS: handle_seed,
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
         RECONCILE: make_reconcile_handler(
