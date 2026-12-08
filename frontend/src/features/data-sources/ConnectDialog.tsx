@@ -67,11 +67,11 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     headingRef.current?.focus();
   }, [phase]);
 
-  // "Keep editing" removes the button that had the focus: the focus goes back to the first field.
+  // "Keep editing" removes the button that had the focus: the focus goes to the first field, or to the step heading when the form is not shown.
   const wasConfirming = useRef(false);
   useEffect(() => {
     if (confirming) keepRef.current?.focus();
-    else if (wasConfirming.current) formRef.current?.querySelector<HTMLElement>('input')?.focus();
+    else if (wasConfirming.current) (formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
 

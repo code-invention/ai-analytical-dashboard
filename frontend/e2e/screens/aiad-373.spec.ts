@@ -160,9 +160,9 @@ test('[REQ-089] [REQ-076] the dialog works by keyboard and has no serious axe vi
   await page.keyboard.press('Enter');
   await expect(page.getByText('Close without saving?')).toBeHidden();
   await expect(token).toHaveValue('synthetic-token');
+  await expect(token).toBeFocused();
 
   // Tab: token -> Show -> Cancel -> Next; Enter on Next runs the test.
-  await token.focus();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
@@ -173,7 +173,10 @@ test('[REQ-089] [REQ-076] the dialog works by keyboard and has no serious axe vi
   if (browserName !== 'firefox') await checkAxe(page);
 
   // Close with the keyboard: the card is "Connected" and has no button, so the focus lands on its heading.
-  await page.getByRole('button', { name: 'Close' }).last().focus();
+  // Tab from the step heading: the dialog close button, then the footer "Close".
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Close' }).last()).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('heading', { level: 2, name: 'HubSpot' })).toBeFocused();
@@ -187,7 +190,26 @@ test('[REQ-076] after a failed test, Back puts the focus on the step heading', a
   await fillMoco(page, 'example.mocoapp.com');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).focus();
+  // The step heading has the focus; Tab: dialog close button, then "Back".
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: 'Connect MOCO: Access' })).toBeFocused();
+});
+
+test('[REQ-076] Escape then "Close and discard" gives the focus back to the Connect button of the card', async ({
+  page,
+}) => {
+  await mockApi(page, async () => pass);
+  await page.goto('/admin/data-sources');
+  await page.getByRole('button', { name: 'Connect MOCO' }).click();
+  await fillMoco(page, 'example.mocoapp.com');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Close and discard' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Connect MOCO' })).toBeFocused();
 });

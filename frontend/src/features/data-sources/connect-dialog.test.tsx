@@ -328,3 +328,15 @@ it('[REQ-076] Escape and Close do nothing while the test runs, and a pass after 
   release();
   expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
 });
+
+it('[REQ-076] "Keep editing" on the failed step puts the focus on the step heading', async () => {
+  setup([permission]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await within(dialog).findByText(/cannot read absences/);
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByRole('heading', { level: 2, name: 'Connect MOCO: Test' })).toHaveFocus();
+});

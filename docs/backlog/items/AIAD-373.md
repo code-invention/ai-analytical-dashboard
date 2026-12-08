@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-366
 labels:
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: M
 rank: 322
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-373.md](../../tasks/AIAD-373.md) · Requirements: REQ-08
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08 (frontend-engineer): ready -> in_progress
 - 2026-12-08 (frontend-engineer): in_progress -> in_review
+- 2026-12-08 (frontend-engineer): PR size over 400 lines accepted as one PR by the Orchestrator on 2026-12-08. Source: the Tech Lead's standing instruction of 2026-12-08 to the Orchestrator session (finish sprint 2 today, decide without waiting for approval). This is not a Tech Lead approval of this PR. The Orchestrator reports it in the sprint status.
