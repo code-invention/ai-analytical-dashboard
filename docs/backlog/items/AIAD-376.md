@@ -3,7 +3,7 @@ key: AIAD-376
 type: task
 title: Show the import result line and the Review clients page on the Data
   sources page
-status: in_progress
+status: in_review
 parent: AIAD-358
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 326
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/304
 ---
 ## Goal
 After the first import, the card shows one result line, and an Admin creates the AIAD clients from TeamOS or HubSpot on a "Review clients" page with one main action. The Clients empty state links to it.
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-376.md](../../tasks/AIAD-376.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
