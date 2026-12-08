@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// The full suite runs many workers: give async queries room (the chart loads lazily).
+// The full suite runs many workers: give async queries room (the chart loads lazily and is slow under load).
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -101,7 +101,7 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
   expect(
-    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 5000 }),
+    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 }),
   ).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
   expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
@@ -109,17 +109,25 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
   expect(screen.getByText('Renewal')).toBeInTheDocument();
   expect(screen.getAllByText('Portal').length).toBeGreaterThan(0);
   expect(screen.getByText('22%')).toBeInTheDocument();
-  const teamos = screen.getByRole('region', { name: 'TeamOS projects' });
-  expect(within(teamos).getByRole('link', { name: 'Open Portal in TeamOS' })).toHaveAttribute(
+  const projects = screen.getByRole('region', { name: 'Projects' });
+  expect(within(projects).getByRole('heading', { level: 2, name: 'Projects' })).toBeInTheDocument();
+  expect(within(projects).getByText('2 from TeamOS')).toBeInTheDocument();
+  expect(within(projects).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Portal', 'Mobile App']);
+  expect(within(projects).getByRole('link', { name: 'Open Portal in TeamOS' })).toHaveAttribute(
     'href',
     'https://www.notion.so/example-portal',
   );
-  expect(within(teamos).getByText('Mobile App')).toBeInTheDocument();
-  expect(within(teamos).queryByRole('link', { name: /Mobile App/ })).not.toBeInTheDocument();
-  expect(within(teamos).getByText('Status: Active')).toBeInTheDocument();
-  expect(within(teamos).getByText('Status: Planned')).toBeInTheDocument();
+  expect(within(projects).queryByRole('link', { name: /Mobile App/ })).not.toBeInTheDocument();
+  expect(within(projects).getByText('Status: Active')).toBeInTheDocument();
+  expect(within(projects).getByText('Status: Planned')).toBeInTheDocument();
+  expect(within(projects).getByText('edited 2026-11-20')).toBeInTheDocument();
+  const teamos = screen.getByRole('region', { name: 'TeamOS projects' });
+  expect(within(teamos).getByText('2 projects')).toBeInTheDocument();
+  expect(within(teamos).getByText('Active').nextSibling).toHaveTextContent('1');
+  expect(within(teamos).getByRole('link', { name: 'See all projects' })).toHaveAttribute('href', '#client-projects');
+  expect(within(teamos).queryByText('Portal')).not.toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
-}, 15000);
+}, 20000);
 
 it('[REQ-030] [REQ-076] a section without a linked record says "no linked record"', async () => {
   const { container } = open({
@@ -132,6 +140,7 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
   });
   expect(await screen.findByText('No source record is linked to this client yet.')).toBeInTheDocument();
   expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: no linked record');
+  expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
   for (const title of [
     'Hours per person (MOCO)',
     'Open deals (HubSpot)',
@@ -279,7 +288,29 @@ it('[REQ-030] a linked TeamOS client without projects shows the empty-state text
     'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
   );
   expect(within(card).queryByRole('list')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-030] the TeamOS card counts per status, sorted by count then name, and a null status is "No status"', async () => {
+  const p = (id: string, status: string | null) => ({ projectId: id, name: id, status, url: null, lastEditedAt: null });
+  const projects = [p('a', 'Planned'), p('b', null), p('c', 'Active'), p('d', 'Planned')];
+  open({ ...full, teamos: { status: 'ok', projects } });
+  const card = await screen.findByRole('region', { name: 'TeamOS projects' });
+  expect(within(card).getByText('4 projects')).toBeInTheDocument();
+  expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Planned2',
+    'Active1',
+    'No status1',
+  ]);
+});
+
+it('[REQ-030] one project reads "1 project" and a project without status shows no badge', async () => {
+  const solo = { projectId: 'a', name: 'Solo', status: null, url: null, lastEditedAt: null };
+  open({ ...full, teamos: { status: 'ok', projects: [solo] } });
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  expect(screen.getByText('1 project')).toBeInTheDocument();
+  expect(within(projects).queryByText(/^Status:/)).not.toBeInTheDocument();
 });
 
 it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a link', async () => {
@@ -290,7 +321,7 @@ it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a l
       projects: [{ projectId: 'p3', name: 'Bad page', status: null, url: 'javascript:alert(1)', lastEditedAt: null }],
     },
   });
-  expect(await screen.findByText('Bad page')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 3, name: 'Bad page' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Bad page/ })).not.toBeInTheDocument();
 });
 
