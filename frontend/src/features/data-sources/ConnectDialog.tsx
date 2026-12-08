@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { connectorsKey, type SourceId } from './api';
 import {
   connectSource,
+  MAX_LENGTH,
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
@@ -26,7 +27,8 @@ const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
 interface ConnectDialogProps {
   source: SourceId;
   tenantId: string;
-  onClose: () => void;
+  // `passed` is true when the test passed and the access is stored.
+  onClose: (passed: boolean) => void;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
@@ -62,18 +64,24 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
       formRef.current?.querySelector<HTMLElement>('input')?.focus();
       return;
     }
-    if (phase !== 'access') headingRef.current?.focus();
+    headingRef.current?.focus();
   }, [phase]);
 
+  // "Keep editing" removes the button that had the focus: the focus goes back to the first field.
+  const wasConfirming = useRef(false);
   useEffect(() => {
     if (confirming) keepRef.current?.focus();
+    else if (wasConfirming.current) formRef.current?.querySelector<HTMLElement>('input')?.focus();
+    wasConfirming.current = confirming;
   }, [confirming]);
 
   const dirty = Object.values(values).some((v) => v !== '');
   const saved = phase === 'passed';
 
   const requestClose = () => {
-    if (saved || !dirty) onClose();
+    // No close while the test runs: it may store the access, and AIAD keeps nothing until the test passes.
+    if (phase === 'testing') return;
+    if (saved || !dirty) onClose(saved);
     else setConfirming(true);
   };
 
@@ -87,6 +95,9 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     setPhase('testing');
     setUnavailable(false);
     const outcome = await connectSource(source, values);
+    if (outcome.kind === 'result' && outcome.result.ok) {
+      void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
+    }
     if (!mounted.current || id !== run.current) return;
     if (outcome.kind === 'invalid') {
       setErrors(outcome.errors);
@@ -103,8 +114,8 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
     }
     setResult(outcome.result);
     if (outcome.result.ok) {
+      setConfirming(false);
       setPhase('passed');
-      void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
     } else setPhase('failed');
   };
 
@@ -131,14 +142,15 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   const stepIndex = phase === 'access' ? 1 : 2;
   const title = t.title(name, t.steps[stepIndex - 1]);
 
+  // Each button has a key: React must not reuse one node for another (a "Keep editing" click turned into "Next").
   let footer;
   if (confirming) {
     footer = (
       <>
-        <Button variant="secondary" onClick={onClose}>
+        <Button key="discard" variant="secondary" onClick={() => onClose(false)}>
           {t.discard}
         </Button>
-        <Button ref={keepRef} onClick={() => setConfirming(false)}>
+        <Button key="keep" ref={keepRef} onClick={() => setConfirming(false)}>
           {t.keepEditing}
         </Button>
       </>
@@ -146,10 +158,10 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   } else if (phase === 'access') {
     footer = (
       <>
-        <Button variant="secondary" onClick={requestClose}>
+        <Button key="cancel" variant="secondary" onClick={requestClose}>
           {t.cancel}
         </Button>
-        <Button type="submit" form="connect-form">
+        <Button key="next" type="submit" form="connect-form">
           {t.next}
         </Button>
       </>
@@ -157,14 +169,20 @@ export function ConnectDialog({ source, tenantId, onClose }: ConnectDialogProps)
   } else if (phase === 'failed') {
     footer = (
       <>
-        <Button variant="secondary" onClick={back}>
+        <Button key="back" variant="secondary" onClick={back}>
           {t.back}
         </Button>
-        <Button onClick={() => void test()}>{t.testAgain}</Button>
+        <Button key="again" onClick={() => void test()}>
+          {t.testAgain}
+        </Button>
       </>
     );
   } else if (phase === 'passed') {
-    footer = <Button onClick={onClose}>{t.close}</Button>;
+    footer = (
+      <Button key="close" onClick={() => onClose(true)}>
+        {t.close}
+      </Button>
+    );
   }
 
   return (
@@ -239,6 +257,7 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
           type={secret && !shown ? 'password' : name === 'account' ? 'email' : 'text'}
           autoComplete="off"
           spellCheck={false}
+          maxLength={MAX_LENGTH[name]}
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}

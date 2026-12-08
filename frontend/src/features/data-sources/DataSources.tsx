@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/shell/PageHeader';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConnectors, type SourceId } from './api';
 import { ConnectDialog } from './ConnectDialog';
 import { SourceCard } from './SourceCard';
@@ -12,7 +12,16 @@ const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'hubspot'];
 export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
+  const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
+
+  // After a pass the card turns "Connected" and its button goes away, so the opener is gone.
+  // The focus then goes to the card heading, which stays.
+  useEffect(() => {
+    if (!restore.current || connecting) return;
+    document.getElementById(`source-${restore.current}-heading`)?.focus();
+    restore.current = null;
+  }, [connecting]);
 
   return (
     <>
@@ -39,7 +48,16 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           ))}
         </div>
       )}
-      {connecting && <ConnectDialog source={connecting} tenantId={tenantId} onClose={() => setConnecting(null)} />}
+      {connecting && (
+        <ConnectDialog
+          source={connecting}
+          tenantId={tenantId}
+          onClose={(passed) => {
+            if (passed) restore.current = connecting;
+            setConnecting(null);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -35,6 +35,7 @@ export function SourceCard({ connector, onConnect, onManage }: SourceCardProps) 
       <CardHeader
         headingLevel={2}
         title={name}
+        headingProps={{ id: `source-${source}-heading`, tabIndex: -1 }}
         actions={
           handler && (
             <Button variant="secondary" size="sm" aria-label={s.cardAction(action, name)} onClick={() => handler(source)}>

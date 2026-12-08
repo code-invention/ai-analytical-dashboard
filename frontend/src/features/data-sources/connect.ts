@@ -37,6 +37,12 @@ const HOSTS: Partial<Record<SourceId, RegExp>> = {
   moco: /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i,
   jira: /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i,
 };
+// The longest value the server takes (ConnectBody max_length).
+export const MAX_LENGTH: Record<FieldName, number> = {
+  secret: 4096,
+  baseUrl: 2048,
+  account: 256,
+};
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Returns the message key per field; the dialog maps a key to its text.
@@ -44,8 +50,10 @@ export function validate(source: SourceId, values: FormValues): Partial<Record<F
   const errors: Partial<Record<FieldName, 'required' | 'form'>> = {};
   for (const field of SOURCE_FIELDS[source]) {
     const value = values[field].trim();
+    // The server accepts a pasted https:// address with a trailing slash.
+    const host = value.replace(/^https:\/\//i, '').replace(/\/$/, '');
     if (!value) errors[field] = 'required';
-    else if (field === 'baseUrl' && !HOSTS[source]?.test(value)) errors[field] = 'form';
+    else if (field === 'baseUrl' && !HOSTS[source]?.test(host)) errors[field] = 'form';
     else if (field === 'account' && !EMAIL.test(value)) errors[field] = 'form';
   }
   return errors;
@@ -67,7 +75,9 @@ export async function connectSource(source: SourceId, values: FormValues): Promi
         errors?: { field: FieldName; message: string }[];
       };
       const byField: FieldErrors = {};
-      for (const e of errors ?? []) byField[e.field] = e.message;
+      for (const e of errors ?? []) if (e.field in MAX_LENGTH) byField[e.field] = e.message;
+      // An error with no field of ours (for example a value over max_length) is a plain failure.
+      if (!Object.keys(byField).length) return { kind: 'failed' };
       return { kind: 'invalid', errors: byField };
     }
     if (!response.ok) return { kind: 'failed' };

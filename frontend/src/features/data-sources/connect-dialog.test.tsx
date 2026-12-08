@@ -198,6 +198,7 @@ it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test
   expect(screen.getByRole('heading', { level: 2, name: 'Connect MOCO: Test' })).toHaveFocus();
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('heading', { level: 2, name: 'Connect MOCO: Access' })).toHaveFocus();
   expect(within(dialog).getByLabelText('MOCO address')).toHaveValue('example.mocoapp.com');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByRole('button', { name: 'Test again' })).toBeInTheDocument();
@@ -215,9 +216,9 @@ it('[REQ-090] a network failure shows a plain message with "Back" and "Test agai
   expect(within(dialog).getByRole('button', { name: 'Back' })).toBeInTheDocument();
 });
 
-it('[REQ-089] a pass sends the secret once in the body, then the card shows "Connected" after the dialog closes', async () => {
+it('[REQ-002] [REQ-089] a pass sends the secret once in the body, then the card shows "Connected" after the dialog closes', async () => {
   const { posts, fetchMock } = setup([pass]);
-  const { button, dialog } = await open('HubSpot');
+  const { dialog } = await open('HubSpot');
   const typed = 'pat-synthetic-123';
   await userEvent.type(within(dialog).getByLabelText('Access token'), typed);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -233,17 +234,19 @@ it('[REQ-089] a pass sends the secret once in the body, then the card shows "Con
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   const hubspot = (await screen.findByRole('heading', { name: 'HubSpot' })).closest('div.rounded-lg') as HTMLElement;
   await waitFor(() => expect(within(hubspot).getByText('Connected')).toBeInTheDocument());
-  expect(button).toBeDefined();
+  // The card turned "Connected" and lost its button: the focus is on the card heading, not on the page body.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'HubSpot' })).toHaveFocus());
 });
 
 it('[REQ-076] Escape with unsaved values asks for a confirmation, and the focus returns to the card button', async () => {
-  setup([]);
+  const { posts } = setup([]);
   const { button, dialog } = await open('HubSpot');
   await userEvent.type(within(dialog).getByLabelText('Access token'), 'abc');
   await userEvent.keyboard('{Escape}');
   expect(within(dialog).getByText('Close without saving?')).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
   expect(within(dialog).getByLabelText('Access token')).toHaveValue('abc');
+  expect(posts).toHaveLength(0);
   await userEvent.keyboard('{Escape}');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close and discard' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -268,4 +271,60 @@ it('[REQ-076] the dialog has no axe violation on step 1, with an error, and on s
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText(/cannot read absences/);
   expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-089] a 422 with no error for a field shows the plain failure message', async () => {
+  setup([
+    {
+      status: 422,
+      body: {
+        errors: [{ loc: ['body', 'secret'], msg: 'too long', type: 'string_too_long' }],
+      },
+    },
+  ]);
+  const { dialog } = await open('TeamOS');
+  await userEvent.type(within(dialog).getByLabelText('Integration secret'), 'abc');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('AIAD could not run the test. Try again in a moment.')).toBeInTheDocument();
+});
+
+it('[REQ-089] the inputs stop at the length the server takes', async () => {
+  setup([]);
+  const { dialog } = await open('Jira');
+  expect(within(dialog).getByLabelText('Jira site address')).toHaveAttribute('maxlength', '2048');
+  expect(within(dialog).getByLabelText('Service user email')).toHaveAttribute('maxlength', '256');
+  expect(within(dialog).getByLabelText('API token')).toHaveAttribute('maxlength', '4096');
+});
+
+it('[REQ-089] an address pasted from the browser bar, with https:// and a trailing slash, is accepted', async () => {
+  const { posts } = setup([pass]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'https://example.mocoapp.com/');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(posts).toHaveLength(1);
+});
+
+it('[REQ-076] Escape and Close do nothing while the test runs, and a pass after that still updates the card', async () => {
+  const { fetchMock } = setup([]);
+  const original = fetchMock.getMockImplementation()!;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/connect')) await gate;
+    return original(path, init);
+  });
+  const { dialog } = await open('HubSpot');
+  await userEvent.type(within(dialog).getByLabelText('Access token'), 'abc');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('Testing the access…')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  expect(within(dialog).queryByText('Close without saving?')).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
 });

@@ -32,6 +32,8 @@ const pass = {
 };
 
 async function mockApi(page: Page, connect: () => Promise<unknown>) {
+  // The card list shows HubSpot as connected once a connect call has passed.
+  let connected = false;
   const me = {
     userId: 'u1',
     name: 'Ada Lovelace',
@@ -44,9 +46,17 @@ async function mockApi(page: Page, connect: () => Promise<unknown>) {
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
   await page.route('**/api/admin/connectors', (r) =>
-    r.fulfill({ json: ['moco', 'teamos', 'jira', 'hubspot'].map(card) }),
+    r.fulfill({
+      json: ['moco', 'teamos', 'jira', 'hubspot'].map((source) =>
+        source === 'hubspot' && connected ? { ...card(source), status: 'connected', hasCredentials: true } : card(source),
+      ),
+    }),
   );
-  await page.route('**/api/admin/connectors/*/connect', async (r) => r.fulfill({ json: await connect() }));
+  await page.route('**/api/admin/connectors/*/connect', async (r) => {
+    const result = await connect();
+    if ((result as { ok?: boolean }).ok) connected = true;
+    await r.fulfill({ json: result });
+  });
 }
 
 const never = () => new Promise<never>(() => {});
@@ -127,25 +137,57 @@ for (const [label, viewport, scale] of [
   }
 }
 
-test('[REQ-089] [REQ-076] the dialog works by keyboard and has no serious axe violation', async ({
-  page,
-  browserName,
-}) => {
+test('[REQ-089] [REQ-076] the dialog works by keyboard and has no serious axe violation', async ({ page, browserName }) => {
   await mockApi(page, async () => pass);
   await page.goto('/admin/data-sources');
   const opener = page.getByRole('button', { name: 'Connect HubSpot' });
-  await opener.focus();
+  await expect(opener).toBeVisible();
+  // Tab from the page start to the opener: the buttons before it come first in the DOM order.
+  for (let i = 0; i < 40 && !(await opener.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(opener).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByLabel('Access token', { exact: true })).toBeFocused();
+  const token = page.getByLabel('Access token', { exact: true });
+  await expect(token).toBeFocused();
   if (browserName !== 'firefox') await checkAxe(page);
   await page.keyboard.type('synthetic-token');
-  await page.getByRole('button', { name: 'Next' }).focus();
+
+  // Escape asks first; "Keep editing" keeps the value.
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Close without saving?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Close without saving?')).toBeHidden();
+  await expect(token).toHaveValue('synthetic-token');
+
+  // Tab: token -> Show -> Cancel -> Next; Enter on Next runs the test.
+  await token.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: 'Connect HubSpot: Test' })).toBeFocused();
   await expect(page.getByText('The access works. AIAD stored it.')).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
+
+  // Close with the keyboard: the card is "Connected" and has no button, so the focus lands on its heading.
   await page.getByRole('button', { name: 'Close' }).last().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(opener).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'HubSpot' })).toBeFocused();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+});
+
+test('[REQ-076] after a failed test, Back puts the focus on the step heading', async ({ page }) => {
+  await mockApi(page, async () => fail);
+  await page.goto('/admin/data-sources');
+  await page.getByRole('button', { name: 'Connect MOCO' }).click();
+  await fillMoco(page, 'example.mocoapp.com');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: 'Connect MOCO: Access' })).toBeFocused();
 });
