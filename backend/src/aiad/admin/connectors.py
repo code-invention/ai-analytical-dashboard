@@ -7,6 +7,7 @@ message from `access_messages`: an exception text could echo a request and with 
 
 import asyncio
 import re
+import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -16,7 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.admin.access_messages import message_for
 from aiad.admin.audit import record_admin_change
@@ -26,7 +27,7 @@ from aiad.auth.session import problem
 from aiad.config import Settings
 from aiad.connectors.jira.mapping import is_excluded
 from aiad.model.sync import Connector as ConnectorRow
-from aiad.model.sync import ConnectorCredential
+from aiad.model.sync import ConnectorCredential, SyncRun
 from aiad.sync.access_check import AccessCheck
 from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
@@ -296,6 +297,114 @@ async def queue_sync(
             dedupe_key=f"{body.kind}:{source}",
         )
     return JSONResponse({"queued": queued}, status_code=status.HTTP_202_ACCEPTED)
+
+
+class ConfirmBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    runId: uuid.UUID  # noqa: N815
+
+
+async def _newest_reconcile(session: AsyncSession, tenant: str, source: str) -> SyncRun | None:
+    return (
+        await session.execute(
+            select(SyncRun)
+            .where(
+                SyncRun.tenant_id == tenant,
+                SyncRun.source == source,
+                SyncRun.job_type == "reconcile",
+            )
+            .order_by(SyncRun.started_at.desc(), SyncRun.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+def _is_stopped(run: SyncRun | None) -> bool:
+    return run is not None and run.status == "failed" and run.error == "MassDeleteStopped"
+
+
+@router.get("/{source}/reconcile/stopped")
+async def get_stopped_reconcile(
+    source: str, request: Request, context: AdminContext, session: TenantSession
+) -> Response:
+    """The newest reconcile run of the source, when the mass-delete guard stopped it (AIAD-351)."""
+    source = _known_source(source)
+    run = await _newest_reconcile(session, context.tenant_id, source)
+    if run is None or not _is_stopped(run):
+        return problem(404, "Not found", "No stopped reconcile for this source.", request.url.path)
+    entities = {
+        entity: {"stored": values.get("stored", 0), "toDelete": values.get("toDelete", 0)}
+        for entity, values in (run.counts or {}).items()
+    }
+    return JSONResponse(
+        {"runId": str(run.id), "startedAt": run.started_at.isoformat(), "entities": entities}
+    )
+
+
+@router.post("/{source}/reconcile/confirm", status_code=status.HTTP_202_ACCEPTED)
+async def confirm_stopped_reconcile(
+    source: str,
+    body: ConfirmBody,
+    request: Request,
+    context: AdminContext,
+    session: TenantSession,
+) -> Response:
+    """Queue the reconcile that carries the stopped run's ID. The worker deletes, not the API."""
+    source = _known_source(source)
+    path = request.url.path
+    tenant = context.tenant_id
+    # RLS and the tenant filter hide a run of another tenant: both answer 404.
+    found = (
+        await session.execute(
+            select(SyncRun.id).where(
+                SyncRun.id == body.runId,
+                SyncRun.tenant_id == tenant,
+                SyncRun.source == source,
+                SyncRun.job_type == "reconcile",
+            )
+        )
+    ).first()
+    if found is None:
+        return problem(404, "Not found", "No such reconcile run.", path)
+    newest = await _newest_reconcile(session, tenant, source)
+    if newest is None or newest.id != body.runId or not _is_stopped(newest):
+        return problem(
+            409,
+            "Not confirmable",
+            "This run is not the newest stopped reconcile of the source.",
+            path,
+        )
+    has_credentials = (
+        await session.execute(
+            select(ConnectorCredential.source).where(
+                ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
+            )
+        )
+    ).first()
+    if has_credentials is None:
+        return problem(409, "No credentials", "Save credentials for this source first.", path)
+    kind, lane = SYNC_JOBS["reconcile"]
+    queued = await enqueue(
+        session,
+        tenant,
+        kind,
+        lane,
+        payload={"source": source, "confirmedRunId": str(body.runId)},
+        dedupe_key=f"reconcile:{source}",
+    )
+    if not queued:
+        return problem(
+            409,
+            "Already queued",
+            "A reconcile for this source is already queued. Confirm again after it ends.",
+            path,
+        )
+    await record_admin_change(
+        session, context, "connector.cleanup_confirmed", INTERNAL_TO_API.get(source, source)
+    )
+    log.info("reconcile_confirmed", tenant_id=tenant, source=source, run_id=str(body.runId))
+    return JSONResponse({"queued": True}, status_code=status.HTTP_202_ACCEPTED)
 
 
 # Config keys each source accepts besides `enabled`. MOCO has none: only the aiad_owner CLI

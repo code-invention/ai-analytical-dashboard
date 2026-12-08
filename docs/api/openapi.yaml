@@ -957,6 +957,65 @@ paths:
                 properties:
                   queued: { type: boolean }
         "409": { description: No credentials saved for this source }
+  /api/admin/connectors/{source}/reconcile/stopped:
+    parameters: [{ $ref: "#/components/parameters/Source" }]
+    get:
+      tags: [admin-connectors]
+      summary: The newest reconcile run of the source, when the mass-delete guard stopped it (REQ-009, REQ-058)
+      description: >
+        Admin only. Answers 404 when the newest reconcile run of the source did not stop, or
+        when no reconcile run exists.
+      responses:
+        "200":
+          description: The stopped run and the rows per entity that it would delete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId: { type: string, format: uuid }
+                  startedAt: { type: string, format: date-time }
+                  entities:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        stored: { type: integer }
+                        toDelete: { type: integer }
+        "403": { description: The caller is not an Admin }
+        "404": { description: Unknown source, no reconcile run, or the newest run did not stop }
+  /api/admin/connectors/{source}/reconcile/confirm:
+    parameters: [{ $ref: "#/components/parameters/Source" }]
+    post:
+      tags: [admin-connectors]
+      summary: Confirm the stopped reconcile; the worker then deletes up to the counts shown (REQ-009, REQ-010)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Admin only. Queues a sync.reconcile job on the high lane that carries the run ID. The
+        API deletes nothing itself. The audit log gets one admin_change row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [runId]
+              properties:
+                runId: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queued: { type: boolean }
+        "403": { description: The caller is not an Admin }
+        "404": { description: Unknown source, or no such reconcile run in this tenant and source }
+        "409": { description: The run is not the newest stopped reconcile, a reconcile is already queued, or no credentials are saved }
+        "422": { description: The body is not valid }
   /api/admin/connectors/jira/projects:
     get:
       tags: [admin-connectors]

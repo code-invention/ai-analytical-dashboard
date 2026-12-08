@@ -18,6 +18,7 @@ Action = Literal[
     "connector.access_replaced",
     "connector.selection_changed",
     "connector.enabled_changed",
+    "connector.cleanup_confirmed",
 ]
 
 _INSERT = text(

@@ -100,7 +100,11 @@ A reconcile stops before it deletes when, for any entity of the source, more tha
 - `app.sync_run.counts -> <entity>` holds `stored`, `toDelete` and `deleted` for each listed entity. Read it to see which entity tripped the guard.
 - The worker log line `reconcile_stopped` carries the same counts and the run ID (`run_id` is `app.sync_run.id`).
 - Check the source first: a wrong database ID, a lost integration access or a deselected Jira project are the usual causes.
-- An Admin confirms through the admin API (AIAD-352). The confirmed reconcile carries the ID of the stopped run. It deletes up to the `toDelete` count of that run and not more. A larger delete stops the run again.
+- An Admin confirms through the admin API (AIAD-352) in two calls. Use the API source name (`teamos` for TeamOS).
+  1. `GET /api/admin/connectors/{source}/reconcile/stopped` returns the newest stopped run: `runId`, `startedAt` and the `stored` and `toDelete` counts per entity. The answer is 404 when the newest reconcile run did not stop.
+  2. `POST /api/admin/connectors/{source}/reconcile/confirm` with `{"runId": "<id>"}` queues the confirmed reconcile. The answer is 202. It is 409 when a newer reconcile run exists, when a reconcile of the source is already queued, or when no credentials are saved.
+  The API deletes nothing. The worker runs the queued job. The audit log gets one `admin_change` row (`connector.cleanup_confirmed`).
+- The confirmed reconcile carries the ID of the stopped run. It deletes up to the `toDelete` count of that run and not more. A larger delete stops the run again.
 - A confirmation expires when a later reconcile of the same source succeeds. Then the Admin must wait for a new stop and confirm that run.
 - A deselected Jira project stops the run in the same way until an Admin confirms it.
 
