@@ -3,7 +3,7 @@ key: AIAD-380
 type: task
 title: "External: register the Notion public integration with one redirect URI
   per environment (Tech Lead and IT Operations)"
-status: backlog
+status: ready
 parent: AIAD-361
 labels:
   - devops
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-380.md](../../tasks/AIAD-380.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
