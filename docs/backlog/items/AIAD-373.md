@@ -2,7 +2,7 @@
 key: AIAD-373
 type: task
 title: "Build the connect dialog: access and test steps for the API key path"
-status: in_progress
+status: in_review
 parent: AIAD-366
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 322
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/303
 ---
 ## Goal
 "Connect" on a "Not connected" card opens a four-step dialog. Steps 1 (Access) and 2 (Test) work for MOCO, TeamOS, Jira and HubSpot with an API key, and the Admin needs no console and no IT Operations.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-373.md](../../tasks/AIAD-373.md) · Requirements: REQ-08
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08 (frontend-engineer): ready -> in_progress
+- 2026-12-08 (frontend-engineer): in_progress -> in_review
