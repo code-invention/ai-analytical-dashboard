@@ -1195,7 +1195,7 @@ paths:
       tags: [admin-mapping]
       summary: Create one AIAD client per source record (REQ-093)
       description: >
-        Each record is created and linked in its own step. A record that another Admin linked, that
+        Each record is created and linked in its own transaction (savepoint); a database error on one record counts it as unchanged. Duplicate sourceIds count as unchanged. A record that another Admin linked, that
         no longer exists, or whose name exists already counts as unchanged. A link.suggest job is
         queued when a client is created.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]

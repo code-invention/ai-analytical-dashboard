@@ -26,7 +26,7 @@ def _teamos(url: str, source_id: str, name: str, tenant: str = A) -> None:
     _sql(
         url,
         "INSERT INTO core.client (tenant_id, source, source_id, name)"
-        " VALUES (:t, 'teamos', :s, :n)",
+        " VALUES (:t, 'notion', :s, :n)",
         t=tenant,
         s=source_id,
         n=name,
@@ -79,6 +79,7 @@ async def test_req093_hubspot_is_reviewed_and_other_sources_are_rejected(
     assert moco.status_code == 422
 
 
+@pytest.mark.req("REQ-017")
 async def test_req093_creating_from_a_source_skips_records_that_cannot_be_created(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
@@ -87,6 +88,7 @@ async def test_req093_creating_from_a_source_skips_records_that_cannot_be_create
         _teamos(migrated_url, i, f"Client {i}")
     async with _client(_app(app_engine)) as client:
         await client.post(f"{BASE}/from-source", json={"source": "teamos", "sourceIds": ["t0"]})
+        _sql(migrated_url, "DELETE FROM app.job WHERE kind = 'link.suggest'")
         result = await client.post(
             f"{BASE}/from-source", json={"source": "teamos", "sourceIds": ids}
         )

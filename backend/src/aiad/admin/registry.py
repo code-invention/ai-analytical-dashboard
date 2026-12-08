@@ -12,7 +12,9 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
+from aiad.admin.connectors import API_TO_INTERNAL
 from aiad.admin.lookalike import normalise
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
@@ -126,6 +128,7 @@ async def list_unlinked(
 async def review_clients(
     source: ReviewSource, _: AdminContext, session: TenantSession
 ) -> dict[str, list[dict[str, object]]]:
+    internal = API_TO_INTERNAL.get(source, source)
     unlinked = (await session.execute(_UNLINKED, {"t": "client"})).all()
     existing = {
         normalise(r.out_name): r.out_name
@@ -133,7 +136,7 @@ async def review_clients(
         if r.out_name
     }
     rows = sorted(
-        ((r.out_name, r.out_source_id) for r in unlinked if r.out_source == source),
+        ((r.out_name, r.out_source_id) for r in unlinked if r.out_source == internal),
         key=lambda r: (r[0].casefold(), r[1]),
     )
     first: dict[str, str] = {}
@@ -160,20 +163,16 @@ async def create_clients_from_source(
     body: FromSourceBody, context: AdminContext, session: TenantSession
 ) -> dict[str, int]:
     created = 0
-    # Sorted and unique, so two Admins with overlapping IDs lock the names in the same order.
+    internal = API_TO_INTERNAL.get(body.source, body.source)
+    # Sorted and unique: two Admins with overlapping IDs lock (tenant_id, lower(name)) in one order.
     for source_id in sorted(set(body.sourceIds)):
-        row = (
-            await session.execute(
-                _CREATE,
-                {
-                    "t": "client",
-                    "name": None,
-                    "source": body.source,
-                    "sid": source_id,
-                    "client": None,
-                },
-            )
-        ).one()
+        params = {"t": "client", "name": None, "source": internal, "sid": source_id, "client": None}
+        try:
+            # One savepoint per record, so a database error undoes only that record.
+            async with session.begin_nested():
+                row = (await session.execute(_CREATE, params)).one()
+        except DBAPIError:
+            continue
         # Linked by another Admin, gone, or name taken: the others still go on.
         if row.out_code == 0:
             created += 1
