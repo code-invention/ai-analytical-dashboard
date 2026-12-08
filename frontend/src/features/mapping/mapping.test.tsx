@@ -167,7 +167,8 @@ it('[REQ-017] shows an error with Retry when the list fails to load', async () =
 it('[REQ-017] a non-Admin sees a notice and no admin request is made', async () => {
   const { fetchMock } = fakeApi(['management']);
   renderPage();
-  expect(await screen.findByText('Only Admins can map clients.')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([p]) => String(p).startsWith('/api/admin'))).toBe(false);
 });
 

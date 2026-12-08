@@ -45,7 +45,7 @@ const STATES = [
   ['cards', ['admin'], ok, 'MOCO'],
   ['loading', ['admin'], never, 'Data sources'],
   ['error', ['admin'], failing, 'Could not load the data sources.'],
-  ['non-admin', ['management'], ok, 'No access'],
+  ['non-admin', ['management'], ok, 'Only Admins can open this page.'],
 ] as const;
 
 for (const [label, viewport, scale] of [

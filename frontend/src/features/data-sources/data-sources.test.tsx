@@ -68,7 +68,9 @@ it('[REQ-087] an Admin sees "Data sources" in the sidebar and it opens the page 
 it('[REQ-087] a Management-only user sees no entry and gets the no-access page on the route', async () => {
   const fetchMock = fakeApi(['management']);
   renderPage('/admin/data-sources');
-  expect(await screen.findByRole('heading', { level: 1, name: 'No access' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeInTheDocument();
+  expect(screen.getByText(/does not have the Admin role/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Data sources' })).not.toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/connectors', expect.anything());
 });
@@ -124,9 +126,39 @@ it('[REQ-088] a card shows a button only when the page passes its handler', asyn
   expect(onManage).toHaveBeenCalledWith('moco');
 });
 
-it('[REQ-088] a card falls back to a plain entity name for an unknown entity', () => {
-  render(<SourceCard connector={connector({ counts: { cost_rate: 2 } })} />);
-  expect(screen.getByText('2 cost rates')).toBeInTheDocument();
+const entityTable: [string, string, string][] = [
+  ['time_entry', 'time entry', 'time entries'],
+  ['user', 'person', 'people'],
+  ['absence', 'absence', 'absences'],
+  ['project', 'project', 'projects'],
+  ['customer', 'customer', 'customers'],
+  ['issue', 'issue', 'issues'],
+  ['issue_status_change', 'issue status change', 'issue status changes'],
+  ['sprint', 'sprint', 'sprints'],
+  ['company', 'company', 'companies'],
+  ['deal', 'deal', 'deals'],
+  ['deal_company', 'deal-company link', 'deal-company links'],
+  ['contact', 'contact', 'contacts'],
+  ['owner', 'owner', 'owners'],
+  ['client', 'client', 'clients'],
+  ['document', 'document', 'documents'],
+  ['employment', 'employment record', 'employment records'],
+  ['planned_billing', 'planned billing item', 'planned billing items'],
+  ['invoice', 'invoice', 'invoices'],
+  ['cost_rate', 'cost rate', 'cost rates'],
+];
+
+it.each(entityTable)('[REQ-088] a card names %s in the singular for 1 and the plural for 2', (key, one, many) => {
+  const { unmount } = render(<SourceCard connector={connector({ counts: { [key]: 1 } })} />);
+  expect(screen.getByText(`1 ${one}`)).toBeInTheDocument();
+  unmount();
+  render(<SourceCard connector={connector({ counts: { [key]: 2 } })} />);
+  expect(screen.getByText(`2 ${many}`)).toBeInTheDocument();
+});
+
+it('[REQ-088] a card shows an unknown entity key with spaces and adds nothing', () => {
+  render(<SourceCard connector={connector({ counts: { foo_bar: 3 } })} />);
+  expect(screen.getByText('3 foo bar')).toBeInTheDocument();
 });
 
 it('[REQ-088] a failed call shows the error state, and "Try again" loads the cards', async () => {
