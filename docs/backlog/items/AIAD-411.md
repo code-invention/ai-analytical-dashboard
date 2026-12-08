@@ -2,7 +2,7 @@
 key: AIAD-411
 type: bug
 title: Trim the pasted secret before the connect API tests and stores it
-status: in_review
+status: done
 parent: AIAD-366
 labels:
   - backend
@@ -42,3 +42,4 @@ Source: PR #286 review (head ca37b6b), finding 1.
 - 2026-12-08 (orchestrator): ready -> in_review
 - 2026-12-08 (orchestrator): in_review -> done
 - 2026-12-08 (backend-engineer): done -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
