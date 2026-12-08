@@ -58,6 +58,8 @@ export const client360Strings = {
   },
   projectLinks: (project: string) => `Links of ${project}`,
   sections: { overview: 'Overview', successCriteria: 'Success criteria', businessValue: 'Business value' },
+  teamCaption: (project: string) => `Team of ${project}`,
+  teamColumns: ['Role', 'Name', 'Responsibilities'],
   showMore: 'Show more',
   showLess: 'Show less',
   showMoreOf: (section: string, project: string) => `Show more of ${section} of ${project}`,
