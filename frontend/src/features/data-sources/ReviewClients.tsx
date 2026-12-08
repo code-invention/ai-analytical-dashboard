@@ -99,7 +99,7 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
                       : null;
                 const grouped = (groupSize.get(r.group) ?? 0) > 1 && firstOfGroup.has(r.sourceId);
                 return (
-                  <tr key={r.sourceId} className="border-t border-border-default">
+                  <tr key={r.sourceId} className={`border-t border-border-default ${selected.has(r.sourceId) ? 'bg-bg-brand-subtle' : ''}`}>
                     <td className="px-4 py-3">
                       <label className="flex items-start gap-3">
                         <input
@@ -137,6 +137,7 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
   );
 }
 
+// The root layout has no ToastProvider: its empty alert region would break every role="alert" test (follow-up).
 export function ReviewClients({ tenantId, source }: { tenantId: string; source: ReviewSource }) {
   return (
     <ToastProvider>
