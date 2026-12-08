@@ -3,7 +3,7 @@ key: AIAD-376
 type: task
 title: Show the import result line and the Review clients page on the Data
   sources page
-status: in_review
+status: done
 parent: AIAD-358
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-376.md](../../tasks/AIAD-376.md) · Requirements: REQ-09
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
