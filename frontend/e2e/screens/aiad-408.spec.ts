@@ -88,6 +88,7 @@ async function mockApi(page: Page, body: unknown) {
 
 for (const [label, viewport, scale] of [
   ["1280", { width: 1280, height: 800 }, 1],
+  ["1536", { width: 1536, height: 900 }, 1],
   // A 1280 px window at 200% zoom has a 640 x 400 CSS pixel viewport (ADR-015).
   ["200pct", { width: 640, height: 400 }, 2],
 ] as const) {
@@ -107,11 +108,11 @@ for (const [label, viewport, scale] of [
       const target = page.getByRole("region", { name: region, exact: true });
       await expect(target).toBeVisible();
       await expect(page.getByRole("img", { name: /Bar chart/ })).toBeVisible();
-      // The full page at 1280 px; at 200% zoom the viewport shows the part under test.
+      // The full page at 1280 and 1536 px; at 200% zoom the viewport shows the part under test.
       if (label === "200pct") await target.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `test-results/screens/aiad-408-${state}-${label}.png`,
-        fullPage: label === "1280",
+        fullPage: label !== "200pct",
       });
       await context.close();
     });
