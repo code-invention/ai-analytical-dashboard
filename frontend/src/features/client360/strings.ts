@@ -46,6 +46,18 @@ export const client360Strings = {
   openLink: (title: string) => `Open ${title} in TeamOS`,
   openRecord: (source: string, name: string) => `Open ${name} in ${source}`,
   edited: (date: string) => `edited ${date}`,
+  started: (date: string) => `Started ${date}`,
+  projectLinkLabels: {
+    prd: 'PRD',
+    figma: 'Figma',
+    githubBackend: 'GitHub backend',
+    githubFrontend: 'GitHub frontend',
+    board: 'Board',
+    sharedFolder: 'Shared folder',
+    teamsChannel: 'Teams channel',
+  },
+  projectLinks: (project: string) => `Links of ${project}`,
+  openProjectLink: (label: string, project: string) => `Open ${label} of ${project} (new tab)`,
 };
 
 export const clientListStrings = {
@@ -61,6 +73,7 @@ export const clientListStrings = {
   paginationLabel: 'Clients pagination',
   emptyTitle: 'No clients yet',
   emptyBodyAdmin: 'No clients exist yet. You create clients from a data source.',
+  emptyLinkAdmin: 'Open Data sources',
   emptyBody: 'No clients exist yet. An Admin creates the clients from the data sources.',
   noMatchTitle: 'No client matches your search',
   noMatchBody: 'Check the spelling or search for a shorter name.',

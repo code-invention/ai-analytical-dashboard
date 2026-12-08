@@ -376,3 +376,23 @@ async def test_req030_name_derived_clients_merge_and_keep_the_first_display_name
     assert await _scalars(
         db, "SELECT count(DISTINCT client_id) FROM core.project WHERE source = 'notion'"
     ) == [1]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+@pytest.mark.req("REQ-030")
+async def test_req005_the_start_date_and_valid_links_reach_core_project(db: AsyncEngine) -> None:
+    payload = {
+        "name": "Synthetic Project",
+        "client_ids": [],
+        "start_date": "2026-03-01",
+        "links": {"prd": "https://example.com/prd", "figma": "javascript:alert(1)", "board": None},
+    }
+    await _page(db, [RawRecord("project", PROJECT, payload)])
+    rows = await _rows(db, "SELECT start_date::text, links::text FROM core.project")
+    assert rows == [("2026-03-01", '{"prd": "https://example.com/prd"}')]
+    # A later page edit that removes the links clears them.
+    await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project"})])
+    assert await _rows(db, "SELECT start_date::text, links::text FROM core.project") == [
+        (None, None)
+    ]
