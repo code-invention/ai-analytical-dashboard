@@ -3,7 +3,7 @@ export function safeHref(url: string | null): string | null {
   if (!url) return null;
   try {
     const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? url : null;
+    return protocol === "http:" || protocol === "https:" ? url : null;
   } catch {
     return null;
   }

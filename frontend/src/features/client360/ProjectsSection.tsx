@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PROJECT_LINK_KEYS, type Client360 } from "./api";
+import { ExpandableText } from "./ExpandableText";
 import { safeHref } from "./safe-href";
 import { client360Strings as cs } from "./strings";
 
@@ -50,6 +51,7 @@ export function ProjectCard({
         </p>
       )}
       <ProjectLinks project={p} />
+      <ProjectTexts project={p} />
       {children}
     </Card>
   );
@@ -63,7 +65,10 @@ function ProjectLinks({ project: p }: { project: Project }) {
   });
   if (links.length === 0) return null;
   return (
-    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2" aria-label={cs.projectLinks(p.name)}>
+    <ul
+      className="mt-3 flex flex-wrap gap-x-4 gap-y-2"
+      aria-label={cs.projectLinks(p.name)}
+    >
       {links.map(({ key, href, label }) => (
         <li key={key}>
           <a
@@ -78,6 +83,38 @@ function ProjectLinks({ project: p }: { project: Project }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Three plain-text sections side by side; a missing one is not shown (older rows have none).
+function ProjectTexts({ project: p }: { project: Project }) {
+  const items = [
+    { key: "overview", label: cs.sections.overview, text: p.overview },
+    {
+      key: "successCriteria",
+      label: cs.sections.successCriteria,
+      text: p.successCriteria,
+    },
+    {
+      key: "businessValue",
+      label: cs.sections.businessValue,
+      text: p.businessValue,
+    },
+  ].filter((i) => typeof i.text === "string" && i.text.trim() !== "");
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3">
+      {items.map((i) => (
+        <div key={i.key} className="min-w-0">
+          <h4 className="mb-1 text-label text-text-secondary">{i.label}</h4>
+          <ExpandableText
+            text={i.text as string}
+            showMoreLabel={cs.showMoreOf(i.label, p.name)}
+            showLessLabel={cs.showLessOf(i.label, p.name)}
+          />
+        </div>
+      ))}
+    </div>
   );
 }
 
