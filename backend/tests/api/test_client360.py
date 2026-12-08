@@ -102,6 +102,19 @@ def _project(name: str, url: str | None, status: str | None) -> SimpleNamespace:
         status=status,
         url=url,
         last_edited_at=datetime(2026, 2, 1, tzinfo=UTC) if url else None,
+        start_date=date(2026, 1, 15) if url else None,
+        links=(
+            {
+                "prd": "https://example.com/prd",
+                "figma": "javascript:alert(1)",
+                "x": "https://x.test",
+                "board": "https://contoso-my.sharepoint.com/:f:/g/personal/jane/Eabc",
+                "sharedFolder": "https://user:x@example.com/",
+                "teamsChannel": "https://example.com/a b",
+            }
+            if url
+            else None
+        ),
     )
 
 
@@ -242,6 +255,8 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
             "status": "Active",
             "url": "https://www.notion.so/example-portal",
             "lastEditedAt": "2026-02-01T00:00:00+00:00",
+            "startDate": "2026-01-15",
+            "links": {"prd": "https://example.com/prd"},
         }
     ]
     assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
@@ -345,6 +360,8 @@ INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VAL
   ('{TP1}', :t, 'notion', 'tp1', '{TC}', 'Portal'),
   ('{TP2}', :t, 'notion', 'tp2', '{TC}', 'Mobile App'),
   ('{TP3}', :t, 'notion', 'tp3', '{TC2}', 'Project of another client');
+UPDATE core.project SET start_date = '2026-01-15',
+  links = '{{"prd": "https://example.com/prd", "figma": "ftp://x"}}'::jsonb WHERE id = '{TP1}';
 INSERT INTO core.person (id, tenant_id, name) VALUES
   ('{PA}', :t, 'Person A'), ('{PB}', :t, 'Person B');
 INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
@@ -561,3 +578,16 @@ def test_req053_the_views_show_nothing_of_another_tenant(seeded: str) -> None:
     where = f"WHERE client_id = '{_IDS['OC']}'"
     assert _count_rows(seeded, "management", where) == dict.fromkeys(_VIEWS, 0)
     assert _count_rows(seeded, "management", "")["v_client_360_link"] > 0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_the_start_date_and_only_http_links_show_per_project(
+    live: httpx.AsyncClient,
+) -> None:
+    body = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()
+
+    by_name = {p["name"]: p for p in body["teamos"]["projects"]}
+    assert by_name["Portal"]["startDate"] == "2026-01-15"
+    assert by_name["Portal"]["links"] == {"prd": "https://example.com/prd"}
+    assert (by_name["Mobile App"]["startDate"], by_name["Mobile App"]["links"]) == (None, {})
