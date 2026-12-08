@@ -1,8 +1,9 @@
-import { Building2, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
+import { Building2, Database, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 import { mappingStrings } from '@/features/mapping/strings';
+import { dataSourcesStrings } from '@/features/data-sources/strings';
 
 export interface NavItem {
   label: string;
@@ -45,6 +46,13 @@ export const navItems: NavItem[] = [
     icon: Building2,
     isActive: prefix('/clients'),
     visible: (user) => !!user?.roles.includes('management'),
+  },
+  {
+    label: dataSourcesStrings.title,
+    to: '/admin/data-sources',
+    icon: Database,
+    isActive: prefix('/admin/data-sources'),
+    visible: (user) => !!user?.roles.includes('admin'),
   },
 ];
 

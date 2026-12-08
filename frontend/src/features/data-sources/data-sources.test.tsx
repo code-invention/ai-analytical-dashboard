@@ -1,0 +1,156 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { afterEach, expect, it, vi } from 'vitest';
+import { makeRouter } from '@/router';
+import { SourceCard } from './SourceCard';
+import type { Connector } from './api';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const base = { paused: false, lastSuccessAt: null, lastRun: null, counts: {}, firstImport: { state: 'none', runAfter: null } };
+const connector = (over: Partial<Connector>): Connector => ({ source: 'moco', status: 'connected', ...base, ...over }) as Connector;
+
+const overview: Connector[] = [
+  connector({
+    source: 'moco',
+    lastSuccessAt: '2026-12-08T13:05:00Z',
+    counts: { time_entry: 1234, user: 56, absence: 78 },
+  }),
+  connector({ source: 'teamos', status: 'not_connected' }),
+  connector({
+    source: 'jira',
+    status: 'sync_failed',
+    lastSuccessAt: '2026-12-01T09:00:00Z',
+    lastRun: { status: 'failed', message: 'Jira rejected the access. Replace the access.' },
+    counts: { issue: 3 },
+  }),
+  connector({ source: 'hubspot', paused: true, firstImport: { state: 'running', runAfter: null } }),
+];
+
+function fakeApi(roles = ['admin'], connectors: Response | Connector[] = overview) {
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === '/api/me')
+      return Response.json({
+        userId: 'u1',
+        activeTenant: { id: 't', name: 'T' },
+        roles,
+        tenants: [{ id: 't', name: 'T', roles }],
+      });
+    if (path === '/api/freshness') return Response.json([]);
+    if (path === '/api/admin/connectors') return connectors instanceof Response ? connectors : Response.json(connectors);
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function renderPage(path = '/admin/data-sources') {
+  const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+it('[REQ-087] an Admin sees "Data sources" in the sidebar and it opens the page with four cards', async () => {
+  fakeApi();
+  renderPage('/');
+  await userEvent.click(await screen.findByRole('link', { name: 'Data sources' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Data sources' })).toBeInTheDocument();
+  const names = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
+  expect(names).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
+});
+
+it('[REQ-087] a Management-only user sees no entry and gets the no-access page on the route', async () => {
+  const fetchMock = fakeApi(['management']);
+  renderPage('/admin/data-sources');
+  expect(await screen.findByRole('heading', { level: 1, name: 'No access' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Data sources' })).not.toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/connectors', expect.anything());
+});
+
+it('[REQ-088] [REQ-076] each status shows text, icon, last sync in Berlin time, counts and the cause', async () => {
+  fakeApi();
+  const { container } = renderPage();
+  const card = async (name: string) => (await screen.findByRole('heading', { name })).closest('div.rounded-lg') as HTMLElement;
+  const moco = within(await card('MOCO'));
+  expect(moco.getByText('Connected')).toBeInTheDocument();
+  expect(moco.getByText('Last sync: 8 Dec 2026, 14:05')).toBeInTheDocument();
+  expect(moco.getByText('1,234 time entries · 56 people · 78 absences')).toBeInTheDocument();
+  const teamos = within(await card('TeamOS'));
+  expect(teamos.getByText('Not connected')).toBeInTheDocument();
+  expect(teamos.queryByText(/Last sync|Not synced/)).not.toBeInTheDocument();
+  const jira = within(await card('Jira'));
+  expect(jira.getByText('Sync failed')).toBeInTheDocument();
+  expect(jira.getByText('Jira rejected the access. Replace the access.')).toBeInTheDocument();
+  expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(4);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-088] a card shows "Sync paused", "Not synced yet" and a running first import', async () => {
+  fakeApi();
+  renderPage();
+  const hubspot = within((await screen.findByRole('heading', { name: 'HubSpot' })).closest('div.rounded-lg') as HTMLElement);
+  expect(hubspot.getByText('Connected')).toBeInTheDocument();
+  expect(hubspot.getByText('Sync paused')).toBeInTheDocument();
+  expect(hubspot.getByText('Not synced yet')).toBeInTheDocument();
+  expect(hubspot.getByText('No records yet')).toBeInTheDocument();
+  expect(hubspot.getByText('First import running')).toBeInTheDocument();
+});
+
+it('[REQ-088] a scheduled first import shows its time, or no time when the API sends none', () => {
+  const scheduled = (runAfter: string | null) => connector({ firstImport: { state: 'scheduled', runAfter } });
+  const { unmount } = render(<SourceCard connector={scheduled('2026-12-09T01:30:00Z')} />);
+  expect(screen.getByText('First import scheduled for 9 Dec 2026, 02:30')).toBeInTheDocument();
+  unmount();
+  render(<SourceCard connector={scheduled(null)} />);
+  expect(screen.getByText('First import scheduled')).toBeInTheDocument();
+});
+
+it('[REQ-088] a card shows a button only when the page passes its handler', async () => {
+  const onConnect = vi.fn();
+  const onManage = vi.fn();
+  const { rerender } = render(<SourceCard connector={connector({ status: 'not_connected' })} />);
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  rerender(<SourceCard connector={connector({ status: 'not_connected' })} onConnect={onConnect} onManage={onManage} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Connect MOCO' }));
+  expect(onConnect).toHaveBeenCalledWith('moco');
+  rerender(<SourceCard connector={connector({ status: 'sync_failed' })} onConnect={onConnect} onManage={onManage} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Manage MOCO' }));
+  expect(onManage).toHaveBeenCalledWith('moco');
+});
+
+it('[REQ-088] a card falls back to a plain entity name for an unknown entity', () => {
+  render(<SourceCard connector={connector({ counts: { cost_rate: 2 } })} />);
+  expect(screen.getByText('2 cost rates')).toBeInTheDocument();
+});
+
+it('[REQ-088] a failed call shows the error state, and "Try again" loads the cards', async () => {
+  let fail = true;
+  const fetchMock = fakeApi();
+  const original = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string) =>
+    path === '/api/admin/connectors' && fail ? new Response(null, { status: 500 }) : original(path),
+  );
+  renderPage();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the data sources.');
+  fail = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'MOCO' })).toBeInTheDocument());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('[REQ-088] skeleton cards show while the overview loads', async () => {
+  const fetchMock = fakeApi();
+  const original = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((path: string) =>
+    path === '/api/admin/connectors' ? new Promise<Response>(() => {}) : original(path),
+  );
+  const { container } = renderPage();
+  await screen.findByRole('heading', { level: 1, name: 'Data sources' });
+  expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
+});

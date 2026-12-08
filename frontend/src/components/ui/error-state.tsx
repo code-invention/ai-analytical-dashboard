@@ -7,9 +7,11 @@ type ErrorStateProps = {
   description?: string;
   /** Without it no Retry button is shown. */
   onRetry?: () => void;
+  /** The button text; "Retry" by default. */
+  retryLabel?: string;
 };
 
-export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
+export function ErrorState({ title, description, onRetry, retryLabel = 'Retry' }: ErrorStateProps) {
   return (
     <div
       role="alert"
@@ -21,7 +23,7 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
       </div>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
-          Retry
+          {retryLabel}
         </Button>
       )}
     </div>

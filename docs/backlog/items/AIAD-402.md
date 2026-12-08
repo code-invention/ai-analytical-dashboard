@@ -3,7 +3,7 @@ key: AIAD-402
 type: task
 title: Add the AIAD clients table to the client mapping screen and create a
   client from an unlinked record
-status: backlog
+status: ready
 parent: AIAD-29
 labels:
   - frontend
@@ -39,3 +39,4 @@ First draft to reuse: the local branch `wip/AIAD-191-part2` (see the brief).
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (planner): Tech Lead 2026-12-08: rename and delete dialogs split out to AIAD-406; this task keeps the clients table and "Create client" (≈300 lines)
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
