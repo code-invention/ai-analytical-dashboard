@@ -21,6 +21,7 @@ const ROUTES = [
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
+  { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 
@@ -137,6 +138,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
       await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
     }
     if ('signedInWithoutGroup' in rest)
       await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
