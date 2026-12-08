@@ -510,11 +510,13 @@ An Admin connects MOCO, TeamOS, Jira and HubSpot with an API key on the Data sou
 
 **Added 2026-12-08 (Tech Lead: full TeamOS project details on Client 360 in sprint 2; see "Client 360 TeamOS projects"):** AIAD-408 (rank 2905.81, ≈1.3M, new layout task), AIAD-397 (rank 2905.82, ≈1.3M), AIAD-398 (rank 2905.83, ≈1.3M) and AIAD-399 (rank 2905.84, ≈1.3M), moved from sprint 3. They come after every other sprint-2 row and run one at a time. Also the bug AIAD-407 (rank 320.5, ≈0.5M; Tech Lead 2026-12-08, main session). The sprint-2 rows then end at ≈91.2M (≈85.5M + 4 × 1.3M + 0.5M), still under the 106M cut line.
 
+**Added 2026-12-08 (review follow-ups of the PRs merged on 2026-12-08; see "Review follow-ups of 2026-12-08"):** the bugs AIAD-410 (rank 319.5, ≈0.6M: Admin-only no-access text and record names on the Data sources page) and AIAD-409 (rank 320.6, ≈0.5M: `access_rejected` for a rejected Notion token on a pasted link). Only these two fix something that a user sees as wrong on Dev. The sprint-2 rows then end at ≈92.3M (≈91.2M + 0.6M + 0.5M), under the 106M cut line with ≈13.7M to spare.
+
 The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this planning, and ≈4.1M for the open sprint-2 work at ranks 300 to 312 (AIAD-343, AIAD-346, AIAD-351, AIAD-352). AIAD-367 has rank 311.5, because AIAD-352 writes its audit row with the helper of AIAD-367. The estimates use ≈0.5M for S, ≈1.0M for M and ≈1.3M for an M task with risk:high or with screenshots (sprint 2 average ≈0.75M per task, review rounds included). Error margin: about ±30%.
 
-**Pause and cap.** The sprint first paused at 64M (80% of 80M), near rank 315. Since 2026-12-08 the cap is 110M, the pause 108M and the cut line 106M (gate-2 decision 14 notes, PR #277). At the pause the Orchestrator asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈91.2M (AIAD-396, the 2026-12-08 follow-ups AIAD-402 to AIAD-406, AIAD-408, AIAD-397 to AIAD-399 and AIAD-407 included), under the cut line with ≈14.8M to spare. The first cut line was rank 328 (Tech Lead 2026-12-07 via main session: Q7):
+**Pause and cap.** The sprint first paused at 64M (80% of 80M), near rank 315. Since 2026-12-08 the cap is 110M, the pause 108M and the cut line 106M (gate-2 decision 14 notes, PR #277). At the pause the Orchestrator asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈92.3M (AIAD-396, the 2026-12-08 follow-ups AIAD-402 to AIAD-406, AIAD-408, AIAD-397 to AIAD-399, AIAD-407, AIAD-409 and AIAD-410 included), under the cut line with ≈13.7M to spare. The first cut line was rank 328 (Tech Lead 2026-12-07 via main session: Q7):
 
-- **Committed:** every sprint-2 row: ranks up to 331, AIAD-396, AIAD-403, AIAD-402, AIAD-406, AIAD-404, AIAD-405, AIAD-408, AIAD-397, AIAD-398, AIAD-399 and AIAD-407 (≈91.2M; Tech Lead 2026-12-08, main session). Was: the same without AIAD-408, AIAD-397 to AIAD-399 and AIAD-407 (≈85.5M); before that, ranks up to 331 and AIAD-396 (≈80.5M); before that, ranks up to 328 (≈76.1M).
+- **Committed:** every sprint-2 row: ranks up to 331, AIAD-396, AIAD-403, AIAD-402, AIAD-406, AIAD-404, AIAD-405, AIAD-408, AIAD-397, AIAD-398, AIAD-399 and AIAD-407 (≈91.2M; Tech Lead 2026-12-08, main session), plus the review follow-up bugs AIAD-410 and AIAD-409 (≈92.3M; planner 2026-12-08, to be confirmed by the Tech Lead with the planning PR). Was: the same without AIAD-408, AIAD-397 to AIAD-399 and AIAD-407 (≈85.5M); before that, ranks up to 331 and AIAD-396 (≈80.5M); before that, ranks up to 328 (≈76.1M).
 - **Changed 2026-12-08 (Tech Lead 2026-12-08 via main session):** the sprint-2 limits went up by 30M (cap 110M, pause 108M, cut line 106M; PR #277). Nothing moves out of sprint 2: AIAD-191 and the rows below stay. The next bullet is kept as history only.
 - **Superseded on 2026-12-08, history only. Was: moves out first if sprint 2 gets too full** (to the top of sprint 3, in this order): AIAD-191 client mapping (≈1.3M), then AIAD-378 and AIAD-377 standard dashboards (≈1.8M), then AIAD-376 and AIAD-375 Review clients (≈2.6M). The Orchestrator moves them when the measured spend passes 76M, or earlier when the Tech Lead decides at the 64M pause.
 - **Moved now (Tech Lead 2026-12-07 via main session: Q7):** AIAD-189 and AIAD-190 (Could, waiting for AIAD-188) from sprint 2 to sprint 3 (ranks 3390 and 3400).
@@ -647,3 +649,38 @@ AIAD-191 (client mapping screen) is too large for one PR. Its first draft has �
 - **AIAD-401** now states the bug in its title and links story AIAD-357. The fix adds no migration, so it stays risk:medium; a fix PR that adds a migration must be relabelled risk:high.
 - **AIAD-397 to AIAD-399** list REQ-076, and their End-to-end checks run the Playwright axe spec (`npx playwright test e2e/a11y.spec.ts`). AIAD-398 and AIAD-399 have the axe acceptance check in the item.
 - **Rank ties:** AIAD-400 moves from 2905 to 2905.5 and AIAD-401 from 2906 to 2906.5, after AIAD-386 and AIAD-387. The order does not change; the ranks are now unique.
+
+## Review follow-ups of 2026-12-08 (planned 2026-12-08)
+
+The planner filed the non-blocking findings of the bot reviews of PR #286 (AIAD-370), PR #288 (AIAD-371), PR #289 (AIAD-202) and PR #291 (AIAD-403), all merged on 2026-12-08. The findings are grouped by area, so that each item fits one PR under 400 lines. Only the items that fix something a user sees as wrong on Dev get `sprint-2`. The others have no sprint label and wait for the sprint-3 planning (ranks 2909 to 2914, after the Data sources part of sprint 3). No item changes AIAD-377 or AIAD-408 (in flight).
+
+| Rank | Key | Title | Labels | Risk | Est. | Depends on | ≈ lines | ≈ tokens | State |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 319.5 (sprint 2) | AIAD-410 | Show an Admin-only no-access text and correct record names on the Data sources page (bug) | frontend, sprint-2 | risk:low | S | none | 150 | 0.6M | ready |
+| 320.6 (sprint 2) | AIAD-409 | Show access_rejected, not not_readable, when Notion rejects the TeamOS token for a pasted database link (bug) | backend, sprint-2 | risk:low | S | none | 80 | 0.5M | ready |
+| 2909 | AIAD-411 | Trim the pasted secret before the connect API tests and stores it (bug) | backend | risk:high | S | none | 50 | 0.6M | ready |
+| 2910 | AIAD-412 | Close the test and contract gaps of the connect API: 501 and 503 paths, both 422 shapes and the audit action of two first connects | backend | risk:high | M | AIAD-411 | 220 | 1.3M | backlog |
+| 2911 | AIAD-413 | Close the test and contract gaps of the Notion database list and link API | backend | risk:low | M | AIAD-409 | 250 | 1.0M | backlog |
+| 2912 | AIAD-414 | Test the cause-chain walk of the sync run error class and store the same class in the job queue | backend | risk:medium | S | none | 100 | 0.5M | ready |
+| 2913 | AIAD-415 | Improve the Data sources cards: badge icon test, screen reader labels and a busy Try again | frontend | risk:low | S | AIAD-410 | 130 | 0.6M | backlog |
+| 2914 | AIAD-416 | Decide and apply the Firefox rule for the axe scan: scan in Firefox or state Chromium only | qa | risk:low | S | Tech Lead decision | 80 | 0.5M | backlog |
+
+Sprint 2 grows by ≈1.1M to ≈92.3M (cut line 106M, pause 108M). The items without a sprint add ≈4.5M to sprint 3.
+
+### Where each finding went
+- **PR #286 (AIAD-370, connect API):** the untrimmed secret (review of ca37b6b, finding 1) → AIAD-411. The 501 and 503 path without a test, the unreachable `key is None` guard, the two 422 shapes, the audit action of two first connects, the "old access stays" test without `/test`, the unchanged config on a failed connect and the REQ-070 failure path → AIAD-412.
+- **PR #288 (AIAD-371, Notion databases):** the 401 that maps to `not_readable` (USER-VISIBLE) → AIAD-409. The title assert, the REQ-067 test (REQ-005 stays traced by the sync tests), the `parentTitle` text, the resolve-link 422 `oneOf`, the untested branches and the httpx logger level → AIAD-413.
+- **PR #289 (AIAD-202, Data sources page):** the false no-access text on Admin-only routes, with one shared component for `/admin/data-sources` and `/admin/mapping/clients`, and the entity names with `Intl.PluralRules` (both USER-VISIBLE) → AIAD-410. The badge icon test, the sr-only labels and the double "Last sync", and the busy "Try again" → AIAD-415. The Firefox axe skip → AIAD-416 (a decision item).
+- **PR #291 (AIAD-403):** the two cause-chain tests, the silent 5-step limit (replaced by a set of seen exceptions) and the raw class name in `app.job.last_error` → AIAD-414.
+
+### Planner decisions
+1. **AIAD-409 rank 320.6.** The API is on Dev now, but the dialog step that shows the link messages comes with AIAD-374 (rank 323). AIAD-409 merges before AIAD-374, so the dialog shows the correct message from the start. AIAD-374 needs no change: it reads the contract from `docs/api/openapi.yaml`.
+2. **AIAD-410 rank 319.5.** It changes `routes/admin/data-sources.tsx` and `features/data-sources/strings.ts`, like AIAD-373, AIAD-376, AIAD-378 and AIAD-402. It runs before them and never in the same batch.
+3. **Entity names.** AIAD-410 names every entity key that the backend counts and hides none, because REQ-088 asks for the count "per entity type". `deal_company` shows as "deal-company links".
+4. **Connect 422.** AIAD-412 documents the second 422 shape and does not map it: smaller, and no change in behaviour. The connect dialog sets `maxlength` on its inputs.
+5. **AIAD-411 is a separate bug.** It is the only PR #286 finding that a user will see (once AIAD-373 merges), so the Tech Lead can move it into sprint 2 without the larger AIAD-412.
+6. **AIAD-416 stays in `backlog`** until the Tech Lead decides. `/sprint` promotes with `--label sprint-<n>`, so it does not start it. A `promote` without a label would move it to `ready`: do not run that before the decision.
+
+### Open Tech Lead decisions
+1. **AIAD-411 in sprint 2?** Recommendation: yes, at rank 321.9 (before AIAD-373, rank 322), ≈0.6M, sprint 2 then ≈92.9M. Reason: AIAD-373 is the first screen that calls the connect API. Without AIAD-411, an Admin who pastes a key with a trailing space or line break gets "Copy the whole key again" or "Check that MOCO is online", both wrong. Alternative: keep it for sprint 3 and accept the wrong message on Dev until then.
+2. **AIAD-416: option (a) or (b).** (a) scan in Firefox on each route that does not crash, with a named skip list that points at AIAD-295; (b) keep the Firefox skip and change the open briefs and this plan to "axe scan in Chromium; e2e in Chromium and Firefox". Recommendation: (b), because axe checks the DOM and ARIA, which are the same in both browsers, and the Firefox crash (AIAD-295) has no known cause. No Tech Lead merge path changes in either option.
