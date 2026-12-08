@@ -108,7 +108,7 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
     for source in SOURCE_HOSTS:
         own = [run for run in runs if run.source == source]
         finished = [run for run in own if run.ended_at is not None]
-        success = [run.ended_at for run in finished if run.status == "success"]
+        success = [run.ended_at for run in finished if run.status == "success" and run.ended_at]
         backfills = [run for run in finished if run.job_type == "backfill"]
         newest_finished = max(
             finished, key=lambda run: run.ended_at or run.started_at, default=None
