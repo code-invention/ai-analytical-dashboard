@@ -10,11 +10,12 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.safe_url import safe_url
 from aiad.sync.http import InvalidBaseUrlError, validate_base_url
 
 NO_LINK: dict[str, object] = {"status": "no_linked_record"}
@@ -86,14 +87,8 @@ def _links(value: Any) -> dict[str, str]:
         return {}
     out: dict[str, str] = {}
     for key in _LINK_KEYS:
-        url = value.get(key)
-        if isinstance(url, str) and len(url) <= 2048:
-            try:
-                parts = urlsplit(url)
-            except ValueError:
-                continue
-            if parts.scheme in ("http", "https") and parts.hostname:
-                out[key] = url
+        if (url := safe_url(value.get(key))) is not None:
+            out[key] = url
     return out
 
 

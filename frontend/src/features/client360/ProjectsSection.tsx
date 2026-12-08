@@ -58,7 +58,7 @@ export function ProjectCard({
 // One link per stored URL; safeHref drops anything that is not http(s).
 function ProjectLinks({ project: p }: { project: Project }) {
   const links = PROJECT_LINK_KEYS.flatMap((key) => {
-    const href = safeHref(p.links[key] ?? null);
+    const href = safeHref(p.links?.[key] ?? null);
     return href ? [{ key, href, label: cs.projectLinkLabels[key] }] : [];
   });
   if (links.length === 0) return null;

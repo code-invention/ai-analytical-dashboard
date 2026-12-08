@@ -114,10 +114,19 @@ test("[REQ-030] [REQ-076] the links show for the project that has them, in order
     section.getByRole("list", { name: "Links of Mobile App" }),
   ).toHaveCount(0);
   await list.getByRole("link").first().focus();
-  for (const name of ["Figma", "GitHub backend"]) {
+  await expect(list.getByRole("link").first()).toBeFocused();
+  // Tab walks every remaining link in order.
+  for (const name of [
+    "Figma",
+    "GitHub backend",
+    "GitHub frontend",
+    "Board",
+    "Shared folder",
+    "Teams channel",
+  ]) {
     await page.keyboard.press("Tab");
     await expect(
-      list.getByRole("link", { name: new RegExp(`Open ${name} of Portal`) }),
+      list.getByRole("link", { name: `Open ${name} of Portal (new tab)` }),
     ).toBeFocused();
   }
   if (browserName !== "firefox") await checkAxe(page);

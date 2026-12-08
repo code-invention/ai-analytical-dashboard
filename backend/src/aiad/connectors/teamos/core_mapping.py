@@ -20,9 +20,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.teamos.connector import SOURCE
-from aiad.connectors.teamos.mapping import ALLOWLISTS, safe_url
+from aiad.connectors.teamos.mapping import ALLOWLISTS
 from aiad.model.core import Client, Document, Project
 from aiad.model.raw import Record
+from aiad.safe_url import safe_url
 from aiad.sync.contract import RawRecord
 from aiad.sync.outbox import Action, Event, publish
 from aiad.sync.raw_writer import filter_payload

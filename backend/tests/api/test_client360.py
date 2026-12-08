@@ -108,6 +108,9 @@ def _project(name: str, url: str | None, status: str | None) -> SimpleNamespace:
                 "prd": "https://example.com/prd",
                 "figma": "javascript:alert(1)",
                 "x": "https://x.test",
+                "board": "https://contoso-my.sharepoint.com/:f:/g/personal/jane/Eabc",
+                "sharedFolder": "https://user:x@example.com/",
+                "teamsChannel": "https://example.com/a b",
             }
             if url
             else None

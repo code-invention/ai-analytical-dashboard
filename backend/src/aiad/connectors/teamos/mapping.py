@@ -11,9 +11,9 @@ excluded list, not when it is a child of one. Only the target page ID is kept, n
 import hashlib
 from collections.abc import Collection, Mapping
 from typing import Any
-from urllib.parse import urlsplit
 
 from aiad.admin.excluded_pages import normalize_page_id
+from aiad.safe_url import safe_url
 
 # Notion property of a project row -> key in `links` (fixed; no config).
 LINK_PROPERTIES = {
@@ -29,7 +29,7 @@ PROJECT_FIELDS = frozenset(
     {"name", "client_ids", "status", "team_ids", "roles", "last_edited", "start_date"}
     | {f"links.{key}" for key in LINK_PROPERTIES.values()}
 )
-MAX_URL_LENGTH = 2048
+
 CLIENT_FIELDS = frozenset({"name", "status", "website", "industry", "last_edited"})
 DOCUMENT_FIELDS = frozenset({"title", "url", "last_edited", "kind", "parent_type", "parent_id"})
 ALLOWLISTS: Mapping[str, frozenset[str]] = {
@@ -127,28 +127,6 @@ def client_source_id(database_id: str, name: str) -> str:
     """Stable ID of a client that only a project row names (no clients database)."""
     digest = hashlib.sha256(f"{database_id}:{normalize_client_name(name)}".encode()).hexdigest()
     return f"name:{digest[:32]}"
-
-
-def safe_url(value: Any) -> str | None:
-    """The URL if it is absolute http(s) with a host and not too long, else None.
-
-    A personal OneDrive or SharePoint link holds a person's name in its path, so it is dropped.
-    """
-    if not isinstance(value, str):
-        return None
-    url = value.strip()
-    if not url or len(url) > MAX_URL_LENGTH:
-        return None
-    try:
-        parts = urlsplit(url)
-        host = parts.hostname
-    except ValueError:
-        return None
-    if parts.scheme not in ("http", "https") or not host:
-        return None
-    if host.endswith("-my.sharepoint.com") and parts.path.lower().startswith("/personal/"):
-        return None
-    return url
 
 
 def _link(page: Mapping[str, Any], name: str) -> str | None:

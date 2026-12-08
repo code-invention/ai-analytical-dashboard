@@ -102,18 +102,47 @@ def test_req005_a_value_that_is_not_an_http_url_is_null(value: str) -> None:
     assert _links({"PRD": text})["prd"] is None
 
 
+_PERSONAL = [
+    "https://contoso-my.sharepoint.com/personal/jane_doe_contoso_com/Documents/x",
+    "https://contoso-my.sharepoint.com/Personal/jane_doe/x",
+    "https://contoso-my.sharepoint.com/:f:/g/personal/jane_doe_contoso_com/Eabc",
+    "https://contoso-my.sharepoint.com/:w:/r/personal/jane_doe_contoso_com/Doc.docx",
+    "https://contoso-my.sharepoint.com./personal/jane_doe/x",
+    "https://CONTOSO-MY.SharePoint.com/%70ersonal/jane_doe/x",
+    "https://contoso-my.sharepoint.com//personal/jane_doe/x",
+    "https://contoso-my.sharepoint.com/sites/anything",
+]
+
+
 @pytest.mark.req("REQ-077")
-@pytest.mark.parametrize(
-    "url",
-    [
-        "https://contoso-my.sharepoint.com/personal/jane_doe_contoso_com/Documents/x",
-        "https://contoso-my.sharepoint.com/Personal/jane_doe/x",
-    ],
-)
-def test_req077_a_personal_onedrive_link_is_dropped(url: str) -> None:
+@pytest.mark.parametrize("url", _PERSONAL)
+def test_req077_a_link_on_a_personal_onedrive_host_is_dropped_for_any_path(url: str) -> None:
     assert _links({"Project Shared Folder": {"type": "url", "url": url}})["sharedFolder"] is None
     shared = "https://example.sharepoint.com/sites/team/Shared"
     assert _links({"Project Shared Folder": {"type": "url", "url": shared}})["sharedFolder"]
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    "url", ["https://user:x@example.com/", "https://github.com@evil.example/", "https://u@host/"]
+)
+def test_req077_a_url_with_userinfo_is_dropped(url: str) -> None:
+    assert _links({"PRD": {"type": "url", "url": url}})["prd"] is None
+
+
+@pytest.mark.req("REQ-005")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/a b",
+        "https://example.com/a\tb",
+        "https://example.com/a\nb",
+        "https://exam\x00ple.com/",
+        "https://example.com/\x7f",
+    ],
+)
+def test_req005_a_url_with_whitespace_or_control_characters_is_dropped(url: str) -> None:
+    assert _links({"PRD": {"type": "url", "url": url}})["prd"] is None
 
 
 @pytest.mark.req("REQ-005")

@@ -372,3 +372,12 @@ test('[REQ-030] [REQ-005] a project card shows one labelled new-tab link per htt
   expect(within(projects).queryByRole('link', { name: /Figma|Teams channel/ })).not.toBeInTheDocument();
   expect(within(projects).queryByRole('list', { name: /Links of Mobile App/ })).not.toBeInTheDocument();
 });
+
+test('[REQ-030] a project without startDate and links still renders', async () => {
+  const bare = { projectId: 'p9', name: 'Mobile App', status: 'Planned', url: null, lastEditedAt: null };
+  open({ ...full, teamos: { status: 'ok', projects: [bare] } });
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  expect(within(projects).getByRole('heading', { level: 3, name: 'Mobile App' })).toBeInTheDocument();
+  expect(within(projects).queryByText(/^Started /)).not.toBeInTheDocument();
+  expect(within(projects).queryByRole('list')).not.toBeInTheDocument();
+});

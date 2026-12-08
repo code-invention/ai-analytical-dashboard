@@ -47,8 +47,9 @@ export interface Client360 {
       status: string | null;
       url: string | null;
       lastEditedAt: string | null;
-      startDate: string | null;
-      links: Partial<Record<ProjectLinkKey, string>>;
+      // Older mocks and responses may lack both; the UI treats them as null and empty.
+      startDate?: string | null;
+      links?: Partial<Record<ProjectLinkKey, string>>;
     }[];
   }>;
 }
