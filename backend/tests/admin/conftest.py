@@ -24,6 +24,7 @@ def clean_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
     yield
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM app.audit_event WHERE step_type = 'admin_change'"))
         conn.execute(text("DELETE FROM app.connector_credential"))
         conn.execute(text("DELETE FROM app.excluded_page"))
         conn.execute(text("DELETE FROM app.job WHERE kind LIKE 'sync.%'"))

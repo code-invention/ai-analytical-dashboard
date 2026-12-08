@@ -178,6 +178,25 @@ async def test_req060_cost_cap_alone_blocks_and_other_tenants_and_months_do_not_
 
 
 @pytest.mark.integration
+@pytest.mark.req("REQ-055")
+async def test_req055_admin_change_rows_do_not_count_as_ai_usage(
+    app_engine: AsyncEngine, owner: Engine
+) -> None:
+    usage(owner, A, 50, "1")
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.audit_event (tenant_id, user_id, step_type, tool_name,"
+                " tokens_in, cost_usd, status) VALUES (:t, 'u-1', 'admin_change',"
+                " 'connector.access_saved', 700, 7, 'ok')"
+            ),
+            {"t": A},
+        )
+    status = await CapGuard(app_engine).status(ctx())
+    assert (status.tokens, status.cost_usd) == (50, Decimal("1"))
+
+
+@pytest.mark.integration
 @pytest.mark.req("REQ-081")
 async def test_req081_usage_is_cached_for_one_minute_but_a_new_cap_applies_at_once(
     app_engine: AsyncEngine, owner: Engine
