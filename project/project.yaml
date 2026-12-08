@@ -46,7 +46,7 @@ secrets_required:      # names only; values live in GitHub secrets (repository o
 budget:
   # Internal project: no delivery price (PRD section 9). Usage guardrail at API-equivalent prices.
   # Spend is tracked in tokens (Gate 2 decision 14, changed 2026-11-30): Planning 2M, each sprint 60M
-  # (Sprint 1: 80M, pause 64M, Tech Lead 2026-11-30; Sprint 2: 80M, pause 78M, Tech Lead 2026-12-07),
+  # (Sprint 1: 80M, pause 64M, Tech Lead 2026-11-30; Sprint 2: 110M, pause 108M, cut line 106M, Tech Lead 2026-12-08),
   # QA and release 6.5M. Pause at 80% of a phase cap, unless a pause is named here. Count uncached
   # input + cache writes + output from the session logs (docs/metrics.md). The USD value is nominal.
   token_cap_usd: 500
