@@ -1,2 +1,4 @@
 # Synthetic test value for the REQ-070 redaction tests (AIAD-121); not a real secret.
 b4b6a447b707ebaeb4aae2e21eaefb9e6ed31ccc:backend/tests/test_logging.py:generic-api-key:23
+# Synthetic test value ('pat-synthetic-123') in the first commit of the branch feat/AIAD-373-connect-dialog-access-test (PR #303, replaced by a clean branch); not a real secret.
+c821c73e90a0a2750df8688320ba10c084265503:frontend/src/features/data-sources/connect-dialog.test.tsx:generic-api-key:227
