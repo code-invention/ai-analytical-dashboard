@@ -3,7 +3,7 @@ key: AIAD-407
 type: bug
 title: Show the provider error type and HTTP status when an evaluation case
   fails with ModelProviderError
-status: in_review
+status: done
 parent: AIAD-53
 labels:
   - backend
@@ -50,3 +50,4 @@ Brief: [docs/tasks/AIAD-407.md](../../tasks/AIAD-407.md) · Risk: risk:low · Es
 - 2026-12-08 (planner): backlog -> ready
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
