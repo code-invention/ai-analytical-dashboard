@@ -68,7 +68,8 @@ HUBSPOT_VALUES = ("contact@example.test", "+00 111", "private note", "private su
 TEAM_EMAIL = "alex.contact@example.com"
 TEAM_WRONG_CELL = "pat.pasted@example.com"
 TEAMOS_VALUES = (
-    "SYN-NOTES-186", "SYN-NOTION-PERSON-186", "SYN-HR-186", HR_PLAIN, TEAM_EMAIL, TEAM_WRONG_CELL
+    "SYN-NOTES-186", "SYN-NOTION-PERSON-186", "SYN-HR-186", HR_PLAIN, TEAM_EMAIL, TEAM_WRONG_CELL,
+    "SYN-NOTION-USER-399", "sam.mention@example.com",
 )  # fmt: skip
 NEVER_STORE = (*MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES)
 CREDENTIALS = (*SECRETS.values(), JIRA_BASIC, OPENAI_KEY)
@@ -159,6 +160,15 @@ def _teamos_pages() -> list[dict[str, Any]]:
     return [page(1, in_db(PROJECTS_DB), project), page(2, in_db(CLIENTS_DB), CLIENT_PROPS), hr]
 
 
+NOTION_USER_ID = "SYN-NOTION-USER-399"
+MENTION_EMAIL = "sam.mention@example.com"
+
+
+def _user_mention(text: str) -> dict[str, Any]:
+    person = {"id": NOTION_USER_ID, "person": {"email": MENTION_EMAIL}}
+    return {"plain_text": text, "mention": {"type": "user", "user": person}}
+
+
 def _team_blocks() -> dict[str, list[dict[str, Any]]]:
     """The body of the project page: a Team table with a contact email column (AIAD-399)."""
 
@@ -171,6 +181,17 @@ def _team_blocks() -> dict[str, list[dict[str, Any]]]:
         row("Role", "Name", "Responsibilities", "Contact email"),
         row("Lead", "Alex Example", "Delivery", TEAM_EMAIL),
         row("Client sponsor", "Pat Example", f"Approvals, ask {TEAM_WRONG_CELL}", "x"),
+        {
+            "type": "table_row",
+            "table_row": {
+                "cells": [
+                    [{"plain_text": "Dev"}],
+                    [_user_mention("@Sam Sample")],
+                    [{"plain_text": "Build"}],
+                    [{"plain_text": ""}],
+                ]
+            },
+        },
     ]
     return {uid(1).replace("-", ""): [heading, table], uid(70).replace("-", ""): rows}
 

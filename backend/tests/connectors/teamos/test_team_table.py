@@ -282,3 +282,47 @@ async def test_req009_reconcile_reads_no_blocks_and_no_table_rows(
     connector, calls = _build_with_rows(router, _blocks(), rows)
     ids = await connector.reconcile()
     assert calls == [] and len(ids["project"]) == 1
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    "value",
+    ["alex @ example.com", "alex@ example.com", "alex\uff20example.com", "alex\ufe6bexample.com"],
+)
+def test_req077_email_forms_with_spaces_and_other_at_signs_are_dropped(value: str) -> None:
+    assert clean_cell(value) is None
+    assert clean_cell(f"Ask {value} please") is None
+
+
+def _mention(text: str, kind: str = "user") -> dict[str, Any]:
+    user = {"id": "SYN-USER-ID", "person": {"email": "sam@example.com"}}
+    return {"plain_text": text, "mention": {"type": kind, kind: user}}
+
+
+def _cells_row(*cells: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"type": "table_row", "table_row": {"cells": list(cells)}}
+
+
+@pytest.mark.req("REQ-005")
+@pytest.mark.req("REQ-077")
+def test_req005_a_user_mention_in_the_name_cell_gives_the_display_name_only() -> None:
+    plain = [{"plain_text": "Role"}], [{"plain_text": "Name"}], [{"plain_text": "Responsibilities"}]
+    rows = [
+        _cells_row(*plain),
+        _cells_row(
+            [{"plain_text": "Lead"}],
+            [_mention("@Sam Sample")],
+            [{"plain_text": "Owns "}, _mention("@Pat Example")],
+        ),
+        _cells_row(
+            [{"plain_text": "Dev"}],
+            [{"plain_text": "with "}, _mention("@Alex Example")],
+            [{"plain_text": "Build"}],
+        ),
+        _cells_row([{"plain_text": "QA"}], [_mention("@x@example.com")], []),
+    ]
+    team = mapping.team_table(rows, True) or []
+    assert [r["name"] for r in team] == ["Sam Sample", "with Alex Example", None]
+    # A mention in Responsibilities stays redacted.
+    assert team[0]["responsibilities"] == "Owns [mention]"
+    assert "SYN-USER-ID" not in repr(team) and "example.com" not in repr(team)

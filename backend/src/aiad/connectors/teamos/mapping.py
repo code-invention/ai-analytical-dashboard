@@ -6,6 +6,7 @@ page body only three sections enter (overview, success criteria, business value)
 and cut to 2,000 characters by `clean_section`; other page text does not. The Team table adds
 names, roles and responsibilities (each cell cleaned and cut to 200 characters by `clean_cell`);
 the contact email column is never read, and a cell that holds an email address is dropped.
+In the Name cell only, a user mention gives its display name (never the user object).
 `ALLOWLISTS` repeats the same names for the single raw write path.
 
 Known limit: `map_project` drops a client link only when the target page is itself on the
@@ -71,11 +72,13 @@ def _prop(page: Mapping[str, Any], name: str, *types: str) -> Mapping[str, Any]:
 REDACTED = "[mention]"
 
 
-def plain_text(parts: Any) -> str | None:
+def plain_text(parts: Any, user_names: bool = False) -> str | None:
     """Join rich text with every mention replaced.
 
     A mention carries the real title or name of its target (a child of an excluded page, a
     database, a person), so it is redacted whatever the target is. Date mentions are kept.
+    With `user_names` (the Name cell of the Team table only) a user mention gives its display
+    text without the leading "@"; the user object of the mention is never read.
     """
     if not isinstance(parts, list):
         return None
@@ -84,7 +87,9 @@ def plain_text(parts: Any) -> str | None:
         if not isinstance(part, Mapping):
             continue
         mention = part.get("mention")
-        if isinstance(mention, Mapping) and mention.get("type") != "date":
+        if user_names and isinstance(mention, Mapping) and mention.get("type") == "user":
+            out.append(str(part.get("plain_text", "")).strip().removeprefix("@"))
+        elif isinstance(mention, Mapping) and mention.get("type") != "date":
             out.append(REDACTED)
         else:
             out.append(str(part.get("plain_text", "")))
@@ -214,10 +219,12 @@ def team_table(rows: Sequence[Mapping[str, Any]], has_header: bool) -> list[dict
     if not has_header or not rows:
         return None
 
-    def cells(row: Mapping[str, Any]) -> list[str | None]:
+    def cells(row: Mapping[str, Any], names: int | None = None) -> list[str | None]:
         body = row.get("table_row")
         raw = body.get("cells") if isinstance(body, Mapping) else None
-        return [plain_text(c) for c in raw] if isinstance(raw, list) else []
+        if not isinstance(raw, list):
+            return []
+        return [plain_text(c, user_names=i == names) for i, c in enumerate(raw)]
 
     header = [" ".join((h or "").lower().split()) for h in cells(rows[0])]
     columns = {f: header.index(f) for f in TEAM_FIELDS if f in header}
@@ -225,7 +232,7 @@ def team_table(rows: Sequence[Mapping[str, Any]], has_header: bool) -> list[dict
         return None
     items = []
     for row in rows[1:]:
-        values = cells(row)
+        values = cells(row, columns.get("name"))
         items.append({f: values[i] if i < len(values) else None for f, i in columns.items()})
     return clean_team(items)
 

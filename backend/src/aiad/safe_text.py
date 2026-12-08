@@ -12,7 +12,7 @@ MAX_TEAM_ROWS = 100
 TEAM_FIELDS = ("role", "name", "responsibilities")
 _DROPPED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 # Anything of the form x@y: a person can paste an address into the wrong cell (REQ-077).
-_EMAIL = re.compile(r"[^\s@]+@[^\s@]+")
+_EMAIL = re.compile(r"[^\s@]+\s*@\s*[^\s@]+")
 
 
 def _kept_joiner(text: str, i: int) -> bool:
@@ -67,7 +67,10 @@ def clean_cell(value: Any, limit: int = MAX_CELL_LENGTH) -> str | None:
     """One line of a table cell, at most `limit` characters; None when empty or an email address.
 
     Control and format characters go first, so a hidden character cannot split an address. A cell
-    that holds anything like an email address is dropped whole (REQ-077). Idempotent.
+    that holds anything like an email address is dropped whole (REQ-077). The check runs on the
+    NFKC form (so the full-width and small at signs count) and allows spaces around the "@". It
+    is a best-effort second control: "alex at example dot com" passes. The first control is that
+    the contact column is never read. Idempotent.
     """
     if not isinstance(value, str):
         return None
@@ -75,7 +78,7 @@ def clean_cell(value: Any, limit: int = MAX_CELL_LENGTH) -> str | None:
     if text is None:
         return None
     text = " ".join(text.split())
-    if _EMAIL.search(text):
+    if _EMAIL.search(unicodedata.normalize("NFKC", text)):
         return None
     return clean_section(text, limit)
 

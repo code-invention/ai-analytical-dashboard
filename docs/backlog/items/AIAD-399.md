@@ -48,3 +48,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.84); layout in the full-width Projects section; screenshot check added
 - 2026-12-08: backlog -> in_progress
 - 2026-12-08: in_progress -> in_review
+- 2026-12-08: PR size over 400 lines accepted as one PR by the Orchestrator on 2026-12-08. Source: the Tech Lead's standing instruction of 2026-12-08 to the Orchestrator session (finish sprint 2 today, decide without waiting for approval). This is not a Tech Lead approval of this PR. The Orchestrator reports it in the sprint status.
