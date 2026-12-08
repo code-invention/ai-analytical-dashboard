@@ -4,15 +4,17 @@
 **Risk:** risk:low — UI over existing APIs (AIAD-157, AIAD-291). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-157, AIAD-139, AIAD-291
 **Branch:** `feat/AIAD-191-client-mapping-screen` off `development` · **Approx. changed lines:** 380
-**Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
+**Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. **Split:** 2026-12-08 (planner, Tech Lead decision): part 1 here, part 2 AIAD-402. No build task starts before the Tech Lead approves the planning PR.
 
 ## Goal
-An Admin sees the client link suggestions with reason and confidence, confirms or rejects them, links several records of one source to one client, and creates, renames or deletes AIAD clients.
+An Admin opens the client mapping screen, sees the client link suggestions with reason and confidence, and confirms or rejects them.
+
+**Scope: part 1 of 2 (Tech Lead 2026-12-08, the full task is too large for one PR).** This task holds the route, the API hooks, the suggestions table with Confirm and Reject, the Admin guard, and the axe route entry. Part 2 is AIAD-402 (`docs/tasks/AIAD-402.md`): the AIAD clients table, "Create client" from an unlinked record, and the rename and delete dialogs.
 
 ## Context
 - Narrowed on 2026-12-07 (Tech Lead: pull AIAD-191 into sprint 2, at least the clients part): this task is the client part. The project part and the people part are their own sprint-3 tasks.
-- APIs: link suggestions with confirm and reject (`backend/src/aiad/admin/links.py`, AIAD-157), registry clients (`/api/admin/registry/clients`, `.../unlinked-records`, create, rename, delete; `backend/src/aiad/admin/registry.py`, brief `docs/tasks/AIAD-291.md`). Contracts in `docs/api/openapi.yaml`.
-- Route `frontend/src/routes/admin/mapping/clients.tsx`, feature folder `frontend/src/features/mapping/`. Admin only (same guard as the Data sources page). The Data sources page header links to it ("Map clients"); no sidebar entry.
+- APIs (no backend change): `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm` and `.../reject` (`backend/src/aiad/admin/links.py`, AIAD-157; 404 = suggestion gone, 409 = decided already). Contracts in `docs/api/openapi.yaml`. The registry client APIs (`backend/src/aiad/admin/registry.py`, AIAD-291) are for AIAD-402; add only the hooks this part uses.
+- Files: route `frontend/src/routes/admin/mapping/clients.tsx` (new), `frontend/src/router.tsx`, feature folder `frontend/src/features/mapping/` (`api.ts`, `ClientMapping.tsx`, `strings.ts`, `mapping.test.tsx`), and the route entry in `frontend/e2e/a11y.spec.ts`. Admin only (same guard as the Data sources page). No sidebar entry. The "Map clients" link in the Data sources page header is in AIAD-402, because the page comes with AIAD-202.
 - MOCO scope note (2026-11-30): MOCO delivers no client records now.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-017`, `### REQ-076`.
 - Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.
@@ -29,17 +31,21 @@ An Admin sees the client link suggestions with reason and confidence, confirms o
 - Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
 
 ## Out of scope
+- The AIAD clients table, "Create client" from an unlinked record, and the rename and delete dialogs (AIAD-402).
+- The "Map clients" link on the Data sources page (AIAD-402).
 - Projects and people mapping (sprint 3).
 - The bulk "Create clients from <source>" (Review clients task).
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given a suggestion, when the Admin confirms it, then it leaves the list and shows as linked; a rejected one leaves the list (REQ-017).
-- [ ] Given two records of one source, then the Admin can link both to one client (REQ-017).
-- [ ] Given an unlinked record, then the Admin can create an AIAD client from it, rename it and delete it (REQ-017).
+- [ ] Given a signed-in Admin, when they open `/admin/mapping/clients`, then the screen shows the client link suggestions with the AIAD record, the source record, the reason and the confidence (REQ-017).
+- [ ] Given a user without the Admin role, when they open the route, then the Admin guard of the Data sources page applies and the screen shows no suggestions (REQ-017).
+- [ ] Given a suggestion, when the Admin confirms it, then it leaves the list and a message says that the record is linked to the client; a rejected one leaves the list (REQ-017).
+- [ ] Given two suggestions that link two records of one source to one client, when the Admin confirms both, then both links are stored (REQ-017, many-to-many).
+- [ ] Given a confirm or reject that answers 404 or 409, then the list reloads and a plain message explains it.
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
 - [ ] The new route or dialog is in the axe-core suite of AIAD-187 (Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-017")`, or `REQ-017` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping`
+- [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-191 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
