@@ -91,6 +91,14 @@ async def _seed(engine: AsyncEngine, tenant: str, title: str, widgets: list[Widg
             ),
             {"t": tenant, "oid": SYSTEM_OBJECT_ID},
         )
+        # The lock of app.ensure_prebuilt_dashboard: a reset and the job make no second copy.
+        await conn.execute(
+            text(
+                "SELECT pg_advisory_xact_lock("
+                "hashtext('prebuilt-dashboard:' || :t || ':' || :title))"
+            ),
+            {"t": tenant, "title": title},
+        )
         # Replace the old copy so the spec in the repository is the one shown.
         await conn.execute(
             text(

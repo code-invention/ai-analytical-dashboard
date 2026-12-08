@@ -212,7 +212,11 @@ async def run_backfill(
     async def queue_seed(session: AsyncSession) -> None:
         await enqueue(session, tenant_id, SEED_DASHBOARDS, "low", dedupe_key=SEED_DASHBOARDS)
 
-    await run_job(engine, tenant_id, queue_seed)
+    # A failure here must not rerun the whole backfill; the Admin retry endpoint recovers.
+    try:
+        await run_job(engine, tenant_id, queue_seed)
+    except Exception:
+        logger.exception("dashboards.seed enqueue failed", tenant_id=tenant_id)
 
 
 def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

@@ -1,5 +1,9 @@
-"""The standard dashboards are created by a job after the first import (AIAD-377, REQ-094)."""
+"""The standard dashboards are created by a job after the first import (AIAD-377, REQ-094).
 
+The function grants and tenant scope are REQ-052.
+"""
+
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -9,9 +13,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from admin.test_credentials import A, B, _app, _client, _stored
-from aiad.dashboards.prebuilt import ensure_prebuilt_dashboards
-from aiad.dashboards.seed_job import KIND
+from aiad.dashboards.prebuilt import ensure_prebuilt_dashboards, seed_management_overview
+from aiad.dashboards.seed_job import KIND, handle_seed
 from aiad.sync.backfill import run_backfill
+from aiad.sync.queue import Job
 from aiad.tenancy.worker import run_job
 from sync.conftest import opened, role_url
 from sync.test_backfill import Killed, PagedConnector
@@ -204,3 +209,84 @@ async def test_req094_only_an_admin_reads_the_state_or_retries(app_engine: Async
     async with _client(_app(app_engine, A, roles=("management",))) as client:
         assert (await client.get(STATE)).status_code == 403
         assert (await client.post(RETRY)).status_code == 403
+
+
+async def test_req094_handle_seed_with_a_queued_job_creates_both_dashboards(
+    worker: AsyncEngine, migrated_url: str
+) -> None:
+    job = Job(None, A, "low", KIND, {}, 1, 5, "w")  # type: ignore[arg-type]
+
+    async def run(session: AsyncSession) -> None:
+        await handle_seed(session, job)
+
+    await run_job(worker, A, run)
+    assert [r[0] for r in _dashboards(migrated_url, A)] == sorted(TITLES)
+
+
+async def test_req052_function_refuses_an_unknown_title(
+    worker: AsyncEngine, migrated_url: str
+) -> None:
+    async def call(session: AsyncSession) -> None:
+        await session.scalar(text("SELECT app.ensure_prebuilt_dashboard('Other', '[]'::jsonb)"))
+
+    with pytest.raises(DBAPIError, match="known title"):
+        await run_job(worker, A, call)
+    assert _dashboards(migrated_url, A) == []
+
+
+async def test_req052_function_refuses_an_empty_tenant_for_the_worker_role(
+    worker: AsyncEngine,
+) -> None:
+    async def call(session: AsyncSession) -> None:
+        await session.execute(text("SELECT set_config('app.tenant_id', '', true)"))
+        await session.scalar(
+            text("SELECT app.ensure_prebuilt_dashboard('Management Overview', '[]'::jsonb)")
+        )
+
+    with pytest.raises(DBAPIError, match="role worker with a tenant"):
+        await run_job(worker, A, call)
+
+
+async def test_req094_an_enqueue_failure_after_a_successful_backfill_does_not_fail_the_job(
+    worker: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: Any, **__: Any) -> bool:
+        raise RuntimeError("queue down")
+
+    monkeypatch.setattr("aiad.sync.backfill.enqueue", broken)
+    _exec(
+        migrated_url, "INSERT INTO app.connector (tenant_id, source) VALUES (:t, 'seed-src')", t=A
+    )
+    try:
+        await run_backfill(worker, A, "seed-src", opened(PagedConnector("seed-src")))
+        assert _stored(migrated_url, JOBS) == []
+        assert _stored(
+            migrated_url, "SELECT status FROM app.sync_run WHERE source = 'seed-src'"
+        ) == [("success",)]
+    finally:
+        for table in ("raw.record", "app.sync_run", "app.sync_cursor", "app.connector"):
+            _exec(migrated_url, f"DELETE FROM {table} WHERE source = 'seed-src'")  # noqa: S608
+
+
+async def test_req094_cli_reset_waits_for_the_lock_of_the_job_and_leaves_one_copy(
+    worker: AsyncEngine, owner_url: str, migrated_url: str
+) -> None:
+    await _ensure(worker, A)
+    holder = create_engine(migrated_url).connect()
+    owner = create_async_engine(owner_url.replace("postgresql://", "postgresql+psycopg://"))
+    try:
+        holder.execute(
+            text(
+                "SELECT pg_advisory_xact_lock(hashtext('prebuilt-dashboard:' || :t || ':' || :n))"
+            ),
+            {"t": A, "n": TITLES[0]},
+        )
+        task = asyncio.create_task(seed_management_overview(owner, A))
+        await asyncio.sleep(1.5)
+        assert not task.done()  # blocked by the lock the job holds
+        holder.rollback()
+        await asyncio.wait_for(task, 10)
+    finally:
+        holder.close()
+        await owner.dispose()
+    assert [r[0] for r in _dashboards(migrated_url, A)] == sorted(TITLES)

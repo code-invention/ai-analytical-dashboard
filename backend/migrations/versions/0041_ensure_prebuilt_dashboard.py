@@ -37,8 +37,9 @@ BEGIN
   IF v_tenant IS NULL OR ('worker' = ANY({_ROLE})) IS NOT TRUE THEN
     RAISE EXCEPTION 'role worker with a tenant required' USING ERRCODE = '42501';
   END IF;
-  IF p_title IS NULL OR p_title = '' OR jsonb_typeof(p_widgets) IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'title and widget array required' USING ERRCODE = '22023';
+  IF (p_title = ANY (ARRAY['Management Overview', 'Capacity and Delivery'])) IS NOT TRUE
+     OR jsonb_typeof(p_widgets) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'known title and widget array required' USING ERRCODE = '22023';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtext('prebuilt-dashboard:' || v_tenant || ':' || p_title));
   INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email, roles)
