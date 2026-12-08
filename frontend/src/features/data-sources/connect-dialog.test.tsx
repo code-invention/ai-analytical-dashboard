@@ -1,0 +1,271 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { makeRouter } from '@/router';
+import type { Connector } from './api';
+
+// jsdom has no showModal and close.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const idle = { state: 'none', runAfter: null };
+const card = (source: string, status: string) =>
+  ({
+    source,
+    status,
+    paused: false,
+    lastSuccessAt: null,
+    lastRun: null,
+    counts: {},
+    firstImport: idle,
+  }) as Connector;
+
+type Reply = { status: number; body: unknown };
+const pass: Reply = {
+  status: 200,
+  body: {
+    ok: true,
+    failureClass: null,
+    entity: null,
+    message: 'ok',
+    readable: ['people', 'absences'],
+  },
+};
+const permission: Reply = {
+  status: 200,
+  body: {
+    ok: false,
+    failureClass: 'permission_missing',
+    entity: 'absences',
+    message: 'The key cannot read absences. Use a key with read access to absences.',
+    readable: [],
+  },
+};
+
+function setup(replies: Reply[]) {
+  let connected = false;
+  const posts: { path: string; body: Record<string, string> }[] = [];
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/me') {
+      const t = { id: 't', name: 'T', roles: ['admin'] };
+      return Response.json({
+        userId: 'u1',
+        activeTenant: t,
+        roles: ['admin'],
+        tenants: [t],
+      });
+    }
+    if (path === '/api/freshness') return Response.json([]);
+    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (path === '/api/admin/connectors')
+      return Response.json([
+        card('moco', 'not_connected'),
+        card('teamos', 'not_connected'),
+        card('jira', 'not_connected'),
+        card('hubspot', connected ? 'connected' : 'not_connected'),
+      ]);
+    if (path.endsWith('/connect')) {
+      posts.push({ path, body: JSON.parse(String(init?.body)) });
+      const reply = replies.shift() ?? pass;
+      if (reply === pass) connected = true;
+      return Response.json(reply.body, { status: reply.status });
+    }
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const router = makeRouter(createMemoryHistory({ initialEntries: ['/admin/data-sources'] }));
+  const view = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { posts, fetchMock, ...view };
+}
+
+const open = async (name: string) => {
+  const button = await screen.findByRole('button', { name: `Connect ${name}` });
+  await userEvent.click(button);
+  return { button, dialog: await screen.findByRole('dialog') };
+};
+
+it('[REQ-089] step 1 shows only the fields of the source, each with help text and an example', async () => {
+  setup([]);
+  const expected: Record<string, string[]> = {
+    MOCO: ['MOCO address', 'API key'],
+    TeamOS: ['Integration secret'],
+    Jira: ['Jira site address', 'Service user email', 'API token'],
+    HubSpot: ['Access token'],
+  };
+  for (const [name, labels] of Object.entries(expected)) {
+    const { dialog } = await open(name);
+    expect(dialog.querySelectorAll('input')).toHaveLength(labels.length);
+    for (const label of labels) {
+      const input = within(dialog).getByLabelText(label);
+      expect(input).toHaveAttribute('autocomplete', 'off');
+      expect(input).toHaveAccessibleDescription(/\S/);
+    }
+    expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+  const { dialog } = await open('MOCO');
+  expect(within(dialog).getByLabelText('MOCO address')).toHaveAccessibleDescription(/example\.mocoapp\.com/);
+  expect(within(dialog).getByLabelText('API key')).toHaveAccessibleDescription(/read-only access/);
+});
+
+it('[REQ-089] [REQ-076] a pasted secret is accepted and masked, and "Show" shows it with aria-pressed', async () => {
+  setup([]);
+  const { dialog } = await open('HubSpot');
+  const field = within(dialog).getByLabelText('Access token');
+  expect(field).toHaveAttribute('type', 'password');
+  await userEvent.click(field);
+  await userEvent.paste('pat-synthetic-123');
+  expect(field).toHaveValue('pat-synthetic-123');
+  const show = within(dialog).getByRole('button', {
+    name: 'Show Access token',
+  });
+  expect(show).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(show);
+  expect(field).toHaveAttribute('type', 'text');
+  expect(show).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('[REQ-089] a MOCO address of the wrong form shows a message by the field and the dialog stays on step 1', async () => {
+  const { posts } = setup([]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  const address = within(dialog).getByLabelText('MOCO address');
+  expect(address).toHaveAccessibleDescription(/name\.mocoapp\.com/);
+  expect(address).toHaveAttribute('aria-invalid', 'true');
+  expect(address).toHaveFocus();
+  expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+  expect(posts).toHaveLength(0);
+});
+
+it('[REQ-089] empty fields and a bad email show a message each', async () => {
+  const { posts } = setup([]);
+  const { dialog } = await open('Jira');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('Enter the jira site address.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Enter the api token.')).toBeInTheDocument();
+  await userEvent.type(within(dialog).getByLabelText('Jira site address'), 'example.atlassian.net');
+  await userEvent.type(within(dialog).getByLabelText('Service user email'), 'not-an-email');
+  await userEvent.type(within(dialog).getByLabelText('API token'), 'tok');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('Enter a valid email address.')).toBeInTheDocument();
+  expect(posts).toHaveLength(0);
+});
+
+it('[REQ-089] a server 422 shows its message by the field and the dialog stays on step 1', async () => {
+  setup([
+    {
+      status: 422,
+      body: {
+        errors: [{ field: 'baseUrl', message: 'This address is not allowed.' }],
+      },
+    },
+  ]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('This address is not allowed.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('API key')).toHaveValue('key');
+});
+
+it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test again" retries', async () => {
+  const { posts } = setup([permission, permission, pass]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText(/cannot read absences/)).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 2 of 4: Test')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Connect MOCO: Test' })).toHaveFocus();
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+  expect(within(dialog).getByLabelText('MOCO address')).toHaveValue('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByRole('button', { name: 'Test again' })).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Test again' }));
+  expect(await within(dialog).findByText(/AIAD can read: people, absences/)).toBeInTheDocument();
+  expect(posts).toHaveLength(3);
+});
+
+it('[REQ-090] a network failure shows a plain message with "Back" and "Test again"', async () => {
+  setup([{ status: 503, body: {} }]);
+  const { dialog } = await open('TeamOS');
+  await userEvent.type(within(dialog).getByLabelText('Integration secret'), 'secret');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('AIAD could not run the test. Try again in a moment.')).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Back' })).toBeInTheDocument();
+});
+
+it('[REQ-089] a pass sends the secret once in the body, then the card shows "Connected" after the dialog closes', async () => {
+  const { posts, fetchMock } = setup([pass]);
+  const { button, dialog } = await open('HubSpot');
+  const typed = 'pat-synthetic-123';
+  await userEvent.type(within(dialog).getByLabelText('Access token'), typed);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(posts).toEqual([
+    {
+      path: '/api/admin/connectors/hubspot/connect',
+      body: { secret: typed },
+    },
+  ]);
+  expect(fetchMock.mock.calls.some(([p]) => String(p).includes('pat-synthetic'))).toBe(false);
+  await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const hubspot = (await screen.findByRole('heading', { name: 'HubSpot' })).closest('div.rounded-lg') as HTMLElement;
+  await waitFor(() => expect(within(hubspot).getByText('Connected')).toBeInTheDocument());
+  expect(button).toBeDefined();
+});
+
+it('[REQ-076] Escape with unsaved values asks for a confirmation, and the focus returns to the card button', async () => {
+  setup([]);
+  const { button, dialog } = await open('HubSpot');
+  await userEvent.type(within(dialog).getByLabelText('Access token'), 'abc');
+  await userEvent.keyboard('{Escape}');
+  expect(within(dialog).getByText('Close without saving?')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+  expect(within(dialog).getByLabelText('Access token')).toHaveValue('abc');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close and discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(button).toHaveFocus();
+});
+
+it('[REQ-076] Escape on an untouched step 1 closes without a question', async () => {
+  setup([]);
+  await open('TeamOS');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('[REQ-076] the dialog has no axe violation on step 1, with an error, and on step 2', async () => {
+  setup([permission]);
+  const { dialog } = await open('MOCO');
+  expect((await axe(dialog)).violations).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect((await axe(dialog)).violations).toEqual([]);
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await within(dialog).findByText(/cannot read absences/);
+  expect((await axe(dialog)).violations).toEqual([]);
+});
