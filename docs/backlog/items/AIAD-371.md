@@ -2,7 +2,7 @@
 key: AIAD-371
 type: task
 title: List the Notion databases of the TeamOS access and resolve a pasted Notion link
-status: backlog
+status: ready
 parent: AIAD-356
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-371.md](../../tasks/AIAD-371.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)

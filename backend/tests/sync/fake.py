@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Mapping
 from datetime import datetime
 from typing import Any
 
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 
 ALLOWLIST = frozenset({"key", "status"})
@@ -16,8 +17,8 @@ class FakeConnector:
     def describe(self) -> ConnectorDescription:
         return self._description
 
-    async def test_connection(self) -> bool:
-        return True
+    async def check_access(self) -> AccessCheck:
+        return AccessCheck(True, None, None, ())
 
     async def _pages(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         first = RawRecord("issue", "SYN-1", {"key": "SYN-1", "status": "Open", "iban": "XX00"})

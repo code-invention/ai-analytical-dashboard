@@ -14,7 +14,10 @@ from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Any
 
+import httpx
+
 from aiad.connectors.jira import mapping
+from aiad.sync.access_check import AccessCheck, NotTestedError, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
@@ -67,8 +70,33 @@ class JiraConnector:
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
 
-    async def test_connection(self) -> bool:
-        return (await self._client.get("/rest/api/3/myself")).status_code == 200
+    async def check_access(self) -> AccessCheck:
+        """One read of one record per entity type; no project selection is needed (REQ-090)."""
+
+        keys: list[str] = []
+
+        async def projects() -> httpx.Response:
+            # TAL may come first, so read a few and keep the first other key.
+            response = await self._client.get(
+                "/rest/api/3/project/search", params={"maxResults": 50}
+            )
+            if response.is_success:
+                values = response.json().get("values") or []
+                keys.extend(str(v["key"]) for v in values if not mapping.is_excluded(str(v["key"])))
+            return response
+
+        async def issues() -> httpx.Response:
+            # One project the account sees, never TAL (REQ-004); none yet means not tested.
+            if not keys:
+                raise NotTestedError
+            params = {
+                "jql": f'project = "{keys[0]}" ORDER BY id ASC',
+                "fields": "key",
+                "maxResults": 1,
+            }
+            return await self._client.get("/rest/api/3/search/jql", params=params)
+
+        return await run_probes([("projects", projects), ("issues", issues)])
 
     async def list_projects(self) -> list[tuple[str, str]]:
         """(key, name) of every project the account sees, for the Admin selection (REQ-010)."""

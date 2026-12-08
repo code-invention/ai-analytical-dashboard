@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiad.connectors.hubspot import mapping
+from aiad.sync.access_check import AccessCheck, Probe, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
@@ -56,8 +57,13 @@ class HubSpotConnector:
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
 
-    async def test_connection(self) -> bool:
-        return (await self._client.get(OWNERS, params={"limit": 1})).status_code == 200
+    async def check_access(self) -> AccessCheck:
+        """One read of one record per entity type, on the path of the backfill (REQ-090)."""
+
+        def probe(path: str) -> Probe:
+            return lambda: self._client.get(path, params={"limit": 1})
+
+        return await run_probes([(stage, probe(_PATHS[stage])) for stage in _STAGES])
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)

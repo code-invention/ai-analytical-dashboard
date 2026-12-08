@@ -2,7 +2,7 @@
 key: AIAD-370
 type: task
 title: "Add the connect API: test the unsaved access and save it only after a pass"
-status: backlog
+status: ready
 parent: AIAD-366
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-370.md](../../tasks/AIAD-370.md) · Requirements: REQ-08
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)

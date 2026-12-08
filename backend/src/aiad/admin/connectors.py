@@ -1,10 +1,11 @@
 """Admin connector credential API (AIAD-131, REQ-002, REQ-070, ADR-009).
 
 The API stores credentials encrypted and never returns them. `POST .../test` opens the
-stored credentials in memory, runs `test_connection()` and returns a fixed message: an
-exception text could echo a request and with it a secret, so only the class name is shown.
+stored credentials in memory, runs `check_access()` and returns a failure class with a fixed
+message from `access_messages`: an exception text could echo a request and with it a secret.
 """
 
+import asyncio
 import re
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -17,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.admin.access_messages import message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.auth.guards import AdminContext
@@ -25,10 +27,10 @@ from aiad.config import Settings
 from aiad.connectors.jira.mapping import is_excluded
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.connector_config import parse_config
-from aiad.sync.contract import ConnectionTestError
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -178,9 +180,7 @@ async def _connector_setup(
         try:
             credentials = await load_credentials(session, key, context.tenant_id, source)
         except CredentialError:
-            return JSONResponse(
-                {"ok": False, "message": "The stored credentials cannot be read. Save them again."}
-            )
+            return _result(source, AccessCheck(False, "access_rejected", None, ()))
         config = (
             await session.execute(
                 select(ConnectorRow.config).where(
@@ -209,6 +209,26 @@ async def _connector_setup(
     return factory, setup
 
 
+# The whole test, in seconds (REQ-090 proposes 20). A slow source must not hold the request.
+TEST_TIMEOUT_SECONDS = 20
+
+
+def _result(source: str, check: AccessCheck, error_type: str | None = None) -> JSONResponse:
+    # One event per test: the source and the class, plus the exception class if one was raised.
+    log.info(
+        "connector_test", source=source, failure_class=check.failure_class, error_type=error_type
+    )
+    return JSONResponse(
+        {
+            "ok": check.ok,
+            "failureClass": check.failure_class,
+            "entity": check.entity,
+            "message": message_for(INTERNAL_TO_API.get(source, source), check),
+            "readable": list(check.readable),
+        }
+    )
+
+
 @router.post("/{source}/test")
 async def test_connector(source: str, request: Request, context: AdminContext) -> Response:
     source = _known_source(source)
@@ -216,22 +236,18 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     if isinstance(prepared, Response):
         return prepared
     factory, setup = prepared
+    error_type: str | None = None
     try:
         async with factory(setup) as connector:
-            ok = await connector.test_connection()
-    except RateLimitedError:
-        # Retry later, not a failed run (REQ-011).
-        return JSONResponse(
-            {"ok": False, "retryLater": True, "message": "The source limits requests. Try later."}
-        )
-    except ConnectionTestError as exc:
-        return JSONResponse({"ok": False, "message": str(exc)})
+            check = await asyncio.wait_for(connector.check_access(), TEST_TIMEOUT_SECONDS)
+    except TimeoutError:
+        check = AccessCheck(False, "timeout", None, ())
+    except InvalidBaseUrlError:  # the SSRF guard refused the stored address
+        check = AccessCheck(False, "address_not_found", None, ())
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
-        log.warning("connector_test_failed", source=source, error_type=type(exc).__name__)
-        message = f"The connection failed ({type(exc).__name__})."
-        return JSONResponse({"ok": False, "message": message})
-    message = "Connected." if ok else "The source rejected the credentials."
-    return JSONResponse({"ok": ok, "message": message})
+        error_type = type(exc).__name__
+        check = AccessCheck(False, "unreachable", None, ())
+    return _result(source, check, error_type)
 
 
 class SyncBody(BaseModel):

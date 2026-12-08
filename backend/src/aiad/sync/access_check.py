@@ -1,0 +1,103 @@
+"""Access check shared by the connectors (REQ-090, REQ-002, REQ-067).
+
+A connector lists one read probe per entity type it syncs. `run_probes` sends them in order and
+stops at the first failure. The result holds a failure class, never a status code, a request
+detail or a secret; the plain-language text lives in `aiad.admin.access_messages`.
+"""
+
+import socket
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+import httpx
+
+from aiad.sync.http import RateLimitedError
+
+FailureClass = Literal[
+    "access_rejected",
+    "permission_missing",
+    "address_not_found",
+    "rate_limited",
+    "unreachable",
+    "timeout",
+    "not_a_database",
+]
+
+
+@dataclass(frozen=True)
+class AccessCheck:
+    """`entity` names the failed entity type; `readable` holds the ones that passed."""
+
+    ok: bool
+    failure_class: FailureClass | None
+    entity: str | None
+    readable: tuple[str, ...]
+
+
+class NotTestedError(Exception):
+    """A probe has nothing to read yet; the entity is neither passed nor failed."""
+
+
+class NotADatabaseError(Exception):
+    """A probe found that a configured database ID is a page (TeamOS)."""
+
+
+Probe = Callable[[], Awaitable[httpx.Response]]
+
+
+def _failed(failure_class: FailureClass, entity: str | None, readable: list[str]) -> AccessCheck:
+    return AccessCheck(False, failure_class, entity, tuple(readable))
+
+
+def _is_dns_failure(exc: BaseException | None) -> bool:
+    while exc is not None:
+        if isinstance(exc, socket.gaierror):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+def _status_class(status: int, first: bool) -> FailureClass | None:
+    if 200 <= status < 300:
+        return None
+    # A redirect is no read: the client does not follow it.
+    if 300 <= status < 400:
+        return "address_not_found" if first else "unreachable"
+    if status == 401:
+        return "access_rejected"
+    if status == 429:
+        return "rate_limited"
+    if status >= 500:
+        return "unreachable"
+    if status == 403:
+        return "permission_missing"
+    if status == 404:
+        # On the first request the base address is wrong; later the access cannot read it.
+        return "address_not_found" if first else "permission_missing"
+    # Any other 4xx means the source did not answer as expected, not that access is missing.
+    return "unreachable"
+
+
+async def run_probes(probes: Sequence[tuple[str, Probe]]) -> AccessCheck:
+    readable: list[str] = []
+    for index, (entity, probe) in enumerate(probes):
+        try:
+            response = await probe()
+        except NotTestedError:
+            continue
+        except NotADatabaseError:
+            return _failed("not_a_database", entity, readable)
+        except RateLimitedError:
+            return _failed("rate_limited", None, readable)
+        except httpx.TimeoutException:
+            return _failed("timeout", None, readable)
+        except httpx.TransportError as exc:
+            dns = _is_dns_failure(exc)
+            return _failed("address_not_found" if dns else "unreachable", None, readable)
+        failure = _status_class(response.status_code, first=index == 0)
+        if failure is not None:
+            named = entity if failure in ("permission_missing", "not_a_database") else None
+            return _failed(failure, named, readable)
+        readable.append(entity)
+    return AccessCheck(True, None, None, tuple(readable))

@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
+from aiad.sync.access_check import AccessCheck
+
 
 @dataclass(frozen=True)
 class ConnectorDescription:
@@ -53,15 +55,11 @@ def require_utc(since: datetime | None) -> datetime | None:
     return since.astimezone(UTC)
 
 
-class ConnectionTestError(Exception):
-    """A failed connection test whose message is safe to show to the Admin (no IDs, no secrets)."""
-
-
 @runtime_checkable
 class Connector(Protocol):
     def describe(self) -> ConnectorDescription: ...
 
-    async def test_connection(self) -> bool: ...
+    async def check_access(self) -> AccessCheck: ...
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]: ...
 

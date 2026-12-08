@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync import hooks
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage
 from aiad.sync.incremental import (
     SYNC_SINCE_SAFETY_MARGIN,
@@ -49,8 +50,8 @@ class PagedConnector:
     def describe(self) -> ConnectorDescription:
         return self._description
 
-    async def test_connection(self) -> bool:
-        return True
+    async def check_access(self) -> AccessCheck:
+        return AccessCheck(True, None, None, ())
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         raise NotImplementedError

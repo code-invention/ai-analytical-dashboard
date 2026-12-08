@@ -224,8 +224,8 @@ async def test_req077_live_lookup_returns_the_description_and_rejects_other_kind
 
 
 @pytest.mark.req("REQ-002")
-async def test_req002_test_connection_reports_success(connector: MocoConnector) -> None:
-    assert await connector.test_connection() is True
+async def test_req002_check_access_reports_success(connector: MocoConnector) -> None:
+    assert (await connector.check_access()).ok is True
 
 
 @pytest.mark.req("REQ-007")

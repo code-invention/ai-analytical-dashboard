@@ -25,7 +25,7 @@ async def test_req001_backfill_pages_end_with_no_next_cursor() -> None:
 @pytest.mark.req("REQ-001")
 async def test_req001_reconcile_and_live_lookup_return_data() -> None:
     connector = FakeConnector("fake")
-    assert await connector.test_connection() is True
+    assert (await connector.check_access()).ok is True
     assert (await connector.reconcile())["issue"] == {"SYN-1", "SYN-2"}
     assert await connector.live_lookup("issue", "SYN-1") == {"kind": "issue", "ref": "SYN-1"}
 

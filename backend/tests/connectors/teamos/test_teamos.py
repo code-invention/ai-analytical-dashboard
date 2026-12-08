@@ -18,7 +18,7 @@ from aiad.connectors.teamos.connector import (
 )
 from aiad.connectors.teamos.mapping import ALLOWLISTS
 from aiad.sync.budget import RequestBudget
-from aiad.sync.contract import ConnectionTestError, Connector, RawRecord
+from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.http import SourceClient
 from aiad.sync.raw_writer import filter_payload
 from sync.recorder import CallRecorder
@@ -346,7 +346,7 @@ async def test_req057_live_lookup_answers_nothing_for_excluded_pages(
 @pytest.mark.req("REQ-005")
 async def test_req005_connection_check_and_bad_database_id(router: respx.MockRouter) -> None:
     conn, _ = build(router, [])
-    assert await conn.test_connection() is True
+    assert (await conn.check_access()).ok is True
     assert conn.describe().entities == ALLOWLISTS
     with pytest.raises(ValueError, match="page ID"):
         TeamOsConnector(
@@ -600,10 +600,9 @@ async def test_req005_test_connection_names_the_field_that_is_a_page(
             page_id: httpx.Response(400, json={"message": "Provided ID is a page, not a database."})
         },
     )
-    with pytest.raises(ConnectionTestError) as error:
-        await conn.test_connection()
-    assert str(error.value) == "projectsDatabaseId is a page, not a database."
-    assert page_id not in str(error.value)
+    check = await conn.check_access()
+    assert (check.failure_class, check.entity) == ("not_a_database", "the projects database")
+    assert check.readable == ("pages",)
 
 
 @pytest.mark.req("REQ-005")
@@ -611,8 +610,9 @@ async def test_req005_test_connection_rejects_an_unknown_clients_database(
     router: respx.MockRouter,
 ) -> None:
     conn, _ = build(router, [], database_errors={CLIENTS_DB.replace("-", ""): httpx.Response(404)})
-    with pytest.raises(ConnectionTestError, match="clientsDatabaseId is not a database"):
-        await conn.test_connection()
+    check = await conn.check_access()
+    assert (check.failure_class, check.entity) == ("permission_missing", "the clients database")
+    assert check.readable == ("pages", "the projects database")
 
 
 @pytest.mark.req("REQ-005")
@@ -620,7 +620,7 @@ async def test_req005_test_connection_without_clients_database_checks_only_proje
     router: respx.MockRouter,
 ) -> None:
     conn, recorder = build(router, [], clients_db=None)
-    assert await conn.test_connection() is True
+    assert (await conn.check_access()).ok is True
     assert not any(CLIENTS_DB.replace("-", "") in str(call) for call in router.calls)
 
 
@@ -636,8 +636,8 @@ async def test_req005_a_generic_not_found_is_not_reported_as_a_page(
     conn, _ = build(
         router, [], database_errors={PROJECTS_DB.replace("-", ""): httpx.Response(404, json=body)}
     )
-    with pytest.raises(ConnectionTestError, match="not a database that the integration can read"):
-        await conn.test_connection()
+    check = await conn.check_access()
+    assert (check.failure_class, check.entity) == ("permission_missing", "the projects database")
 
 
 @pytest.mark.req("REQ-005")
@@ -649,7 +649,7 @@ async def test_req005_test_connection_with_no_configured_id_checks_no_database(
     async def no_pages() -> Collection[str]:
         return ()
 
-    router.get("/v1/users/me").respond(200, json={})
+    router.post("/v1/search").respond(200, json={"results": [], "has_more": False})
     setup = ConnectorSetup(
         "notion",
         BASE,
@@ -660,5 +660,5 @@ async def test_req005_test_connection_with_no_configured_id_checks_no_database(
         for_sync=False,
     )
     async with notion_factory(setup) as connector:
-        assert await connector.test_connection() is True
-    assert [call.request.url.path for call in router.calls] == ["/v1/users/me"]
+        assert (await connector.check_access()).readable == ("pages",)
+    assert [call.request.url.path for call in router.calls] == ["/v1/search"]

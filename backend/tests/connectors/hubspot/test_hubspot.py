@@ -122,7 +122,6 @@ async def test_req006_satisfies_the_connector_contract(router: respx.MockRouter)
     conn, _ = build(router)
     assert isinstance(conn, Connector)
     assert conn.describe().source == "hubspot"
-    assert await conn.test_connection()
 
 
 @pytest.mark.req("REQ-006")

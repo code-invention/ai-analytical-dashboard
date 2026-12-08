@@ -69,7 +69,7 @@ def test_req086_a_bad_config_fails_closed(config: Any) -> None:
 async def test_req086_default_runs_send_requests_only_to_the_three_default_paths() -> None:
     with _moco_with(respond) as (recorder, moco):
         default = MocoConnector(moco._client, today=moco._today, page_size=2)
-        assert await default.test_connection()
+        assert (await default.check_access()).ok
         await _records(default.backfill(None))
         await _records(default.incremental(None, None))
         reconciled = await default.reconcile()
