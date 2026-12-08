@@ -191,6 +191,12 @@ async def test_req005_projects_clients_and_documents_are_stored(router: respx.Mo
         "team_ids": ["u-1"],
         "roles": ["Lead"],
         "last_edited": pages[0]["last_edited_time"],
+        "start_date": None,
+        "links": {
+            key: None
+            for key in ("prd", "figma", "githubBackend", "githubFrontend", "board")
+            + ("sharedFolder", "teamsChannel")
+        },
     }
     client = stored([by_key["client", uid(2).replace("-", "")]])[0]
     assert (client["name"], client["status"], client["industry"]) == (
