@@ -23,7 +23,7 @@ Brief: [docs/tasks/AIAD-405.md](../../tasks/AIAD-405.md) · Requirements: REQ-01
 ## Acceptance checks
 - Given an unlinked record and an AIAD client, when the Admin links them in the dialog, then the record leaves the unlinked table and the client shows the link (REQ-017).
 - Given a 409 or 404 answer, then both tables reload and a plain message explains it.
-- The route with the open dialog passes the axe-core suite of AIAD-187 with 0 serious or critical violations, and a keyboard-only walk passes (REQ-076).
+- The route with the open dialog passes the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk passes (REQ-076).
 - End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 
 ## Dependencies

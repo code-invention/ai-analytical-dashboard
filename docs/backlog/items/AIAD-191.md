@@ -1,9 +1,9 @@
 ---
 key: AIAD-191
 type: task
-title: "Build the client mapping screen: link suggestions, confirm and reject,
-  and the registry client actions"
-status: ready
+title: "Build the client mapping screen, part 1: link suggestions with confirm
+  and reject"
+status: done
 parent: AIAD-29
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 331
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/284
 ---
 ## Goal
 An Admin opens the client mapping screen, sees the client link suggestions with reason and confidence, and confirms or rejects them. Part 1 of 2 (Tech Lead 2026-12-08: the task is too large for one PR). Part 2 is AIAD-402 (the AIAD clients table and "Create client" from an unlinked record) and AIAD-406 (the rename and delete dialogs).
@@ -28,7 +29,7 @@ Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-01
 
 ## Acceptance checks
 - Given a signed-in Admin, when they open `/admin/mapping/clients`, then the screen shows the client link suggestions with the AIAD record, the source record, the reason and the confidence (REQ-017).
-- Given a user without the Admin role, when they open the route, then the Admin guard of the Data sources page applies and the screen shows no suggestions (REQ-017).
+- Given a user without the Admin role, when they open the route, then the screen shows the "Only Admins" message, sends no `/api/admin` request and shows no suggestions (REQ-017).
 - Given a suggestion, when the Admin confirms it, then it leaves the list and a message says that the record is linked to the client; a rejected one leaves the list (REQ-017).
 - Given two suggestions that link two records of one source to one client, when the Admin confirms both, then both links are stored (REQ-017, many-to-many).
 - Given a confirm or reject that answers 404 or 409, then the list reloads and a plain message explains it.
@@ -46,3 +47,6 @@ Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-01
 - 2026-12-02 (planner): Must also include the 'create AIAD record' actions from AIAD-291: create an AIAD client or project by name, create one from an unlinked source record, rename and delete (endpoints /api/admin/registry/*, see docs/tasks/AIAD-291.md). Add AIAD-291 as a dependency.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 331, after the cut line at rank 328), at least the clients part. Planner split: clients here; projects AIAD-387 and people AIAD-388 in sprint 3.
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-08 (frontend-engineer): ready -> in_progress
+- 2026-12-08 (frontend-engineer): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
