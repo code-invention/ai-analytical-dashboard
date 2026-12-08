@@ -35,7 +35,7 @@ export function CardHeader({ title, meta, actions, headingLevel = 3, headingProp
   return (
     <div className={cn('mb-4 flex items-start justify-between gap-4', className)} {...props}>
       <div className="min-w-0">
-        <Heading {...headingProps} className="text-heading-3 text-text-primary outline-none focus-visible:outline-2">
+        <Heading {...headingProps} className="text-heading-3 text-text-primary">
           {title}
         </Heading>
         {meta && <p className="text-caption text-text-muted">{meta}</p>}

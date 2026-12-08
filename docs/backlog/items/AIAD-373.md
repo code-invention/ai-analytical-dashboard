@@ -15,7 +15,7 @@ pr: https://github.com/code-invention/ai-analytical-dashboard/pull/308
 ## Goal
 "Connect" on a "Not connected" card opens a four-step dialog. Steps 1 (Access) and 2 (Test) work for MOCO, TeamOS, Jira and HubSpot with an API key, and the Admin needs no console and no IT Operations.
 
-Brief: [docs/tasks/AIAD-373.md](../../tasks/AIAD-373.md) · Requirements: REQ-089, REQ-090, REQ-076, REQ-002 · Risk: risk:medium · Estimate: M · Sprint: 2 (rank 322) · Branch: `feat/AIAD-373-connect-dialog` · Approx. lines: 390 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-373.md](../../tasks/AIAD-373.md) · Requirements: REQ-089, REQ-090, REQ-076, REQ-002 · Risk: risk:high · Estimate: M · Sprint: 2 (rank 322) · Branch: `feat/AIAD-373-connect-dialog` · Approx. lines: 390 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - `frontend/src/routes/admin/data-sources.tsx`

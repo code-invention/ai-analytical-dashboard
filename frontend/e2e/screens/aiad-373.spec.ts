@@ -179,7 +179,10 @@ test('[REQ-089] [REQ-076] the dialog works by keyboard and has no serious axe vi
   await expect(page.getByRole('button', { name: 'Close' }).last()).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('heading', { level: 2, name: 'HubSpot' })).toBeFocused();
+  const heading = page.getByRole('heading', { level: 2, name: 'HubSpot' });
+  await expect(heading).toBeFocused();
+  // The focus ring must show: the base :focus-visible rule gives a solid outline.
+  await expect(heading).toHaveCSS('outline-style', 'solid');
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
 });
 

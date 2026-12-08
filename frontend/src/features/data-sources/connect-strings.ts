@@ -65,7 +65,6 @@ export const connectStrings = {
   testAgain: 'Test again',
   show: 'Show',
   showField: (label: string) => `Show ${label}`,
-  hide: 'Hide',
   required: (label: string) => `Enter the ${label.toLowerCase()}.`,
   badAddress: (source: SourceId) =>
     source === 'moco'
