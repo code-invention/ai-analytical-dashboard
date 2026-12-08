@@ -884,7 +884,8 @@ paths:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     put:
       tags: [admin-connectors]
-      summary: Save read-only credentials; never returned again (REQ-002)
+      deprecated: true
+      summary: Save read-only credentials without a test; use POST /connect (REQ-002)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -910,6 +911,53 @@ paths:
         "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }
         "404": { description: Unknown source }
         "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/{source}/connect:
+    parameters: [{ $ref: "#/components/parameters/Source" }]
+    post:
+      tags: [admin-connectors]
+      summary: Test unsaved access in memory and store it only after a pass (REQ-089)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Checks the form, runs the access test (20 s limit) with the unsaved access and, only
+        after a pass, stores it encrypted, saves baseUrl in the connector config, ends a pause
+        and writes the audit row (connector.access_saved, or connector.access_replaced on a
+        connected source). A failed test stores and changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseUrl: { type: string, description: "MOCO <name>.mocoapp.com, Jira <name>.atlassian.net; ignored for TeamOS and HubSpot." }
+                secret: { type: string, writeOnly: true }
+                account: { type: string, description: "Jira: the email of the service user." }
+              required: [secret]
+      responses:
+        "200":
+          description: Test result; ok is true only when the access was stored (REQ-090)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessTestResult" }
+        "404": { description: Unknown source }
+        "422":
+          description: Wrong form; nothing ran
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [errors]
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, message]
+                      properties:
+                        field: { type: string, enum: [baseUrl, secret, account] }
+                        message: { type: string }
+        "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/test:
     parameters: [{ $ref: "#/components/parameters/Source" }]

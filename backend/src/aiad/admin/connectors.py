@@ -173,9 +173,15 @@ async def put_credentials(
 
 
 async def _connector_setup(
-    request: Request, context: AdminContext, source: str
+    request: Request,
+    context: AdminContext,
+    source: str,
+    unsaved: tuple[dict[str, str], str] | None = None,
 ) -> tuple[ConnectorFactory, ConnectorSetup] | Response:
-    """Factory and setup from the stored credentials, or the problem response to return."""
+    """Factory and setup from the stored credentials, or the problem response to return.
+
+    `unsaved` is (credentials, base URL) from the request: they stay in memory (AIAD-370).
+    """
     state = request.app.state
     settings: Settings = state.settings
     path = request.url.path
@@ -188,10 +194,14 @@ async def _connector_setup(
     engine: AsyncEngine = state.engine
     # Read in a short transaction; the network call of the caller holds no database connection.
     async with tenant_session(engine, context) as session:
-        try:
-            credentials = await load_credentials(session, key, context.tenant_id, source)
-        except CredentialError:
-            return _result(source, AccessCheck(False, "access_rejected", None, ()))
+        credentials: dict[str, str] | None
+        if unsaved is not None:
+            credentials = unsaved[0]
+        else:
+            try:
+                credentials = await load_credentials(session, key, context.tenant_id, source)
+            except CredentialError:
+                return _result(source, AccessCheck(False, "access_rejected", None, ()))
         config = (
             await session.execute(
                 select(ConnectorRow.config).where(
@@ -201,7 +211,11 @@ async def _connector_setup(
         ).scalar_one_or_none()
     if credentials is None:
         return problem(409, "No credentials", "Save credentials for this source first.", path)
-    base_url = fixed_base_url(source) or (config or {}).get("baseUrl", "")
+    base_url = (
+        fixed_base_url(source)
+        or (unsaved[1] if unsaved else None)
+        or (config or {}).get("baseUrl", "")
+    )
     # One budget per (tenant, source) in this API process; the worker keeps its own.
     budgets: dict[tuple[str, str], RequestBudget] = state.budgets
     budget = budgets.setdefault(
@@ -246,19 +260,117 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     prepared = await _connector_setup(request, context, source)
     if isinstance(prepared, Response):
         return prepared
-    factory, setup = prepared
-    error_type: str | None = None
+    check, error_type = await _run_check(*prepared)
+    return _result(source, check, error_type)
+
+
+async def _run_check(
+    factory: ConnectorFactory, setup: ConnectorSetup
+) -> tuple[AccessCheck, str | None]:
+    """The access check under the time limit; a raised error is a failed test."""
     try:
         async with factory(setup) as connector:
-            check = await asyncio.wait_for(connector.check_access(), TEST_TIMEOUT_SECONDS)
+            return await asyncio.wait_for(connector.check_access(), TEST_TIMEOUT_SECONDS), None
     except TimeoutError:
-        check = AccessCheck(False, "timeout", None, ())
-    except InvalidBaseUrlError:  # the SSRF guard refused the stored address
-        check = AccessCheck(False, "address_not_found", None, ())
+        return AccessCheck(False, "timeout", None, ()), None
+    except InvalidBaseUrlError:  # the SSRF guard refused the address
+        return AccessCheck(False, "address_not_found", None, ()), None
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
-        error_type = type(exc).__name__
-        check = AccessCheck(False, "unreachable", None, ())
-    return _result(source, check, error_type)
+        return AccessCheck(False, "unreachable", None, ()), type(exc).__name__
+
+
+class ConnectBody(BaseModel):
+    """Fields stay optional here: the form check names each wrong field in plain language."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    baseUrl: str | None = Field(None, max_length=2048)  # noqa: N815
+    secret: SecretStr = Field(SecretStr(""), max_length=4096)
+    account: str | None = Field(None, max_length=256)
+
+
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def _form_errors(source: str, body: ConnectBody) -> tuple[list[dict[str, str]], str]:
+    """The form errors, plain language, and the checked base URL ("" for a fixed host)."""
+    errors: list[dict[str, str]] = []
+    base_url = ""
+    if not body.secret.get_secret_value().strip():
+        errors.append({"field": "secret", "message": "Enter the key or token."})
+    if fixed_base_url(source) is None:
+        raw = (body.baseUrl or "").strip()
+        try:
+            base_url = validate_base_url(source, raw if "://" in raw else f"https://{raw}")
+        except InvalidBaseUrlError:
+            suffix = SOURCE_HOSTS[source][0][1:]
+            errors.append({"field": "baseUrl", "message": f"Enter the address as <name>{suffix}."})
+    if source == "jira" and not _EMAIL.fullmatch((body.account or "").strip()):
+        errors.append({"field": "account", "message": "Enter the email of the service user."})
+    return errors, base_url
+
+
+@router.post("/{source}/connect")
+async def connect_connector(
+    source: str, body: ConnectBody, request: Request, context: AdminContext
+) -> Response:
+    """Test the unsaved access in memory; store it only after a pass (REQ-089)."""
+    source = _known_source(source)
+    errors, base_url = _form_errors(source, body)
+    if errors:
+        return JSONResponse(
+            {"title": "Invalid access", "status": 422, "errors": errors}, status_code=422
+        )
+    credentials = {"secret": body.secret.get_secret_value()}
+    if source == "jira":
+        credentials["account"] = (body.account or "").strip()
+    prepared = await _connector_setup(request, context, source, (credentials, base_url))
+    if isinstance(prepared, Response):
+        return prepared
+    check, error_type = await _run_check(*prepared)
+    if not check.ok:
+        return _result(source, check, error_type)
+    state = request.app.state
+    key = _key(state.settings)
+    if key is None:  # unreachable: _connector_setup answered 503 already
+        return problem(503, "Not configured", NOT_CONFIGURED, request.url.path)
+    async with tenant_session(state.engine, context) as session:
+        row_config = (
+            await session.execute(
+                select(ConnectorRow.config)
+                .where(ConnectorRow.tenant_id == context.tenant_id, ConnectorRow.source == source)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        # The URL is not a secret: it lives in the connector config. A pass ends a pause.
+        config = {**(row_config or {}), **({"baseUrl": base_url} if base_url else {})}
+        config.pop("paused", None)
+        if row_config is not None or base_url:
+            stmt = insert(ConnectorRow).values(
+                tenant_id=context.tenant_id, source=source, config=config
+            )
+            await session.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["tenant_id", "source"],
+                    set_={"config": config, "updated_at": func.now()},
+                )
+            )
+        had_access = (
+            await session.execute(
+                select(ConnectorCredential.source).where(
+                    ConnectorCredential.tenant_id == context.tenant_id,
+                    ConnectorCredential.source == source,
+                )
+            )
+        ).first()
+        await save_credentials(session, key, context.tenant_id, source, credentials)
+        await record_admin_change(
+            session,
+            context,
+            "connector.access_replaced" if had_access else "connector.access_saved",
+            INTERNAL_TO_API.get(source, source),
+        )
+    return _result(source, check)
 
 
 class SyncBody(BaseModel):
