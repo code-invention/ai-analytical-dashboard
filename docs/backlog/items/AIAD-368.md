@@ -3,7 +3,7 @@ key: AIAD-368
 type: task
 title: Test each entity type of a source and explain the result in plain
   language (failure classes, one message list, 20 s limit)
-status: ready
+status: in_progress
 parent: AIAD-355
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-368.md](../../tasks/AIAD-368.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
