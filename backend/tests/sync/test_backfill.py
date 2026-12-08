@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from aiad.sync import hooks
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.backfill import (
     BACKFILL,
     make_backfill_handler,
@@ -45,8 +46,8 @@ class PagedConnector:
     def describe(self) -> ConnectorDescription:
         return self._description
 
-    async def test_connection(self) -> bool:
-        return True
+    async def check_access(self) -> AccessCheck:
+        return AccessCheck(True, None, None, ())
 
     async def _pages(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         self.cursors.append(cursor)

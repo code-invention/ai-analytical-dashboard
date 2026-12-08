@@ -19,7 +19,8 @@ from aiad.admin.connectors import (
 )
 from aiad.admin.connectors import test_connector as run_connector_test
 from aiad.config import Settings
-from aiad.sync.contract import ConnectionTestError, Connector
+from aiad.sync.access_check import AccessCheck
+from aiad.sync.contract import Connector
 from aiad.sync.factories import ConnectorFactory, ConnectorSetup
 from aiad.sync.http import RateLimitedError
 from sync.fake import FakeConnector
@@ -441,8 +442,8 @@ async def test_req005_teamos_test_answers_ok_false_and_names_the_field_for_a_pag
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class PageConnector(FakeConnector):
-        async def test_connection(self) -> bool:
-            raise ConnectionTestError("projectsDatabaseId is a page, not a database.")
+        async def check_access(self) -> AccessCheck:
+            return AccessCheck(False, "not_a_database", "the projects database", ("pages",))
 
     @asynccontextmanager
     async def factory(_setup: ConnectorSetup) -> AsyncIterator[Connector]:
@@ -456,5 +457,9 @@ async def test_req005_teamos_test_answers_ok_false_and_names_the_field_for_a_pag
     response: Any = await run_connector_test("teamos", request, SimpleNamespace(tenant_id=A))  # type: ignore[arg-type]
     assert json.loads(response.body) == {
         "ok": False,
-        "message": "projectsDatabaseId is a page, not a database.",
+        "failureClass": "not_a_database",
+        "entity": "the projects database",
+        "readable": ["pages"],
+        "message": "The ID of the projects database is a page, not a database. "
+        "Copy the ID of the database and test again.",
     }

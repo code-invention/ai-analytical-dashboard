@@ -11,6 +11,7 @@ import structlog.testing
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import ConnectorDescription, SyncPage
 from aiad.sync.queue import Job
 from aiad.sync.reconcile import MassDeleteStopped, make_reconcile_handler, run_reconcile
@@ -52,8 +53,8 @@ class Listing:
     def describe(self) -> ConnectorDescription:
         return self._d
 
-    async def test_connection(self) -> bool:
-        return True
+    async def check_access(self) -> AccessCheck:
+        return AccessCheck(True, None, None, ())
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         raise NotImplementedError

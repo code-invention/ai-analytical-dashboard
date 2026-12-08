@@ -240,7 +240,6 @@ async def test_req004_reconcile_and_contract(router: respx.MockRouter) -> None:
         "sprint": frozenset({"8"}),
         "issue_status_change": frozenset({"1002-h1"}),
     }
-    assert await conn.test_connection() is True
 
 
 @pytest.mark.req("REQ-004")

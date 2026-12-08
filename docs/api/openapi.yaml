@@ -916,21 +916,15 @@ paths:
       tags: [admin-connectors]
       summary: Test the connection (REQ-002)
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Reads one record of each entity type that AIAD syncs from the source and stops at the
+        first failure. The whole test stops after 20 seconds (class timeout). Read requests only.
       responses:
         "200":
-          description: Result without secret values
+          description: Result without secret values (REQ-090)
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { type: boolean }
-                  retryLater:
-                    type: boolean
-                    description: The source kept answering 429; this is not a failure (REQ-011).
-                  message:
-                    type: string
-                    description: Fixed text or the error class name; never a secret.
+              schema: { $ref: "#/components/schemas/AccessTestResult" }
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
@@ -1514,6 +1508,25 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    AccessTestResult:
+      type: object
+      required: [ok, failureClass, entity, message, readable]
+      properties:
+        ok: { type: boolean }
+        failureClass:
+          type: [string, "null"]
+          enum: [access_rejected, permission_missing, address_not_found, rate_limited, unreachable, timeout, not_a_database, null]
+          description: Null when ok is true.
+        entity:
+          type: [string, "null"]
+          description: Display name of the entity type that failed (permission_missing, not_a_database); otherwise null.
+        message:
+          type: string
+          description: Plain-language text from the reviewed list; never a secret, a source ID, a stack trace or only a status code.
+        readable:
+          type: array
+          items: { type: string }
+          description: Display names of the entity types that AIAD can read.
     Problem:
       type: object
       properties:

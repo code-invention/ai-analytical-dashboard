@@ -14,7 +14,10 @@ from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Any
 
+import httpx
+
 from aiad.connectors.jira import mapping
+from aiad.sync.access_check import AccessCheck, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
@@ -67,8 +70,17 @@ class JiraConnector:
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
 
-    async def test_connection(self) -> bool:
-        return (await self._client.get("/rest/api/3/myself")).status_code == 200
+    async def check_access(self) -> AccessCheck:
+        """One read of one record per entity type; no project selection is needed (REQ-090)."""
+
+        async def projects() -> httpx.Response:
+            return await self._client.get("/rest/api/3/project/search", params={"maxResults": 1})
+
+        async def issues() -> httpx.Response:
+            params = {"jql": "updated >= -1d ORDER BY id ASC", "fields": "key", "maxResults": 1}
+            return await self._client.get("/rest/api/3/search/jql", params=params)
+
+        return await run_probes([("projects", projects), ("issues", issues)])
 
     async def list_projects(self) -> list[tuple[str, str]]:
         """(key, name) of every project the account sees, for the Admin selection (REQ-010)."""

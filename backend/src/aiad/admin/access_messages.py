@@ -1,0 +1,56 @@
+"""The reviewed list of access test messages (REQ-090).
+
+English, ASD-STE100. One message per failure class, plus the pass sentence. A message holds
+only the source and entity display names: no secret, no source ID, no status code.
+"""
+
+from aiad.sync.access_check import AccessCheck, FailureClass
+
+# Source API name -> (display name, what the Admin copies from the source).
+SOURCES: dict[str, tuple[str, str]] = {
+    "moco": ("MOCO", "key"),
+    "jira": ("Jira", "API token"),
+    "teamos": ("TeamOS", "token"),
+    "hubspot": ("HubSpot", "token"),
+}
+
+PASSED = "{source} accepted the {credential}. AIAD can read {readable}."
+FAILED: dict[FailureClass, str] = {
+    "access_rejected": (
+        "{source} did not accept the {credential}. Copy the whole {credential} again from {source}."
+    ),
+    "permission_missing": (
+        "The {credential} works, but it cannot read {entity}. "
+        "Use an account {credential} with read access."
+    ),
+    "address_not_found": (
+        "AIAD cannot find {source} at this address. Check the address and test again."
+    ),
+    "rate_limited": (
+        "{source} limits how many requests AIAD can send. Wait a few minutes and test again."
+    ),
+    "unreachable": (
+        "AIAD cannot connect to {source}. Check that {source} is online and try again "
+        "in a few minutes."
+    ),
+    "timeout": "{source} did not answer in time. Try again in a few minutes.",
+    "not_a_database": (
+        "The ID of {entity} is a page, not a database. Copy the ID of the database and test again."
+    ),
+}
+
+
+def _join(names: tuple[str, ...]) -> str:
+    if len(names) < 2:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def message_for(source: str, check: AccessCheck) -> str:
+    name, credential = SOURCES[source]
+    if check.ok:
+        return PASSED.format(source=name, credential=credential, readable=_join(check.readable))
+    assert check.failure_class is not None  # noqa: S101 - a failed check always has a class
+    return FAILED[check.failure_class].format(
+        source=name, credential=credential, entity=check.entity or "this data"
+    )

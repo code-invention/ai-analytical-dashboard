@@ -12,9 +12,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+import httpx
 import structlog
 
 from aiad.connectors.moco.areas import DEFAULT_ENTITIES
+from aiad.sync.access_check import AccessCheck, Probe, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
@@ -112,6 +114,18 @@ _PATHS = {
     "planned_billing": "/projects/payment_schedules",
     "cost_rate": "/account/internal_hourly_rates",
 }
+# Names the Admin reads in the access test messages (REQ-090).
+_DISPLAY = {
+    "user": "users",
+    "customer": "customers",
+    "project": "projects",
+    "employment": "employments",
+    "absence": "absences",
+    "time_entry": "time entries",
+    "invoice": "invoices",
+    "planned_billing": "planned billing",
+    "cost_rate": "cost rates",
+}
 # Date filter parameter names (lower, upper).
 _RANGE = {
     "absence": ("from", "to"),
@@ -157,9 +171,14 @@ class MocoConnector:
     def describe(self) -> ConnectorDescription:
         return DESCRIPTION
 
-    async def test_connection(self) -> bool:
-        response = await self._client.get(f"{API}/users", params={"page": 1})
-        return response.is_success
+    async def check_access(self) -> AccessCheck:
+        """One smallest read per entity that is on, on the path of the backfill (REQ-090)."""
+        window = _Window(self._today(), self._today())
+
+        def probe(entity: str) -> Probe:
+            return lambda: self._request(entity, 1, window, per_page=1)
+
+        return await run_probes([(_DISPLAY[e], probe(e)) for e in self._entities])
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         today = self._today()
@@ -278,9 +297,19 @@ class MocoConnector:
         return [item for item in items if first <= str(item.get("date", "")) <= last]
 
     async def _fetch(self, entity: str, page: int, window: _Window) -> list[dict[str, Any]]:
+        response = await self._request(entity, page, window)
+        response.raise_for_status()
+        items = response.json()
+        if not isinstance(items, list):
+            raise ValueError(f"unexpected {entity} response shape")
+        return items
+
+    async def _request(
+        self, entity: str, page: int, window: _Window, per_page: int | None = None
+    ) -> httpx.Response:
         params: dict[str, Any] = {}
         if entity not in _UNPAGED:
-            params |= {"page": page, "per_page": self._page_size}
+            params |= {"page": page, "per_page": per_page or self._page_size}
         # Archived users, clients and projects still own time entries and invoices in the window.
         if entity in ("user", "customer", "project", "cost_rate"):
             params["include_archived"] = "true"
@@ -301,12 +330,7 @@ class MocoConnector:
             params[lower] = window.start.isoformat()
             if upper:
                 params[upper] = end.isoformat()
-        response = await self._client.get(f"{API}{_PATHS[entity]}", params=params)
-        response.raise_for_status()
-        items = response.json()
-        if not isinstance(items, list):
-            raise ValueError(f"unexpected {entity} response shape")
-        return items
+        return await self._client.get(f"{API}{_PATHS[entity]}", params=params)
 
 
 def _derive(entity: str, item: dict[str, Any]) -> list[RawRecord]:

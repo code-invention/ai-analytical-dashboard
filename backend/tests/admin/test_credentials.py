@@ -15,10 +15,10 @@ from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, parse_key, seal, unseal
 from aiad.sync.factories import ConnectorFactory, ConnectorSetup
-from aiad.sync.http import RateLimitedError
 from sync.fake import FakeConnector
 
 _SECRET = "test-only-session-secret"  # noqa: S105
@@ -30,13 +30,14 @@ API_TOKEN = "synthetic-api-token-0001"  # noqa: S105
 A, B = "code-invention", "ew-tec"
 CREDS = "/api/admin/connectors/moco/credentials"
 TEST = "/api/admin/connectors/moco/test"
+OK = AccessCheck(True, None, None, ("users",))
 BODY = {"baseUrl": "https://acme.mocoapp.com", "secret": API_TOKEN, "account": "svc-readonly"}
 
 
 class _Factory:
     """Records every setup it receives and yields a stub connector."""
 
-    def __init__(self, result: bool | Exception) -> None:
+    def __init__(self, result: AccessCheck | Exception) -> None:
         self.result = result
         self.setups: list[ConnectorSetup] = []
 
@@ -47,11 +48,11 @@ class _Factory:
 
 
 class _Stub(FakeConnector):
-    def __init__(self, result: bool | Exception) -> None:
+    def __init__(self, result: AccessCheck | Exception) -> None:
         super().__init__("moco")
         self._result = result
 
-    async def test_connection(self) -> bool:
+    async def check_access(self) -> AccessCheck:
         if isinstance(self._result, Exception):
             raise self._result
         return self._result
@@ -174,7 +175,7 @@ async def test_req002_tenant_b_admin_sees_none_of_tenant_a_credentials(
         assert (await client.put(CREDS, json=BODY)).status_code == 204
         listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
         assert listed["moco"]["hasCredentials"] is True
-    async with _client(_app(app_engine, B, factories={"moco": _Factory(True)})) as client:
+    async with _client(_app(app_engine, B, factories={"moco": _Factory(OK)})) as client:
         listed = (await client.get("/api/admin/connectors")).json()
         assert [c["hasCredentials"] for c in listed] == [False] * len(listed)
         assert (await client.post(TEST)).status_code == 409
@@ -251,12 +252,13 @@ async def test_req002_a_second_save_replaces_the_secret(
 async def test_req002_test_connection_reports_success_and_shares_one_budget(
     app_engine: AsyncEngine,
 ) -> None:
-    factory = _Factory(True)
+    factory = _Factory(OK)
     async with _client(_app(app_engine, factories={"moco": factory})) as client:
         await client.put(CREDS, json=BODY)
         first = await client.post(TEST)
         await client.post(TEST)
-    assert first.json() == {"ok": True, "message": "Connected."}
+    assert first.json()["ok"] is True
+    assert first.json()["message"] == "MOCO accepted the key. AIAD can read users."
     assert factory.setups[0].credentials == {"secret": API_TOKEN, "account": "svc-readonly"}
     assert factory.setups[0].base_url == "https://acme.mocoapp.com"
     assert factory.setups[0].budget is factory.setups[1].budget
@@ -265,10 +267,15 @@ async def test_req002_test_connection_reports_success_and_shares_one_budget(
 @pytest.mark.integration
 @pytest.mark.req("REQ-070")
 @pytest.mark.parametrize(
-    "result", [False, RuntimeError(f"401 for token {API_TOKEN}"), httpx.ConnectError(API_TOKEN)]
+    "result",
+    [
+        AccessCheck(False, "access_rejected", None, ()),
+        RuntimeError(f"401 for token {API_TOKEN}"),
+        httpx.ConnectError(API_TOKEN),
+    ],
 )
 async def test_req070_a_failing_test_connection_shows_a_clear_error_without_the_secret(
-    app_engine: AsyncEngine, result: bool | Exception, capfd: pytest.CaptureFixture[str]
+    app_engine: AsyncEngine, result: AccessCheck | Exception, capfd: pytest.CaptureFixture[str]
 ) -> None:
     async with _client(_app(app_engine, factories={"moco": _Factory(result)})) as client:
         await client.put(CREDS, json=BODY)
@@ -286,11 +293,11 @@ async def test_req070_a_failing_test_connection_shows_a_clear_error_without_the_
 async def test_req011_rate_limiting_means_retry_later_not_a_failure(
     app_engine: AsyncEngine,
 ) -> None:
-    factory = _Factory(RateLimitedError("moco still answers 429"))
+    factory = _Factory(AccessCheck(False, "rate_limited", None, ()))
     async with _client(_app(app_engine, factories={"moco": factory})) as client:
         await client.put(CREDS, json=BODY)
         body = (await client.post(TEST)).json()
-    assert body["retryLater"] is True
+    assert body["failureClass"] == "rate_limited"
     assert body["ok"] is False
 
 
@@ -299,7 +306,7 @@ async def test_req011_rate_limiting_means_retry_later_not_a_failure(
 async def test_req002_test_without_credentials_is_409_and_without_a_connector_501(
     app_engine: AsyncEngine,
 ) -> None:
-    async with _client(_app(app_engine, factories={"moco": _Factory(True)})) as client:
+    async with _client(_app(app_engine, factories={"moco": _Factory(OK)})) as client:
         assert (await client.post(TEST)).status_code == 409
     async with _client(_app(app_engine, factories={})) as client:
         assert (await client.post(TEST)).status_code == 501
@@ -352,7 +359,7 @@ def test_req070_a_bad_key_error_shows_neither_the_key_nor_other_secrets() -> Non
 async def test_req002_the_api_says_teamos_and_stores_notion(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
-    factory = _Factory(True)
+    factory = _Factory(OK)
     async with _client(_app(app_engine, factories={"notion": factory})) as client:
         put = await client.put(
             "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
@@ -377,7 +384,7 @@ async def test_req002_teamos_test_connection_with_default_factories_is_ok(
     app_engine: AsyncEngine,
 ) -> None:
     with respx.mock(assert_all_called=False) as router:
-        router.get("https://api.notion.com/v1/users/me").respond(200, json={})
+        router.post("https://api.notion.com/v1/search").respond(200, json={"results": []})
         async with _client(_app(app_engine)) as client:
             saved = await client.put(
                 "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
