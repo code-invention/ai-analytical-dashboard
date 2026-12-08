@@ -15,6 +15,7 @@ from aiad.admin.connectors import test_connector as run_connector_test
 from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import Connector
 from aiad.sync.factories import ConnectorSetup
+from aiad.sync.http import InvalidBaseUrlError
 from sync.fake import FakeConnector
 
 SECRET = "synthetic-secret-0002"  # noqa: S105
@@ -70,3 +71,22 @@ async def test_req070_the_log_and_the_answer_hold_no_secret_and_no_status_code(
     assert ok["ok"] is True
     assert "connector_test" in captured.out + captured.err
     assert SECRET not in json.dumps(body) + captured.out + captured.err
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.req("REQ-067")
+async def test_req067_a_stored_address_that_the_ssrf_guard_refuses_is_address_not_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    @asynccontextmanager
+    async def factory(_setup: ConnectorSetup) -> AsyncIterator[Connector]:
+        raise InvalidBaseUrlError("host is not allowed for moco")
+        yield FakeConnector("moco")
+
+    async def setup(*_args: Any, **_kwargs: Any) -> Any:
+        return factory, None
+
+    monkeypatch.setattr("aiad.admin.connectors._connector_setup", setup)
+    request: Any = SimpleNamespace(url=SimpleNamespace(path="/x"))
+    response: Any = await run_connector_test("moco", request, SimpleNamespace(tenant_id="t"))  # type: ignore[arg-type]
+    assert json.loads(response.body)["failureClass"] == "address_not_found"

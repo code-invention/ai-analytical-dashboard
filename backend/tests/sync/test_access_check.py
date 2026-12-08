@@ -29,7 +29,8 @@ def _probe(handler: Callable[[httpx.Request], httpx.Response]) -> Probe:
 
 
 def _answer(status: int) -> Probe:
-    return _probe(lambda _: httpx.Response(status, json={"echo": SECRET}))
+    body = {"echo": SECRET, "id": SOURCE_ID, "message": f"Provided ID {SOURCE_ID} is a page"}
+    return _probe(lambda _: httpx.Response(status, json=body))
 
 
 def _raises(exc: Exception) -> Probe:
@@ -51,9 +52,11 @@ def _chained(exc: Exception, cause: BaseException) -> Exception:
         (_answer(401), "access_rejected"),
         (_answer(403), "permission_missing"),
         (_answer(404), "address_not_found"),
+        (_answer(302), "address_not_found"),
         (_answer(500), "unreachable"),
         (_answer(429), "rate_limited"),
-        (_raises(RateLimitedError(SECRET)), "rate_limited"),
+        (_raises(RateLimitedError(f"{SECRET} {SOURCE_ID}")), "rate_limited"),
+        (_raises(httpx.ConnectError(f"{SOURCE_ID} refused")), "unreachable"),
         (_raises(httpx.ReadTimeout(SECRET)), "timeout"),
         (_raises(httpx.ConnectError(SECRET)), "unreachable"),
         (_raises(_chained(httpx.ConnectError(SECRET), ssl.SSLError(SECRET))), "unreachable"),
@@ -72,7 +75,7 @@ async def test_req090_each_failure_class_has_its_reviewed_message(
     assert message == FAILED[expected].format(
         source="MOCO", credential="key", entity=check.entity or "this data"
     )
-    for text in (SECRET, SOURCE_ID, "401", "403", "404", "429", "500"):
+    for text in (SECRET, SOURCE_ID, "302", "401", "403", "404", "429", "500"):
         assert text not in message
 
 
@@ -109,3 +112,21 @@ async def test_req090_a_pass_names_everything_that_can_be_read() -> None:
     assert message_for("moco", check) == (
         "MOCO accepted the key. AIAD can read users, absences and time entries."
     )
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_redirect_after_the_first_read_is_unreachable() -> None:
+    check = await run_probes([("users", _answer(200)), ("absences", _answer(302))])
+    assert (check.failure_class, check.readable) == ("unreachable", ("users",))
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_database_id_never_shows_in_the_not_a_database_message() -> None:
+    async def page() -> httpx.Response:
+        raise NotADatabaseError(SOURCE_ID)
+
+    check = await run_probes([("the projects database", page)])
+    message = message_for("teamos", check)
+    assert check.failure_class == "not_a_database"
+    assert SOURCE_ID not in message
+    assert message == FAILED["not_a_database"].format(entity="the projects database")

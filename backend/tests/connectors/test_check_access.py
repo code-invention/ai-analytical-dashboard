@@ -74,3 +74,20 @@ async def test_req090_an_unknown_base_address_answers_address_not_found() -> Non
         router.get("/rest/api/3/project/search").respond(404)
         check = await JiraConnector(_client("jira", JIRA), projects=[]).check_access()
     assert (check.failure_class, check.entity) == ("address_not_found", None)
+
+
+@pytest.mark.req("REQ-004")
+@pytest.mark.parametrize(
+    ("projects", "expected"), [(["ABC", "TAL"], 'project in ("ABC")'), ([], "project != TAL")]
+)
+async def test_req004_the_jira_issue_probe_never_reads_tal(
+    projects: list[str], expected: str
+) -> None:
+    with respx.mock(base_url=JIRA, assert_all_called=False) as router:
+        router.get("/rest/api/3/project/search").respond(200, json={"values": []})
+        router.get("/rest/api/3/search/jql").respond(200, json={"issues": []})
+        check = await JiraConnector(_client("jira", JIRA), projects=projects).check_access()
+        jql = router.calls[-1].request.url.params["jql"]
+        assert router.calls[-1].request.url.params["maxResults"] == "1"
+    assert check.ok
+    assert jql.startswith(expected)

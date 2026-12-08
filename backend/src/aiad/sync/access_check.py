@@ -55,8 +55,11 @@ def _is_dns_failure(exc: BaseException | None) -> bool:
 
 
 def _status_class(status: int, first: bool) -> FailureClass | None:
-    if status < 400:
+    if 200 <= status < 300:
         return None
+    # A redirect is no read: the client does not follow it.
+    if 300 <= status < 400:
+        return "address_not_found" if first else "unreachable"
     if status == 401:
         return "access_rejected"
     if status == 429:

@@ -77,7 +77,14 @@ class JiraConnector:
             return await self._client.get("/rest/api/3/project/search", params={"maxResults": 1})
 
         async def issues() -> httpx.Response:
-            params = {"jql": "updated >= -1d ORDER BY id ASC", "fields": "key", "maxResults": 1}
+            # The backfill query when projects are selected; before that, any project but TAL
+            # (REQ-004). Either way the probe never reads an excluded issue.
+            jql = (
+                self._jql(None)
+                if self._projects
+                else (f"project != {mapping.EXCLUDED_PROJECT} ORDER BY id ASC")
+            )
+            params = {"jql": jql, "fields": "key", "maxResults": 1}
             return await self._client.get("/rest/api/3/search/jql", params=params)
 
         return await run_probes([("projects", projects), ("issues", issues)])

@@ -238,6 +238,8 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
             check = await asyncio.wait_for(connector.check_access(), TEST_TIMEOUT_SECONDS)
     except TimeoutError:
         check = AccessCheck(False, "timeout", None, ())
+    except InvalidBaseUrlError:  # the SSRF guard refused the stored address
+        check = AccessCheck(False, "address_not_found", None, ())
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
         log.warning("connector_test_failed", source=source, error_type=type(exc).__name__)
         check = AccessCheck(False, "unreachable", None, ())
