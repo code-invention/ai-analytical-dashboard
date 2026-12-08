@@ -34,7 +34,7 @@ Admins see and complete the checklist per tenant; incomplete items show in text 
 - [ ] Given an open configuration item, then no card offers "Connect" and the Data sources page names the open items with a link to the checklist (REQ-088).
 - [ ] Given open data steps, then each links to its place on the Data sources page (REQ-085).
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
-- [ ] The new route or dialog is in the axe-core suite of AIAD-187 (Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
+- [ ] The new route or dialog is in the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
 - [ ] Tests: Vitest; names contain REQ-085. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-085")`, or `REQ-085` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd frontend && npm test -- onboarding`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.

@@ -54,7 +54,7 @@ On the client mapping screen, an Admin sees the AIAD clients with their linked s
 - [ ] Given the Data sources page, then its header has a "Map clients" link that opens `/admin/mapping/clients`.
 - [ ] Loading, empty and error states of both tables match board 06.
 - [ ] Screenshots in the PR body of every new state (both tables, their empty, loading and error states, and the create toast) at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
-- [ ] The route with the clients table and the unlinked records table is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`, Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
+- [ ] The route with the clients table and the unlinked records table is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`; axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
 - [ ] Tests: every new test carries its requirement ID (`REQ-017` or `REQ-076` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).

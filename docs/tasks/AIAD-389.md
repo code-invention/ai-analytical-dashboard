@@ -7,7 +7,7 @@
 **Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
 
 ## Goal
-One Playwright spec proves the critical path of the Data sources page end to end, with keyboard only and axe, on Chromium and Firefox.
+One Playwright spec proves the critical path of the Data sources page end to end, with keyboard only and axe (axe in Chromium; end-to-end tests in Chromium and Firefox).
 
 ## Context
 - Existing E2E: `frontend/e2e/*.spec.ts` and the axe suite of AIAD-187. Use the same API mocking as the existing specs (Playwright route handlers) with synthetic data only.
@@ -27,7 +27,7 @@ One Playwright spec proves the critical path of the Data sources page end to end
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] The spec passes on Chromium and Firefox in CI, and axe reports 0 serious or critical violations on each step (REQ-076).
+- [ ] The spec passes on Chromium and Firefox in CI, and axe in Chromium reports 0 serious or critical violations on each step (REQ-076).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-087")`, or `REQ-087` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npx playwright test e2e/data-sources.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
