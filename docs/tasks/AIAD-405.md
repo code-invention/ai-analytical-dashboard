@@ -37,7 +37,7 @@ On the client mapping screen, an Admin links an unlinked source record to an AIA
 - [ ] Given a 409 or a 404 answer, then both tables reload and a plain message explains what happened; the dialog closes.
 - [ ] Given no AIAD client, then the action is disabled and a hint says to create a client first.
 - [ ] Screenshots in the PR body of the dialog, the disabled state and the toast at 1280 px width and at 200% browser zoom, each next to the matching crop of board 05 or board 06, with a short list of the differences and why.
-- [ ] The route with the open dialog is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`, Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the dialog passes (REQ-076).
+- [ ] The route with the open dialog is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`; axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the dialog passes (REQ-076).
 - [ ] Tests carry their requirement ID (`REQ-017` or `REQ-076` in the Vitest or Playwright title). Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).

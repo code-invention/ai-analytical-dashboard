@@ -24,6 +24,7 @@ When the first import of any source of a tenant ends with success, AIAD creates 
 
 ## Constraints
 - The function holds no tenant argument and grants nothing to `aiad_app`.
+- Tech Lead 2026-12-08 (main session): allows the grant of app.prebuilt_dashboard_count() to aiad_app (admin role, tenant from session, count only), as an exception to the brief constraint 'grants nothing to aiad_app'.
 - The job is idempotent: a second run changes nothing and keeps the dashboard IDs.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). The repository is public: no real tenant name, host name, ID, person name or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400 lines, stop and tell the Orchestrator.

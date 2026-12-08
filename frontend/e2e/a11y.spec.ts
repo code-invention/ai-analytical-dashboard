@@ -154,7 +154,7 @@ for (const { path, h1, ...rest } of ROUTES) {
     // REQ-083: the interface is English only, so a dotted key (for example "chat.empty.title" or "strings.navOverview") is a missing translation.
     const text = await page.locator('body').innerText();
     expect(text.match(/(?<![@\w.])[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*){2,}(?![@\w])/g) ?? []).toEqual([]);
-    // Axe crashes the Firefox page on several screens (AIAD-318 to AIAD-322), so Firefox skips the scan.
+    // Axe crashes the Firefox page on several screens (root cause: AIAD-295). Axe scans in Chromium only; the end-to-end tests run in Chromium and Firefox (AIAD-416).
     if (browserName !== 'firefox') await checkAxe(page);
   });
 }

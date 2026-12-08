@@ -40,6 +40,7 @@ def test_build_registry_with_valid_ai_settings_returns_the_job_kinds() -> None:
     """[REQ-021] A valid setup builds every handler, including the index job."""
     registry = build_registry(ENGINE, settings())
     assert INDEX_UPDATE in registry
+    assert "dashboards.seed" in registry  # REQ-094
 
 
 def test_build_registry_without_ai_provider_fails_fast() -> None:

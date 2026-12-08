@@ -32,7 +32,7 @@ The TeamOS sync stores the start date and seven link properties of each project 
 - Page sections (AIAD-398) and team table (AIAD-399). A config for other property names. The Projects section layout and the TeamOS summary card (AIAD-408).
 
 ## Done when
-- [ ] Client 360 with the Projects section is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
+- [ ] Client 360 with the Projects section is in the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
 - [ ] Given a project row with all eight properties, when the sync runs, then `core.project` holds the start date and the seven links (REQ-005).
 - [ ] Given a link value `javascript:alert(1)`, `file:///x`, `ftp://x` or plain text, then that link is null in `core.project` and no link shows on Client 360 (REQ-005, REQ-030).
 - [ ] Given each property type (`url`, `rich_text`, `files`), then the mapper reads the URL (REQ-005).

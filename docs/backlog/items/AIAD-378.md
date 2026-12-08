@@ -2,7 +2,7 @@
 key: AIAD-378
 type: task
 title: Show the standard dashboards state with "Try again" on the Data sources page
-status: backlog
+status: ready
 parent: AIAD-359
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-378.md](../../tasks/AIAD-378.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
