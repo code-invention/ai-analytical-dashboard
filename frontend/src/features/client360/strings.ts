@@ -33,6 +33,11 @@ export const client360Strings = {
   teamosTitle: 'TeamOS projects',
   teamosEmpty:
     'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
+  projectsTitle: 'Projects',
+  projectsMeta: (n: number) => `${n} from TeamOS`,
+  projectCount: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
+  noStatus: 'No status',
+  seeAllProjects: 'See all projects',
   projectStatus: (status: string) => `Status: ${status}`,
   hoursColumns: ['Person', 'Hours'],
   dealsColumns: ['Deal', 'Stage', 'Amount', 'Close date'],

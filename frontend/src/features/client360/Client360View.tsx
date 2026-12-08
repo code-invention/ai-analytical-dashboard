@@ -11,7 +11,7 @@ import { DataTable } from './DataTable';
 import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
-import { safeHref } from './safe-href';
+import { ProjectsSection, TeamosSummary } from './ProjectsSection';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
 const num = new Intl.NumberFormat('en');
@@ -145,31 +145,12 @@ export function Client360View({ clientId }: { clientId: string }) {
             t.projects.length === 0 ? (
               <p className="text-body text-text-muted">{cs.teamosEmpty}</p>
             ) : (
-              <ul className="space-y-2">
-                {t.projects.map((p) => (
-                  <li key={p.projectId} className="text-body">
-                    {safeHref(p.url) ? (
-                      <a
-                        className="text-text-link underline"
-                        href={safeHref(p.url) ?? undefined}
-                        aria-label={cs.openLink(p.name)}
-                      >
-                        {p.name}
-                      </a>
-                    ) : (
-                      p.name
-                    )}
-                    {p.status && <span className="block text-caption text-text-muted">{cs.projectStatus(p.status)}</span>}
-                    {p.lastEditedAt && (
-                      <span className="block text-caption text-text-muted">{cs.edited(p.lastEditedAt.slice(0, 10))}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <TeamosSummary projects={t.projects} />
             )
           }
         </SectionCard>
       </div>
+      {c.teamos.status === 'ok' && c.teamos.projects.length > 0 && <ProjectsSection projects={c.teamos.projects} />}
       {hubspot && (
         <SectionCard className="mb-6" title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
           {(d) => (
