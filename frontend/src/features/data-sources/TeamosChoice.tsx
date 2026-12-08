@@ -1,0 +1,199 @@
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, apiJson } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { connectStrings as c } from './connect-strings';
+import { ConfirmPanel, Footer, RemovalWarning, useMounted, useGuard, useRefocus, useSave, type StepProps } from './StepParts';
+import { resolveLink, type DatabaseList } from './sync';
+import { syncStrings as t } from './sync-strings';
+
+type Pending = null | 'checking' | 'link' | 'removal';
+
+// Step 3 for TeamOS: the projects database from a list, or from a pasted Notion link (REQ-091).
+export function TeamosChoice(props: StepProps) {
+  const { tenantId, filters, guardRef, footerEl, headingRef, onClose } = props;
+  const list = useQuery({
+    queryKey: ['admin', 'source-lists', tenantId, 'teamos'],
+    queryFn: () => apiJson<DatabaseList>('/api/admin/connectors/teamos/databases'),
+    retry: false,
+    gcTime: 0,
+  });
+  const root = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState<string>();
+  const [query, setQuery] = useState('');
+  const [link, setLink] = useState('');
+  const [linkError, setLinkError] = useState<string>();
+  const [found, setFound] = useState<{ id: string; title: string }>();
+  const [pending, setPending] = useState<Pending>(null);
+  const { saving, error, setError, save } = useSave(props);
+  const mounted = useMounted();
+
+  useRefocus(pending === null, root, headingRef);
+  useGuard(guardRef, pending === 'checking' || saving, pending && pending !== 'checking' && !saving ? () => setPending(null) : undefined);
+
+  const databases = list.data?.databases ?? [];
+  const shown = databases.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const target = found?.id ?? picked;
+  // The old database goes out of scope when the saved one differs from the new one.
+  const oldId = typeof filters?.projectsDatabaseId === 'string' ? filters.projectsDatabaseId : undefined;
+  const removes = Boolean(oldId && target && oldId !== target);
+  const commit = () => void save({ projectsDatabaseId: target });
+
+  const next = async () => {
+    setError(undefined);
+    if (link.trim()) {
+      setPending('checking');
+      const outcome = await resolveLink(link.trim());
+      if (!mounted.current) return;
+      if (outcome.ok) {
+        setFound(outcome.data);
+        setPending('link');
+      } else {
+        setLinkError(outcome.status === 422 && outcome.message ? outcome.message : t.linkFailed(outcome.status));
+        setPending(null);
+      }
+      return;
+    }
+    if (!picked) return setLinkError(t.chooseOne);
+    if (removes) setPending('removal');
+    else commit();
+  };
+  const useFound = () => {
+    if (removes) setPending('removal');
+    else commit();
+  };
+
+  const nextButton = (
+    <>
+      <Button key="close" variant="secondary" onClick={onClose}>
+        {c.close}
+      </Button>
+      <Button key="next" disabled={list.isPending || list.isError} loading={saving || pending === 'checking'} onClick={() => void next()}>
+        {c.next}
+      </Button>
+    </>
+  );
+
+  let body;
+  if (list.isPending) {
+    body = (
+      <p role="status" aria-busy="true" className="text-body text-text-secondary">
+        {t.loading}
+      </p>
+    );
+  } else if (list.isError) {
+    const status = list.error instanceof ApiError ? list.error.status : 0;
+    body = (
+      <div className="space-y-3">
+        <p role="alert" className="text-body text-error-fg">
+          {t.listFailed('the databases', 'TeamOS', status)}
+        </p>
+        <Button variant="secondary" onClick={() => void list.refetch()}>
+          {t.tryAgain}
+        </Button>
+      </div>
+    );
+  } else if (pending === 'link' && found) {
+    body = (
+      <ConfirmPanel title={t.linkConfirmTitle(found.title)} confirmLabel={t.useDatabase} cancelLabel={t.changeLink} focus="confirm" busy={saving} error={error} onConfirm={useFound} onCancel={() => setPending(null)}>
+        {t.linkConfirmBody}
+      </ConfirmPanel>
+    );
+  } else if (pending === 'removal') {
+    body = <RemovalWarning message={t.removalDatabase} busy={saving} error={error} onConfirm={commit} onCancel={() => setPending(null)} />;
+  } else {
+    body = (
+      <div className="space-y-4">
+        {databases.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-label text-text-primary">{t.emptyTitle}</p>
+            <p className="text-body text-text-secondary">{t.emptyBody}</p>
+            <Button variant="secondary" loading={list.isFetching} onClick={() => void list.refetch()}>
+              {t.refresh}
+            </Button>
+          </div>
+        ) : (
+          <fieldset className="space-y-2">
+            <legend className="text-label text-text-primary">{t.databasesLegend}</legend>
+            <p className="text-caption text-text-secondary">{t.databasesHelp}</p>
+            {databases.length > 10 && (
+              <input
+                type="search"
+                aria-label={t.search}
+                placeholder={t.search}
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 text-body hover:border-border-strong"
+              />
+            )}
+            {databases.length > 10 && (
+              <p role="status" className="text-caption text-text-secondary">
+                {shown.length ? t.count(shown.length, databases.length) : t.noMatch}
+              </p>
+            )}
+            {list.data?.truncated && <p className="text-caption text-text-secondary">{t.truncated}</p>}
+            <div className="max-h-56 space-y-1 overflow-y-auto">
+              {shown.map((d) => (
+                <label key={d.id} className="flex min-h-6 items-start gap-2 text-body">
+                  <input
+                    type="radio"
+                    name="database"
+                    className="mt-1"
+                    checked={picked === d.id}
+                    onChange={() => {
+                      setPicked(d.id);
+                      setLinkError(undefined);
+                    }}
+                  />
+                  <span>
+                    {d.title}
+                    {d.parentTitle && <span className="text-text-secondary"> {t.inParent(d.parentTitle)}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <LinkField value={link} error={linkError} onChange={(v) => { setLink(v); setLinkError(undefined); }} />
+      </div>
+    );
+  }
+
+  return (
+    <div ref={root}>
+      {body}
+      {!pending || pending === 'checking' ? <Footer el={footerEl}>{nextButton}</Footer> : null}
+    </div>
+  );
+}
+
+function LinkField({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <label htmlFor="notion-link" className="text-label text-text-primary">
+        {t.linkLabel}
+      </label>
+      <input
+        id="notion-link"
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={2048}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`notion-link-help${error ? ' notion-link-error' : ''}`}
+        onChange={(e) => onChange(e.target.value)}
+        className={`mt-1 block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${error ? 'border-error' : 'border-border-control hover:border-border-strong'}`}
+      />
+      <p id="notion-link-help" className="mt-1 text-caption text-text-secondary">
+        {t.linkHelp}
+      </p>
+      {error && (
+        <p id="notion-link-error" role="alert" className="mt-1 text-caption text-error-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
