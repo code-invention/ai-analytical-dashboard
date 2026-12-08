@@ -3,7 +3,7 @@ key: AIAD-201
 type: task
 title: "Add the Data sources overview API: status, last successful sync, record
   counts, first-import state and run history"
-status: backlog
+status: ready
 parent: AIAD-365
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-201.md](../../tasks/AIAD-201.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-12-01 (orchestrator): added dependency AIAD-275 (follow-up from the AIAD-270 reviews)
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 316). Re-planned by the planner as the Data sources overview API (REQ-088, REQ-058); risk raised to risk:high (SECURITY DEFINER counts function); dependency AIAD-275 dropped (no request budget on the cards).
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
