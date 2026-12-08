@@ -53,4 +53,11 @@ export const dataSourcesStrings = {
   loadFailedTitle: 'Could not load the data sources.',
   loadFailedBody: 'Check your connection and try again.',
   retry: 'Try again',
+  standardDashboards: {
+    waiting: 'AIAD creates the standard dashboards after the first import.',
+    created: 'The standard dashboards are ready: Management Overview, Capacity and Delivery.',
+    failed: 'AIAD could not create the standard dashboards.',
+    retryFailed: 'AIAD could not start a new try. Try again later.',
+    retry: 'Try again',
+  },
 };

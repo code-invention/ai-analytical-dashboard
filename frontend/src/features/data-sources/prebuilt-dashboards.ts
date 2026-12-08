@@ -10,6 +10,8 @@ export const usePrebuiltDashboards = (tenantId: string) =>
     queryKey: prebuiltKey(tenantId),
     queryFn: () => apiJson<{ state: PrebuiltState }>('/api/admin/prebuilt-dashboards'),
     retry: false,
+    // After a retry the job runs on the server: poll until it ends.
+    refetchInterval: (q) => (q.state.data?.state === 'pending' ? 15000 : false),
   });
 
 export function useRetryPrebuiltDashboards(tenantId: string) {

@@ -77,7 +77,9 @@ test('[REQ-094] [REQ-076] "Try again" works by keyboard, and the page has no ser
   await mockApi(page, 'failed');
   await page.goto('/admin/data-sources');
   if (browserName !== 'firefox') await checkAxe(page);
-  await page.getByRole('button', { name: 'Try again' }).focus();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  for (let i = 0; i < 30 && !(await retry.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(retry).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('AIAD creates the standard dashboards after the first import.')).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
