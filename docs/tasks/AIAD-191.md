@@ -1,4 +1,4 @@
-# AIAD-191: Build the client mapping screen: link suggestions, confirm and reject, and the registry client actions
+# AIAD-191: Build the client mapping screen, part 1: link suggestions with confirm and reject
 
 **Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2 (rank 331)
 **Risk:** risk:low — UI over existing APIs (AIAD-157, AIAD-291). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
