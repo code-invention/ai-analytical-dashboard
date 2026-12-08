@@ -15,8 +15,10 @@ import {
   useRegistryClients,
   useSuggestions,
   useUnlinkedRecords,
+  type RegistryClient,
   type UnlinkedRecord,
 } from './api';
+import { DeleteDialog, RenameDialog } from './ClientDialogs';
 import { mappingStrings as s } from './strings';
 
 const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
@@ -44,6 +46,10 @@ function ClientMappingScreen() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const [dialog, setDialog] = useState<{
+    kind: 'rename' | 'delete';
+    client: RegistryClient;
+  } | null>(null);
   // undefined: nothing to do; null: the heading; a string: the id of the element to focus.
   const focusAfter = useRef<string | null | undefined>(undefined);
 
@@ -64,6 +70,15 @@ function ClientMappingScreen() {
     focusAfter.current = status === 404 || status === 409 ? next : own;
     setNotice('');
     setError(status === 409 ? s.decided : status === 404 ? s.gone : s.failed);
+  };
+
+  // A closed dialog gives the focus back to its row. A deleted or missing client has no row: go to the table heading.
+  const closeDialog = (message?: string, gone = false) => {
+    if (message || gone) focusAfter.current = message && dialog?.kind === 'rename' ? undefined : 'clients-heading';
+    setDialog(null);
+    setNotice('');
+    setError(gone ? s.clientGone : '');
+    if (message) toast.success(message);
   };
 
   const createFrom = (record: UnlinkedRecord, next: UnlinkedRecord | undefined) =>
@@ -201,7 +216,7 @@ function ClientMappingScreen() {
         )}
       </section>
       <section aria-labelledby="clients-heading" className="mt-8">
-        <h2 id="clients-heading" className={SECTION_H2}>
+        <h2 id="clients-heading" tabIndex={-1} className={SECTION_H2}>
           {s.clientsTitle}
         </h2>
         {clients.isPending && (
@@ -255,8 +270,26 @@ function ClientMappingScreen() {
                         </ul>
                       )}
                     </td>
-                    {/* One actions cell: AIAD-406 adds the rename and delete actions here. */}
-                    <td className="px-4 py-3" />
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={s.renameLabel(client.name)}
+                          onClick={() => setDialog({ kind: 'rename', client })}
+                        >
+                          {s.rename}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={s.deleteLabel(client.name)}
+                          onClick={() => setDialog({ kind: 'delete', client })}
+                        >
+                          {s.delete}
+                        </Button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -326,6 +359,22 @@ function ClientMappingScreen() {
           </div>
         )}
       </section>
+      {dialog?.kind === 'rename' && (
+        <RenameDialog
+          client={dialog.client}
+          onClose={() => setDialog(null)}
+          onDone={closeDialog}
+          onGone={() => closeDialog(undefined, true)}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
+        <DeleteDialog
+          client={dialog.client}
+          onClose={() => setDialog(null)}
+          onDone={closeDialog}
+          onGone={() => closeDialog(undefined, true)}
+        />
+      )}
     </>
   );
 }
