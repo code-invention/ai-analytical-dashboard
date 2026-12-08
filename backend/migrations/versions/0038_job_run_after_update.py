@@ -1,7 +1,7 @@
 """Let the API move a waiting job to now (AIAD-372, REQ-092).
 
 The Admin "Start now" moves `run_after` of a queued backfill. The API role gets UPDATE on
-that one column, and only for a queued job of its own tenant. The scheduler and the quota
+that one column, and only for a queued backfill job of its own tenant. The scheduler and the quota
 code are not touched.
 
 Revision ID: 0038
@@ -22,7 +22,8 @@ def upgrade() -> None:
     op.execute("GRANT UPDATE (run_after) ON app.job TO aiad_app")
     op.execute(
         f"CREATE POLICY app_requeue ON app.job FOR UPDATE TO aiad_app"
-        f" USING ({_TENANT} AND status = 'queued') WITH CHECK ({_TENANT} AND status = 'queued')"
+        f" USING ({_TENANT} AND status = 'queued' AND kind = 'sync.backfill')"
+        f" WITH CHECK ({_TENANT} AND status = 'queued')"
     )
 
 

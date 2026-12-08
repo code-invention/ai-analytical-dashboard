@@ -55,6 +55,7 @@ async def _post(client: Any, **body: Any) -> Any:
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-092")
+@pytest.mark.req("REQ-012")
 async def test_req092_backfill_at_10_waits_for_18_without_start_now(
     app_engine: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -68,6 +69,7 @@ async def test_req092_backfill_at_10_waits_for_18_without_start_now(
 @pytest.mark.integration
 @pytest.mark.req("REQ-092")
 @pytest.mark.req("REQ-002")
+@pytest.mark.req("REQ-012")
 async def test_req092_start_now_on_a_first_import_queues_one_low_job_and_one_audit_row(
     app_engine: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -81,6 +83,7 @@ async def test_req092_start_now_on_a_first_import_queues_one_low_job_and_one_aud
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-092")
+@pytest.mark.req("REQ-012")
 async def test_req092_start_now_moves_a_waiting_job_and_keeps_one_job(
     app_engine: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -88,7 +91,7 @@ async def test_req092_start_now_moves_a_waiting_job_and_keeps_one_job(
     async with _client(_app(app_engine, A)) as client:
         assert (await _post(client)).status_code == 202
         response = await client.post(SYNC, json={"startNow": True})
-    assert response.status_code == 202
+    assert (response.status_code, response.json()) == (202, {"queued": False})
     assert _stored(migrated_url, JOBS) == [("low", "queued", MORNING)]
     assert len(_stored(migrated_url, AUDIT)) == 1
 
@@ -171,3 +174,21 @@ async def test_req092_first_import_window_reports_inside_and_outside_business_ho
 async def test_req092_first_import_window_needs_an_admin(app_engine: AsyncEngine) -> None:
     async with _client(_app(app_engine, A, roles=("management",))) as client:
         assert (await client.get(WINDOW)).status_code == 403
+
+
+@pytest.mark.req("REQ-092")
+@pytest.mark.req("REQ-012")
+async def test_req092_summer_business_hours_use_utc_plus_2(
+    app_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    morning = datetime(2026, 7, 8, 8, 0, tzinfo=UTC)  # 10:00 Berlin
+    evening = datetime(2026, 7, 8, 18, 0, tzinfo=UTC)  # 20:00 Berlin
+    async with _client(_app(app_engine, A)) as client:
+        _at(monkeypatch, morning)
+        inside = (await client.get(WINDOW)).json()
+        _at(monkeypatch, evening)
+        outside = (await client.get(WINDOW)).json()
+    assert inside["insideBusinessHours"] is True
+    assert datetime.fromisoformat(inside["startsAt"]) == datetime(2026, 7, 8, 16, 0, tzinfo=UTC)
+    assert inside["startsAt"].endswith("+02:00")
+    assert outside["insideBusinessHours"] is False

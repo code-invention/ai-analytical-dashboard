@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-357
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: S
 rank: 321

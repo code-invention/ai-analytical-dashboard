@@ -145,6 +145,47 @@ async def test_req012_aiad_app_sees_and_inserts_its_own_tenant_only(
         await engine.dispose()
 
 
+@pytest.mark.req("REQ-092")
+@pytest.mark.req("REQ-066")
+async def test_req092_app_role_moves_only_own_queued_job(
+    owner: Engine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    later = "2999-01-01"
+    seed(owner, TENANT, "low", "sync.backfill", dedupe_key="own-queued", run_after=later)
+    seed(owner, OTHER_TENANT, "low", "sync.backfill", dedupe_key="other", run_after=later)
+    seed(
+        owner,
+        TENANT,
+        "low",
+        "sync.backfill",
+        dedupe_key="own-running",
+        status="running",
+        attempts=1,
+        locked_by="w",
+        locked_until="2999-01-01",
+        run_after=later,
+    )
+    seed(owner, TENANT, "high", "sync.incremental", dedupe_key="own-other-kind", run_after=later)
+    move = text("UPDATE app.job SET run_after = now() WHERE dedupe_key = :k RETURNING id")
+    engine = create_async_engine(role_url(migrated_url, "aiad_app"), pool_size=1)
+    try:
+        ctx = TenantContext(TENANT, "u", ("admin",))
+        for key in ("other", "own-running", "own-other-kind"):  # (a) (b) and least privilege
+            async with tenant_session(engine, ctx) as session:
+                assert (await session.execute(move, {"k": key})).all() == []
+        with pytest.raises(DBAPIError):  # (c) only run_after is granted
+            async with tenant_session(engine, ctx) as session:
+                await session.execute(text("UPDATE app.job SET status = 'done'"))
+        async with tenant_session(engine, ctx) as session:  # (d)
+            assert len((await session.execute(move, {"k": "own-queued"})).all()) == 1
+    finally:
+        await engine.dispose()
+    moved = {r["dedupe_key"]: r["run_after"].year for r in rows(owner)}
+    assert moved["own-queued"] < 2999
+    assert [moved[k] for k in ("other", "own-running", "own-other-kind")] == [2999] * 3
+
+
 @pytest.mark.req("REQ-012")
 async def test_req012_worker_sees_all_tenants_but_cannot_retarget_or_early_delete(
     owner: Engine, worker: AsyncEngine

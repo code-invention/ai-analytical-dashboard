@@ -952,7 +952,7 @@ paths:
                 startNow: { type: boolean, default: false }
       responses:
         "202":
-          description: Accepted; queued is false when an open job already exists
+          description: Accepted; queued is false when an open job already exists, including a waiting job that startNow moved to now
           content:
             application/json:
               schema:

@@ -309,9 +309,13 @@ async def queue_sync(
                 else "The import is already running."
             )
             return problem(409, "Import cannot start now", detail, request.url.path)
-        await record_admin_change(
-            session, context, "connector.import_started_now", INTERNAL_TO_API.get(source, source)
-        )
+        if outcome in ("queued", "moved"):
+            await record_admin_change(
+                session,
+                context,
+                "connector.import_started_now",
+                INTERNAL_TO_API.get(source, source),
+            )
         queued = outcome == "queued"
     elif body.kind == "backfill":
         window = parse_quiet_hours(request.app.state.settings.backfill_quiet_hours)

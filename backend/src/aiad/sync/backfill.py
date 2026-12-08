@@ -106,7 +106,11 @@ _RUNNING = text(
     " AND status = 'running' LIMIT 1"
 )
 
-StartNow = Literal["queued", "moved", "not_first_import", "running"]
+# One start-now request per (tenant, source) at a time, so the checks below cannot interleave
+# with another request; a worker finishing a run is the remaining race and only ends it sooner.
+_LOCK = text("SELECT pg_advisory_xact_lock(hashtext(:k))")
+
+StartNow = Literal["queued", "moved", "exists", "not_first_import", "running"]
 
 
 async def start_backfill_now(
@@ -118,6 +122,7 @@ async def start_backfill_now(
     with a successful backfill is not a first import, and a running backfill cannot start again.
     """
     key = {"t": tenant_id, "kind": BACKFILL, "key": f"backfill:{source}"}
+    await session.execute(_LOCK, {"k": f"backfill-start:{tenant_id}:{source}"})
     if (await session.execute(_FIRST_IMPORT_DONE, {"t": tenant_id, "s": source})).first():
         return "not_first_import"
     if (await session.execute(_MOVE_WAITING, {**key, "now": now})).first():
@@ -125,7 +130,7 @@ async def start_backfill_now(
     if (await session.execute(_RUNNING, key)).first():
         return "running"
     await session.execute(_ENSURE_CONNECTOR, {"t": tenant_id, "s": source})
-    await enqueue(
+    created = await enqueue(
         session,
         tenant_id,
         BACKFILL,
@@ -134,7 +139,7 @@ async def start_backfill_now(
         dedupe_key=f"backfill:{source}",
         run_after=now,
     )
-    return "queued"
+    return "queued" if created else "exists"
 
 
 async def run_backfill(
