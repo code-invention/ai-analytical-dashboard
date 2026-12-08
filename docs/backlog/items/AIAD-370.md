@@ -2,7 +2,7 @@
 key: AIAD-370
 type: task
 title: "Add the connect API: test the unsaved access and save it only after a pass"
-status: ready
+status: in_review
 parent: AIAD-366
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 318
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/286
 ---
 ## Goal
 `POST /api/admin/connectors/{source}/connect` checks the form of the access, tests the unsaved access in memory and stores it (encrypted) only after the test passes. A call on a connected source replaces the access only after a pass.
@@ -35,3 +36,5 @@ Brief: [docs/tasks/AIAD-370.md](../../tasks/AIAD-370.md) · Requirements: REQ-08
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
