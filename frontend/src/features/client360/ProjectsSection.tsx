@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PROJECT_LINK_KEYS, type Client360 } from "./api";
 import { safeHref } from "./safe-href";
@@ -63,18 +64,19 @@ function ProjectLinks({ project: p }: { project: Project }) {
   });
   if (links.length === 0) return null;
   return (
-    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2" aria-label={cs.projectLinks(p.name)}>
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label={cs.projectLinks(p.name)}>
       {links.map(({ key, href, label }) => (
         <li key={key}>
-          <a
-            className="text-body text-text-link underline"
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={cs.openProjectLink(label, p.name)}
-          >
-            {label}
-          </a>
+          <Button asChild variant="ghost" size="sm">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={cs.openProjectLink(label, p.name)}
+            >
+              {label}
+            </a>
+          </Button>
         </li>
       ))}
     </ul>
