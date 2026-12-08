@@ -1,0 +1,40 @@
+# AIAD-397: Sync the TeamOS project link properties and show them per project on Client 360
+
+**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4050)
+**Risk:** risk:high — It changes the TeamOS sync mapping and adds an Alembic migration (new columns). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Depends on:** AIAD-396
+**Branch:** `feat/AIAD-397-teamos-project-links` off `development` · **Approx. changed lines:** 350 (tests included)
+**Planned:** 2026-12-08 (planner), Client 360 gap that the Tech Lead raised on 2026-12-08.
+
+## Goal
+The TeamOS sync stores the start date and seven link properties of each project row. Client 360 shows them per project. A link shows only when its URL is http or https.
+
+## Context
+- After AIAD-396, `curated.v_client_360_teamos` has one row per TeamOS project of a client, and `GET /api/clients/{clientId}/360` returns `teamos.projects[]`.
+- Project row properties (TeamOS "Projects" database): `Start Date` (date), `PRD`, `Figma Design`, `GitHub Backend`, `GitHub Frontend`, `Project Board`, `Project Shared Folder` (SharePoint), `Teams Channel`. The property type can be `url`, `rich_text` (take the first `href`, else the text) or `files` (take the first `external.url`).
+- Mapping (`backend/src/aiad/connectors/teamos/mapping.py`): `map_project` and `PROJECT_FIELDS` (about line 17) sync only name, client_ids, status, team_ids, roles and last_edited. Add `start_date` (ISO date of `date.start`) and `links`: an object with the fixed keys `prd, figma, githubBackend, githubFrontend, board, sharedFolder, teamsChannel`. Keep a value only when it parses as an absolute `http` or `https` URL with a host and is at most 2048 characters; else store null. Property names are fixed constants (YAGNI: no config).
+- Store (`backend/src/aiad/model/core.py` `Project`; `core_mapping.py`, the project upsert about line 152): new columns `start_date date NULL` and `links jsonb NULL`. New Alembic revision: the next free number (expected 0039). In the same revision drop and create `curated.v_client_360_teamos` with `start_date` and `links` added (keep the GRANT; the downgrade restores the AIAD-396 view).
+- API (`backend/src/aiad/dashboards/client360.py`): add `startDate` and `links` to each project. Check the URL scheme again before the response (defence in depth). Update `docs/api/openapi.yaml` (`Client360`).
+- UI (`frontend/src/features/client360/`): under each project, the start date and one link per non-null URL, with the labels "PRD", "Figma", "GitHub backend", "GitHub frontend", "Board", "Shared folder", "Teams channel". Use `safeHref`, `target="_blank"`, `rel="noopener noreferrer"`, and an accessible name such as "Open PRD of <project> (new tab)".
+- Existing rows get the new fields only after their page changes or a full sync. Say in the PR how the Orchestrator fills them on Dev (a backfill from the Data sources API or the `aiad` CLI).
+- Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill. Requirement text: `docs/requirements.md`, `### REQ-005`, `### REQ-030`, `### REQ-077`.
+
+## Constraints
+- Synthetic data only (ADR-008, REQ-078). Public repository: no real client, person, host, ID or URL. Use `https://example.com/...`, `https://github.com/example-org/...`, `https://example.sharepoint.com/...`.
+- The URLs hold no personal data by design; do not store any other free-text property.
+- One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400, stop and tell the Orchestrator (split: backend first, UI second).
+- No new runtime dependency (use `urllib.parse`). Do not change a Tech Lead merge path.
+
+## Out of scope
+- Overview and team table (AIAD-398). A config for other property names.
+
+## Done when
+- [ ] Given a project row with all eight properties, when the sync runs, then `core.project` holds the start date and the seven links (REQ-005).
+- [ ] Given a link value `javascript:alert(1)`, `file:///x`, `ftp://x` or plain text, then that link is null in `core.project` and no link shows on Client 360 (REQ-005, REQ-030).
+- [ ] Given each property type (`url`, `rich_text`, `files`), then the mapper reads the URL (REQ-005).
+- [ ] Given Client 360, then each project shows its start date and one labelled link per stored URL, and none for a null value (REQ-030).
+- [ ] Given `alembic downgrade -1`, then the columns and the AIAD-396 view are back.
+- [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360`
+- [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
+- [ ] Item AIAD-397 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

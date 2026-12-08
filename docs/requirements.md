@@ -223,11 +223,13 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 **Acceptance criteria**
 
-- Given the pages shared with the Notion integration, when the TeamOS sync runs, then AIAD stores the projects database (name, client, status, team and roles) and the client page properties.
+- Given the pages shared with the Notion integration, when the TeamOS sync runs, then AIAD stores the projects database (name, client, status, start date, team and roles, and the link properties PRD, Figma Design, GitHub Backend, GitHub Frontend, Project Board, Project Shared Folder and Teams Channel) and the client page properties.
+- Given a link property whose value is not an absolute http or https URL, when the TeamOS sync runs, then AIAD stores no value for that link.
+- Given a project page with a "Project Overview" section and a "Team" table, when the TeamOS sync runs, then AIAD stores the overview text (at most 300 characters) and the role, name and responsibilities of each team row, and it stores no contact email.
 - Given a page on the excluded-pages list (REQ-057), when the TeamOS sync runs, then AIAD stores and indexes nothing from that page.
 - Given a page that is not shared with the integration, when the TeamOS sync runs, then AIAD has no data from that page.
 
-**Notes:** TeamOS gives context and knowledge, not metrics. Text indexing is REQ-021. **Changed 2026-12-07:** the Admin chooses the projects database in the connect dialog, from a list of the databases that the access can read or from a pasted Notion link (REQ-091). AIAD rejects a page in place of a database (AIAD-349).
+**Notes:** TeamOS gives context and knowledge, not metrics. Text indexing is REQ-021. **Changed 2026-12-07:** the Admin chooses the projects database in the connect dialog, from a list of the databases that the access can read or from a pasted Notion link (REQ-091). AIAD rejects a page in place of a database (AIAD-349). **Changed 2026-12-08 (Tech Lead):** a project is a client engagement; the project row properties and the overview and team of the project page feed Client 360 (REQ-030; AIAD-397, AIAD-398). AIAD reads the overview and the team table from the page blocks during the sync, not from the knowledge index. Team member names are personal data (§9 PII inventory).
 
 ### REQ-006: Sync HubSpot companies, deals and owners
 
@@ -537,17 +539,23 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-030: View the Client 360 page
 
 - **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
-- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS client page summary, links to the source records and the "no linked record" criterion. Hours per person for a client come from the link of the MOCO time entry project to an AIAD project on the mapping screen (REQ-017, OQ-46, Tech Lead 2026-11-30).
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS projects of the client, links to the source records and the "no linked record" criterion. Hours per person for a client come from the link of the MOCO time entry project to an AIAD project on the mapping screen (REQ-017, OQ-46, Tech Lead 2026-11-30).
 - **Changed 2026-12-07 (Tech Lead, AIAD-348):** Three new criteria for the empty state of the Clients page. Clients come from an Admin action (REQ-093), not from a sync.
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**
 
-- Given a client with confirmed links, when I open Client 360, then it shows revenue and forecast, margin, budget burn per project, hours per person, open deals, Jira delivery health, a TeamOS client page summary and links to the source records.
+- Given a client with confirmed links, when I open Client 360, then it shows revenue and forecast, margin, budget burn per project, hours per person, open deals, Jira delivery health, the TeamOS projects of the client and links to the source records.
+- Given a client that the Client property of two or more TeamOS project rows names, when I open Client 360, then the TeamOS section lists each of these projects with its name, status, last-edited date and a link to the project page in TeamOS.
+- Given a client linked to TeamOS that no project row names, when I open Client 360, then the TeamOS section says that no TeamOS project names this client yet.
+- Given a TeamOS project with a start date and link properties, when I open Client 360, then the project shows the start date and one link for each http or https URL (PRD, Figma, GitHub backend, GitHub frontend, board, shared folder, Teams channel), and no other link.
+- Given a TeamOS project page with an overview and a team table, when I open Client 360, then the project shows the short overview and the team (role, name, responsibilities), and no contact email.
 - Given a client without a linked record in a source, when I open Client 360, then the section for that source says "no linked record".
 - Given a tenant without AIAD clients, when a user with the Admin role opens the Clients page, then the empty state says that no clients exist yet and that an Admin creates them from a data source, with a link to the "Review clients" step on the Data sources page (REQ-093).
 - Given a tenant without AIAD clients, when a user without the Admin role opens the Clients page, then the empty state says that an Admin creates the clients from the data sources, and it shows no link to an Admin page.
 - Given the empty state, when any user reads it, then no text says that clients appear after a sync.
+
+**Changed 2026-12-08 (Tech Lead):** at Code Invention a project is a client engagement, and one client can have two or more TeamOS projects. The TeamOS section lists the projects of the client in place of a client page (AIAD-396, AIAD-397, AIAD-398).
 
 **Notes:** AIAD-348 can ship the empty-state text without the link first. The link comes with the "Review clients" step (REQ-093).
 
@@ -1527,3 +1535,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-07 | Tech Lead decision (relayed by the main session): a non-technical Admin sets up the connectors in the app, never in the browser console and never through IT Operations. New epic AIAD-363 with REQ-087 to REQ-097 (stories AIAD-355 to AIAD-362 and AIAD-364 to AIAD-366): Data sources page in the sidebar for Admins, one card per source, a guided connect dialog (access, test with plain-language result, choice of what to sync, first import), the OQ-14 rule for the first import ("Start now"), the import result and "Review clients", automatic standard dashboards, "Manage", Notion OAuth (stage 2) and Jira and HubSpot OAuth (stage 3, deferred). MOCO supports API keys only (MOCO API documentation, checked 2026-12-07). Changed: REQ-002 (in-app path; audit of connector changes), REQ-030 (Clients empty state, AIAD-348), REQ-085 (checklist links to the data steps); notes on REQ-005, REQ-007, REQ-010, REQ-017, REQ-029 and REQ-058. Scope, personas, goals, epics and totals updated. New open questions OQ-51 to OQ-57. The OAuth token storage and refresh need an ADR-009 amendment (solution-architect). The PRD is not changed (OQ-56). | product-analyst |
 | 2026-12-07 | Tech Lead 2026-12-07 via main session: answers to OQ-51 to OQ-57, all option (a). REQ-092 rule confirmed ("Start now" for the first import only; a later "Start now" moves the waiting import). REQ-093 look-alike rule confirmed. REQ-095: "Remove access" keeps the data and pauses the source. REQ-096 Should and REQ-097 Could. REQ-087 and REQ-076: WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8 for the Data sources page. REQ-096: one Notion public integration with one redirect URI per environment. REQ-097: service user. The PRD note is for the Tech Lead to add (the Tech Lead owns `docs/prd.md`). | planner |
 | 2026-12-07 | Tech Lead 2026-12-07 via main session: Q4 (a) of the planning PR. REQ-095 gets two criteria: "Manage" shows a cleanup that the mass-delete guard stopped (AIAD-351), with the counts per entity type, and offers "Confirm the cleanup"; the confirmation is audited. | planner |
+| 2026-12-08 | Tech Lead 2026-12-08 via main session: Client 360 gap. A TeamOS project is a client engagement; one client can have two or more projects. REQ-030: the TeamOS section lists the projects of the client (name, status, last-edited date, link, start date, link properties, overview, team) with an empty state; four new criteria. REQ-005: the sync stores the start date, seven link properties (http or https only), the overview and the team table without contact email; two new criteria. Tasks AIAD-396 (sprint 2), AIAD-397 and AIAD-398 (sprint 3). | planner |

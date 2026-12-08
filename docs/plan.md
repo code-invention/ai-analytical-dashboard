@@ -570,3 +570,17 @@ Each UI brief requires screenshots of every new state at 1280 px and at 200% zoo
 
 ### Follow-up from the PR #261 review
 AIAD-394 (backend, risk:medium, no sprint) fixes the thread lock release, the engine disposal and the tenant scope of a test. This PR already fixed `docs/architecture.md` line 79 and added the note that the fair-share limiter of REQ-081 is not built.
+
+## Client 360 TeamOS projects (planned 2026-12-08)
+
+The Tech Lead raised a Client 360 gap on 2026-12-08. A TeamOS project is a client engagement, and one client can have two or more projects. Today the TeamOS card of a linked client is empty, because the view joins page documents on `client_id`, and project pages carry only `project_id`. REQ-005 and REQ-030 are amended.
+
+| Rank | Key | Title | Risk | Est. | Depends on | ≈ lines | ≈ tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 321.5 (sprint 2) | AIAD-396 | Show every TeamOS project of a client on Client 360, with a clear empty state | risk:high | S | none | 220 | 0.7M |
+| 4050 (sprint 3) | AIAD-397 | Sync the TeamOS project link properties and show them per project on Client 360 | risk:high | M | AIAD-396 | 350 | 1.2M |
+| 4060 (sprint 3) | AIAD-398 | Show the project overview and the team table per TeamOS project on Client 360 | risk:high | M | AIAD-397 | 380 | 1.4M |
+
+- AIAD-396 adds ≈0.7M to sprint 2. Every sprint-2 row after rank 321 moves up by ≈0.7M in the cumulative column above.
+- Migrations are serial: AIAD-396 uses 0038 (0037 is the head; AIAD-352 and AIAD-372 add none), AIAD-397 and AIAD-398 take the next free numbers. The dependency chain keeps them in order.
+- AIAD-398 stores team member names (personal data). It adds the §9 PII inventory row. The contact email is not stored or shown unless the Tech Lead decides otherwise.
