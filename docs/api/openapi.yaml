@@ -1482,6 +1482,39 @@ paths:
         "204": { description: Deleted }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { description: Unknown, of another tenant, or not an AIAD record }
+  /api/admin/registry/{entityType}/{recordId}/links:
+    parameters:
+      - { $ref: "#/components/parameters/RegistryType" }
+      - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin-mapping]
+      summary: Link one unlinked source record to an existing registry record (REQ-017)
+      description: >
+        A confirmed link, like a confirmed suggestion. A pending suggestion for the same source
+        record becomes accepted when it names this registry record, and rejected otherwise. A
+        link.suggest job is queued.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                source: { type: string, minLength: 1, maxLength: 40 }
+                sourceId: { type: string, minLength: 1, maxLength: 200 }
+              required: [source, sourceId]
+      responses:
+        "201":
+          description: Linked; the registry record with all its links
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryRecord" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { description: Unknown registry record, or unknown source record (of this tenant) }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/admin/people/unmatched:
     get:
       tags: [admin-mapping]

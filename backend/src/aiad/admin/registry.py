@@ -6,7 +6,8 @@ the core tables (migration 0030). Only records with source 'aiad' can change.
 """
 
 import uuid
-from typing import Annotated, Literal
+from collections.abc import Sequence
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
@@ -31,6 +32,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 _LIST = text("SELECT * FROM core.admin_list_registry(:t)")
 _UNLINKED = text("SELECT * FROM core.admin_list_unlinked_records(:t)")
 _CREATE = text("SELECT * FROM core.admin_create_registry_record(:t, :name, :source, :sid, :client)")
+_LINK = text("SELECT core.admin_link_registry_record(:t, :id, :source, :sid)")
 _UPDATE = text("SELECT core.admin_update_registry_record(:t, :id, :name, :set_client, :client)")
 _DELETE = text("SELECT core.admin_delete_registry_record(:t, :id)")
 ReviewSource = Literal["teamos", "hubspot"]
@@ -43,6 +45,13 @@ class FromSourceBody(BaseModel):
     sourceIds: list[Annotated[str, StringConstraints(min_length=1, max_length=200)]] = Field(  # noqa: N815
         min_length=1, max_length=500
     )
+
+
+class LinkBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: str = Field(min_length=1, max_length=40)
+    sourceId: str = Field(min_length=1, max_length=200)  # noqa: N815
 
 
 class CreateBody(BaseModel):
@@ -92,14 +101,12 @@ def _problem_for(code: int, path: str) -> Response:
         return problem(409, "Name taken", "A registry record has this name already.", path)
     if code == -4:
         return problem(422, "Invalid client", "The client is not an AIAD registry client.", path)
+    if code == -6:
+        return problem(404, "Source record not found", "The source record does not exist.", path)
     return problem(422, "Invalid name", "The name is empty.", path)
 
 
-@router.get("/{entity_type}")
-async def list_registry(
-    entity_type: EntityType, _: AdminContext, session: TenantSession
-) -> list[dict[str, object]]:
-    rows = (await session.execute(_LIST, {"t": _SINGULAR[entity_type]})).all()
+def _records(rows: Sequence[Any], entity_type: str) -> list[dict[str, object]]:
     records: dict[uuid.UUID, dict[str, object]] = {}
     links: dict[uuid.UUID, list[dict[str, str]]] = {}
     for r in rows:
@@ -114,6 +121,14 @@ async def list_registry(
                 {"source": r.out_source, "sourceId": r.out_source_id, "name": r.out_source_name}
             )
     return list(records.values())
+
+
+@router.get("/{entity_type}")
+async def list_registry(
+    entity_type: EntityType, _: AdminContext, session: TenantSession
+) -> list[dict[str, object]]:
+    rows = (await session.execute(_LIST, {"t": _SINGULAR[entity_type]})).all()
+    return _records(rows, entity_type)
 
 
 @router.get("/{entity_type}/unlinked-records")
@@ -224,6 +239,37 @@ async def create(
     record: dict[str, object] = {"id": str(row.out_id), "name": row.out_name, "links": links}
     if entity_type == "projects":
         record["clientId"] = str(body.clientId) if body.clientId else None
+    return JSONResponse(record, status_code=201)
+
+
+@router.post("/{entity_type}/{record_id}/links", status_code=201, response_model=None)
+async def link_record(
+    entity_type: EntityType,
+    record_id: uuid.UUID,
+    body: LinkBody,
+    context: AdminContext,
+    session: TenantSession,
+) -> Response:
+    path = f"/api/admin/registry/{entity_type}/{record_id}/links"
+    internal = API_TO_INTERNAL.get(body.source, body.source)
+    params = {
+        "t": _SINGULAR[entity_type],
+        "id": record_id,
+        "source": internal,
+        "sid": body.sourceId,
+    }
+    code = (await session.execute(_LINK, params)).scalar_one()
+    if code != 0:
+        return _problem_for(code, path)
+    await enqueue(
+        session,
+        context.tenant_id,
+        LINK_SUGGEST,
+        "low",
+        dedupe_key=f"{LINK_SUGGEST}:{context.tenant_id}",
+    )
+    rows = (await session.execute(_LIST, {"t": _SINGULAR[entity_type]})).all()
+    record = next(r for r in _records(rows, entity_type) if r["id"] == str(record_id))
     return JSONResponse(record, status_code=201)
 
 
