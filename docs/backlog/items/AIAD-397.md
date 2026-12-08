@@ -51,3 +51,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): one end-to-end path in item and brief; axe browsers named (PR #287 review findings 7 and 8)
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08 (backend-engineer): ready -> in_review
+- 2026-12-08 (backend-engineer): The item went from ready to in_review in one step, because the first push of the branch was the finished work. No in_progress entry exists.
