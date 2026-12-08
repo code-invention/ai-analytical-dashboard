@@ -1,6 +1,6 @@
 # AIAD-399: Show the team table (all rows, no contact email) per TeamOS project on Client 360
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4060.5, right after AIAD-398)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4060.5, right after AIAD-398)
 **Risk:** risk:high — It stores personal data (names of Code Invention staff and client staff) and adds an Alembic migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-398
 **Branch:** `feat/AIAD-399-teamos-team-table` off `development` · **Approx. changed lines:** 330 (tests included)
@@ -40,6 +40,6 @@ The TeamOS sync stores every row of the "Team" table of each project page: role,
 - [ ] Given an excluded page, then nothing of it is fetched or stored (REQ-057).
 - [ ] Given Client 360, then each project shows a three-column team table with a caption, and no email (REQ-030).
 - [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py tests/compliance && cd ../frontend && npx vitest run src/features/client360`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py tests/compliance && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-399 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

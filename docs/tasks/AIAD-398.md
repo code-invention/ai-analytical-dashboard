@@ -1,6 +1,6 @@
 # AIAD-398: Show the overview, success criteria and business value per TeamOS project on Client 360
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4060)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4060)
 **Risk:** risk:high — It stores page text that can name people and adds an Alembic migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-397
 **Branch:** `feat/AIAD-398-teamos-page-sections` off `development` · **Approx. changed lines:** 340 (tests included)
@@ -44,6 +44,6 @@ The TeamOS sync stores three short text sections of each project page: "Project 
 - [ ] Given an excluded page, then nothing of it is fetched or stored (REQ-057).
 - [ ] Given Client 360, then each project shows the three sections as plain text; text such as `<script>` shows as text (REQ-030).
 - [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py tests/compliance && cd ../frontend && npx vitest run src/features/client360`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py tests/compliance && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-398 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

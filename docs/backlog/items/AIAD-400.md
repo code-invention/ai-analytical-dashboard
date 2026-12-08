@@ -8,7 +8,7 @@ labels:
   - backend
   - risk:high
 estimate: S
-rank: 2905
+rank: 2905.5
 ---
 Environment: dev; commit 4afc465 (Dev deploy run 48041380098)
 
@@ -24,7 +24,8 @@ Fix direction: find out why the German tenant-switch injection sometimes passes 
 
 Severity: major
 
-Linked story: AIAD-53, requirement: REQ-041 (also REQ-069)
+Linked story: AIAD-53, requirements: REQ-041, REQ-069
 
 ## Log
 - 2026-12-08 (orchestrator): created
+- 2026-12-08 (planner): rank 2905 -> 2905.5 (tie with AIAD-386); parent AIAD-53, risk:high, REQ-041 and REQ-069 checked
