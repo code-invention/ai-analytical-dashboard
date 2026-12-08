@@ -111,6 +111,12 @@ _PERSONAL = [
     "https://CONTOSO-MY.SharePoint.com/%70ersonal/jane_doe/x",
     "https://contoso-my.sharepoint.com//personal/jane_doe/x",
     "https://contoso-my.sharepoint.com/sites/anything",
+    # Forms that a browser resolves to the same personal host (backslash, encoded or Unicode dot).
+    r"https://contoso-my.sharepoint.com\personal\jane_doe\x",
+    "https://contoso-my.sharepoint%2Ecom/personal/jane",
+    "https://contoso-my.sharepoint\u3002com/personal/jane",
+    "https://contoso-my.sharepoint\uff0ecom/personal/jane",
+    "https://contoso-\uff4dy.sharepoint.com/personal/jane",
 ]
 
 
@@ -120,6 +126,17 @@ def test_req077_a_link_on_a_personal_onedrive_host_is_dropped_for_any_path(url: 
     assert _links({"Project Shared Folder": {"type": "url", "url": url}})["sharedFolder"] is None
     shared = "https://example.sharepoint.com/sites/team/Shared"
     assert _links({"Project Shared Folder": {"type": "url", "url": shared}})["sharedFolder"]
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    "url",
+    [r"https://example.com\docs\prd", "https://exa%6Dple.com/prd", "https://ex\u00e4mple.com/prd"],
+)
+def test_req077_a_url_that_a_browser_can_read_as_another_host_is_dropped(url: str) -> None:
+    assert _links({"PRD": {"type": "url", "url": url}})["prd"] is None
+    assert _links({"PRD": {"type": "url", "url": "https://xn--exmple-cua.com/prd"}})["prd"]
+    assert _links({"PRD": {"type": "url", "url": "https://example.com/a%20b?q=%2F"}})["prd"]
 
 
 @pytest.mark.req("REQ-077")
