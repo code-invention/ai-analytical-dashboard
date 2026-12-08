@@ -71,6 +71,14 @@ function ClientsPage() {
           icon={<Building2 className="size-5" />}
           title={q ? s.noMatchTitle : s.emptyTitle}
           description={q ? s.noMatchBody : isAdmin ? s.emptyBodyAdmin : s.emptyBody}
+          actions={
+            !q &&
+            isAdmin && (
+              <Button asChild variant="secondary">
+                <Link to="/admin/data-sources">{s.emptyLinkAdmin}</Link>
+              </Button>
+            )
+          }
         />
       )}
       {list.isSuccess && rows.length > 0 && (

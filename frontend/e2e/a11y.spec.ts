@@ -22,6 +22,7 @@ const ROUTES = [
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
+  { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 
@@ -61,6 +62,8 @@ async function mockApi(page: Page) {
                   status: 'Active',
                   url: 'https://www.notion.so/example-portal',
                   lastEditedAt: '2026-11-20T10:00:00Z',
+                  startDate: '2026-03-01',
+                  links: { prd: 'https://example.com/prd', figma: 'https://example.com/figma' },
                 },
                 {
                   projectId: 'p2',
@@ -68,6 +71,8 @@ async function mockApi(page: Page) {
                   status: 'Planned',
                   url: 'https://www.notion.so/example-mobile',
                   lastEditedAt: null,
+                  startDate: null,
+                  links: {},
                 },
               ],
             },
@@ -112,6 +117,20 @@ async function mockApi(page: Page) {
   await page.route('**/api/query', (route) => route.fulfill({ json: { results: [] } }));
 }
 
+async function mockRegistry(page: Page) {
+  const clients = [
+    { id: 'c1', name: 'Fabrikam Demo GmbH', links: [{ source: 'hubspot', sourceId: 'h1', name: 'Fabrikam Demo' }] },
+  ];
+  const unlinked = [
+    { source: 'hubspot', sourceId: 'h2', name: 'Adventure Demo Ltd' },
+    { source: 'notion', sourceId: 'n1', name: 'Tailspin Demo' },
+  ];
+  await page.route('**/api/admin/registry/clients/unlinked-records', (route) => route.fulfill({ json: unlinked }));
+  await page.route('**/api/admin/registry/clients', (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 201, json: {} }) : route.fulfill({ json: clients }),
+  );
+}
+
 function routePaths(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const file = join(dir, name);
@@ -136,9 +155,11 @@ for (const { path, h1, ...rest } of ROUTES) {
     // A user in no group gets the no-access page; a user with a role is redirected away from it.
     if ('admin' in rest) {
       const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+      await mockRegistry(page);
       await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/registry/clients/review**', (route) => route.fulfill({ json: { records: [] } }));
     }
     if ('signedInWithoutGroup' in rest)
       await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
@@ -172,6 +193,26 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
   await expect(summary).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(first).toBeFocused();
+  for (const label of ['PRD', 'Figma']) {
+    await page.keyboard.press('Tab');
+    await expect(section.getByRole('link', { name: `Open ${label} of Portal (new tab)` })).toBeFocused();
+  }
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
+});
+
+test('[REQ-017] [REQ-076] the Create client buttons of the clients screen work with the keyboard', async ({ page }) => {
+  await mockApi(page);
+  const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+  await page.route('**/api/me', (route) => route.fulfill({ json: me }));
+  await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
+  await mockRegistry(page);
+  await page.goto('/admin/mapping/clients');
+  const first = page.getByRole('button', { name: 'Create client from Adventure Demo Ltd' });
+  const second = page.getByRole('button', { name: 'Create client from Tailspin Demo' });
+  await first.focus();
+  await page.keyboard.press('Tab');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
 });

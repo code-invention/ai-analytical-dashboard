@@ -3,7 +3,7 @@ key: AIAD-406
 type: task
 title: Add the rename and delete dialogs for an AIAD client on the client
   mapping screen
-status: backlog
+status: ready
 parent: AIAD-29
 labels:
   - frontend
@@ -36,3 +36,4 @@ First draft to reuse: the local branch `wip/AIAD-191-part2` (`ClientDialogs.tsx`
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
