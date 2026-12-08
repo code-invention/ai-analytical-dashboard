@@ -1,0 +1,190 @@
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from admin.test_credentials import BODY, CREDS, A, B, _app, _client
+from aiad.admin.access_messages import GENERAL_FAILURE, run_failure
+from aiad.sync.queue import enqueue
+from aiad.tenancy.context import TenantContext, tenant_session
+
+LIST = "/api/admin/connectors"
+RUNS = "/api/admin/sync-runs"
+T0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+
+def _exec(url: str, sql: str, **params: Any) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text(sql), params)
+    engine.dispose()
+
+
+def _run(
+    url: str, tenant: str, kind: str, status: str, minute: int, error: str | None = None
+) -> None:
+    _exec(
+        url,
+        "INSERT INTO app.sync_run (tenant_id, source, job_type, status, started_at, ended_at,"
+        " error, counts) VALUES (:t, 'moco', :k, :s, :a, :b, :e,"
+        ' CAST(\'{"person": {"read": 2}}\' AS jsonb))',
+        t=tenant,
+        k=kind,
+        s=status,
+        a=T0 + timedelta(minutes=minute),
+        b=T0 + timedelta(minutes=minute, seconds=5),
+        e=error,
+    )
+
+
+def _record(url: str, tenant: str, entity: str, n: int) -> None:
+    for i in range(n):
+        _exec(
+            url,
+            "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash)"
+            " VALUES (:t, 'moco', :e, :i, '{}', 'h')",
+            t=tenant,
+            e=entity,
+            i=f"s-{entity}-{i}",
+        )
+
+
+@pytest.fixture(autouse=True)
+def _clean(migrated_url: str) -> Iterator[None]:
+    yield
+    _exec(migrated_url, "DELETE FROM app.sync_run WHERE source = 'moco'")
+    _exec(migrated_url, "DELETE FROM raw.record WHERE source = 'moco'")
+
+
+async def _moco(client: Any) -> dict[str, Any]:
+    response = await client.get(LIST)
+    assert response.status_code == 200
+    return next(c for c in response.json() if c["source"] == "moco")
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+async def test_req088_status_not_connected_sync_failed_and_connected(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    async with _client(_app(app_engine, A)) as client:
+        assert (await _moco(client))["status"] == "not_connected"
+        assert (await client.put(CREDS, json=BODY)).status_code == 204
+        assert (await _moco(client))["status"] == "connected"
+        _run(migrated_url, A, "incremental", "success", 0)
+        assert (await _moco(client))["status"] == "connected"
+        _run(migrated_url, A, "reconcile", "failed", 10, "RateLimitedError")
+        card = await _moco(client)
+    assert card["status"] == "sync_failed"
+    assert card["lastSuccessAt"] == (T0 + timedelta(seconds=5)).isoformat()
+    assert card["lastRun"]["kind"] == "reconcile"
+    assert card["lastRun"]["failureClass"] == "rate_limited"
+    assert card["lastRun"]["durationMs"] == 5000
+    assert "RateLimitedError" not in str(card)
+    assert card["paused"] is False
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-053")
+async def test_req088_counts_hold_the_rows_of_the_tenant_only(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _record(migrated_url, A, "time_entry", 3)
+    _record(migrated_url, A, "person", 2)
+    _record(migrated_url, B, "time_entry", 7)
+    async with _client(_app(app_engine, A)) as client:
+        assert (await _moco(client))["counts"] == {"time_entry": 3, "person": 2}
+    async with _client(_app(app_engine, B)) as client:
+        assert (await _moco(client))["counts"] == {"time_entry": 7}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+async def test_req088_first_import_scheduled_running_succeeded_and_failed(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    run_after = datetime(2099, 1, 1, tzinfo=UTC)
+    async with tenant_session(app_engine, TenantContext(A, "u-1", ("admin",))) as session:
+        await enqueue(
+            session, A, "sync.backfill", "low", payload={"source": "moco"}, run_after=run_after
+        )
+    async with _client(_app(app_engine, A)) as client:
+        first = (await _moco(client))["firstImport"]
+        assert (first["state"], first["runAfter"]) == ("scheduled", run_after.isoformat())
+        _exec(
+            migrated_url,
+            "UPDATE app.job SET status = 'running', attempts = 1, locked_by = 'w1',"
+            " locked_until = now() + interval '5 minutes', started_at = now()"
+            " WHERE kind = 'sync.backfill'",
+        )
+        assert (await _moco(client))["firstImport"]["state"] == "running"
+        _exec(migrated_url, "DELETE FROM app.job WHERE kind = 'sync.backfill'")
+        assert (await _moco(client))["firstImport"]["state"] == "none"
+        _run(migrated_url, A, "backfill", "failed", 1, "Boom")
+        assert (await _moco(client))["firstImport"]["state"] == "failed"
+        _run(migrated_url, A, "backfill", "success", 2)
+        done = (await _moco(client))["firstImport"]
+    assert (done["state"], done["counts"]) == ("succeeded", {"person": 2})
+    assert done["endedAt"] == (T0 + timedelta(minutes=2, seconds=5)).isoformat()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-058")
+async def test_req058_runs_list_returns_the_newest_limit_and_hides_the_error_text(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    for minute in range(30):
+        _run(
+            migrated_url,
+            A,
+            "incremental",
+            "failed" if minute == 29 else "success",
+            minute,
+            ("SecretLeakError" if minute == 29 else None),
+        )
+    async with _client(_app(app_engine, A)) as client:
+        rows = (await client.get(RUNS, params={"source": "moco", "limit": 20})).json()
+        default = (await client.get(RUNS)).json()
+        assert (await client.get(RUNS, params={"limit": 101})).status_code == 422
+        assert (await client.get(RUNS, params={"source": "nope"})).status_code == 404
+    assert len(rows) == len(default) == 20
+    assert rows[0]["startedAt"] == (T0 + timedelta(minutes=29)).isoformat()
+    assert rows[0]["failureClass"] == GENERAL_FAILURE
+    assert "SecretLeakError" not in str(rows)
+    assert rows[19]["startedAt"] == (T0 + timedelta(minutes=10)).isoformat()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+async def test_req088_only_admin_and_the_function_needs_the_admin_role(
+    app_engine: AsyncEngine,
+) -> None:
+    async with _client(_app(roles=("management",))) as client:
+        assert (await client.get(LIST)).status_code == 403
+        assert (await client.get(RUNS)).status_code == 403
+    async with tenant_session(app_engine, TenantContext(A, "u-1", ("management",))) as session:
+        with pytest.raises(Exception, match="role admin required"):
+            await session.execute(text("SELECT * FROM core.admin_source_counts()"))
+
+
+@pytest.mark.req("REQ-088")
+@pytest.mark.parametrize(
+    ("error", "failure_class"),
+    [
+        ("RateLimitedError", "rate_limited"),
+        ("HTTPStatusError", "access_rejected"),
+        ("MassDeleteStopped", "cleanup_stopped"),
+        ("ValueError", "sync_failed"),
+        (None, "sync_failed"),
+    ],
+)
+def test_req088_failure_class_and_message_of_a_stored_error(
+    error: str | None, failure_class: str
+) -> None:
+    got_class, message = run_failure("moco", error)
+    assert got_class == failure_class
+    assert (error or "-") not in message

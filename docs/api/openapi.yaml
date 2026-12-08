@@ -832,7 +832,7 @@ paths:
   /api/admin/connectors:
     get:
       tags: [admin-connectors]
-      summary: Connectors of the tenant with status (REQ-058)
+      summary: Connectors of the tenant with card data (REQ-088, REQ-058)
       responses:
         "200":
           description: Connectors
@@ -841,6 +841,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Connector" }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/admin/connectors/{source}:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     put:
@@ -1062,10 +1063,10 @@ paths:
   /api/admin/sync-runs:
     get:
       tags: [admin-connectors]
-      summary: Sync run history per connector (REQ-058)
+      summary: Sync run history, newest first (REQ-058)
       parameters:
         - { $ref: "#/components/parameters/SourceQuery" }
-        - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         "200":
           description: Runs
@@ -1074,6 +1075,9 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/SyncRun" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/admin/teamos/excluded-pages:
     get:
       tags: [admin-connectors]
@@ -1976,25 +1980,47 @@ components:
               warning: { type: [string, "null"], description: Never-store name pattern match }
     Connector:
       type: object
+      required: [source, enabled, hasCredentials, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]
       properties:
         source: { $ref: "#/components/schemas/SourceName" }
         enabled: { type: boolean }
         hasCredentials: { type: boolean }
-        status: { type: string, enum: [ok, running, failed, disabled] }
-        lastRunAt: { type: [string, "null"], format: date-time }
-        lastError: { type: [string, "null"] }
         filters: { type: object, additionalProperties: true }
-    SyncRun:
+        paused: { type: boolean }
+        status: { type: string, enum: [not_connected, sync_failed, connected] }
+        lastSuccessAt: { type: [string, "null"], format: date-time }
+        lastRun:
+          oneOf: [{ $ref: "#/components/schemas/RunResult" }, { type: "null" }]
+        counts: { type: object, additionalProperties: { type: integer }, description: "Stored records per entity type." }
+        firstImport:
+          type: object
+          required: [state, runAfter, endedAt, counts]
+          properties:
+            state: { type: string, enum: [none, scheduled, running, succeeded, failed] }
+            runAfter: { type: [string, "null"], format: date-time }
+            endedAt: { type: [string, "null"], format: date-time }
+            counts: { type: object, additionalProperties: { type: integer } }
+    RunResult:
       type: object
+      required: [kind, status, startedAt, endedAt, durationMs, failureClass, message]
       properties:
-        id: { type: string, format: uuid }
-        source: { $ref: "#/components/schemas/SourceName" }
-        jobType: { type: string, enum: [backfill, incremental, reconcile, webhook, index] }
+        kind: { type: string, enum: [backfill, incremental, reconcile, webhook, index] }
+        status: { type: string, enum: [running, success, failed] }
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
-        recordCounts: { type: object, additionalProperties: { type: integer } }
-        status: { type: string, enum: [running, succeeded, failed] }
-        error: { type: [string, "null"] }
+        durationMs: { type: [integer, "null"] }
+        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, cleanup_stopped or sync_failed." }
+        message: { type: [string, "null"], description: "A fixed sentence; never an error text." }
+    SyncRun:
+      allOf:
+        - { $ref: "#/components/schemas/RunResult" }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            source: { $ref: "#/components/schemas/SourceName" }
+            recordsRead: { type: integer }
+            recordsWritten: { type: integer }
+            recordsUnchanged: { type: integer }
     LinkSuggestion:
       type: object
       properties:
