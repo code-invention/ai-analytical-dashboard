@@ -82,6 +82,21 @@ async def test_req089_a_failing_new_access_keeps_the_old_one_and_a_pass_replaces
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-089")
+@pytest.mark.parametrize("padding", [" ", "\n", " \r\n", "\t "])
+async def test_req089_a_padded_secret_is_trimmed_before_the_test_and_the_store(
+    app_engine: AsyncEngine, migrated_url: str, padding: str
+) -> None:
+    factory = _Factory(OK)
+    body = {**BODY, "secret": f"{padding}{API_TOKEN}{padding}"}
+    async with _client(_app(app_engine, factories={"moco": factory})) as client:
+        response = await client.post(MOCO, json=body)
+    assert response.json()["ok"] is True
+    assert factory.setups[0].credentials == {"secret": API_TOKEN}
+    assert _secret(migrated_url) == API_TOKEN
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-089")
 @pytest.mark.parametrize(
     ("body", "field"),
     [
