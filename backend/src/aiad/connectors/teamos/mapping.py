@@ -1,7 +1,9 @@
 """Notion page to raw record fields (REQ-005, REQ-077).
 
 Each mapper builds a new flat dict from named properties only. Free-text properties, people
-names and emails, and page bodies never enter the result; people are kept as Notion user IDs.
+names and emails never enter the result; people are kept as Notion user IDs. From a project
+page body only three sections enter (overview, success criteria, business value), each cleaned
+and cut to 2,000 characters by `clean_section`; other page text does not.
 `ALLOWLISTS` repeats the same names for the single raw write path.
 
 Known limit: `map_project` drops a client link only when the target page is itself on the
@@ -9,10 +11,11 @@ excluded list, not when it is a child of one. Only the target page ID is kept, n
 """
 
 import hashlib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
+from aiad.safe_text import clean_section
 from aiad.safe_url import safe_url
 
 # Notion property of a project row -> key in `links` (fixed; no config).
@@ -25,8 +28,11 @@ LINK_PROPERTIES = {
     "Project Shared Folder": "sharedFolder",
     "Teams Channel": "teamsChannel",
 }
+# Field of a text section -> how its heading reads in the project page body.
+SECTION_FIELDS = ("overview", "success_criteria", "business_value")
 PROJECT_FIELDS = frozenset(
     {"name", "client_ids", "status", "team_ids", "roles", "last_edited", "start_date"}
+    | set(SECTION_FIELDS)
     | {f"links.{key}" for key in LINK_PROPERTIES.values()}
 )
 
@@ -153,8 +159,50 @@ def _start_date(page: Mapping[str, Any]) -> str | None:
     return start[:10] if isinstance(start, str) and len(start) >= 10 else None
 
 
+_JOIN = "\n"
+_HEADINGS = frozenset({"heading_1", "heading_2", "heading_3"})
+_LIST_ITEMS = frozenset({"bulleted_list_item", "numbered_list_item", "to_do"})
+_TEXT_BLOCKS = frozenset({"paragraph", "quote", "callout"}) | _LIST_ITEMS
+
+
+def _section_field(heading: str) -> str | None:
+    name = " ".join(heading.lower().split())
+    if name == "project overview":
+        return "overview"
+    if name == "success criteria":
+        return "success_criteria"
+    if name.startswith("business value"):
+        return "business_value"
+    return None
+
+
+def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
+    """The three text sections of a project page body (REQ-005).
+
+    A section starts at a heading with a known name and ends at the next heading. Paragraph
+    text is kept; a list item is one line that starts with "- ". Other blocks and nested
+    children are ignored. A missing or empty section is None.
+    """
+    lines: dict[str, list[str]] = {}
+    current: str | None = None
+    for block in blocks:
+        kind = str(block.get("type"))
+        body = block.get(kind)
+        text = plain_text(body.get("rich_text")) if isinstance(body, Mapping) else None
+        if kind in _HEADINGS:
+            current = _section_field(text or "")
+            if current is not None:
+                lines.setdefault(current, [])
+        elif current is not None and kind in _TEXT_BLOCKS and text:
+            lines[current].append(f"- {text}" if kind in _LIST_ITEMS else text)
+    return {f: clean_section(_JOIN.join(lines.get(f, []))) for f in SECTION_FIELDS}
+
+
 def map_project(
-    page: Mapping[str, Any], excluded: Collection[str], client_property: str = "Client"
+    page: Mapping[str, Any],
+    excluded: Collection[str],
+    client_property: str = "Client",
+    sections: Mapping[str, str | None] | None = None,
 ) -> dict[str, Any]:
     people = _prop(page, "Team", "people").get("people") or []
     roles = _prop(page, "Roles", "multi_select").get("multi_select") or []
@@ -169,6 +217,7 @@ def map_project(
         "last_edited": page.get("last_edited_time"),
         "start_date": _start_date(page),
         "links": {key: _link(page, name) for name, key in LINK_PROPERTIES.items()},
+        **{f: clean_section((sections or {}).get(f)) for f in SECTION_FIELDS},
     }
 
 

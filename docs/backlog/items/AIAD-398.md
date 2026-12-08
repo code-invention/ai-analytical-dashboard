@@ -3,7 +3,7 @@ key: AIAD-398
 type: task
 title: Show the overview, success criteria and business value per TeamOS project
   on Client 360
-status: backlog
+status: in_progress
 parent: AIAD-42
 labels:
   - backend
@@ -47,3 +47,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): axe acceptance check added; End-to-end check runs the Playwright axe spec too (PR #282 review finding 4)
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.83); limits 2,000 characters per section; "Show more" control; layout in the full-width Projects section; screenshot check added
 - 2026-12-08 (planner): "Show more" shows exactly when the clamped text overflows, measured in the browser and on resize (PR #287 review finding 1)
+- 2026-12-08: backlog -> in_progress

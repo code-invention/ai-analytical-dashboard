@@ -222,27 +222,37 @@ class TeamOsConnector:
         # Notion answers 200 for a trashed page.
         if page.get("in_trash") or page.get("archived") or await self._is_excluded(page):
             return {}
-        lines: list[str] = []
-        cursor: str | None = None
-        truncated = False
-        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
-            params: dict[str, Any] = {"page_size": PAGE_SIZE}
-            if cursor:
-                params["start_cursor"] = cursor
-            blocks = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
-            blocks.raise_for_status()
-            body = blocks.json()
-            lines.extend(self._block_text(b) for b in body.get("results", []))
-            cursor = body.get("next_cursor")
-            if not body.get("has_more") or not cursor:
-                break
-            truncated = fetched == MAX_LIVE_BLOCK_PAGES
+        blocks, truncated = await self._read_blocks(page_id)
+        lines = [self._block_text(b) for b in blocks]
         return {
             "title": mapping.title_of(page),
             "last_edited": page.get("last_edited_time"),
             "text": "\n".join(line for line in lines if line),
             "truncated": truncated,
         }
+
+    async def _read_blocks(
+        self, page_id: str, *, lenient: bool = False
+    ) -> tuple[list[Mapping[str, Any]], bool]:
+        """The top-level blocks of a page, at most MAX_LIVE_BLOCK_PAGES pages; and a cut flag."""
+        blocks: list[Mapping[str, Any]] = []
+        cursor: str | None = None
+        truncated = False
+        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
+            params: dict[str, Any] = {"page_size": PAGE_SIZE}
+            if cursor:
+                params["start_cursor"] = cursor
+            response = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
+            if lenient and response.status_code in (403, 404) and fetched == 1:
+                return [], False
+            response.raise_for_status()
+            body = response.json()
+            blocks.extend(body.get("results", []))
+            cursor = body.get("next_cursor")
+            if not body.get("has_more") or not cursor:
+                break
+            truncated = fetched == MAX_LIVE_BLOCK_PAGES
+        return blocks, truncated
 
     @staticmethod
     def _block_text(block: Mapping[str, Any]) -> str:
@@ -308,7 +318,11 @@ class TeamOsConnector:
         records: list[RawRecord] = []
         if database == self._projects_db:
             kind = "project"
-            fields = mapping.map_project(page, self._excluded, self._client_property)
+            # One block read per project page of this run; the page is not excluded (checked above).
+            blocks, _ = await self._read_blocks(page_id)
+            fields = mapping.map_project(
+                page, self._excluded, self._client_property, mapping.page_sections(blocks)
+            )
             records.extend(self._named_clients(fields))
             records.append(RawRecord(kind, page_id, fields))
         elif self._clients_db is not None and database == self._clients_db:

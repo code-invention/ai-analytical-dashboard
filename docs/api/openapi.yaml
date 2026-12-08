@@ -1933,6 +1933,9 @@ components:
                       url: { type: [string, "null"], description: Project page in TeamOS; null when no page is stored }
                       lastEditedAt: { type: [string, "null"], format: date-time }
                       startDate: { type: [string, "null"], format: date }
+                      overview: { type: [string, "null"], maxLength: 2000, description: "Project Overview section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
+                      successCriteria: { type: [string, "null"], maxLength: 2000, description: "Success Criteria section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
+                      businessValue: { type: [string, "null"], maxLength: 2000, description: "Business Value section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
                       links:
                         type: object
                         description: Project links from the TeamOS row; a key is present only when its URL is http or https

@@ -391,6 +391,13 @@ async def test_req005_the_start_date_and_valid_links_reach_core_project(db: Asyn
     await _page(db, [RawRecord("project", PROJECT, payload)])
     rows = await _rows(db, "SELECT start_date::text, links::text FROM core.project")
     assert rows == [("2026-03-01", '{"prd": "https://example.com/prd"}')]
+    # The three text sections are stored cleaned and cut (AIAD-398).
+    sections = {"overview": "A\x00B", "success_criteria": "x" * 3000, "business_value": "  "}
+    await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project", **sections})])
+    texts = await _rows(
+        db, "SELECT overview, length(success_criteria), business_value FROM core.project"
+    )
+    assert texts == [("AB", 2000, None)]
     # A later page edit that removes the links clears them.
     await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project"})])
     assert await _rows(db, "SELECT start_date::text, links::text FROM core.project") == [

@@ -1,0 +1,43 @@
+"""The one check for a page text section (REQ-005, REQ-030, REQ-077)."""
+
+import pytest
+
+from aiad.safe_text import ELLIPSIS, MAX_SECTION_LENGTH, clean_section
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("value", [None, 5, "", "   ", "\n\t \n", "\x00\x07\u202e"])
+def test_req077_empty_or_non_text_gives_none(value: object) -> None:
+    assert clean_section(value) is None
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_control_characters_go_and_line_breaks_stay() -> None:
+    raw = "a\x00b\r\nc\u202ed\x07\te\n\n\n\n f "
+    assert clean_section(raw) == "ab\ncd e\n\nf"
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_text_at_the_limit_stays_whole() -> None:
+    text = "x" * MAX_SECTION_LENGTH
+    assert clean_section(text) == text
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_text_over_the_limit_is_cut_at_a_word_boundary_with_ellipsis() -> None:
+    text = " ".join(["word"] * 600)
+    out = clean_section(text)
+    assert out is not None and len(out) <= MAX_SECTION_LENGTH and out.endswith(ELLIPSIS)
+    assert out.removesuffix(ELLIPSIS).split(" ")[-1] == "word"
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_one_long_word_is_cut_hard_and_the_ellipsis_counts() -> None:
+    out = clean_section("y" * 3000)
+    assert out == "y" * (MAX_SECTION_LENGTH - 1) + ELLIPSIS
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_the_function_is_idempotent() -> None:
+    once = clean_section(" ".join(["w\x00ord"] * 800))
+    assert clean_section(once) == once
