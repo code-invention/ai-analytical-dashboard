@@ -188,6 +188,7 @@ async def test_req088_only_admin_and_the_function_needs_the_admin_role(
     ("error", "failure_class"),
     [
         ("RateLimitedError", "rate_limited"),
+        ("SourceAccessRejected", "access_rejected"),
         ("HTTPStatusError", "sync_failed"),
         ("MassDeleteStopped", "cleanup_stopped"),
         ("ValueError", "sync_failed"),
