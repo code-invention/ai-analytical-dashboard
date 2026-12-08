@@ -293,11 +293,16 @@ class ConnectBody(BaseModel):
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
+def _trimmed_secret(body: ConnectBody) -> str:
+    # A pasted key often carries a space or a line break; the test and the store use the trimmed value.
+    return body.secret.get_secret_value().strip()
+
+
 def _form_errors(source: str, body: ConnectBody) -> tuple[list[dict[str, str]], str]:
     """The form errors, plain language, and the checked base URL ("" for a fixed host)."""
     errors: list[dict[str, str]] = []
     base_url = ""
-    if not body.secret.get_secret_value().strip():
+    if not _trimmed_secret(body):
         errors.append({"field": "secret", "message": "Enter the key or token."})
     if fixed_base_url(source) is None:
         raw = (body.baseUrl or "").strip()
@@ -322,7 +327,7 @@ async def connect_connector(
         return JSONResponse(
             {"title": "Invalid access", "status": 422, "errors": errors}, status_code=422
         )
-    credentials = {"secret": body.secret.get_secret_value()}
+    credentials = {"secret": _trimmed_secret(body)}
     if source == "jira":
         credentials["account"] = (body.account or "").strip()
     prepared = await _connector_setup(request, context, source, (credentials, base_url))
