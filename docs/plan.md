@@ -548,6 +548,7 @@ AIAD-211 and AIAD-212 (onboarding checklist) **stay in sprint 3** (ranks 3210 an
 - Tech Lead 2026-12-07 via main session: Q5 (a): the standard dashboards come from a SECURITY DEFINER function that only `aiad_worker` may run, tenant from `app.tenant_id`, create-if-missing (AIAD-377).
 - Tech Lead 2026-12-07 via main session: Q6 (a): AIAD-211 and AIAD-212 stay in sprint 3.
 - Tech Lead 2026-12-07 via main session: Q7: the cut line is rank 328; AIAD-189 and AIAD-190 move to sprint 3.
+- Tech Lead 2026-12-08 via main session: the Sprint 2 limits go up by 30M (cap 110M, pause 108M, cut line 106M). Every sprint-2 task stays in sprint 2, including AIAD-377, AIAD-378 and AIAD-191 past rank 328.
 
 ### Access methods (Tech Lead, 2026-12-07)
 - API key path: sprint 2 (REQ-089).
