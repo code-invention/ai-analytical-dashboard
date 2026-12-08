@@ -3,7 +3,7 @@ key: AIAD-408
 type: task
 title: Move the TeamOS projects of Client 360 into a full-width Projects section
   and reduce the TeamOS card to a summary
-status: ready
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2905.81
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/292
 ---
 ## Goal
 Client 360 shows the TeamOS projects of a client in a full-width "Projects" section below the hours chart, one card per project, and the TeamOS card in the 1/3 column shows a summary: the project count and the count per status.
@@ -37,3 +38,6 @@ Brief: [docs/tasks/AIAD-408.md](../../tasks/AIAD-408.md) · Requirements: REQ-03
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): full TeamOS project details in sprint 2, in a full-width Projects section; this task moves the layout first, so AIAD-397 stays under 400 lines
 - 2026-12-08 (planner): backlog -> ready (dependencies done)
 - 2026-12-08 (planner): axe browsers and the "See all projects" link in the keyboard walk (PR #287 review finding 8)
+- 2026-12-08 (frontend-engineer): ready -> in_progress
+- 2026-12-08 (frontend-engineer): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done

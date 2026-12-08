@@ -1,0 +1,112 @@
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader } from "@/components/ui/card";
+import type { Client360 } from "./api";
+import { safeHref } from "./safe-href";
+import { client360Strings as cs } from "./strings";
+
+type Project = Extract<
+  Client360["teamos"],
+  { status: "ok" }
+>["projects"][number];
+
+// The body slot is for the parts of AIAD-397 to AIAD-399 (links, text sections, team table).
+export function ProjectCard({
+  project: p,
+  children,
+}: {
+  project: Project;
+  children?: ReactNode;
+}) {
+  const href = safeHref(p.url);
+  return (
+    <Card>
+      <CardHeader
+        title={
+          href ? (
+            <a
+              className="text-text-link underline"
+              href={href}
+              aria-label={cs.openLink(p.name)}
+            >
+              {p.name}
+            </a>
+          ) : (
+            p.name
+          )
+        }
+        actions={
+          p.status ? <Badge>{cs.projectStatus(p.status)}</Badge> : undefined
+        }
+        className="mb-2"
+      />
+      {p.lastEditedAt && (
+        <p className="text-caption text-text-muted">
+          {cs.edited(p.lastEditedAt.slice(0, 10))}
+        </p>
+      )}
+      {children}
+    </Card>
+  );
+}
+
+export function ProjectsSection({ projects }: { projects: Project[] }) {
+  return (
+    <section
+      id="client-projects"
+      aria-labelledby="client-projects-title"
+      className="mb-6"
+    >
+      <div className="mb-4 flex items-baseline gap-3">
+        <h2
+          id="client-projects-title"
+          className="text-heading-2 text-text-primary"
+        >
+          {cs.projectsTitle}
+        </h2>
+        <p className="text-caption text-text-muted">
+          {cs.projectsMeta(projects.length)}
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-6">
+        {projects.map((p) => (
+          <ProjectCard key={p.projectId} project={p} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// Count per status, sorted by count (high first), then by name; no status counts as "No status".
+export function statusCounts(projects: Project[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const p of projects) {
+    const s = p.status ?? cs.noStatus;
+    counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+export function TeamosSummary({ projects }: { projects: Project[] }) {
+  return (
+    <div>
+      <p className="text-body font-medium text-text-primary">
+        {cs.projectCount(projects.length)}
+      </p>
+      <ul className="my-3 space-y-1">
+        {statusCounts(projects).map(([status, n]) => (
+          <li
+            key={status}
+            className="flex justify-between text-body text-text-secondary"
+          >
+            <span>{status}</span>
+            <span className="font-mono">{n}</span>
+          </li>
+        ))}
+      </ul>
+      <a className="text-body text-text-link underline" href="#client-projects">
+        {cs.seeAllProjects}
+      </a>
+    </div>
+  );
+}
