@@ -61,7 +61,8 @@ for (const [label, viewport, scale] of [
       const page = await context.newPage();
       await mockApi(page, state);
       await page.goto('/admin/data-sources');
-      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      // The screen reader copy in the live region comes first; the visible Alert is last.
+      await expect(page.getByText(text, { exact: true }).last()).toBeVisible();
       await page.screenshot({
         path: `test-results/screens/aiad-378-${state}-${label}.png`,
       });
@@ -81,6 +82,6 @@ test('[REQ-094] [REQ-076] "Try again" works by keyboard, and the page has no ser
   for (let i = 0; i < 30 && !(await retry.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(retry).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('AIAD creates the standard dashboards after the first import.')).toBeVisible();
+  await expect(page.getByText('AIAD creates the standard dashboards after the first import.').last()).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
 });
