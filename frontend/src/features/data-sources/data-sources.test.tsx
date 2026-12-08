@@ -154,3 +154,10 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   await screen.findByRole('heading', { level: 1, name: 'Data sources' });
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
 });
+
+it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
+  fakeApi();
+  renderPage();
+  const link = await screen.findByRole('link', { name: 'Map clients' });
+  expect(link).toHaveAttribute('href', '/admin/mapping/clients');
+});

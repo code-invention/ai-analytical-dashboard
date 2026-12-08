@@ -16,6 +16,7 @@ const entityNames: Record<string, string> = {
 export const dataSourcesStrings = {
   title: 'Data sources',
   meta: 'Connect your tools and check that each source syncs.',
+  mapClients: 'Map clients',
   sourceName: (source: SourceId) => sourceNames[source],
   statusNotConnected: 'Not connected',
   statusConnected: 'Connected',

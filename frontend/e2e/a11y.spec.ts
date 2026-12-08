@@ -112,6 +112,20 @@ async function mockApi(page: Page) {
   await page.route('**/api/query', (route) => route.fulfill({ json: { results: [] } }));
 }
 
+async function mockRegistry(page: Page) {
+  const clients = [
+    { id: 'c1', name: 'Fabrikam Demo GmbH', links: [{ source: 'hubspot', sourceId: 'h1', name: 'Fabrikam Demo' }] },
+  ];
+  const unlinked = [
+    { source: 'hubspot', sourceId: 'h2', name: 'Adventure Demo Ltd' },
+    { source: 'notion', sourceId: 'n1', name: 'Tailspin Demo' },
+  ];
+  await page.route('**/api/admin/registry/clients/unlinked-records', (route) => route.fulfill({ json: unlinked }));
+  await page.route('**/api/admin/registry/clients', (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 201, json: {} }) : route.fulfill({ json: clients }),
+  );
+}
+
 function routePaths(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const file = join(dir, name);
@@ -139,6 +153,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
+      await mockRegistry(page);
     }
     if ('signedInWithoutGroup' in rest)
       await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
@@ -174,4 +189,20 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
   await expect(first).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
+});
+
+test('[REQ-017] [REQ-076] the Create client buttons of the clients screen work with the keyboard', async ({ page }) => {
+  await mockApi(page);
+  const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+  await page.route('**/api/me', (route) => route.fulfill({ json: me }));
+  await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
+  await mockRegistry(page);
+  await page.goto('/admin/mapping/clients');
+  const first = page.getByRole('button', { name: 'Create client from Adventure Demo Ltd' });
+  const second = page.getByRole('button', { name: 'Create client from Tailspin Demo' });
+  await first.focus();
+  await page.keyboard.press('Tab');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
 });
