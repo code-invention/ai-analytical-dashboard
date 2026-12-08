@@ -28,7 +28,7 @@ Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-01
 
 ## Acceptance checks
 - Given a signed-in Admin, when they open `/admin/mapping/clients`, then the screen shows the client link suggestions with the AIAD record, the source record, the reason and the confidence (REQ-017).
-- Given a user without the Admin role, when they open the route, then the Admin guard of the Data sources page applies and the screen shows no suggestions (REQ-017).
+- Given a user without the Admin role, when they open the route, then the screen shows the "Only Admins" message, sends no `/api/admin` request and shows no suggestions (REQ-017).
 - Given a suggestion, when the Admin confirms it, then it leaves the list and a message says that the record is linked to the client; a rejected one leaves the list (REQ-017).
 - Given two suggestions that link two records of one source to one client, when the Admin confirms both, then both links are stored (REQ-017, many-to-many).
 - Given a confirm or reject that answers 404 or 409, then the list reloads and a plain message explains it.
