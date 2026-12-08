@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 4060
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
 ---
 ## Goal
 The TeamOS sync stores a short Project Overview and the Team table (role, name, responsibilities) of each project page, and Client 360 shows them per project. No contact email is stored or shown.

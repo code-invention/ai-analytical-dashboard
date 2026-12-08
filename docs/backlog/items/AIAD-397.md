@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 4050
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
 ---
 ## Goal
 The TeamOS sync stores the start date and the link properties of each project, and Client 360 shows them per project, as links only when the URL is http or https.
