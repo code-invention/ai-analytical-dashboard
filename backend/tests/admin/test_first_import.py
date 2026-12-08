@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_credentials import BODY, CREDS, A, _app, _client, _stored
+from aiad.sync.queue import enqueue
 
 SYNC = "/api/admin/connectors/moco/sync"
 WINDOW = "/api/admin/connectors/first-import-window"
@@ -23,6 +24,13 @@ CLOSE = datetime(2026, 12, 8, 17, 0, tzinfo=UTC)  # 18:00 Berlin
 
 def _at(monkeypatch: pytest.MonkeyPatch, now: datetime) -> None:
     monkeypatch.setattr("aiad.admin.connectors._now", lambda: now)
+
+
+def _assert_due_now(jobs: list[Any]) -> None:
+    """One queued low-lane job whose run_after is database time, not later than now."""
+    assert [(lane, status) for lane, status, _ in jobs] == [("low", "queued")]
+    assert jobs[0][2] <= datetime.now(UTC)
+    assert jobs[0][2] != CLOSE
 
 
 def _exec(url: str, sql: str, **params: Any) -> None:
@@ -77,7 +85,7 @@ async def test_req092_start_now_on_a_first_import_queues_one_low_job_and_one_aud
     async with _client(_app(app_engine, A)) as client:
         response = await _post(client, startNow=True)
     assert (response.status_code, response.json()) == (202, {"queued": True})
-    assert _stored(migrated_url, JOBS) == [("low", "queued", MORNING)]
+    _assert_due_now(_stored(migrated_url, JOBS))
     assert _stored(migrated_url, AUDIT) == [("connector.import_started_now", "source=moco")]
 
 
@@ -92,7 +100,7 @@ async def test_req092_start_now_moves_a_waiting_job_and_keeps_one_job(
         assert (await _post(client)).status_code == 202
         response = await client.post(SYNC, json={"startNow": True})
     assert (response.status_code, response.json()) == (202, {"queued": False})
-    assert _stored(migrated_url, JOBS) == [("low", "queued", MORNING)]
+    _assert_due_now(_stored(migrated_url, JOBS))
     assert len(_stored(migrated_url, AUDIT)) == 1
 
 
@@ -176,6 +184,7 @@ async def test_req092_first_import_window_needs_an_admin(app_engine: AsyncEngine
         assert (await client.get(WINDOW)).status_code == 403
 
 
+@pytest.mark.integration
 @pytest.mark.req("REQ-092")
 @pytest.mark.req("REQ-012")
 async def test_req092_summer_business_hours_use_utc_plus_2(
@@ -192,3 +201,23 @@ async def test_req092_summer_business_hours_use_utc_plus_2(
     assert datetime.fromisoformat(inside["startsAt"]) == datetime(2026, 7, 8, 16, 0, tzinfo=UTC)
     assert inside["startsAt"].endswith("+02:00")
     assert outside["insideBusinessHours"] is False
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-092")
+async def test_req092_a_job_queued_during_start_now_is_moved_to_now(
+    app_engine: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A normal queue wins the insert race: start-now still moves its job and audits."""
+    real = enqueue
+
+    async def interleaved(*args: Any, **kwargs: Any) -> bool:
+        await real(*args, **{**kwargs, "run_after": CLOSE})
+        return False  # the dedupe key conflicted
+
+    monkeypatch.setattr("aiad.sync.backfill.enqueue", interleaved)
+    async with _client(_app(app_engine, A)) as client:
+        response = await _post(client, startNow=True)
+    assert (response.status_code, response.json()) == (202, {"queued": False})
+    _assert_due_now(_stored(migrated_url, JOBS))
+    assert len(_stored(migrated_url, AUDIT)) == 1

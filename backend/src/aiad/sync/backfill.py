@@ -73,6 +73,15 @@ def preferred_start(now: datetime, window: Window) -> datetime | None:
     return None
 
 
+# One backfill start per (tenant, source) at a time: a normal queue and a start-now cannot
+# interleave. A run that ends during the checks is caught by the re-check before the enqueue.
+_LOCK = text("SELECT pg_advisory_xact_lock(hashtext(:k))")
+
+
+async def _lock_start(session: AsyncSession, tenant_id: str, source: str) -> None:
+    await session.execute(_LOCK, {"k": f"backfill-start:{tenant_id}:{source}"})
+
+
 async def queue_backfill(
     session: AsyncSession, tenant_id: str, source: str, now: datetime, window: Window
 ) -> bool:
@@ -80,6 +89,7 @@ async def queue_backfill(
 
     The cursor table references the connector row, so the row is created here if missing.
     """
+    await _lock_start(session, tenant_id, source)
     await session.execute(_ENSURE_CONNECTOR, {"t": tenant_id, "s": source})
     return await enqueue(
         session,
@@ -98,7 +108,7 @@ _FIRST_IMPORT_DONE = text(
 )
 # A waiting job keeps its row, so "Finish" then "Start now" still leaves one job.
 _MOVE_WAITING = text(
-    "UPDATE app.job SET run_after = :now WHERE tenant_id = :t AND kind = :kind"
+    "UPDATE app.job SET run_after = now() WHERE tenant_id = :t AND kind = :kind"
     " AND dedupe_key = :key AND status = 'queued' RETURNING id"
 )
 _RUNNING = text(
@@ -106,29 +116,28 @@ _RUNNING = text(
     " AND status = 'running' LIMIT 1"
 )
 
-# One start-now request per (tenant, source) at a time, so the checks below cannot interleave
-# with another request; a worker finishing a run is the remaining race and only ends it sooner.
-_LOCK = text("SELECT pg_advisory_xact_lock(hashtext(:k))")
-
 StartNow = Literal["queued", "moved", "exists", "not_first_import", "running"]
 
 
-async def start_backfill_now(
-    session: AsyncSession, tenant_id: str, source: str, now: datetime
-) -> StartNow:
+async def start_backfill_now(session: AsyncSession, tenant_id: str, source: str) -> StartNow:
     """Run the first backfill of a source at once, inside business hours too (REQ-092).
 
-    Queues the low-lane job with `run_after = now`, or moves a waiting job to now. A source
-    with a successful backfill is not a first import, and a running backfill cannot start again.
+    Queues the low-lane job with `run_after = now()` (database time), or moves a waiting job
+    to now. A source with a successful backfill is not a first import, and a running backfill
+    cannot start again.
     """
     key = {"t": tenant_id, "kind": BACKFILL, "key": f"backfill:{source}"}
-    await session.execute(_LOCK, {"k": f"backfill-start:{tenant_id}:{source}"})
-    if (await session.execute(_FIRST_IMPORT_DONE, {"t": tenant_id, "s": source})).first():
+    done = {"t": tenant_id, "s": source}
+    await _lock_start(session, tenant_id, source)
+    if (await session.execute(_FIRST_IMPORT_DONE, done)).first():
         return "not_first_import"
-    if (await session.execute(_MOVE_WAITING, {**key, "now": now})).first():
+    if (await session.execute(_MOVE_WAITING, key)).first():
         return "moved"
     if (await session.execute(_RUNNING, key)).first():
         return "running"
+    # A run that finished after the first check leaves no running job: look again.
+    if (await session.execute(_FIRST_IMPORT_DONE, done)).first():
+        return "not_first_import"
     await session.execute(_ENSURE_CONNECTOR, {"t": tenant_id, "s": source})
     created = await enqueue(
         session,
@@ -137,9 +146,13 @@ async def start_backfill_now(
         "low",
         payload={"source": source},
         dedupe_key=f"backfill:{source}",
-        run_after=now,
     )
-    return "queued" if created else "exists"
+    if created:
+        return "queued"
+    # An open job appeared anyway: make sure a waiting one starts now.
+    if (await session.execute(_MOVE_WAITING, key)).first():
+        return "moved"
+    return "exists"
 
 
 async def run_backfill(

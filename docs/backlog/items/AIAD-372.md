@@ -15,7 +15,7 @@ pr: https://github.com/code-invention/ai-analytical-dashboard/pull/280
 ## Goal
 An Admin can start the first import of a source at once; every other backfill keeps the quiet-hours rule.
 
-Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-092, REQ-007, REQ-011, REQ-012, REQ-002 · Risk: risk:medium · Estimate: S · Sprint: 2 (rank 321) · Branch: `feat/AIAD-372-first-import-start-now` · Approx. lines: 160 · Tokens: ≈0.6M
+Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-092, REQ-007, REQ-011, REQ-012, REQ-002 · Risk: risk:high · Estimate: S · Sprint: 2 (rank 321) · Branch: `feat/AIAD-372-first-import-start-now` · Approx. lines: 160 · Tokens: ≈0.6M
 
 ## Areas likely touched
 - `backend/src/aiad/sync/backfill.py`

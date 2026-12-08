@@ -174,6 +174,11 @@ async def test_req092_app_role_moves_only_own_queued_job(
         for key in ("other", "own-running", "own-other-kind"):  # (a) (b) and least privilege
             async with tenant_session(engine, ctx) as session:
                 assert (await session.execute(move, {"k": key})).all() == []
+        with pytest.raises(DBAPIError):  # a time in the future is refused
+            async with tenant_session(engine, ctx) as session:
+                await session.execute(
+                    text("UPDATE app.job SET run_after = now() + interval '1 day'")
+                )
         with pytest.raises(DBAPIError):  # (c) only run_after is granted
             async with tenant_session(engine, ctx) as session:
                 await session.execute(text("UPDATE app.job SET status = 'done'"))

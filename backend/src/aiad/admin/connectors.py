@@ -301,7 +301,7 @@ async def queue_sync(
             409, "No credentials", "Save credentials for this source first.", request.url.path
         )
     if body.startNow:
-        outcome = await start_backfill_now(session, tenant, source, _now())
+        outcome = await start_backfill_now(session, tenant, source)
         if outcome in ("not_first_import", "running"):
             detail = (
                 "This source already has a finished import."

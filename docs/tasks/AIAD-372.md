@@ -1,7 +1,7 @@
 # AIAD-372: Start the first import after business hours or now (OQ-51 a), with audit
 
 **Story:** AIAD-357 · **Requirement IDs:** REQ-092, REQ-007, REQ-011, REQ-012, REQ-002 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 321)
-**Risk:** risk:medium — It changes when a backfill runs inside business hours (shared source quota). The quota share and the job priority do not change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — It changes when a backfill runs inside business hours (shared source quota). The quota share and the job priority do not change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-367
 **Branch:** `feat/AIAD-372-first-import-start-now` off `development` · **Approx. changed lines:** 160
 **Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
