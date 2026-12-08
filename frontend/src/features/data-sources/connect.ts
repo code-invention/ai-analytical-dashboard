@@ -75,7 +75,7 @@ export async function connectSource(source: SourceId, values: FormValues): Promi
         errors?: { field: FieldName; message: string }[];
       };
       const byField: FieldErrors = {};
-      for (const e of errors ?? []) if (e.field in MAX_LENGTH) byField[e.field] = e.message;
+      for (const e of errors ?? []) if (SOURCE_FIELDS[source].includes(e.field)) byField[e.field] = e.message;
       // An error with no field of ours (for example a value over max_length) is a plain failure.
       if (!Object.keys(byField).length) return { kind: 'failed' };
       return { kind: 'invalid', errors: byField };

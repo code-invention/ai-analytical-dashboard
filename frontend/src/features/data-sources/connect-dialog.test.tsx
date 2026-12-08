@@ -112,7 +112,8 @@ it('[REQ-089] step 1 shows only the fields of the source, each with help text an
     expect(dialog.querySelectorAll('input')).toHaveLength(labels.length);
     for (const label of labels) {
       const input = within(dialog).getByLabelText(label);
-      expect(input).toHaveAttribute('autocomplete', 'off');
+      expect(input.getAttribute('autocomplete')).toMatch(/^(off|new-password)$/);
+      if (input.getAttribute('name') === 'secret') expect(input).toHaveAttribute('data-1p-ignore');
       expect(input).toHaveAccessibleDescription(/\S/);
     }
     expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
@@ -327,6 +328,19 @@ it('[REQ-076] Escape and Close do nothing while the test runs, and a pass after 
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   release();
   expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const hubspot = screen.getByRole('heading', { name: 'HubSpot' }).closest('div.rounded-lg') as HTMLElement;
+  await waitFor(() => expect(within(hubspot).getByText('Connected')).toBeInTheDocument());
+});
+
+it('[REQ-089] a 422 that names a field the form does not show gives the plain failure message', async () => {
+  setup([{ status: 422, body: { errors: [{ field: 'account', message: 'Not allowed.' }] } }]);
+  const { dialog } = await open('MOCO');
+  await userEvent.type(within(dialog).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(dialog).getByLabelText('API key'), 'abc');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('AIAD could not run the test. Try again in a moment.')).toBeInTheDocument();
 });
 
 it('[REQ-076] "Keep editing" on the failed step puts the focus on the step heading', async () => {

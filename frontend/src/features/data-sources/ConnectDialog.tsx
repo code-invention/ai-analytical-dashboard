@@ -255,7 +255,9 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
           id={id}
           name={name}
           type={secret && !shown ? 'password' : name === 'account' ? 'email' : 'text'}
-          autoComplete="off"
+          autoComplete={secret ? 'new-password' : 'off'}
+          data-1p-ignore={secret ? true : undefined}
+          data-lpignore={secret ? 'true' : undefined}
           spellCheck={false}
           maxLength={MAX_LENGTH[name]}
           value={value}
