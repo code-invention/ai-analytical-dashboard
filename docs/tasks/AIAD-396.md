@@ -1,6 +1,6 @@
 # AIAD-396: Show every TeamOS project of a client on Client 360, with a clear empty state
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-005, REQ-077 · **Labels:** backend, frontend · **Estimate:** S · **Sprint:** 2 (rank 321.5, right after AIAD-372)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-005, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2 (rank 321.5, right after AIAD-372)
 **Risk:** risk:high — It adds an Alembic migration (it replaces a curated view). No data moves. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-396-client360-teamos-projects` off `development` · **Approx. changed lines:** 220 (tests included)
@@ -30,7 +30,7 @@ Client 360 lists every TeamOS project whose Client property names the client: na
 - Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
 
 ## Out of scope
-- Project link properties and start date (AIAD-397). Overview and team table (AIAD-398).
+- Project link properties and start date (AIAD-397). Page sections (AIAD-398). Team table (AIAD-399).
 - The page of an optional TeamOS clients database (`clientsDatabaseId`). The view now shows project pages only.
 
 ## Done when

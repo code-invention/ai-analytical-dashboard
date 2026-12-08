@@ -9,14 +9,14 @@ labels:
   - frontend
   - risk:high
   - sprint-2
-estimate: S
+estimate: M
 rank: 321.5
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
 ---
 ## Goal
 Client 360 lists every TeamOS project whose Client property names the client (name, status, last-edited date, link to the project page), and the TeamOS card has a clear empty state.
 
-Brief: [docs/tasks/AIAD-396.md](../../tasks/AIAD-396.md) · Requirements: REQ-030, REQ-005, REQ-077 · Risk: risk:high · Estimate: S · Sprint: 2 (rank 321.5, right after AIAD-372) · Branch: `fix/AIAD-396-client360-teamos-projects` · Approx. lines: 220 · Tokens: ≈0.7M
+Brief: [docs/tasks/AIAD-396.md](../../tasks/AIAD-396.md) · Requirements: REQ-030, REQ-005, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 2 (rank 321.5, right after AIAD-372) · Branch: `fix/AIAD-396-client360-teamos-projects` · Approx. lines: 220 · Tokens: ≈0.7M
 
 ## Areas likely touched
 - `backend/migrations/versions/0038_v_client_360_teamos_projects.py` (new; 0037 is the head on `development` at 9b02adf, and the sprint-2 tasks before it add no migration)

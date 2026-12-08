@@ -26,7 +26,7 @@ The TeamOS sync stores the start date and seven link properties of each project 
 - No new runtime dependency (use `urllib.parse`). Do not change a Tech Lead merge path.
 
 ## Out of scope
-- Overview and team table (AIAD-398). A config for other property names.
+- Page sections (AIAD-398) and team table (AIAD-399). A config for other property names.
 
 ## Done when
 - [ ] Given a project row with all eight properties, when the sync runs, then `core.project` holds the start date and the seven links (REQ-005).

@@ -511,7 +511,8 @@ The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this plannin
 **Pause and cap.** The sprint pauses at 64M (80% of 80M). That is near rank 315. The Orchestrator then asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈79.2M, near the 80M cap. So the plan has a cut line (Tech Lead 2026-12-07 via main session: Q7 yes, cut line at rank 328):
 
 - **Committed:** ranks up to 328 (≈76.1M).
-- **Moves out first if sprint 2 gets too full** (to the top of sprint 3, in this order): AIAD-191 client mapping (≈1.3M), then AIAD-378 and AIAD-377 standard dashboards (≈1.8M), then AIAD-376 and AIAD-375 Review clients (≈2.6M). The Orchestrator moves them when the measured spend passes 76M, or earlier when the Tech Lead decides at the 64M pause.
+- **Changed 2026-12-08 (Tech Lead 2026-12-08 via main session):** the sprint-2 limits went up by 30M (cap 110M, pause 108M, cut line 106M; PR #277). Nothing moves out of sprint 2: AIAD-191 and the rows below stay. The next bullet is kept as history only.
+- **Was: moves out first if sprint 2 gets too full** (to the top of sprint 3, in this order): AIAD-191 client mapping (≈1.3M), then AIAD-378 and AIAD-377 standard dashboards (≈1.8M), then AIAD-376 and AIAD-375 Review clients (≈2.6M). The Orchestrator moves them when the measured spend passes 76M, or earlier when the Tech Lead decides at the 64M pause.
 - **Moved now (Tech Lead 2026-12-07 via main session: Q7):** AIAD-189 and AIAD-190 (Could, waiting for AIAD-188) from sprint 2 to sprint 3 (ranks 3390 and 3400).
 
 ### Sprint 3 (Data sources part, ranks 2901 and later, before the rest of sprint 3)
@@ -577,10 +578,19 @@ The Tech Lead raised a Client 360 gap on 2026-12-08. A TeamOS project is a clien
 
 | Rank | Key | Title | Risk | Est. | Depends on | ≈ lines | ≈ tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 321.5 (sprint 2) | AIAD-396 | Show every TeamOS project of a client on Client 360, with a clear empty state | risk:high | S | none | 220 | 0.7M |
+| 321.5 (sprint 2) | AIAD-396 | Show every TeamOS project of a client on Client 360, with a clear empty state | risk:high | M | none | 220 | 0.7M |
 | 4050 (sprint 3) | AIAD-397 | Sync the TeamOS project link properties and show them per project on Client 360 | risk:high | M | AIAD-396 | 350 | 1.2M |
-| 4060 (sprint 3) | AIAD-398 | Show the project overview and the team table per TeamOS project on Client 360 | risk:high | M | AIAD-397 | 380 | 1.4M |
+| 4060 (sprint 3) | AIAD-398 | Show the overview, success criteria and business value per TeamOS project on Client 360 | risk:high | M | AIAD-397 | 340 | 1.3M |
+| 4061 (sprint 3) | AIAD-399 | Show the team table (all rows, no contact email) per TeamOS project on Client 360 | risk:high | M | AIAD-398 | 330 | 1.3M |
 
-- AIAD-396 adds ≈0.7M to sprint 2. Every sprint-2 row after rank 321 moves up by ≈0.7M in the cumulative column above.
-- Migrations are serial: AIAD-396 uses 0038 (0037 is the head; AIAD-352 and AIAD-372 add none), AIAD-397 and AIAD-398 take the next free numbers. The dependency chain keeps them in order.
-- AIAD-398 stores team member names (personal data). It adds the §9 PII inventory row. The contact email is not stored or shown unless the Tech Lead decides otherwise.
+- AIAD-396 adds ≈0.7M to sprint 2. Every sprint-2 row after rank 321 moves up by ≈0.7M in the cumulative column above (≈79.9M at the end), well under the new 106M cut line.
+- Migrations are serial: AIAD-396 uses 0038 (0037 is the head; AIAD-352 and AIAD-372 add none), AIAD-397, AIAD-398 and AIAD-399 take the next free numbers. The dependency chain keeps them in order.
+- AIAD-399 stores team member names (personal data). It adds the §9 PII inventory row. AIAD-398 adds its page-text columns to the existing §9 "TeamOS page text" row.
+
+### Tech Lead decisions (Client 360 TeamOS projects, Tech Lead 2026-12-08 via main session)
+
+1. Contact email: AIAD does not store or show it.
+2. Team table: keep all rows, client staff included (names, roles, responsibilities). AIAD-399 and its §9 PII inventory row say so.
+3. Success Criteria and Business Value: added. AIAD-398 then exceeded one PR (≈480 lines), so it is split: AIAD-398 has the three text sections (M, ≈340 lines), and the new AIAD-399 has the team table (M, ≈330 lines, sprint 3, rank 4061, right after AIAD-398).
+4. The TeamOS card shows only projects, no page from a separate clients database.
+5. AIAD-396 stays in sprint 2, with estimate M (≈220 lines). The sprint-2 limits went up by 30M (PR #277), so nothing moves out, AIAD-191 included.
