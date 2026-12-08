@@ -5,6 +5,9 @@ owner, takes the tenant only from the session (never an argument), creates a das
 none with that title and owner exists, and shares it with every Management user of the tenant.
 Only aiad_worker may execute it (REQ-052).
 
+A second function counts the prebuilt dashboards of the session tenant for the Admin state
+endpoint: row-level security hides every dashboard from an Admin, and the count shows no row.
+
 Revision ID: 0041
 Revises: 0040
 """
@@ -60,12 +63,32 @@ END
 $$;
 """  # noqa: S608
 
+_COUNT = "app.prebuilt_dashboard_count()"
+_COUNT_FUNCTION = f"""
+CREATE FUNCTION {_COUNT} RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  IF {_TENANT} IS NULL OR ('admin' = ANY({_ROLE})) IS NOT TRUE THEN
+    RAISE EXCEPTION 'role admin required' USING ERRCODE = '42501';
+  END IF;
+  RETURN (SELECT count(*)::int FROM app.dashboard d
+          JOIN app.user_account o ON o.tenant_id = d.tenant_id AND o.user_id = d.owner_id
+          WHERE d.tenant_id = {_TENANT} AND o.entra_object_id = 'system:prebuilt-dashboards');
+END
+$$;
+"""  # noqa: S608
+
 
 def upgrade() -> None:
     op.execute(_FUNCTION)
     op.execute(f"REVOKE ALL ON FUNCTION {_SIGNATURE} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {_SIGNATURE} TO aiad_worker")
+    op.execute(_COUNT_FUNCTION)
+    op.execute(f"REVOKE ALL ON FUNCTION {_COUNT} FROM PUBLIC")
+    op.execute(f"GRANT EXECUTE ON FUNCTION {_COUNT} TO aiad_app")
 
 
 def downgrade() -> None:
+    op.execute(f"DROP FUNCTION IF EXISTS {_COUNT}")
     op.execute(f"DROP FUNCTION IF EXISTS {_SIGNATURE}")

@@ -1,4 +1,5 @@
-"""Prebuilt dashboards shipped as spec JSON and loaded by `aiad seed-dashboards` (AIAD-184).
+"""Prebuilt dashboards shipped as spec JSON and loaded by `aiad seed-dashboards` (AIAD-184)
+and created by the `dashboards.seed` job (AIAD-377).
 
 The owner is a system user without roles, so nobody edits the dashboard. Every Management user
 of the tenant gets a view-only share. Run the command again to share it with new users.
@@ -6,13 +7,15 @@ of the tenant gets a view-only share. Run the command again to share it with new
 
 import json
 from importlib import resources
+from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.dashboards.spec import WidgetSpec
 
 SYSTEM_OBJECT_ID = "system:prebuilt-dashboards"
+PREBUILT_COUNT = 2  # Management Overview and Capacity and Delivery
 
 
 def _load(file: str) -> tuple[str, list[WidgetSpec]]:
@@ -26,6 +29,36 @@ def load_management_overview() -> tuple[str, list[WidgetSpec]]:
 
 def load_capacity_delivery() -> tuple[str, list[WidgetSpec]]:
     return _load("capacity_delivery.json")
+
+
+def place_widgets(widgets: list[WidgetSpec]) -> list[dict[str, Any]]:
+    """Pack the widgets left to right, wrapping at the 12 columns of the grid."""
+    placed: list[dict[str, Any]] = []
+    x = y = row_h = 0
+    for widget in widgets:
+        w, h = widget.layout.w, widget.layout.h
+        if x + w > 12:
+            x, y, row_h = 0, y + row_h, 0
+        placed.append({"spec": widget.model_dump(mode="json"), "x": x, "y": y})
+        x, row_h = x + w, max(row_h, h)
+    return placed
+
+
+_ENSURE = text("SELECT app.ensure_prebuilt_dashboard(:title, CAST(:widgets AS jsonb))")
+
+
+async def ensure_prebuilt_dashboards(session: AsyncSession) -> list[str]:
+    """Create each missing prebuilt dashboard of the session tenant; return the new titles.
+
+    Runs as aiad_worker through the SECURITY DEFINER function (AIAD-377). Never resets.
+    """
+    created: list[str] = []
+    for title, widgets in (load_management_overview(), load_capacity_delivery()):
+        if await session.scalar(
+            _ENSURE, {"title": title, "widgets": json.dumps(place_widgets(widgets))}
+        ):
+            created.append(title)
+    return created
 
 
 async def seed_management_overview(engine: AsyncEngine, tenant: str) -> int:
@@ -73,20 +106,19 @@ async def _seed(engine: AsyncEngine, tenant: str, title: str, widgets: list[Widg
             ),
             {"t": tenant, "o": owner, "title": title},
         )
-        # Pack the widgets left to right, wrapping at the 12 columns of the grid.
-        x = y = row_h = 0
-        for widget in widgets:
-            w, h = widget.layout.w, widget.layout.h
-            if x + w > 12:
-                x, y, row_h = 0, y + row_h, 0
+        for placed in place_widgets(widgets):
             await conn.execute(
                 text(
                     "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y)"
                     " VALUES (:t, :d, CAST(:spec AS jsonb), :x, :y)"
                 ),
-                {"t": tenant, "d": dashboard, "spec": widget.model_dump_json(), "x": x, "y": y},
+                {
+                    "t": tenant,
+                    "d": dashboard,
+                    **placed,
+                    "spec": json.dumps(placed["spec"]),
+                },
             )
-            x, row_h = x + w, max(row_h, h)
         shared = await conn.execute(
             text(
                 "INSERT INTO app.dashboard_share (tenant_id, dashboard_id, owner_id, user_id)"

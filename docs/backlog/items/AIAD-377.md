@@ -2,7 +2,7 @@
 key: AIAD-377
 type: task
 title: Create the standard dashboards automatically after the first successful import
-status: ready
+status: in_progress
 parent: AIAD-359
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-377.md](../../tasks/AIAD-377.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-08: ready -> in_progress

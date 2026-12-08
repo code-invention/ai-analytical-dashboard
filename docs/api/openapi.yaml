@@ -1193,6 +1193,38 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/admin/prebuilt-dashboards:
+    get:
+      tags: [admin-connectors]
+      summary: State of the standard dashboards of the tenant (REQ-094)
+      responses:
+        "200":
+          description: "none: not created and no job; pending: a job is open; created: both exist; failed: the last job failed"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { type: string, enum: [none, pending, created, failed] }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/admin/prebuilt-dashboards/retry:
+    post:
+      tags: [admin-connectors]
+      summary: Queue the job that creates the standard dashboards (REQ-094)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { type: string, enum: [pending] }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: A job is already open, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
   /api/admin/teamos/excluded-pages:
     get:
       tags: [admin-connectors]

@@ -17,6 +17,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
 from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.hooks import HOOKS, SourceHooks, close_run
 from aiad.sync.queue import Job, enqueue
@@ -206,6 +207,12 @@ async def run_backfill(
                 await close_run(session, tenant_id, source, _CLEAR_CURSOR)
 
             await run_job(engine, tenant_id, close)
+
+    # The run row is closed as success when the block above ends without an error.
+    async def queue_seed(session: AsyncSession) -> None:
+        await enqueue(session, tenant_id, SEED_DASHBOARDS, "low", dedupe_key=SEED_DASHBOARDS)
+
+    await run_job(engine, tenant_id, queue_seed)
 
 
 def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:
