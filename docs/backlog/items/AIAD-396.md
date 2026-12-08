@@ -2,7 +2,7 @@
 key: AIAD-396
 type: task
 title: Show every TeamOS project of a client on Client 360, with a clear empty state
-status: ready
+status: done
 parent: AIAD-42
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 321.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/281
 ---
 ## Goal
 Client 360 lists every TeamOS project whose Client property names the client (name, status, last-edited date, link to the project page), and the TeamOS card has a clear empty state.
@@ -36,3 +37,6 @@ Brief: [docs/tasks/AIAD-396.md](../../tasks/AIAD-396.md) · Requirements: REQ-03
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done

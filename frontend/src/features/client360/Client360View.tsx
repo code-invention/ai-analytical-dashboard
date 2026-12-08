@@ -141,28 +141,33 @@ export function Client360View({ clientId }: { clientId: string }) {
           )}
         </SectionCard>
         <SectionCard title={cs.teamosTitle} source={cs.sources.teamos} section={c.teamos}>
-          {(t) => (
-            <ul className="space-y-2">
-              {t.pages.map((p, i) => (
-                <li key={`${p.title}:${i}`} className="text-body">
-                  {safeHref(p.url) ? (
-                    <a
-                      className="text-text-link underline"
-                      href={safeHref(p.url) ?? undefined}
-                      aria-label={cs.openLink(p.title)}
-                    >
-                      {p.title}
-                    </a>
-                  ) : (
-                    p.title
-                  )}
-                  {p.lastEditedAt && (
-                    <span className="block text-caption text-text-muted">{cs.edited(p.lastEditedAt.slice(0, 10))}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          {(t) =>
+            t.projects.length === 0 ? (
+              <p className="text-body text-text-muted">{cs.teamosEmpty}</p>
+            ) : (
+              <ul className="space-y-2">
+                {t.projects.map((p) => (
+                  <li key={p.projectId} className="text-body">
+                    {safeHref(p.url) ? (
+                      <a
+                        className="text-text-link underline"
+                        href={safeHref(p.url) ?? undefined}
+                        aria-label={cs.openLink(p.name)}
+                      >
+                        {p.name}
+                      </a>
+                    ) : (
+                      p.name
+                    )}
+                    {p.status && <span className="block text-caption text-text-muted">{cs.projectStatus(p.status)}</span>}
+                    {p.lastEditedAt && (
+                      <span className="block text-caption text-text-muted">{cs.edited(p.lastEditedAt.slice(0, 10))}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
         </SectionCard>
       </div>
       {hubspot && (

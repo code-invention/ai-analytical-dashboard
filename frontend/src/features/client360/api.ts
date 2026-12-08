@@ -41,7 +41,13 @@ export interface Client360 {
     }[];
   }>;
   teamos: Section<{
-    pages: { title: string; url: string | null; lastEditedAt: string | null }[];
+    projects: {
+      projectId: string;
+      name: string;
+      status: string | null;
+      url: string | null;
+      lastEditedAt: string | null;
+    }[];
   }>;
 }
 

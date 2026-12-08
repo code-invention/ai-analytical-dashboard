@@ -30,7 +30,10 @@ export const client360Strings = {
   atRisk: 'At risk',
   linkedStat: 'Linked records',
   linkedStatSub: (n: number) => `${n} ${n === 1 ? 'source' : 'sources'} with data`,
-  teamosTitle: 'TeamOS client page',
+  teamosTitle: 'TeamOS projects',
+  teamosEmpty:
+    'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
+  projectStatus: (status: string) => `Status: ${status}`,
   hoursColumns: ['Person', 'Hours'],
   dealsColumns: ['Deal', 'Stage', 'Amount', 'Close date'],
   deliveryColumns: ['Project', 'Open issues', 'Overdue', 'Overdue share', 'Sprint completion', 'Open bugs'],

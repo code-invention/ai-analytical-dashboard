@@ -53,12 +53,15 @@ const full = {
   },
   teamos: {
     status: 'ok',
-    pages: [
+    projects: [
       {
-        title: 'Client handbook',
-        url: 'https://teamos.example/p/1',
+        projectId: 'p1',
+        name: 'Portal',
+        status: 'Active',
+        url: 'https://www.notion.so/example-portal',
         lastEditedAt: '2026-11-20T10:00:00Z',
       },
+      { projectId: 'p2', name: 'Mobile App', status: 'Planned', url: null, lastEditedAt: null },
     ],
   },
 };
@@ -104,12 +107,17 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
   expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
   expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
   expect(screen.getByText('Renewal')).toBeInTheDocument();
-  expect(screen.getByText('Portal')).toBeInTheDocument();
+  expect(screen.getAllByText('Portal').length).toBeGreaterThan(0);
   expect(screen.getByText('22%')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Open Client handbook in TeamOS' })).toHaveAttribute(
+  const teamos = screen.getByRole('region', { name: 'TeamOS projects' });
+  expect(within(teamos).getByRole('link', { name: 'Open Portal in TeamOS' })).toHaveAttribute(
     'href',
-    'https://teamos.example/p/1',
+    'https://www.notion.so/example-portal',
   );
+  expect(within(teamos).getByText('Mobile App')).toBeInTheDocument();
+  expect(within(teamos).queryByRole('link', { name: /Mobile App/ })).not.toBeInTheDocument();
+  expect(within(teamos).getByText('Status: Active')).toBeInTheDocument();
+  expect(within(teamos).getByText('Status: Planned')).toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
 }, 15000);
 
@@ -128,7 +136,7 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
     'Hours per person (MOCO)',
     'Open deals (HubSpot)',
     'Jira delivery health',
-    'TeamOS client page',
+    'TeamOS projects',
   ]) {
     const section = screen.getByRole('region', { name: title });
     expect(within(section).getByText('No linked record')).toBeInTheDocument();
@@ -168,7 +176,7 @@ it('[REQ-030] without an enabled HubSpot connector the page hides every Deals pa
 it('[REQ-030] without Jira and HubSpot the stat row has 2 cards and the counts leave both out', async () => {
   const links = [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }];
   open({ ...full, links }, 200, on('moco'));
-  await screen.findByRole('region', { name: 'TeamOS client page' });
+  await screen.findByRole('region', { name: 'TeamOS projects' });
   expect(screen.getAllByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveLength(2);
   expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
   expect(screen.getByText('2 of 2 sources linked')).toBeInTheDocument();
@@ -254,7 +262,7 @@ it('[REQ-030] delivery health with no projects shows no word', async () => {
 
 it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async () => {
   open({ ...full, links: [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }] }, 200, null);
-  await screen.findByRole('region', { name: 'TeamOS client page' });
+  await screen.findByRole('region', { name: 'TeamOS projects' });
   expect(screen.queryByText(/Jira|HubSpot|Open deals|Acme HS/)).not.toBeInTheDocument();
   expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
 });
@@ -264,12 +272,22 @@ it('[REQ-030] a 422 for the client id shows the not-found message', async () => 
   expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
-it('[REQ-030] a TeamOS page with a non-http URL shows the plain title, not a link', async () => {
+it('[REQ-030] a linked TeamOS client without projects shows the empty-state text', async () => {
+  const { container } = open({ ...full, teamos: { status: 'ok', projects: [] } });
+  const card = await screen.findByRole('region', { name: 'TeamOS projects' });
+  expect(card).toHaveTextContent(
+    'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
+  );
+  expect(within(card).queryByRole('list')).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a link', async () => {
   open({
     ...full,
     teamos: {
       status: 'ok',
-      pages: [{ title: 'Bad page', url: 'javascript:alert(1)', lastEditedAt: null }],
+      projects: [{ projectId: 'p3', name: 'Bad page', status: null, url: 'javascript:alert(1)', lastEditedAt: null }],
     },
   });
   expect(await screen.findByText('Bad page')).toBeInTheDocument();

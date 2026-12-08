@@ -50,7 +50,25 @@ async function mockApi(page: Page) {
             hours: none,
             deals: none,
             delivery: none,
-            teamos: none,
+            teamos: {
+              status: 'ok',
+              projects: [
+                {
+                  projectId: 'p1',
+                  name: 'Portal',
+                  status: 'Active',
+                  url: 'https://www.notion.so/example-portal',
+                  lastEditedAt: '2026-11-20T10:00:00Z',
+                },
+                {
+                  projectId: 'p2',
+                  name: 'Mobile App',
+                  status: 'Planned',
+                  url: 'https://www.notion.so/example-mobile',
+                  lastEditedAt: null,
+                },
+              ],
+            },
           }
         : [{ id: 'c1', name: 'Fabrikam Demo GmbH' }],
     }),
@@ -130,3 +148,19 @@ for (const { path, h1, ...rest } of ROUTES) {
     if (browserName !== 'firefox') await checkAxe(page);
   });
 }
+
+test('[REQ-030] [REQ-076] the TeamOS project links of Client 360 are reachable with the keyboard', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/clients/c1');
+  const card = page.getByRole('region', { name: 'TeamOS projects' });
+  const first = card.getByRole('link', { name: 'Open Portal in TeamOS' });
+  const second = card.getByRole('link', { name: 'Open Mobile App in TeamOS' });
+  // Start at the top of the page and Tab; the first project link must come before the second.
+  await page.locator('body').click({ position: { x: 0, y: 0 } });
+  for (let i = 0; i < 80 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(second).toBeFocused();
+});
