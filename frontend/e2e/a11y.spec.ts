@@ -61,6 +61,8 @@ async function mockApi(page: Page) {
                   status: 'Active',
                   url: 'https://www.notion.so/example-portal',
                   lastEditedAt: '2026-11-20T10:00:00Z',
+                  startDate: '2026-03-01',
+                  links: { prd: 'https://example.com/prd', figma: 'https://example.com/figma' },
                 },
                 {
                   projectId: 'p2',
@@ -68,6 +70,8 @@ async function mockApi(page: Page) {
                   status: 'Planned',
                   url: 'https://www.notion.so/example-mobile',
                   lastEditedAt: null,
+                  startDate: null,
+                  links: {},
                 },
               ],
             },
@@ -172,6 +176,10 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
   await expect(summary).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(first).toBeFocused();
+  for (const label of ['PRD', 'Figma']) {
+    await page.keyboard.press('Tab');
+    await expect(section.getByRole('link', { name: `Open ${label} of Portal (new tab)` })).toBeFocused();
+  }
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
 });

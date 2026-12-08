@@ -10,7 +10,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,7 +50,8 @@ _DELIVERY = text(
     " WHERE client_id = :id ORDER BY project_name"
 )
 _PROJECTS = text(
-    "SELECT project_id, project_name, status, url, last_edited_at FROM curated.v_client_360_teamos"
+    "SELECT project_id, project_name, status, url, last_edited_at, start_date, links"
+    " FROM curated.v_client_360_teamos"
     " WHERE client_id = :id ORDER BY last_edited_at DESC NULLS LAST, project_name LIMIT :limit"
 )
 _CLIENTS = text(
@@ -66,6 +67,34 @@ def _number(value: Any) -> float | None:
 
 def _iso(value: Any) -> str | None:
     return None if value is None else str(value.isoformat())
+
+
+_LINK_KEYS = (
+    "prd",
+    "figma",
+    "githubBackend",
+    "githubFrontend",
+    "board",
+    "sharedFolder",
+    "teamsChannel",
+)
+
+
+def _links(value: Any) -> dict[str, str]:
+    """Known keys with an http(s) URL only; checked again here, whatever the store holds."""
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, str] = {}
+    for key in _LINK_KEYS:
+        url = value.get(key)
+        if isinstance(url, str) and len(url) <= 2048:
+            try:
+                parts = urlsplit(url)
+            except ValueError:
+                continue
+            if parts.scheme in ("http", "https") and parts.hostname:
+                out[key] = url
+    return out
 
 
 async def list_clients(session: AsyncSession, q: str | None) -> list[dict[str, str]]:
@@ -186,6 +215,8 @@ async def client_360(
                     "status": r.status,
                     "url": r.url,
                     "lastEditedAt": _iso(r.last_edited_at),
+                    "startDate": _iso(r.start_date),
+                    "links": _links(r.links),
                 }
                 for r in rows
             ],

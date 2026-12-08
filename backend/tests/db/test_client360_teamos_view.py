@@ -29,10 +29,23 @@ def test_req030_migration_0039_downgrade_restores_the_0032_teamos_view(
             new = list(conn.execute(text(_COLUMNS)).scalars())
         assert new == [
             "tenant_id", "client_id", "project_id", "project_name", "status", "url",
-            "last_edited_at",
+            "last_edited_at", "start_date", "links",
         ]  # fmt: skip
         with engine.connect() as conn:
             assert tuple(conn.execute(text(_GRANTS)).one()) == (True, True, "aiad_curated_owner")
+        command.downgrade(config, "0041")
+        with engine.connect() as conn:
+            cols = list(conn.execute(text(_COLUMNS)).scalars())
+            links = conn.execute(
+                text(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'core'"
+                    " AND table_name = 'project' AND column_name = 'links'"
+                )
+            ).scalar_one()
+        assert cols == [
+            "tenant_id", "client_id", "project_id", "project_name", "status", "url",
+            "last_edited_at",
+        ] and links == 0  # fmt: skip
         command.downgrade(config, "0038")
         with engine.connect() as conn:
             assert tuple(conn.execute(text(_GRANTS)).one()) == (True, True, "aiad_curated_owner")

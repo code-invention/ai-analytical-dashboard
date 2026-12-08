@@ -11,7 +11,7 @@ later page stays NULL; `map_deferred_links` sets it at run end.
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import structlog
@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.teamos.connector import SOURCE
-from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.connectors.teamos.mapping import ALLOWLISTS, safe_url
 from aiad.model.core import Client, Document, Project
 from aiad.model.raw import Record
 from aiad.sync.contract import RawRecord
@@ -97,6 +97,21 @@ async def _edit_times(
     return {k: v for k, v in (await session.execute(query)).all()}
 
 
+def _date(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _links(value: Any) -> dict[str, str] | None:
+    """The stored links, checked again; None when there is no valid link."""
+    if not isinstance(value, Mapping):
+        return None
+    links = {k: u for k, v in value.items() if (u := safe_url(v)) is not None}
+    return links or None
+
+
 def _derived(row: Mapping[str, Any]) -> bool:
     return str(row["source_id"]).startswith("name:")
 
@@ -145,12 +160,16 @@ async def map_teamos(
             "name": name,
             "status": p.get("status"),
             "client_id": _first(p.get("client_ids"), clients),
+            "start_date": _date(p.get("start_date")),
+            "links": _links(p.get("links")),
         }
         for i, p in items["project"].items()
         if (name := _text(p, "name"))
     ]
     counts.skipped += len(items["project"]) - len(project_rows)
-    await _upsert(session, Project, project_rows, ["name", "status", "client_id"])
+    await _upsert(
+        session, Project, project_rows, ["name", "status", "client_id", "start_date", "links"]
+    )
 
     # A document of a client or project page links to that page's own row.
     wanted = set(items["document"])

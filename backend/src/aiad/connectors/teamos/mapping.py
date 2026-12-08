@@ -11,10 +11,25 @@ excluded list, not when it is a child of one. Only the target page ID is kept, n
 import hashlib
 from collections.abc import Collection, Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 from aiad.admin.excluded_pages import normalize_page_id
 
-PROJECT_FIELDS = frozenset({"name", "client_ids", "status", "team_ids", "roles", "last_edited"})
+# Notion property of a project row -> key in `links` (fixed; no config).
+LINK_PROPERTIES = {
+    "PRD": "prd",
+    "Figma Design": "figma",
+    "GitHub Backend": "githubBackend",
+    "GitHub Frontend": "githubFrontend",
+    "Project Board": "board",
+    "Project Shared Folder": "sharedFolder",
+    "Teams Channel": "teamsChannel",
+}
+PROJECT_FIELDS = frozenset(
+    {"name", "client_ids", "status", "team_ids", "roles", "last_edited", "start_date"}
+    | {f"links.{key}" for key in LINK_PROPERTIES.values()}
+)
+MAX_URL_LENGTH = 2048
 CLIENT_FIELDS = frozenset({"name", "status", "website", "industry", "last_edited"})
 DOCUMENT_FIELDS = frozenset({"title", "url", "last_edited", "kind", "parent_type", "parent_id"})
 ALLOWLISTS: Mapping[str, frozenset[str]] = {
@@ -114,6 +129,52 @@ def client_source_id(database_id: str, name: str) -> str:
     return f"name:{digest[:32]}"
 
 
+def safe_url(value: Any) -> str | None:
+    """The URL if it is absolute http(s) with a host and not too long, else None.
+
+    A personal OneDrive or SharePoint link holds a person's name in its path, so it is dropped.
+    """
+    if not isinstance(value, str):
+        return None
+    url = value.strip()
+    if not url or len(url) > MAX_URL_LENGTH:
+        return None
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not host:
+        return None
+    if host.endswith("-my.sharepoint.com") and parts.path.lower().startswith("/personal/"):
+        return None
+    return url
+
+
+def _link(page: Mapping[str, Any], name: str) -> str | None:
+    """URL of a url, rich_text (first href, else the text) or files (first external) property."""
+    prop = _prop(page, name, "url", "rich_text", "files")
+    kind = prop.get("type")
+    if kind == "url":
+        return safe_url(prop.get("url"))
+    if kind == "rich_text":
+        parts = [p for p in prop.get("rich_text") or [] if isinstance(p, Mapping)]
+        href = next((p["href"] for p in parts if p.get("href")), None)
+        return safe_url(href if href else plain_text(parts))
+    if kind == "files":
+        for item in prop.get("files") or []:
+            external = item.get("external") if isinstance(item, Mapping) else None
+            if isinstance(external, Mapping) and external.get("url"):
+                return safe_url(external["url"])
+    return None
+
+
+def _start_date(page: Mapping[str, Any]) -> str | None:
+    date = _prop(page, "Start Date", "date").get("date")
+    start = date.get("start") if isinstance(date, Mapping) else None
+    return start[:10] if isinstance(start, str) and len(start) >= 10 else None
+
+
 def map_project(
     page: Mapping[str, Any], excluded: Collection[str], client_property: str = "Client"
 ) -> dict[str, Any]:
@@ -128,6 +189,8 @@ def map_project(
         "team_ids": [str(p["id"]) for p in people if isinstance(p, Mapping) and p.get("id")],
         "roles": [str(r["name"]) for r in roles if isinstance(r, Mapping) and r.get("name")],
         "last_edited": page.get("last_edited_time"),
+        "start_date": _start_date(page),
+        "links": {key: _link(page, name) for name, key in LINK_PROPERTIES.items()},
     }
 
 

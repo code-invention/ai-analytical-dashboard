@@ -60,8 +60,23 @@ const full = {
         status: 'Active',
         url: 'https://www.notion.so/example-portal',
         lastEditedAt: '2026-11-20T10:00:00Z',
+        startDate: '2026-03-01',
+        links: {
+          prd: 'https://example.com/prd',
+          figma: 'javascript:alert(1)',
+          githubBackend: 'https://github.com/example-org/backend',
+          teamsChannel: 'ftp://example.com/channel',
+        },
       },
-      { projectId: 'p2', name: 'Mobile App', status: 'Planned', url: null, lastEditedAt: null },
+      {
+        projectId: 'p2',
+        name: 'Mobile App',
+        status: 'Planned',
+        url: null,
+        lastEditedAt: null,
+        startDate: null,
+        links: {},
+      },
     ],
   },
 };
@@ -121,6 +136,8 @@ it('[REQ-030] [REQ-076] a fully linked client shows every section and source lin
   expect(within(projects).getByText('Status: Active')).toBeInTheDocument();
   expect(within(projects).getByText('Status: Planned')).toBeInTheDocument();
   expect(within(projects).getByText('edited 2026-11-20')).toBeInTheDocument();
+  expect(within(projects).getByText('Started 2026-03-01')).toBeInTheDocument();
+  expect(within(projects).getAllByText(/^Started /)).toHaveLength(1);
   const teamos = screen.getByRole('region', { name: 'TeamOS projects' });
   expect(within(teamos).getByText('2 projects')).toBeInTheDocument();
   expect(within(teamos).getByText('Active').nextSibling).toHaveTextContent('1');
@@ -293,7 +310,7 @@ it('[REQ-030] a linked TeamOS client without projects shows the empty-state text
 });
 
 it('[REQ-030] the TeamOS card counts per status, sorted by count then name, and a null status is "No status"', async () => {
-  const p = (id: string, status: string | null) => ({ projectId: id, name: id, status, url: null, lastEditedAt: null });
+  const p = (id: string, status: string | null) => ({ projectId: id, name: id, status, url: null, lastEditedAt: null, startDate: null, links: {} });
   const projects = [p('a', 'Planned'), p('b', null), p('c', 'Active'), p('d', 'Planned')];
   open({ ...full, teamos: { status: 'ok', projects } });
   const card = await screen.findByRole('region', { name: 'TeamOS projects' });
@@ -306,7 +323,7 @@ it('[REQ-030] the TeamOS card counts per status, sorted by count then name, and 
 });
 
 it('[REQ-030] one project reads "1 project" and a project without status shows no badge', async () => {
-  const solo = { projectId: 'a', name: 'Solo', status: null, url: null, lastEditedAt: null };
+  const solo = { projectId: 'a', name: 'Solo', status: null, url: null, lastEditedAt: null, startDate: null, links: {} };
   open({ ...full, teamos: { status: 'ok', projects: [solo] } });
   const projects = await screen.findByRole('region', { name: 'Projects' });
   expect(screen.getByText('1 project')).toBeInTheDocument();
@@ -318,7 +335,7 @@ it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a l
     ...full,
     teamos: {
       status: 'ok',
-      projects: [{ projectId: 'p3', name: 'Bad page', status: null, url: 'javascript:alert(1)', lastEditedAt: null }],
+      projects: [{ projectId: 'p3', name: 'Bad page', status: null, url: 'javascript:alert(1)', lastEditedAt: null, startDate: null, links: {} }],
     },
   });
   expect(await screen.findByRole('heading', { level: 3, name: 'Bad page' })).toBeInTheDocument();
@@ -341,4 +358,17 @@ it('[REQ-030] [REQ-076] a source record with a safe URL is a link; null and java
   expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
   expect(within(records).getByText(/HubSpot: Acme HS/)).toBeInTheDocument();
   expect(within(records).getByText('m-1')).toBeInTheDocument();
+});
+
+test('[REQ-030] [REQ-005] a project card shows one labelled new-tab link per http(s) URL and none for the rest', async () => {
+  open(full);
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  const links = within(projects).getByRole('list', { name: 'Links of Portal' });
+  expect(within(links).getAllByRole('link').map((a) => a.textContent)).toEqual(['PRD', 'GitHub backend']);
+  const prd = within(links).getByRole('link', { name: 'Open PRD of Portal (new tab)' });
+  expect(prd).toHaveAttribute('href', 'https://example.com/prd');
+  expect(prd).toHaveAttribute('target', '_blank');
+  expect(prd).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(within(projects).queryByRole('link', { name: /Figma|Teams channel/ })).not.toBeInTheDocument();
+  expect(within(projects).queryByRole('list', { name: /Links of Mobile App/ })).not.toBeInTheDocument();
 });
