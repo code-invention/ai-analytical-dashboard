@@ -1154,6 +1154,75 @@ paths:
                     sourceId: { type: string }
                     name: { type: string }
         "403": { $ref: "#/components/responses/Problem" }
+  /api/admin/registry/clients/review:
+    get:
+      tags: [admin-mapping]
+      summary: Unlinked client records of one source with look-alike hints (REQ-093)
+      description: >
+        Records with equal normalised names form a group. The first record by name, then source ID,
+        is selected. The others get a lookalike hint. A record that equals an existing AIAD client
+        gets an existing_client hint and is not selected. The response holds names and source IDs only.
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string, enum: [teamos, hubspot] } }
+      responses:
+        "200":
+          description: Records to review
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sourceId: { type: string }
+                        name: { type: string }
+                        group: { type: string }
+                        selected: { type: boolean }
+                        hint:
+                          nullable: true
+                          type: object
+                          properties:
+                            kind: { type: string, enum: [lookalike, existing_client] }
+                            name: { type: string, description: The selected record of the group (lookalike) }
+                            clientName: { type: string, description: The existing AIAD client (existing_client) }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/admin/registry/clients/from-source:
+    post:
+      tags: [admin-mapping]
+      summary: Create one AIAD client per source record (REQ-093)
+      description: >
+        Each record is created and linked in its own transaction (savepoint); a database error on one record counts it as unchanged. Duplicate sourceIds count as unchanged. A record that another Admin linked, that
+        no longer exists, or whose name exists already counts as unchanged. A link.suggest job is
+        queued when a client is created.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source, sourceIds]
+              properties:
+                source: { type: string, enum: [teamos, hubspot] }
+                sourceIds: { type: array, minItems: 1, maxItems: 500, items: { type: string, minLength: 1, maxLength: 200 } }
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, unchanged]
+                properties:
+                  created: { type: integer }
+                  unchanged: { type: integer }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/admin/registry/{entityType}/{recordId}:
     parameters:
       - { $ref: "#/components/parameters/RegistryType" }

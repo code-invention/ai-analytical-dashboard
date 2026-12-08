@@ -12,7 +12,10 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
+from aiad.admin.connectors import API_TO_INTERNAL
+from aiad.admin.lookalike import normalise
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.model.link_suggestions import KIND as LINK_SUGGEST
@@ -30,6 +33,16 @@ _UNLINKED = text("SELECT * FROM core.admin_list_unlinked_records(:t)")
 _CREATE = text("SELECT * FROM core.admin_create_registry_record(:t, :name, :source, :sid, :client)")
 _UPDATE = text("SELECT core.admin_update_registry_record(:t, :id, :name, :set_client, :client)")
 _DELETE = text("SELECT core.admin_delete_registry_record(:t, :id)")
+ReviewSource = Literal["teamos", "hubspot"]
+
+
+class FromSourceBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: ReviewSource
+    sourceIds: list[Annotated[str, StringConstraints(min_length=1, max_length=200)]] = Field(  # noqa: N815
+        min_length=1, max_length=500
+    )
 
 
 class CreateBody(BaseModel):
@@ -109,6 +122,69 @@ async def list_unlinked(
 ) -> list[dict[str, str]]:
     rows = (await session.execute(_UNLINKED, {"t": _SINGULAR[entity_type]})).all()
     return [{"source": r.out_source, "sourceId": r.out_source_id, "name": r.out_name} for r in rows]
+
+
+@router.get("/clients/review")
+async def review_clients(
+    source: ReviewSource, _: AdminContext, session: TenantSession
+) -> dict[str, list[dict[str, object]]]:
+    internal = API_TO_INTERNAL.get(source, source)
+    unlinked = (await session.execute(_UNLINKED, {"t": "client"})).all()
+    existing = {
+        normalise(r.out_name): r.out_name
+        for r in (await session.execute(_LIST, {"t": "client"})).all()
+        if r.out_name
+    }
+    rows = sorted(
+        ((r.out_name, r.out_source_id) for r in unlinked if r.out_source == internal),
+        key=lambda r: (r[0].casefold(), r[1]),
+    )
+    first: dict[str, str] = {}
+    records: list[dict[str, object]] = []
+    for name, source_id in rows:
+        key = normalise(name)
+        hint: dict[str, str] | None = None
+        selected = False
+        if key in existing:
+            hint = {"kind": "existing_client", "clientName": existing[key]}
+        elif key in first:
+            hint = {"kind": "lookalike", "name": first[key]}
+        else:
+            first[key] = name
+            selected = True
+        records.append(
+            {"sourceId": source_id, "name": name, "group": key, "selected": selected, "hint": hint}
+        )
+    return {"records": records}
+
+
+@router.post("/clients/from-source")
+async def create_clients_from_source(
+    body: FromSourceBody, context: AdminContext, session: TenantSession
+) -> dict[str, int]:
+    created = 0
+    internal = API_TO_INTERNAL.get(body.source, body.source)
+    # Sorted and unique: two Admins with overlapping IDs lock (tenant_id, lower(name)) in one order.
+    for source_id in sorted(set(body.sourceIds)):
+        params = {"t": "client", "name": None, "source": internal, "sid": source_id, "client": None}
+        try:
+            # One savepoint per record, so a database error undoes only that record.
+            async with session.begin_nested():
+                row = (await session.execute(_CREATE, params)).one()
+        except DBAPIError:
+            continue
+        # Linked by another Admin, gone, or name taken: the others still go on.
+        if row.out_code == 0:
+            created += 1
+    if created:
+        await enqueue(
+            session,
+            context.tenant_id,
+            LINK_SUGGEST,
+            "low",
+            dedupe_key=f"{LINK_SUGGEST}:{context.tenant_id}",
+        )
+    return {"created": created, "unchanged": len(body.sourceIds) - created}
 
 
 @router.post("/{entity_type}", status_code=201, response_model=None)
