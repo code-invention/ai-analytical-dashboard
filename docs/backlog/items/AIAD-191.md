@@ -1,9 +1,9 @@
 ---
 key: AIAD-191
 type: task
-title: "Build the client mapping screen: link suggestions, confirm and reject,
-  and the registry client actions"
-status: in_review
+title: "Build the client mapping screen, part 1: link suggestions with confirm
+  and reject"
+status: done
 parent: AIAD-29
 labels:
   - frontend
@@ -49,3 +49,4 @@ Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-01
 - 2026-12-07 (planner): backlog -> ready
 - 2026-12-08 (frontend-engineer): ready -> in_progress
 - 2026-12-08 (frontend-engineer): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
