@@ -3,7 +3,7 @@ key: AIAD-409
 type: bug
 title: Show access_rejected, not not_readable, when Notion rejects the TeamOS
   token for a pasted database link
-status: in_review
+status: done
 parent: AIAD-356
 labels:
   - backend
@@ -45,3 +45,4 @@ Source: PR #288 review (head 4d99b1a), finding 5.
 - 2026-12-08 (planner): backlog -> ready
 - 2026-12-08: ready -> in_progress
 - 2026-12-08 (orchestrator): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
