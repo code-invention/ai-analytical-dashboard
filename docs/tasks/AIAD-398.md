@@ -35,7 +35,10 @@ The TeamOS sync stores three short text sections of each project page: "Project 
 ## Out of scope
 - The Team table (AIAD-399). Any change to the knowledge index.
 
+- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
+
 ## Done when
+- [ ] Client 360 with the TeamOS card is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
 - [ ] Given a project page with a "Project Overview" heading and 600 characters of text, when the sync runs, then `core.project.overview` holds at most 300 characters of that text (REQ-005).
 - [ ] Given "Success Criteria" with three list items and "Business Value / Why This Project Exists" with one paragraph, then both are stored, each at most 500 characters, and the list items are lines that start with "- " (REQ-005).
 - [ ] Given a page without these sections, then the fields are null and Client 360 shows nothing for them (REQ-030).

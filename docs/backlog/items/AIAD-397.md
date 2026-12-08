@@ -15,7 +15,7 @@ rank: 4050
 ## Goal
 The TeamOS sync stores the start date and the link properties of each project, and Client 360 shows them per project, as links only when the URL is http or https.
 
-Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4050) · Branch: `feat/AIAD-397-teamos-project-links` · Approx. lines: 350 · Tokens: ≈1.2M
+Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4050) · Branch: `feat/AIAD-397-teamos-project-links` · Approx. lines: 350 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/mapping.py`

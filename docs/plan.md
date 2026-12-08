@@ -580,7 +580,7 @@ The Tech Lead raised a Client 360 gap on 2026-12-08. A TeamOS project is a clien
 | Rank | Key | Title | Risk | Est. | Depends on | ≈ lines | ≈ tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 321.5 (sprint 2) | AIAD-396 | Show every TeamOS project of a client on Client 360, with a clear empty state | risk:high | M | none | 220 | 1.3M |
-| 4050 (sprint 3) | AIAD-397 | Sync the TeamOS project link properties and show them per project on Client 360 | risk:high | M | AIAD-396 | 350 | 1.2M |
+| 4050 (sprint 3) | AIAD-397 | Sync the TeamOS project link properties and show them per project on Client 360 | risk:high | M | AIAD-396 | 350 | 1.3M |
 | 4060 (sprint 3) | AIAD-398 | Show the overview, success criteria and business value per TeamOS project on Client 360 | risk:high | M | AIAD-397 | 340 | 1.3M |
 | 4060.5 (sprint 3) | AIAD-399 | Show the team table (all rows, no contact email) per TeamOS project on Client 360 | risk:high | M | AIAD-398 | 330 | 1.3M |
 

@@ -30,7 +30,10 @@ The TeamOS sync stores every row of the "Team" table of each project page: role,
 ## Out of scope
 - The contact email column (Tech Lead 2026-12-08: not stored, not shown). A filter by company of the person (all rows stay). Any change to the knowledge index.
 
+- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
+
 ## Done when
+- [ ] Client 360 with the TeamOS card is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
 - [ ] Given a "Team" table with Role, Name, Responsibilities and Contact email and rows for Code Invention staff and client staff, when the sync runs, then AIAD stores role, name and responsibilities of every row (REQ-005).
 - [ ] Given the same table, then the never-store scan finds the synthetic contact email nowhere in `raw`, `core`, the index or the logs (REQ-077).
 - [ ] Given a table with 101 rows and a cell of 250 characters, then AIAD stores the first 100 rows and cuts the cell to 200 characters (REQ-005).
