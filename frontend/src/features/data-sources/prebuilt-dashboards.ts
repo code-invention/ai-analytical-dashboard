@@ -21,8 +21,10 @@ export function useRetryPrebuiltDashboards(tenantId: string) {
       apiJson<{ state: 'pending' }>('/api/admin/prebuilt-dashboards/retry', {
         method: 'POST',
       }),
+    // An older GET in flight must not overwrite the pending state that the retry sets.
+    onMutate: () => client.cancelQueries({ queryKey: prebuiltKey(tenantId) }),
     onSuccess: (data) => client.setQueryData(prebuiltKey(tenantId), data),
     // A 409 means a job is already open: the server state is the truth.
-    onError: () => void client.invalidateQueries({ queryKey: prebuiltKey(tenantId) }),
+    onError: () => client.invalidateQueries({ queryKey: prebuiltKey(tenantId) }),
   });
 }
