@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Link2 } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { ApiError, useDecideSuggestion, useSuggestions } from './api';
 import { mappingStrings as s } from './strings';
 
 const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
-const LIVE = 'mb-4 rounded-md border px-4 py-2 text-body';
+const LIVE = 'mb-4 flex items-center gap-2 rounded-md border px-4 py-2 text-body';
 
 export function ClientMapping() {
   const suggestions = useSuggestions();
@@ -25,13 +25,17 @@ export function ClientMapping() {
   useEffect(() => {
     // A disabled button takes no focus: wait until the request is over.
     if (focusAfter.current === undefined || decide.isPending) return;
-    const target = focusAfter.current ? document.getElementById(`confirm-${focusAfter.current}`) : heading.current;
+    const target = focusAfter.current
+      ? (document.getElementById(`confirm-${focusAfter.current}`) ?? heading.current)
+      : heading.current;
     focusAfter.current = undefined;
     target?.focus();
   });
 
-  const failed = (err: unknown) => {
+  // After a 404 or 409 the reload drops the row, so the focus goes to the next row. Else the row stays.
+  const failed = (err: unknown, own: string, next: string | null) => {
     const status = err instanceof ApiError ? err.status : 0;
+    focusAfter.current = status === 404 || status === 409 ? next : own;
     setNotice('');
     setError(status === 409 ? s.decided : status === 404 ? s.gone : s.failed);
   };
@@ -41,10 +45,20 @@ export function ClientMapping() {
       <PageHeader title={s.title} meta={s.meta} />
       {/* Both live regions stay mounted, so a screen reader announces each change (WCAG 4.1.3). */}
       <div role="status">
-        {notice && <p className={`${LIVE} border-success-border bg-success-bg text-success-fg`}>{notice}</p>}
+        {notice && (
+          <p className={`${LIVE} border-success-border bg-success-bg text-success-fg`}>
+            <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+            {notice}
+          </p>
+        )}
       </div>
       <div role="alert">
-        {error && <p className={`${LIVE} border-error-border bg-error-bg text-error-fg`}>{error}</p>}
+        {error && (
+          <p className={`${LIVE} border-error-border bg-error-bg text-error-fg`}>
+            <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+            {error}
+          </p>
+        )}
       </div>
       <section aria-labelledby="suggestions-heading">
         <h2
@@ -102,7 +116,7 @@ export function ClientMapping() {
                           setError('');
                           setNotice(action === 'confirm' ? s.confirmed(record, client) : s.rejected(record));
                         },
-                        onError: failed,
+                        onError: (err) => failed(err, sg.id, next?.id ?? null),
                       },
                     );
                   return (

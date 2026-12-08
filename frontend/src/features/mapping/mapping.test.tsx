@@ -61,6 +61,8 @@ it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confide
   const { container } = renderPage();
   const table = await screen.findByRole('table', { name: 'Suggested links between source records and AIAD clients' });
   expect(within(table).getByText('Contoso Ltd')).toBeInTheDocument();
+  expect(within(table).getAllByText('HubSpot')).toHaveLength(2);
+  expect(within(table).getByText('92%')).toBeInTheDocument();
   expect(within(table).getByText('Names match')).toBeInTheDocument();
   expect(within(table).queryByText('Portal')).not.toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
@@ -107,12 +109,30 @@ it('[REQ-017] rejecting a suggestion removes it from the list', async () => {
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s2/reject']);
 });
 
-it('[REQ-017] a 409 on a decision shows an alert and keeps the list', async () => {
-  fakeApi(['admin'], 409);
+it.each([
+  [409, 'Another Admin handled this suggestion already', 'Contoso Europe'],
+  [404, 'This suggestion does not exist anymore', 'Contoso Europe'],
+  [500, 'The change failed', 'Contoso Ltd'],
+])('[REQ-017] a %i on a decision reloads the list, explains it and keeps the focus', async (status, text, focused) => {
+  const { fetchMock } = fakeApi(['admin'], status);
+  const lists = () => fetchMock.mock.calls.filter(([p]) => p === '/api/admin/link-suggestions').length;
   renderPage();
   await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Another Admin handled this suggestion already');
+  expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  expect(lists()).toBe(2);
   expect(screen.getByText('Contoso Ltd')).toBeInTheDocument();
+  const button = screen.getByRole('button', { name: `Confirm link of ${focused} to Contoso Demo` });
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+it('[REQ-017] shows an empty state when there is no suggestion', async () => {
+  const api = fakeApi();
+  const base = api.fetchMock.getMockImplementation()!;
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) =>
+    p === '/api/admin/link-suggestions' ? Response.json([]) : base(p, i),
+  );
+  renderPage();
+  expect(await screen.findByText('No link suggestions')).toBeInTheDocument();
 });
 
 it('[REQ-017] shows an error with Retry when the list fails to load', async () => {
