@@ -1,6 +1,6 @@
 # AIAD-404: Add an API that links an unlinked source record to an existing AIAD client or project
 
-**Story:** AIAD-29 · **Requirement IDs:** REQ-017 · **Labels:** backend · **Estimate:** M · **Sprint:** none yet (rank 2905.7; the Tech Lead assigns the sprint)
+**Story:** AIAD-29 · **Requirement IDs:** REQ-017 · **Labels:** backend · **Estimate:** M · **Sprint:** 2 (rank 2905.7; Tech Lead 2026-12-08)
 **Risk:** risk:high — adds an Alembic migration with a new SECURITY DEFINER function that writes `core.source_ref` (data migration). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none (AIAD-157 and AIAD-291 are done)
 **Branch:** `feat/AIAD-404-registry-link-record` off `development` · **Approx. changed lines:** 260 · **Tokens:** ≈1.3M

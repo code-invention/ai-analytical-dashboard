@@ -1,8 +1,8 @@
 # AIAD-405: Add "Link to a client" for an unlinked record on the client mapping screen
 
-**Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** none yet (rank 2905.8; the Tech Lead assigns the sprint)
+**Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 2 (rank 2905.8; Tech Lead 2026-12-08)
 **Risk:** risk:low — UI over the AIAD-404 API; no backend change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-402, AIAD-404
+**Depends on:** AIAD-402, AIAD-404, AIAD-406 (AIAD-406 changes the same files: `ClientMapping.tsx`, `strings.ts`, `mapping.test.tsx`, `a11y.spec.ts`; the order avoids merge conflicts)
 **Branch:** `feat/AIAD-405-link-record-to-client` off `development` · **Approx. changed lines:** 160 · **Tokens:** ≈0.6M
 **Planned:** 2026-12-08 (planner), from the open point of the AIAD-191 split (`docs/tasks/AIAD-402.md`, "Open points").
 
@@ -10,7 +10,7 @@
 On the client mapping screen, an Admin links an unlinked source record to an AIAD client that exists already, so that one client can hold several records of one source without an AI suggestion (REQ-017).
 
 ## Context
-- Screen: `frontend/src/routes/admin/mapping/clients.tsx`, feature folder `frontend/src/features/mapping/` (`ClientMapping.tsx`, `api.ts`, `strings.ts`, `mapping.test.tsx`). AIAD-191 adds the screen and the suggestions table; AIAD-402 adds the AIAD clients table, the unlinked records table with "Create client", and the rename and delete dialogs. Add the new action next to "Create client" in the unlinked records table.
+- Screen: `frontend/src/routes/admin/mapping/clients.tsx`, feature folder `frontend/src/features/mapping/` (`ClientMapping.tsx`, `api.ts`, `strings.ts`, `mapping.test.tsx`). AIAD-191 adds the screen and the suggestions table; AIAD-402 adds the AIAD clients table and the unlinked records table with "Create client"; AIAD-406 adds the rename and delete dialogs. Add the new action next to "Create client" in the unlinked records table.
 - API (AIAD-404; contract in `docs/api/openapi.yaml`): `POST /api/admin/registry/clients/{recordId}/links` with `{source, sourceId}` → 201 with the client `{id, name, links}`; 404 "Not found" (client gone), 404 "Source record not found", 409 "Already linked". The client list comes from `GET /api/admin/registry/clients` (hook from AIAD-402).
 - Flow: "Link to a client" opens a dialog with one select of the AIAD clients (sorted by name) and the buttons "Link" and "Cancel". After a success, both tables reload and a toast says "<record> is linked to <client>.". When no AIAD client exists, the action is disabled with a short hint to create a client first.
 - Requirement text: `docs/requirements.md`, `### REQ-017`, `### REQ-076`.

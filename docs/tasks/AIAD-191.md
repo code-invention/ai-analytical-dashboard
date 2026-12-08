@@ -4,12 +4,12 @@
 **Risk:** risk:low — UI over existing APIs (AIAD-157, AIAD-291). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-157, AIAD-139, AIAD-291
 **Branch:** `feat/AIAD-191-client-mapping-screen` off `development` · **Approx. changed lines:** 380
-**Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. **Split:** 2026-12-08 (planner, Tech Lead decision): part 1 here, part 2 AIAD-402. No build task starts before the Tech Lead approves the planning PR.
+**Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. **Split:** 2026-12-08 (planner, Tech Lead decision): part 1 here, part 2 AIAD-402 and AIAD-406. No build task starts before the Tech Lead approves the planning PR.
 
 ## Goal
 An Admin opens the client mapping screen, sees the client link suggestions with reason and confidence, and confirms or rejects them.
 
-**Scope: part 1 of 2 (Tech Lead 2026-12-08, the full task is too large for one PR).** This task holds the route, the API hooks, the suggestions table with Confirm and Reject, the Admin guard, and the axe route entry. Part 2 is AIAD-402 (`docs/tasks/AIAD-402.md`): the AIAD clients table, "Create client" from an unlinked record, and the rename and delete dialogs.
+**Scope: part 1 of 2 (Tech Lead 2026-12-08, the full task is too large for one PR).** This task holds the route, the API hooks, the suggestions table with Confirm and Reject, the Admin guard, and the axe route entry. Part 2 is AIAD-402 (`docs/tasks/AIAD-402.md`: the AIAD clients table and "Create client" from an unlinked record) and AIAD-406 (`docs/tasks/AIAD-406.md`: the rename and delete dialogs).
 
 ## Context
 - Narrowed on 2026-12-07 (Tech Lead: pull AIAD-191 into sprint 2, at least the clients part): this task is the client part. The project part and the people part are their own sprint-3 tasks.
@@ -31,7 +31,7 @@ An Admin opens the client mapping screen, sees the client link suggestions with 
 - Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
 
 ## Out of scope
-- The AIAD clients table, "Create client" from an unlinked record, and the rename and delete dialogs (AIAD-402).
+- The AIAD clients table and "Create client" from an unlinked record (AIAD-402); the rename and delete dialogs (AIAD-406).
 - The "Map clients" link on the Data sources page (AIAD-402).
 - Projects and people mapping (sprint 3).
 - The bulk "Create clients from <source>" (Review clients task).

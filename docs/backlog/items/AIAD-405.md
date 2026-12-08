@@ -7,13 +7,14 @@ parent: AIAD-29
 labels:
   - frontend
   - risk:low
+  - sprint-2
 estimate: S
 rank: 2905.8
 ---
 ## Goal
 An Admin links an unlinked source record to an AIAD client that exists already, with a "Link to a client" dialog on the client mapping screen (REQ-017).
 
-Brief: [docs/tasks/AIAD-405.md](../../tasks/AIAD-405.md) · Requirements: REQ-017, REQ-076 · Risk: risk:low · Estimate: S · Sprint: none yet, the Tech Lead assigns it (rank 2905.8) · Branch: `feat/AIAD-405-link-record-to-client` · Approx. lines: 160 · Tokens: ≈0.6M
+Brief: [docs/tasks/AIAD-405.md](../../tasks/AIAD-405.md) · Requirements: REQ-017, REQ-076 · Risk: risk:low · Estimate: S · Sprint: 2 (rank 2905.8, Tech Lead 2026-12-08) · Branch: `feat/AIAD-405-link-record-to-client` · Approx. lines: 160 · Tokens: ≈0.6M
 
 ## Areas likely touched
 - `frontend/src/features/mapping/` (`ClientMapping.tsx`, `api.ts`, `strings.ts`, `mapping.test.tsx`)
@@ -28,6 +29,8 @@ Brief: [docs/tasks/AIAD-405.md](../../tasks/AIAD-405.md) · Requirements: REQ-01
 ## Dependencies
 - AIAD-402
 - AIAD-404
+- AIAD-406
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-08 (planner): Tech Lead 2026-12-08: label sprint-2; depends on AIAD-406 too (same files, avoids merge conflicts)

@@ -1,6 +1,6 @@
 # AIAD-403: Store a separate error class for a 401 or 403 from a source in the sync run row and show it as access_rejected
 
-**Story:** AIAD-365 · **Requirement IDs:** REQ-088, REQ-090, REQ-058 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 316.5, after AIAD-201)
+**Story:** AIAD-365 · **Requirement IDs:** REQ-088, REQ-090, REQ-058, REQ-077 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 316.5, after AIAD-201)
 **Risk:** risk:medium — changes the run log writer of every sync job and the cause that the Data sources card shows. No auth change, no migration (`app.sync_run.error` is text already), no personal data. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-201
 **Branch:** `fix/AIAD-403-sync-run-access-rejected` off `development` · **Approx. changed lines:** 120 · **Tokens:** ≈0.5M
@@ -11,12 +11,12 @@ When a sync run fails because the source answers 401 or 403, the run row stores 
 
 ## Context
 - Today `record_run` in `backend/src/aiad/sync/runs.py` stores only `type(exc).__name__` in `app.sync_run.error` (no record content, REQ-077). A failed `raise_for_status()` in a connector (`backend/src/aiad/connectors/{moco,jira,teamos,hubspot}/connector.py`) raises `httpx.HTTPStatusError`, so a 401, a 403, a 404 and a 500 all store `HTTPStatusError`.
-- AIAD-201 (PR #283) adds `backend/src/aiad/admin/access_messages.py`. Its `RUN_FAILURE_CLASSES` maps `HTTPStatusError` to `access_rejected`, so the card says "did not accept the key" for every HTTP error. `run_failure(source, error)` turns the stored class into `failureClass` and the message. `backend/src/aiad/admin/sync_overview.py` uses it for the card status of `GET /api/admin/connectors` and for the run history `GET /api/admin/sync-runs` (`failureClass` in `docs/api/openapi.yaml`). Read the merged AIAD-201 code first; names can differ slightly from PR #283.
+- AIAD-201 (PR #283) adds `backend/src/aiad/admin/access_messages.py`. Its `RUN_FAILURE_CLASSES` maps only `RateLimitedError` (to `rate_limited`). Every other stored class, `HTTPStatusError` included, falls back to `sync_failed`. So a 401 or 403 shows the general message, not "did not accept the key". `run_failure(source, error)` turns the stored class into `failureClass` and the message. `backend/src/aiad/admin/sync_overview.py` uses it for the card status of `GET /api/admin/connectors` and for the run history `GET /api/admin/sync-runs` (`failureClass` in `docs/api/openapi.yaml`). Read the merged AIAD-201 code first; names can differ slightly from PR #283.
 - The access test already tells 401 and 403 apart: `_status_class` in `backend/src/aiad/sync/access_check.py`. Keep the run-row rule simple: 401 or 403 means rejected access.
 - Change:
   1. In `record_run`, when the exception is an `httpx.HTTPStatusError` (also when it is the `__cause__` of the raised exception) with a response status 401 or 403, store the class name `SourceAccessRejected` in place of `HTTPStatusError`. Keep the name in a module constant. Store no status text, URL or header. The name must pass `_ERROR_TYPE` in `backend/src/aiad/sync/queue.py` if the job queue stores it too.
-  2. In `access_messages.py`, map `SourceAccessRejected` to `access_rejected`, and remove the `HTTPStatusError` entry, so that other HTTP errors fall back to `sync_failed`.
-  3. Old run rows that hold `HTTPStatusError` then show `sync_failed`. That is correct: AIAD cannot know their status code.
+  2. In `access_messages.py`, add `SourceAccessRejected` to `RUN_FAILURE_CLASSES` and map it to `access_rejected`. Keep the fallback: `HTTPStatusError` (any other HTTP error) still shows `sync_failed`.
+  3. Old run rows that hold `HTTPStatusError` keep `sync_failed`. That is correct: AIAD cannot know their status code.
 - Requirement text: `docs/requirements.md`, `### REQ-088` (card shows "Sync failed" with the plain cause), `### REQ-090` (one reviewed message list), `### REQ-058`.
 - Repository layout: `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/`, `deploy/`, `docs/api/openapi.yaml`.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.

@@ -8,13 +8,14 @@ parent: AIAD-29
 labels:
   - backend
   - risk:high
+  - sprint-2
 estimate: M
 rank: 2905.7
 ---
 ## Goal
 An Admin links one unlinked source record to an AIAD registry client or project that exists already, through `POST /api/admin/registry/{entityType}/{recordId}/links`. Today only a confirmed AI suggestion links a record to an existing client, and a rejected suggestion never comes back (open point of the AIAD-191 split, planner 2026-12-08: REQ-017 needs the direct link).
 
-Brief: [docs/tasks/AIAD-404.md](../../tasks/AIAD-404.md) · Requirements: REQ-017 · Risk: risk:high (new migration with a SECURITY DEFINER function) · Estimate: M · Sprint: none yet, the Tech Lead assigns it (rank 2905.7) · Branch: `feat/AIAD-404-registry-link-record` · Approx. lines: 260 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-404.md](../../tasks/AIAD-404.md) · Requirements: REQ-017 · Risk: risk:high (new migration with a SECURITY DEFINER function) · Estimate: M · Sprint: 2 (rank 2905.7, Tech Lead 2026-12-08) · Branch: `feat/AIAD-404-registry-link-record` · Approx. lines: 260 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - new Alembic revision (the next free revision on `development` at build time; one head only)
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-404.md](../../tasks/AIAD-404.md) · Requirements: REQ-01
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (planner): backlog -> ready
+- 2026-12-08 (planner): Tech Lead 2026-12-08: label sprint-2

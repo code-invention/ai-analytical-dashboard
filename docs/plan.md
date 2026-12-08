@@ -506,13 +506,13 @@ An Admin connects MOCO, TeamOS, Jira and HubSpot with an API key on the Data sou
 | 330 | AIAD-378 | Show the standard dashboards state with "Try again" on the Data sources page | risk:low | S | AIAD-377, AIAD-202 | 120 | 0.5M | 77.9M |
 | 331 | AIAD-191 | Build the client mapping screen: link suggestions, confirm and reject, and the registry client actions | risk:low | M | AIAD-157, AIAD-139, AIAD-291 | 380 | 1.3M | 79.2M |
 
-**Added 2026-12-08 (sprint-2 planning follow-ups, see the last section):** AIAD-403 (rank 316.5, ≈0.5M) and AIAD-402 (rank 332, ≈1.3M, part 2 of AIAD-191). The sprint-2 rows then end at ≈82.3M, still under the 106M cut line.
+**Added 2026-12-08 (sprint-2 planning follow-ups, see the last section; Tech Lead 2026-12-08):** AIAD-403 (rank 316.5, ≈0.5M), AIAD-402 (rank 332, ≈1.3M) and AIAD-406 (rank 333, ≈1.3M), the parts 2 of AIAD-191, and AIAD-404 (rank 2905.7, ≈1.3M) and AIAD-405 (rank 2905.8, ≈0.6M). The sprint-2 rows then end at ≈85.5M, still under the 106M cut line.
 
 The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this planning, and ≈4.1M for the open sprint-2 work at ranks 300 to 312 (AIAD-343, AIAD-346, AIAD-351, AIAD-352). AIAD-367 has rank 311.5, because AIAD-352 writes its audit row with the helper of AIAD-367. The estimates use ≈0.5M for S, ≈1.0M for M and ≈1.3M for an M task with risk:high or with screenshots (sprint 2 average ≈0.75M per task, review rounds included). Error margin: about ±30%.
 
 **Pause and cap.** The sprint first paused at 64M (80% of 80M), near rank 315. Since 2026-12-08 the cap is 110M, the pause 108M and the cut line 106M (gate-2 decision 14 notes, PR #277). At the pause the Orchestrator asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈80.5M (AIAD-396 included), well under the cut line. The first cut line was rank 328 (Tech Lead 2026-12-07 via main session: Q7):
 
-- **Committed:** every sprint-2 row, ranks up to 331 and AIAD-396 (≈80.5M). Was: ranks up to 328 (≈76.1M).
+- **Committed:** every sprint-2 row: ranks up to 331, AIAD-396, AIAD-403, AIAD-402, AIAD-406, AIAD-404 and AIAD-405 (≈85.5M; Tech Lead 2026-12-08). Was: ranks up to 331 and AIAD-396 (≈80.5M); before that, ranks up to 328 (≈76.1M).
 - **Changed 2026-12-08 (Tech Lead 2026-12-08 via main session):** the sprint-2 limits went up by 30M (cap 110M, pause 108M, cut line 106M; PR #277). Nothing moves out of sprint 2: AIAD-191 and the rows below stay. The next bullet is kept as history only.
 - **Superseded on 2026-12-08, history only. Was: moves out first if sprint 2 gets too full** (to the top of sprint 3, in this order): AIAD-191 client mapping (≈1.3M), then AIAD-378 and AIAD-377 standard dashboards (≈1.8M), then AIAD-376 and AIAD-375 Review clients (≈2.6M). The Orchestrator moves them when the measured spend passes 76M, or earlier when the Tech Lead decides at the 64M pause.
 - **Moved now (Tech Lead 2026-12-07 via main session: Q7):** AIAD-189 and AIAD-190 (Could, waiting for AIAD-188) from sprint 2 to sprint 3 (ranks 3390 and 3400).
@@ -604,23 +604,27 @@ The Tech Lead raised a Client 360 gap on 2026-12-08. A TeamOS project is a clien
 AIAD-191 (client mapping screen) is too large for one PR. Its first draft has ≈860 changed lines.
 
 - **AIAD-191, part 1** (sprint 2, rank 331, unchanged key, status and branch): the route, the API hooks, the suggestions table with Confirm and Reject, the Admin guard, and the axe route entry. The item title still names the registry client actions; the planner did not change the title, because the open part-1 PR changes the status line next to it. The Orchestrator updates the title after that PR merges.
-- **AIAD-402, part 2** (sprint 2, rank 332): the AIAD clients table, "Create client" from an unlinked record, and the rename and delete dialogs. The local branch `wip/AIAD-191-part2` holds a first draft to reuse.
+- **AIAD-402, part 2a** (sprint 2, rank 332): the AIAD clients table and "Create client" from an unlinked record.
+- **AIAD-406, part 2b** (sprint 2, rank 333, depends on AIAD-402): the rename and delete dialogs. Tech Lead 2026-12-08: split from AIAD-402, because the draft for the whole part 2 is ≈480 lines.
+- The local branch `wip/AIAD-191-part2` holds a first draft of both parts to reuse; each brief names the pieces it takes.
 
 ### Open points of the split (planner decisions)
-1. **Link an unlinked record to an existing client.** REQ-017 says that the Admin links several records of one source to one client. Today only a confirmed AI suggestion does that, and a rejected suggestion never comes back, so the Admin cannot fix a missed or wrong suggestion. Decision: REQ-017 needs the direct link. New tasks: AIAD-404 (backend API with a migration, risk:high, no dependency, `ready`) and AIAD-405 (the "Link to a client" dialog, risk:low, depends on AIAD-402 and AIAD-404). Both have no sprint label. **The Tech Lead assigns their sprint.** Sprint 2 has room (≈82.3M + ≈1.9M ≈ 84.2M, under the 106M cut line).
-2. **"Map clients" link on the Data sources page.** The page comes with AIAD-202 (rank 319). Decision: AIAD-402 depends on AIAD-191 and AIAD-202 and adds the link.
+1. **Link an unlinked record to an existing client.** REQ-017 says that the Admin links several records of one source to one client. Today only a confirmed AI suggestion does that, and a rejected suggestion never comes back, so the Admin cannot fix a missed or wrong suggestion. Decision: REQ-017 needs the direct link. New tasks: AIAD-404 (backend API with a migration, risk:high, no dependency, `ready`) and AIAD-405 (the "Link to a client" dialog, risk:low, depends on AIAD-402, AIAD-404 and AIAD-406). Tech Lead 2026-12-08: both are in sprint 2 (label `sprint-2`, ≈1.9M).
+2. **"Map clients" link on the Data sources page.** The page comes with AIAD-202 (rank 319). Decision: AIAD-402 depends on AIAD-191 and AIAD-202 and adds the link. Tech Lead 2026-12-08: confirmed.
 
 ### New and changed items
 
 | Rank | Key | Title | Labels | Risk | Est. | Depends on | ≈ lines | ≈ tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 316.5 (sprint 2) | AIAD-403 | Store a separate error class for a 401 or 403 from a source in the sync run row and show it as access_rejected | backend, sprint-2 | risk:medium | S | AIAD-201 | 120 | 0.5M |
-| 332 (sprint 2) | AIAD-402 | Add the AIAD clients table to the client mapping screen: create a client from an unlinked record, rename and delete | frontend, sprint-2 | risk:low | M | AIAD-191, AIAD-202 | 380 | 1.3M |
-| 2905.7 (no sprint) | AIAD-404 | Add an API that links an unlinked source record to an existing AIAD client or project | backend | risk:high | M | none | 260 | 1.3M |
-| 2905.8 (no sprint) | AIAD-405 | Add "Link to a client" for an unlinked record on the client mapping screen | frontend | risk:low | S | AIAD-402, AIAD-404 | 160 | 0.6M |
+| 332 (sprint 2) | AIAD-402 | Add the AIAD clients table to the client mapping screen and create a client from an unlinked record | frontend, sprint-2 | risk:low | M | AIAD-191, AIAD-202 | 300 | 1.3M |
+| 333 (sprint 2) | AIAD-406 | Add the rename and delete dialogs for an AIAD client on the client mapping screen | frontend, sprint-2 | risk:low | M | AIAD-402 | 200 | 1.3M |
+| 2905.7 (sprint 2) | AIAD-404 | Add an API that links an unlinked source record to an existing AIAD client or project | backend, sprint-2 | risk:high | M | none | 260 | 1.3M |
+| 2905.8 (sprint 2) | AIAD-405 | Add "Link to a client" for an unlinked record on the client mapping screen | frontend, sprint-2 | risk:low | S | AIAD-402, AIAD-404, AIAD-406 | 160 | 0.6M |
 
-- **AIAD-403** is the AIAD-201 follow-up (PR #283 review): the run row stores only the exception class, so a 401 or 403 cannot be told apart from other HTTP errors, and every HTTP error shows "did not accept the key". It fits sprint 2: it is small, it has no migration, and the sprint-2 Data sources card (AIAD-202) shows this cause. Risk medium: it changes the run log writer of every sync job.
-- **AIAD-402** may grow past 400 lines (the draft for this part is ≈480 lines). The brief tells the engineer to stop and tell the Orchestrator; the fallback split moves the rename and delete dialogs into their own task.
+- **AIAD-403** is the AIAD-201 follow-up (PR #283 review): the run row stores only the exception class, so a 401 or 403 cannot be told apart from other HTTP errors and shows the general `sync_failed` message. The task adds the `SourceAccessRejected` class and maps it to `access_rejected`. It fits sprint 2: it is small, it has no migration, and the sprint-2 Data sources card (AIAD-202) shows this cause. Risk medium: it changes the run log writer of every sync job.
+- **AIAD-402 and AIAD-406** together hold the ≈480 draft lines of part 2 (≈300 and ≈200 with tests). AIAD-405 also depends on AIAD-406, because all three change `ClientMapping.tsx`, `strings.ts`, `mapping.test.tsx` and `a11y.spec.ts`; the order 402 → 406 → 405 avoids merge conflicts.
+- **AIAD-404 and AIAD-405** keep their ranks (2905.7 and 2905.8) in the sprint-3 range, but carry `sprint-2` (Tech Lead 2026-12-08). `promote --label sprint-2` picks them by label, not by rank.
 - **AIAD-401** now states the bug in its title and links story AIAD-357. The fix adds no migration, so it stays risk:medium; a fix PR that adds a migration must be relabelled risk:high.
 - **AIAD-397 to AIAD-399** list REQ-076, and their End-to-end checks run the Playwright axe spec (`npx playwright test e2e/a11y.spec.ts`). AIAD-398 and AIAD-399 have the axe acceptance check in the item.
 - **Rank ties:** AIAD-400 moves from 2905 to 2905.5 and AIAD-401 from 2906 to 2906.5, after AIAD-386 and AIAD-387. The order does not change; the ranks are now unique.
