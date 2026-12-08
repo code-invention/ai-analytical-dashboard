@@ -139,8 +139,7 @@ for (const { path, h1, ...rest } of ROUTES) {
           json: { userId: 'u1', name: 'Ada Lovelace', activeTenant: tenant, roles: ['admin'], tenants: [tenant] },
         }),
       );
-      for (const path of ['link-suggestions', 'registry/clients', 'registry/clients/unlinked-records'])
-        await page.route(`**/api/admin/${path}`, (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
     }
     if ('signedInWithoutGroup' in rest)
       await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));

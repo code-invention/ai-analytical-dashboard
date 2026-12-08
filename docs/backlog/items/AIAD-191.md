@@ -44,3 +44,5 @@ Brief: [docs/tasks/AIAD-191.md](../../tasks/AIAD-191.md) · Requirements: REQ-01
 - 2026-12-02 (planner): Must also include the 'create AIAD record' actions from AIAD-291: create an AIAD client or project by name, create one from an unlinked source record, rename and delete (endpoints /api/admin/registry/*, see docs/tasks/AIAD-291.md). Add AIAD-291 as a dependency.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 331, after the cut line at rank 328), at least the clients part. Planner split: clients here; projects AIAD-387 and people AIAD-388 in sprint 3.
 - 2026-12-07 (planner): backlog -> ready
+- 2026-12-08 (frontend-engineer): ready -> in_progress
+- 2026-12-08 (frontend-engineer): in_progress -> in_review

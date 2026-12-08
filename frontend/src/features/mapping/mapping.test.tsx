@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -76,6 +76,18 @@ it('[REQ-017] confirming a suggestion removes it from the list and says it is li
   expect(await screen.findByText('Contoso Ltd is linked to Contoso Demo.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Confirm link of Contoso Ltd/ })).not.toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s1/confirm']);
+});
+
+it('[REQ-076] after a decision the focus moves to the next Confirm button, then to the heading', async () => {
+  fakeApi();
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
+  const next = await screen.findByRole('button', { name: 'Confirm link of Contoso Europe to Contoso Demo' });
+  await waitFor(() => expect(next).toHaveFocus());
+  await userEvent.keyboard('{Enter}');
+  const heading = await screen.findByRole('heading', { level: 2, name: 'Link suggestions' });
+  await waitFor(() => expect(heading).toHaveFocus());
+  expect(document.body).not.toHaveFocus();
 });
 
 it('[REQ-017] two records of one source can be confirmed for one client', async () => {

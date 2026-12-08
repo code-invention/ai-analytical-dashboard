@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -10,13 +10,25 @@ import { ApiError, useDecideSuggestion, useSuggestions } from './api';
 import { mappingStrings as s } from './strings';
 
 const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
-const LIVE = 'mb-4 rounded-md border px-4 py-2 text-body empty:hidden';
+const LIVE = 'mb-4 rounded-md border px-4 py-2 text-body';
 
 export function ClientMapping() {
   const suggestions = useSuggestions();
   const decide = useDecideSuggestion();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  // undefined: nothing to do; null: the heading; a string: the Confirm button of that suggestion.
+  const focusAfter = useRef<string | null | undefined>(undefined);
+
+  // The decided row unmounts and takes the focus with it: move the focus to the next row, or to the heading.
+  useEffect(() => {
+    // A disabled button takes no focus: wait until the request is over.
+    if (focusAfter.current === undefined || decide.isPending) return;
+    const target = focusAfter.current ? document.getElementById(`confirm-${focusAfter.current}`) : heading.current;
+    focusAfter.current = undefined;
+    target?.focus();
+  });
 
   const failed = (err: unknown) => {
     setNotice('');
@@ -33,14 +45,19 @@ export function ClientMapping() {
     <>
       <PageHeader title={s.title} meta={s.meta} />
       {/* Both live regions stay mounted, so a screen reader announces each change (WCAG 4.1.3). */}
-      <div role="status" className={`${LIVE} border-success-border bg-success-bg text-success-fg`}>
-        {notice}
+      <div role="status">
+        {notice && <p className={`${LIVE} border-success-border bg-success-bg text-success-fg`}>{notice}</p>}
       </div>
-      <div role="alert" className={`${LIVE} border-error-border bg-error-bg text-error-fg`}>
-        {error}
+      <div role="alert">
+        {error && <p className={`${LIVE} border-error-border bg-error-bg text-error-fg`}>{error}</p>}
       </div>
       <section aria-labelledby="suggestions-heading">
-        <h2 id="suggestions-heading" className="mb-3 text-heading-2 text-text-primary">
+        <h2
+          id="suggestions-heading"
+          ref={heading}
+          tabIndex={-1}
+          className="mb-3 text-heading-2 text-text-primary outline-none focus-visible:outline-2"
+        >
           {s.suggestionsTitle}
         </h2>
         {suggestions.isPending && (
@@ -80,11 +97,14 @@ export function ClientMapping() {
                 {suggestions.data.map((sg) => {
                   const record = sg.sourceRecord.name;
                   const client = sg.aiadRecord.name;
+                  const index = suggestions.data.indexOf(sg);
+                  const next = suggestions.data[index + 1] ?? suggestions.data[index - 1];
                   const act = (action: 'confirm' | 'reject') =>
                     decide.mutate(
                       { id: sg.id, action },
                       {
                         onSuccess: () => {
+                          focusAfter.current = next?.id ?? null;
                           setError('');
                           setNotice(action === 'confirm' ? s.confirmed(record, client) : s.rejected(record));
                         },
@@ -103,6 +123,7 @@ export function ClientMapping() {
                       <td className="px-4 py-3">
                         <div className="flex gap-2">
                           <Button
+                            id={`confirm-${sg.id}`}
                             size="sm"
                             disabled={decide.isPending}
                             aria-label={s.confirmLabel(record, client)}
