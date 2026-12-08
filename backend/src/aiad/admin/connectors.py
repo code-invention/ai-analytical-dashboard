@@ -294,7 +294,7 @@ _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 def _trimmed_secret(body: ConnectBody) -> str:
-    # A pasted key often carries a space or a line break; the test and the store use the trimmed value.
+    # A pasted key often has a space or line break; the test and the store use the trimmed value.
     return body.secret.get_secret_value().strip()
 
 
