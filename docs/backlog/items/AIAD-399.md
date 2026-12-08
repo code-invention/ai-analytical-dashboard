@@ -34,7 +34,7 @@ The project details show in the full-width "Projects" section below the hours ch
 - Given a "Team" table with rows for Code Invention staff and client staff, when the sync runs, then AIAD stores role, name and responsibilities of every row (REQ-005).
 - Given a contact email column, then the never-store scan finds the email nowhere in `raw`, `core`, the index or the logs (REQ-077).
 - Given Client 360, then each project card in the Projects section shows a three-column team table after the text sections, and no email (REQ-030).
-- Client 360 with the Projects section and the team table passes the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk through the team table passes (REQ-076).
+- Client 360 with the Projects section and the team table passes the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk through the team table passes (REQ-076).
 - Screenshots at 1280×800 and 1536×900 match board 08 A and `docs/design/client360-projects.md`, no waiver.
 - End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py tests/compliance && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts e2e/screens/aiad-399.spec.ts`
 

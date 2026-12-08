@@ -42,7 +42,7 @@ On the client mapping screen, an Admin renames an AIAD client and deletes an AIA
 - [ ] Given a client, when the Admin confirms the delete dialog, then the client leaves the table and its linked records show as unlinked again; the dialog says this before the Admin confirms; Cancel changes nothing (REQ-017).
 - [ ] Given a 404 on rename or delete, then the tables reload, the dialog closes and a plain message says that the client does not exist anymore.
 - [ ] Screenshots in the PR body of the rename dialog, a field error and the delete dialog at 1280 px width and at 200% browser zoom, each next to the matching crop of board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
-- [ ] The route with each open dialog is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`, Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through both dialogs passes (REQ-076).
+- [ ] The route with each open dialog is in the axe-core suite of AIAD-187 (`frontend/e2e/a11y.spec.ts`; axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through both dialogs passes (REQ-076).
 - [ ] Tests: every new test carries its requirement ID (`REQ-017` or `REQ-076` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).

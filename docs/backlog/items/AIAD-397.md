@@ -35,7 +35,7 @@ The project details show in the full-width "Projects" section below the hours ch
 - Given a link value that is not an http or https URL (for example `javascript:` or `file:`), then AIAD stores no value for it and Client 360 shows no link (REQ-005, REQ-030).
 - Given Client 360, then each project card in the Projects section shows "Started <date>" in its meta line and one labelled link per stored URL in its links row (REQ-030).
 - Given a personal OneDrive link (`-my.sharepoint.com/personal/`), then AIAD stores no value for it (REQ-077).
-- Client 360 with the Projects section passes the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk reaches every link (REQ-076).
+- Client 360 with the Projects section passes the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk reaches every link (REQ-076).
 - Screenshots at 1280×800 and 1536×900 match board 08 A and `docs/design/client360-projects.md`, no waiver.
 - End-to-end check: `cd backend && uv run pytest -q tests/connectors/teamos tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts e2e/screens/aiad-397.spec.ts`
 

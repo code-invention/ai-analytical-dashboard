@@ -40,7 +40,7 @@ The TeamOS sync stores three text sections of each project page, at most 2,000 c
 - The Team table (AIAD-399). Any change to the knowledge index. The Projects section layout and the TeamOS summary card (AIAD-408).
 
 ## Done when
-- [ ] Client 360 with the Projects section is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk reaches each "Show more" button, and Enter and Space open and close it (REQ-076).
+- [ ] Client 360 with the Projects section is in the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk reaches each "Show more" button, and Enter and Space open and close it (REQ-076).
 - [ ] Given a project page with a "Project Overview" heading and 2,500 characters of text, when the sync runs, then `core.project.overview` holds at most 2,000 characters of that text, cut at a word boundary with "…" (REQ-005).
 - [ ] Given "Success Criteria" with three list items and "Business Value / Why This Project Exists" with one paragraph, then both are stored, each at most 2,000 characters, and the list items are lines that start with "- " (REQ-005).
 - [ ] Given a page without these sections, then the fields are null and Client 360 shows nothing for them (REQ-030).
