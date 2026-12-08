@@ -76,9 +76,10 @@ def message_for(source: str, check: AccessCheck) -> str:
 
 
 # Failure classes of a stored sync error (a class name, never an error text).
-# The stored class has no status code, so only a class that names its cause is mapped.
+# Only a class that names its cause is mapped; HTTPStatusError (any other status) is not.
 RUN_FAILURE_CLASSES: dict[str, FailureClass] = {
     "RateLimitedError": "rate_limited",
+    "SourceAccessRejected": "access_rejected",
 }
 CLEANUP_STOPPED = "cleanup_stopped"
 CLEANUP_STOPPED_MESSAGE = (
