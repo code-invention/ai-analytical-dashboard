@@ -1,17 +1,19 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiJson } from '@/api/client';
+import { useConnectors } from './api';
 import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
 import { ConfirmPanel, Footer, RemovalWarning, useMounted, useGuard, useRefocus, useSave, type StepProps } from './StepParts';
 import { resolveLink, type DatabaseList } from './sync';
+import { dataSourcesStrings as s } from './strings';
 import { syncStrings as t } from './sync-strings';
 
 type Pending = null | 'checking' | 'link' | 'removal';
 
 // Step 3 for TeamOS: the projects database from a list, or from a pasted Notion link (REQ-091).
 export function TeamosChoice(props: StepProps) {
-  const { tenantId, filters, guardRef, footerEl, headingRef, onClose } = props;
+  const { tenantId, guardRef, footerEl, headingRef, onClose } = props;
   const list = useQuery({
     queryKey: ['admin', 'source-lists', tenantId, 'teamos'],
     queryFn: () => apiJson<DatabaseList>('/api/admin/connectors/teamos/databases'),
@@ -35,7 +37,8 @@ export function TeamosChoice(props: StepProps) {
   const shown = databases.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()));
   const target = found?.id ?? picked;
   // The old database goes out of scope when the saved one differs from the new one.
-  const oldId = typeof filters?.projectsDatabaseId === 'string' ? filters.projectsDatabaseId : undefined;
+  const saved = useConnectors(tenantId).data?.find((c) => c.source === 'teamos')?.filters?.projectsDatabaseId;
+  const oldId = typeof saved === 'string' ? saved : undefined;
   const removes = Boolean(oldId && target && oldId !== target);
   const commit = () => void save({ projectsDatabaseId: target });
 
@@ -86,7 +89,7 @@ export function TeamosChoice(props: StepProps) {
     body = (
       <div className="space-y-3">
         <p role="alert" className="text-body text-error-fg">
-          {t.listFailed('the databases', 'TeamOS', status)}
+          {t.listFailed(t.databasesWhat, s.sourceName('teamos'), status)}
         </p>
         <Button variant="secondary" onClick={() => void list.refetch()}>
           {t.tryAgain}
@@ -95,7 +98,10 @@ export function TeamosChoice(props: StepProps) {
     );
   } else if (pending === 'link' && found) {
     body = (
-      <ConfirmPanel title={t.linkConfirmTitle(found.title)} confirmLabel={t.useDatabase} cancelLabel={t.changeLink} focus="confirm" busy={saving} error={error} onConfirm={useFound} onCancel={() => setPending(null)}>
+      <ConfirmPanel title={t.linkConfirmTitle(found.title)} confirmLabel={t.useDatabase} cancelLabel={t.changeLink} focus="confirm" busy={saving} error={error} onConfirm={useFound} onCancel={() => {
+          setFound(undefined);
+          setPending(null);
+        }}>
         {t.linkConfirmBody}
       </ConfirmPanel>
     );
@@ -143,6 +149,7 @@ export function TeamosChoice(props: StepProps) {
                     checked={picked === d.id}
                     onChange={() => {
                       setPicked(d.id);
+                      setFound(undefined);
                       setLinkError(undefined);
                     }}
                   />
@@ -165,7 +172,11 @@ export function TeamosChoice(props: StepProps) {
             {error}
           </p>
         )}
-        <LinkField value={link} error={linkError} onChange={(v) => { setLink(v); setLinkError(undefined); }} />
+        <LinkField value={link} error={linkError} onChange={(v) => {
+          setLink(v);
+          setFound(undefined);
+          setLinkError(undefined);
+        }} />
       </div>
     );
   }

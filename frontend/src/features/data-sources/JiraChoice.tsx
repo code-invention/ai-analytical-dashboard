@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
 import { Footer, RemovalWarning, useGuard, useRefocus, useSave, type StepProps } from './StepParts';
 import type { JiraProject } from './sync';
+import { dataSourcesStrings as s } from './strings';
 import { syncStrings as t } from './sync-strings';
 
 // Step 3 for Jira: the project list of REQ-010. TAL is listed and cannot be selected (REQ-004).
@@ -53,7 +54,7 @@ export function JiraChoice(props: StepProps) {
     body = (
       <div className="space-y-3">
         <p role="alert" className="text-body text-error-fg">
-          {t.listFailed('the projects', 'Jira', status)}
+          {t.listFailed(t.projectsWhat, s.sourceName('jira'), status)}
         </p>
         <Button variant="secondary" onClick={() => void list.refetch()}>
           {t.tryAgain}

@@ -44,8 +44,6 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 const base = '/api/admin/connectors';
 
-export const listDatabases = () => call<DatabaseList>(`${base}/teamos/databases`);
-export const listJiraProjects = () => call<JiraProject[]>(`${base}/jira/projects`);
 export const resolveLink = (url: string) =>
   call<{ id: string; title: string }>(`${base}/teamos/resolve-link`, json('POST', { url }));
 export const importWindow = () => call<ImportWindow>(`${base}/first-import-window`);

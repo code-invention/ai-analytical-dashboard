@@ -18,6 +18,8 @@ const failure = (what: string, name: string, status: number) => {
 export const syncStrings = {
   nothingToChoose: (source: SourceId) => `There is nothing to choose. AIAD imports ${imports[source]}.`,
   loading: 'Loading the list…',
+  databasesWhat: 'the databases',
+  projectsWhat: 'the projects',
   listFailed: (what: string, name: string, status: number) => failure(what, name, status),
   tryAgain: 'Try again',
   // TeamOS
@@ -34,7 +36,6 @@ export const syncStrings = {
   refresh: 'Refresh',
   linkLabel: 'Or paste a Notion link',
   linkHelp: 'Open the projects database in Notion and copy its link. A link replaces the list choice.',
-  linkChecking: 'Checking the link…',
   linkConfirmTitle: (title: string) => `Use the database "${title}"?`,
   linkConfirmBody: 'AIAD can read this database. Select "Use this database" to save it.',
   useDatabase: 'Use this database',
@@ -54,7 +55,6 @@ export const syncStrings = {
   excludedReason: 'AIAD never imports this project.',
   selectOne: 'Select at least one project.',
   // Save
-  saving: 'Saving…',
   saveFailed: (status: number) =>
     status === 403
       ? 'Only an Admin can do this.'

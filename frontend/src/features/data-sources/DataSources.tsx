@@ -44,7 +44,6 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
-  const [filters, setFilters] = useState<Connector['filters']>();
   const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
@@ -95,7 +94,6 @@ export function DataSources({ tenantId }: { tenantId: string }) {
               }}
               onContinue={(c) => {
                 setStartAt(firstOpenStep(c));
-                setFilters(c.filters);
                 setConnecting(c.source);
               }}
             />
@@ -107,7 +105,6 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           source={connecting}
           tenantId={tenantId}
           startAt={startAt}
-          filters={filters}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
             setConnecting(null);

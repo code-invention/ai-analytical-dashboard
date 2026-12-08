@@ -35,11 +35,10 @@ interface ConnectDialogProps {
   onClose: (passed: boolean) => void;
   // "Continue setup" opens the dialog at the first open step, with the saved selection.
   startAt?: StartStep;
-  filters?: Record<string, unknown>;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, filters }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -89,10 +88,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, filters }: C
   const inSteps = phase === 'sync' || phase === 'import';
   const saved = phase === 'passed' || inSteps;
 
-  const requestClose = () => {
+  // Escape dismisses a confirmation of a step; the close button always closes the dialog.
+  const requestClose = (reason: 'escape' | 'button' = 'button') => {
     // No close while the test runs: it may store the access, and AIAD keeps nothing until the test passes.
     if (phase === 'testing' || (inSteps && guardRef.current.busy)) return;
-    if (inSteps && guardRef.current.escape) return guardRef.current.escape();
+    if (inSteps && reason === 'escape' && guardRef.current.escape) return guardRef.current.escape();
     // A dialog that opened at a later step reports a change only after the import is queued.
     if (saved || !dirty) onClose(startAt ? finished.current : saved);
     else setConfirming(true);
@@ -176,7 +176,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, filters }: C
   } else if (phase === 'access') {
     footer = (
       <>
-        <Button key="cancel" variant="secondary" onClick={requestClose}>
+        <Button key="cancel" variant="secondary" onClick={() => requestClose()}>
           {t.cancel}
         </Button>
         <Button key="next" type="submit" form="connect-form">
@@ -248,7 +248,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, filters }: C
             {inSteps && (
               <StepBody
                 phase={phase}
-                step={{ source, tenantId, filters, guardRef, footerEl, headingRef, onClose: requestClose, onNext: () => (phase === 'sync' ? setPhase('import') : done()) }}
+                step={{ source, tenantId, guardRef, footerEl, headingRef, onClose: () => requestClose(), onNext: () => (phase === 'sync' ? setPhase('import') : done()) }}
               />
             )}
             {phase === 'failed' && (

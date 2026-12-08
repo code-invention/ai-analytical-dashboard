@@ -57,7 +57,6 @@ type Routes = Record<string, Reply | ((init?: RequestInit) => Reply | Promise<Re
 interface Direct {
   source: SourceId;
   startAt: StartStep;
-  filters?: Record<string, unknown>;
 }
 
 // `direct` renders the dialog alone, for a state that no card can open (a saved selection at step 3).
@@ -111,6 +110,8 @@ const JIRA_LIST = 'GET /api/admin/connectors/jira/projects';
 const SYNC = (s: string) => `POST /api/admin/connectors/${s}/sync`;
 const WINDOW = 'GET /api/admin/connectors/first-import-window';
 const LINK = 'POST /api/admin/connectors/teamos/resolve-link';
+const PUT_MOCO = 'PUT /api/admin/connectors/moco';
+const PUT_HUBSPOT = 'PUT /api/admin/connectors/hubspot';
 const puts = (writes: { key: string }[]) => writes.filter((w) => w.key.startsWith('PUT'));
 
 it('[REQ-091] [REQ-076] 12 databases: the search filters by title, a live region counts, no ID shows, the heading has the focus', async () => {
@@ -263,7 +264,7 @@ it('[REQ-091] [REQ-076] a changed TeamOS database asks first; "Keep editing" ret
   const { writes } = setup(
     [card('teamos', { filters: { projectsDatabaseId: OLD } })],
     { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
-    { source: 'teamos', startAt: 'sync', filters: { projectsDatabaseId: OLD } },
+    { source: 'teamos', startAt: 'sync' },
   );
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
@@ -338,7 +339,7 @@ it('[REQ-091] [REQ-076] deselecting a saved Jira project shows the removal warni
 
 it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and shows no control for areas', async () => {
   // After a passed test the dialog moves to step 3; a direct render opens it there.
-  setup([card('moco')], { [WINDOW]: outside }, { source: 'moco', startAt: 'sync' });
+  setup([card('moco')], { [WINDOW]: outside, [PUT_MOCO]: ok({ reconcileQueued: false }) }, { source: 'moco', startAt: 'sync' });
   const dialog = await screen.findByRole('dialog');
   expect(
     within(dialog).getByText('There is nothing to choose. AIAD imports users, absences and time entries.'),
@@ -349,7 +350,7 @@ it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and s
 });
 
 it('[REQ-091] HubSpot has nothing to choose and says what AIAD imports', async () => {
-  setup([card('hubspot')], { [WINDOW]: outside }, { source: 'hubspot', startAt: 'sync' });
+  setup([card('hubspot')], { [WINDOW]: outside, [PUT_HUBSPOT]: ok({ reconcileQueued: false }) }, { source: 'hubspot', startAt: 'sync' });
   const dialog = await screen.findByRole('dialog');
   expect(
     within(dialog).getByText('There is nothing to choose. AIAD imports companies, deals and owners.'),
@@ -543,4 +544,93 @@ it('[REQ-076] the dialog has no axe violation on the list, the removal warning a
   await userEvent.click(await within(jira.dialog).findByRole('checkbox', { name: 'Alpha' }));
   await userEvent.click(within(jira.dialog).getByRole('button', { name: 'Next' }));
   expect((await axe(jira.dialog)).violations).toEqual([]);
+});
+
+it.each([
+  ['moco', 'MOCO', PUT_MOCO],
+  ['hubspot', 'HubSpot', PUT_HUBSPOT],
+] as const)('[REQ-089] [REQ-091] "Next" of the %s step turns the source on, so that the scheduler syncs it', async (source, name, key) => {
+  const { writes } = setup([card(source)], { [key]: ok({ reconcileQueued: false }), [WINDOW]: outside }, { source, startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(heading(`Connect ${name}: First import`)).toHaveFocus();
+  expect(writes()).toEqual([{ key, body: { enabled: true } }]);
+});
+
+it.each([
+  [403, 'Only an Admin can do this.'],
+  [500, 'AIAD could not save the selection. Try again in a moment.'],
+])('[REQ-089] "Next" of the MOCO step that answers %s shows a plain message and stays on step 3', async (status, text) => {
+  setup([card('moco')], { [PUT_MOCO]: ok({}, status) }, { source: 'moco', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+});
+
+it('[REQ-091] after "Change link" the picked list database is saved, not the resolved link', async () => {
+  const { writes } = setup([card('teamos')], {
+    [LIST]: databases(3),
+    [LINK]: ok({ id: 'id-link', title: 'Client projects' }),
+    [PUT_TEAMOS]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  const field = within(dialog).getByLabelText('Or paste a Notion link');
+  await userEvent.click(field);
+  await userEvent.paste('https://example.test/database');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Change link' }));
+  await userEvent.clear(within(dialog).getByLabelText('Or paste a Notion link'));
+  await userEvent.click(within(dialog).getByRole('radio', { name: /Database 2/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(puts(writes())).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1' } }]);
+});
+
+it('[REQ-091] a source that is not connected but keeps a saved database shows the removal warning before the save', async () => {
+  const { writes } = setup([card('teamos', { status: 'not_connected', filters: { projectsDatabaseId: OLD } })], {
+    'POST /api/admin/connectors/teamos/connect': ok({ ok: true, failureClass: null, entity: null, message: 'ok', readable: ['pages'] }),
+    [LIST]: databases(3),
+    [PUT_TEAMOS]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  });
+  const opener = await screen.findByRole('button', { name: 'Connect TeamOS' });
+  await userEvent.click(opener);
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.type(within(dialog).getByLabelText('Integration secret'), 'abc');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await within(dialog).findByText('The access works. AIAD stored it.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText(/AIAD removes the TeamOS projects of the old database/)).toBeInTheDocument();
+  expect(puts(writes())).toEqual([]);
+});
+
+it('[REQ-076] Escape dismisses a confirmation of the step; the close button closes the dialog', async () => {
+  const saved = projects.map((p) => (p.key === 'TAL' ? p : { ...p, selected: true }));
+  setup([card('jira')], { [JIRA_LIST]: ok(saved) });
+  const { dialog } = await resume('Jira');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Alpha' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText(/AIAD removes the stored data/)).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(within(dialog).queryByText(/AIAD removes the stored data/)).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText(/AIAD removes the stored data/)).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('[REQ-076] the close button closes the dialog while the "Start now" confirmation shows', async () => {
+  setup([card('hubspot')], { [WINDOW]: inside });
+  const { dialog } = await resume('HubSpot');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Start now' }));
+  expect(within(dialog).getByText(/uses part of the request limit/)).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
