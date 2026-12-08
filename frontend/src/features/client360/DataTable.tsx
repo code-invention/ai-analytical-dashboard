@@ -1,4 +1,4 @@
-import { widgetStrings } from "@/strings";
+import { widgetStrings } from '@/strings';
 
 type Cell = string | number | null;
 
@@ -14,8 +14,7 @@ export function DataTable({
   numeric: boolean[];
   rows: Cell[][];
 }) {
-  if (rows.length === 0)
-    return <p className="text-body text-text-muted">{widgetStrings.noData}</p>;
+  if (rows.length === 0) return <p className="text-body text-text-muted">{widgetStrings.noData}</p>;
   return (
     <table className="w-full text-left text-body">
       <caption className="sr-only">{caption}</caption>
@@ -25,7 +24,7 @@ export function DataTable({
             <th
               key={c}
               scope="col"
-              className={`px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary ${numeric[i] ? "text-right" : ""}`}
+              className={`px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary ${numeric[i] ? 'text-right' : ''}`}
             >
               {c}
             </th>
@@ -38,9 +37,9 @@ export function DataTable({
             {row.map((cell, j) => (
               <td
                 key={j}
-                className={`px-4 py-3 ${numeric[j] ? "text-right font-mono tabular-nums" : "text-text-primary"}`}
+                className={`px-4 py-3 ${numeric[j] ? 'text-right font-mono tabular-nums' : 'text-text-primary'}`}
               >
-                {cell ?? ""}
+                {cell ?? ''}
               </td>
             ))}
           </tr>

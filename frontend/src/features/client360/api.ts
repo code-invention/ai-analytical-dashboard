@@ -1,25 +1,20 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { apiJson } from "@/api/client";
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { apiJson } from '@/api/client';
 
-export { ApiError } from "@/api/client";
+export { ApiError } from '@/api/client';
 
-export type SourceName = "moco" | "jira" | "teamos" | "hubspot";
+export type SourceName = 'moco' | 'jira' | 'teamos' | 'hubspot';
 
 export interface NoLinkedRecord {
-  status: "no_linked_record";
+  status: 'no_linked_record';
 }
 
-export type Section<T> = NoLinkedRecord | ({ status: "ok" } & T);
+export type Section<T> = NoLinkedRecord | ({ status: 'ok' } & T);
 
 export interface Client360 {
   clientId: string;
   name: string;
-  links: {
-    source: SourceName;
-    sourceId: string;
-    name: string | null;
-    url?: string | null;
-  }[];
+  links: { source: SourceName; sourceId: string; name: string | null; url?: string | null }[];
   hours: Section<{
     total: number;
     persons: { personId: string; name: string; hours: number }[];
@@ -63,21 +58,20 @@ export interface Client360 {
 }
 
 export const PROJECT_LINK_KEYS = [
-  "prd",
-  "figma",
-  "githubBackend",
-  "githubFrontend",
-  "board",
-  "sharedFolder",
-  "teamsChannel",
+  'prd',
+  'figma',
+  'githubBackend',
+  'githubFrontend',
+  'board',
+  'sharedFolder',
+  'teamsChannel',
 ] as const;
 export type ProjectLinkKey = (typeof PROJECT_LINK_KEYS)[number];
 
 export function useClient360(clientId: string) {
   return useQuery({
-    queryKey: ["client360", clientId],
-    queryFn: () =>
-      apiJson<Client360>(`/api/clients/${encodeURIComponent(clientId)}/360`),
+    queryKey: ['client360', clientId],
+    queryFn: () => apiJson<Client360>(`/api/clients/${encodeURIComponent(clientId)}/360`),
     retry: false,
   });
 }
@@ -90,11 +84,8 @@ export interface ClientSummary {
 // The server filters by name; an empty text lists every client.
 export function useClientList(q: string) {
   return useQuery({
-    queryKey: ["clients", q],
-    queryFn: () =>
-      apiJson<ClientSummary[]>(
-        `/api/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`,
-      ),
+    queryKey: ['clients', q],
+    queryFn: () => apiJson<ClientSummary[]>(`/api/clients${q ? `?q=${encodeURIComponent(q)}` : ''}`),
     placeholderData: keepPreviousData,
     retry: false,
   });

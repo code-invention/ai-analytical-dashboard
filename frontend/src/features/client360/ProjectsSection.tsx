@@ -66,10 +66,7 @@ function ProjectLinks({ project: p }: { project: Project }) {
   });
   if (links.length === 0) return null;
   return (
-    <ul
-      className="mt-3 flex flex-wrap gap-2"
-      aria-label={cs.projectLinks(p.name)}
-    >
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label={cs.projectLinks(p.name)}>
       {links.map(({ key, href, label }) => (
         <li key={key}>
           <Button asChild variant="ghost" size="sm">
@@ -92,16 +89,8 @@ function ProjectLinks({ project: p }: { project: Project }) {
 function ProjectTexts({ project: p }: { project: Project }) {
   const items = [
     { key: "overview", label: cs.sections.overview, text: p.overview },
-    {
-      key: "successCriteria",
-      label: cs.sections.successCriteria,
-      text: p.successCriteria,
-    },
-    {
-      key: "businessValue",
-      label: cs.sections.businessValue,
-      text: p.businessValue,
-    },
+    { key: "successCriteria", label: cs.sections.successCriteria, text: p.successCriteria },
+    { key: "businessValue", label: cs.sections.businessValue, text: p.businessValue },
   ].filter((i) => typeof i.text === "string" && i.text.trim() !== "");
   if (items.length === 0) return null;
   return (
