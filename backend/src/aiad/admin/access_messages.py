@@ -40,6 +40,25 @@ FAILED: dict[FailureClass, str] = {
 }
 
 
+# Failure classes of a pasted TeamOS database link (AIAD-371).
+LINK_FAILURES: dict[str, str] = {
+    "not_notion_link": (
+        "This is not a Notion link. Copy the link of the projects database from Notion."
+    ),
+    "not_a_database": (
+        "This link opens a page, not a database. "
+        "Open the projects database in Notion and copy its link."
+    ),
+    "not_readable": (
+        "AIAD cannot read this database. Share it with the AIAD connection in Notion and try again."
+    ),
+    "excluded_page": (
+        "This database is under a page on the excluded list. "
+        "Choose another database or change the excluded pages."
+    ),
+}
+
+
 def _join(names: tuple[str, ...]) -> str:
     if len(names) < 2:
         return "".join(names)
