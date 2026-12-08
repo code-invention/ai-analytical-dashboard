@@ -35,6 +35,10 @@ class AccessCheck:
     readable: tuple[str, ...]
 
 
+class NotTestedError(Exception):
+    """A probe has nothing to read yet; the entity is neither passed nor failed."""
+
+
 class NotADatabaseError(Exception):
     """A probe found that a configured database ID is a page (TeamOS)."""
 
@@ -66,8 +70,13 @@ def _status_class(status: int, first: bool) -> FailureClass | None:
         return "rate_limited"
     if status >= 500:
         return "unreachable"
-    # A 404 on the first request means the base address is wrong; later it means no access.
-    return "address_not_found" if status == 404 and first else "permission_missing"
+    if status == 403:
+        return "permission_missing"
+    if status == 404:
+        # On the first request the base address is wrong; later the access cannot read it.
+        return "address_not_found" if first else "permission_missing"
+    # Any other 4xx means the source did not answer as expected, not that access is missing.
+    return "unreachable"
 
 
 async def run_probes(probes: Sequence[tuple[str, Probe]]) -> AccessCheck:
@@ -75,6 +84,8 @@ async def run_probes(probes: Sequence[tuple[str, Probe]]) -> AccessCheck:
     for index, (entity, probe) in enumerate(probes):
         try:
             response = await probe()
+        except NotTestedError:
+            continue
         except NotADatabaseError:
             return _failed("not_a_database", entity, readable)
         except RateLimitedError:

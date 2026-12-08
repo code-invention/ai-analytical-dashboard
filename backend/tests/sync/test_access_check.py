@@ -130,3 +130,11 @@ async def test_req090_a_database_id_never_shows_in_the_not_a_database_message() 
     assert check.failure_class == "not_a_database"
     assert SOURCE_ID not in message
     assert message == FAILED["not_a_database"].format(entity="the projects database")
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.parametrize("status", [400, 405, 410, 422])
+async def test_req090_other_client_errors_are_not_a_missing_permission(status: int) -> None:
+    check = await run_probes([("users", _answer(200)), ("absences", _answer(status))])
+    assert (check.failure_class, check.entity) == ("unreachable", None)
+    assert check.readable == ("users",)

@@ -6,6 +6,7 @@ import respx
 from aiad.connectors.hubspot.connector import HubSpotConnector
 from aiad.connectors.jira.connector import JiraConnector
 from aiad.connectors.moco.connector import MocoConnector
+from aiad.sync.access_check import AccessCheck
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
 from connectors.moco.conftest import BASE, TODAY
@@ -48,7 +49,7 @@ async def test_req090_moco_checks_only_the_areas_that_are_on() -> None:
 @pytest.mark.req("REQ-090")
 async def test_req090_jira_reads_projects_and_issues_with_one_record_each() -> None:
     with respx.mock(base_url=JIRA, assert_all_called=False) as router:
-        router.get("/rest/api/3/project/search").respond(200, json={"values": []})
+        router.get("/rest/api/3/project/search").respond(200, json={"values": [{"key": "ABC"}]})
         router.get("/rest/api/3/search/jql").respond(403, json={})
         check = await JiraConnector(_client("jira", JIRA), projects=[]).check_access()
     assert (check.failure_class, check.entity, check.readable) == (
@@ -77,17 +78,34 @@ async def test_req090_an_unknown_base_address_answers_address_not_found() -> Non
 
 
 @pytest.mark.req("REQ-004")
-@pytest.mark.parametrize(
-    ("projects", "expected"), [(["ABC", "TAL"], 'project in ("ABC")'), ([], "project != TAL")]
-)
-async def test_req004_the_jira_issue_probe_never_reads_tal(
-    projects: list[str], expected: str
-) -> None:
+async def test_req004_the_jira_issue_probe_reads_one_project_and_never_tal() -> None:
     with respx.mock(base_url=JIRA, assert_all_called=False) as router:
-        router.get("/rest/api/3/project/search").respond(200, json={"values": []})
+        values = [{"key": "TAL"}, {"key": "ABC"}]
+        router.get("/rest/api/3/project/search").respond(200, json={"values": values})
         router.get("/rest/api/3/search/jql").respond(200, json={"issues": []})
-        check = await JiraConnector(_client("jira", JIRA), projects=projects).check_access()
-        jql = router.calls[-1].request.url.params["jql"]
-        assert router.calls[-1].request.url.params["maxResults"] == "1"
+        check = await JiraConnector(_client("jira", JIRA), projects=[]).check_access()
+        params = router.calls[-1].request.url.params
     assert check.ok
-    assert jql.startswith(expected)
+    assert params["jql"].startswith('project = "ABC"')
+    assert "TAL" not in params["jql"]
+    assert params["maxResults"] == "1"
+
+
+@pytest.mark.req("REQ-004")
+async def test_req004_with_only_tal_the_issues_are_not_tested() -> None:
+    with respx.mock(base_url=JIRA, assert_all_called=False) as router:
+        router.get("/rest/api/3/project/search").respond(200, json={"values": [{"key": "TAL"}]})
+        check = await JiraConnector(_client("jira", JIRA), projects=[]).check_access()
+        paths = [c.request.url.path for c in router.calls]
+    assert check == AccessCheck(True, None, None, ("projects",))
+    assert paths == ["/rest/api/3/project/search"]
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_400_on_the_issue_search_is_not_a_missing_permission() -> None:
+    with respx.mock(base_url=JIRA, assert_all_called=False) as router:
+        router.get("/rest/api/3/project/search").respond(200, json={"values": [{"key": "ABC"}]})
+        router.get("/rest/api/3/search/jql").respond(400, json={})
+        check = await JiraConnector(_client("jira", JIRA), projects=[]).check_access()
+    assert (check.failure_class, check.entity) == ("unreachable", None)
+    assert check.readable == ("projects",)

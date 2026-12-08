@@ -213,8 +213,11 @@ async def _connector_setup(
 TEST_TIMEOUT_SECONDS = 20
 
 
-def _result(source: str, check: AccessCheck) -> JSONResponse:
-    log.info("connector_test", source=source, failure_class=check.failure_class)
+def _result(source: str, check: AccessCheck, error_type: str | None = None) -> JSONResponse:
+    # One event per test: the source and the class, plus the exception class if one was raised.
+    log.info(
+        "connector_test", source=source, failure_class=check.failure_class, error_type=error_type
+    )
     return JSONResponse(
         {
             "ok": check.ok,
@@ -233,6 +236,7 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     if isinstance(prepared, Response):
         return prepared
     factory, setup = prepared
+    error_type: str | None = None
     try:
         async with factory(setup) as connector:
             check = await asyncio.wait_for(connector.check_access(), TEST_TIMEOUT_SECONDS)
@@ -241,9 +245,9 @@ async def test_connector(source: str, request: Request, context: AdminContext) -
     except InvalidBaseUrlError:  # the SSRF guard refused the stored address
         check = AccessCheck(False, "address_not_found", None, ())
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
-        log.warning("connector_test_failed", source=source, error_type=type(exc).__name__)
+        error_type = type(exc).__name__
         check = AccessCheck(False, "unreachable", None, ())
-    return _result(source, check)
+    return _result(source, check, error_type)
 
 
 class SyncBody(BaseModel):

@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 
 from aiad.connectors.jira import mapping
-from aiad.sync.access_check import AccessCheck, run_probes
+from aiad.sync.access_check import AccessCheck, NotTestedError, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
@@ -73,18 +73,27 @@ class JiraConnector:
     async def check_access(self) -> AccessCheck:
         """One read of one record per entity type; no project selection is needed (REQ-090)."""
 
+        keys: list[str] = []
+
         async def projects() -> httpx.Response:
-            return await self._client.get("/rest/api/3/project/search", params={"maxResults": 1})
+            # TAL may come first, so read a few and keep the first other key.
+            response = await self._client.get(
+                "/rest/api/3/project/search", params={"maxResults": 50}
+            )
+            if response.is_success:
+                values = response.json().get("values") or []
+                keys.extend(str(v["key"]) for v in values if not mapping.is_excluded(str(v["key"])))
+            return response
 
         async def issues() -> httpx.Response:
-            # The backfill query when projects are selected; before that, any project but TAL
-            # (REQ-004). Either way the probe never reads an excluded issue.
-            jql = (
-                self._jql(None)
-                if self._projects
-                else (f"project != {mapping.EXCLUDED_PROJECT} ORDER BY id ASC")
-            )
-            params = {"jql": jql, "fields": "key", "maxResults": 1}
+            # One project the account sees, never TAL (REQ-004); none yet means not tested.
+            if not keys:
+                raise NotTestedError
+            params = {
+                "jql": f'project = "{keys[0]}" ORDER BY id ASC',
+                "fields": "key",
+                "maxResults": 1,
+            }
             return await self._client.get("/rest/api/3/search/jql", params=params)
 
         return await run_probes([("projects", projects), ("issues", issues)])

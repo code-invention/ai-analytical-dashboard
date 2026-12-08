@@ -7,18 +7,20 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 import structlog
 
 from aiad.admin import connectors
 from aiad.admin.connectors import test_connector as run_connector_test
-from aiad.sync.access_check import AccessCheck
+from aiad.sync.access_check import AccessCheck, run_probes
 from aiad.sync.contract import Connector
 from aiad.sync.factories import ConnectorSetup
 from aiad.sync.http import InvalidBaseUrlError
 from sync.fake import FakeConnector
 
 SECRET = "synthetic-secret-0002"  # noqa: S105
+SOURCE_ID = "synthetic-id-77031"
 
 
 class _Slow(FakeConnector):
@@ -90,3 +92,40 @@ async def test_req067_a_stored_address_that_the_ssrf_guard_refuses_is_address_no
     request: Any = SimpleNamespace(url=SimpleNamespace(path="/x"))
     response: Any = await run_connector_test("moco", request, SimpleNamespace(tenant_id="t"))  # type: ignore[arg-type]
     assert json.loads(response.body)["failureClass"] == "address_not_found"
+
+
+class _Forbidden(FakeConnector):
+    async def check_access(self) -> AccessCheck:
+        async def probe() -> httpx.Response:
+            return httpx.Response(403, json={"id": SOURCE_ID, "key": SECRET})
+
+        return await run_probes([("time entries", probe)])
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.req("REQ-070")
+async def test_req070_a_403_logs_the_class_and_no_id_no_secret_no_status_code(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    structlog.reset_defaults()
+    body = await _call(_Forbidden("moco"), monkeypatch)
+    captured = capfd.readouterr()
+    output = captured.out + captured.err
+    assert body["failureClass"] == "permission_missing"
+    assert "permission_missing" in output
+    for text in (SOURCE_ID, SECRET, "403"):
+        assert text not in output
+        assert text not in json.dumps(body)
+
+
+@pytest.mark.req("REQ-070")
+async def test_req070_one_connector_test_event_per_test_with_the_error_class(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    structlog.reset_defaults()
+    await _call(_Leaky("moco"), monkeypatch)
+    output = capfd.readouterr()
+    lines = [ln for ln in (output.out + output.err).splitlines() if "connector_test" in ln]
+    assert len(lines) == 1
+    assert "RuntimeError" in lines[0]
+    assert SECRET not in lines[0]
