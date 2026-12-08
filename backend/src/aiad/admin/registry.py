@@ -160,7 +160,8 @@ async def create_clients_from_source(
     body: FromSourceBody, context: AdminContext, session: TenantSession
 ) -> dict[str, int]:
     created = 0
-    for source_id in body.sourceIds:
+    # Sorted and unique, so two Admins with overlapping IDs lock the names in the same order.
+    for source_id in sorted(set(body.sourceIds)):
         row = (
             await session.execute(
                 _CREATE,

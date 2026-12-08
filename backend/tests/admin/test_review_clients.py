@@ -39,6 +39,7 @@ async def test_req093_look_alikes_form_one_group_and_only_the_first_is_selected(
     _teamos(migrated_url, "t2", "Example-Client GmbH")
     _teamos(migrated_url, "t1", "Example Client GmbH")
     _teamos(migrated_url, "t3", "Other Client AG")
+    _teamos(migrated_url, "t4", "example client gmbh.")
     async with _client(_app(app_engine)) as client:
         body = (await client.get(f"{BASE}/review", params={"source": "teamos"})).json()
 
@@ -49,6 +50,8 @@ async def test_req093_look_alikes_form_one_group_and_only_the_first_is_selected(
     assert by_id["t2"]["hint"] == {"kind": "lookalike", "name": "Example Client GmbH"}
     assert by_id["t1"]["group"] == by_id["t2"]["group"] != by_id["t3"]["group"]
     assert by_id["t3"]["selected"] is True
+    assert by_id["t4"]["selected"] is False
+    assert by_id["t4"]["group"] == by_id["t1"]["group"]
 
 
 async def test_req093_a_record_equal_to_an_existing_client_is_not_selected(
@@ -137,3 +140,23 @@ async def test_req053_a_non_admin_gets_403_and_tenant_b_sees_no_record_of_tenant
     assert (review.status_code, create.status_code) == (403, 403)
     assert other == {"records": []}
     assert stolen.json() == {"created": 0, "unchanged": 1}
+    assert (
+        _sql(
+            migrated_url,
+            "SELECT 1 FROM app.job WHERE kind = 'link.suggest' AND tenant_id = :t",
+            t=B,
+        )
+        == []
+    )
+
+
+async def test_req093_duplicate_source_ids_count_as_unchanged(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _teamos(migrated_url, "t1", "Example Client GmbH")
+    async with _client(_app(app_engine)) as client:
+        result = await client.post(
+            f"{BASE}/from-source", json={"source": "teamos", "sourceIds": ["t1", "t1", "t1"]}
+        )
+
+    assert result.json() == {"created": 1, "unchanged": 2}

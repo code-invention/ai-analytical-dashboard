@@ -10,6 +10,11 @@ pytestmark = pytest.mark.req("REQ-093")
 def test_req093_case_spaces_and_punctuation_do_not_matter() -> None:
     assert normalise("Example Client GmbH") == normalise("example-client  gmbh")
     assert normalise("Example Client GmbH") == normalise("Example-Client GmbH")
+    assert normalise("Example Client GmbH") == normalise("example client gmbh.")
+    assert normalise("Example Client AG.") == "exampleclient"
+    assert normalise("Example Client-GmbH") == "exampleclient"
+    assert normalise("Example Client (GmbH)") == "exampleclient"
+    assert normalise("Example Client Ltd.,") == "exampleclient"
     assert normalise("  Ex.ample, Client ") == "exampleclient"
 
 
