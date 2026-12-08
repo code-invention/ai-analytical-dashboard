@@ -28,12 +28,11 @@ Client 360 lists every TeamOS project whose Client property names the client: na
 - No change to the TeamOS sync or mapping.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 - Do not change a Tech Lead merge path (list in the `code-host` skill).
+- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
 
 ## Out of scope
 - Project link properties and start date (AIAD-397). Page sections (AIAD-398). Team table (AIAD-399).
 - The page of an optional TeamOS clients database (`clientsDatabaseId`). The view now shows project pages only.
-
-- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
 
 ## Done when
 - [ ] Client 360 with the TeamOS card is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).

@@ -492,7 +492,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 
 **Fetched live, never stored:** MOCO time entry descriptions and contact details; Jira comments, attachments, full history, linked issues; latest TeamOS page versions; HubSpot contacts, notes, emails and activity history (REQ-039).
 
-**Never stored (every environment, REQ-077):** IBAN, credit number, home address, birthday, absence type, salaries, Jira worklogs, any data of the TAL Jira project, excluded TeamOS pages (including HR pages), HubSpot contact details beyond name and company. Logs never contain names, emails, question text or record content.
+**Never stored (every environment, REQ-077):** IBAN, credit number, home address, birthday, absence type, salaries, Jira worklogs, any data of the TAL Jira project, excluded TeamOS pages (including HR pages), HubSpot contact details beyond name and company, the contact email of TeamOS Team tables. Logs never contain names, emails, question text or record content.
 
 ## 10. Observability
 

@@ -24,11 +24,10 @@ The TeamOS sync stores the start date and seven link properties of each project 
 - A personal OneDrive link (`<tenant>-my.sharepoint.com/personal/<name>...`) holds a person's name in the path. The mapper drops such links (Done when: a test with a `-my.sharepoint.com/personal/` URL stores no link). Do not store any other free-text property.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400, stop and tell the Orchestrator (split: backend first, UI second).
 - No new runtime dependency (use `urllib.parse`). Do not change a Tech Lead merge path.
+- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
 
 ## Out of scope
 - Page sections (AIAD-398) and team table (AIAD-399). A config for other property names.
-
-- Design: follow the design system (`design:` in `project/project.yaml`); semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076); a status shows as text, never by colour only.
 
 ## Done when
 - [ ] Client 360 with the TeamOS card is in the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations; a keyboard-only walk through the new links passes (REQ-076).
