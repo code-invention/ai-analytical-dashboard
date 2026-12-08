@@ -2,7 +2,7 @@
 key: AIAD-411
 type: bug
 title: Trim the pasted secret before the connect API tests and stores it
-status: ready
+status: in_review
 parent: AIAD-366
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 321.9
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/296
 ---
 Environment: dev; commit ea5d28f (AIAD-370 merged in PR #286)
 
@@ -38,3 +39,4 @@ Source: PR #286 review (head ca37b6b), finding 1.
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (planner): backlog -> ready
+- 2026-12-08 (orchestrator): ready -> in_review
