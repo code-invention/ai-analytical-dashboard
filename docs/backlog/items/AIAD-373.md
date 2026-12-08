@@ -2,7 +2,7 @@
 key: AIAD-373
 type: task
 title: "Build the connect dialog: access and test steps for the API key path"
-status: ready
+status: in_progress
 parent: AIAD-366
 labels:
   - frontend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-373.md](../../tasks/AIAD-373.md) · Requirements: REQ-08
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08 (frontend-engineer): ready -> in_progress
