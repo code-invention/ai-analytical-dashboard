@@ -2,7 +2,7 @@
 key: AIAD-374
 type: task
 title: Add the "Choose what to sync" and "First import" steps to the connect dialog
-status: backlog
+status: in_progress
 parent: AIAD-356
 labels:
   - frontend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-374.md](../../tasks/AIAD-374.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-08: backlog -> in_progress
