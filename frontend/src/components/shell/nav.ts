@@ -2,6 +2,7 @@ import { Building2, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, U
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
+import { mappingStrings } from '@/features/mapping/strings';
 
 export interface NavItem {
   label: string;
@@ -65,6 +66,7 @@ export function crumbsFor(pathname: string): Crumb[] {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.crumbDashboard }];
   }
   if (pathname.startsWith('/clients/')) return [home, { label: strings.navClients, to: '/clients' }, { label: strings.crumbClient }];
+  if (pathname === '/admin/mapping/clients') return [home, { label: mappingStrings.title }];
   if (pathname === '/no-access') return [home, { label: strings.noAccessTitle }];
   const item = navItems.find((i) => i.isActive(pathname));
   return item ? [home, { label: item.label }] : [home];

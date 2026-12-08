@@ -20,6 +20,7 @@ const ROUTES = [
   { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
+  { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 
@@ -132,6 +133,11 @@ for (const { path, h1, ...rest } of ROUTES) {
   }) => {
     await mockApi(page);
     // A user in no group gets the no-access page; a user with a role is redirected away from it.
+    if ('admin' in rest) {
+      const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+      await page.route('**/api/me', (route) => route.fulfill({ json: me }));
+      await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
+    }
     if ('signedInWithoutGroup' in rest)
       await page.route('**/api/me', (route) => route.fulfill({ json: { access: 'none' } }));
     await page.goto(path);
