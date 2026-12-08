@@ -3,7 +3,7 @@ key: AIAD-404
 type: task
 title: Add an API that links an unlinked source record to an existing AIAD
   client or project
-status: in_review
+status: done
 parent: AIAD-29
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-404.md](../../tasks/AIAD-404.md) · Requirements: REQ-01
 - 2026-12-08 (planner): backlog -> ready
 - 2026-12-08 (planner): Tech Lead 2026-12-08: label sprint-2
 - 2026-12-08 (orchestrator): ready -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
