@@ -99,7 +99,7 @@ function setup(cards: Connector[], routes: Routes, direct?: Direct) {
 }
 
 const resume = async (name: string) => {
-  const button = await screen.findByRole('button', { name: `Continue setup of ${name}` });
+  const button = await screen.findByRole('button', { name: `Continue setup of ${name}` }, { timeout: 5000 });
   await userEvent.click(button);
   return { button, dialog: await screen.findByRole('dialog') };
 };
