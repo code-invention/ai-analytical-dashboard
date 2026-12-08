@@ -70,15 +70,19 @@ const full = {
   },
   teamos: {
     status: 'ok',
-    pages: [
+    projects: [
       {
-        title: 'Client handbook',
-        url: 'https://teamos.example/p/1',
+        projectId: 'p1',
+        name: 'Portal',
+        status: 'Active',
+        url: 'https://www.notion.so/example-portal',
         lastEditedAt: '2026-11-20T10:00:00Z',
       },
       {
-        title: 'Kickoff notes',
-        url: 'https://teamos.example/p/2',
+        projectId: 'p2',
+        name: 'Mobile App',
+        status: 'Planned',
+        url: 'https://www.notion.so/example-mobile',
         lastEditedAt: '2026-10-02T10:00:00Z',
       },
     ],
@@ -147,7 +151,7 @@ test('[REQ-030] [REQ-076] a client with two unlinked sources shows compact empty
   await mockApi(page, partial);
   await page.goto('/clients/c1');
   await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' }).getByText('No linked record')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'TeamOS client page' }).getByText('No linked record')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'TeamOS projects' }).getByText('No linked record')).toBeVisible();
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-partial');
 });
@@ -169,7 +173,7 @@ test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hid
   await mockApi(page, partial, []);
   await page.goto('/clients/c1');
   await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'TeamOS client page' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'TeamOS projects' })).toBeVisible();
   await expect(page.getByText(/Jira|HubSpot/)).toHaveCount(0);
   await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(2);
   await checkAxe(page);

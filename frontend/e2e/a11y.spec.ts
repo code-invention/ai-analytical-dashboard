@@ -154,8 +154,13 @@ test('[REQ-030] [REQ-076] the TeamOS project links of Client 360 are reachable w
   await page.goto('/clients/c1');
   const card = page.getByRole('region', { name: 'TeamOS projects' });
   const first = card.getByRole('link', { name: 'Open Portal in TeamOS' });
-  await first.focus();
+  const second = card.getByRole('link', { name: 'Open Mobile App in TeamOS' });
+  // Start at the top of the page and Tab; the first project link must come before the second.
+  await page.locator('body').click({ position: { x: 0, y: 0 } });
+  for (let i = 0; i < 80 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
   await expect(first).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(card.getByRole('link', { name: 'Open Mobile App in TeamOS' })).toBeFocused();
+  await expect(second).toBeFocused();
 });
