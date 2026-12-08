@@ -937,7 +937,9 @@ paths:
       description: >
         A backfill goes to the low lane and waits for the end of BACKFILL_QUIET_HOURS
         (default 08:00-18:00 Europe/Berlin) when queued inside it. An open job of the same
-        kind and source is not queued twice.
+        kind and source is not queued twice. With startNow, the first import of the source
+        starts at once (REQ-092): a new job gets run_after = now, a waiting job is moved to now
+        (still one job). startNow with another kind gives 422.
       requestBody:
         required: true
         content:
@@ -947,16 +949,36 @@ paths:
               additionalProperties: false
               properties:
                 kind: { type: string, enum: [backfill, incremental, reconcile], default: backfill }
+                startNow: { type: boolean, default: false }
       responses:
         "202":
-          description: Accepted; queued is false when an open job already exists
+          description: Accepted; queued is false when an open job already exists, including a waiting job that startNow moved to now
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   queued: { type: boolean }
-        "409": { description: No credentials saved for this source }
+        "409": { description: No credentials saved, or startNow on a running backfill or a source with a successful backfill }
+        "422": { description: startNow with a kind other than backfill }
+  /api/admin/connectors/first-import-window:
+    get:
+      tags: [admin-connectors]
+      summary: When a first import would start if queued now (REQ-092)
+      description: >
+        Admin only. Uses BACKFILL_QUIET_HOURS in Europe/Berlin. startsAt is the end of business
+        hours when the time is inside them, else now.
+      responses:
+        "200":
+          description: The window state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  insideBusinessHours: { type: boolean }
+                  startsAt: { type: string, format: date-time }
+        "403": { description: The caller is not an Admin }
   /api/admin/connectors/{source}/reconcile/stopped:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     get:

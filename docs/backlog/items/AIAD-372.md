@@ -2,19 +2,20 @@
 key: AIAD-372
 type: task
 title: Start the first import after business hours or now (OQ-51 a), with audit
-status: ready
+status: done
 parent: AIAD-357
 labels:
   - backend
-  - risk:medium
+  - risk:high
   - sprint-2
 estimate: S
 rank: 321
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/280
 ---
 ## Goal
 An Admin can start the first import of a source at once; every other backfill keeps the quiet-hours rule.
 
-Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-092, REQ-007, REQ-011, REQ-012, REQ-002 · Risk: risk:medium · Estimate: S · Sprint: 2 (rank 321) · Branch: `feat/AIAD-372-first-import-start-now` · Approx. lines: 160 · Tokens: ≈0.6M
+Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-092, REQ-007, REQ-011, REQ-012, REQ-002 · Risk: risk:high · Estimate: S · Sprint: 2 (rank 321) · Branch: `feat/AIAD-372-first-import-start-now` · Approx. lines: 160 · Tokens: ≈0.6M
 
 ## Areas likely touched
 - `backend/src/aiad/sync/backfill.py`
@@ -34,3 +35,6 @@ Brief: [docs/tasks/AIAD-372.md](../../tasks/AIAD-372.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08 (backend-engineer): ready -> in_progress
+- 2026-12-08 (backend-engineer): in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
