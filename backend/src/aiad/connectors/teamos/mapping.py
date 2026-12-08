@@ -194,7 +194,10 @@ def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
             if current is not None:
                 lines.setdefault(current, [])
         elif current is not None and kind in _TEXT_BLOCKS and text:
-            lines[current].append(f"- {text}" if kind in _LIST_ITEMS else text)
+            if kind in _LIST_ITEMS:
+                # Continuation lines of one item are indented, so the item stays one unit.
+                text = "- " + text.replace(_JOIN, _JOIN + "  ")
+            lines[current].append(text)
     return {f: clean_section(_JOIN.join(lines.get(f, []))) for f in SECTION_FIELDS}
 
 
