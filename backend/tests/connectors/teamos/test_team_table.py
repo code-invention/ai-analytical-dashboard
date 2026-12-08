@@ -8,7 +8,7 @@ import respx
 
 from aiad.connectors.teamos import mapping
 from aiad.connectors.teamos.connector import POST_ALLOWLIST, TeamOsConnector
-from aiad.safe_text import MAX_CELL_LENGTH, MAX_TEAM_ROWS, clean_cell, clean_team
+from aiad.safe_text import MAX_CELL_LENGTH, MAX_TEAM_ROWS, TEAM_FIELDS, clean_cell, clean_team
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
 from connectors.teamos.test_project_sections import _heading, _project
@@ -91,7 +91,7 @@ def _team(payload: dict[str, Any]) -> list[dict[str, Any]] | None:
     raw = payload["team"]
     if raw is None:
         return None
-    return [{f: raw[f][i] for f in mapping.TEAM_FIELDS} for i in range(len(raw["name"]))]
+    return [{f: raw[f][i] for f in TEAM_FIELDS} for i in range(len(raw["name"]))]
 
 
 @pytest.mark.req("REQ-005")
@@ -178,7 +178,7 @@ async def test_req057_an_excluded_page_has_no_table_read(
     async def load() -> list[str]:
         return [HR, excluded]
 
-    connector._load_excluded = load  # type: ignore[method-assign]
+    connector._load_excluded = load
     await collect(connector)
     assert calls == []
 
