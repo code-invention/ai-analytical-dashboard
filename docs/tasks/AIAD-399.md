@@ -1,17 +1,17 @@
 # AIAD-399: Show the team table (all rows, no contact email) per TeamOS project on Client 360
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.84, right after AIAD-398; Tech Lead 2026-12-08, moved from sprint 3)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.84, right after AIAD-398; Tech Lead 2026-12-08, main session, moved from sprint 3)
 **Risk:** risk:high — It stores personal data (names of Code Invention staff and client staff) and adds an Alembic migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-398
 **Branch:** `feat/AIAD-399-teamos-team-table` off `development` · **Approx. changed lines:** 350 (tests and screenshot spec included) · **Tokens:** ≈1.3M
-**Planned:** 2026-12-08 (planner), split from AIAD-398 on 2026-12-08. Moved to sprint 2 on 2026-12-08 (Tech Lead: Client 360 shows the full TeamOS project details now).
+**Planned:** 2026-12-08 (planner), split from AIAD-398 on 2026-12-08. Moved to sprint 2 on 2026-12-08 (Tech Lead 2026-12-08, main session: Client 360 shows the full TeamOS project details now).
 
 ## Goal
 The TeamOS sync stores every row of the "Team" table of each project page: role, name and responsibilities. Client 360 shows the table in each project card. AIAD does not store or show the contact email.
 
 ## Context
 - Tech Lead decisions 2026-12-08 (via main session): keep all rows, client staff included; AIAD does not store or show the contact email.
-- **Layout (Tech Lead 2026-12-08):** after AIAD-408, Client 360 shows a full-width "Projects" section below the hours chart, one card per project (`frontend/src/features/client360/ProjectsSection.tsx`). The TeamOS card in the 1/3 column is a summary only; do not add project details to it. Spec and reference for the reviewer: `docs/design/client360-projects.md` (row "Team table"). Board: 08 A ("Recent transactions" table).
+- **Layout (Tech Lead 2026-12-08, main session):** after AIAD-408, Client 360 shows a full-width "Projects" section below the hours chart, one card per project (`frontend/src/features/client360/ProjectsSection.tsx`). The TeamOS card in the 1/3 column is a summary only; do not add project details to it. Spec and reference for the reviewer: `docs/design/client360-projects.md` (row "Team table"). Board: 08 A ("Recent transactions" table).
 - AIAD-397, AIAD-398 and AIAD-399 all change `docs/api/openapi.yaml`, `client360.py` and `frontend/src/features/client360/`, so they run one at a time: 408 → 397 → 398 → 399. Merge `origin/development` before review.
 - After AIAD-398, the TeamOS sync reads the block children of a changed project page with one small block-reader function, and `curated.v_client_360_teamos` has the overview, success criteria and business value columns.
 - The section "Team" holds a Notion `table` block with the columns Role, Name, Responsibilities and Contact email. A `table` block has no `rich_text`; its `table_row` children need one more call: `GET /v1/blocks/{table_id}/children` (paginated). That is why the knowledge index does not hold the table and why AIAD reads the blocks in the sync.

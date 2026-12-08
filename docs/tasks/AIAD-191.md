@@ -14,7 +14,7 @@ An Admin opens the client mapping screen, sees the client link suggestions with 
 ## Context
 - Narrowed on 2026-12-07 (Tech Lead: pull AIAD-191 into sprint 2, at least the clients part): this task is the client part. The project part and the people part are their own sprint-3 tasks.
 - APIs (no backend change): `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm` and `.../reject` (`backend/src/aiad/admin/links.py`, AIAD-157; 404 = suggestion gone, 409 = decided already). Contracts in `docs/api/openapi.yaml`. The registry client APIs (`backend/src/aiad/admin/registry.py`, AIAD-291) are for AIAD-402; add only the hooks this part uses.
-- Files: route `frontend/src/routes/admin/mapping/clients.tsx` (new), `frontend/src/router.tsx`, feature folder `frontend/src/features/mapping/` (`api.ts`, `ClientMapping.tsx`, `strings.ts`, `mapping.test.tsx`), and the route entry in `frontend/e2e/a11y.spec.ts`. Admin only (same guard as the Data sources page). No sidebar entry. The "Map clients" link in the Data sources page header is in AIAD-402, because the page comes with AIAD-202.
+- Files: route `frontend/src/routes/admin/mapping/clients.tsx` (new), `frontend/src/router.tsx`, feature folder `frontend/src/features/mapping/` (`api.ts`, `ClientMapping.tsx`, `strings.ts`, `mapping.test.tsx`), and the route entry in `frontend/e2e/a11y.spec.ts`. Admin only: the route reads the signed-in user with `useMe` (`frontend/src/api/me.ts`) and renders the screen only when `roles` includes `admin`. For any other user it renders the page header and an `ErrorState` with the title "Only Admins can map clients." and the text "Ask an Admin of your workspace to open this page." (`strings.ts` entries `adminOnly` and `adminOnlyBody`), and it does not mount the screen, so it sends no `/api/admin` request. The API also answers 403 to a non-Admin. No sidebar entry. The "Map clients" link in the Data sources page header is in AIAD-402, because the page comes with AIAD-202.
 - MOCO scope note (2026-11-30): MOCO delivers no client records now.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-017`, `### REQ-076`.
 - Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.
@@ -39,7 +39,7 @@ An Admin opens the client mapping screen, sees the client link suggestions with 
 
 ## Done when
 - [ ] Given a signed-in Admin, when they open `/admin/mapping/clients`, then the screen shows the client link suggestions with the AIAD record, the source record, the reason and the confidence (REQ-017).
-- [ ] Given a user without the Admin role, when they open the route, then the screen shows the "Only Admins" message, sends no `/api/admin` request and shows no suggestions (REQ-017).
+- [ ] Given a user without the Admin role, when they open the route, then the screen shows the message "Only Admins can map clients." with "Ask an Admin of your workspace to open this page.", sends no `/api/admin` request and shows no suggestions (REQ-017).
 - [ ] Given a suggestion, when the Admin confirms it, then it leaves the list and a message says that the record is linked to the client; a rejected one leaves the list (REQ-017).
 - [ ] Given two suggestions that link two records of one source to one client, when the Admin confirms both, then both links are stored (REQ-017, many-to-many).
 - [ ] Given a confirm or reject that answers 404 or 409, then the list reloads and a plain message explains it.

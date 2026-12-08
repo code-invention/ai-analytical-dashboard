@@ -1,10 +1,10 @@
 # AIAD-408: Move the TeamOS projects of Client 360 into a full-width Projects section and reduce the TeamOS card to a summary
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.81; Tech Lead 2026-12-08)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.81; Tech Lead 2026-12-08, main session)
 **Risk:** risk:low — Presentation only. The Client 360 API and its data do not change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-396 (done)
 **Branch:** `feat/AIAD-408-client360-projects-section` off `development` · **Approx. changed lines:** 220 (tests and screenshot spec included) · **Tokens:** ≈1.3M
-**Planned:** 2026-12-08 (planner), Tech Lead decision 2026-12-08: Client 360 shows the full TeamOS project details in sprint 2, in a full-width "Projects" section below the hours chart.
+**Planned:** 2026-12-08 (planner), Tech Lead decision 2026-12-08 (main session): Client 360 shows the full TeamOS project details in sprint 2, in a full-width "Projects" section below the hours chart.
 
 ## Goal
 Client 360 shows the TeamOS projects of a client in a full-width "Projects" section below the hours chart, one card per project. The TeamOS card in the 1/3 column becomes a summary: the project count, the count per status and a link to the Projects section. AIAD-397, AIAD-398 and AIAD-399 then add their parts to the project card.

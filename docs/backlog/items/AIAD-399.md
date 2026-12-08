@@ -16,9 +16,9 @@ rank: 2905.84
 ## Goal
 The TeamOS sync stores every row of the "Team" table of each project page (role, name, responsibilities; client staff included), and Client 360 shows the table per project. AIAD does not store or show the contact email.
 
-Brief: [docs/tasks/AIAD-399.md](../../tasks/AIAD-399.md) · Requirements: REQ-005, REQ-030, REQ-076, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 2 (rank 2905.84, right after AIAD-398, Tech Lead 2026-12-08) · Branch: `feat/AIAD-399-teamos-team-table` · Approx. lines: 350 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-399.md](../../tasks/AIAD-399.md) · Requirements: REQ-005, REQ-030, REQ-076, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 2 (rank 2905.84, right after AIAD-398, Tech Lead 2026-12-08, main session) · Branch: `feat/AIAD-399-teamos-team-table` · Approx. lines: 350 · Tokens: ≈1.3M
 
-## Layout (Tech Lead 2026-12-08)
+## Layout (Tech Lead 2026-12-08, main session)
 The project details show in the full-width "Projects" section below the hours chart, one card per project (AIAD-408). The TeamOS card in the 1/3 column is a summary only. Spec: `docs/design/client360-projects.md`. AIAD-397, AIAD-398 and AIAD-399 all change `docs/api/openapi.yaml`, `client360.py` and `frontend/src/features/client360/` (AIAD-408 changes the last one too), so the four run one at a time: 408 → 397 → 398 → 399.
 
 ## Areas likely touched
@@ -44,4 +44,4 @@ The project details show in the full-width "Projects" section below the hours ch
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (planner): axe acceptance check added; End-to-end check runs the Playwright axe spec too (PR #282 review finding 4)
-- 2026-12-08 (planner): Tech Lead 2026-12-08: moved to sprint 2 (rank 2905.84); layout in the full-width Projects section; screenshot check added
+- 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.84); layout in the full-width Projects section; screenshot check added

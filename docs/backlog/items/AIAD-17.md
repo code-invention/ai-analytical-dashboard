@@ -21,7 +21,7 @@ As a Management user, I want the TeamOS projects database and client page proper
 - Given a page that is not shared with the integration, when the TeamOS sync runs, then AIAD has no data from that page.
 
 ## Notes
-- Requirement: REQ-005 in docs/requirements.md (user story). `docs/requirements.md` is the source. Synced 2026-12-08 for AIAD-397 to AIAD-399 (limits 2,000 characters per section, Tech Lead 2026-12-08).
+- Requirement: REQ-005 in docs/requirements.md (user story). `docs/requirements.md` is the source. Synced 2026-12-08 for AIAD-397 to AIAD-399 (limits 2,000 characters per section, Tech Lead 2026-12-08, main session).
 - Priority: Must. PRD reference: 4.1, 6.
 - TeamOS gives context and knowledge, not metrics. Text indexing is REQ-021. Open questions: docs/open-questions.md.
 

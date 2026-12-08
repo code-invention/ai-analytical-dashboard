@@ -1,17 +1,17 @@
 # AIAD-397: Sync the TeamOS project link properties and show them per project on Client 360
 
-**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.82; Tech Lead 2026-12-08, moved from sprint 3)
+**Story:** AIAD-17 · **Requirement IDs:** REQ-005, REQ-030, REQ-076, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 2 (rank 2905.82; Tech Lead 2026-12-08, main session, moved from sprint 3)
 **Risk:** risk:high — It changes the TeamOS sync mapping and adds an Alembic migration (new columns). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-396 (done), AIAD-408 (the Projects section that this task fills)
 **Branch:** `feat/AIAD-397-teamos-project-links` off `development` · **Approx. changed lines:** 370 (tests and screenshot spec included) · **Tokens:** ≈1.3M
-**Planned:** 2026-12-08 (planner), Client 360 gap that the Tech Lead raised on 2026-12-08. Moved to sprint 2 on 2026-12-08 (Tech Lead: Client 360 shows the full TeamOS project details now).
+**Planned:** 2026-12-08 (planner), Client 360 gap that the Tech Lead raised on 2026-12-08. Moved to sprint 2 on 2026-12-08 (Tech Lead 2026-12-08, main session: Client 360 shows the full TeamOS project details now).
 
 ## Goal
 The TeamOS sync stores the start date and seven link properties of each project row. Client 360 shows them per project. A link shows only when its URL is http or https.
 
 ## Context
 - After AIAD-396, `curated.v_client_360_teamos` has one row per TeamOS project of a client, and `GET /api/clients/{clientId}/360` returns `teamos.projects[]`.
-- **Layout (Tech Lead 2026-12-08):** after AIAD-408, Client 360 shows a full-width "Projects" section below the hours chart, one card per project (`frontend/src/features/client360/ProjectsSection.tsx`). The TeamOS card in the 1/3 column is a summary only; do not add project details to it. Spec and reference for the reviewer: `docs/design/client360-projects.md` (rows "Meta line" and "Links row"). Board: 08 A.
+- **Layout (Tech Lead 2026-12-08, main session):** after AIAD-408, Client 360 shows a full-width "Projects" section below the hours chart, one card per project (`frontend/src/features/client360/ProjectsSection.tsx`). The TeamOS card in the 1/3 column is a summary only; do not add project details to it. Spec and reference for the reviewer: `docs/design/client360-projects.md` (rows "Meta line" and "Links row"). Board: 08 A.
 - AIAD-397, AIAD-398 and AIAD-399 all change `docs/api/openapi.yaml`, `client360.py` and `frontend/src/features/client360/`, so they run one at a time: 408 → 397 → 398 → 399. Merge `origin/development` before review.
 - Project row properties (TeamOS "Projects" database): `Start Date` (date), `PRD`, `Figma Design`, `GitHub Backend`, `GitHub Frontend`, `Project Board`, `Project Shared Folder` (SharePoint), `Teams Channel`. The property type can be `url`, `rich_text` (take the first `href`, else the text) or `files` (take the first `external.url`).
 - Mapping (`backend/src/aiad/connectors/teamos/mapping.py`): `map_project` and `PROJECT_FIELDS` (about line 17) sync only name, client_ids, status, team_ids, roles and last_edited. Add `start_date` (ISO date of `date.start`) and `links`: an object with the fixed keys `prd, figma, githubBackend, githubFrontend, board, sharedFolder, teamsChannel`. Keep a value only when it parses as an absolute `http` or `https` URL with a host and is at most 2048 characters; else store null. Property names are fixed constants (YAGNI: no config).
@@ -41,6 +41,6 @@ The TeamOS sync stores the start date and seven link properties of each project 
 - [ ] Screenshots: `frontend/e2e/screens/aiad-397.spec.ts` (reuse the synthetic Client 360 mock of `aiad-408.spec.ts`; add start dates and links) saves full-page PNGs of Client 360 at 1280×800 and 1536×900 (Chromium) for a client with two projects (one with every link, one without links). Commit copies in `docs/design/screens/aiad-397/`. The PR body shows each PNG next to board 08 A with the element table of `docs/design/client360-projects.md`: "matches", "differs: <reason>" or "not yet: AIAD-<key>". No waiver.
 - [ ] Given `alembic downgrade -1`, then the columns and the AIAD-396 view are back.
 - [ ] Tests carry their requirement ID; coverage >= 80% on changed lines.
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts e2e/screens/aiad-397.spec.ts`
+- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/teamos tests/api/test_client360.py && cd ../frontend && npx vitest run src/features/client360 && npx playwright test e2e/a11y.spec.ts e2e/screens/aiad-397.spec.ts`
 - [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-397 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
