@@ -3,7 +3,7 @@ key: AIAD-201
 type: task
 title: "Add the Data sources overview API: status, last successful sync, record
   counts, first-import state and run history"
-status: ready
+status: in_review
 parent: AIAD-365
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 316
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/283
 ---
 ## Goal
 `GET /api/admin/connectors` returns per source the card data of REQ-088: status, paused flag, last successful sync, last run, record counts per entity type and the first-import state. `GET /api/admin/sync-runs?source=&limit=` lists the recent runs (REQ-058).
@@ -39,3 +40,6 @@ Brief: [docs/tasks/AIAD-201.md](../../tasks/AIAD-201.md) · Requirements: REQ-08
 - 2026-12-01 (orchestrator): added dependency AIAD-275 (follow-up from the AIAD-270 reviews)
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 316). Re-planned by the planner as the Data sources overview API (REQ-088, REQ-058); risk raised to risk:high (SECURITY DEFINER counts function); dependency AIAD-275 dropped (no request budget on the cards).
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
+- 2026-12-08: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/283
