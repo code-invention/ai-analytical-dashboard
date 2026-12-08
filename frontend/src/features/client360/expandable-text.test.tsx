@@ -1,0 +1,112 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ExpandableText } from "./ExpandableText";
+import { ProjectCard } from "./ProjectsSection";
+
+let sizes = { scrollHeight: 200, clientHeight: 96 };
+let observed: (() => void) | null = null;
+
+beforeEach(() => {
+  sizes = { scrollHeight: 200, clientHeight: 96 };
+  observed = null;
+  Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+    configurable: true,
+    get: () => sizes.scrollHeight,
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    get: () => sizes.clientHeight,
+  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(cb: () => void) {
+        observed = cb;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const text = (
+  <ExpandableText
+    text="Line"
+    showMoreLabel="Show more of Overview of Portal"
+    showLessLabel="Show less of Overview of Portal"
+  />
+);
+
+it("[REQ-030] [REQ-076] shows Show more when the block overflows and toggles with the keyboard, focus stays", async () => {
+  const user = userEvent.setup();
+  render(text);
+  const button = screen.getByRole("button", {
+    name: "Show more of Overview of Portal",
+  });
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(button).toHaveAttribute("aria-controls", screen.getByText("Line").id);
+  await user.tab();
+  expect(button).toHaveFocus();
+  await user.keyboard("{Enter}");
+  const less = screen.getByRole("button", {
+    name: "Show less of Overview of Portal",
+  });
+  expect(less).toHaveTextContent("Show less");
+  expect(less).toHaveAttribute("aria-expanded", "true");
+  expect(less).toHaveFocus();
+  expect(screen.getByText("Line")).not.toHaveClass("line-clamp-4");
+  await user.keyboard(" ");
+  expect(screen.getByRole("button", { name: /Show more/ })).toHaveFocus();
+});
+
+it("[REQ-030] shows no button when the text fits in 4 lines", () => {
+  sizes = { scrollHeight: 96, clientHeight: 96 };
+  render(text);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("[REQ-030] [REQ-076] the button appears after a resize that makes the block overflow", () => {
+  sizes = { scrollHeight: 96, clientHeight: 96 };
+  render(text);
+  expect(screen.queryByRole("button")).toBeNull();
+  sizes = { scrollHeight: 300, clientHeight: 96 };
+  act(() => observed?.());
+  expect(screen.getByRole("button", { name: /Show more/ })).toBeInTheDocument();
+});
+
+const project = {
+  projectId: "p1",
+  name: "Portal",
+  status: null,
+  url: null,
+  lastEditedAt: null,
+};
+
+it("[REQ-030] a project without the new fields shows no text section", () => {
+  render(<ProjectCard project={project} />);
+  expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Success criteria" }),
+  ).toBeNull();
+});
+
+it("[REQ-030] sections show as plain text, a missing one is not shown", () => {
+  render(
+    <ProjectCard
+      project={{
+        ...project,
+        overview: "<script>alert(1)</script>",
+        successCriteria: "- a\n- b",
+        businessValue: null,
+      }}
+    />,
+  );
+  expect(screen.getByText("<script>alert(1)</script>")).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Success criteria" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Business value" })).toBeNull();
+  expect(document.querySelector("script")).toBeNull();
+});
