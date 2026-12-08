@@ -20,7 +20,7 @@ from aiad.sync.http import InvalidBaseUrlError, validate_base_url
 NO_LINK: dict[str, object] = {"status": "no_linked_record"}
 # The API calls the TeamOS source "teamos"; the tables say "notion".
 _API_SOURCE = {"notion": "teamos"}
-_PAGE_LIMIT = 5
+_PROJECT_LIMIT = 20
 _NOTION_PAGE_ID = re.compile(r"[0-9a-fA-F]{32}")
 # Web UI paths of the source systems (MOCO: /projects/<id>, Jira: /browse/<project key>).
 _WEB_PATH = {"moco": "/projects/", "jira": "/browse/"}
@@ -49,9 +49,9 @@ _DELIVERY = text(
     " sprint_completion, open_bugs FROM curated.v_client_360_delivery"
     " WHERE client_id = :id ORDER BY project_name"
 )
-_PAGES = text(
-    "SELECT title, url, last_edited_at FROM curated.v_client_360_teamos"
-    " WHERE client_id = :id ORDER BY last_edited_at DESC NULLS LAST, title LIMIT :limit"
+_PROJECTS = text(
+    "SELECT project_id, project_name, status, url, last_edited_at FROM curated.v_client_360_teamos"
+    " WHERE client_id = :id ORDER BY last_edited_at DESC NULLS LAST, project_name LIMIT :limit"
 )
 _CLIENTS = text(
     "SELECT id, name FROM curated.v_entity_name WHERE kind = 'client'"
@@ -176,11 +176,17 @@ async def client_360(
             ],
         }
     if "notion" in client_linked:
-        rows = (await session.execute(_PAGES, {**params, "limit": _PAGE_LIMIT})).all()
+        rows = (await session.execute(_PROJECTS, {**params, "limit": _PROJECT_LIMIT})).all()
         body["teamos"] = {
             "status": "ok",
-            "pages": [
-                {"title": r.title, "url": r.url, "lastEditedAt": _iso(r.last_edited_at)}
+            "projects": [
+                {
+                    "projectId": str(r.project_id),
+                    "name": r.project_name,
+                    "status": r.status,
+                    "url": r.url,
+                    "lastEditedAt": _iso(r.last_edited_at),
+                }
                 for r in rows
             ],
         }

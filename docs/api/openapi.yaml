@@ -1734,17 +1734,19 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/NoLinkedRecord" }
             - type: object
-              required: [status, pages]
+              required: [status, projects]
               properties:
                 status: { const: ok }
-                pages:
+                projects:
                   type: array
-                  description: Most recently edited pages of the linked TeamOS client (at most 5)
+                  description: TeamOS projects whose Client property names the linked TeamOS client, newest edit first (at most 20)
                   items:
                     type: object
                     properties:
-                      title: { type: string }
-                      url: { type: [string, "null"] }
+                      projectId: { type: string, format: uuid }
+                      name: { type: string }
+                      status: { type: [string, "null"] }
+                      url: { type: [string, "null"], description: Project page in TeamOS; null when no page is stored }
                       lastEditedAt: { type: [string, "null"], format: date-time }
     Freshness:
       type: object

@@ -95,6 +95,16 @@ def _links(*sources: str, level: str | None = None) -> list[Any]:
     ]
 
 
+def _project(name: str, url: str | None, status: str | None) -> SimpleNamespace:
+    return SimpleNamespace(
+        project_id=uuid.UUID(int=5),
+        project_name=name,
+        status=status,
+        url=url,
+        last_edited_at=datetime(2026, 2, 1, tzinfo=UTC) if url else None,
+    )
+
+
 def _person(number: int, name: str, hours: str) -> SimpleNamespace:
     return SimpleNamespace(person_id=uuid.UUID(int=number), person_name=name, hours=Decimal(hours))
 
@@ -208,11 +218,7 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
         sprint_completion=None,
         open_bugs=1,
     )
-    page = SimpleNamespace(
-        title="Client page",
-        url="https://example.test/p",
-        last_edited_at=datetime(2026, 2, 1, tzinfo=UTC),
-    )
+    page = _project("Portal", "https://www.notion.so/example-portal", "Active")
     results: dict[str, list[Any]] = {
         **_NAME,
         "v_client_360_link": _links("moco", "hubspot", "jira", "notion"),
@@ -229,7 +235,15 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
     assert body["deals"]["deals"][0]["amount"] == 1000.0
     assert body["delivery"]["projects"][0]["overdueShare"] == 0.6667
     assert body["delivery"]["projects"][0]["sprintCompletion"] is None
-    assert body["teamos"]["pages"][0]["title"] == "Client page"
+    assert body["teamos"]["projects"] == [
+        {
+            "projectId": str(uuid.UUID(int=5)),
+            "name": "Portal",
+            "status": "Active",
+            "url": "https://www.notion.so/example-portal",
+            "lastEditedAt": "2026-02-01T00:00:00+00:00",
+        }
+    ]
     assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
 
 
@@ -246,7 +260,7 @@ async def test_req030_a_linked_source_without_rows_is_ok_not_unlinked() -> None:
 
 @pytest.mark.req("REQ-030")
 async def test_req030_a_project_level_teamos_link_does_not_fill_the_teamos_section() -> None:
-    page = SimpleNamespace(title="Page", url="https://example.test/p", last_edited_at=None)
+    page = _project("Portal", None, None)
     results = {
         **_NAME,
         "v_client_360_link": _links("notion", level="project"),
@@ -314,14 +328,23 @@ _IDS = {
     "PB": "00000000-0000-0000-0000-000000000102", "OC": "00000000-0000-0000-0000-0000000000d1",
     "OAP": "00000000-0000-0000-0000-0000000000d2", "OMP": "00000000-0000-0000-0000-0000000000d3",
     "OP": "00000000-0000-0000-0000-0000000000d4",
+    "TC2": "00000000-0000-0000-0000-0000000000c4", "TC3": "00000000-0000-0000-0000-0000000000c5",
+    "TP1": "00000000-0000-0000-0000-000000000201", "TP2": "00000000-0000-0000-0000-000000000202",
+    "TP3": "00000000-0000-0000-0000-000000000203", "OTC": "00000000-0000-0000-0000-0000000000d5",
+    "OTP": "00000000-0000-0000-0000-0000000000d6",
 }  # fmt: skip
 _SEED = """
 INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
   ('{C1}', :t, 'aiad', 'c1', 'Synthetic One'), ('{C2}', :t, 'aiad', 'c2', 'Synthetic Two'),
-  ('{TC}', :t, 'notion', 'tc1', 'Synthetic TeamOS');
+  ('{TC}', :t, 'notion', 'tc1', 'Synthetic TeamOS'),
+  ('{TC2}', :t, 'notion', 'tc2', 'Other TeamOS Client'),
+  ('{TC3}', :t, 'notion', 'tc3', 'Empty TeamOS Client');
 INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
   ('{AP}', :t, 'aiad', 'ap1', '{C1}', 'AIAD Project'), ('{MP}', :t, 'moco', 'mp1', NULL, 'MOCO 1'),
-  ('{MP2}', :t, 'moco', 'mp2', NULL, 'MOCO 2'), ('{JP}', :t, 'jira', 'jp1', NULL, 'Jira 1');
+  ('{MP2}', :t, 'moco', 'mp2', NULL, 'MOCO 2'), ('{JP}', :t, 'jira', 'jp1', NULL, 'Jira 1'),
+  ('{TP1}', :t, 'notion', 'tp1', '{TC}', 'Portal'),
+  ('{TP2}', :t, 'notion', 'tp2', '{TC}', 'Mobile App'),
+  ('{TP3}', :t, 'notion', 'tp3', '{TC2}', 'Project of another client');
 INSERT INTO core.person (id, tenant_id, name) VALUES
   ('{PA}', :t, 'Person A'), ('{PB}', :t, 'Person B');
 INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
@@ -338,8 +361,12 @@ INSERT INTO core.deal (tenant_id, source, source_id, company_id, name, stage, st
   (:t, 'hubspot', 'd1', '{CO}', 'Open Deal', 'qualified', NULL, 1000),
   (:t, 'hubspot', 'd2', '{CO}', 'Won Deal', 'closedwon', NULL, 2000),
   (:t, 'hubspot', 'd3', '{CO2}', 'Unconfirmed Deal', 'qualified', NULL, 500);
-INSERT INTO core.document (tenant_id, source, source_id, title, url, client_id) VALUES
-  (:t, 'notion', 'pg1', 'Client page', 'https://example.test/pg1', '{TC}');
+INSERT INTO core.document (tenant_id, source, source_id, title, url, project_id,
+  last_edited_at) VALUES
+  (:t, 'notion', 'pg1', 'Portal page', 'https://www.notion.so/example-portal', '{TP1}',
+   '2026-02-01T00:00:00Z'),
+  (:t, 'notion', 'pg3', 'Other page', 'https://www.notion.so/example-other', '{TP3}',
+   '2026-03-01T00:00:00Z');
 INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues, overdue_issues,
   open_bugs, open_bug_age_days_sum) VALUES (:t, '2026-02-20', '{JP}', 4, 1, 0, 0);
 INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
@@ -351,16 +378,19 @@ INSERT INTO core.link_suggestion (tenant_id, source, source_id, entity_type, ent
   (:t, 'moco', 'mp2', 'project', '{AP}', 0.9, 'synthetic')
 """
 _SEED_OTHER = """
-INSERT INTO core.client (id, tenant_id, source, source_id, name)
-  VALUES ('{OC}', :o, 'aiad', 'oc1', 'Other Tenant Client');
+INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
+  ('{OC}', :o, 'aiad', 'oc1', 'Other Tenant Client'),
+  ('{OTC}', :o, 'notion', 'tc1', 'Other Tenant TeamOS');
 INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
   ('{OAP}', :o, 'aiad', 'oap1', '{OC}', 'Other AIAD Project'),
+  ('{OTP}', :o, 'notion', 'tp1', '{OTC}', 'Other Tenant Portal'),
   ('{OMP}', :o, 'moco', 'mp1', NULL, 'Other MOCO');
 INSERT INTO core.person (id, tenant_id, name) VALUES ('{OP}', :o, 'Other Person');
 INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
   hours, billable) VALUES (:o, 'moco', 'ot1', '{OP}', '{OMP}', '2026-02-10', 1000, true);
 INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
-  (:o, 'moco', 'mp1', 'project', '{OAP}'), (:o, 'hubspot', 'co1', 'client', '{OC}')
+  (:o, 'moco', 'mp1', 'project', '{OAP}'), (:o, 'hubspot', 'co1', 'client', '{OC}'),
+  (:o, 'notion', 'tc1', 'client', '{OC}')
 """
 _CLEAN = (
     "core.source_ref", "core.link_suggestion", "curated.agg_issue_daily", "core.document",
@@ -415,8 +445,48 @@ async def test_req030_req017_the_views_return_confirmed_links_only(
     }
     assert [d["name"] for d in body["deals"]["deals"]] == ["Open Deal"]
     assert body["delivery"]["projects"][0]["openIssues"] == 4
-    assert body["teamos"]["pages"][0]["title"] == "Client page"
     assert {link["source"] for link in body["links"]} == {"moco", "jira", "hubspot", "teamos"}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_the_teamos_card_lists_every_project_of_the_client(
+    live: httpx.AsyncClient,
+) -> None:
+    body = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()
+
+    # Portal has a stored page (URL and date); Mobile App has none, so no link. The project of
+    # another TeamOS client and the project of another tenant do not show.
+    projects = body["teamos"]["projects"]
+    assert [(p["name"], p["url"], p["lastEditedAt"] is None) for p in projects] == [
+        ("Portal", "https://www.notion.so/example-portal", False),
+        ("Mobile App", None, True),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_a_linked_teamos_client_without_projects_gives_an_empty_list(
+    seeded: str, live: httpx.AsyncClient
+) -> None:
+    engine = create_engine(seeded)
+    with engine.begin() as conn:
+        conn.execute(
+            text("DELETE FROM core.source_ref WHERE source = 'notion' AND tenant_id = :t"),
+            {"t": _TENANT},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id)"
+                " VALUES (:t, 'notion', 'tc3', 'client', :c)"
+            ),
+            {"t": _TENANT, "c": _IDS["C1"]},
+        )
+    engine.dispose()
+
+    body = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()
+
+    assert body["teamos"] == {"status": "ok", "projects": []}
 
 
 @pytest.mark.integration
