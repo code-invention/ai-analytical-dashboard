@@ -3,7 +3,7 @@ key: AIAD-368
 type: task
 title: Test each entity type of a source and explain the result in plain
   language (failure classes, one message list, 20 s limit)
-status: in_progress
+status: in_review
 parent: AIAD-355
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 315
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/275
 ---
 ## Goal
 The access test checks that the source accepts the access and that the access can read each entity type that AIAD syncs, and it returns one result with a failure class and a plain-language message from one reviewed list.
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-368.md](../../tasks/AIAD-368.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-07 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
