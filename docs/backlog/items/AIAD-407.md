@@ -3,7 +3,7 @@ key: AIAD-407
 type: bug
 title: Show the provider error type and HTTP status when an evaluation case
   fails with ModelProviderError
-status: ready
+status: done
 parent: AIAD-53
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 320.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/290
 ---
 Environment: dev; commit 2ff9ec3 (Dev deploy run 48064987332, two attempts)
 
@@ -47,3 +48,6 @@ Brief: [docs/tasks/AIAD-407.md](../../tasks/AIAD-407.md) · Risk: risk:low · Es
 - 2026-12-08 (orchestrator): created
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): sprint 2, rank 320.5 (right after the open backend tasks AIAD-403 and AIAD-371), because the Dev evaluation diagnosis depends on it; fix direction made exact (PR #287 review finding 5); cause recorded; brief added
 - 2026-12-08 (planner): backlog -> ready
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
+- 2026-12-08 (orchestrator): in_review -> done
