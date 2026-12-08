@@ -186,3 +186,72 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   await screen.findByRole('heading', { level: 1, name: 'Data sources' });
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
 });
+
+const waiting = 'AIAD creates the standard dashboards after the first import.';
+
+function prebuiltApi(initial: string, retryStatus = 202) {
+  let state = initial;
+  const base = fakeApi();
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state });
+    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (path === '/api/admin/prebuilt-dashboards/retry') {
+      if (retryStatus !== 202) return new Response(null, { status: retryStatus });
+      state = 'pending';
+      return Response.json({ state }, { status: 202 });
+    }
+    return base(path);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+it.each([
+  ['none', waiting],
+  ['pending', waiting],
+  ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
+])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
+  prebuiltApi(state);
+  const { container } = renderPage();
+  const notice = within((await screen.findByText(text)).closest('div.rounded-lg') as HTMLElement);
+  expect(notice.queryByRole('button')).not.toBeInTheDocument();
+  expect(notice.queryByRole('link')).not.toBeInTheDocument();
+  expect(container.querySelector('div.rounded-lg svg[aria-hidden="true"]')).not.toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
+  const fetchMock = prebuiltApi('failed');
+  const { container } = renderPage();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
+  expect((await axe(container)).violations).toEqual([]);
+  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(waiting)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/admin/prebuilt-dashboards/retry',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it('[REQ-094] a failed retry keeps the error and the button, and says so', async () => {
+  prebuiltApi('failed', 500);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('AIAD could not start a new try. Try again later.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+it('[REQ-094] the notice stays out of the page when the state does not load', async () => {
+  const base = fakeApi();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      path === '/api/admin/prebuilt-dashboards' ? new Response(null, { status: 500 }) : base(path),
+    ),
+  );
+  renderPage();
+  expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
+  expect(screen.queryByText(/standard dashboards/)).not.toBeInTheDocument();
+});
