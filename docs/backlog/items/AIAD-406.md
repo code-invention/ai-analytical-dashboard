@@ -28,7 +28,7 @@ First draft to reuse: the local branch `wip/AIAD-191-part2` (`ClientDialogs.tsx`
 - Given a client, when the Admin renames it in the rename dialog, then the new name shows; an empty name or a 409 "Name taken" shows an error at the field and keeps the dialog open (REQ-017).
 - Given a client, when the Admin confirms the delete dialog, then the client leaves the table and its linked records show as unlinked again; the dialog says this before the Admin confirms; Cancel changes nothing (REQ-017).
 - Given a 404 on rename or delete, then the tables reload and a plain message explains it.
-- The route with each open dialog passes the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk through both dialogs passes (REQ-076).
+- The route with each open dialog passes the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk through both dialogs passes (REQ-076).
 - End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 
 ## Dependencies

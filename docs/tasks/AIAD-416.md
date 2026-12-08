@@ -2,12 +2,12 @@
 
 **Story:** AIAD-88 · **Requirement IDs:** REQ-076, REQ-083 · **Labels:** qa · **Estimate:** S · **Sprint:** not planned (rank 2914)
 **Risk:** risk:low — An e2e test change or a wording change in briefs. No product code, no CI workflow change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** the Tech Lead decision below (no task dependency). The item stays in `backlog` until the decision is recorded here.
+**Depends on:** none (the Tech Lead decided on 2026-12-08: option b)
 **Branch:** `test/AIAD-416-firefox-axe` (option a) or `docs/AIAD-416-axe-browser-wording` (option b) off `development` · **Approx. changed lines:** 80 · **Tokens:** ≈0.5M
 **Planned:** 2026-12-08 (planner), from the PR #289 review (AIAD-202, head b019301, scope note) and the AIAD-187 PR #256 review (finding 3).
 
 ## Decision (Tech Lead)
-- Status: **open**. Record the decision here, with date and source, before the task starts.
+- Status: **decided, option (b)** (Tech Lead 2026-12-08, main session, on PR #294). Keep the Firefox axe skip. The written rule is "axe in Chromium; end-to-end tests in Chromium and Firefox". The planning PR #294 applied the wording change, so this task is done with that PR.
 - Option (a): scan in Firefox on each route that does not crash.
 - Option (b): keep the Firefox skip, and change the written rule to "axe scan in Chromium; e2e in Chromium and Firefox".
 - Planner recommendation: (b). Axe checks the DOM, the ARIA attributes and the computed contrast, which are the same in both browsers for this app, so the Chromium scan finds the same violations. The crash (AIAD-295) has no known cause, so (a) can make CI flaky. (a) is the better choice if the Tech Lead wants a Firefox scan as evidence for REQ-083.

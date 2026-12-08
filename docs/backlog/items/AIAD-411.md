@@ -7,8 +7,9 @@ parent: AIAD-366
 labels:
   - backend
   - risk:high
+  - sprint-2
 estimate: S
-rank: 2909
+rank: 321.9
 ---
 Environment: dev; commit ea5d28f (AIAD-370 merged in PR #286)
 
@@ -27,7 +28,7 @@ Severity: major after AIAD-373 merges; no effect on Dev today
 
 Linked story: AIAD-366, requirements: REQ-089, REQ-090, REQ-070
 
-Brief: [docs/tasks/AIAD-411.md](../../tasks/AIAD-411.md) · Risk: risk:high (it changes the value that the credential store writes, ADR-009) · Estimate: S · Sprint: not planned (rank 2909; see the Tech Lead decision in `docs/plan.md`, "Review follow-ups of 2026-12-08") · Branch: `fix/AIAD-411-connect-trim-secret` · Approx. lines: 50 · Tokens: ≈0.6M
+Brief: [docs/tasks/AIAD-411.md](../../tasks/AIAD-411.md) · Risk: risk:high (it changes the value that the credential store writes, ADR-009) · Estimate: S · Sprint: 2 (rank 321.9, before AIAD-373; Tech Lead 2026-12-08, main session, on PR #294) · Branch: `fix/AIAD-411-connect-trim-secret` · Approx. lines: 50 · Tokens: ≈0.6M
 
 Source: PR #286 review (head ca37b6b), finding 1.
 

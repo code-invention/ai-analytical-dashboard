@@ -33,7 +33,7 @@ An Admin links source projects (MOCO time-entry projects, OQ-46; Jira projects; 
 - [ ] Given a project suggestion, when the Admin confirms it, then it leaves the list and shows as linked (REQ-017).
 - [ ] Given an unlinked MOCO time-entry project, then the Admin can create an AIAD project from it or link it (REQ-017).
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
-- [ ] The new route or dialog is in the axe-core suite of AIAD-187 (Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
+- [ ] The new route or dialog is in the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-017")`, or `REQ-017` in the Vitest or Playwright title), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npm test -- src/features/mapping`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).

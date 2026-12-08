@@ -1,6 +1,6 @@
 # AIAD-411: Trim the pasted secret before the connect API tests and stores it
 
-**Story:** AIAD-366 · **Requirement IDs:** REQ-089, REQ-090, REQ-070 · **Labels:** backend · **Estimate:** S · **Sprint:** not planned (rank 2909; Tech Lead decision open, see `docs/plan.md`, "Review follow-ups of 2026-12-08")
+**Story:** AIAD-366 · **Requirement IDs:** REQ-089, REQ-090, REQ-070 · **Labels:** backend · **Estimate:** S · **Sprint:** 2 (rank 321.9, before AIAD-373; Tech Lead 2026-12-08, main session, on PR #294)
 **Risk:** risk:high — It changes the value that the credential store writes (ADR-009). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-411-connect-trim-secret` off `development` · **Approx. changed lines:** 50 (tests included) · **Tokens:** ≈0.6M

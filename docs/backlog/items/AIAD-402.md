@@ -29,7 +29,7 @@ First draft to reuse: the local branch `wip/AIAD-191-part2` (see the brief).
 - Given AIAD clients and unlinked source records, when the Admin opens the screen, then one table shows each client with its linked records and one table shows each unlinked record with a "Create client" action (REQ-017).
 - Given an unlinked record, when the Admin selects "Create client", then the client shows with the link and the record leaves the unlinked table (REQ-017).
 - Given the Data sources page, then its header links to the screen ("Map clients").
-- The route with the clients table and the unlinked records table passes the axe-core suite of AIAD-187 (Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk passes (REQ-076).
+- The route with the clients table and the unlinked records table passes the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) with 0 serious or critical violations, and a keyboard-only walk passes (REQ-076).
 - End-to-end check: `cd frontend && npm test -- src/features/mapping && npx playwright test e2e/a11y.spec.ts`
 
 ## Dependencies
