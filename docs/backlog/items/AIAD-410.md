@@ -3,7 +3,7 @@ key: AIAD-410
 type: bug
 title: Show an Admin-only no-access text and correct record names on the Data
   sources page
-status: in_review
+status: done
 parent: AIAD-364
 labels:
   - frontend
@@ -44,3 +44,4 @@ Source: PR #289 review (head b019301), findings 1 and 2.
 - 2026-12-08: ready -> in_progress
 - 2026-12-08: in_progress -> in_review
 - 2026-12-08: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/297
+- 2026-12-08 (orchestrator): in_review -> done
