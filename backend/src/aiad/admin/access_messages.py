@@ -54,3 +54,31 @@ def message_for(source: str, check: AccessCheck) -> str:
     return FAILED[check.failure_class].format(
         source=name, credential=credential, entity=check.entity or "this data"
     )
+
+
+# Failure classes of a stored sync error (a class name, never an error text).
+# The stored class has no status code, so only a class that names its cause is mapped.
+RUN_FAILURE_CLASSES: dict[str, FailureClass] = {
+    "RateLimitedError": "rate_limited",
+}
+CLEANUP_STOPPED = "cleanup_stopped"
+CLEANUP_STOPPED_MESSAGE = (
+    "AIAD stopped a cleanup because it would delete many records. An Admin must confirm it."
+)
+GENERAL_FAILURE = "sync_failed"
+GENERAL_FAILURE_MESSAGE = (
+    "The last sync failed. Try again later. If it fails again, contact IT Operations."
+)
+
+
+def run_failure(source: str, error: str | None) -> tuple[str, str]:
+    """The failure class and message of a failed run, from its stored error class name."""
+    if error == "MassDeleteStopped":
+        return CLEANUP_STOPPED, CLEANUP_STOPPED_MESSAGE
+    failure_class = RUN_FAILURE_CLASSES.get(error or "")
+    if failure_class is None or source not in SOURCES:
+        return GENERAL_FAILURE, GENERAL_FAILURE_MESSAGE
+    name, credential = SOURCES[source]
+    return failure_class, FAILED[failure_class].format(
+        source=name, credential=credential, entity="this data"
+    )

@@ -14,8 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from aiad.admin.connectors import API_TO_INTERNAL
 from aiad.admin.lookalike import normalise
+from aiad.admin.sync_overview import API_TO_INTERNAL
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.model.link_suggestions import KIND as LINK_SUGGEST

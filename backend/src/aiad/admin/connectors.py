@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.admin.access_messages import message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
+from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
@@ -71,8 +72,6 @@ class CredentialsBody(BaseModel):
 
 
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
-API_TO_INTERNAL = {"teamos": "notion"}
-INTERNAL_TO_API = {v: k for k, v in API_TO_INTERNAL.items()}
 API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
 
 
@@ -107,6 +106,8 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
             )
         ).scalars()
     )
+    overview = await source_overview(session, tenant)
+    paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
     return [
         {
@@ -114,6 +115,8 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in with_secret,
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
+            "paused": paused.get(source, False),
+            **overview[source],
         }
         for source in SOURCE_HOSTS
     ]
