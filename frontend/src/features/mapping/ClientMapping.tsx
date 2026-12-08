@@ -31,14 +31,9 @@ export function ClientMapping() {
   });
 
   const failed = (err: unknown) => {
+    const status = err instanceof ApiError ? err.status : 0;
     setNotice('');
-    setError(
-      err instanceof ApiError && err.status === 409
-        ? s.decided
-        : err instanceof ApiError && err.status === 404
-          ? s.gone
-          : s.failed,
-    );
+    setError(status === 409 ? s.decided : status === 404 ? s.gone : s.failed);
   };
 
   return (
@@ -94,10 +89,9 @@ export function ClientMapping() {
                 </tr>
               </thead>
               <tbody>
-                {suggestions.data.map((sg) => {
+                {suggestions.data.map((sg, index) => {
                   const record = sg.sourceRecord.name;
                   const client = sg.aiadRecord.name;
-                  const index = suggestions.data.indexOf(sg);
                   const next = suggestions.data[index + 1] ?? suggestions.data[index - 1];
                   const act = (action: 'confirm' | 'reject') =>
                     decide.mutate(

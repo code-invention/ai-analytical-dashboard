@@ -134,11 +134,8 @@ for (const { path, h1, ...rest } of ROUTES) {
     await mockApi(page);
     // A user in no group gets the no-access page; a user with a role is redirected away from it.
     if ('admin' in rest) {
-      await page.route('**/api/me', (route) =>
-        route.fulfill({
-          json: { userId: 'u1', name: 'Ada Lovelace', activeTenant: tenant, roles: ['admin'], tenants: [tenant] },
-        }),
-      );
+      const me = { userId: 'u1', activeTenant: tenant, roles: ['admin'], tenants: [tenant] };
+      await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
     }
     if ('signedInWithoutGroup' in rest)

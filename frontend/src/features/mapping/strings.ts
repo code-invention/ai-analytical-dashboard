@@ -8,7 +8,6 @@ export const mappingStrings = {
   source: (key: string) => sourceNames[key] ?? key,
   loadFailedTitle: 'Could not load the link suggestions.',
   loadFailedBody: 'Check your connection and select Retry.',
-
   suggestionsTitle: 'Link suggestions',
   suggestionsCaption: 'Suggested links between source records and AIAD clients',
   suggestionsEmpty: 'No link suggestions',
@@ -25,7 +24,6 @@ export const mappingStrings = {
   rejectLabel: (record: string, client: string) => `Reject link of ${record} to ${client}`,
   confirmed: (record: string, client: string) => `${record} is linked to ${client}.`,
   rejected: (record: string) => `The link for ${record} is rejected. AIAD does not suggest it again.`,
-
   gone: 'This suggestion does not exist anymore. The list is up to date now.',
   decided: 'Another Admin handled this suggestion already. The list is up to date now.',
   failed: 'The change failed. Try again.',
