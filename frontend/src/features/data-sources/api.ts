@@ -7,6 +7,8 @@ export type FirstImportState = 'none' | 'scheduled' | 'running' | 'succeeded' | 
 
 export interface Connector {
   source: SourceId;
+  // The scheduler queues sync runs for enabled sources only; the step 3 save turns a source on.
+  enabled: boolean;
   status: ConnectorStatus;
   // The saved selection per source (Jira projects, the TeamOS projects database).
   filters?: Record<string, unknown>;

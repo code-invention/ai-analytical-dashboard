@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { connectorsKey, useConnectors } from './api';
@@ -95,7 +96,7 @@ export function FirstImportStep({ source, tenantId, guardRef, footerEl, headingR
         </p>
       )}
       {error && (
-        <Alert status="error" title={error} />
+        <Alert status="error" title={error} icon={<CircleAlert className="size-4" />} />
       )}
       <Footer el={footerEl}>
         {inside && (state === 'none' || state === 'failed') && (

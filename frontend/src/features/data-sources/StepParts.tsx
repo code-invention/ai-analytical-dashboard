@@ -18,7 +18,6 @@ export interface Guard {
 export interface StepProps {
   source: SourceId;
   tenantId: string;
-  filters?: Record<string, unknown>;
   guardRef: MutableRefObject<Guard>;
   footerEl: HTMLElement | null;
   headingRef: RefObject<HTMLHeadingElement | null>;

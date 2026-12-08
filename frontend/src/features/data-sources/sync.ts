@@ -58,6 +58,8 @@ export const startImport = (source: SourceId, startNow: boolean) =>
 // The first open step of a source with access and no first import (REQ-089).
 export function firstOpenStep(connector: Connector): StartStep {
   const { source, filters = {} } = connector;
+  // Step 3 is the step that saves and enables: a source that is not enabled starts there.
+  if (!connector.enabled) return 'sync';
   if (source === 'teamos' && !filters.projectsDatabaseId) return 'sync';
   if (source === 'jira' && !(Array.isArray(filters.projects) && filters.projects.length)) return 'sync';
   return 'import';

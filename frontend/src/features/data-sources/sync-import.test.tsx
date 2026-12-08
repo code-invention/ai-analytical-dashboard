@@ -27,6 +27,7 @@ const OLD = 'abcdefabcdefabcdefabcdefabcdef12';
 const card = (source: string, extra: Partial<Connector> = {}) =>
   ({
     source,
+    enabled: true,
     status: 'connected',
     paused: false,
     lastSuccessAt: null,
@@ -421,6 +422,8 @@ it.each([
   await within(dialog).findByText('The first import starts now.');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
+  // A status shows as text and an icon.
+  expect(within(dialog).getByRole('alert').querySelector('svg')).not.toBeNull();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
 
@@ -689,4 +692,26 @@ it('[REQ-092] inside business hours a scheduled import offers no "Start now"; a 
   const dialog = await screen.findByRole('dialog');
   expect(await within(dialog).findByText(/already scheduled/)).toBeInTheDocument();
   expect(within(dialog).queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument();
+});
+
+it('[REQ-089] a MOCO source that is not enabled opens "Continue setup" at step 3; "Next" turns it on and step 4 follows', async () => {
+  const { writes } = setup([card('moco', { enabled: false })], { [PUT_MOCO]: ok({ reconcileQueued: false }), [WINDOW]: outside });
+  const { dialog } = await resume('MOCO');
+  expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 4 of 4: First import')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_MOCO, body: { enabled: true } }]);
+});
+
+it('[REQ-089] an enabled MOCO source with no first import opens at step 4', async () => {
+  setup([card('moco', { enabled: true })], { [WINDOW]: outside });
+  const { dialog } = await resume('MOCO');
+  expect(within(dialog).getByText('Step 4 of 4: First import')).toBeInTheDocument();
+});
+
+it('[REQ-089] an enabled TeamOS source with a saved database opens at step 4, one that is not enabled at step 3', async () => {
+  setup([card('teamos', { filters: { projectsDatabaseId: OLD }, enabled: false })], { [LIST]: databases(2) });
+  const { dialog } = await resume('TeamOS');
+  expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
 });
