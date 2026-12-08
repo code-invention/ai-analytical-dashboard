@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-397.md](../../tasks/AIAD-397.md) · Requirements: REQ-00
 - `backend/src/aiad/connectors/teamos/mapping.py`
 - `backend/src/aiad/connectors/teamos/core_mapping.py`
 - `backend/src/aiad/model/core.py` (`Project`)
-- new Alembic revision (next free; expected 0039)
+- new Alembic revision (the next free revision on `development` at build time; AIAD-201 and AIAD-377 also add migrations; one head only)
 - `backend/src/aiad/dashboards/client360.py`
 - `docs/api/openapi.yaml`
 - `frontend/src/features/client360/`

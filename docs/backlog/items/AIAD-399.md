@@ -22,10 +22,10 @@ Brief: [docs/tasks/AIAD-399.md](../../tasks/AIAD-399.md) · Requirements: REQ-00
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/connector.py`, `mapping.py`, `core_mapping.py`
 - `backend/src/aiad/model/core.py` (`Project`)
-- new Alembic revision (next free; expected 0041)
+- new Alembic revision (the next free revision on `development` at build time; AIAD-201 and AIAD-377 also add migrations; one head only)
 - `backend/src/aiad/dashboards/client360.py`, `docs/api/openapi.yaml`
 - `frontend/src/features/client360/`
-- `docs/architecture.md` §9 PII inventory, `backend/tests/compliance/pii_columns.yaml`, the never-store fixture
+- `docs/architecture.md` §9 PII inventory (amend the row "TeamOS project team"), `backend/tests/compliance/pii_columns.yaml`, the never-store fixture
 
 ## Acceptance checks
 - Given a "Team" table with rows for Code Invention staff and client staff, when the sync runs, then AIAD stores role, name and responsibilities of every row (REQ-005).

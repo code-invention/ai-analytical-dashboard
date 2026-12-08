@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-398.md](../../tasks/AIAD-398.md) · Requirements: REQ-00
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/connector.py`, `mapping.py`, `core_mapping.py`
 - `backend/src/aiad/model/core.py` (`Project`)
-- new Alembic revision (next free; expected 0040)
+- new Alembic revision (the next free revision on `development` at build time; AIAD-201 and AIAD-377 also add migrations; one head only)
 - `backend/src/aiad/dashboards/client360.py`, `docs/api/openapi.yaml`
 - `frontend/src/features/client360/`
 - `docs/architecture.md` §9 PII inventory, `backend/tests/compliance/pii_columns.yaml`
