@@ -1999,7 +1999,7 @@ components:
             state: { type: string, enum: [none, scheduled, running, succeeded, failed] }
             runAfter: { type: [string, "null"], format: date-time }
             endedAt: { type: [string, "null"], format: date-time }
-            counts: { type: object, additionalProperties: { type: integer } }
+            counts: { type: object, additionalProperties: { type: integer }, description: "Records the last backfill run stored, per entity (its read count). A backfill that continues from a checkpoint after a failure counts only its last run." }
     RunResult:
       type: object
       required: [kind, status, startedAt, endedAt, durationMs, failureClass, message]
@@ -2015,6 +2015,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/RunResult" }
         - type: object
+          required: [id, source, recordsRead, recordsWritten, recordsUnchanged]
           properties:
             id: { type: string, format: uuid }
             source: { $ref: "#/components/schemas/SourceName" }

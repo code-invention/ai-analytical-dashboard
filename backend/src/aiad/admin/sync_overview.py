@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.admin.access_messages import SOURCES, run_failure
@@ -75,6 +75,19 @@ def _first_import(
     return state
 
 
+async def _newest(
+    session: AsyncSession, tenant: str, order: Any, *where: Any
+) -> dict[str, SyncRun]:
+    """The newest run per source by `order`; the index on (tenant, source, started_at) serves it."""
+    query = (
+        select(SyncRun)
+        .where(SyncRun.tenant_id == tenant, *where)
+        .distinct(SyncRun.source)
+        .order_by(SyncRun.source, order.desc(), SyncRun.id.desc())
+    )
+    return {run.source: run for run in (await session.execute(query)).scalars()}
+
+
 async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[str, Any]]:
     """The card data of every source, by internal source name."""
     with_access = set(
@@ -84,17 +97,23 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
             )
         ).scalars()
     )
-    runs = (
-        (
-            await session.execute(
-                select(SyncRun)
-                .where(SyncRun.tenant_id == tenant)
-                .order_by(SyncRun.started_at.desc(), SyncRun.id.desc())
-            )
-        )
-        .scalars()
-        .all()
+    newest = await _newest(session, tenant, SyncRun.started_at)
+    finished_by_source = await _newest(
+        session, tenant, SyncRun.ended_at, SyncRun.ended_at.is_not(None)
     )
+    backfills = await _newest(
+        session,
+        tenant,
+        SyncRun.ended_at,
+        SyncRun.ended_at.is_not(None),
+        SyncRun.job_type == "backfill",
+    )
+    success_rows = await session.execute(
+        select(SyncRun.source, func.max(SyncRun.ended_at))
+        .where(SyncRun.tenant_id == tenant, SyncRun.status == "success")
+        .group_by(SyncRun.source)
+    )
+    last_success = {source: ended for source, ended in success_rows.all()}
     counts: dict[str, dict[str, int]] = {}
     for source, entity, number in (await session.execute(_COUNTS)).all():
         counts.setdefault(source, {})[entity] = number
@@ -106,25 +125,27 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
     }
     result: dict[str, dict[str, Any]] = {}
     for source in SOURCE_HOSTS:
-        own = [run for run in runs if run.source == source]
-        finished = [run for run in own if run.ended_at is not None]
-        success = [run.ended_at for run in finished if run.status == "success" and run.ended_at]
-        backfills = [run for run in finished if run.job_type == "backfill"]
-        newest_finished = max(
-            finished, key=lambda run: run.ended_at or run.started_at, default=None
-        )
+        last, finished = newest.get(source), finished_by_source.get(source)
         if source not in with_access:
             status = "not_connected"
-        elif newest_finished is not None and newest_finished.status == "failed":
+        elif finished is not None and finished.status == "failed":
             status = "sync_failed"
         else:
             status = "connected"
+        last_run = run_json(last) if last else None
+        if last_run and status == "sync_failed" and finished is not None:
+            # A retry may be running: the card still names the cause of the failed run.
+            failed = run_json(finished)
+            last_run["failureClass"], last_run["message"] = (
+                failed["failureClass"],
+                failed["message"],
+            )
         result[source] = {
             "status": status,
-            "lastSuccessAt": _iso(max(success, default=None)),
-            "lastRun": run_json(own[0]) if own else None,
+            "lastSuccessAt": _iso(last_success.get(source)),
+            "lastRun": last_run,
             "counts": counts.get(source, {}),
-            "firstImport": _first_import(jobs.get(source), backfills[0] if backfills else None),
+            "firstImport": _first_import(jobs.get(source), backfills.get(source)),
         }
     return result
 

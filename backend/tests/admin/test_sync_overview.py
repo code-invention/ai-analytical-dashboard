@@ -24,29 +24,38 @@ def _exec(url: str, sql: str, **params: Any) -> None:
 
 
 def _run(
-    url: str, tenant: str, kind: str, status: str, minute: int, error: str | None = None
+    url: str,
+    tenant: str,
+    kind: str,
+    status: str,
+    minute: int,
+    error: str | None = None,
+    source: str = "moco",
+    ended: bool = True,
 ) -> None:
     _exec(
         url,
         "INSERT INTO app.sync_run (tenant_id, source, job_type, status, started_at, ended_at,"
-        " error, counts) VALUES (:t, 'moco', :k, :s, :a, :b, :e,"
+        " error, counts) VALUES (:t, :src, :k, :s, :a, :b, :e,"
         ' CAST(\'{"person": {"read": 2}}\' AS jsonb))',
         t=tenant,
+        src=source,
         k=kind,
         s=status,
         a=T0 + timedelta(minutes=minute),
-        b=T0 + timedelta(minutes=minute, seconds=5),
+        b=T0 + timedelta(minutes=minute, seconds=5) if ended else None,
         e=error,
     )
 
 
-def _record(url: str, tenant: str, entity: str, n: int) -> None:
+def _record(url: str, tenant: str, entity: str, n: int, source: str = "moco") -> None:
     for i in range(n):
         _exec(
             url,
             "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash)"
-            " VALUES (:t, 'moco', :e, :i, '{}', 'h')",
+            " VALUES (:t, :src, :e, :i, '{}', 'h')",
             t=tenant,
+            src=source,
             e=entity,
             i=f"s-{entity}-{i}",
         )
@@ -55,14 +64,17 @@ def _record(url: str, tenant: str, entity: str, n: int) -> None:
 @pytest.fixture(autouse=True)
 def _clean(migrated_url: str) -> Iterator[None]:
     yield
-    _exec(migrated_url, "DELETE FROM app.sync_run WHERE source = 'moco'")
-    _exec(migrated_url, "DELETE FROM raw.record WHERE source = 'moco'")
+    _exec(migrated_url, "DELETE FROM app.sync_run WHERE source IN ('moco', 'notion')")
+    _exec(migrated_url, "DELETE FROM raw.record WHERE source IN ('moco', 'notion')")
 
 
-async def _moco(client: Any) -> dict[str, Any]:
+async def _card(client: Any, source: str = "moco") -> dict[str, Any]:
     response = await client.get(LIST)
     assert response.status_code == 200
-    return next(c for c in response.json() if c["source"] == "moco")
+    return next(c for c in response.json() if c["source"] == source)
+
+
+_moco = _card
 
 
 @pytest.mark.integration
@@ -176,7 +188,7 @@ async def test_req088_only_admin_and_the_function_needs_the_admin_role(
     ("error", "failure_class"),
     [
         ("RateLimitedError", "rate_limited"),
-        ("HTTPStatusError", "access_rejected"),
+        ("HTTPStatusError", "sync_failed"),
         ("MassDeleteStopped", "cleanup_stopped"),
         ("ValueError", "sync_failed"),
         (None, "sync_failed"),
@@ -188,3 +200,42 @@ def test_req088_failure_class_and_message_of_a_stored_error(
     got_class, message = run_failure("moco", error)
     assert got_class == failure_class
     assert (error or "-") not in message
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+async def test_req088_a_running_retry_keeps_the_cause_of_the_failed_run(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _run(migrated_url, A, "backfill", "failed", 0, "RateLimitedError")
+    _run(migrated_url, A, "backfill", "running", 10, ended=False)
+    async with _client(_app(app_engine, A)) as client:
+        assert (await client.put(CREDS, json=BODY)).status_code == 204
+        card = await _moco(client)
+    assert card["status"] == "sync_failed"
+    assert card["lastRun"]["status"] == "running"
+    assert card["lastRun"]["failureClass"] == "rate_limited"
+    assert "MOCO" in card["lastRun"]["message"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-058")
+async def test_req088_the_teamos_api_name_maps_to_the_notion_tables(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _run(migrated_url, A, "backfill", "success", 0, source="notion")
+    _record(migrated_url, A, "project", 4, source="notion")
+    run_after = datetime(2099, 1, 1, tzinfo=UTC)
+    async with tenant_session(app_engine, TenantContext(A, "u-1", ("admin",))) as session:
+        await enqueue(
+            session, A, "sync.backfill", "low", payload={"source": "notion"}, run_after=run_after
+        )
+    async with _client(_app(app_engine, A)) as client:
+        card = await _card(client, "teamos")
+        rows = (await client.get(RUNS, params={"source": "teamos"})).json()
+        assert not any(c["source"] == "notion" for c in (await client.get(LIST)).json())
+    assert card["counts"] == {"project": 4}
+    assert card["lastRun"]["kind"] == "backfill"
+    assert card["firstImport"]["state"] == "scheduled"
+    assert [(r["source"], r["kind"]) for r in rows] == [("teamos", "backfill")]

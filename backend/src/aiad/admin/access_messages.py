@@ -57,10 +57,9 @@ def message_for(source: str, check: AccessCheck) -> str:
 
 
 # Failure classes of a stored sync error (a class name, never an error text).
-# HTTPStatusError is the class a failed raise_for_status() stores; it is read as a rejected call.
+# The stored class has no status code, so only a class that names its cause is mapped.
 RUN_FAILURE_CLASSES: dict[str, FailureClass] = {
     "RateLimitedError": "rate_limited",
-    "HTTPStatusError": "access_rejected",
 }
 CLEANUP_STOPPED = "cleanup_stopped"
 CLEANUP_STOPPED_MESSAGE = (
