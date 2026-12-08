@@ -119,7 +119,7 @@ Two prebuilt dashboards exist: the Management Overview (`management_overview.jso
     aiad seed-dashboards <tenant>
 
 The command is repeatable. It replaces each dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. 
-Existing tenants get the Capacity and Delivery dashboard only after you run `aiad seed-dashboards <tenant>` again. On the VM, run the command in the migrate container with `docker compose run migrate aiad seed-dashboards <tenant>`; `docker compose` needs `IMAGE_TAG` set to the deployed tag. Without the run, `/dashboards/capacity` shows that the dashboard is not set up.
+A missing dashboard is created by the next successful backfill or by `POST /api/admin/prebuilt-dashboards/retry`. A tenant whose first backfill ran before this deploy gets nothing until an Admin presses retry or a backfill runs again. Use the CLI only for a reset: on the VM, run it in the migrate container with `docker compose run migrate aiad seed-dashboards <tenant>`; `docker compose` needs `IMAGE_TAG` set to the deployed tag. Without a dashboard, `/dashboards/capacity` shows that it is not set up.
 
 Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview` or `/dashboards/capacity`, which find the dashboard by its system owner and title. Automatic sharing for new users is a follow-up.
 

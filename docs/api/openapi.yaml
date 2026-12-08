@@ -1199,7 +1199,7 @@ paths:
       summary: State of the standard dashboards of the tenant (REQ-094)
       responses:
         "200":
-          description: "none: not created and no job; pending: a job is open; created: both exist; failed: the last job failed"
+          description: "none: not both created and no open or failed job; pending: a job is open; created: both exist; failed: the last job failed"
           content:
             application/json:
               schema:

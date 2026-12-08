@@ -215,8 +215,12 @@ async def run_backfill(
     # A failure here must not rerun the whole backfill; the Admin retry endpoint recovers.
     try:
         await run_job(engine, tenant_id, queue_seed)
-    except Exception:
-        logger.exception("dashboards.seed enqueue failed", tenant_id=tenant_id)
+    except Exception as error:
+        logger.error(
+            "dashboards_seed_enqueue_failed",
+            tenant_id=tenant_id,
+            error_type=type(error).__name__,
+        )
 
 
 def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

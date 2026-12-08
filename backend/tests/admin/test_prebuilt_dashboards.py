@@ -117,7 +117,13 @@ async def test_req094_function_creates_only_the_missing_dashboard(
 ) -> None:
     await _ensure(worker, A)
     before = {r[0]: r for r in _dashboards(migrated_url, A)}
-    _exec(migrated_url, "DELETE FROM app.dashboard WHERE title = 'Capacity and Delivery'")
+    _exec(
+        migrated_url,
+        "DELETE FROM app.dashboard d USING app.user_account o WHERE o.user_id = d.owner_id"
+        " AND d.tenant_id = :t AND o.entra_object_id = 'system:prebuilt-dashboards'"
+        " AND d.title = 'Capacity and Delivery'",
+        t=A,
+    )
     assert await _ensure(worker, A) == ["Capacity and Delivery"]
     after = {r[0]: r for r in _dashboards(migrated_url, A)}
     assert after["Management Overview"] == before["Management Overview"]
@@ -209,6 +215,27 @@ async def test_req094_only_an_admin_reads_the_state_or_retries(app_engine: Async
     async with _client(_app(app_engine, A, roles=("management",))) as client:
         assert (await client.get(STATE)).status_code == 403
         assert (await client.post(RETRY)).status_code == 403
+
+
+async def test_req052_count_function_denies_a_non_admin_role_and_an_empty_tenant(
+    app_engine: AsyncEngine,
+) -> None:
+    async def count(roles: str, tenant: str) -> None:
+        async with app_engine.connect() as conn:
+            await conn.execute(text("SELECT set_config('app.roles', :r, false)"), {"r": roles})
+            await conn.execute(text("SELECT set_config('app.tenant_id', :t, false)"), {"t": tenant})
+            await conn.scalar(text("SELECT app.prebuilt_dashboard_count()"))
+
+    with pytest.raises(DBAPIError, match="role admin required"):
+        await count("management", A)
+    with pytest.raises(DBAPIError, match="role admin required"):
+        await count("admin", "")
+
+
+async def test_req052_aiad_worker_cannot_call_the_count_function(worker: AsyncEngine) -> None:
+    async with worker.connect() as conn:
+        with pytest.raises(DBAPIError, match="permission denied"):
+            await conn.scalar(text("SELECT app.prebuilt_dashboard_count()"))
 
 
 async def test_req094_handle_seed_with_a_queued_job_creates_both_dashboards(
