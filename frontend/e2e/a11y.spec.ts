@@ -213,6 +213,8 @@ test('[REQ-017] [REQ-076] the Create client buttons of the clients screen work w
   const second = page.getByRole('button', { name: 'Create client from Tailspin Demo' });
   await first.focus();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Link to a client for Adventure Demo Ltd' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
@@ -293,4 +295,52 @@ test('[REQ-017] [REQ-076] a keyboard-only walk renames and deletes a client and 
   await page.keyboard.press('Enter');
   await expect(page.getByText('No AIAD clients yet')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'AIAD clients' })).toBeFocused();
+});
+
+test('[REQ-076] the link dialog of the clients screen has no serious or critical axe violation', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'firefox', 'Axe scans in Chromium only (AIAD-295).');
+  await openClientMapping(page);
+  await page.getByRole('button', { name: 'Link to a client for Tailspin Demo' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await checkAxe(page);
+  // The field error state too.
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await expect(page.getByText('Choose a client.')).toBeVisible();
+  await checkAxe(page);
+});
+
+test('[REQ-017] [REQ-076] a keyboard-only walk links a record to a client and keeps the focus', async ({ page }) => {
+  await openClientMapping(page);
+  let linked = false;
+  await page.route('**/api/admin/registry/clients/c1/links', (route) => {
+    linked = true;
+    return route.fulfill({ status: 201, json: {} });
+  });
+  await page.route('**/api/admin/registry/clients/unlinked-records', (route) =>
+    route.fulfill({ json: linked ? [] : [{ source: 'notion', sourceId: 'n1', name: 'Tailspin Demo' }] }),
+  );
+  await page.reload();
+  const trigger = page.getByRole('button', { name: 'Link to a client for Tailspin Demo' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Escape closes the dialog and the focus goes back to the trigger.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Enter');
+  const field = page.getByRole('dialog').getByLabel('AIAD client');
+  for (let i = 0; i < 5 && !(await field.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(field).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Tailspin Demo is linked to Fabrikam Demo GmbH.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Unlinked source records' })).toBeFocused();
 });
