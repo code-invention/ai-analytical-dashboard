@@ -172,6 +172,8 @@ for (const [label, viewport, scale] of [
         await expect(page.getByRole('dialog')).toBeVisible();
       }
       await act(page);
+      // A button that turns from disabled to enabled fades its colour: wait for the end of it.
+      await page.waitForTimeout(500);
       await page.screenshot({ path: `test-results/screens/aiad-374-${state}-${label}.png` });
       await context.close();
     });
@@ -332,6 +334,7 @@ for (const [label, viewport, scale] of [
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Connect HubSpot: Choose what to sync' })).toBeFocused();
     await expect(page.getByText('There is nothing to choose. AIAD imports companies, deals and owners.')).toBeVisible();
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/screens/aiad-374-nothing-to-choose-${label}.png` });
     await context.close();
   });
