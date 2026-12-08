@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
+import httpx
 import structlog
 from sqlalchemy import func, insert, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -19,6 +20,24 @@ from aiad.tenancy.worker import run_job
 
 logger = structlog.get_logger()
 JOB_TYPES = ("backfill", "incremental", "reconcile")
+# Stored in place of HTTPStatusError when the source answers 401 or 403 (AIAD-403).
+ACCESS_REJECTED_ERROR = "SourceAccessRejected"
+_REJECTED_STATUSES = (401, 403)
+
+
+def error_class(exc: BaseException) -> str:
+    """The class name to store for a failed run: no status text, URL or header (REQ-077)."""
+    seen: BaseException | None = exc
+    for _ in range(5):
+        if seen is None:
+            break
+        if (
+            isinstance(seen, httpx.HTTPStatusError)
+            and seen.response.status_code in _REJECTED_STATUSES
+        ):
+            return ACCESS_REJECTED_ERROR
+        seen = seen.__cause__
+    return type(exc).__name__
 
 
 @dataclass
@@ -63,7 +82,7 @@ async def record_run(
     try:
         yield counts
     except BaseException as exc:
-        error = type(exc).__name__
+        error = error_class(exc)
         raise
     finally:
         values = {

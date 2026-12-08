@@ -1,5 +1,6 @@
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
@@ -181,3 +182,46 @@ async def test_req058_the_run_id_is_set_on_the_counters_and_matches_the_row(
         assert counts.run_id is not None
     (row,) = await _runs(worker_engine, source)
     assert row["id"] == counts.run_id
+
+
+def _status_error(status: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("GET", "https://source.invalid/items")
+    return httpx.HTTPStatusError(
+        "secret-looking text", request=request, response=httpx.Response(status, request=request)
+    )
+
+
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("status", [401, 403])
+async def test_req088_a_401_or_403_stores_source_access_rejected(
+    worker_engine: AsyncEngine, source: str, status: int
+) -> None:
+    with pytest.raises(httpx.HTTPStatusError):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise _status_error(status)
+    (row,) = await _runs(worker_engine, source)
+    assert (row["status"], row["error"]) == ("failed", "SourceAccessRejected")
+
+
+@pytest.mark.req("REQ-088")
+async def test_req088_a_wrapped_401_stores_source_access_rejected(
+    worker_engine: AsyncEngine, source: str
+) -> None:
+    with pytest.raises(RuntimeError):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise RuntimeError("wrapped") from _status_error(401)
+    (row,) = await _runs(worker_engine, source)
+    assert row["error"] == "SourceAccessRejected"
+
+
+@pytest.mark.req("REQ-058")
+@pytest.mark.parametrize("status", [404, 500])
+async def test_req058_other_http_errors_keep_http_status_error(
+    worker_engine: AsyncEngine, source: str, status: int
+) -> None:
+    with pytest.raises(httpx.HTTPStatusError):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise _status_error(status)
+    (row,) = await _runs(worker_engine, source)
+    assert row["error"] == "HTTPStatusError"
