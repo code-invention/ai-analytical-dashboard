@@ -3,7 +3,7 @@ key: AIAD-202
 type: task
 title: "Build the Data sources page: Admin sidebar entry, route and one card per
   source"
-status: ready
+status: in_progress
 parent: AIAD-364
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-202.md](../../tasks/AIAD-202.md) · Requirements: REQ-08
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-202.md.
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: pulled into sprint 2 (rank 319) and widened to the Data sources page. Planner split: page, sidebar and cards here; dialog, steps, result line, Review clients, standard dashboards and Manage are their own tasks (AIAD-373, AIAD-374, AIAD-376, AIAD-378, AIAD-382).
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
