@@ -11,13 +11,12 @@ labels:
   - risk:high
   - sprint-3
 estimate: M
-rank: 4061
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
+rank: 4060.5
 ---
 ## Goal
 The TeamOS sync stores every row of the "Team" table of each project page (role, name, responsibilities; client staff included), and Client 360 shows the table per project. AIAD does not store or show the contact email.
 
-Brief: [docs/tasks/AIAD-399.md](../../tasks/AIAD-399.md) · Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4061, right after AIAD-398) · Branch: `feat/AIAD-399-teamos-team-table` · Approx. lines: 330 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-399.md](../../tasks/AIAD-399.md) · Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 4060.5, right after AIAD-398) · Branch: `feat/AIAD-399-teamos-team-table` · Approx. lines: 330 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/connector.py`, `mapping.py`, `core_mapping.py`

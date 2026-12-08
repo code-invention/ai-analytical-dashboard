@@ -21,7 +21,7 @@ The TeamOS sync stores the start date and seven link properties of each project 
 
 ## Constraints
 - Synthetic data only (ADR-008, REQ-078). Public repository: no real client, person, host, ID or URL. Use `https://example.com/...`, `https://github.com/example-org/...`, `https://example.sharepoint.com/...`.
-- The URLs hold no personal data by design; do not store any other free-text property.
+- A personal OneDrive link (`<tenant>-my.sharepoint.com/personal/<name>...`) holds a person's name in the path. The mapper drops such links (Done when: a test with a `-my.sharepoint.com/personal/` URL stores no link). Do not store any other free-text property.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400, stop and tell the Orchestrator (split: backend first, UI second).
 - No new runtime dependency (use `urllib.parse`). Do not change a Tech Lead merge path.
 

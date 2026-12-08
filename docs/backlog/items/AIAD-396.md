@@ -11,7 +11,6 @@ labels:
   - sprint-2
 estimate: M
 rank: 321.5
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
 ---
 ## Goal
 Client 360 lists every TeamOS project whose Client property names the client (name, status, last-edited date, link to the project page), and the TeamOS card has a clear empty state.

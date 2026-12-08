@@ -1,6 +1,6 @@
 # AIAD-399: Show the team table (all rows, no contact email) per TeamOS project on Client 360
 
-**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4061, right after AIAD-398)
+**Story:** AIAD-42 · **Requirement IDs:** REQ-005, REQ-030, REQ-077 · **Labels:** backend, frontend · **Estimate:** M · **Sprint:** 3 (rank 4060.5, right after AIAD-398)
 **Risk:** risk:high — It stores personal data (names of Code Invention staff and client staff) and adds an Alembic migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-398
 **Branch:** `feat/AIAD-399-teamos-team-table` off `development` · **Approx. changed lines:** 330 (tests included)

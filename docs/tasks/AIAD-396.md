@@ -12,7 +12,7 @@ Client 360 lists every TeamOS project whose Client property names the client: na
 ## Context
 - Domain rule (Tech Lead, 2026-12-08): a project is a client engagement. The TeamOS "Projects" database has one row per project. Its "Client" property names the client. One client can have two or more projects. Each row opens a project page in Notion.
 - Bug (from the code): the card "TeamOS client page" is empty for a linked client and shows no text.
-  - `curated.v_client_360_teamos` (`backend/migrations/versions/0032_v_client_360.py`, about line 89) joins `core.document` on `d.client_id = tc.id`.
+  - `curated.v_client_360_teamos` (`backend/migrations/versions/0032_v_client_360.py`, view `v_client_360_teamos`, line 96) joins `core.document` on `d.client_id = tc.id`.
   - TeamOS clients come from the Client property of the project rows (AIAD-316, `source_id` `name:<hash>`). A project-page document gets only `project_id`; its `client_id` stays NULL (`backend/src/aiad/connectors/teamos/core_mapping.py`, about lines 155-170). So no page reaches the client.
   - The TeamOS `core.project` rows (`source = 'notion'`) already have `client_id` = the TeamOS client, `name` and `status`.
 - Fix in the view, not in the mapping: add a migration `backend/migrations/versions/<rev>_v_client_360_teamos_projects.py` with the next free revision on `development` at build time (`down_revision` = the current head; one head only). AIAD-201 (sprint 2, rank 316) and AIAD-377 (sprint 2, rank 329) also add migrations and have no dependency link to this task, so run `alembic heads` after you merge `origin/development`. Under `SET LOCAL ROLE aiad_curated_owner`, drop and create `curated.v_client_360_teamos` with the columns `tenant_id, client_id, project_id, project_name, status, url, last_edited_at`:
@@ -27,7 +27,7 @@ Client 360 lists every TeamOS project whose Client property names the client: na
 - Synthetic data only (ADR-008, REQ-078). The repository is public: no real client name, person, ID or URL. Use names like "Example Client A" with the projects "Portal" and "Mobile App" and URLs on `https://www.notion.so/example-...`.
 - No change to the TeamOS sync or mapping.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (list in the `code-host` skill).
 
 ## Out of scope
 - Project link properties and start date (AIAD-397). Page sections (AIAD-398). Team table (AIAD-399).

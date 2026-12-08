@@ -12,7 +12,6 @@ labels:
   - sprint-3
 estimate: M
 rank: 4060
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/276
 ---
 ## Goal
 The TeamOS sync stores the "Project Overview", "Success Criteria" and "Business Value / Why This Project Exists" sections of each project page, and Client 360 shows them per project.
