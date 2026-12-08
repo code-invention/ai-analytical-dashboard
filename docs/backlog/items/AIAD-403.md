@@ -3,7 +3,7 @@ key: AIAD-403
 type: task
 title: Store a separate error class for a 401 or 403 from a source in the sync
   run row and show it as access_rejected
-status: ready
+status: in_progress
 parent: AIAD-365
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-403.md](../../tasks/AIAD-403.md) · Requirements: REQ-08
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
