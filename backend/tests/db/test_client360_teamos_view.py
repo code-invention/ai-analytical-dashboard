@@ -33,7 +33,7 @@ def test_req030_migration_0039_downgrade_restores_the_0032_teamos_view(
         ]  # fmt: skip
         with engine.connect() as conn:
             assert tuple(conn.execute(text(_GRANTS)).one()) == (True, True, "aiad_curated_owner")
-        command.downgrade(config, "0041")
+        command.downgrade(config, "0042")
         with engine.connect() as conn:
             cols = list(conn.execute(text(_COLUMNS)).scalars())
             links = conn.execute(
