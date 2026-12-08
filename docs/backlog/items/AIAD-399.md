@@ -3,7 +3,7 @@ key: AIAD-399
 type: task
 title: Show the team table (all rows, no contact email) per TeamOS project on
   Client 360
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2905.84
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/312
 ---
 ## Goal
 The TeamOS sync stores every row of the "Team" table of each project page (role, name, responsibilities; client staff included), and Client 360 shows the table per project. AIAD does not store or show the contact email.
@@ -46,3 +47,4 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): axe acceptance check added; End-to-end check runs the Playwright axe spec too (PR #282 review finding 4)
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.84); layout in the full-width Projects section; screenshot check added
 - 2026-12-08: backlog -> in_progress
+- 2026-12-08: in_progress -> in_review
