@@ -10,6 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime, time
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import structlog
@@ -89,6 +90,51 @@ async def queue_backfill(
         dedupe_key=f"backfill:{source}",
         run_after=preferred_start(now, window),
     )
+
+
+_FIRST_IMPORT_DONE = text(
+    "SELECT 1 FROM app.sync_run WHERE tenant_id = :t AND source = :s"
+    " AND job_type = 'backfill' AND status = 'success' LIMIT 1"
+)
+# A waiting job keeps its row, so "Finish" then "Start now" still leaves one job.
+_MOVE_WAITING = text(
+    "UPDATE app.job SET run_after = :now WHERE tenant_id = :t AND kind = :kind"
+    " AND dedupe_key = :key AND status = 'queued' RETURNING id"
+)
+_RUNNING = text(
+    "SELECT 1 FROM app.job WHERE tenant_id = :t AND kind = :kind AND dedupe_key = :key"
+    " AND status = 'running' LIMIT 1"
+)
+
+StartNow = Literal["queued", "moved", "not_first_import", "running"]
+
+
+async def start_backfill_now(
+    session: AsyncSession, tenant_id: str, source: str, now: datetime
+) -> StartNow:
+    """Run the first backfill of a source at once, inside business hours too (REQ-092).
+
+    Queues the low-lane job with `run_after = now`, or moves a waiting job to now. A source
+    with a successful backfill is not a first import, and a running backfill cannot start again.
+    """
+    key = {"t": tenant_id, "kind": BACKFILL, "key": f"backfill:{source}"}
+    if (await session.execute(_FIRST_IMPORT_DONE, {"t": tenant_id, "s": source})).first():
+        return "not_first_import"
+    if (await session.execute(_MOVE_WAITING, {**key, "now": now})).first():
+        return "moved"
+    if (await session.execute(_RUNNING, key)).first():
+        return "running"
+    await session.execute(_ENSURE_CONNECTOR, {"t": tenant_id, "s": source})
+    await enqueue(
+        session,
+        tenant_id,
+        BACKFILL,
+        "low",
+        payload={"source": source},
+        dedupe_key=f"backfill:{source}",
+        run_after=now,
+    )
+    return "queued"
 
 
 async def run_backfill(

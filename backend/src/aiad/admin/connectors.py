@@ -29,7 +29,14 @@ from aiad.connectors.jira.mapping import is_excluded
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential, SyncRun
 from aiad.sync.access_check import AccessCheck
-from aiad.sync.backfill import BACKFILL, parse_quiet_hours, queue_backfill
+from aiad.sync.backfill import (
+    BACKFILL,
+    TIMEZONE,
+    parse_quiet_hours,
+    preferred_start,
+    queue_backfill,
+    start_backfill_now,
+)
 from aiad.sync.budget import RequestBudget, budget_for
 from aiad.sync.connector_config import parse_config
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
@@ -255,6 +262,11 @@ class SyncBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["backfill", "incremental", "reconcile"] = "backfill"
+    startNow: bool = False  # noqa: N815
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 # Same job kinds, lanes and dedupe keys as the scheduler, so a manual run never doubles one.
@@ -269,8 +281,13 @@ SYNC_JOBS: dict[str, tuple[str, Lane]] = {
 async def queue_sync(
     source: str, body: SyncBody, request: Request, context: AdminContext, session: TenantSession
 ) -> Response:
-    """Queue a run. A backfill waits for the end of business hours (BACKFILL_QUIET_HOURS)."""
+    """Queue a run. A backfill waits for the end of business hours (BACKFILL_QUIET_HOURS),
+    unless `startNow` starts the first import of the source at once (REQ-092)."""
     source = _known_source(source)
+    if body.startNow and body.kind != "backfill":
+        return problem(
+            422, "Invalid request", "startNow applies to a backfill only.", request.url.path
+        )
     tenant = context.tenant_id
     has_credentials = (
         await session.execute(
@@ -283,9 +300,22 @@ async def queue_sync(
         return problem(
             409, "No credentials", "Save credentials for this source first.", request.url.path
         )
-    if body.kind == "backfill":
+    if body.startNow:
+        outcome = await start_backfill_now(session, tenant, source, _now())
+        if outcome in ("not_first_import", "running"):
+            detail = (
+                "This source already has a finished import."
+                if outcome == "not_first_import"
+                else "The import is already running."
+            )
+            return problem(409, "Import cannot start now", detail, request.url.path)
+        await record_admin_change(
+            session, context, "connector.import_started_now", INTERNAL_TO_API.get(source, source)
+        )
+        queued = outcome == "queued"
+    elif body.kind == "backfill":
         window = parse_quiet_hours(request.app.state.settings.backfill_quiet_hours)
-        queued = await queue_backfill(session, tenant, source, datetime.now(UTC), window)
+        queued = await queue_backfill(session, tenant, source, _now(), window)
     else:
         kind, lane = SYNC_JOBS[body.kind]
         queued = await enqueue(
@@ -297,6 +327,17 @@ async def queue_sync(
             dedupe_key=f"{body.kind}:{source}",
         )
     return JSONResponse({"queued": queued}, status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.get("/first-import-window")
+async def first_import_window(request: Request, context: AdminContext) -> dict[str, Any]:
+    """When a first import would start if queued now, so step 4 can say it before it queues."""
+    now = _now()
+    start = preferred_start(now, parse_quiet_hours(request.app.state.settings.backfill_quiet_hours))
+    return {
+        "insideBusinessHours": start is not None,
+        "startsAt": (start or now).astimezone(TIMEZONE).isoformat(),
+    }
 
 
 class ConfirmBody(BaseModel):
