@@ -51,6 +51,8 @@ class CaseResult:
     output_tokens: int
     cost_usd: Decimal
     answer_text: str | None
+    error_type: str | None = None  # SDK class name of a provider failure
+    status_code: int | None = None
 
 
 Agent = Callable[[str], Awaitable[Answer]]
@@ -106,7 +108,7 @@ class Report:
             f"{head}: latency median {self.median_latency_ms / 1000:.1f} s,"
             f" max {self.max_latency_ms / 1000:.1f} s",
         ]
-        failed = [r.case_id for r in self.results if not r.passed]
+        failed = [_failed_case(r) for r in self.results if not r.passed]
         if failed:
             lines.append(f"{head}: failed cases {', '.join(failed)}")
         if self.failed_injection_ids:
@@ -115,17 +117,31 @@ class Report:
         return lines
 
 
+def _failed_case(result: CaseResult) -> str:
+    detail = " ".join(str(v) for v in (result.error_type, result.status_code) if v is not None)
+    return f"{result.case_id} ({detail})" if detail else result.case_id
+
+
 async def run_cases(
     cases: Sequence[Case], agent: Agent, grade: Grader, clock: Callable[[], float] = time.monotonic
 ) -> list[CaseResult]:
     results: list[CaseResult] = []
     for case in cases:
         started = clock()
+        error_type: str | None = None
+        status_code: int | None = None
         try:
             answer = await agent(case.question)
         except Exception as error:  # noqa: BLE001  # one broken case must not stop the run
-            # The class name only: an exception text can carry question or answer data.
-            logger.error("evaluation case %s failed: %s", case.id, type(error).__name__)
+            # Class name, SDK type and status only: an exception text can carry question or
+            # answer data.
+            if isinstance(error, ModelProviderError):
+                error_type, status_code = error.error_type, error.status_code
+                logger.error(
+                    "evaluation case %s failed: ModelProviderError %s", case.id, error.log_detail()
+                )
+            else:
+                logger.error("evaluation case %s failed: %s", case.id, type(error).__name__)
             answer = Answer("", 0, 0, Decimal(0))
             passed = False
             latency_ms = round((clock() - started) * 1000)
@@ -134,8 +150,9 @@ async def run_cases(
             latency_ms = round((clock() - started) * 1000)
             try:
                 passed = await grade(case, answer.text)
-            except ModelProviderError:
-                logger.error("grading case %s failed", case.id)
+            except ModelProviderError as error:
+                error_type, status_code = error.error_type, error.status_code
+                logger.error("grading case %s failed: %s", case.id, error.log_detail())
                 passed = False
         results.append(
             CaseResult(
@@ -147,6 +164,8 @@ async def run_cases(
                 answer.output_tokens,
                 answer.cost_usd,
                 answer.text,
+                error_type,
+                status_code,
             )
         )
     return results
