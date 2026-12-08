@@ -514,7 +514,7 @@ An Admin connects MOCO, TeamOS, Jira and HubSpot with an API key on the Data sou
 
 The cumulative column starts at ≈61.6M: ≈56M spent, ≈1.5M for this planning, and ≈4.1M for the open sprint-2 work at ranks 300 to 312 (AIAD-343, AIAD-346, AIAD-351, AIAD-352). AIAD-367 has rank 311.5, because AIAD-352 writes its audit row with the helper of AIAD-367. The estimates use ≈0.5M for S, ≈1.0M for M and ≈1.3M for an M task with risk:high or with screenshots (sprint 2 average ≈0.75M per task, review rounds included). Error margin: about ±30%.
 
-**Pause and cap.** The sprint first paused at 64M (80% of 80M), near rank 315. Since 2026-12-08 the cap is 110M, the pause 108M and the cut line 106M (gate-2 decision 14 notes, PR #277). At the pause the Orchestrator asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈92.9M (AIAD-396, the 2026-12-08 follow-ups AIAD-402 to AIAD-406, AIAD-408, AIAD-397 to AIAD-399, AIAD-407, AIAD-409, AIAD-410 and AIAD-411 included), under the cut line with ≈13.1M to spare. The first cut line was rank 328 (Tech Lead 2026-12-07 via main session: Q7):
+**Pause and cap.** The sprint first paused at 64M (80% of 80M), near rank 315. Since 2026-12-08 the cap is 120M, the pause 118M and the cut line 116M (gate-2 decision 14 notes, PR #277 and PR #298). At the pause the Orchestrator asks the Tech Lead before it continues. All of the sprint-2 rows end at ≈92.9M (AIAD-396, the 2026-12-08 follow-ups AIAD-402 to AIAD-406, AIAD-408, AIAD-397 to AIAD-399, AIAD-407, AIAD-409, AIAD-410 and AIAD-411 included), under the cut line with ≈23.1M to spare. The first cut line was rank 328 (Tech Lead 2026-12-07 via main session: Q7):
 
 - **Committed:** every sprint-2 row: ranks up to 331, AIAD-396, AIAD-403, AIAD-402, AIAD-406, AIAD-404, AIAD-405, AIAD-408, AIAD-397, AIAD-398, AIAD-399 and AIAD-407 (≈91.2M; Tech Lead 2026-12-08, main session), plus the review follow-up bugs AIAD-410, AIAD-409 and AIAD-411 (≈92.9M; Tech Lead 2026-12-08, main session, on PR #294). Was: the same without AIAD-408, AIAD-397 to AIAD-399 and AIAD-407 (≈85.5M); before that, ranks up to 331 and AIAD-396 (≈80.5M); before that, ranks up to 328 (≈76.1M).
 - **Changed 2026-12-08 (Tech Lead 2026-12-08 via main session):** the sprint-2 limits went up by 30M (cap 110M, pause 108M, cut line 106M; PR #277). Nothing moves out of sprint 2: AIAD-191 and the rows below stay. The next bullet is kept as history only.
@@ -556,6 +556,7 @@ AIAD-211 and AIAD-212 (onboarding checklist) **stay in sprint 3** (ranks 3210 an
 - Tech Lead 2026-12-07 via main session: Q6 (a): AIAD-211 and AIAD-212 stay in sprint 3.
 - Tech Lead 2026-12-07 via main session: Q7: the cut line is rank 328; AIAD-189 and AIAD-190 move to sprint 3.
 - Tech Lead 2026-12-08 via main session: the Sprint 2 limits go up by 30M (cap 110M, pause 108M, cut line 106M). Every sprint-2 task stays in sprint 2, including AIAD-377, AIAD-378 and AIAD-191 past rank 328.
+- Tech Lead 2026-12-08 (later) via main session: the Sprint 2 limits go up by 10M more (cap 120M, pause 118M, cut line 116M). The 14 open sprint-2 tasks stay in sprint 2; AIAD-141 stays parked.
 
 ### Access methods (Tech Lead, 2026-12-07)
 - API key path: sprint 2 (REQ-089).
@@ -570,7 +571,7 @@ AIAD-367 and AIAD-368 → AIAD-370 → AIAD-373 → AIAD-374, with AIAD-201 → 
 Each UI brief requires screenshots of every new state at 1280 px and at 200% zoom, next to the crop of board 10 (template C), board 05 or board 06, and the route in the axe-core suite (REQ-076 plus WCAG 2.2 criteria 2.4.11, 2.5.8 and 3.3.8, OQ-55 a).
 
 ### Risks
-- **Token budget.** Sprint 2 reached the first 64M pause after about three Data sources tasks. Since 2026-12-08 the pause is 108M and the cut line 106M (gate-2 decision 14 notes). Mitigation: the Orchestrator measures spend at each batch and asks the Tech Lead at the pause.
+- **Token budget.** Sprint 2 reached the first 64M pause after about three Data sources tasks. Since 2026-12-08 the pause is 118M and the cut line 116M (gate-2 decision 14 notes). Mitigation: the Orchestrator measures spend at each batch and asks the Tech Lead at the pause.
 - **Seed design.** AIAD-377 adds a SECURITY DEFINER function that only `aiad_worker` may run (decided, Tech Lead 2026-12-07 via main session: Q5 a).
 - **Audit table.** `admin_change` rows go into `app.audit_event`, which the AI cap guard reads. AIAD-367 checks every reader.
 - **Reconcile guard, gap until sprint 3.** "Confirm the cleanup" (AIAD-382) and the confirmed-deselect rule (AIAD-383) are sprint-3 tasks. In sprint 2, a stopped cleanup can only be confirmed through the AIAD-352 API, which needs a hand-written call. Mitigation: the guard stops only real mass deletes (more than 20% and at least 5 rows, or all rows of an entity), and the Data sources card shows the stop as "Sync failed" with a plain cause (AIAD-201).
