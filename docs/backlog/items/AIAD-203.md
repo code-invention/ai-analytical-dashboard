@@ -2,7 +2,7 @@
 key: AIAD-203
 type: task
 title: Build the TeamOS excluded-pages screen
-status: in_progress
+status: in_review
 parent: AIAD-69
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3130
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/325
 ---
 ## Goal
 Admins list, add (page URL or ID) and remove excluded pages; the screen says that existing data goes at the next reconciliation.
@@ -29,3 +30,4 @@ Brief: [docs/tasks/AIAD-203.md](../../tasks/AIAD-203.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (frontend-engineer): backlog -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
