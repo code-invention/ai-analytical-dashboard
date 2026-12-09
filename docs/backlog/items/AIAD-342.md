@@ -28,8 +28,8 @@ Requirements: REQ-024, REQ-027, REQ-030, REQ-076 · Sprint: 3
 
 ## Acceptance checks
 - The PR states the root cause, with the failing test names, the error messages and the failure rate before the fix.
-- 20 consecutive local runs of the whole Vitest suite and one run under load (`--maxWorkers` above the CPU count) pass after the fix.
-- End-to-end check: `cd frontend && for i in $(seq 1 20); do npx vitest run || exit 1; done && npx vitest run --maxWorkers=$(( $(node -p "require('os').availableParallelism()") * 2 )) && npm test`
+- 20 consecutive local runs of the five in-scope files together pass, one run of the same files under load (`--maxWorkers` above the CPU count) passes, and 5 full-suite runs show every failing test by name (Decision of 2026-12-09 in the brief).
+- End-to-end check: the command in the "Done when" of the brief, unchanged.
 
 ## Dependencies
 - None.

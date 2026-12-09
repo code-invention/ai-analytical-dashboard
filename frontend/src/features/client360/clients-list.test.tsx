@@ -1,4 +1,4 @@
-import { act, render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
@@ -82,16 +82,21 @@ it('[REQ-030] paginates 25 per page', async () => {
 });
 
 it('[REQ-030] the search pause does not send the user back to page 1 when the text did not change', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const realTimeout = setTimeout;
+  vi.useFakeTimers();
   stub(() => Response.json(clients(30)));
   renderAt('/clients');
-  await screen.findByText('30 clients');
-  await user.click(screen.getByRole('button', { name: 'Next' }));
+  // The load gets at most 200 ms of fake time (1 ms per step, with a real pause between steps), under the 250 ms
+  // pause, so the old mount timer cannot fire before the click. A slow machine adds real time, not fake time.
+  for (let i = 0; i < 200 && !screen.queryByText('30 clients'); i++) {
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    await act(() => new Promise<void>((done) => realTimeout(done, 10)));
+  }
+  expect(screen.getByText('30 clients')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
   // Run past the 250 ms search pause: its timer must not reset the page.
-  await act(async () => {
-    vi.advanceTimersByTime(300);
-  });
+  await act(() => vi.advanceTimersByTimeAsync(300));
   expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
 });
 
@@ -101,7 +106,8 @@ it('[REQ-030] a new search returns the list to page 1', async () => {
   await screen.findByText('30 clients');
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search clients' }), 'Client');
+  await userEvent.click(screen.getByRole('searchbox', { name: 'Search clients' }));
+  await userEvent.paste('Client');
   expect(await screen.findByText('1–25 of 30')).toBeInTheDocument();
 });
 

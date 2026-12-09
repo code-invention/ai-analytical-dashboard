@@ -9,10 +9,8 @@ import { makeRouter } from '@/router';
 // The first chart import loads ECharts (hundreds of modules). Under a busy machine it takes many seconds,
 // so it gets its own budget here and the test waits then only for the render.
 beforeAll(() => import('@/widgets/EChart'), 60_000);
-// The chart wait still renders a large chart in jsdom: it keeps its own 12 s limit, only in this file.
+// Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
 configure({ asyncUtilTimeout: 5000 });
-// A test with axe or many user events passes the 5 s default on a busy machine (6358 ms seen). Only this file gets 20 s.
-vi.setConfig({ testTimeout: 20000 });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -117,6 +115,8 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   );
 }
 
+// Slow by design: the chart wait below takes up to 12 s on a busy machine and axe then scans the full page,
+// so only this test has a 20 s limit (the last argument). It is not a retry: every wait still has to pass.
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
