@@ -265,6 +265,20 @@ paths:
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
+
+        Paging (REQ-025, REQ-066). A result of more than 1,000 rows is large. An item without
+        table returns at most the first 1,000 rows, with totalRows (the true count) and
+        truncated true. An item with table returns one page of pageSize rows, filtered and
+        sorted on the server, and totalRows counts the rows that match the filter, also for a
+        page past the end (then rows is empty). A sort column that is not a result column
+        returns 422 and runs no query, as does a page above 1000. The sort uses the database
+        order of the column: numbers as numbers, text by the database collation, null cells
+        last in both directions. Every result column after the sort column breaks ties, so
+        the order is total and no page repeats or skips a row. This order can differ from the
+        natural order of the browser table and of the CSV export. The filter is a
+        case-insensitive "contains" on the database text of every column (a number can read
+        1.5000, not 1.5); "%", "_" and a backslash match themselves; an empty or blank filter
+        is no filter. The ETag covers page, sort and filter.
       parameters:
         - { $ref: "#/components/parameters/Csrf" }
         - { name: If-None-Match, in: header, schema: { type: string } }
@@ -284,6 +298,21 @@ paths:
                     properties:
                       widgetId: { type: string }
                       query: { $ref: "#/components/schemas/WidgetQuery" }
+                      table:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          page: { type: integer, minimum: 1, maximum: 1000 }
+                          pageSize: { type: integer, minimum: 10, maximum: 100 }
+                          sort:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                              column: { type: string, minLength: 1, maxLength: 64 }
+                              direction: { type: string, enum: [asc, desc], default: asc }
+                            required: [column]
+                          filter: { type: string, maxLength: 200, default: "" }
+                        required: [page, pageSize]
                 globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
               required: [items]
       responses:
@@ -731,6 +760,11 @@ paths:
         Event types: `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done`.
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
         The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
+        Fair share (REQ-081): when `AI_PROVIDER_TPM_LIMIT` is set and the tenant is over its share of the provider budget,
+        the first provider call of the turn is refused with HTTP 429, a `Retry-After` header (whole seconds, minimum 1) and the problem body.
+        The 429 means exactly that: the first provider call was refused. The response headers go out as soon as that call is granted, not at the first token.
+        A refusal on a later provider call of the same turn ends the stream with an `error` event
+        that carries `code` `fair_share_exceeded` and `retryAfter` (seconds). The request is not retried or queued.
         HTTP 409 when a resume of a decided proposal or an earlier answer still runs on this chat (REQ-035).
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
@@ -761,7 +795,15 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429":
+          description: AI cap reached (REQ-060) or fair share exceeded (REQ-081)
+          headers:
+            Retry-After:
+              description: Seconds to wait; set only for a fair-share refusal.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
   /api/approvals:
@@ -2192,6 +2234,8 @@ components:
               name: { type: string }
               type: { type: string }
         rows: { type: array, items: { type: array, items: {} } }
+        totalRows: { type: integer, description: Rows that match the filter, all pages }
+        truncated: { type: boolean, description: True when rows holds only the first 1,000 }
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }
@@ -2245,6 +2289,8 @@ components:
       properties:
         event: { type: string, enum: [status, token, widget, proposal, sources, error, done] }
         text: { type: string }
+        code: { type: string, const: fair_share_exceeded, description: "On an `error` event: the fair-share limiter refused a provider call (REQ-081)." }
+        retryAfter: { type: integer, minimum: 1, description: "On that `error` event: seconds to wait." }
         widget: { $ref: "#/components/schemas/WidgetSpec" }
         proposal: { $ref: "#/components/schemas/WidgetProposal" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
