@@ -23,6 +23,7 @@ const ROUTES = [
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
   { pattern: '/admin/mapping/projects', path: '/admin/mapping/projects', h1: 'Map projects', admin: true },
+  { pattern: '/admin/mapping/people', path: '/admin/mapping/people', h1: 'Map people', admin: true },
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
   { pattern: '/admin/excluded-pages', path: '/admin/excluded-pages', h1: 'Excluded pages', admin: true },
@@ -142,6 +143,9 @@ async function mockRegistry(page: Page) {
   );
   await page.route('**/api/admin/registry/projects', (route) =>
     route.fulfill({ json: [{ id: 'p1', name: 'Portal Demo', clientId: null, links: [{ source: 'jira', sourceId: 'j1', name: 'PORTAL' }] }] }),
+  );
+  await page.route('**/api/admin/people/unmatched', (route) =>
+    route.fulfill({ json: [{ id: 'q1', name: 'Grace Example', email: 'grace@example.test', sources: ['jira'] }] }),
   );
   await page.route('**/api/admin/registry/clients', (route) =>
     route.request().method() === 'POST' ? route.fulfill({ status: 201, json: {} }) : route.fulfill({ json: clients }),
