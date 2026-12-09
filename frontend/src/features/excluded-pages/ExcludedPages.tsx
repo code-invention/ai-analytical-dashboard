@@ -96,8 +96,8 @@ function Screen({ tenantId }: { tenantId: string }) {
         </p>
       </form>
       {list.isPending && (
-        <div role="status" aria-busy="true">
-          <span className="sr-only">{s.loading}</span>
+        // SkeletonText carries aria-busy and the hidden "Loading…" text, so the region adds no second label.
+        <div role="status">
           <SkeletonText lines={4} />
         </div>
       )}

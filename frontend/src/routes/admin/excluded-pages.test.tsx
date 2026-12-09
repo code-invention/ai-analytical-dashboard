@@ -230,9 +230,14 @@ it('[REQ-057] the confirmation works by keyboard: Enter opens it, Escape cancels
   expect(button).toHaveFocus();
 });
 
-it('[REQ-057] the loading region has a text label and aria-busy', async () => {
+it('[REQ-076] the loading region announces the loading text once', async () => {
   fakeApi({ list: () => new Promise<Response>(() => {}) });
   renderPage();
-  const label = await screen.findByText('Loading', { selector: '[role="status"] > span' });
-  expect(label.parentElement).toHaveAttribute('aria-busy', 'true');
+  const busy = await waitFor(() => {
+    const el = document.querySelector('[role="status"] [aria-busy="true"]');
+    expect(el).not.toBeNull();
+    return el as HTMLElement;
+  });
+  const region = busy.closest('[role="status"]') as HTMLElement;
+  expect(region.textContent?.match(/Loading/g)).toHaveLength(1);
 });
