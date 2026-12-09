@@ -1,11 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { parsePageId } from '@/features/excluded-pages/api';
+
+// jsdom has no showModal and close; the real one moves the focus into the dialog.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,7 +24,7 @@ const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 const DASHED = 'a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90';
 const OTHER = '00112233445566778899aabbccddeeff';
 
-function fakeApi(opts: { roles?: string[]; list?: () => Response; post?: () => Response; del?: () => Response } = {}) {
+function fakeApi(opts: { roles?: string[]; list?: () => Response | Promise<Response>; post?: () => Response; del?: () => Response } = {}) {
   let pages = [{ pageId: OTHER, addedAt: '2026-12-01T09:00:00Z' }];
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const roles = opts.roles ?? ['admin'];
@@ -46,6 +57,11 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
+
+const rowButton = () => screen.findByRole('button', { name: `Remove page ${OTHER} from the list` });
+const confirmRemove = async () =>
+  userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+const deletes = (fetchMock: ReturnType<typeof fakeApi>) => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
 
 const posted = (fetchMock: ReturnType<typeof fakeApi>) =>
   fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([, init]) => JSON.parse(String(init?.body)));
@@ -121,7 +137,8 @@ it('[REQ-057] a failed add shows an error message', async () => {
 it('[REQ-057] removing a page deletes it and shows the empty state', async () => {
   const fetchMock = fakeApi();
   renderPage();
-  await userEvent.click(await screen.findByRole('button', { name: `Remove page ${OTHER} from the list` }));
+  await userEvent.click(await rowButton());
+  await confirmRemove();
   expect(await screen.findByText('No pages are excluded')).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([p, i]) => p === `/api/admin/teamos/excluded-pages/${OTHER}` && i?.method === 'DELETE')).toBe(true);
 });
@@ -129,7 +146,8 @@ it('[REQ-057] removing a page deletes it and shows the empty state', async () =>
 it('[REQ-057] a failed remove keeps the page and shows an error', async () => {
   fakeApi({ del: () => new Response(null, { status: 500 }) });
   renderPage();
-  await userEvent.click(await screen.findByRole('button', { name: `Remove page ${OTHER} from the list` }));
+  await userEvent.click(await rowButton());
+  await confirmRemove();
   expect(await screen.findByText('Could not remove the page. Try again.')).toBeInTheDocument();
   expect(screen.getByText(OTHER)).toBeInTheDocument();
 });
@@ -154,10 +172,67 @@ it('[REQ-057] a non-Admin sees the Admin-only page and no request goes to the li
 it('[REQ-057] a remove that answers 404 shows no error and refreshes the list', async () => {
   const fetchMock = fakeApi({ del: () => new Response(null, { status: 404 }) });
   renderPage();
-  await userEvent.click(await screen.findByRole('button', { name: `Remove page ${OTHER} from the list` }));
+  await userEvent.click(await rowButton());
+  await confirmRemove();
   expect(await screen.findByText('Page removed from the list. TeamOS imports it again at the next sync.')).toBeInTheDocument();
   expect(screen.queryByText('Could not remove the page. Try again.')).not.toBeInTheDocument();
   await waitFor(() =>
     expect(fetchMock.mock.calls.filter(([p, i]) => p === '/api/admin/teamos/excluded-pages' && i?.method === 'GET').length).toBe(2),
   );
+});
+
+it('[REQ-057] the invalid-input hint goes away when the Admin edits the value', async () => {
+  fakeApi();
+  renderPage();
+  const field = await screen.findByLabelText('Page URL or ID');
+  await userEvent.type(field, 'nope');
+  await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  await userEvent.type(field, 'x');
+  expect(field).toHaveAttribute('aria-invalid', 'false');
+  expect(screen.queryByText(/not a Notion page URL or ID/)).not.toBeInTheDocument();
+});
+
+it('[REQ-057] Remove asks first, and Cancel sends no request and returns the focus to the row button', async () => {
+  const fetchMock = fakeApi();
+  renderPage();
+  const button = await rowButton();
+  await userEvent.click(button);
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText(`Page ${OTHER} comes off the list. AIAD imports the page again, with everything under it, at the next sync.`)).toBeInTheDocument();
+  expect(deletes(fetchMock)).toHaveLength(0);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(deletes(fetchMock)).toHaveLength(0);
+  expect(button).toHaveFocus();
+});
+
+it('[REQ-057] Confirm sends the DELETE and moves the focus to the field', async () => {
+  const fetchMock = fakeApi();
+  renderPage();
+  await userEvent.click(await rowButton());
+  await confirmRemove();
+  await waitFor(() => expect(deletes(fetchMock)).toHaveLength(1));
+  expect(deletes(fetchMock)[0][0]).toBe(`/api/admin/teamos/excluded-pages/${OTHER}`);
+  await waitFor(() => expect(screen.getByLabelText('Page URL or ID')).toHaveFocus());
+});
+
+it('[REQ-057] the confirmation works by keyboard: Enter opens it, Escape cancels it', async () => {
+  const fetchMock = fakeApi();
+  renderPage();
+  const button = await rowButton();
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(deletes(fetchMock)).toHaveLength(0);
+  expect(button).toHaveFocus();
+});
+
+it('[REQ-057] the loading region has a text label and aria-busy', async () => {
+  fakeApi({ list: () => new Promise<Response>(() => {}) });
+  renderPage();
+  const label = await screen.findByText('Loading', { selector: '[role="status"] > span' });
+  expect(label.parentElement).toHaveAttribute('aria-busy', 'true');
 });

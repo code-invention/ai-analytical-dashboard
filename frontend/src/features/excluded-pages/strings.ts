@@ -17,6 +17,11 @@ export const excludedStrings = {
   columnActions: 'Actions',
   remove: 'Remove',
   removeLabel: (id: string) => `Remove page ${id} from the list`,
+  confirmTitle: 'Remove this page from the list?',
+  confirmBody: (id: string) =>
+    `Page ${id} comes off the list. AIAD imports the page again, with everything under it, at the next sync.`,
+  cancel: 'Cancel',
+  loading: 'Loading',
   removed: 'Page removed from the list. TeamOS imports it again at the next sync.',
   removeFailed: 'Could not remove the page. Try again.',
   emptyTitle: 'No pages are excluded',

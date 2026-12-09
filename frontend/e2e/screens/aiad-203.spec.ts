@@ -61,3 +61,21 @@ test('[REQ-057] a non-Admin sees the Admin-only message', async ({ page }) => {
   await page.goto('/admin/excluded-pages');
   await expect(page.getByText('Only Admins can open this page.')).toBeVisible();
 });
+
+test('[REQ-057] Remove opens a confirmation, Cancel by keyboard returns the focus, and the dialog has no serious axe violation', async ({ page, browserName }) => {
+  await mockApi(page, ok);
+  await page.goto('/admin/excluded-pages');
+  const remove = page.getByRole('button', { name: `Remove page ${pages[0].pageId} from the list` });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Remove this page from the list?' });
+  await expect(dialog).toBeVisible();
+  if (browserName === 'chromium') {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: 'test-results/screens/aiad-203-dialog-1280x800.png' });
+  }
+  if (browserName !== 'firefox') await checkAxe(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+});

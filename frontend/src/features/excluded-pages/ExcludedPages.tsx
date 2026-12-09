@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Info, FileX } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Alert } from '@/components/ui/alert';
+import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -19,6 +20,32 @@ function Screen({ tenantId }: { tenantId: string }) {
   const remove = useRemovePage(tenantId);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const focusInput = useRef(false);
+
+  // The removed row takes its Remove button with it: the field is the next stable control.
+  useEffect(() => {
+    if (!focusInput.current || confirmId) return;
+    focusInput.current = false;
+    input.current?.focus();
+  });
+
+  const closeConfirm = () => {
+    if (remove.isPending) return;
+    setConfirmId(null);
+    setRemoveError(false);
+  };
+  const confirmRemove = (pageId: string) =>
+    remove.mutate(pageId, {
+      onSuccess: () => {
+        focusInput.current = true;
+        setConfirmId(null);
+        toast.success(s.removed);
+      },
+      onError: () => setRemoveError(true),
+    });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -49,8 +76,12 @@ function Screen({ tenantId }: { tenantId: string }) {
         <div className="mt-2 flex items-start gap-2">
           <input
             id="excluded-page-input"
+            ref={input}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setInvalid(false);
+            }}
             aria-invalid={invalid}
             aria-describedby="excluded-page-hint"
             autoComplete="off"
@@ -65,7 +96,8 @@ function Screen({ tenantId }: { tenantId: string }) {
         </p>
       </form>
       {list.isPending && (
-        <div role="status">
+        <div role="status" aria-busy="true">
+          <span className="sr-only">{s.loading}</span>
           <SkeletonText lines={4} />
         </div>
       )}
@@ -106,13 +138,7 @@ function Screen({ tenantId }: { tenantId: string }) {
                       variant="secondary"
                       size="sm"
                       aria-label={s.removeLabel(p.pageId)}
-                      disabled={remove.isPending && remove.variables === p.pageId}
-                      onClick={() =>
-                        remove.mutate(p.pageId, {
-                          onSuccess: () => toast.success(s.removed),
-                          onError: () => toast.error(s.removeFailed),
-                        })
-                      }
+                      onClick={() => setConfirmId(p.pageId)}
                     >
                       {s.remove}
                     </Button>
@@ -122,6 +148,30 @@ function Screen({ tenantId }: { tenantId: string }) {
             </tbody>
           </table>
         </div>
+      )}
+      {confirmId && (
+        <Dialog
+          open
+          title={s.confirmTitle}
+          onRequestClose={closeConfirm}
+          footer={
+            <>
+              <Button variant="secondary" aria-disabled={remove.isPending || undefined} onClick={closeConfirm}>
+                {s.cancel}
+              </Button>
+              <Button variant="danger" loading={remove.isPending} onClick={() => confirmRemove(confirmId)}>
+                {s.remove}
+              </Button>
+            </>
+          }
+        >
+          <p>{s.confirmBody(confirmId)}</p>
+          {removeError && (
+            <p role="alert" className="mt-2 text-caption text-error-fg">
+              {s.removeFailed}
+            </p>
+          )}
+        </Dialog>
       )}
     </>
   );
