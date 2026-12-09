@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     ai_max_tool_calls: int = Field(8, gt=0)
     ai_sql_timeout_ms: int = Field(10000, gt=0)
     ai_sql_row_cap: int = Field(5000, gt=0)
+    upload_dir: str = "/var/lib/aiad/uploads"  # volume path; one folder per tenant (REQ-046)
+    upload_max_bytes: int = Field(20 * 1024 * 1024, gt=0)
 
     @model_validator(mode="after")
     def _reject_placeholder_secrets(self) -> "Settings":
