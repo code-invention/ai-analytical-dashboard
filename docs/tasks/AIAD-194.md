@@ -1,7 +1,7 @@
 # AIAD-194: Add the drill-down API that returns the records behind a widget value
 
 **Story:** AIAD-40 · **Requirement IDs:** REQ-028 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:high — Returns per-person records (time entries, issues, deals) behind a widget value (PR #6 review). The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Returns per-person records (time entries, issues, deals) behind a widget value (PR #6 review). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-147
 **Scope note (MOCO scope, Management 2026-11-30):** Narrowed. Invoices are not synced and revenue metrics are deferred, so the drill-down returns time entries, issues and deals only, and the dependency on AIAD-141 is removed.
 **Branch:** `feat/AIAD-194-drilldown-api` off `development`
@@ -31,5 +31,5 @@
 - [ ] Given a KPI value, when drilled down, then the returned records sum to the value with the same filters (REQ-028).
 - [ ] Tests: Integration tests; names contain REQ-028. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-028")`, or `REQ-028` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_drilldown.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-194 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
