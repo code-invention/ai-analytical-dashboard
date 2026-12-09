@@ -378,6 +378,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
 - Token storage (`kind = 'oauth'` in `app.connector_credential`), the refresh on demand, the failure class `access_ended`, the `app.oauth_state` table, revocation and the sequence diagram: ADR-009 Amendment 2026-12-07. The Tech Lead's merge of its PR records the decision. The build of REQ-096 starts only after the merge.
 - Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
+- Built in AIAD-384: the `state` check, the code exchange and the token storage (`admin/notion_oauth.py`, migration 0052), and the refresh on a 401 for worker runs (`sync/oauth_tokens.py`). A refresh that Notion refuses with `invalid_grant` stores the run error `SourceAccessEnded`; the overview shows `sync_failed` with the text "The TeamOS access ended. Connect TeamOS again." Not built yet: the refresh in the API connection test and in the live lookup, the revocation (ADR-009 item 8) and the daily call of `app.purge_oauth_state()`.
 
 ## 6. AI agent design
 

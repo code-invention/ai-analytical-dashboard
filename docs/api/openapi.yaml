@@ -1098,6 +1098,38 @@ paths:
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/oauth/start:
+    get:
+      tags: [admin-connectors]
+      summary: Start the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Makes a single-use `state` (10 minutes, bound to the session and the tenant) and redirects
+        to Notion. Asks for read content only. The redirect URI comes from the environment
+        setting, never from the request. The browser never receives a token.
+      responses:
+        "302": { description: Redirect to the Notion authorize page }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+  /api/admin/connectors/teamos/oauth/callback:
+    get:
+      tags: [admin-connectors]
+      summary: Finish the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Notion sends the browser here. A missing, wrong, used, expired or foreign `state` gives
+        400 and saves nothing. With a valid `state` the API exchanges the code on the server,
+        stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
+        or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
+        (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
+        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        and `Cache-Control: no-store`. No redirect holds a value from Notion.
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
+        "400": { description: The state is missing, wrong, used, expired or foreign (problem) }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
