@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.ai_caps import router as ai_caps_router
 from aiad.admin.ai_usage import router as ai_usage_router
+from aiad.admin.audit import router as audit_router
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
@@ -38,6 +39,7 @@ from aiad.health import create_probe_engine
 from aiad.health import router as health_router
 from aiad.logging import RequestIdMiddleware, configure_logging
 from aiad.sync.factories import FACTORIES, ConnectorFactory
+from aiad.uploads.routes import router as uploads_router
 
 
 def create_app(
@@ -104,12 +106,14 @@ def create_app(
     app.include_router(people_router, dependencies=[Depends(require_admin)])
     app.include_router(ai_caps_router, dependencies=[Depends(require_admin)])
     app.include_router(ai_usage_router, dependencies=[Depends(require_admin)])
+    app.include_router(audit_router)
     app.include_router(links_router, dependencies=[Depends(require_admin)])
     app.include_router(registry_router, dependencies=[Depends(require_admin)])
     app.include_router(prebuilt_dashboards_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
     app.include_router(clients_router, dependencies=[Depends(require_management)])
+    app.include_router(uploads_router, dependencies=[Depends(require_management)])
     app.include_router(dashboards_router)  # per-route Management guard
     app.include_router(chat_router)  # per-route Management guard
     app.include_router(approvals_router)  # per-route Management guard

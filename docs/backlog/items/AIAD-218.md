@@ -3,7 +3,7 @@ key: AIAD-218
 type: task
 title: Add browser token and CSRF E2E tests and prepare the endpoint security
   review pack
-status: ready
+status: done
 parent: AIAD-80
 labels:
   - qa
@@ -23,7 +23,8 @@ Brief: [docs/tasks/AIAD-218.md](../../tasks/AIAD-218.md) · Requirements: REQ-06
 - `docs/security/review-pack.md`
 
 ## Acceptance checks
-- Given a logged-in browser (fake IdP), when storage and responses are inspected, then no token is found (REQ-068).
+- Given a login through the fake OIDC provider of the backend tests, when the responses and cookies are inspected, then no token is found (REQ-068). Pass: `backend/tests/security/test_no_token_in_responses.py`.
+- Given a logged-in browser, when storage is inspected, then no token is found (REQ-068). Pass on a mocked API: `frontend/e2e/security.spec.ts`. Open for a real login through a fake IdP in the e2e stack: AIAD-450.
 - Given the pack, when IT Operations reviews it, then each OWASP item has evidence or a finding.
 
 ## Dependencies
@@ -33,3 +34,10 @@ Brief: [docs/tasks/AIAD-218.md](../../tasks/AIAD-218.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (qa-engineer): ready -> in_progress
+- 2026-12-09 (qa-engineer): in_progress -> in_review (PR #352 https://github.com/code-invention/ai-analytical-dashboard/pull/352)
+- 2026-12-09: Known limit: the e2e stack has no fake IdP (the backend tests have one), so the browser spec (frontend/e2e/security.spec.ts) runs against a mocked API. It checks SPA storage, IndexedDB, caches and document.cookie only. Real cookie attributes and responses are covered by backend/tests/security/test_no_token_in_responses.py, test_login.py and test_csrf.py.
+- 2026-12-09: Follow-up idea: GET /openapi.json needs no session and openapi_url is not disabled; nginx does not proxy it, so only the Compose network reaches it. A follow-up may disable openapi_url outside Dev. Listed in the review pack section 5.
+- 2026-12-09 (qa-engineer): Review round 2: the browser spec runs against a mocked API because the repo has no fake IdP. A follow-up item is needed for a fake IdP in the e2e stack, so REQ-068 can be checked on real cookies and real API responses.
+- 2026-12-09 (qa-engineer): Review round 3: option (a) done (backend test with the fake OIDC provider, no token in any response or Set-Cookie). The follow-up for a fake IdP in the e2e stack is filed as AIAD-450; the URL test moved there. Decided by the Orchestrator under the Tech Lead's standing instruction of 2026-12-09.
+- 2026-12-09 (orchestrator): in_review -> done
