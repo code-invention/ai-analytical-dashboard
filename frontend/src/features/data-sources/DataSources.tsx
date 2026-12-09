@@ -75,6 +75,9 @@ export function DataSources({ tenantId }: { tenantId: string }) {
             </Button>
             <Button asChild variant="secondary">
               <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+              <Link to="/admin/mapping/people">{s.mapPeople}</Link>
             </Button>
           </div>
         }

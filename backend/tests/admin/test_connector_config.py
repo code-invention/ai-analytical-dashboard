@@ -327,7 +327,7 @@ def _put(monkeypatch: pytest.MonkeyPatch, row: Any, credentials: Any, body: dict
     async def fake_enqueue(*_args: Any, **_kwargs: Any) -> bool:
         return True
 
-    async def no_audit(*_args: Any) -> None:
+    async def no_audit(*_args: Any, **_kwargs: Any) -> None:
         return None
 
     monkeypatch.setattr("aiad.admin.connectors.enqueue", fake_enqueue)
@@ -466,3 +466,67 @@ async def test_req005_teamos_test_answers_ok_false_and_names_the_field_for_a_pag
         "message": "The ID of the projects database is a page, not a database. "
         "Copy the ID of the database and test again.",
     }
+
+
+JIRA_STORED = {"baseUrl": JIRA_URL}
+PAYLOADS = "SELECT payload FROM app.job WHERE kind = 'sync.reconcile'"
+AUDIT = (
+    "SELECT input_summary FROM app.audit_event WHERE step_type = 'admin_change'"
+    " AND tool_name = 'connector.selection_changed'"
+)
+
+
+def _seed_selection(url: str, tenant: str, projects: list[str]) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, enabled, config)"
+                " VALUES (:t, 'jira', true, CAST(:c AS jsonb))"
+            ),
+            {"t": tenant, "c": json.dumps({"projects": projects})},
+        )
+    engine.dispose()
+
+
+async def _save(app_engine: AsyncEngine, migrated_url: str, body: dict[str, Any]) -> None:
+    _seed_selection(migrated_url, A, ["AIA", "BEE"])
+    async with _client(_app(app_engine, A)) as client:
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
+        response = await client.put(JIRA, json=body)
+    assert response.json() == {"reconcileQueued": True}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-091")
+async def test_req009_req091_a_confirmed_removal_queues_the_reconcile_with_the_deselected_keys(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _save(app_engine, migrated_url, {"projects": ["BEE"], "confirmRemoval": True})
+    assert _stored(migrated_url, PAYLOADS) == [({"source": "jira", "deselectedProjects": ["AIA"]},)]
+    assert _stored(migrated_url, AUDIT) == [("source=jira removal_confirmed=true",)]
+    # The flag is a request flag, not a stored filter.
+    assert _stored_config(migrated_url, A, "jira")[1] == {**JIRA_STORED, "projects": ["BEE"]}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_removal_without_confirmation_carries_no_deselected_keys(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _save(app_engine, migrated_url, {"projects": ["BEE"]})
+    assert _stored(migrated_url, PAYLOADS) == [({"source": "jira"},)]
+    assert _stored(migrated_url, AUDIT) == [("source=jira",)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_confirm_removal_without_a_removed_project_carries_no_deselected_keys(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _save(
+        app_engine, migrated_url, {"projects": ["AIA", "BEE", "CEE"], "confirmRemoval": True}
+    )
+    assert _stored(migrated_url, PAYLOADS) == [({"source": "jira"},)]
+    assert _stored(migrated_url, AUDIT) == [("source=jira",)]
