@@ -1,7 +1,7 @@
 # AIAD-195: Add the drill-down panel and client links to Client 360
 
 **Story:** AIAD-40 · **Requirement IDs:** REQ-028 · **Labels:** frontend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
+**Risk:** risk:high — The panel shows person-linked time entries (personal data).
 **Depends on:** AIAD-194, AIAD-192
 **Branch:** `feat/AIAD-195-drilldown-panel` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
