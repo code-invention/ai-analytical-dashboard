@@ -3,7 +3,7 @@ key: AIAD-418
 type: bug
 title: "Shared Dialog: show a focus ring on the heading, put the first focus on
   a useful control, and keep the footer in view at 200% zoom"
-status: in_review
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -59,3 +59,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-418.md` · ≈180 lines · ≈1.0M
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09: PR #368
+- 2026-12-09 (orchestrator): in_review -> done
