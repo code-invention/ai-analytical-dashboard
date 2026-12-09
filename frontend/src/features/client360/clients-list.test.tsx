@@ -1,15 +1,10 @@
-import { act, configure, render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
-
-// A page render waits for the router and the list; on a busy machine it passes the 1 s default (1454 ms seen). Only this file waits longer.
-configure({ asyncUtilTimeout: 5000 });
-// A test with axe or many user events passes the 5 s default on a busy machine (6358 ms seen). Only this file gets 20 s.
-vi.setConfig({ testTimeout: 20000 });
 
 afterEach(() => {
   vi.useRealTimers();

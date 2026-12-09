@@ -1,15 +1,10 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
-
-// A page render waits for the router and two loads; on a busy machine it passes the 1 s default (1413 ms seen). Only this file waits longer.
-configure({ asyncUtilTimeout: 5000 });
-// Tests here make many user events on large tables; on a busy machine one passes the 5 s default (5410 ms seen).
-vi.setConfig({ testTimeout: 20000 });
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
