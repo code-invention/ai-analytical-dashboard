@@ -116,7 +116,7 @@ export function AuditLog({ tenantId, canSeeContent }: { tenantId: string; canSee
         <EmptyState headingLevel={2} icon={<ScrollText className="size-5" />} title={s.emptyTitle} description={s.emptyBody} />
       )}
       {audit.data && entries.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="min-w-0">
             <div className="overflow-x-auto rounded-lg border border-border-default bg-bg-surface shadow-sm">
               <table className="w-full text-left text-body">
