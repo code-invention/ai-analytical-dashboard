@@ -59,6 +59,10 @@ BEGIN{_REQUIRE}
                 WHERE jsonb_typeof(e) IS DISTINCT FROM 'object') THEN
     RAISE EXCEPTION 'rows must be a JSON array of objects' USING ERRCODE = '22023';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM app.upload
+                 WHERE tenant_id = v_tenant AND dataset_id = p_dataset) THEN
+    RAISE EXCEPTION 'dataset is not the dataset of an upload' USING ERRCODE = '42501';
+  END IF;
   INSERT INTO core.dataset_row (tenant_id, dataset_id, row_number, data)
     SELECT v_tenant, p_dataset, p_start + t.n::integer, t.e
     FROM jsonb_array_elements(p_rows) WITH ORDINALITY AS t (e, n);

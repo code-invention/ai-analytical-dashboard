@@ -121,6 +121,7 @@ async def mapping_proposal(
             capped, provider = True, None
     started = time.monotonic()
     columns, source, usage, failed = await m.propose(provider, str(upload_id), sample)
+    flagged = m.flagged_columns(sample)
     if usage is not None or failed:
         await AuditWriter(request.app.state.engine).write(
             AuditEvent(
@@ -147,8 +148,8 @@ async def mapping_proposal(
                 "header": header,
                 "name": name,
                 "type": kind,
-                "neverStore": m.is_never_store(header),
-                "warning": m.WARNING if m.is_never_store(header) else None,
+                "neverStore": flagged[i],
+                "warning": m.WARNING if flagged[i] else None,
             }
             for i, (header, (name, kind)) in enumerate(zip(sample.header, columns, strict=True))
         ],
@@ -203,13 +204,15 @@ async def confirm_mapping(
         return _gone(instance)
     path = stored_path(request.app.state.settings.upload_dir, context.tenant_id, row.storage_name)
     try:
-        header = (await asyncio.to_thread(m.read_sample, path, row.kind)).header
+        sample = await asyncio.to_thread(m.read_sample, path, row.kind)
+        header = sample.header
     except (m.UnreadableFileError, FileNotFoundError) as error:
         if isinstance(error, FileNotFoundError):
             return _gone(instance)
         return problem(422, "Unreadable file", str(error), instance)
     if (message := m.check_confirm(body, len(header))) is not None:
         return problem(422, "Invalid mapping", message, instance)
+    flagged = m.flagged_columns(sample)
     dataset_id = str(body.replaceDatasetId or uuid.uuid4())
     try:
         async with tenant_session(request.app.state.engine, context) as session:
@@ -234,7 +237,7 @@ async def confirm_mapping(
             "warnings": [
                 {"index": c.index, "warning": m.WARNING}
                 for c in body.columns
-                if not c.drop and m.is_never_store(header[c.index])
+                if not c.drop and flagged[c.index]
             ],
         }
     )
