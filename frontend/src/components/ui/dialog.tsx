@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { strings } from '@/strings';
 
 interface DialogProps {
@@ -11,14 +11,29 @@ interface DialogProps {
   footer?: ReactNode;
   // Lets the caller move the focus to the heading, for example on a step change.
   headingRef?: Ref<HTMLHeadingElement>;
+  // The control that gets the first focus. Default: the heading, not the close button the browser would pick.
+  initialFocus?: RefObject<HTMLElement | null>;
 }
 
 // Native modal <dialog>: the browser traps the focus and makes the page behind it inert.
 // A flow inside it shows errors inline, not with useToast: the toast region is not in the top layer.
-export function Dialog({ open, title, onRequestClose, children, footer, headingRef }: DialogProps) {
+export function Dialog({ open, title, onRequestClose, children, footer, headingRef, initialFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const headingEl = useRef<HTMLHeadingElement | null>(null);
+  const setHeading = useCallback(
+    (el: HTMLHeadingElement | null) => {
+      headingEl.current = el;
+      if (typeof headingRef === 'function') headingRef(el);
+      else if (headingRef) headingRef.current = el;
+    },
+    [headingRef],
+  );
+  const initialFocusRef = useRef(initialFocus);
+  useEffect(() => {
+    initialFocusRef.current = initialFocus;
+  });
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
@@ -30,6 +45,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
     if (open && !el.open) {
       openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       el.showModal();
+      (initialFocusRef.current?.current ?? headingEl.current)?.focus();
     } else if (!open && el.open) {
       el.close();
       openerRef.current?.focus();
@@ -67,14 +83,14 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
         openerRef.current?.focus();
         onRequestClose('button');
       }}
-      className="m-auto w-[32rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg"
+      className="m-auto w-[32rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg"
     >
-      <div className="flex items-start gap-3 p-5 pb-0">
+      <div className="flex shrink-0 items-start gap-3 p-5 pb-0">
         <h2
           id={titleId}
-          ref={headingRef}
+          ref={setHeading}
           tabIndex={-1}
-          className="flex-1 text-heading-3 outline-none focus-visible:outline-2"
+          className="flex-1 text-heading-3"
         >
           {title}
         </h2>
@@ -89,8 +105,8 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
           </svg>
         </button>
       </div>
-      <div className="p-5 text-body">{children}</div>
-      {footer && <div className="flex justify-end gap-2 px-5 pb-5">{footer}</div>}
+      <div className="min-h-0 overflow-y-auto p-5 text-body">{children}</div>
+      {footer && <div className="flex shrink-0 justify-end gap-2 px-5 pb-5">{footer}</div>}
     </dialog>
   );
 }

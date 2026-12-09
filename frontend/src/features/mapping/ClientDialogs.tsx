@@ -63,6 +63,7 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
       open
       title={s.renameTitle}
       onRequestClose={close}
+      initialFocus={input}
       footer={
         <>
           <Button variant="secondary" aria-disabled={rename.isPending || undefined} onClick={close}>
