@@ -52,7 +52,7 @@
 
 ## Done when
 - [ ] Given a synthetic database at the current migration head on `pgvector/pgvector:pg16`, when `deploy/tests/dry-restore.sh` runs, then `restore.sh` ends with its JSON line, and the restore has the same tables and row counts as the source (REQ-061, REQ-074). This is "Done when" item 1 of AIAD-444.
-- [ ] `deploy/tests/dry-restore.sh` also compares these catalog values between the source and the restored database. Any difference fails the script. The scope is the schemas `app`, `core`, `curated` and `raw`.
+- [ ] `deploy/tests/dry-restore.sh` also compares these catalog values between the source and the restored database. Any difference fails the script. The scope is the schemas `agent`, `app`, `core`, `curated` and `raw` (`agent` holds the chat checkpoint tables with their row-level security policies and the grants of migration 0024).
   - Schemas: `pg_namespace` (`nspname`, `nspowner`, `nspacl`).
   - Relations (tables, views, materialized views, sequences): `pg_class` (`relowner`, `relacl`), and the column grants (`pg_attribute.attacl`).
   - Functions (for example the SECURITY DEFINER functions in `app` and `core`): `pg_proc` (`proname` with the argument types, `proowner`, `proacl`).

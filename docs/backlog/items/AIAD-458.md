@@ -32,7 +32,7 @@ Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (bac
 
 ## Acceptance checks
 - Given a synthetic database at the current migration head on `pgvector/pgvector:pg16`, when `bash deploy/tests/dry-restore.sh` runs, then `restore.sh` ends with its JSON line and the restore has the same tables and row counts as the source (REQ-061, REQ-074).
-- Given the source and the restored database, when the dry run compares schema owners and ACLs, relation owners and grants, function owners and EXECUTE grants, default privileges and row-level security policies in `app`, `core`, `curated` and `raw`, then it finds no difference.
+- Given the source and the restored database, when the dry run compares schema owners and ACLs, relation owners and grants, function owners and EXECUTE grants, default privileges and row-level security policies in `agent`, `app`, `core`, `curated` and `raw`, then it finds no difference.
 - Given two synthetic tenants A and B in the restored database, when `aiad_app` with the settings of tenant A and the Management role reads a curated view, then it gets at least one row of tenant A and no row of tenant B; and when the same view belongs to `aiad_owner` in a rolled-back transaction, then the same query returns rows of tenant B (negative control, REQ-066).
 
 ## Areas likely touched
