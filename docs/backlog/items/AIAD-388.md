@@ -2,7 +2,7 @@
 key: AIAD-388
 type: task
 title: "Build the people mapping screen: unmatched people and the manual override"
-status: in_review
+status: done
 parent: AIAD-30
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-01
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09 (frontend-engineer): PR https://github.com/code-invention/ai-analytical-dashboard/pull/343
 - 2026-12-09: The reviewer raised the risk from risk:low to risk:high in PR #343 (PII on the screen; the override moves person records).
+- 2026-12-09 (orchestrator): in_review -> done
