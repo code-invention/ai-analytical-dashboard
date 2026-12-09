@@ -3,7 +3,7 @@ key: AIAD-342
 type: task
 title: Fix the flaky local Vitest tests of Client 360, the clients list and the
   dashboard filters
-status: backlog
+status: ready
 parent: AIAD-42
 labels:
   - frontend
@@ -39,3 +39,4 @@ Requirements: REQ-024, REQ-027, REQ-030, REQ-076 · Sprint: 3
 - 2026-12-07 (planner): re-keyed from AIAD-341
 - 2026-12-07 (planner): brief written (Tech Lead answer 5, 2026-12-05, relayed by the Orchestrator on 2026-12-07); sprint-3, rank 3400.
 - 2026-12-07 (planner): review of PR #250 (16291ba): fetch-stub hypothesis removed (all three files unstub in afterEach); no-reproduction path and the known evidence of 2026-12-07 added; end-to-end check loops the whole suite plus one loaded run; parent scope noted.
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

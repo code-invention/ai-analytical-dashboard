@@ -3,7 +3,7 @@ key: AIAD-218
 type: task
 title: Add browser token and CSRF E2E tests and prepare the endpoint security
   review pack
-status: backlog
+status: ready
 parent: AIAD-80
 labels:
   - qa
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-218.md](../../tasks/AIAD-218.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
