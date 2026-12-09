@@ -39,6 +39,8 @@ type MocoState = 'not_connected' | 'connected' | 'enabled' | 'running' | 'succee
 
 async function mockApi(page: Page, roles: string[]) {
   let moco: MocoState = 'not_connected';
+  let dashboards = 'none';
+  let syncBody: unknown;
   let created: string[] = [];
   const me = {
     userId: 'u1',
@@ -51,7 +53,7 @@ async function mockApi(page: Page, roles: string[]) {
   await page.route('**/api/me', (r) => r.fulfill({ json: me }));
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
-  await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
+  await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: dashboards } }));
   await page.route('**/api/admin/connectors', (r) => {
     const mocoCard =
       moco === 'not_connected'
@@ -86,6 +88,7 @@ async function mockApi(page: Page, roles: string[]) {
     r.fulfill({ json: { insideBusinessHours: true, startsAt: '2026-12-08T18:00:00+01:00' } }),
   );
   await page.route('**/api/admin/connectors/moco/sync', (r) => {
+    syncBody = r.request().postDataJSON();
     moco = 'running';
     return r.fulfill({ status: 202, json: { queued: true } });
   });
@@ -95,19 +98,23 @@ async function mockApi(page: Page, roles: string[]) {
     return r.fulfill({ json: { created: 2, unchanged: 1 } });
   });
   return {
-    finishImport: () => (moco = 'succeeded'),
+    finishImport: () => {
+      moco = 'succeeded';
+      dashboards = 'created';
+    },
+    syncBody: () => syncBody,
     createdIds: () => created,
   };
 }
 
 // Presses Tab until the control has the focus; the keyboard is the only input from here on.
-async function tabTo(page: Page, name: string, role: 'button' | 'link' | 'checkbox' = 'button') {
+async function tabTo(page: Page, name: string, role: 'button' | 'link' | 'checkbox' | 'textbox' = 'button') {
   const target = page.getByRole(role, { name });
   for (let i = 0; i < 40 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(target).toBeFocused();
 }
 
-test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the TeamOS clients', async ({
+test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-094] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the TeamOS clients', async ({
   page,
   browserName,
 }) => {
@@ -143,11 +150,13 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await tabTo(page, 'Back');
   await page.keyboard.press('Enter');
   const secret = page.getByLabel('API key', { exact: true });
-  await secret.focus();
+  await tabTo(page, 'API key', 'textbox');
+  await expect(secret).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(rightKey);
   await page.keyboard.press('Enter');
   await expect(page.getByText('The access works. AIAD stored it.')).toBeVisible();
+  await expect(page.getByText('AIAD can read: users, absences, time entries.')).toBeVisible();
   await axe();
 
   // REQ-091: step 3 has nothing to choose for MOCO.
@@ -174,6 +183,8 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await tabTo(page, 'Start import now');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
+  // The import starts only after the confirmation, with startNow.
+  expect(api.syncBody()).toEqual({ kind: 'backfill', startNow: true });
 
   // REQ-089: the card shows the running import, the focus is on the card heading.
   await expect(page.getByRole('heading', { level: 2, name: 'MOCO' })).toBeFocused();
@@ -184,6 +195,10 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   api.finishImport();
   await page.reload();
   await expect(page.getByText('Import finished on 8 Dec at 19:42: 56 people, 78 absences, 1,234 time entries.')).toBeVisible();
+  // REQ-094: the standard dashboards are ready after the first import (the live region repeats the text).
+  await expect(
+    page.getByText('The standard dashboards are ready: Management Overview, Capacity and Delivery.').last(),
+  ).toBeVisible();
   await axe();
 
   // REQ-093: review the TeamOS clients.
