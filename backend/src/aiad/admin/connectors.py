@@ -596,11 +596,13 @@ class ConfigBody(BaseModel):
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
+    # The Admin confirmed the removal warning of "Change what to sync" (AIAD-383).
+    confirmRemoval: bool = False  # noqa: N815
 
 
 def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
     """The config keys to merge, or the 422 detail."""
-    keys = body.model_fields_set - {"enabled"}
+    keys = body.model_fields_set - {"enabled", "confirmRemoval"}
     if not keys <= CONFIG_KEYS.get(source, frozenset()):
         return "A key does not belong to this source."
     values = body.model_dump(include=keys)
@@ -664,9 +666,19 @@ async def put_config(
             set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
         )
     )
+    # Only a confirmed removal of Jira projects lets the reconcile skip the guard for them.
+    deselected = (
+        sorted(set(stored.get("projects") or []) - set(new.get("projects") or []))
+        if source == "jira" and body.confirmRemoval and "projects" in new
+        else []
+    )
     if changed:
         await record_admin_change(
-            session, context, "connector.selection_changed", INTERNAL_TO_API.get(source, source)
+            session,
+            context,
+            "connector.selection_changed",
+            INTERNAL_TO_API.get(source, source),
+            removal_confirmed=bool(deselected),
         )
     if enabled != (row.enabled if row else False):
         await record_admin_change(
@@ -689,7 +701,10 @@ async def put_config(
             tenant,
             kind,
             lane,
-            payload={"source": source},
+            payload={
+                "source": source,
+                **({"deselectedProjects": deselected} if deselected else {}),
+            },
             dedupe_key=f"reconcile:{source}",
         )
     return JSONResponse({"reconcileQueued": queued})

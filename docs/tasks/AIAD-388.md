@@ -1,7 +1,7 @@
 # AIAD-388: Build the people mapping screen: unmatched people and the manual override
 
 **Story:** AIAD-30 · **Requirement IDs:** REQ-018, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3 (rank 2907)
-**Risk:** risk:low — UI over the existing people matching API (AIAD-139). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — the screen shows person names and emails (PII) and calls the manual identity override (AIAD-139), which moves records between people. The reviewer raised the risk in PR #343. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-191
 **Branch:** `feat/AIAD-388-people-mapping-screen` off `development` · **Approx. changed lines:** 330
 **Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.

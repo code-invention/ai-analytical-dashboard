@@ -40,7 +40,8 @@ export function JiraChoice(props: StepProps) {
   // A saved project that is not selected now, or an unlisted one that the Admin removes: its data goes at the next reconciliation.
   const dropped = [...projects.filter((p) => saved.has(p.key) && !picked.has(p.key)).map((p) => p.name), ...unlisted.filter((key) => removed.has(key))];
   // Sorted: the server compares lists in order, and the same set in another order would queue a needless reconcile.
-  const commit = () => void save({ projects: [...picked, ...kept].sort() });
+  // The removal warning is the confirmation: only then does the PUT carry confirmRemoval, so the reconcile does not stop at the guard for these projects (REQ-009).
+  const commit = () => void save({ projects: [...picked, ...kept].sort(), ...(removal && dropped.length ? { confirmRemoval: true } : {}) });
   const next = () => {
     if (!picked.size) return setEmpty(true);
     if (dropped.length) setRemoval(true);
