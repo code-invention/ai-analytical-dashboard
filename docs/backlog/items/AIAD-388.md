@@ -2,7 +2,7 @@
 key: AIAD-388
 type: task
 title: "Build the people mapping screen: unmatched people and the manual override"
-status: ready
+status: in_progress
 parent: AIAD-30
 labels:
   - frontend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-01
 - 2026-12-07 (planner): created
 - 2026-12-09 (planner): Areas likely touched and the brief file list added from the code on development (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
