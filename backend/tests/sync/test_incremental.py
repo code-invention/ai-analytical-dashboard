@@ -103,7 +103,7 @@ def _connector(url: str, source: str, *, backfilled: bool = True) -> None:
 @pytest.fixture(autouse=True)
 def _clean_jobs(migrated_url: str) -> Iterator[None]:
     yield
-    _exec(migrated_url, "DELETE FROM app.job WHERE kind = 'sync.incremental'")
+    _exec(migrated_url, "DELETE FROM app.job WHERE kind IN ('sync.incremental', 'dashboards.seed')")
 
 
 @pytest.mark.integration
@@ -415,3 +415,82 @@ async def test_req008_failing_finish_keeps_the_cursor_and_fails_the_run(
         await run_incremental(worker_engine, TENANT, source, opened(_NoPage(source)))
     assert [r["cursor_value"] for r in _rows(migrated_url, CURSOR, s=source)] == ["p3"]
     assert [r["status"] for r in _rows(migrated_url, RUNS, s=source)] == ["failed"]
+
+
+SEEDS = "SELECT tenant_id FROM app.job WHERE kind = 'dashboards.seed' ORDER BY 1"
+ADD_SEED = (
+    "INSERT INTO app.job (tenant_id, lane, kind, status, finished_at)"
+    " VALUES (:t, 'low', 'dashboards.seed', :st, now())"
+)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+async def test_req094_incremental_success_queues_one_seed_job_and_the_next_success_none(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert [r["tenant_id"] for r in _rows(migrated_url, SEEDS)] == [TENANT]
+    _exec(
+        migrated_url,
+        "UPDATE app.job SET status = 'done', finished_at = now() WHERE kind = 'dashboards.seed'",
+    )
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert len(_rows(migrated_url, SEEDS)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+@pytest.mark.parametrize("state", ["done", "failed"])
+async def test_req094_tenant_with_a_seed_job_in_any_state_gets_none(
+    worker_engine: AsyncEngine, migrated_url: str, source: str, state: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(migrated_url, ADD_SEED, t=TENANT, st=state)
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert len(_rows(migrated_url, SEEDS)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+async def test_req094_seed_job_of_another_tenant_does_not_stop_the_seed_of_this_tenant(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(migrated_url, ADD_SEED, t=OTHER_TENANT, st="done")
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert sorted(r["tenant_id"] for r in _rows(migrated_url, SEEDS)) == sorted(
+        [OTHER_TENANT, TENANT]
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+async def test_req094_failed_incremental_run_queues_no_seed_job(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    with pytest.raises(Killed):
+        await run_incremental(
+            worker_engine, TENANT, source, opened(PagedConnector(source, kill_after=2))
+        )
+    assert _rows(migrated_url, SEEDS) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+async def test_req094_failed_seed_enqueue_does_not_fail_the_sync(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _connector(migrated_url, source)
+
+    async def boom(session: AsyncSession, tenant_id: str) -> bool:
+        raise RuntimeError("queue down")
+
+    monkeypatch.setattr("aiad.sync.incremental.queue_seed_once", boom)
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert [r["status"] for r in _rows(migrated_url, RUNS, s=source)] == ["success"]
