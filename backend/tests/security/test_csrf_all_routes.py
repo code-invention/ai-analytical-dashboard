@@ -51,19 +51,25 @@ def _app() -> FastAPI:
 
 
 def state_changing_routes(app: FastAPI) -> list[tuple[str, str]]:
-    """List (method, path) from the live route table, hidden routes and mounts included."""
+    """List (method, path) from the live route table, hidden routes included; a Mount fails."""
     found: set[tuple[str, str]] = set()
     pending: list[BaseRoute] = list(app.routes)
     while pending:
         route = pending.pop()
         if isinstance(route, Mount):
-            pending.extend(route.routes)
-            continue
+            pytest.fail("a Mount exists; extend the CSRF route walker")
         for context in iter_route_contexts([route]):
             for method in context.methods or set():
                 if method in UNSAFE_METHODS and context.path:
                     found.add((method, context.path))
     return sorted(found)
+
+
+def test_req068_walker_fails_when_a_mount_exists() -> None:
+    app = FastAPI()
+    app.mount("/sub", FastAPI())
+    with pytest.raises(pytest.fail.Exception, match="a Mount exists"):
+        state_changing_routes(app)
 
 
 def _concrete(path: str) -> str:

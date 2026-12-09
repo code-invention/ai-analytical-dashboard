@@ -80,8 +80,8 @@ The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callbac
 | Valid token and Origin pass; a token of another session fails | Pass | `backend/tests/auth/test_csrf.py` |
 | The session cookie is httpOnly, Secure and SameSite=Lax | Pass | `backend/tests/auth/test_login.py` |
 | The CSRF cookie has the httpOnly, Secure and SameSite attributes | Not verified by an automated test | `backend/tests/auth/test_csrf.py` tests the token logic, not the cookie attributes. IT Operations checks the cookie in the browser developer tools on Dev. |
-| After login every cookie in the browser is httpOnly and `document.cookie` is empty | Pass, mocked API | `frontend/e2e/security.spec.ts` (the test seeds the session cookie; it fails if the SPA sets a readable cookie) |
-| No access or refresh token in browser storage, IndexedDB, caches, cookies or URL | Pass, mocked API | `frontend/e2e/security.spec.ts` |
+| After login every cookie in the browser is httpOnly and `document.cookie` is empty | Not verified by an automated browser test (no fake IdP); follow-up planned | `frontend/e2e/security.spec.ts` only shows that the SPA cannot read a cookie through `document.cookie` with a mocked API. Backend cookie attributes: `test_login.py`. |
+| No access or refresh token, and no CSRF token, in browser storage, IndexedDB, caches, cookies or URL | Pass, mocked API | `frontend/e2e/security.spec.ts`. The CSRF token test signs out (a real write), waits for the `/api/auth/csrf` request, dumps the storage before the page can navigate, and fails if the synthetic token value is found in any of them or in the URL. |
 | No token in real API responses | Not verified by an automated test | The login callback test (`test_login.py`) checks that the callback keeps no token. IT Operations checks the live responses with the browser developer tools once on Dev. |
 | The login callback sets only httpOnly, Secure, SameSite cookies and keeps no token | Pass | `backend/tests/auth/test_login.py` |
 
@@ -107,7 +107,7 @@ Expected: password login off, root login off, only the deploy user allowed, forw
 
 | Check | Result | Evidence |
 |---|---|---|
-| Secret scan on every PR and on all branches | Pass | `secret-scan` job in `.github/workflows/ci.yml`, `.gitleaks.toml` |
+| Secret scan on every PR into `development` or `main` and on every push to them | Pass | `secret-scan` job in `.github/workflows/ci.yml` (Gitleaks over the full history of the checkout), `.gitleaks.toml`. Other branches are scanned only when a PR opens from them. |
 | No secret in logs or in AI prompts | Pass | `backend/tests/compliance/test_never_store.py`, `backend/tests/audit/test_audit_request_id.py` |
 | Source credentials are stored encrypted | Pass | `backend/tests/admin/test_credentials.py` |
 | App secrets live only in the VM `.env`, mode allows the deploy user only | Open | ADR-009; run `stat -c '%a %U' /opt/stacks/aiad-<env>/.env` |
@@ -121,7 +121,7 @@ Expected: password login off, root login off, only the deploy user allowed, forw
 | A03 Injection | Pass | SQL through SQLAlchemy bound parameters; prompt injection tests in `backend/tests/agent/test_injection.py`; CSP blocks inline script |
 | A04 Insecure design | Pass | ADR-003, ADR-004: server-side session, tenant context on each request |
 | A05 Security misconfiguration | Open | Headers pass (section 3); ports and SSH are Open (sections 4, 7) |
-| A06 Vulnerable components | Pass | `audit`, `sbom` and image scan jobs in `ci.yml`; fail on high or critical |
+| A06 Vulnerable components | Pass | `ci.yml`: `npm audit --audit-level=high` (frontend, scripts) fails on high or critical; `pip-audit` for the backend; the `sbom` job runs Grype with `severity-cutoff: critical` (fails on critical only) and the licence check. Image scan: the `scan` job in `deploy-dev.yml` and `promote-staging.yml` fails on critical only. |
 | A07 Identification and authentication failures | Pass | Entra ID login with nonce and token checks (`test_login.py`); no local password |
 | A08 Software and data integrity failures | Pass | Actions pinned by commit SHA; images pinned by digest where named in `ci.yml`; deploy only through the gated workflows (ADR-010) |
 | A09 Logging and monitoring failures | Pass, with Open item | Structured logs with request ID (`backend/tests/test_logging.py`); the alert path on the VM is Open |
