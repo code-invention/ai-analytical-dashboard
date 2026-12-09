@@ -149,3 +149,45 @@ async def test_req049_the_agent_tool_lists_and_reads_a_dataset_as_aiad_ai(
     assert read["freshness"][0]["lastSuccessAt"] == listing["datasets"][0]["uploadedAt"]
     assert len(by_id["rows"]) == 2
     assert "error" in missing
+
+
+@pytest.mark.req("REQ-048")
+async def test_req048_a_replace_keeps_nothing_of_a_dropped_column_that_has_a_name_and_a_type(
+    db: str, tmp_path: Path
+) -> None:
+    named_drop = [
+        {**c, "name": "iban", "type": "text"} if c.get("drop") and c["index"] == 1 else c
+        for c in KEEP
+    ]
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        second = await _upload(http, NEW_CSV, "hours.csv")
+        body = {**_confirm(named_drop), "replaceDatasetId": dataset}
+        replaced = await http.put(f"/api/uploads/{second}/mapping", json=body)
+        listed = (await http.get("/api/datasets")).json()
+    assert replaced.status_code == 200
+    assert listed[0]["columns"] == [
+        {"name": "person", "type": "text"},
+        {"name": "hours", "type": "number"},
+    ]
+    stored = str(_query(db, "SELECT mapping FROM core.dataset")) + str(
+        _query(db, "SELECT data FROM core.dataset_row")
+    )
+    assert "iban" not in stored
+    assert "XX00 FAKE" not in stored
+
+
+@pytest.mark.req("REQ-048")
+async def test_req048_a_replace_with_fewer_rows_leaves_no_old_row(db: str, tmp_path: Path) -> None:
+    many = b"Name,IBAN,Geburtsdatum,Salary,Hours\n" + b"".join(
+        f"Row {n} Test,X,1900-01-01,F,{n}\n".encode() for n in range(1, 6)
+    )
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http, many)
+        second = await _upload(http, NEW_CSV, "hours.csv")
+        body = {**_confirm(KEEP), "replaceDatasetId": dataset}
+        assert (await http.put(f"/api/uploads/{second}/mapping", json=body)).status_code == 200
+        result = await _widget(http, dataset)
+    assert result["rows"] == [["Gamma Test", 7.0]]
+    numbers = _query(db, "SELECT row_number FROM core.dataset_row")
+    assert [r[0] for r in numbers] == [1]
