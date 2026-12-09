@@ -2,7 +2,7 @@
 key: AIAD-419
 type: task
 title: Mount one ToastProvider in the app shell instead of one per screen
-status: backlog
+status: ready
 parent: AIAD-88
 labels:
   - frontend
@@ -41,3 +41,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-419.md` · ≈200 lines · ≈1.0M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

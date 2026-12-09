@@ -39,3 +39,4 @@ Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget sp
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added with four decisions before start (large, parameter place, grouping, timing); split out of AIAD-192 by the Orchestrator (PR #326)
 - 2026-12-09 (planner): PR #327 review round 3: 422 only for an unknown sort column; SQL syntax and apostrophes in the filter match literally; REQ-024 replaced by REQ-066
+- 2026-12-09 (orchestrator): PR #327 review (APPROVE on 9d33b0a3), finding 6, open: the brief (docs/tasks/AIAD-437.md line 4) names REQ-053 for the RLS rules. RLS is REQ-066; REQ-053 is the role guard. Fix the brief in the next planning PR.

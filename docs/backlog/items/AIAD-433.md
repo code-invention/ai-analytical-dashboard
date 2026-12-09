@@ -59,3 +59,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M
 - 2026-12-09 (orchestrator): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (planner): PR #327 review round 3: the seed rule depends on kept dashboards.seed rows (0010 allows a purge after 7 days; no code purges today); named as a Constraint, no durable marker
+- 2026-12-09 (orchestrator): PR #327 review (APPROVE on 9d33b0a3), finding 1, open: the 'none' notice text in the brief (docs/tasks/AIAD-433.md line 19) is wrong when an Admin deleted a standard dashboard after a done seed job. Use a neutral text, or add a Done-when case for that state. Fix the brief in the next planning PR, before this task starts.

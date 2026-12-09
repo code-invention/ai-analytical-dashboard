@@ -3,7 +3,7 @@ key: AIAD-428
 type: task
 title: Update fast-uri to 3.1.9 in scripts/package-lock.json (Dependabot alerts
   2 to 5; the Tech Lead merges)
-status: backlog
+status: ready
 parent: AIAD-76
 labels:
   - devops
@@ -40,3 +40,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-428.md` · ≈10 lines · ≈0.3M 
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
