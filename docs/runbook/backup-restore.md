@@ -23,6 +23,8 @@ The host needs `age`, the AWS CLI (`aws`), and a working `mail` command. The `ag
 
 Copy `deploy/backup.sh` and `deploy/restore.sh` to `/opt/stacks/aiad-prod/` (owner the cron user, mode `750`). Copy them again after each change in the repository.
 
+Check the bucket region once at install and after every change of the target. It must be an EU region. Write the region in the install record.
+
 ## Nightly backup
 
 `deploy/backup.sh` runs from the Production stack folder (`AIAD_STACK_DIR`, default `/opt/stacks/aiad-prod`). Example cron line:
@@ -50,8 +52,8 @@ BACKUP_IDENTITY_FILE=/path/to/age-identity.txt ./restore.sh 20261208
 
 1. The script downloads and decrypts the backup of that date.
 2. It starts a temporary Compose project `aiad-restore` with its own database volume and a memory limit (`RESTORE_MEMORY`, default `1536m`).
-3. It restores the dump, counts the restored tables, and lists the uploads archive.
-4. It prints one JSON line with `backup`, `tables`, `uploadFiles` and `durationSeconds`. Record that line and the backup age in the monthly restore record.
+3. It restores the dump (`pg_restore --no-comments`, because `COMMENT ON EXTENSION` needs a superuser), counts the restored tables, and lists the uploads archive. It fails when no table or no upload file is found.
+4. It prints one JSON line with `backup`, `tables`, `uploadFiles` and `durationSeconds`. Record that line, the bucket region and the backup age (`backupAgeHours`) in the monthly restore record.
 5. It always deletes the project and its volumes at the end.
 
 The restore passes REQ-074 when the backup is at most 24 hours old and `durationSeconds` is inside one business day.
@@ -64,4 +66,5 @@ The restore passes REQ-074 when the backup is at most 24 hours old and `duration
 | Mail says step `upload` | Target or key is wrong, or the network is down | Check `BACKUP_*` and run `aws s3 ls` with the same values |
 | Mail says step `retention` (listing or delete failed) | The delete right is missing | Fix the key policy. The new backup is already stored |
 | No mail and no backup | Cron did not run | Check the cron log and the host `mail` setup |
+| `restore.sh` says "cleanup FAILED" (exit 5, or the first error code) | `docker compose down -v` failed | Run `docker compose -p aiad-restore down -v` by hand and check `docker ps` |
 | `restore.sh` exits 3 | Dev is running | Stop Dev, then run again |

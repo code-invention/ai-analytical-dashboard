@@ -21,7 +21,15 @@ dev_ids=$(docker compose -p "${AIAD_DEV_PROJECT:-aiad-dev}" ps -q) || { echo "re
 [[ -z "$dev_ids" ]] || { echo "restore: Dev is running; stop it first (shared VM)" >&2; exit 3; }
 umask 077
 workdir=$(mktemp -d)
-cleanup() { dc down -v --remove-orphans >&2 || true; rm -rf "$workdir"; }
+cleanup() {
+  local rc=$?
+  if ! dc down -v --remove-orphans >&2; then
+    echo "restore: cleanup FAILED, remove project aiad-restore by hand" >&2
+    [[ $rc -ne 0 ]] || rc=5
+  fi
+  rm -rf "$workdir"
+  exit "$rc"
+}
 trap cleanup EXIT
 
 start=$SECONDS
@@ -29,9 +37,11 @@ s3 cp --only-show-errors "$target/aiad-$stamp-db.dump.age" "$workdir/db.age"
 s3 cp --only-show-errors "$target/aiad-$stamp-uploads.tar.age" "$workdir/uploads.age"
 dc up -d --wait db >&2
 age -d -i "$BACKUP_IDENTITY_FILE" "$workdir/db.age" |
-  dc exec -T db sh -c 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" pg_restore -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" --exit-on-error'
+  dc exec -T db sh -c 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" pg_restore -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" --exit-on-error --no-comments'
 tables=$(dc exec -T db sh -c 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" psql -At -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" \
   -c "select count(*) from information_schema.tables where table_schema in ('"'"'app'"'"','"'"'core'"'"')"')
-files=$(age -d -i "$BACKUP_IDENTITY_FILE" "$workdir/uploads.age" | tar -tf - | wc -l)
+files=$(age -d -i "$BACKUP_IDENTITY_FILE" "$workdir/uploads.age" | tar -tf - | awk '$0 != "./" {n++} END {print n + 0}')
+[[ "$files" =~ ^[0-9]+$ && $files -gt 0 ]] || { echo "restore: check failed, uploads archive is empty" >&2; exit 4; }
+age_hours=$(( ($(date -u +%s) - $(date -u -d "$stamp" +%s)) / 3600 ))
 [[ "$tables" =~ ^[0-9]+$ && $tables -gt 0 ]] || { echo "restore: check failed, no tables restored" >&2; exit 4; }
-printf '{"backup":"%s","tables":%s,"uploadFiles":%s,"durationSeconds":%s}\n' "$stamp" "$tables" "$files" "$((SECONDS - start))"
+printf '{"backup":"%s","tables":%s,"uploadFiles":%s,"backupAgeHours":%s,"durationSeconds":%s}\n' "$stamp" "$tables" "$files" "$age_hours" "$((SECONDS - start))"

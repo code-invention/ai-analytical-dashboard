@@ -23,6 +23,7 @@ case "$*" in
   *"compose -p aiad-dev ps -q"*) [[ -z "${STUB_DEV_FAIL:-}" ]] || exit 1; echo "${STUB_DEV_RUNNING:-}" ;;
   *pg_dump*) echo PLAIN-DUMP-MARKER ;;
   *"tar -C"*) echo PLAIN-UPLOADS-MARKER ;;
+  *" down -v"*) [[ -z "${STUB_FAIL_DOWN:-}" ]] || exit 1 ;;
   *pg_restore*) cat > "$STUB_DIR/restored" ;;
   *psql*) echo 12 ;;
 esac
@@ -156,14 +157,16 @@ def test_req_061_retention_keeps_14_daily_and_8_weekly(env):
 
 
 @pytest.mark.req("REQ-061")
-def test_req_061_restore_reports_duration_and_removes_project(env):
+@pytest.mark.req("REQ-074")
+def test_req_061_req_074_restore_reports_duration_and_removes_project(env):
     for kind in ("db.dump", "uploads.tar"):
         Path(env["STUB_STORE"], f"aiad-20261208-{kind}.age").write_bytes(b"ENC:" + PLAIN_DUMP.encode())
     result = run("restore.sh", env, "20261208")
     assert result.returncode == 0, result.stderr
-    assert '"durationSeconds":' in result.stdout and '"tables":12' in result.stdout
+    assert '"durationSeconds":' in result.stdout and '"backupAgeHours":' in result.stdout and '"uploadFiles":1' in result.stdout and '"tables":12' in result.stdout
     assert Path(env["STUB_DIR"], "restored").read_text() == PLAIN_DUMP
     log = Path(env["STUB_LOG"]).read_text()
+    assert "pg_restore -h 127.0.0.1 -U aiad_owner -d \"$POSTGRES_DB\" --exit-on-error --no-comments" in log
     assert "compose -p aiad-restore up -d --wait db" in log
     assert "compose -p aiad-restore down -v" in log
 
@@ -214,3 +217,26 @@ def test_req_061_restore_fails_closed_when_dev_check_fails(env):
     assert result.returncode == 3
     assert "cannot check Dev" in result.stderr
     assert "aiad-restore up" not in Path(env["STUB_LOG"]).read_text()
+
+
+@pytest.mark.req("REQ-061")
+def test_req_061_restore_cleanup_failure_exits_non_zero_with_message(env):
+    for kind in ("db.dump", "uploads.tar"):
+        Path(env["STUB_STORE"], f"aiad-20261208-{kind}.age").write_bytes(b"ENC:x")
+    env["STUB_FAIL_DOWN"] = "1"
+    result = run("restore.sh", env, "20261208")
+    assert result.returncode == 5
+    assert "cleanup FAILED, remove project aiad-restore by hand" in result.stderr
+
+
+@pytest.mark.req("REQ-061")
+def test_req_061_restore_fails_when_uploads_archive_is_empty(env):
+    for kind in ("db.dump", "uploads.tar"):
+        Path(env["STUB_STORE"], f"aiad-20261208-{kind}.age").write_bytes(b"ENC:x")
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w"):
+        pass
+    Path(env["STUB_TAR"]).write_bytes(buf.getvalue())
+    result = run("restore.sh", env, "20261208")
+    assert result.returncode == 4
+    assert "uploads archive is empty" in result.stderr
