@@ -2,7 +2,7 @@
 key: AIAD-429
 type: task
 title: Update minimatch to 11.0.10 in frontend/package-lock.json (Dependabot alert 1)
-status: ready
+status: in_progress
 parent: AIAD-76
 labels:
   - frontend
@@ -37,3 +37,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-429.md` · ≈10 lines · ≈0.3M 
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
