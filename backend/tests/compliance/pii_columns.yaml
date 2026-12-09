@@ -19,6 +19,7 @@ personal:
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
   app.upload.file_name: "`app.upload`"
+  app.upload.mapping: "`app.upload` (`mapping`"
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
