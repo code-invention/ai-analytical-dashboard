@@ -24,6 +24,7 @@ const ROUTES = [
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
+  { pattern: '/admin/excluded-pages', path: '/admin/excluded-pages', h1: 'Excluded pages', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 
@@ -169,6 +170,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/prebuilt-dashboards', (route) => route.fulfill({ json: { state: 'none' } }));
+      await page.route('**/api/admin/teamos/excluded-pages', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/registry/clients/review**', (route) => route.fulfill({ json: { records: [] } }));
     }
     if ('signedInWithoutGroup' in rest)
