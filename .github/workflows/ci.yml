@@ -278,15 +278,33 @@ jobs:
         working-directory: frontend
         run: npx playwright install chromium firefox
       # The OS libraries are never cached; apt retries a short outage and fails fast on a long one.
+      # A stalled download or a held dpkg lock is not an HTTP timeout, so each try has a hard limit.
       - name: Install browser OS dependencies
+        timeout-minutes: 14
         working-directory: frontend
         run: |
           sudo tee /etc/apt/apt.conf.d/80-ci-retries >/dev/null <<'APT'
           Acquire::Retries "3";
           Acquire::http::Timeout "20";
           Acquire::https::Timeout "20";
+          DPkg::Lock::Timeout "120";
           APT
-          sudo env "PATH=$PATH" npx playwright install-deps chromium firefox
+          for try in 1 2 3; do
+            echo "try ${try} of 3"
+            # The if keeps set -e from stopping the step at a failed try. Exit code 124 means the try
+            # timed out; 137 means it was killed after the 10 s grace time. timeout runs as root.
+            if sudo timeout -k 10 240 env "PATH=$PATH" npx playwright install-deps chromium firefox; then
+              exit 0
+            else
+              code=$?
+              echo "try ${try} of 3 failed with exit code ${code}"
+            fi
+            if [ "${try}" -lt 3 ]; then
+              sleep 5
+            fi
+          done
+          echo "Browser OS dependencies were not installed after 3 tries"
+          exit 1
       - name: Build, migrate and start web, api and db
         run: |
           docker network create edge
