@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-228.md.
 - 2026-12-04 (planner): brief updated: replace the fixed REQ-032 thresholds of the Client 360 "at risk" word (AIAD-318) with the thresholds API (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
+- 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
