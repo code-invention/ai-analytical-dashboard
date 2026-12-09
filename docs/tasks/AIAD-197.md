@@ -12,7 +12,9 @@
 ## Context
 - Files to change or add:
   - `backend/src/aiad/uploads/mapping.py`
+  - `backend/src/aiad/uploads/confirm.py` (the two routes)
   - `backend/tests/uploads/test_mapping.py`
+  - `backend/migrations/versions/0051_upload_mapping.py` (Orchestrator decision 2026-12-09)
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-047`, `### REQ-069`, `### REQ-077`).
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
