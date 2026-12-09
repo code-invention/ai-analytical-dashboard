@@ -4,6 +4,7 @@ A daily job per tenant removes the file and sets `file_deleted_at`. The row stay
 The confirmed path (original deleted after the mapping) belongs to AIAD-197.
 """
 
+import time
 from collections.abc import Awaitable, Callable
 
 import structlog
@@ -12,10 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync.queue import Job, enqueue
 from aiad.tenancy.worker import run_job
-from aiad.uploads.storage import stored_path
+from aiad.uploads.storage import stored_path, tenant_dir
 
 KIND = "uploads.cleanup"
 RETENTION_DAYS = 7
+# A .part file is an upload that never finished; the route removes it, this is the safety net.
+PART_MAX_AGE_SECONDS = 24 * 60 * 60
 logger = structlog.get_logger()
 
 _TENANTS = text("SELECT app.worker_tenants()")
@@ -36,10 +39,25 @@ async def purge_expired(session: AsyncSession, tenant_id: str, upload_dir: str) 
     return len(rows)
 
 
+def purge_stale_parts(upload_dir: str, tenant_id: str, now: float | None = None) -> int:
+    """Remove `*.part` files older than a day from the tenant folder; returns how many."""
+    cutoff = (time.time() if now is None else now) - PART_MAX_AGE_SECONDS
+    removed = 0
+    for path in tenant_dir(upload_dir, tenant_id).glob("*.part"):
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink(missing_ok=True)
+                removed += 1
+        except OSError as error:  # one bad file must not stop the rest
+            logger.warning("upload_part_cleanup_failed", error_type=type(error).__name__)
+    return removed
+
+
 def make_cleanup_handler(upload_dir: str) -> Callable[[AsyncSession, Job], Awaitable[None]]:
     async def handle_cleanup(session: AsyncSession, job: Job) -> None:
         removed = await purge_expired(session, job.tenant_id, upload_dir)
-        logger.info("uploads.cleanup", tenant_id=job.tenant_id, removed=removed)
+        parts = purge_stale_parts(upload_dir, job.tenant_id)
+        logger.info("uploads.cleanup", tenant_id=job.tenant_id, removed=removed, parts=parts)
 
     return handle_cleanup
 

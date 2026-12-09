@@ -35,7 +35,7 @@ def stored_path(upload_dir: str, tenant_id: str, storage_name: str) -> Path:
 
 def display_name(client_name: str | None) -> str:
     """The client name for display only: last path part, no control characters, 255 chars."""
-    base = re.split(r"[\/]", client_name or "")[-1]
+    base = re.split(r"[\\/]", client_name or "")[-1]
     return _NAME_CONTROL.sub("", base).strip()[:255] or "upload"
 
 

@@ -324,7 +324,12 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
         async def dispose(self) -> None:
             calls.append(self.name)
 
+    jobs: list[dict[str, Any]] = []
+
     class FakeScheduler:
+        def add_job(self, func: Any, trigger: Any, **kwargs: Any) -> None:
+            jobs.append({"func": func, "trigger": trigger, **kwargs})
+
         def start(self) -> None:
             calls.append("start")
 
@@ -360,6 +365,14 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
     await worker_module.main()
     assert calls == ["start", "run", "shutdown wait=False", "dispose app", "dispose"]
     assert registries[0].name == "dispose app"  # the aiad_app engine reaches the registry
+    # AIAD-196: the upload cleanup is queued daily at 03:00 Europe/Berlin
+    (cleanup,) = jobs
+    assert cleanup["id"] == "uploads.cleanup"
+    assert cleanup["func"].__name__ == "enqueue_cleanup"
+    trigger = str(cleanup["trigger"])
+    assert "hour='3'" in trigger
+    assert "minute='0'" in trigger
+    assert str(cleanup["trigger"].timezone) == "Europe/Berlin"
 
 
 @pytest.mark.req("REQ-012")

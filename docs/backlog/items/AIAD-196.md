@@ -2,7 +2,7 @@
 key: AIAD-196
 type: task
 title: Accept CSV and XLSX uploads up to 20 MB for Management users
-status: in_review
+status: done
 parent: AIAD-58
 labels:
   - backend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-196.md](../../tasks/AIAD-196.md) · Requirements: REQ-04
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09: PR #362
+- 2026-12-09 (orchestrator): in_review -> done
