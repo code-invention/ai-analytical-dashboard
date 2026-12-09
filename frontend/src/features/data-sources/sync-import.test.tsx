@@ -18,6 +18,10 @@ beforeAll(() => {
     this.removeAttribute('open');
   };
 });
+// Several tests here make many user events on a large dialog; on a busy machine one passes the 5 s default (5167 ms seen).
+// Only this file gets the longer limit.
+vi.setConfig({ testTimeout: 20000 });
+
 afterEach(() => vi.unstubAllGlobals());
 
 type Reply = { status: number; body?: unknown };
