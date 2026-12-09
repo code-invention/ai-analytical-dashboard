@@ -1932,6 +1932,18 @@ components:
                       status: { type: [string, "null"] }
                       url: { type: [string, "null"], description: Project page in TeamOS; null when no page is stored }
                       lastEditedAt: { type: [string, "null"], format: date-time }
+                      startDate: { type: [string, "null"], format: date }
+                      links:
+                        type: object
+                        description: Project links from the TeamOS row; a key is present only when its URL is http or https
+                        properties:
+                          prd: { type: string, format: uri }
+                          figma: { type: string, format: uri }
+                          githubBackend: { type: string, format: uri }
+                          githubFrontend: { type: string, format: uri }
+                          board: { type: string, format: uri }
+                          sharedFolder: { type: string, format: uri }
+                          teamsChannel: { type: string, format: uri }
     Freshness:
       type: object
       properties:

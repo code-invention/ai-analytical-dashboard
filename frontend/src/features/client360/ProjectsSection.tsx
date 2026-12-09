@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { Client360 } from "./api";
+import { PROJECT_LINK_KEYS, type Client360 } from "./api";
 import { safeHref } from "./safe-href";
 import { client360Strings as cs } from "./strings";
 
@@ -40,13 +41,45 @@ export function ProjectCard({
         }
         className="mb-2"
       />
-      {p.lastEditedAt && (
-        <p className="text-caption text-text-muted">
-          {cs.edited(p.lastEditedAt.slice(0, 10))}
+      {(p.startDate || p.lastEditedAt) && (
+        <p className="flex gap-2 text-caption text-text-muted">
+          {p.startDate && <span>{cs.started(p.startDate)}</span>}
+          {p.startDate && p.lastEditedAt && <span aria-hidden="true">·</span>}
+          {p.lastEditedAt && (
+            <span>{cs.edited(p.lastEditedAt.slice(0, 10))}</span>
+          )}
         </p>
       )}
+      <ProjectLinks project={p} />
       {children}
     </Card>
+  );
+}
+
+// One link per stored URL; safeHref drops anything that is not http(s).
+function ProjectLinks({ project: p }: { project: Project }) {
+  const links = PROJECT_LINK_KEYS.flatMap((key) => {
+    const href = safeHref(p.links?.[key] ?? null);
+    return href ? [{ key, href, label: cs.projectLinkLabels[key] }] : [];
+  });
+  if (links.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label={cs.projectLinks(p.name)}>
+      {links.map(({ key, href, label }) => (
+        <li key={key}>
+          <Button asChild variant="ghost" size="sm">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={cs.openProjectLink(label, p.name)}
+            >
+              {label}
+            </a>
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

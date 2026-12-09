@@ -2,7 +2,7 @@
 key: AIAD-397
 type: task
 title: Sync the TeamOS project link properties and show them per project on Client 360
-status: ready
+status: done
 parent: AIAD-17
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 2905.82
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/307
 ---
 ## Goal
 The TeamOS sync stores the start date and the link properties of each project, and Client 360 shows them per project, as links only when the URL is http or https.
@@ -49,3 +50,6 @@ The project details show in the full-width "Projects" section below the hours ch
 - 2026-12-08 (planner): Tech Lead 2026-12-08 (main session): moved to sprint 2 (rank 2905.82); layout in the full-width Projects section; depends on AIAD-408; screenshot check added
 - 2026-12-08 (planner): one end-to-end path in item and brief; axe browsers named (PR #287 review findings 7 and 8)
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08 (backend-engineer): ready -> in_review
+- 2026-12-08 (backend-engineer): The item went from ready to in_review in one step, because the first push of the branch was the finished work. No in_progress entry exists.
+- 2026-12-08: in_review -> done

@@ -46,6 +46,18 @@ export const client360Strings = {
   openLink: (title: string) => `Open ${title} in TeamOS`,
   openRecord: (source: string, name: string) => `Open ${name} in ${source}`,
   edited: (date: string) => `edited ${date}`,
+  started: (date: string) => `Started ${date}`,
+  projectLinkLabels: {
+    prd: 'PRD',
+    figma: 'Figma',
+    githubBackend: 'GitHub backend',
+    githubFrontend: 'GitHub frontend',
+    board: 'Board',
+    sharedFolder: 'Shared folder',
+    teamsChannel: 'Teams channel',
+  },
+  projectLinks: (project: string) => `Links of ${project}`,
+  openProjectLink: (label: string, project: string) => `Open ${label} of ${project} (new tab)`,
 };
 
 export const clientListStrings = {
