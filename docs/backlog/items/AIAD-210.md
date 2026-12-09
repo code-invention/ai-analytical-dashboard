@@ -2,7 +2,7 @@
 key: AIAD-210
 type: task
 title: Add the weekly freshness report from app.sync_run
-status: in_progress
+status: in_review
 parent: AIAD-87
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-210.md](../../tasks/AIAD-210.md) · Requirements: REQ-07
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review (PR #350)
