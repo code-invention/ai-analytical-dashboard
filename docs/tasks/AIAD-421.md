@@ -3,7 +3,7 @@
 **Story:** AIAD-29 · **Requirement IDs:** REQ-017, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3 (rank 2918)
 **Risk:** risk:low — frontend only, existing endpoints, no data change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-418 (it changes the first focus of every dialog; this task asserts the focus in the same dialogs)
-**Branch:** `fix/AIAD-421-mapping-dialogs` off `development` · **Approx. changed lines:** 230 (tests and screen spec included, screenshots not counted) · **Tokens:** ≈1.3M
+**Branch:** `fix/AIAD-421-mapping-dialogs` off `development` · **Approx. changed lines:** 230 (tests and screen spec included, screenshots not counted) · **Tokens:** ≈1.0M (M, risk:low; corrected 2026-12-09 from ≈1.3M, PR #327 review finding 2)
 **Planned:** 2026-12-09 (planner, sprint-3 planning). Bug details: `docs/backlog/items/AIAD-421.md`.
 
 ## Goal
