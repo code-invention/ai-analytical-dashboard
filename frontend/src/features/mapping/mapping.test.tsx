@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
@@ -273,26 +273,73 @@ it('[REQ-076] after a create the focus moves to the next Create client button, t
   await waitFor(() => expect(heading).toHaveFocus());
 });
 
+const unlinkedSection = () =>
+  screen.getByRole('heading', { level: 2, name: 'Unlinked source records' }).closest('section')!;
+
 it.each([
   ['Already linked', 'Another Admin linked this record already'],
   ['Name taken', 'A client has this name already'],
-])('[REQ-017] a 409 "%s" on create reloads both tables and explains it', async (title, text) => {
+])('[REQ-017] a 409 "%s" on create reloads both tables and explains it in the unlinked section', async (title, text) => {
   const { fetchMock } = fakeApi(['admin'], 204, { status: 409, title });
   const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
   renderPage();
   await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
-  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(new RegExp(text));
   // Two loads at the start, one POST, two reloads.
   await waitFor(() => expect(loads()).toBe(5));
 });
 
-it('[REQ-017] a 500 on create keeps the row and says the change failed', async () => {
-  fakeApi(['admin'], 204, { status: 500 });
-  renderPage();
-  const button = await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' });
-  await userEvent.click(button);
-  expect(await screen.findByText(/The change failed/)).toBeInTheDocument();
-  await waitFor(() => expect(button).toHaveFocus());
+describe('failed Create client', () => {
+  const create = 'Create client from Adventure Demo Ltd';
+
+  it('[REQ-017] [REQ-076] "Name taken" keeps the focus on the Create client button and shows the message in the unlinked section', async () => {
+    fakeApi(['admin'], 204, { status: 409, title: 'Name taken' });
+    renderPage();
+    const button = await screen.findByRole('button', { name: create });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent('A client has this name already');
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-076] a 404 says the record is gone and moves the focus to the next row', async () => {
+    fakeApi(['admin'], 204, { status: 404, title: 'Error' });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(
+      'This record does not exist anymore.',
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create client from Tailspin Demo' })).toHaveFocus());
+  });
+
+  it('[REQ-076] a 422 keeps the focus on the button and shows the 422 text', async () => {
+    fakeApi(['admin'], 204, { status: 422, title: 'Error' });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(
+      'AIAD cannot create a client from this record.',
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-017] [REQ-076] a 500 keeps the row, the focus and says the change failed in the unlinked section', async () => {
+    fakeApi(['admin'], 204, { status: 500 });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent('The change failed. Try again.');
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-017] a confirmed suggestion loads the clients table again', async () => {
+    const { fetchMock } = fakeApi();
+    const loads = () =>
+      fetchMock.mock.calls.filter(([p, i]) => p === '/api/admin/registry/clients' && i?.method === 'GET').length;
+    renderPage();
+    await screen.findByRole('table', { name: 'AIAD clients with their linked source records' });
+    const before = loads();
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+  });
 });
 
 it.each([
