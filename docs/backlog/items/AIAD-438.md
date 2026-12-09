@@ -1,0 +1,38 @@
+---
+key: AIAD-438
+type: task
+title: "Table widgets: use the server-side sort, filter and paging for large results"
+status: backlog
+parent: AIAD-37
+labels:
+  - frontend
+  - risk:low
+  - sprint-3
+estimate: M
+rank: 3046
+---
+## Goal
+A table widget with a large result sorts, filters and pages through the query API (AIAD-437). The user sees the same controls as for a small table, and the global filters stay.
+
+Split out of AIAD-192 by the Orchestrator on 2026-12-09 (PR #326). It follows the decisions of AIAD-437 (what "large" means, where the parameters live, no grouping in server mode, timing).
+
+Requirements: REQ-025, REQ-076 · Risk: risk:low (frontend only) · Estimate: M (≈250 lines, ≈1.0M tokens) · Sprint: 3 (rank 3046) · Brief: [docs/tasks/AIAD-438.md](../../tasks/AIAD-438.md)
+
+## Areas likely touched
+- `frontend/src/widgets/DataTable.tsx` (TanStack manual mode when `totalRows` is larger than the rows), `DataTable.test.tsx`, `frontend/src/widgets/types.ts`, `frontend/src/strings.ts`.
+- A new hook, for example `frontend/src/features/dashboards/useTablePage.ts`, and its test.
+- Do not batch with AIAD-436 (`DataTable.tsx`, `useDashboardQuery.ts`).
+
+## Acceptance checks
+- Given a large result, when I page, sort or filter, then the table sends one request with the `table` object and shows the page from the API (REQ-025).
+- Given a changed global filter in server mode, then the table goes back to page 1 with the new filters.
+- Given a small result, then the browser mode of AIAD-192 works as before.
+- Given only a keyboard, then all controls work in server mode (REQ-076).
+
+## Dependencies
+- AIAD-192
+- AIAD-437
+
+## Log
+- 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; split out of AIAD-192 by the Orchestrator (PR #326); follows the AIAD-437 decisions

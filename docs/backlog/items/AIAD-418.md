@@ -30,7 +30,7 @@ Fix direction (one PR, in the shared component):
 - Height: `max-h-[calc(100dvh-2rem)]` (or a token value) on the dialog, a flex column, `overflow-y-auto` on the body, and the header and footer outside the scroll area.
 - Tests: a jsdom test for the first focus, and a Playwright check at 640 x 400 that "Next" is in the viewport without a scroll. Retake the connect dialog screenshots at 200%.
 
-Severity: minor (keyboard and zoom users can still finish each flow, but WCAG 2.4.7 and 1.4.10 fail)
+Severity: minor (keyboard and zoom users can still finish each flow, but WCAG 2.4.7 and the REQ-076 rule for 200% text size (ADR-015) fail)
 
 Linked story: AIAD-88, requirements: REQ-076
 
@@ -52,3 +52,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-418.md` · ≈180 lines · ≈1.0M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (planner): WCAG 1.4.10 references replaced: the 640 x 400 check traces to the REQ-076 200% text-size rule and ADR-015 (PR #327 review round 2)

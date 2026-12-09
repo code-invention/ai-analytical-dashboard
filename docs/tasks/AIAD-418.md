@@ -26,7 +26,7 @@ Every dialog shows a visible focus ring on its heading when the heading has the 
 
 ## Constraints
 - Design source of truth: `design.url` and `design.design_system_url` in `project/project.yaml`; read them with the Artifact tool. Boards in the repo: `docs/design/boards/05-components.png` to `05-components-3.png` (dialog), `docs/design/boards/06-interaction-states.png` (focus). Use the semantic tokens only (for example the focus-ring token of `index.css`). If the Artifact read fails, stop and comment on the item with the failed link. Never guess a style.
-- Accessibility: WCAG 2.1 AA (REQ-076), WCAG 2.2 criteria 2.4.11 and 2.5.8 (OQ-55 a), WCAG 2.4.3, 2.4.7 and 1.4.10. Minimum width 1280 px; 200% zoom is 640 x 400 CSS px at device scale factor 2 (ADR-015). axe in Chromium; end-to-end tests in Chromium and Firefox (AIAD-416).
+- Accessibility: WCAG 2.1 AA (REQ-076), WCAG 2.2 criteria 2.4.11 and 2.5.8 (OQ-55 a), WCAG 2.4.3 and 2.4.7. The 640 x 400 check comes from the REQ-076 rule "usable layout at 200% text size": minimum width 1280 px, so 200% zoom is 640 x 400 CSS px at device scale factor 2 (ADR-015). WCAG 1.4.10 (Reflow) is out of scope (REQ-076 exception, ADR-015). axe in Chromium; end-to-end tests in Chromium and Firefox (AIAD-416).
 - No new dependency.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
@@ -41,7 +41,7 @@ Every dialog shows a visible focus ring on its heading when the heading has the 
 - [ ] Given a dialog whose heading has the focus from the keyboard, then the heading shows the focus ring of the design system (REQ-076, WCAG 2.4.7).
 - [ ] Given the delete dialog or the link dialog of the client mapping screen, when it opens, then the focus is on the dialog heading, not on "Close" (REQ-076).
 - [ ] Given the rename dialog, when it opens, then the focus is on the name field, as before.
-- [ ] Given the connect dialog at 640 x 400 CSS px on the TeamOS list step, then "Next" is in the viewport without a scroll, and the body scrolls (Playwright, Chromium and Firefox) (REQ-076, WCAG 1.4.10).
+- [ ] Given the connect dialog at 640 x 400 CSS px on the TeamOS list step, then "Next" is in the viewport without a scroll, and the body scrolls (Playwright, Chromium and Firefox) (REQ-076 200% text size, ADR-015).
 - [ ] When a dialog closes, the focus goes back to the opener, as before.
 - [ ] Screenshots in the PR body at 1280 px and at 200% (1280 x 800 images of a 640 x 400 CSS px viewport), saved in `docs/design/screens/aiad-418/`, next to the board 05 dialog crop, with a short list of the differences and why. No waiver.
 - [ ] axe: 0 serious or critical violations on the screens that open a dialog (`frontend/e2e/a11y.spec.ts`).

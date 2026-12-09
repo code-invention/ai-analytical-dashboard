@@ -28,4 +28,4 @@ Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and sour
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
-- 2026-12-09 (planner): rank 2913.5 set by the sprint-3 planning (proposal; the Tech Lead decides): S, risk:low, closes the REQ-011 gap that no worker run writes app.source_budget
+- 2026-12-09 (planner): rank 2913.5 applied by the sprint-3 planning (PR #327; the Tech Lead can move it): S, risk:low, closes the REQ-011 gap that no worker run writes app.source_budget
