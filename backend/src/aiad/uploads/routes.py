@@ -6,7 +6,6 @@ follows is not part of this route (AIAD-197).
 
 import asyncio
 from pathlib import Path
-from typing import Any
 
 import anyio
 from fastapi import APIRouter, Request, Response
@@ -15,7 +14,7 @@ from sqlalchemy import text
 
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
-from aiad.tenancy.deps import TenantSession
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.uploads.sniff import RejectedFileError, sniff_file
 from aiad.uploads.storage import (
     TooLargeError,
@@ -48,9 +47,9 @@ def _wrong_type(reason: str) -> Response:
 
 
 @router.post(PATH, status_code=201, response_model=None)
-async def upload_file(
-    request: Request, context: ManagementContext, session: TenantSession
-) -> Response:
+async def upload_file(request: Request, context: ManagementContext) -> Response:
+    # No TenantSession here: it would hold a pooled connection in an open transaction while up
+    # to 20 MB stream in. The session and role checks run in middleware and guard, without SQL.
     settings = request.app.state.settings
     limit: int = settings.upload_max_bytes
     boundary = boundary_of(request.headers.get("content-type", ""))
@@ -65,45 +64,57 @@ async def upload_file(
     partial = folder / f"{stem}.part"
     reader = FilePartReader(request, boundary, limit + BODY_OVERHEAD)
     try:
-        size = await write_limited(reader.chunks(), partial, limit)
-    except TooLargeError:
-        return _too_large(limit)
-    except BadMultipartError as error:
-        return problem(422, "Invalid upload", str(error), PATH)
-    shown = display_name(reader.client_name)
-    try:
-        if size == 0:
-            raise RejectedFileError("The file is empty.")
-        kind = await asyncio.to_thread(sniff_file, partial, size)
-        if not shown.lower().endswith(f".{kind}"):
-            raise RejectedFileError(f"The file content is {kind.upper()}; use a .{kind} name.")
-    except RejectedFileError as error:
-        await anyio.Path(partial).unlink(missing_ok=True)
-        return _wrong_type(str(error))
-    final = folder / f"{stem}.{kind}"
-    return await _store(session, context, partial, final, shown, kind, size)
+        try:
+            size = await write_limited(reader.chunks(), partial, limit)
+        except TooLargeError:
+            return _too_large(limit)
+        except BadMultipartError as error:
+            return problem(422, "Invalid upload", str(error), PATH)
+        shown = display_name(reader.client_name)
+        try:
+            if size == 0:
+                raise RejectedFileError("The file is empty.")
+            kind = await asyncio.to_thread(sniff_file, partial)
+            if not shown.lower().endswith(f".{kind}"):
+                raise RejectedFileError(f"The file content is {kind.upper()}; use a .{kind} name.")
+        except RejectedFileError as error:
+            return _wrong_type(str(error))
+        final = folder / f"{stem}.{kind}"
+        return await _store(request, context, partial, final, shown, kind, size)
+    finally:
+        # Sync on purpose: it must also run when the request task is cancelled.
+        partial.unlink(missing_ok=True)
 
 
 async def _store(
-    session: Any, context: Any, partial: Path, final: Path, shown: str, kind: str, size: int
+    request: Request,
+    context: TenantContext,
+    partial: Path,
+    final: Path,
+    shown: str,
+    kind: str,
+    size: int,
 ) -> Response:
     await anyio.Path(partial).replace(final)
     try:
-        row = (
-            await session.execute(
-                _INSERT,
-                {
-                    "tenant_id": context.tenant_id,
-                    "user_id": context.user_id,
-                    "file_name": shown,
-                    "kind": kind,
-                    "size": size,
-                    "storage_name": final.name,
-                },
-            )
-        ).one()
+        # The short transaction starts here, after the stream: replace, INSERT and COMMIT.
+        async with tenant_session(request.app.state.engine, context) as session:
+            row = (
+                await session.execute(
+                    _INSERT,
+                    {
+                        "tenant_id": context.tenant_id,
+                        "user_id": context.user_id,
+                        "file_name": shown,
+                        "kind": kind,
+                        "size": size,
+                        "storage_name": final.name,
+                    },
+                )
+            ).one()
     except BaseException:
-        await anyio.Path(final).unlink(missing_ok=True)
+        # Sync on purpose, like the .part cleanup: it must run on cancellation too.
+        final.unlink(missing_ok=True)  # noqa: ASYNC240 - a failed COMMIT must leave no orphan
         raise
     body = {"id": str(row.id), "fileName": shown, "sizeBytes": size, "status": row.status}
     return JSONResponse(body, status_code=201)
