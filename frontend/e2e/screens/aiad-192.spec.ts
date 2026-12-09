@@ -89,7 +89,8 @@ test('[REQ-025] [REQ-076] table widget: sort, filter, group and page with the ke
   await expect(page.getByRole('columnheader', { name: 'Person' })).toHaveAttribute('aria-sort', 'ascending');
   await saveScreens(page, 'aiad-192-grouped');
 
-  await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
+  // The export button is live since AIAD-436; the download is tested in aiad-436.spec.ts.
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
   await checkAxe(page);
 });
 
