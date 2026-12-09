@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -21,6 +21,8 @@ beforeAll(() => {
 // Several tests here make many user events on a large dialog; on a busy machine one passes the 5 s default (5167 ms seen).
 // Only this file gets the longer limit.
 vi.setConfig({ testTimeout: 20000 });
+// The first card render passes the 1 s wait default on a busy machine (2054 ms seen). Only this file waits 5 s.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => vi.unstubAllGlobals());
 
