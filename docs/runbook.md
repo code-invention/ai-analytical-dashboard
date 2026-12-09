@@ -19,7 +19,7 @@ This file grows with the operations runbook (AIAD-222). It holds the setup rules
 
 ## Source credentials (AIAD-270)
 
-The Admin API stores `secret` and `account` encrypted. The worker builds the request header from them.
+An Admin stores the access on the Data sources page (connect dialog). The dialog calls `POST /api/admin/connectors/{source}/connect`, which tests the access and stores `secret` and `account` encrypted only after a pass. The worker builds the request header from them.
 
 - **MOCO:** `secret` is the API key. The worker sends `Authorization: Token token=<secret>`.
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
@@ -182,7 +182,7 @@ The output of `aiad data-status`. It has one entry per tenant:
 | What you see | Cause | Action |
 | --- | --- | --- |
 | `enabled: false` | The connector is off. | An Admin enables it with `PUT /api/admin/connectors/{source}`. |
-| `enabled: true`, `hasCredentials: false` | The credential is missing. | Store it (see "Source credentials"). |
+| `enabled: true`, `hasCredentials: false` | The credential is missing. | An Admin stores it on the Data sources page (see "Source credentials"). |
 | `enabled: true`, `lastRuns: {}` and no `sync.backfill` job | No backfill was queued. Nothing queues the first backfill. | An Admin calls `POST /api/admin/connectors/{source}/sync`. |
 | `sync.backfill` job `queued` | The backfill waits for `BACKFILL_QUIET_HOURS`. | Wait, or change the setting. |
 | `lastRuns.backfill.status: failed` | The backfill failed. | Read `error`, then the worker log. |

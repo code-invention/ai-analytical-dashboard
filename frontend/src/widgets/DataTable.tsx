@@ -11,6 +11,7 @@ import {
   stockFeatures,
   useTable,
   type ColumnDef,
+  type Row,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -38,7 +39,15 @@ export interface ExportRequest {
   globalFilters: unknown;
 }
 
-async function downloadCsv(request: ExportRequest, name: string) {
+// The table's own filter and sort, in the shape of `POST /api/query/export`.
+interface TableView {
+  tableFilter?: string;
+  sort?: { column: string; direction: 'asc' | 'desc' };
+}
+
+export const exportFileName = (title: string) => `${title.replace(/[^\p{L}\p{N} _-]/gu, '-') || 'export'}.csv`;
+
+async function downloadCsv(request: ExportRequest & TableView, title: string) {
   const response = await apiFetch('/api/query/export', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -48,11 +57,35 @@ async function downloadCsv(request: ExportRequest, name: string) {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${name}.csv`;
+  link.download = exportFileName(title);
+  // Firefox starts a download only from a link that is in the document.
+  document.body.appendChild(link);
   link.click();
-  // Revoke after the browser has started the download.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  link.remove();
+  // Revoke late, so that the browser has read the file.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const splitNatural = (text: string) => text.toLowerCase().split(/(\d+)/);
+
+// One sort order for the screen and the CSV file; the rules are in `backend/src/aiad/metrics/table_rules.py`.
+// Null cells come last in both directions: the column sets `sortUndefined: 'last'` and null reads as undefined.
+export function compareCells(a: Cell, b: Cell): number {
+  const aNum = typeof a === 'number';
+  const bNum = typeof b === 'number';
+  if (aNum || bNum) return aNum && bNum ? (a < b ? -1 : a > b ? 1 : 0) : aNum ? -1 : 1;
+  const x = splitNatural(String(a));
+  const y = splitNatural(String(b));
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    // Even positions are text, odd positions are digit runs.
+    const [p, q] = i % 2 ? [BigInt(x[i]), BigInt(y[i])] : [x[i], y[i]];
+    if (p !== q) return p < q ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+const sortCells = (rowA: Row<typeof features, Cell[]>, rowB: Row<typeof features, Cell[]>, id: string) =>
+  compareCells(rowA.getValue<Cell>(id), rowB.getValue<Cell>(id));
 
 const control =
   'h-9 rounded-md border border-border-default bg-bg-surface px-3 text-body text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
@@ -79,7 +112,9 @@ export function DataTable({
       data.columns.map((header, j) => ({
         id: String(j),
         header,
-        accessorFn: (row) => row[j],
+        accessorFn: (row) => row[j] ?? undefined,
+        sortFn: sortCells,
+        sortUndefined: 'last',
       })),
     [data.columns],
   );
@@ -111,7 +146,15 @@ export function DataTable({
     if (!exportRequest) return;
     setExportState('busy');
     try {
-      await downloadCsv(exportRequest, caption);
+      const sort = table.state.sorting[0];
+      await downloadCsv(
+        {
+          ...exportRequest,
+          ...(filter && { tableFilter: filter }),
+          ...(sort && { sort: { column: data.columns[Number(sort.id)], direction: sort.desc ? 'desc' : 'asc' } }),
+        },
+        caption,
+      );
       setExportState('idle');
     } catch {
       setExportState('failed');
@@ -126,6 +169,7 @@ export function DataTable({
           aria-label={s.filter}
           placeholder={s.filter}
           value={filter}
+          maxLength={200}
           onChange={(e) => setFilter(e.target.value)}
           className={control}
         />
