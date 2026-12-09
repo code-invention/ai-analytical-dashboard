@@ -3,7 +3,7 @@ key: AIAD-440
 type: task
 title: Show an updating cue on dashboard widgets while a new result loads
   (keepPreviousData)
-status: ready
+status: in_progress
 parent: AIAD-37
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-440.md](../../tasks/AIAD-440.md) · Risk: risk:low (fron
 - 2026-12-09 (orchestrator): created
 - 2026-12-09 (planner): Brief added; parent AIAD-37, label sprint-3, rank 3047 (planner, sprint-3 follow-ups). Shares useDashboardQuery and the dashboard route with AIAD-436 and AIAD-438: not in one batch with them.
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
