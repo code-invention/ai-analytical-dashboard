@@ -36,3 +36,5 @@ The change in `.github/workflows/ci.yml` is a workflow path: the engineer commit
 - 2026-12-09 (planner): created from the PR #329 review (finding 2 and the `Tech Lead check:` line on the dry restore)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (devops-engineer): ready -> in_progress
+- 2026-12-09 (planner): brief: ci.yml is an always-check path; deploy/db-init/*.sh added to the shellcheck command (PR #345 review, findings 2 and 6; brief changed in PR #374)
+- 2026-12-09 (orchestrator): Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): the dry run found a defect, restore.sh cannot restore the current schema (pg_restore cannot set the owner of the curated views). The fix is the separate bug AIAD-458. This task merges with the failing step 5 on record; Done-when item 1 and the end-to-end check move to AIAD-458.
