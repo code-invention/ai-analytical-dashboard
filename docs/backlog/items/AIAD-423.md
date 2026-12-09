@@ -47,7 +47,7 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-423.md` · ≈110 lines · ≈0.5M
 - `frontend/src/features/data-sources/TeamosChoice.tsx`, `FirstImportStep.tsx`, `StepParts.tsx` (only if the step needs the saved filters), `sync-strings.ts`.
 - `frontend/src/components/ui/card.tsx` (`headingProps` type).
 - `frontend/src/features/data-sources/connect-dialog.test.tsx`, `sync-import.test.tsx`.
-- Not `ConnectDialog.tsx` line 290 (the secret field `autocomplete` waits for the Tech Lead: AIAD-435).
+- `frontend/src/features/data-sources/ConnectDialog.tsx`: only the `StepProps` pass-through of the saved filters, if the step needs it. Not the secret field at line 290 (its `autocomplete` waits for the Tech Lead: AIAD-435).
 
 ## Dependencies
 - AIAD-374

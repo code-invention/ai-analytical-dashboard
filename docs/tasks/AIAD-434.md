@@ -42,7 +42,7 @@ The Admin API has one way to store source credentials: the connect API (`POST /a
 ## Done when
 - [ ] `PUT /api/admin/connectors/{source}/credentials` answers 405 (or 404) and stores nothing; `docs/api/openapi.yaml` has no such operation (REQ-002).
 - [ ] Every credential rule that the old tests proved is proved by a connect API test or by the helper-based tests: Admin only, tenant scope, no secret in a response, a column or an audit row, the base URL allow-list, the replace of a second save, the TeamOS-to-Notion name (REQ-002, REQ-070). The PR body has the list.
-- [ ] No test calls the old endpoint (`grep -rn "/credentials\"\|put(CREDS" backend/tests` shows only the DELETE of AIAD-381 and the 405 test).
+- [ ] No test calls the old endpoint (`grep -rn "/credentials\"\|put(CREDS" backend/tests` shows only the line that defines `CREDS`, the DELETE calls of AIAD-381 and the 405 test).
 - [ ] The eight importers of `admin.test_credentials` still import.
 - [ ] `docs/runbook.md` says how an Admin stores the access.
 - [ ] Tests carry `@pytest.mark.req(...)`, so `node scripts/trace.mjs` links them; coverage >= 80% on changed lines.

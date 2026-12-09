@@ -51,7 +51,7 @@ The backend tests that only need stored credentials as a set-up store them with 
 
 ## Done when
 - [ ] `backend/tests/admin/credentials_helper.py` has `seed_credentials`, with a test that a seeded credential decrypts with the test key and a seeded MOCO credential has its `baseUrl` in the connector config (REQ-002, REQ-070).
-- [ ] The 16 set-up call sites (or the sites that the new search finds) use the helper; `grep -rn "put(CREDS\|/credentials\"" backend/tests` shows only the 13 endpoint tests.
+- [ ] The 16 set-up call sites (or the sites that the new search finds) use the helper; `grep -rn "put(CREDS\|/credentials\"" backend/tests` shows only the 13 endpoint calls and the line that defines `CREDS`.
 - [ ] The eight importers of `admin.test_credentials` still import without change in meaning.
 - [ ] Tests carry `@pytest.mark.req(...)`, so `node scripts/trace.mjs` links them; coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/admin` with `AIAD_TEST_DATABASE_URL` set.

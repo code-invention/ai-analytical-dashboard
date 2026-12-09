@@ -27,7 +27,7 @@ Requirements: REQ-002, REQ-070 · Risk: risk:medium (tests only; no production c
 
 ## Acceptance checks
 - Given a credential seeded with the helper, then it decrypts with the test key, and a MOCO credential has its `baseUrl` in the connector config (REQ-002, REQ-070).
-- No set-up call of the old endpoint is left: `grep -rn "put(CREDS\|/credentials\"" backend/tests` shows only the 13 endpoint tests.
+- No set-up call of the old endpoint is left: `grep -rn "put(CREDS\|/credentials\"" backend/tests` shows only the 13 endpoint calls and the line that defines `CREDS`.
 - The assertion count of each changed test is unchanged (an audit-row count that the set-up no longer adds is listed in the PR body).
 - End-to-end check: `cd backend && uv run pytest -q tests/admin` with `AIAD_TEST_DATABASE_URL` set.
 
