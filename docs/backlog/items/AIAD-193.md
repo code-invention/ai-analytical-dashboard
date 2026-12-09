@@ -2,7 +2,7 @@
 key: AIAD-193
 type: task
 title: Add server-side CSV export with formula escaping
-status: ready
+status: in_progress
 parent: AIAD-37
 labels:
   - backend
@@ -37,3 +37,5 @@ Decision before start (Tech Lead, added 2026-12-09): does the export request car
 - 2026-12-09 (planner): brief approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (planner): decision before start added to the brief: the export request carries the table filter and sort, or not (REQ-025 criterion 2); Tech Lead decides, Orchestrator recommends yes (PR #327 review round 2)
+- 2026-12-09 (orchestrator): Decision before start: option (a), the export request carries tableFilter and sort (Orchestrator recommendation, taken under the Tech Lead's standing instruction of 2026-12-09)
+- 2026-12-09 (backend-engineer): ready -> in_progress
