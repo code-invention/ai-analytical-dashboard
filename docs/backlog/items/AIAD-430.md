@@ -3,7 +3,7 @@ key: AIAD-430
 type: bug
 title: "CI: the e2e-stack job sometimes hangs in the apt step of the browser OS
   dependencies"
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -55,3 +55,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-430.md` · ≈40 lines · ≈0.5M 
 - 2026-12-09 (devops-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): in_progress -> in_review
 - 2026-12-09 (orchestrator): PR #357
+- 2026-12-09 (orchestrator): in_review -> done
