@@ -258,6 +258,7 @@ it.each([
 
 it.each([
   [403, 'Only an Admin can do this.'],
+  [404, /cannot find this source/],
   [422, 'AIAD cannot save this selection. Choose again.'],
   [500, 'AIAD could not save the selection. Try again in a moment.'],
 ])('[REQ-091] a save that answers %s shows a plain message and stays on step 3', async (status, text) => {
@@ -267,6 +268,25 @@ it.each([
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
   expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+});
+
+it('[REQ-091] "Continue setup" shows the saved projects database as selected and saves it without a removal warning', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: 'id-1' } })],
+    { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: false }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('radio', { name: /Database 2/ })).toBeChecked();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1' } }]);
+});
+
+it('[REQ-091] a saved database that the list does not hold is not selected', async () => {
+  setup([card('teamos', { filters: { projectsDatabaseId: OLD } })], { [LIST]: databases(3) }, { source: 'teamos', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  for (const radio of await within(dialog).findAllByRole('radio')) expect(radio).not.toBeChecked();
 });
 
 it('[REQ-091] [REQ-076] a changed TeamOS database asks first; "Keep editing" returns the focus to the first field; the save follows the confirmation', async () => {
@@ -417,6 +437,7 @@ it.each([
 it.each([
   [409, /cannot start the import/],
   [403, 'Only an Admin can do this.'],
+  [422, /cannot start the import for this source/],
   [500, 'AIAD could not start the import. Try again in a moment.'],
 ])('[REQ-092] "Finish" that answers %s shows a plain message and keeps the dialog open', async (status, text) => {
   setup([card('hubspot')], { [WINDOW]: outside, [SYNC('hubspot')]: ok({}, status) });
@@ -687,6 +708,31 @@ it('[REQ-091] the Jira save is sorted: the same set in another click order sends
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText('The first import starts now.');
   expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB'] } }]);
+});
+
+it.each([
+  ['scheduled', { state: 'scheduled', runAfter: '2026-12-08T17:00:00Z' }],
+  ['running', { state: 'running', runAfter: null }],
+  ['succeeded', { state: 'succeeded', runAfter: null }],
+])('[REQ-092] a %s import with a failed window request shows "Finish", not "Close", and "Finish" closes the dialog as finished', async (_name, firstImport) => {
+  const { writes, onClose } = setup(
+    [card('hubspot', { firstImport } as Partial<Connector>)],
+    { [WINDOW]: ok({}, 500) },
+    { source: 'hubspot', startAt: 'import' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('AIAD could not read the import time. Try again in a moment.')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  expect(onClose).toHaveBeenCalledWith(true);
+  expect(writes()).toEqual([]);
+});
+
+it('[REQ-092] a failed window request with no import queued shows "Close"', async () => {
+  setup([card('hubspot')], { [WINDOW]: ok({}, 500) }, { source: 'hubspot', startAt: 'import' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(/could not read the import time/)).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Finish' })).not.toBeInTheDocument();
 });
 
 it('[REQ-092] inside business hours a scheduled import offers no "Start now"; a failed one does', async () => {

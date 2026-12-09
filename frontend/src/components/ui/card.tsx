@@ -26,7 +26,7 @@ type CardHeaderProps = Omit<React.ComponentProps<'div'>, 'title'> & {
   actions?: React.ReactNode;
   headingLevel?: 2 | 3 | 4;
   // For example an id and tabIndex so the page can move the focus to the heading.
-  headingProps?: React.ComponentProps<'h2'>;
+  headingProps?: Omit<React.ComponentProps<'h2'>, 'className'>;
 };
 
 // One title, at most one meta line, actions on the right (the design system allows two).

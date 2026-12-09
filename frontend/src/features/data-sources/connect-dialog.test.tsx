@@ -112,7 +112,7 @@ it('[REQ-089] step 1 shows only the fields of the source, each with help text an
     expect(dialog.querySelectorAll('input')).toHaveLength(labels.length);
     for (const label of labels) {
       const input = within(dialog).getByLabelText(label);
-      expect(input.getAttribute('autocomplete')).toMatch(/^(off|new-password)$/);
+      expect(input.getAttribute('autocomplete')).toBe('new-password');
       if (input.getAttribute('name') === 'secret') expect(input).toHaveAttribute('data-1p-ignore');
       expect(input).toHaveAccessibleDescription(/\S/);
     }
@@ -186,6 +186,7 @@ it('[REQ-089] a server 422 shows its message by the field and the dialog stays o
   expect(await within(dialog).findByText('This address is not allowed.')).toBeInTheDocument();
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
   expect(within(dialog).getByLabelText('API key')).toHaveValue('key');
+  await waitFor(() => expect(within(dialog).getByLabelText('MOCO address')).toHaveFocus());
 });
 
 it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test again" retries', async () => {
