@@ -2,7 +2,7 @@
 key: AIAD-449
 type: task
 title: Wire the fair-share limiter into the chat entry and return 429 with Retry-After
-status: in_progress
+status: in_review
 parent: AIAD-93
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - risk:medium
 estimate: S
 rank: 3171
+pr: "366"
 ---
 ## Goal
 A `FairShareLimiter` in the `api` process guards each provider call of a chat turn: a tenant over its fair share gets HTTP 429 with a `Retry-After` header, and `AI_PROVIDER_TPM_LIMIT` turns the limiter on.
@@ -34,3 +35,5 @@ Brief: [docs/tasks/AIAD-449.md](../../tasks/AIAD-449.md) · Requirements: REQ-08
 - 2026-12-09 (backend-engineer): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09: PR #366
