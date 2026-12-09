@@ -1,7 +1,7 @@
 # AIAD-226: Index Jira issue summaries and descriptions for selected projects, never TAL (Could)
 
 **Story:** AIAD-35 · **Requirement IDs:** REQ-023, REQ-004 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:high — Free text with personal data sent to the AI provider. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Free text with personal data sent to the AI provider. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-145, AIAD-134
 **Branch:** `feat/AIAD-226-jira-text-index` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`), ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)
@@ -31,5 +31,5 @@ The index pipeline adds Jira issue summaries and descriptions of selected projec
 - [ ] Given TAL, when the index runs, then nothing from it is indexed.
 - [ ] Tests: Integration tests; names contain REQ-023. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-023")`, or `REQ-023` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/knowledge/test_jira_index.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-226 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

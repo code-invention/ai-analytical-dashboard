@@ -34,5 +34,5 @@ A `connectors/github` module implements the contract for repositories, pull requ
 - [ ] The PII inventory in `docs/architecture.md` lists the stored PR and commit author fields.
 - [ ] Tests: Integration tests with synthetic fixtures; names contain REQ-045. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-045")`, or `REQ-045` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/github`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-190 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

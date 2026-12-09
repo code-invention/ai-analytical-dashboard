@@ -1,7 +1,7 @@
 # AIAD-213: Load and run the management evaluation set per onboarded tenant on Staging
 
 **Story:** AIAD-92 · **Requirement IDs:** REQ-080, REQ-041, REQ-078 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:high — Real management questions and answers on Staging. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Real management questions and answers on Staging. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-172, AIAD-174, AIAD-150
 **Scope note (MOCO scope, Management 2026-11-30):** Management questions on deferred metrics (utilization, budget burn, revenue, revenue forecast, project margin, unbilled hours) expect the answer that AIAD does not have this data yet (OQ-48 decided, Tech Lead 2026-11-30).
 **Branch:** `feat/AIAD-213-management-eval-set-staging` off `development`
@@ -34,5 +34,5 @@
 - [ ] Given a Staging deploy, when it ends, then each onboarded tenant has a management-set result, score >= 90% to pass (REQ-080).
 - [ ] Tests: Unit tests with a synthetic case file; names contain REQ-080. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-080")`, or `REQ-080` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/eval/test_import_cases.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-213 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

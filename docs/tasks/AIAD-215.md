@@ -1,7 +1,7 @@
 # AIAD-215: Write the encrypted nightly backup script and the restore procedure
 
 **Story:** AIAD-73 · **Requirement IDs:** REQ-061, REQ-074, REQ-063 · **Labels:** devops · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:high — Production data backups. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Production data backups. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-108
 **Branch:** `feat/AIAD-215-backup-script-restore-runbook` off `development`
 **ADRs:** ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`), ADR-009 (`project/decisions/adr-009-app-secrets-on-the-vm.md`)
@@ -34,5 +34,5 @@
 - [ ] Given 30 daily files, when retention runs, then 14 daily and 8 weekly remain.
 - [ ] Tests: Script tests with stubs; names contain REQ-061. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-061")`, or `REQ-061` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `bats deploy/tests || (cd deploy && python -m pytest -q tests)`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-215 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
