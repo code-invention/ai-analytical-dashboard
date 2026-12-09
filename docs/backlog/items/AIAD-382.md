@@ -42,3 +42,4 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): 2026-12-09 Orchestrator: one PR over 400 lines accepted (Manage, cleanup and Jira removal belong together)
