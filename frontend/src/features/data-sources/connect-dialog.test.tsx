@@ -112,8 +112,9 @@ it('[REQ-089] step 1 shows only the fields of the source, each with help text an
     expect(dialog.querySelectorAll('input')).toHaveLength(labels.length);
     for (const label of labels) {
       const input = within(dialog).getByLabelText(label);
-      expect(input.getAttribute('autocomplete')).toBe('new-password');
-      if (input.getAttribute('name') === 'secret') expect(input).toHaveAttribute('data-1p-ignore');
+      const secret = input.getAttribute('name') === 'secret';
+      expect(input.getAttribute('autocomplete')).toBe(secret ? 'new-password' : 'off');
+      if (secret) expect(input).toHaveAttribute('data-1p-ignore');
       expect(input).toHaveAccessibleDescription(/\S/);
     }
     expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();

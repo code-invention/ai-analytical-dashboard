@@ -722,7 +722,8 @@ it.each([
   );
   const dialog = await screen.findByRole('dialog');
   expect(await within(dialog).findByText('AIAD could not read the import time. Try again in a moment.')).toBeInTheDocument();
-  expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  // Only the close button of the dialog header is left; the footer "Close" is gone.
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
   expect(onClose).toHaveBeenCalledWith(true);
   expect(writes()).toEqual([]);
@@ -733,6 +734,7 @@ it('[REQ-092] a failed window request with no import queued shows "Close"', asyn
   const dialog = await screen.findByRole('dialog');
   expect(await within(dialog).findByText(/could not read the import time/)).toBeInTheDocument();
   expect(within(dialog).queryByRole('button', { name: 'Finish' })).not.toBeInTheDocument();
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
 });
 
 it('[REQ-092] inside business hours a scheduled import offers no "Start now"; a failed one does', async () => {
