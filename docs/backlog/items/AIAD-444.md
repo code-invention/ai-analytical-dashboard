@@ -3,7 +3,7 @@ key: AIAD-444
 type: task
 title: Prove the backup and restore scripts on a real PostgreSQL 16 container
   and add them to the CI shellcheck step
-status: in_review
+status: done
 parent: AIAD-73
 labels:
   - devops
@@ -40,3 +40,4 @@ The change in `.github/workflows/ci.yml` is a workflow path: the engineer commit
 - 2026-12-09 (planner): brief: ci.yml is an always-check path; deploy/db-init/*.sh added to the shellcheck command (PR #345 review, findings 2 and 6; brief changed in PR #374)
 - 2026-12-09 (orchestrator): Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): the dry run found a defect, restore.sh cannot restore the current schema (pg_restore cannot set the owner of the curated views). The fix is the separate bug AIAD-458. This task merges with the failing step 5 on record; Done-when item 1 and the end-to-end check move to AIAD-458.
 - 2026-12-09 (orchestrator): in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
