@@ -84,7 +84,9 @@ test('[REQ-028] [REQ-076] a dialog opened over the panel is not covered by it', 
   await page.getByRole('button', { name: /Show records for hours/ }).click();
   const panel = page.getByRole('dialog', { name: 'Records: Hours billed' });
   await expect(panel).toBeVisible();
-  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  // The panel covers the Share button at this width, so open the dialog with the keyboard.
+  await page.getByRole('button', { name: 'Share', exact: true }).focus();
+  await page.keyboard.press('Enter');
   const share = page.getByRole('dialog', { name: 'Share this dashboard' });
   await expect(share).toBeVisible();
   // A real click on a control in the right half of the dialog: it works only when the dialog is on top of the panel.
