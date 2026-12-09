@@ -2,7 +2,7 @@
 key: AIAD-211
 type: task
 title: Add the tenant onboarding checklist that blocks real connections until complete
-status: ready
+status: in_progress
 parent: AIAD-97
 labels:
   - backend
@@ -42,3 +42,4 @@ Brief: [docs/tasks/AIAD-211.md](../../tasks/AIAD-211.md) · Requirements: REQ-08
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q6 (a): stays in sprint 3. Planner: scope widened with the REQ-085 changes of 2026-12-07 (data steps, live tenant migration).
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
