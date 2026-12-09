@@ -8,7 +8,6 @@ parent: AIAD-56
 labels:
   - backend
   - risk:high
-  - sprint-3
 estimate: M
 rank: 3390
 ---
@@ -35,3 +34,4 @@ Brief: [docs/tasks/AIAD-189.md](../../tasks/AIAD-189.md) · Requirements: REQ-04
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:high, RLS and PII checks added (PR #6 review round 3)
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q7: moved to sprint 3 (rank 3390).
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: the Claude connector is not needed now. The item leaves sprint 3 (label removed) and stays in the backlog behind AIAD-188.

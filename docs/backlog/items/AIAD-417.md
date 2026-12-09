@@ -62,4 +62,6 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-417.md` · ≈340 lines · ≈1.3M
 - 2026-12-08 (orchestrator): created
 - 2026-12-09 (planner): body extended from the PR #299 review, round 3: race 3 (link and delete deadlock when a pending suggestion names the record) and the wrong code comment in migration 0042
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
+- 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): backlog -> in_progress

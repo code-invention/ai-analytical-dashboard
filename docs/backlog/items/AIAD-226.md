@@ -3,19 +3,18 @@ key: AIAD-226
 type: task
 title: Index Jira issue summaries and descriptions for selected projects, never
   TAL (Could)
-status: ready
+status: backlog
 parent: AIAD-35
 labels:
   - backend
   - risk:high
-  - sprint-3
 estimate: S
 rank: 3360
 ---
 ## Goal
 The index pipeline adds Jira issue summaries and descriptions of selected projects with client, project, source and date tags; TAL is never indexed; comments stay live-only (OQ-08).
 
-Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-023, REQ-004 · Sprint: 3 · Branch: `feat/AIAD-226-jira-text-index`
+Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-023, REQ-004 · Sprint: none (left sprint 3 on 2026-12-09, Tech Lead) · Branch: `feat/AIAD-226-jira-text-index`
 
 ## Areas likely touched
 - `backend/src/aiad/knowledge/index_job.py` (Jira source)
@@ -34,3 +33,5 @@ Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: Code Invention does not use Jira, and the need of the other tenants is not known yet. The item leaves sprint 3 (label removed) and stays in the backlog (Could).
+- 2026-12-09 (orchestrator): ready -> backlog
