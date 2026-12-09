@@ -3,7 +3,7 @@ key: AIAD-342
 type: task
 title: Fix the flaky local Vitest tests of Client 360, the clients list and the
   dashboard filters
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - frontend
@@ -42,3 +42,5 @@ Requirements: REQ-024, REQ-027, REQ-030, REQ-076 · Sprint: 3
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (planner): AIAD-328 is deleted (replaced by AIAD-441 for the E2E grid test). Its Vitest note: frontend/src/features/metrics/metrics.test.tsx also failed once under local load on 2026-12-04 (REQ-020); check it in the same repeated runs.
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09 (frontend-engineer): PR: https://github.com/code-invention/ai-analytical-dashboard/pull/356
