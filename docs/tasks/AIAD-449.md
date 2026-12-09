@@ -28,12 +28,16 @@ A `FairShareLimiter` in the `api` process guards each provider call of a chat tu
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
 
+- The limiter has no lock: `acquire` runs only on the event loop (an `async` route; no sync route, no `run_in_threadpool`).
+- `acquire` raises `ValueError` for `tokens > limit`. The wiring maps an oversized estimate to a defined response, not a 500: it caps the estimate at the limit (the provider budget is the hard bound) and logs a warning without content. Document this in the PR.
+
 ## Out of scope
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
 - [ ] Given `AI_PROVIDER_TPM_LIMIT` is not set, when a chat turn runs, then the limiter is off and no request is refused (REQ-081).
 - [ ] Given two tenants under contention through the API, when one tenant is over its share, then it gets 429 with a `Retry-After` header and the standard error body, and the other tenant is served (REQ-081).
+- [ ] Given a token estimate above `AI_PROVIDER_TPM_LIMIT`, when a chat turn runs, then the estimate is capped at the limit and the response is not a 500 (REQ-081).
 - [ ] Tests: Unit tests with a fake clock; names contain REQ-081. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-081")`, or `REQ-081` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q -k req_081`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.

@@ -4,7 +4,9 @@ In-process sliding window (ADR-006: one api process). A tenant is active when it
 granted or refused, inside the window. With n active tenants the share is limit / n. A request is
 granted only when both hold: the tenant stays inside its share, and the window total stays inside
 the limit. So the window total never goes above the limit. The share of idle tenants is lent
-through n: a lone tenant can use the full limit.
+through n: a lone tenant can use the full limit. Every tenant with a request in the window counts
+as active, so the unused share of a lightly active tenant is not lent; only the share of fully
+idle tenants is.
 
 A request above the share is refused while other tenants are active. A request above the limit
 raises ValueError.
@@ -67,22 +69,27 @@ class FairShareLimiter:
         mine = sum(t for _, name, t in self._grants if name == tenant)
         total = sum(t for _, _, t in self._grants)
         if mine + tokens > share or total + tokens > self._limit:
-            raise FairShareExceeded(tenant, self._retry_after(tenant, tokens, share, now))
+            raise FairShareExceeded(tenant, self._retry_after(tenant, tokens, now))
         self._grants.append((now, tenant, tokens))
 
-    def _retry_after(self, tenant: str, tokens: int, share: float, now: float) -> float:
-        """Lower bound: earliest time both rules hold if no other grant happens.
+    def _retry_after(self, tenant: str, tokens: int, now: float) -> float:
+        """Lower bound: earliest time both rules hold if no new request arrives.
 
-        Uses the share of now; later idle tenants would only raise it.
+        Replays the two events that help the tenant, in time order: a grant leaves the window,
+        and the last request of another tenant leaves the window (n drops, the share rises).
+        The requesting tenant stays active.
         """
-        mine = sum(t for _, name, t in self._grants if name == tenant)
-        total = sum(t for _, _, t in self._grants)
-        ready = now
-        for at, name, granted in self._grants:
-            if mine + tokens <= share and total + tokens <= self._limit:
-                break
-            ready = at + self._window
-            total -= granted
-            if name == tenant:
-                mine -= granted
-        return max(ready - now, 1.0)
+        grants = list(self._grants)
+        others = {t: seen for t, seen in self._last_request.items() if t != tenant}
+        times = sorted(
+            {at + self._window for at, _, _ in grants} | {s + self._window for s in others.values()}
+        )
+        for when in times:
+            horizon = when - self._window
+            kept = [g for g in grants if g[0] > horizon]
+            n = 1 + sum(1 for seen in others.values() if seen > horizon)
+            mine = sum(t for _, name, t in kept if name == tenant)
+            total = sum(t for _, _, t in kept)
+            if mine + tokens <= self._limit / n and total + tokens <= self._limit:
+                return max(when - now, 1.0)
+        return self._window

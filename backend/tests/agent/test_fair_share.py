@@ -24,23 +24,23 @@ def test_req_081_three_unequal_tenants_each_get_a_third_and_total_stays_in_limit
     clock = FakeClock()
     limit = 300
     limiter = FairShareLimiter(limit, clock=clock)
-    # unequal demand, every tenant above its share of 100 per window: a asks most, c least
-    demand = [("a", 30)] * 6 + [("b", 20)] * 2 + [("c", 10)]
+    # unequal request sizes that divide the share of 100; every tenant asks at every tick
+    sizes = {"a": 25, "b": 20, "c": 10}
     granted: list[tuple[float, str, int]] = []
-    for i in range(1000):
-        tenant, tokens = demand[i % len(demand)]
-        got = _try(limiter, tenant, tokens)
-        if got:
-            granted.append((clock.now, tenant, got))
+    for _ in range(400):
+        for tenant, tokens in sizes.items():
+            got = _try(limiter, tenant, tokens)
+            if got:
+                granted.append((clock.now, tenant, got))
         clock.now += 0.5
     windows = {int((at - 1000.0) // 60) for at, _, _ in granted}
-    # skip the first window (ramp-up while the tenants arrive)
+    # skip the first and the last, partial window
     for w in sorted(windows)[1:-1]:
         in_window = [(t, n) for at, t, n in granted if int((at - 1000.0) // 60) == w]
         per = {t: sum(n for x, n in in_window if x == t) for t in "abc"}
         assert sum(per.values()) <= limit
         for t in "abc":
-            assert per[t] >= limit / 3 - 30, (w, per)  # allow one whole request
+            assert per[t] >= limit / 3, (w, per)
     # sliding-window check at every grant
     for at, _, _ in granted:
         assert sum(n for a2, _, n in granted if at - 60 < a2 <= at) <= limit
@@ -153,3 +153,18 @@ def test_req_081_tokens_must_be_positive_and_within_the_limit(tokens: int) -> No
 def test_req_081_limit_must_be_positive() -> None:
     with pytest.raises(ValueError):
         FairShareLimiter(0)
+
+
+@pytest.mark.req("REQ-081")
+def test_req_081_retry_after_counts_the_other_tenant_leaving_the_window() -> None:
+    clock = FakeClock()
+    limiter = FairShareLimiter(100, clock=clock)
+    limiter.acquire("b", 10)
+    clock.now += 50
+    limiter.acquire("a", 40)
+    clock.now += 5
+    with pytest.raises(FairShareExceeded) as err:
+        limiter.acquire("a", 20)  # share 50, a holds 40; b leaves at +5, then the share is 100
+    assert err.value.retry_after == pytest.approx(5)
+    clock.now += err.value.retry_after
+    limiter.acquire("a", 20)
