@@ -68,3 +68,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09: PR #371
 - 2026-12-09: No Artifact tool in this run: design.url and design.design_system_url were not read. Used existing Alert and Button components with semantic tokens (Orchestrator decision).
+- 2026-12-09 (orchestrator): Review finding 3: the design Artifact was not read. The read failed. Under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), the build uses the board PNG files and the existing components, with no new style.
