@@ -55,4 +55,6 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-424.md` · ≈160 lines · ≈1.3M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
+- 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): backlog -> in_progress
