@@ -2,7 +2,7 @@
 and created by the `dashboards.seed` job (AIAD-377).
 
 The owner is a system user without roles, so nobody edits the dashboard. Every Management user
-of the tenant gets a view-only share. Run the command again to share it with new users.
+of the tenant gets a view-only share. A new one gets it at the first sign-in (AIAD-386).
 """
 
 import json
