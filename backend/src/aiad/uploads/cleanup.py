@@ -1,7 +1,8 @@
 """Delete unconfirmed upload originals after 7 days (OQ-33, REQ-046).
 
 A daily job per tenant removes the file and sets `file_deleted_at`. The row stays as a record.
-The confirmed path (original deleted after the mapping) belongs to AIAD-197.
+A confirmed upload deletes its file at once (AIAD-197); a `loaded` row that still has a file
+(a failed delete) is picked up here at the next run.
 """
 
 import time
@@ -24,8 +25,8 @@ logger = structlog.get_logger()
 _TENANTS = text("SELECT app.worker_tenants()")
 _EXPIRED = text(
     "SELECT id, storage_name FROM app.upload WHERE file_deleted_at IS NULL"
-    " AND status IN ('received', 'mapping_proposed')"
-    " AND created_at < now() - make_interval(days => :days) ORDER BY created_at"
+    " AND (status = 'loaded' OR (status IN ('received', 'mapping_proposed')"
+    " AND created_at < now() - make_interval(days => :days))) ORDER BY created_at"
 )
 _MARK = text("UPDATE app.upload SET file_deleted_at = now() WHERE id = :id")
 

@@ -2,7 +2,7 @@
 key: AIAD-197
 type: task
 title: Propose and confirm the column mapping of an upload with never-store warnings
-status: ready
+status: in_progress
 parent: AIAD-59
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:medium -> risk:high; masking, confirm/save, dropped-column and file-deletion checks added (AIAD-230, PR #6 review finding 1)
 - 2026-12-09: backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
