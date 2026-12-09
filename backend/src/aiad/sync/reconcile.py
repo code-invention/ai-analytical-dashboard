@@ -33,6 +33,7 @@ from aiad.admin.excluded_pages import SOURCE as TEAMOS_SOURCE
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.metrics.refresh import refresh_hours, refresh_issues
 from aiad.sync.backfill import OpenConnector
+from aiad.sync.connector_config import source_paused
 from aiad.sync.queue import Job
 from aiad.sync.raw_writer import WriteCounts
 from aiad.sync.runs import record_run
@@ -373,8 +374,11 @@ def make_reconcile_handler(
 ) -> Handler:
     """The `sync.reconcile` handler; it runs its own transactions, not the job session."""
 
-    async def handle(_: AsyncSession, job: Job) -> None:
+    async def handle(session: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
+        # A job queued before a pause ends here, before any source request (REQ-095).
+        if await source_paused(session, source):
+            return
         try:
             await run_reconcile(
                 engine,

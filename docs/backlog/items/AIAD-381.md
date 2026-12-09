@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-381.md](../../tasks/AIAD-381.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-09: backlog -> in_progress
+- 2026-12-09: Orchestrator decision 2026-12-09 (Tech Lead confirmation before the merge): migration 0046 adds the DELETE grant and admin_delete policy on app.connector_credential for aiad_app, because 0011 granted no DELETE and the check 'credential row is gone' cannot pass without it. The deprecated PUT /{source}/credentials is NOT removed in this PR (size split); a follow-up item removes it and moves the test set-up to a helper.

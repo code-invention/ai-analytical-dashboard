@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
+from aiad.sync.connector_config import source_paused
 from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.hooks import HOOKS, SourceHooks, close_run
 from aiad.sync.queue import Job, enqueue
@@ -228,8 +229,11 @@ def make_backfill_handler(engine: AsyncEngine, open_connector: OpenConnector) ->
     session the worker passes is not used: one transaction around a whole backfill would
     commit nothing until the end."""
 
-    async def handle(_: AsyncSession, job: Job) -> None:
+    async def handle(session: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
+        # A job queued before a pause ends here, before any source request (REQ-095).
+        if await source_paused(session, source):
+            return
         await run_backfill(engine, job.tenant_id, source, open_connector)
 
     return handle

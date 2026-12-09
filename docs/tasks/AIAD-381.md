@@ -21,7 +21,8 @@ An Admin pauses, resumes or removes the access of a source through the API. Remo
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- No migration.
+- Migration 0046 adds the DELETE grant and the `admin_delete` policy on `app.connector_credential` for `aiad_app` (0011 granted SELECT, INSERT and UPDATE only). The "credential row is gone" check cannot pass without it. Orchestrator 2026-12-09, Tech Lead confirmation before the merge.
+- Out of this PR: removing the deprecated `PUT /{source}/credentials` (a follow-up item removes it and moves the test set-up to a helper).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). The repository is public: no real tenant name, host name, ID, person name or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400 lines, stop and tell the Orchestrator.
 - Stack per ADR-001; no new runtime dependency without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.

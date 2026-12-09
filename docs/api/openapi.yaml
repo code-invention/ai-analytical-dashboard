@@ -867,7 +867,7 @@ paths:
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
-                does not belong to the source, and for areas or baseUrl (the credentials endpoint
+                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the credentials endpoint
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
@@ -912,6 +912,43 @@ paths:
         "404": { description: Unknown source }
         "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+    delete:
+      tags: [admin-connectors]
+      summary: Remove the stored access of a source and pause it (REQ-095)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Deletes the credential row and sets paused, so the scheduler queues no more runs and no
+        hourly failed run follows. Every stored record stays; enabled does not change. Connect
+        again to end the pause. Writes the audit row connector.access_removed (no secret).
+      responses:
+        "204": { description: Access removed and the source paused }
+        "404": { description: Unknown source }
+        "409": { description: The source has no stored access }
+  /api/admin/connectors/{source}/pause:
+    parameters: [{ $ref: "#/components/parameters/Source" }]
+    post:
+      tags: [admin-connectors]
+      summary: Pause the sync of a source (REQ-095)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Sets paused. The scheduler queues no job for the source, and a job queued before the
+        pause ends without a source request. Stored records and enabled do not change. Writes
+        the audit row connector.paused.
+      responses:
+        "204": { description: Paused (also when it was paused already) }
+        "404": { description: Unknown source }
+        "409": { description: The source has no stored access }
+  /api/admin/connectors/{source}/resume:
+    parameters: [{ $ref: "#/components/parameters/Source" }]
+    post:
+      tags: [admin-connectors]
+      summary: Resume the sync of a paused source (REQ-095)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: Clears paused; the next scheduler tick queues runs again. Writes the audit row connector.resumed.
+      responses:
+        "204": { description: Resumed (also when it was not paused) }
+        "404": { description: Unknown source }
+        "409": { description: The source has no stored access }
   /api/admin/connectors/{source}/connect:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
