@@ -201,6 +201,73 @@ async def test_req047_without_a_provider_the_default_mapping_is_returned(
     assert body["source"] == "default"
 
 
+def _set_cost_cap(url: str, cap: str) -> None:
+    owner = create_engine(url)
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.ai_cap (tenant_id, monthly_cost_cap_usd) VALUES (:t, :cap)"
+                " ON CONFLICT (tenant_id) DO UPDATE SET monthly_cost_cap_usd = :cap"
+            ),
+            {"t": T, "cap": cap},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO app.audit_event"
+                " (tenant_id, user_id, step_type, tool_name, cost_usd, status)"
+                " VALUES (:t, :u, 'model_call', 'upload_mapping_seed', 1, 'ok')"
+            ),
+            {"t": T, "u": USER},
+        )
+    owner.dispose()
+
+
+def _clear_cap(url: str) -> None:
+    owner = create_engine(url)
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM app.ai_cap WHERE tenant_id = :t"), {"t": T})
+        conn.execute(text("DELETE FROM app.audit_event WHERE tool_name = 'upload_mapping_seed'"))
+    owner.dispose()
+
+
+@pytest.mark.req("REQ-060")
+@pytest.mark.req("REQ-081")
+@pytest.mark.req("REQ-047")
+async def test_req060_req081_a_reached_cap_gives_the_default_mapping_and_no_model_call(
+    db: str, tmp_path: Path
+) -> None:
+    _set_cost_cap(db, "1")  # usage 1 of cap 1
+    model = FakeModel(json.dumps(GOOD))
+    try:
+        async with client_as(db, tmp_path, provider=model) as http:
+            upload = await _upload(http)
+            response = await http.get(f"/api/uploads/{upload}/mapping-proposal")
+    finally:
+        _clear_cap(db)
+    body = response.json()
+    assert response.status_code == 200
+    assert model.calls == []
+    assert body["source"] == "default"
+    assert "limit" in body["note"]
+    assert [c["type"] for c in body["columns"]] == ["text"] * 5
+    audit = _query(db, "SELECT 1 FROM app.audit_event WHERE tool_name = 'upload_mapping'")
+    assert audit == []
+
+
+@pytest.mark.req("REQ-060")
+async def test_req060_a_cap_not_reached_keeps_the_model_path(db: str, tmp_path: Path) -> None:
+    _set_cost_cap(db, "100")
+    model = FakeModel(json.dumps(GOOD))
+    try:
+        async with client_as(db, tmp_path, provider=model) as http:
+            upload = await _upload(http)
+            body = (await http.get(f"/api/uploads/{upload}/mapping-proposal")).json()
+    finally:
+        _clear_cap(db)
+    assert body["source"] == "model"
+    assert len(model.calls) == 1
+
+
 @pytest.mark.req("REQ-047")
 async def test_req047_no_pooled_connection_is_held_while_the_model_runs(
     db: str, tmp_path: Path

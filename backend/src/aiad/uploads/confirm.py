@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.agent.guard import CapReachedError
 from aiad.ai_provider import build_provider
 from aiad.audit.writer import AuditEvent, AuditWriter
 from aiad.auth.guards import ManagementContext
@@ -27,6 +28,12 @@ from aiad.auth.session import problem
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.uploads import mapping as m
 from aiad.uploads.storage import stored_path
+
+_NO_AI_NOTE = "The AI proposal is not available: names come from the header and every type is text."
+_CAP_NOTE = (
+    "The monthly AI limit of your organisation is reached, so there is no AI proposal:"
+    " names come from the header and every type is text. You can still map the columns by hand."
+)
 
 router = APIRouter(tags=["uploads"])
 log = structlog.get_logger()
@@ -100,8 +107,15 @@ async def mapping_proposal(
         if isinstance(error, FileNotFoundError):
             return _gone(instance)
         return problem(422, "Unreadable file", str(error), instance)
+    provider = _provider(request)
+    capped = False
+    if provider is not None:
+        try:  # before the model call; the check holds no connection afterwards
+            await request.app.state.cap_guard.ensure_under_cap(context)
+        except CapReachedError:
+            capped, provider = True, None
     started = time.monotonic()
-    columns, source, usage, failed = await m.propose(_provider(request), str(upload_id), sample)
+    columns, source, usage, failed = await m.propose(provider, str(upload_id), sample)
     if usage is not None or failed:
         await AuditWriter(request.app.state.engine).write(
             AuditEvent(
@@ -121,9 +135,7 @@ async def mapping_proposal(
         "uploadId": str(upload_id),
         "status": row.status,
         "source": source,
-        "note": None
-        if source == "model"
-        else "The AI proposal is not available: names come from the header and every type is text.",
+        "note": None if source == "model" else _CAP_NOTE if capped else _NO_AI_NOTE,
         "columns": [
             {
                 "index": i,
