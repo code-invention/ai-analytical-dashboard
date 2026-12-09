@@ -2,7 +2,7 @@
 key: AIAD-208
 type: task
 title: Add daily retention jobs for the audit log and chat sessions (12 months)
-status: ready
+status: in_progress
 parent: AIAD-94
 labels:
   - backend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-208.md](../../tasks/AIAD-208.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): Decisions (Orchestrator under the standing instruction of the Tech Lead, 2026-12-09): migration 0054 adds app.purge_audit(days) and app.purge_chat_sessions(days), both SECURITY DEFINER, EXECUTE for aiad_worker only; limits AUDIT_RETENTION_DAYS and CHAT_RETENTION_DAYS (365, validated >= 1); chat age is the last activity (updated_at); the daily job also calls app.purge_oauth_state() (AIAD-384 left the call open). Stacked on AIAD-197, AIAD-384 and AIAD-198.
