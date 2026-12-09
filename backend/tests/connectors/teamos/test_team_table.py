@@ -67,8 +67,19 @@ def _build_with_rows(
             return httpx.Response(200, json={"results": [project], "has_more": False})
         if path.endswith("/children"):
             calls.append(path)
-            body = rows if TABLE_ID.replace("-", "") in path.replace("-", "") else blocks
-            return httpx.Response(200, json={"results": body, "has_more": False})
+            if TABLE_ID.replace("-", "") not in path.replace("-", ""):
+                return httpx.Response(200, json={"results": blocks, "has_more": False})
+            start = int(request.url.params.get("start_cursor") or 0)
+            size = int(request.url.params["page_size"])
+            more = start + size < len(rows)
+            return httpx.Response(
+                200,
+                json={
+                    "results": rows[start : start + size],
+                    "has_more": more,
+                    "next_cursor": str(start + size) if more else None,
+                },
+            )
         if path.startswith("/v1/databases/"):
             return httpx.Response(200, json={"parent": {"type": "workspace", "workspace": True}})
         return httpx.Response(404)
@@ -122,6 +133,17 @@ async def test_req005_101_rows_give_100_and_a_long_cell_is_cut_to_200(
     team = _team(payload) or []
     assert len(team) == MAX_TEAM_ROWS
     assert len(team[0]["name"]) == MAX_CELL_LENGTH and team[0]["name"].endswith("…")
+
+
+@pytest.mark.req("REQ-011")
+@pytest.mark.req("REQ-005")
+async def test_req011_a_table_of_300_rows_makes_two_calls_and_keeps_100_rows(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    rows = [HEADER] + [_row("Dev", f"Person {i}", "r", "") for i in range(299)]
+    payload, calls = await _sync(router, _blocks(), rows)
+    assert len(_team(payload) or []) == MAX_TEAM_ROWS
+    assert len(calls) == 3  # the page blocks and at most two calls for the table
 
 
 @pytest.mark.req("REQ-030")

@@ -1976,7 +1976,7 @@ components:
                       team:
                         type: [array, "null"]
                         maxItems: 100
-                        description: "Rows of the Team table of the project page (Code Invention staff and client staff); null when the page has no Team table with a header row. Never the contact email; the cell check is a best-effort second control (the contact column is never read), and a cell that holds an email address is dropped (REQ-077). May name people"
+                        description: "Rows of the Team table of the project page (Code Invention staff and client staff); null when the page has no Team table with a header row. Never the contact email; the cell check is a best-effort second control (the contact column is never read), and a cell that holds an "@" anywhere is dropped (REQ-077). May name people"
                         items:
                           type: object
                           properties:

@@ -23,6 +23,7 @@ import structlog
 
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.connectors.teamos import mapping
+from aiad.safe_text import MAX_TEAM_ROWS
 from aiad.sync.access_check import AccessCheck, NotADatabaseError, Probe, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
@@ -236,7 +237,7 @@ class TeamOsConnector:
         }
 
     async def _read_blocks(
-        self, page_id: str, *, lenient: bool = False
+        self, page_id: str, *, lenient: bool = False, max_blocks: int | None = None
     ) -> tuple[list[Mapping[str, Any]], bool]:
         """The top-level blocks of a page, at most MAX_LIVE_BLOCK_PAGES pages; and a cut flag.
 
@@ -245,6 +246,7 @@ class TeamOsConnector:
         the result is no blocks (the sections become null, old text is not kept), the run
         continues and one warning holds the page ID only. Any other error (5xx, timeout, 429
         after the retries) raises and fails the run; the next run reads the page again.
+        With `max_blocks` the read stops as soon as it holds that many blocks (cut flag set).
         """
         blocks: list[Mapping[str, Any]] = []
         cursor: str | None = None
@@ -261,6 +263,8 @@ class TeamOsConnector:
             body = response.json()
             blocks.extend(body.get("results", []))
             cursor = body.get("next_cursor")
+            if max_blocks is not None and len(blocks) >= max_blocks:
+                return blocks[:max_blocks], bool(body.get("has_more"))
             if not body.get("has_more") or not cursor:
                 break
             truncated = fetched == MAX_LIVE_BLOCK_PAGES
@@ -291,7 +295,10 @@ class TeamOsConnector:
                 header = isinstance(body, Mapping) and body.get("has_column_header") is True
                 if table_id is None or not header:
                     return None
-                rows, _ = await self._read_blocks(table_id, lenient=True)
+                # The API keeps the header and MAX_TEAM_ROWS rows: one more row proves the cut.
+                rows, _ = await self._read_blocks(
+                    table_id, lenient=True, max_blocks=MAX_TEAM_ROWS + 1
+                )
                 return mapping.team_table(rows, True)
         return None
 
