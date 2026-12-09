@@ -1,7 +1,9 @@
 """Column mapping of an upload: proposal, never-store masking, confirm and load (AIAD-197)."""
 
+import asyncio
 import io
 import json
+import uuid
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
@@ -531,6 +533,15 @@ async def test_req077_the_load_functions_refuse_a_caller_without_management(
         ("Home Address", True),
         ("Adresse", True),
         ("Gehalt", True),
+        ("Gehälter", True),
+        ("Löhne", True),
+        ("Straße", True),
+        ("Wohnort", True),
+        ("PLZ", True),
+        ("\uff29\uff22\uff21\uff2e", True),  # fullwidth IBAN
+        ("Abwesenheit", True),
+        ("Fehlzeiten", True),
+        ("Bankverbindung", True),
         ("Monthly salary", True),
         ("Name", False),
         ("Hours", False),
@@ -546,6 +557,42 @@ def test_req077_never_store_names_in_german_and_english(header: str, flagged: bo
     ("value", "kind", "expected"),
     [
         ("12", "integer", 12),
+        ("9007199254740993", "integer", 9007199254740993),
+        ("12.0", "integer", 12),
+        ("1_000", "integer", None),
+        ("1_000", "number", None),
+        ("3,5", "number", 3.5),
+        ("3,5", "integer", None),
+        ("1.000,5", "number", None),
+        ("1,000.5", "number", None),
+        ("1e999", "number", None),
+        ("1,000", "number", None),
+        ("1.000", "number", None),
+        ("12.345.678", "integer", None),
+        ("-1,000", "integer", None),
+        ("1.500", "number", None),
+        ("1,5", "number", 1.5),
+        ("1000", "integer", 1000),
+        (1.234, "number", 1.234),
+        ("1e5000", "number", None),
+        ("1e1000000", "number", None),
+        ("-1e5000", "number", None),
+        ("1e5000", "integer", None),
+        ("1e1000000", "integer", None),
+        ("-1e5000", "integer", None),
+        ("9" * 4301, "number", None),
+        ("9" * 4301, "integer", None),
+        ("9223372036854775807", "integer", 9223372036854775807),
+        ("9223372036854775808", "integer", None),
+        ("1e19", "integer", None),
+        ("2024-01-015", "date", None),
+        ("2024-01-01 garbage", "date", None),
+        ("2024-01-01 10:30:00", "date", "2024-01-01"),
+        ("2024-01-01T10:30:00Z", "date", "2024-01-01"),
+        ("03.02.2001 08:15", "date", "2001-02-03"),
+        ("03.02.20011", "date", None),
+        ("2024-02-30", "date", None),
+        ("inf", "number", None),
         ("1.5", "integer", None),
         ("1.5", "number", 1.5),
         ("nan", "number", None),
@@ -561,3 +608,283 @@ def test_req077_never_store_names_in_german_and_english(header: str, flagged: bo
 )
 def test_req047_cells_convert_to_the_type_or_null(value: Any, kind: str, expected: Any) -> None:
     assert m.convert(value, kind) == expected  # type: ignore[arg-type]
+
+
+def _fake_iban() -> str:
+    # Built from parts, not a real account number.
+    return "XX" + "00" + " " + "FAKE" + " " + "0000" + " " + "0002"
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.req("REQ-069")
+async def test_req077_german_headers_are_masked_before_the_model_call(
+    db: str, tmp_path: Path
+) -> None:
+    header = "Gehälter,Straße,Wohnort,PLZ,\uff29\uff22\uff21\uff2e,Hours"
+    data = (header + "\nFAKE-PAY-1,Fake Weg 1,Fakestadt,00000,FAKE-ACC-1,3\n").encode()
+    model = FakeModel(
+        json.dumps({"columns": [{"name": f"c{i}", "type": "text"} for i in range(6)]})
+    )
+    async with client_as(db, tmp_path, provider=model) as http:
+        upload = await _upload(http, data)
+        body = (await http.get(f"/api/uploads/{upload}/mapping-proposal")).json()
+    assert [c["neverStore"] for c in body["columns"]] == [True] * 5 + [False]
+    sent = str(model.calls)
+    assert not any(v in sent for v in ("FAKE-PAY-1", "Fake Weg 1", "Fakestadt", "FAKE-ACC-1"))
+    assert model.calls[0][1]["content"].count(m.MASK) == 5
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.req("REQ-069")
+async def test_req077_an_iban_shaped_value_is_masked_and_warned_under_a_neutral_header(
+    db: str, tmp_path: Path
+) -> None:
+    value = _fake_iban()
+    data = f"Konto,Hours\n{value},3\n".encode()
+    model = FakeModel(json.dumps({"columns": [{"name": "k", "type": "text"}] * 2}))
+    async with client_as(db, tmp_path, provider=model) as http:
+        upload = await _upload(http, data)
+        body = (await http.get(f"/api/uploads/{upload}/mapping-proposal")).json()
+        put = await http.put(
+            f"/api/uploads/{upload}/mapping",
+            json=_confirm(
+                [{"index": 0, "name": "konto", "type": "text"}, {"index": 1, "drop": True}]
+            ),
+        )
+    assert [c["neverStore"] for c in body["columns"]] == [True, False]
+    assert body["columns"][0]["warning"] == m.WARNING
+    assert value not in str(model.calls)
+    assert [w["index"] for w in put.json()["warnings"]] == [0]
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_numbers_load_exactly_and_a_decimal_comma_is_read(
+    db: str, tmp_path: Path
+) -> None:
+    data = b"big;price;bad\n9007199254740993;3,5;1_000\n"
+    columns = [
+        {"index": 0, "name": "big", "type": "integer"},
+        {"index": 1, "name": "price", "type": "number"},
+        {"index": 2, "name": "bad", "type": "number"},
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http, data)
+        assert (
+            await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+        ).status_code == 200
+    row = _query(db, "SELECT data::text FROM core.dataset_row")[0][0]
+    assert json.loads(row) == {"big": 9007199254740993, "price": 3.5, "bad": None}
+    assert "9007199254740993" in row
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_a_corrupt_xlsx_gives_422_in_both_routes(db: str, tmp_path: Path) -> None:
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http, _real_xlsx(), "hours.xlsx")
+        _stored(tmp_path)[0].write_bytes(b"PK\x03\x04 not a real workbook")
+        get = await http.get(f"/api/uploads/{upload}/mapping-proposal")
+        put = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(KEEP))
+    assert (get.status_code, put.status_code) == (422, 422)
+
+
+def _real_xlsx() -> bytes:
+    book = Workbook()
+    book.active.append(["a", "b"])
+    book.active.append([1, 2])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_a_model_answer_without_choices_gives_the_default_mapping(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path, provider=FakeModel(IndexError("choices"))) as http:
+        upload = await _upload(http)
+        response = await http.get(f"/api/uploads/{upload}/mapping-proposal")
+    assert response.status_code == 200
+    assert response.json()["source"] == "default"
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_a_missing_file_gives_409_and_an_unreadable_file_gives_422(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        gone = await _upload(http)
+        broken = await _upload(http, b"x,y\n1,2\n", "other.csv")
+        files = {p.name: p for p in _stored(tmp_path)}
+        stored = {r[0]: r[1] for r in _query(db, "SELECT id::text, storage_name FROM app.upload")}
+        files[stored[gone]].unlink()
+        files[stored[broken]].write_bytes(b"")
+        results = [
+            (await http.get(f"/api/uploads/{gone}/mapping-proposal")).status_code,
+            (await http.put(f"/api/uploads/{gone}/mapping", json=_confirm(KEEP))).status_code,
+            (await http.get(f"/api/uploads/{broken}/mapping-proposal")).status_code,
+            (await http.put(f"/api/uploads/{broken}/mapping", json=_confirm(KEEP))).status_code,
+        ]
+    assert results == [409, 409, 422, 422]
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_two_concurrent_confirms_load_once_and_the_second_gets_409(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        url = f"/api/uploads/{upload}/mapping"
+        first, second = await asyncio.gather(
+            http.put(url, json=_confirm(KEEP)), http.put(url, json=_confirm(KEEP))
+        )
+    assert sorted((first.status_code, second.status_code)) == [200, 409]
+    assert _query(db, "SELECT count(*) FROM core.dataset")[0][0] == 1
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 2
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("roles", [("admin",), ()])
+async def test_req077_load_dataset_rows_refuses_a_caller_without_management(
+    db: str, roles: tuple[str, ...]
+) -> None:
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    with pytest.raises(DBAPIError, match="role management required"):
+        async with tenant_session(engine, TenantContext(T, USER, roles)) as session:
+            await session.execute(
+                text("SELECT core.load_dataset_rows(gen_random_uuid(), 0, '[]'::jsonb)")
+            )
+    await engine.dispose()
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    "call",
+    [
+        "core.create_upload_dataset(CAST(:d AS uuid), 'fake', '{}'::jsonb)",
+        "core.load_dataset_rows(CAST(:d AS uuid), 0, '[{\"a\": 1}]')",
+    ],
+)
+async def test_req077_the_load_functions_refuse_a_dataset_without_a_claimed_upload(
+    db: str, call: str
+) -> None:
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    context = TenantContext(T, USER, ("management",))
+    try:
+        with pytest.raises(DBAPIError, match="claimed upload"):
+            async with tenant_session(engine, context) as session:
+                await session.execute(text(f"SELECT {call}"), {"d": str(uuid.uuid4())})
+    finally:
+        await engine.dispose()
+    assert _query(db, "SELECT count(*) FROM core.dataset")[0][0] == 0
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 0
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_huge_numbers_load_as_null_and_the_confirm_answers_200(
+    db: str, tmp_path: Path
+) -> None:
+    data = ("a;b;c\n1e5000;1e1000000;" + "9" * 4301 + "\n").encode()
+    columns = [
+        {"index": 0, "name": "a", "type": "integer"},
+        {"index": 1, "name": "b", "type": "number"},
+        {"index": 2, "name": "c", "type": "integer"},
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http, data)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    row = _query(db, "SELECT data::text FROM core.dataset_row")[0][0]
+    assert json.loads(row) == {"a": None, "b": None, "c": None}
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_a_dropped_column_with_a_name_and_a_type_is_never_stored(
+    db: str, tmp_path: Path
+) -> None:
+    columns = [
+        {"index": 0, "name": "person", "type": "text"},
+        {"index": 1, "name": "iban_dropped", "type": "text", "drop": True},
+        {"index": 2, "name": "birthday_dropped", "type": "date", "drop": True},
+        {"index": 3, "name": "salary_dropped", "type": "number", "drop": True},
+        {"index": 4, "name": "hours", "type": "number"},
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    stored = _query(db, "SELECT data::text FROM core.dataset_row")
+    assert [json.loads(r[0]) for r in stored] == [
+        {"person": "Alpha Test", "hours": 3.5},
+        {"person": "Beta Test", "hours": 4},
+    ]
+    everything = str(
+        _query(db, "SELECT mapping::text, name FROM core.dataset")
+        + _query(db, "SELECT mapping::text FROM app.upload")
+        + _query(db, "SELECT data::text FROM core.dataset_row")
+        + [response.json()]
+    )
+    assert not any(v in everything for v in ("dropped", *FAKE_VALUES))
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_a_dropped_column_may_reuse_the_name_of_a_kept_column(
+    db: str, tmp_path: Path
+) -> None:
+    columns: list[dict[str, Any]] = [
+        {"index": 0, "name": "x", "type": "text", "drop": True},
+        {"index": 4, "name": "x", "type": "number"},
+        *({"index": i, "drop": True} for i in (1, 2, 3)),
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    rows = [json.loads(r[0]) for r in _query(db, "SELECT data::text FROM core.dataset_row")]
+    assert rows == [{"x": 3.5}, {"x": 4}]
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_a_file_removed_before_the_load_gives_409_and_no_dataset(
+    db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = m.read_sample
+
+    def read_then_remove(path: Path, kind: str) -> m.Sample:
+        sample = real(path, kind)
+        path.unlink()
+        return sample
+
+    monkeypatch.setattr(m, "read_sample", read_then_remove)
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(KEEP))
+    assert response.status_code == 409
+    assert _query(db, "SELECT count(*) FROM core.dataset")[0][0] == 0
+    assert [r[0] for r in _query(db, "SELECT status FROM app.upload")] == ["received"]
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_load_dataset_rows_refuses_an_overlapping_start_and_writes_nothing(
+    db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def keep_file(*_: Any) -> bool:  # the upload stays claimed, as before the file delete
+        return False
+
+    monkeypatch.setattr("aiad.uploads.confirm._delete_file", keep_file)
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        assert (
+            await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(KEEP))
+        ).status_code == 200
+    dataset = _query(db, "SELECT dataset_id::text FROM app.upload")[0][0]
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    try:
+        with pytest.raises(DBAPIError, match="exist already"):
+            async with tenant_session(engine, TenantContext(T, USER, ("management",))) as session:
+                await session.execute(
+                    text("SELECT core.load_dataset_rows(CAST(:d AS uuid), 0, '[{\"a\": 1}]')"),
+                    {"d": dataset},
+                )
+    finally:
+        await engine.dispose()
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 2

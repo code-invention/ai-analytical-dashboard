@@ -18,6 +18,7 @@ from aiad.admin.prebuilt_dashboards import router as prebuilt_dashboards_router
 from aiad.admin.registry import router as registry_router
 from aiad.admin.sync_overview import router as sync_runs_router
 from aiad.agent.compose import build_turn_factory
+from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.guard import CapGuard, CapReachedError
 from aiad.api.approvals import router as approvals_router
 from aiad.api.chat import TurnFactory
@@ -71,7 +72,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        turns = chat_turns or build_turn_factory(settings, engine, cap_guard=app.state.cap_guard)
+        limit = settings.ai_provider_tpm_limit
+        turns = chat_turns or build_turn_factory(
+            settings,
+            engine,
+            cap_guard=app.state.cap_guard,
+            fair_share=FairShareLimiter(limit) if limit else None,
+        )
         if turns is not None:  # unset: the chat API answers 503
             app.state.chat_turns = turns
         yield

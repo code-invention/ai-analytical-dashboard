@@ -2,7 +2,7 @@
 key: AIAD-438
 type: task
 title: "Table widgets: use the server-side sort, filter and paging for large results"
-status: backlog
+status: ready
 parent: AIAD-37
 labels:
   - frontend
@@ -39,3 +39,4 @@ Note (2026-12-09, orchestrator): the server mode reuses the sort and filter rule
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; split out of AIAD-192 by the Orchestrator (PR #326); follows the AIAD-437 decisions
 - 2026-12-09 (orchestrator): Note: the server mode reuses the sort and filter rules of backend/src/aiad/metrics/table_rules.py (AIAD-193, PR #342).
+- 2026-12-09: backlog -> ready (dependencies done)

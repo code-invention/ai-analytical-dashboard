@@ -99,7 +99,13 @@ test('[REQ-095] [REQ-076] Manage by keyboard: open, axe, every action reachable,
   await expect(dialog.getByText(/The data that AIAD saved stays/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Keep access' })).toBeFocused();
   if (browserName !== 'firefox') await checkAxe(page);
-  // "Keep access" has the focus: Enter closes the warning and the focus returns to "Remove access".
+  // Escape in the warning closes only the warning: the main view and the focus on "Remove access" come back.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Remove access' })).toBeFocused();
+  // Open the warning again: with the focus on "Keep access", Enter closes it and the focus returns to "Remove access".
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Keep access' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('button', { name: 'Remove access' })).toBeFocused();
   // The cleanup has its own confirmation, with the focus on "Keep the records".

@@ -23,6 +23,8 @@ personal:
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
+  core.dataset.mapping: "`core.dataset` (`name`"
+  core.dataset.name: "`core.dataset` (`name`"
   core.dataset_row.data: "`core.dataset_row`"
   core.document.title: "`core.document`"
   core.document_chunk.content: "`core.document_chunk`"
@@ -60,7 +62,6 @@ reviewed_not_personal:
   - app.widget.created_by
   - core.client.name
   - core.company.name
-  - core.dataset.name
   - core.deal.name
   - core.project.name
   - core.sprint.name
