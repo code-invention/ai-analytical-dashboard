@@ -56,7 +56,7 @@ jobs:
         working-directory: deploy
         run: uvx --from pytest==8.4.2 pytest -q tests
       - name: Lint deploy scripts (shellcheck)
-        run: shellcheck deploy/deploy.sh
+        run: shellcheck deploy/*.sh deploy/db-init/*.sh deploy/tests/*.sh
       # AIAD-111: actionlint v1.7.7 (MIT) binary image, pinned by digest; bump by hand.
       - name: Lint deploy workflows (actionlint)
         run: >-
