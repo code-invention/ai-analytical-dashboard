@@ -329,6 +329,7 @@ _TIME = r"(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?
 _DATE = re.compile(
     rf"(?:(?P<iso>[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})|(?P<de>[0-9]{{2}}\.[0-9]{{2}}\.[0-9]{{4}})){_TIME}"
 )
+_THOUSANDS = re.compile(r"[+-]?[0-9]{1,3}(?:[,.][0-9]{3})+")
 MAX_NUMBER_CHARS = 64  # checked before any conversion: a long digit string is never a number
 INT64 = 2**63
 
@@ -338,6 +339,8 @@ def _decimal(value: Any) -> Decimal | None:
     text = repr(value) if isinstance(value, float) else str(value).strip()
     if len(text) > MAX_NUMBER_CHARS or "_" in text or ("," in text and "." in text):
         return None
+    if isinstance(value, str) and _THOUSANDS.fullmatch(text):
+        return None  # 1,000 and 1.000 are ambiguous: a thousands separator or a decimal mark
     try:
         number = Decimal(text.replace(",", "."))
     except InvalidOperation:

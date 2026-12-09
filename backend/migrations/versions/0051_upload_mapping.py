@@ -68,6 +68,10 @@ BEGIN{_REQUIRE}
     RAISE EXCEPTION 'rows must be a JSON array of objects' USING ERRCODE = '22023';
   END IF;
 {_CLAIMED.replace("p_id", "p_dataset")}
+  IF EXISTS (SELECT 1 FROM core.dataset_row
+             WHERE tenant_id = v_tenant AND dataset_id = p_dataset AND row_number > p_start) THEN
+    RAISE EXCEPTION 'rows after p_start exist already' USING ERRCODE = '23505';
+  END IF;
   INSERT INTO core.dataset_row (tenant_id, dataset_id, row_number, data)
     SELECT v_tenant, p_dataset, p_start + t.n::integer, t.e
     FROM jsonb_array_elements(p_rows) WITH ORDINALITY AS t (e, n);
