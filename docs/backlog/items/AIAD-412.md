@@ -8,7 +8,6 @@ parent: AIAD-366
 labels:
   - backend
   - risk:high
-  - sprint-3
 estimate: M
 rank: 2910
 ---
@@ -38,4 +37,3 @@ Source: PR #286 reviews (heads b64dfc0, 8186e38 and ca37b6b).
 
 ## Log
 - 2026-12-08 (planner): created
-- 2026-12-09 (planner): label sprint-3 added as a proposal of the sprint-3 planning (docs/plan.md counted it in sprint 3); the Tech Lead decides

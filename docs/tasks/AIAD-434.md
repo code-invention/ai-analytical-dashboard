@@ -35,7 +35,7 @@ The Admin API has one way to store source credentials: the connect API (`POST /a
 - Until the Tech Lead decides AIAD-431, the verify hook needs `AIAD_TEST_DATABASE_URL` for the coverage gate: run a local PostgreSQL 16 as CI does.
 - Synthetic data only (ADR-008). The repository is public: fake keys and tokens only; no real tenant name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If the diff passes 400 lines, stop and ask the Orchestrator to split the test helper change (a no-behaviour change) from the endpoint removal.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - The Manage API (AIAD-381) and the Manage panel (AIAD-382).

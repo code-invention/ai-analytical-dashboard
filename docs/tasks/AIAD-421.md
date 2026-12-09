@@ -28,7 +28,7 @@ The rename, delete and link dialogs of the client mapping screen keep the focus 
 - All copy in `frontend/src/features/mapping/strings.ts`, English, ASD-STE100. No new dependency.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - The shared `Dialog` component (AIAD-418) and the create errors of the unlinked records (AIAD-420).

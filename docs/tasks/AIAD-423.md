@@ -1,7 +1,7 @@
 # AIAD-423: Connect dialog: TeamOS preselection, "Finish" after a failed window request, the test gaps and the heading props type
 
 **Story:** AIAD-366 · **Requirement IDs:** REQ-089, REQ-091, REQ-092, REQ-076 · **Labels:** frontend · **Estimate:** S · **Sprint:** 3 (rank 2920)
-**Risk:** risk:medium — the connect dialog holds the credential step (REQ-002, REQ-089). This task does not change the secret field, the connect API call or the stored data, so it is not risk:high; the connect dialog tasks AIAD-373 and AIAD-374 were risk:medium too. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:medium — the connect dialog holds the credential step (REQ-002, REQ-089). This task does not change the secret field, the connect API call, the credential handling or the stored data, so it is not risk:high. A change of the secret field would be risk:high (see "Out of scope"). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none (AIAD-374 is done)
 **Branch:** `fix/AIAD-423-connect-dialog-gaps` off `development` · **Approx. changed lines:** 110 (tests included) · **Tokens:** ≈0.6M
 **Planned:** 2026-12-09 (planner, sprint-3 planning). Bug details: `docs/backlog/items/AIAD-423.md`.
@@ -26,10 +26,10 @@
 - All copy in the `strings.ts` files of `frontend/src/features/data-sources/`, English, ASD-STE100. No new dependency.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
-- **The `autocomplete` value of the secret field.** The brief of AIAD-373 asks for `off`; the code has `new-password`. Which value to use is a Tech Lead decision (open question of 2026-12-09, recorded on the item). This task does not change it. When the Tech Lead decides, the Orchestrator adds the change to this brief if the task has not started, or files a separate risk:high task.
+- **The `autocomplete` value of the secret field.** The brief of AIAD-373 asks for `off`; the code has `new-password`. Which value to use is a Tech Lead decision (open question of 2026-12-09, recorded on the item). This task does not change it. If the Tech Lead wants a change, the Orchestrator files it as a separate risk:high task.
 - Any backend change.
 
 ## Done when

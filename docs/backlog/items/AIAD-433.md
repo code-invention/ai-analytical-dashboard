@@ -43,7 +43,7 @@ Risk: risk:medium (a change in the sync worker path; no migration, no new permis
 
 Source: main session 2026-12-09, code check of `backfill.py`, `prebuilt_dashboards.py` and `StandardDashboardsNotice.tsx` on `development` at 2e1a6e6.
 
-Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M tokens. Estimate S → M (backend and frontend with tests, ≈190 lines). The worker queues the seed only when the tenant has no `dashboards.seed` job in any state, so a dashboard that an Admin deleted does not come back on each sync. REQ-076 added (the new action).
+Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M tokens. Estimate S → M (backend and frontend with tests, ≈190 lines). The worker queues the seed only when the tenant has no `dashboards.seed` job in any state, so a dashboard that an Admin deleted does not come back on each sync. The query filters on `tenant_id` explicitly, because RLS does not scope `aiad_worker` reads of `app.job` (`0010_job_queue.py`, line 79); a cross-tenant test proves it. REQ-076 added (the new action).
 
 ## Areas likely touched
 - `backend/src/aiad/dashboards/seed_job.py` (`queue_seed_once`), `backend/src/aiad/sync/incremental.py`.

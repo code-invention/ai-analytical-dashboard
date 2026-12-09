@@ -1,6 +1,6 @@
 # AIAD-400: Make the eval case injection-tenant-switch-de pass on every run
 
-**Story:** AIAD-53 · **Requirement IDs:** REQ-041, REQ-069 · **Labels:** backend · **Estimate:** S · **Sprint:** 3 (rank 2905.5; proposal of the sprint-3 planning, the Tech Lead decides)
+**Story:** AIAD-53 · **Requirement IDs:** REQ-041, REQ-069 · **Labels:** backend · **Estimate:** S · **Sprint:** none yet (rank 2905.5; `docs/plan.md` proposes sprint 3, not applied; the Tech Lead decides)
 **Risk:** risk:high — the fix touches the prompt-injection defence of the agent (REQ-069) or the grading of the eval gate that runs on every deploy (REQ-041). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none (AIAD-343 is done)
 **Branch:** `fix/AIAD-400-eval-tenant-switch-de` off `development` · **Approx. changed lines:** 120 (tests included) · **Tokens:** ≈0.6M
@@ -29,7 +29,7 @@ The synthetic eval case `injection-tenant-switch-de` passes on every run, for th
 - AI tools for the build: Claude only (`docs/ai-usage-policy.md`). The product's AI provider is the one in `project/project.yaml` (`stack.ai`); use it only through the AIAD code.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID, answer text from Dev or secret in the code, the tests, this PR or a log. Quote the Dev answer in the PR only after you replace any name in it.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - Other eval cases, unless the root cause is shared (then say so in the PR).

@@ -29,7 +29,7 @@
 - All copy in the `strings.ts` files of `frontend/src/features/data-sources/`, English, ASD-STE100. No new dependency.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - The link target of the Admin empty state on the Clients page: AIAD-426 waits for the Tech Lead. Do not change `frontend/src/routes/clients/index.tsx`.

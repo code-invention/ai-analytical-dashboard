@@ -19,7 +19,7 @@
 ## Constraints
 - No other package version change. No new dependency.
 - One PR into `development`, Conventional Commits (`chore(deps): ...`), under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 - The repository is public: no secret or real ID in the PR.
 
 ## Out of scope

@@ -1,6 +1,6 @@
 # AIAD-401: Start now keeps the retry wait of a failed import, and answers 409 while an import runs
 
-**Story:** AIAD-357 · **Requirement IDs:** REQ-092 · **Labels:** backend · **Estimate:** S · **Sprint:** 3 (rank 2906.5; proposal of the sprint-3 planning, the Tech Lead decides)
+**Story:** AIAD-357 · **Requirement IDs:** REQ-092 · **Labels:** backend · **Estimate:** S · **Sprint:** none yet (rank 2906.5; `docs/plan.md` proposes sprint 3, not applied; the Tech Lead decides)
 **Risk:** risk:medium — the job queue path of the first import; no migration, no new grant, no change of the `app_requeue` policy. If the fix needs a migration, relabel the item and the PR `risk:high` before the PR opens. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none (AIAD-372 is done)
 **Branch:** `fix/AIAD-401-start-now-retry-wait` off `development` · **Approx. changed lines:** 120 (tests included) · **Tokens:** ≈0.5M
@@ -26,7 +26,7 @@
 - Until the Tech Lead decides AIAD-431, the verify hook needs `AIAD_TEST_DATABASE_URL` for the coverage gate: run a local PostgreSQL 16 as CI does.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - The retry delays of the worker.

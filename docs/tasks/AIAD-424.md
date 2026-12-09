@@ -30,7 +30,7 @@ A Team table cell that holds an at sign in any form is dropped. The Team table r
 - Until the Tech Lead decides AIAD-431, the verify hook needs `AIAD_TEST_DATABASE_URL` for the coverage gate: run a local PostgreSQL 16 as CI does.
 - Synthetic data only (ADR-008). The repository is public: use `example.com` and invented names only; no real tenant, client or person name, no real ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
-- Do not change a Tech Lead merge path (`CLAUDE.md`, `.claude/`, `project/decisions/`, `project/project.yaml`, `scripts/`, `docs/ai-usage-policy.md`, `docs/prd.md`, `.github/workflows/`).
+- Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
 - Any change of how the Team table is found or which columns are read. The Tech Lead confirms the real table format in AIAD-427; if the answer differs from the build, the Orchestrator files a new task.
