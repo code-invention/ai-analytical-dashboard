@@ -3,7 +3,7 @@ key: AIAD-458
 type: bug
 title: "restore.sh fails on the current schema: pg_restore cannot set the owner
   of the curated views"
-status: backlog
+status: ready
 parent: AIAD-73
 labels:
   - devops
@@ -46,3 +46,4 @@ Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (bac
 ## Log
 - 2026-12-09 (planner): created from the AIAD-444 dry run (Orchestrator, 2026-12-09); it takes over "Done when" item 1 of AIAD-444
 - 2026-12-09 (planner): PR #383 review fixes: acceptance checks added; the brief now requires a second synthetic tenant, a negative control for the isolation probe, and a wider privilege comparison, and it names the superuser restore and the two-run restore as options
+- 2026-12-09 (orchestrator): backlog -> ready
