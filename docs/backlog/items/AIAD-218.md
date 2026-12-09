@@ -3,7 +3,7 @@ key: AIAD-218
 type: task
 title: Add browser token and CSRF E2E tests and prepare the endpoint security
   review pack
-status: in_review
+status: done
 parent: AIAD-80
 labels:
   - qa
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-218.md](../../tasks/AIAD-218.md) · Requirements: REQ-06
 - 2026-12-09: Follow-up idea: GET /openapi.json needs no session and openapi_url is not disabled; nginx does not proxy it, so only the Compose network reaches it. A follow-up may disable openapi_url outside Dev. Listed in the review pack section 5.
 - 2026-12-09 (qa-engineer): Review round 2: the browser spec runs against a mocked API because the repo has no fake IdP. A follow-up item is needed for a fake IdP in the e2e stack, so REQ-068 can be checked on real cookies and real API responses.
 - 2026-12-09 (qa-engineer): Review round 3: option (a) done (backend test with the fake OIDC provider, no token in any response or Set-Cookie). The follow-up for a fake IdP in the e2e stack is filed as AIAD-450; the URL test moved there. Decided by the Orchestrator under the Tech Lead's standing instruction of 2026-12-09.
+- 2026-12-09 (orchestrator): in_review -> done
