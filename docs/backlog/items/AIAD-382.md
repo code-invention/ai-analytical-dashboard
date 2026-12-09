@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-360
 labels:
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: M
 rank: 2902

@@ -188,3 +188,30 @@ it('[REQ-091] the Admin removes an unlisted Jira project behind the removal warn
   await userEvent.click(screen.getByRole('button', { name: 'Save and remove' }));
   await waitFor(() => expect(api.calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ enabled: true, projects: ['AAA'] }));
 });
+
+it('[REQ-058] a Connected source with a failed run shows the message of that run as the last error', async () => {
+  setup([card('moco')]);
+  const { dialog } = await open('MOCO');
+  expect(await within(dialog).findByText('x')).toBeInTheDocument();
+  expect(within(dialog).queryByText('No error.')).not.toBeInTheDocument();
+});
+
+it('[REQ-095] a failed check for a stopped cleanup shows an alert', async () => {
+  setup([card('moco')], { 'GET /api/admin/connectors/moco/reconcile/stopped': new Response(null, { status: 503 }) });
+  const { dialog } = await open('MOCO');
+  expect(await within(dialog).findByText(/could not check for a stopped cleanup/)).toHaveAttribute('role', 'alert');
+});
+
+it('[REQ-091] [REQ-095] "Change what to sync" from Manage opens step 3 with the saved selection', async () => {
+  setup([card('jira', { filters: { projects: ['AAA'] } })], {
+    'GET /api/admin/connectors/jira/projects': Response.json([
+      { key: 'AAA', name: 'Alpha', selected: true, selectable: true },
+      { key: 'BBB', name: 'Beta', selected: false, selectable: true },
+    ]),
+  });
+  const { dialog } = await open('Jira');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Change what to sync' }));
+  const connect = await screen.findByRole('dialog', { name: 'Connect Jira: Choose what to sync' });
+  expect(await within(connect).findByRole('checkbox', { name: 'Alpha' })).toBeChecked();
+  expect(within(connect).getByRole('checkbox', { name: 'Beta' })).not.toBeChecked();
+});

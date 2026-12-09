@@ -59,7 +59,9 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
     else setRemoving(false);
   };
 
-  const lastError = status === 'sync_failed' ? (connector.lastRun?.message ?? s.importFailed) : null;
+  // A Connected source can have a failed run in the list: show its message, so the line agrees with the table.
+  const failedRun = runs.data?.find((r) => r.status === 'failed');
+  const lastError = status === 'sync_failed' ? (connector.lastRun?.message ?? s.importFailed) : failedRun ? (failedRun.message ?? m.runFailedNoText) : null;
   const Icon = status === 'sync_failed' ? CircleAlert : CircleCheck;
   const footer = removing ? undefined : (
     <Button variant="secondary" onClick={onClose}>
@@ -100,6 +102,11 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
             </h3>
             <p className={lastError ? 'text-body text-error-fg' : 'text-body text-text-secondary'}>{lastError ?? m.noError}</p>
           </section>
+          {stopped.isError && (
+            <p role="alert" className="text-body text-error-fg">
+              {m.stoppedFailed}
+            </p>
+          )}
           {stopped.data && (
             <Alert status="warning" title={m.cleanupTitle} icon={<CircleAlert className="size-4" />}>
               <p>{m.cleanupBody}</p>

@@ -19,6 +19,8 @@ export const manageStrings = {
   kind: (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1),
   runStatus: { running: 'Running', success: 'Succeeded', failed: 'Failed' },
   lastError: 'Last error',
+  runFailedNoText: 'The last failed run has no message.',
+  stoppedFailed: 'AIAD could not check for a stopped cleanup. Close this panel and open it again.',
   noError: 'No error.',
   testAgain: 'Test again',
   testing: 'Testing the access…',
