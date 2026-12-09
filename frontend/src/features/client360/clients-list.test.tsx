@@ -8,6 +8,8 @@ import { makeRouter } from '@/router';
 
 // A page render waits for the router and the list; on a busy machine it passes the 1 s default (1454 ms seen). Only this file waits longer.
 configure({ asyncUtilTimeout: 5000 });
+// A test with axe or many user events passes the 5 s default on a busy machine (6358 ms seen). Only this file gets 20 s.
+vi.setConfig({ testTimeout: 20000 });
 
 afterEach(() => {
   vi.useRealTimers();

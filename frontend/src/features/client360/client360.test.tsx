@@ -11,6 +11,8 @@ import { makeRouter } from '@/router';
 beforeAll(() => import('@/widgets/EChart'), 60_000);
 // The chart wait still renders a large chart in jsdom: it keeps its own 12 s limit, only in this file.
 configure({ asyncUtilTimeout: 5000 });
+// A test with axe or many user events passes the 5 s default on a busy machine (6358 ms seen). Only this file gets 20 s.
+vi.setConfig({ testTimeout: 20000 });
 
 afterEach(() => vi.unstubAllGlobals());
 
