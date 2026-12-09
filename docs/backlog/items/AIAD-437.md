@@ -3,7 +3,7 @@ key: AIAD-437
 type: task
 title: Add server-side sort, text filter and paging of large table results to
   the query API
-status: ready
+status: done
 parent: AIAD-37
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3045
+pr: "376"
 ---
 ## Goal
 `POST /api/query` can return one page of a table result: sorted by one result column, filtered by a text, with the total row count. A large result never goes to the browser in full.
@@ -43,3 +44,10 @@ Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget sp
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (orchestrator): promote moved this task to ready (AIAD-192 is done). The hold of docs/plan.md stays: /sprint does not pick it until the Tech Lead's decisions on paging, the row limit and grouping are in this log.
 - 2026-12-09 (planner): Brief line 4 fixed (PR #327 review, finding 6): RLS is REQ-066, the role guard is REQ-053.
+- 2026-12-09 (orchestrator): Orchestrator decisions under the Tech Lead standing instruction of 2026-12-09: (1) Large means more than 1,000 rows. Without paging parameters POST /api/query returns at most the first 1,000 rows and totalRows; with table it returns one page. (2) The parameters live in the request item (QueryItem.table), not in WidgetQuery. No change of the widget spec, spec_version or widget-spec.schema.json. (3) No server-side grouping in this task; a large result has no grouping (frontend part is AIAD-438). (4) Build now, without a dependency on AIAD-198: the paging wraps the compiled SQL, and the tests use synthetic rows.
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): For AIAD-438: server mode sorts by the database order of the column (numbers as numbers, text by the database collation, NULLs last in both directions) with every result column as tie-breaker. The browser table and the CSV export (table_rules.py) still use the natural, case-insensitive order, so a large table in server mode can sort text differently from its export. The export was left as it is. Also: a dimension column (person, client, ...) holds an ID today, so sort and filter on it work on the ID text; the CTE names columns by position because the compiled SQL does not alias dimension_id.
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): PR #376
+- 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): one PR of 409 changed lines (246 of them tests), a little above the 400-line target. PR #376, Bot review APPROVE on de48fc37.

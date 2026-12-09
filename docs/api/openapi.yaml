@@ -265,6 +265,20 @@ paths:
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
+
+        Paging (REQ-025, REQ-066). A result of more than 1,000 rows is large. An item without
+        table returns at most the first 1,000 rows, with totalRows (the true count) and
+        truncated true. An item with table returns one page of pageSize rows, filtered and
+        sorted on the server, and totalRows counts the rows that match the filter, also for a
+        page past the end (then rows is empty). A sort column that is not a result column
+        returns 422 and runs no query, as does a page above 1000. The sort uses the database
+        order of the column: numbers as numbers, text by the database collation, null cells
+        last in both directions. Every result column after the sort column breaks ties, so
+        the order is total and no page repeats or skips a row. This order can differ from the
+        natural order of the browser table and of the CSV export. The filter is a
+        case-insensitive "contains" on the database text of every column (a number can read
+        1.5000, not 1.5); "%", "_" and a backslash match themselves; an empty or blank filter
+        is no filter. The ETag covers page, sort and filter.
       parameters:
         - { $ref: "#/components/parameters/Csrf" }
         - { name: If-None-Match, in: header, schema: { type: string } }
@@ -284,6 +298,21 @@ paths:
                     properties:
                       widgetId: { type: string }
                       query: { $ref: "#/components/schemas/WidgetQuery" }
+                      table:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          page: { type: integer, minimum: 1, maximum: 1000 }
+                          pageSize: { type: integer, minimum: 10, maximum: 100 }
+                          sort:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                              column: { type: string, minLength: 1, maxLength: 64 }
+                              direction: { type: string, enum: [asc, desc], default: asc }
+                            required: [column]
+                          filter: { type: string, maxLength: 200, default: "" }
+                        required: [page, pageSize]
                 globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
               required: [items]
       responses:
@@ -2172,6 +2201,8 @@ components:
               name: { type: string }
               type: { type: string }
         rows: { type: array, items: { type: array, items: {} } }
+        totalRows: { type: integer, description: Rows that match the filter, all pages }
+        truncated: { type: boolean, description: True when rows holds only the first 1,000 }
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }
