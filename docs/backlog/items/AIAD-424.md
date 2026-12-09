@@ -41,8 +41,17 @@ Risk: risk:high (personal data checks, REQ-077) · Estimate: M · Sprint: 3 (mai
 
 Source: PR #312 review, round 2 findings 1 and 2; PR #311 review, round 2 finding 3 and round 3 finding 1; PR #300 review, round 1 findings 1 and 2.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-424.md` · ≈160 lines · ≈1.3M tokens. The new cell rule drops a cell whose NFKC form holds "@" anywhere. Any change of how the Team table is found waits for AIAD-427 (Tech Lead) and is out of scope. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `backend/src/aiad/safe_text.py` (`clean_cell`, `clean_section`, `_kept_joiner`).
+- `backend/src/aiad/connectors/teamos/connector.py` (`_read_blocks` gets `max_blocks`; `_team_rows`).
+- `backend/tests/test_safe_text.py`, `backend/tests/connectors/teamos/test_team_table.py`, `backend/tests/admin/test_teamos_databases.py`.
+- `docs/api/openapi.yaml` only if a description states the old cell rule.
+
 ## Dependencies
 - AIAD-399
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

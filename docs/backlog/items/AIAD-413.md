@@ -7,6 +7,7 @@ parent: AIAD-356
 labels:
   - backend
   - risk:low
+  - sprint-3
 estimate: M
 rank: 2911
 ---
@@ -36,3 +37,4 @@ Source: PR #288 review (head 4d99b1a), findings 1, 2, 3, 4 and 6, and open point
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-09 (planner): label sprint-3 added as a proposal of the sprint-3 planning (docs/plan.md counted it in sprint 3); the Tech Lead decides

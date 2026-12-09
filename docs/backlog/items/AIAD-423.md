@@ -7,9 +7,9 @@ status: backlog
 parent: AIAD-366
 labels:
   - frontend
-  - risk:high
+  - risk:medium
   - sprint-3
-estimate: M
+estimate: S
 rank: 2920
 ---
 Environment: dev; `development` at 1f74a57 (AIAD-373 merged in PR #308); AIAD-374 at PR #315 head 4c7432f
@@ -35,14 +35,23 @@ Fix direction:
 
 Severity: minor
 
-Linked story: AIAD-366, requirements: REQ-089, REQ-091, REQ-092, REQ-002, REQ-076
+Linked story: AIAD-366, requirements: REQ-089, REQ-091, REQ-092, REQ-076
 
-Risk: risk:high (the credential entry UI, REQ-002 and REQ-089; the code reviews of PR #308 rate it risk:high) · Estimate: M · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+Risk: risk:medium (the connect dialog holds the credential step, but this task does not change the secret field; was risk:high while point 1 was in scope) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
 
 Source: PR #308 review, round 4 findings 1, 2 and 4, and round 3 finding 3; PR #315 review, round 4 findings 1, 2 and 3.
+
+Planning (2026-12-09): brief `docs/tasks/AIAD-423.md` · ≈110 lines · ≈0.6M tokens. The `autocomplete` value of the secret field (point 1) is a Tech Lead question and is out of scope of the brief; when the Tech Lead decides, the Orchestrator adds it to this brief if the task has not started, or files a separate risk:high task. Without the secret field, the task changes no credential handling: risk:high → risk:medium (as AIAD-373 and AIAD-374), estimate M → S, REQ-002 removed from the task requirements.
+
+## Areas likely touched
+- `frontend/src/features/data-sources/TeamosChoice.tsx`, `FirstImportStep.tsx`, `StepParts.tsx` (only if the step needs the saved filters), `sync-strings.ts`.
+- `frontend/src/components/ui/card.tsx` (`headingProps` type).
+- `frontend/src/features/data-sources/connect-dialog.test.tsx`, `sync-import.test.tsx`.
+- Not `ConnectDialog.tsx` line 290 (the secret field `autocomplete` waits for the Tech Lead).
 
 ## Dependencies
 - AIAD-374
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

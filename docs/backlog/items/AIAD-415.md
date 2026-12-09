@@ -8,6 +8,7 @@ parent: AIAD-365
 labels:
   - frontend
   - risk:low
+  - sprint-3
 estimate: S
 rank: 2913
 ---
@@ -34,3 +35,4 @@ Source: PR #289 review (head b019301), findings 3, 4 and 5.
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-09 (planner): label sprint-3 added as a proposal of the sprint-3 planning (docs/plan.md counted it in sprint 3); the Tech Lead decides

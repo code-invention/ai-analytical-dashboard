@@ -38,9 +38,17 @@ Risk: risk:low (shared UI component, no data path) · Estimate: M · Sprint: 3 (
 
 Source: PR #308 review, round 2 finding 2 and its `Tech Lead check:` line (`dialog.tsx:76`); PR #315 body, open point 7 (200% height); main-session check of PR #309 and PR #313 (first focus on "Close").
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-418.md` · ≈180 lines · ≈1.0M tokens. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `frontend/src/components/ui/dialog.tsx` and `frontend/src/components/ui/overlays.test.tsx`.
+- `frontend/src/features/mapping/mapping.test.tsx`, `frontend/src/features/data-sources/connect-dialog.test.tsx`: first-focus assertions only.
+- `frontend/e2e/screens/aiad-418.spec.ts` (new) and `docs/design/screens/aiad-418/` (new).
+
 ## Dependencies
 - AIAD-374 (PR #315 changes `dialog.tsx`)
 - AIAD-405 (PR #313 adds the link dialog)
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
