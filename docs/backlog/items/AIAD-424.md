@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2921
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/344
 ---
 Environment: dev; `development` at 1f74a57 (AIAD-398 merged in PR #311); AIAD-399 at PR #312 head cccb20c
 
