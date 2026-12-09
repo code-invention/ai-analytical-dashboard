@@ -124,7 +124,7 @@ To recover from a wrong listing, run the backfill for the source again. The back
 
 ## Prebuilt dashboards (AIAD-184, AIAD-185)
 
-The worker creates both dashboards by itself (AIAD-377): when a backfill ends with success, the job `dashboards.seed` runs. It creates each missing dashboard through the database function `app.ensure_prebuilt_dashboard`, shares it with every Management user of the tenant, and never changes an existing dashboard. `GET /api/admin/prebuilt-dashboards` shows the state (`none`, `pending`, `created`, `failed`); `POST /api/admin/prebuilt-dashboards/retry` queues the job again. A Management user who signs in later does not get the share from a later run: the function returns before it shares when the dashboard exists. The share comes only from a follow-up task or from a CLI reset (`aiad seed-dashboards`). The command below is now a reset tool for the delivery team, for example after a spec change; it is no longer a Dev setup step.
+The worker creates both dashboards by itself (AIAD-377): when a backfill ends with success, the job `dashboards.seed` runs. It creates each missing dashboard through the database function `app.ensure_prebuilt_dashboard`, shares it with every Management user of the tenant, and never changes an existing dashboard. `GET /api/admin/prebuilt-dashboards` shows the state (`none`, `pending`, `created`, `failed`); `POST /api/admin/prebuilt-dashboards/retry` queues the job again. A Management user who signs in later gets the share at the first sign-in: the sign-in calls `app.share_prebuilt_dashboards()` (AIAD-386), which shares both dashboards with the session user once and returns 0 for any other role. The command below is now a reset tool for the delivery team, for example after a spec change; it is no longer a Dev setup step.
 
 Two prebuilt dashboards exist: the Management Overview (`management_overview.json`, page `/dashboards/overview`) and Capacity and Delivery (`capacity_delivery.json`, page `/dashboards/capacity`). Load both per tenant with the owner database role:
 
@@ -133,7 +133,7 @@ Two prebuilt dashboards exist: the Management Overview (`management_overview.jso
 The command is repeatable. It replaces each dashboard with the file content and shares it view-only with every Management user of the tenant. Run it again after a new Management user signs in for the first time. 
 A missing dashboard is created by the next successful backfill or by `POST /api/admin/prebuilt-dashboards/retry`. A tenant whose first backfill ran before this deploy gets nothing until an Admin presses retry or a backfill runs again. Use the CLI only for a reset: on the VM, run it in the migrate container with `docker compose run migrate aiad seed-dashboards <tenant>`; `docker compose` needs `IMAGE_TAG` set to the deployed tag. Without a dashboard, `/dashboards/capacity` shows that it is not set up.
 
-Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview` or `/dashboards/capacity`, which find the dashboard by its system owner and title. Automatic sharing for new users is a follow-up.
+Run the command once per environment after each deploy of a new tenant, and after `seed-synthetic`. Each run creates the dashboard again, so its id changes: a bookmark of `/dashboards/<id>` breaks. Use `/dashboards/overview` or `/dashboards/capacity`, which find the dashboard by its system owner and title.
 
 ## AI evaluation (AIAD-172)
 
