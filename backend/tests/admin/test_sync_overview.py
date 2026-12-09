@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from admin.test_credentials import BODY, CREDS, A, B, _app, _client
+from admin.credentials_helper import seed_moco
+from admin.test_credentials import A, B, _app, _client
 from aiad.admin.access_messages import GENERAL_FAILURE, run_failure
 from aiad.sync.queue import enqueue
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -84,7 +85,7 @@ async def test_req088_status_not_connected_sync_failed_and_connected(
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
         assert (await _moco(client))["status"] == "not_connected"
-        assert (await client.put(CREDS, json=BODY)).status_code == 204
+        await seed_moco(app_engine)
         assert (await _moco(client))["status"] == "connected"
         _run(migrated_url, A, "incremental", "success", 0)
         assert (await _moco(client))["status"] == "connected"
@@ -211,7 +212,7 @@ async def test_req088_a_running_retry_keeps_the_cause_of_the_failed_run(
     _run(migrated_url, A, "backfill", "failed", 0, "RateLimitedError")
     _run(migrated_url, A, "backfill", "running", 10, ended=False)
     async with _client(_app(app_engine, A)) as client:
-        assert (await client.put(CREDS, json=BODY)).status_code == 204
+        await seed_moco(app_engine)
         card = await _moco(client)
     assert card["status"] == "sync_failed"
     assert card["lastRun"]["status"] == "running"

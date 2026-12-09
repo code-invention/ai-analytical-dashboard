@@ -11,7 +11,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from admin.test_connector_config import JIRA_BODY
+from admin.credentials_helper import seed_credentials
+from admin.test_connector_config import JIRA_CREDS, JIRA_URL
 from admin.test_credentials import _COOKIES, A, B, _app, _client, _stored
 from aiad.sync import queue
 from aiad.sync.reconcile import MassDeleteStopped, make_reconcile_handler, run_reconcile
@@ -80,11 +81,11 @@ def _run(
     return run_id
 
 
-async def _save(client: httpx.AsyncClient, source: str = "jira") -> None:
-    body = JIRA_BODY if source == "jira" else {"secret": "synthetic-token-0001"}
-    assert (
-        await client.put(f"/api/admin/connectors/{source}/credentials", json=body)
-    ).status_code == 204
+async def _save(engine: AsyncEngine, source: str = "jira") -> None:
+    if source == "jira":
+        await seed_credentials(engine, A, "jira", JIRA_CREDS, JIRA_URL)
+    else:
+        await seed_credentials(engine, A, source, {"secret": "synthetic-token-0001"})
 
 
 def _jobs(url: str) -> list[Any]:
@@ -137,7 +138,7 @@ async def test_req009_confirming_queues_one_reconcile_job_and_one_audit_row(
 ) -> None:
     run_id = _run(migrated_url)
     async with _client(_app(app_engine, A)) as client:
-        await _save(client)
+        await _save(app_engine)
         response = await client.post(CONFIRM, json={"runId": run_id})
     assert (response.status_code, response.json()) == (202, {"queued": True})
     payload = {"source": "jira", "confirmedRunId": run_id}
@@ -154,7 +155,7 @@ async def test_req010_teamos_in_the_path_says_notion_in_the_job(
 ) -> None:
     run_id = _run(migrated_url, source="notion")
     async with _client(_app(app_engine, A)) as client:
-        await _save(client, "teamos")
+        await _save(app_engine, "notion")
         response = await client.post(TEAMOS_CONFIRM, json={"runId": run_id})
     assert response.status_code == 202
     payload = {"source": "notion", "confirmedRunId": run_id}
@@ -183,7 +184,7 @@ async def test_req009_a_run_that_is_not_confirmable_adds_no_job(
     else:
         run_id = _run(migrated_url, tenant=B)
     async with _client(_app(app_engine, A)) as client:
-        await _save(client)
+        await _save(app_engine)
         response = await client.post(CONFIRM, json={"runId": run_id})
     assert response.status_code == expected
     assert _jobs(migrated_url) == []
@@ -197,7 +198,7 @@ async def test_req009_an_open_reconcile_job_blocks_the_confirmation_and_stays_un
 ) -> None:
     run_id = _run(migrated_url)
     async with _client(_app(app_engine, A)) as client:
-        await _save(client)
+        await _save(app_engine)
         assert (
             await client.post("/api/admin/connectors/jira/sync", json={"kind": "reconcile"})
         ).status_code == 202
@@ -235,8 +236,7 @@ async def test_req009_a_management_user_and_a_call_without_csrf_are_refused(
     async with _client(_app(app_engine, A, roles=("management",))) as client:
         assert (await client.get(STOPPED)).status_code == 403
         assert (await client.post(CONFIRM, json={"runId": run_id})).status_code == 403
-    async with _client(_app(app_engine, A)) as admin:
-        await _save(admin)
+    await _save(app_engine)
     bare = httpx.AsyncClient(
         transport=httpx.ASGITransport(app=_app(app_engine, A)),
         base_url="http://test",
@@ -264,7 +264,7 @@ async def test_req009_an_admin_confirmation_deletes_through_the_worker_and_ends_
         with pytest.raises(MassDeleteStopped):
             await run_reconcile(worker, A, "jira", opened(listing), max_delete_percent=20)
         async with _client(_app(app_engine, A)) as client:
-            await _save(client)
+            await _save(app_engine)
             shown = (await client.get(STOPPED)).json()
             assert shown["entities"] == {"issue": {"stored": 30, "toDelete": 9}}
             confirm = await client.post(CONFIRM, json={"runId": shown["runId"]})
