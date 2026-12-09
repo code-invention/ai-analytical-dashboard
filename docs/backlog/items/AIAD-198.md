@@ -3,7 +3,7 @@ key: AIAD-198
 type: task
 title: Replace datasets on re-upload and use them in widgets and the
   query_dataset tool
-status: backlog
+status: in_progress
 parent: AIAD-60
 labels:
   - backend
@@ -34,3 +34,5 @@ Brief: [docs/tasks/AIAD-198.md](../../tasks/AIAD-198.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-12-09 (backend-engineer): backlog -> in_progress
+- 2026-12-09 (backend-engineer): Orchestrator decisions (standing instruction, 2026-12-09). (1) Re-upload rule: the confirm body takes an optional replaceDatasetId. With it, the confirm replaces the rows and the mapping of that dataset in one transaction; without it, the confirm creates a new dataset as in AIAD-197. The user chooses the dataset, so no file name guess can replace the wrong data. (2) core.dataset gets uploaded_at (the upload date shown as freshness). (3) Migration 0053 adds core.replace_dataset, curated.v_dataset_rows and curated.v_dataset.
