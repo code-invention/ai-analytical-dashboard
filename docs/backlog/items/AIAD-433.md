@@ -1,0 +1,51 @@
+---
+key: AIAD-433
+type: bug
+title: "Standard dashboards: a tenant that imported before 2026-12-08 never gets
+  them, and the page offers no action"
+status: backlog
+parent: AIAD-359
+labels:
+  - backend
+  - frontend
+  - risk:medium
+  - sprint-3
+estimate: S
+rank: 2930
+---
+Environment: dev; `development` at 2e1a6e6 (AIAD-377 merged in PR #293, AIAD-378 in PR #305). Found by the main session on 2026-12-09 from a question of the Tech Lead about the notice on the Data sources page. Found in the code; not reproduced on the Dev database, because the main session has no access to it.
+
+## Steps to reproduce
+1. Use a tenant whose first imports ended with success before the Dev deploy of AIAD-377 (2026-12-08), and for which IT Operations did not run `aiad seed-dashboards <tenant>`.
+2. Let the regular incremental syncs run.
+3. Open the Data sources page as an Admin.
+
+## Expected / Actual
+Expected: the tenant gets the two standard dashboards (Management Overview, Capacity and Delivery) without an IT Operations step (REQ-094, last criterion), or the Admin can start the creation on the page.
+
+Actual: the notice stays at "AIAD creates the standard dashboards after the first import." and nothing happens.
+- Only `run_backfill` queues the `dashboards.seed` job (`backend/src/aiad/sync/backfill.py`, the `queue_seed` step at the end). The incremental sync and the reconcile do not queue it, and migration 0041 queues no job for a tenant that has data already.
+- `GET /api/admin/prebuilt-dashboards` gives the state `none` for this tenant: it has fewer than two standard dashboards and no `dashboards.seed` job (`backend/src/aiad/admin/prebuilt_dashboards.py`).
+- `StandardDashboardsNotice.tsx` shows "Try again" only in the state `failed`. In the state `none` the page has no action, and the text says that the Admin must wait for an import that is already done.
+
+Workaround: a new backfill of any source of the tenant (for example AIAD-432), a `POST /api/admin/prebuilt-dashboards/retry` call, or `aiad seed-dashboards <tenant>` by IT Operations.
+
+Fix direction (the engineer and the reviewer can choose a different one):
+- Backend: also queue `dashboards.seed` when an incremental sync ends with success and the tenant has fewer than two standard dashboards. The dedupe key `dashboards.seed` and `app.ensure_prebuilt_dashboard` already prevent a second job and a second copy. Do not queue it on every run when the dashboards exist.
+- Frontend: in the state `none`, when at least one source has a finished import, show a different text and a "Create now" action that calls the retry endpoint. Keep the current text when no import is finished.
+- Tests: a worker test that an incremental success queues the job only while the dashboards are missing; a component test for the two `none` texts and the action; the REQ-094 marker on each.
+
+Severity: minor (only tenants that imported before 2026-12-08 are affected; only Dev exists today, and a workaround exists)
+
+Linked story: AIAD-359, requirements: REQ-094
+
+Risk: risk:medium (a change in the sync worker path; no migration, no new permission) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+
+Source: main session 2026-12-09, code check of `backfill.py`, `prebuilt_dashboards.py` and `StandardDashboardsNotice.tsx` on `development` at 2e1a6e6.
+
+## Dependencies
+- AIAD-377
+- AIAD-378
+
+## Log
+- 2026-12-09 (orchestrator): created

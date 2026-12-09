@@ -726,5 +726,6 @@ The planner filed the findings that the Bot reviews of PRs #296, #297, #299, #30
 | 2927 | AIAD-430 | CI: `e2e-stack` hangs in the apt step | devops | risk:medium | S | none |
 | 2928 | AIAD-431 | Tech Lead: verify hook without `AIAD_TEST_DATABASE_URL` | devops, external | risk:medium | S | none |
 | 2929 | AIAD-432 | Dev: full TeamOS backfill after AIAD-397 to AIAD-399 | devops, external | risk:high | S | AIAD-397, AIAD-398, AIAD-399, AIAD-427 |
+| 2930 | AIAD-433 | Standard dashboards: no creation for a tenant that imported before 2026-12-08 (filed by the main session after the batch) | backend, frontend | risk:medium | S | AIAD-377, AIAD-378 |
 
 Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment in migration 0042 (PR #299, round 3). AIAD-382 gets the removal of a saved Jira project that the list no longer returns (item and brief). AIAD-330 gets the "Sign in" link assert of `/no-access` (PR #297). The brief of AIAD-373 names the branch `feat/AIAD-373-connect-dialog` (PR #308).
