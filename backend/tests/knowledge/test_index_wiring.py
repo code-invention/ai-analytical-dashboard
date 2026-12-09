@@ -207,3 +207,24 @@ async def test_req021_a_tenant_without_credentials_fails_the_job_with_the_class_
     failed = query(owner, "SELECT kind, last_error FROM app.job")
     assert ("index.update", "CredentialError") in failed
     assert query(owner, "SELECT content FROM core.document_chunk") == [("Notes.",)]
+
+
+@pytest.mark.req("REQ-095")
+async def test_req095_a_paused_source_makes_no_notion_request_and_the_job_does_not_fail(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    server: CallRecorder,
+) -> None:
+    provider = FakeProvider()
+    seed_connector(owner)
+    await sync_page(worker_engine)
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE app.connector SET config = config || '{\"paused\": true}'"))
+    await dispatch(worker_engine)
+    jobs = await run_index_jobs(worker_engine, provider)
+    assert len(jobs) == 1
+    assert server.calls == [] and provider.calls == []
+    assert query(owner, "SELECT 1 FROM core.document_chunk") == []
+    # Ended as done: no error recorded, and nothing left to claim again.
+    assert query(owner, "SELECT last_error FROM app.job WHERE kind = 'index.update'") == [(None,)]
+    assert await run_index_jobs(worker_engine, provider) == []

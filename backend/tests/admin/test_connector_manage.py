@@ -3,24 +3,30 @@
 import json
 from collections.abc import Iterator
 
+import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_connector_audit import ALL_COLUMNS, _rows
 from admin.test_connector_config import JIRA, JIRA_BODY
 from admin.test_credentials import API_TOKEN, A, B, _app, _client, _stored
+from admin.test_reconcile_confirm import CONFIRM, _run
+from aiad.sync.scheduler import build_schedules, enqueue_due
+from sync.conftest import worker_engine  # noqa: F401
 from sync.test_incremental import _exec
 
 TEAMOS = "/api/admin/connectors/teamos"
 CONFIG = (
     "SELECT enabled, config::text FROM app.connector WHERE tenant_id = '{t}' AND source = '{s}'"
 )
+JOBS = "SELECT kind FROM app.job WHERE kind LIKE 'sync.%' AND payload->>'source' = '{s}'"
 CREDENTIALS = "SELECT tenant_id FROM app.connector_credential WHERE source = '{s}' ORDER BY 1"
 
 
 @pytest.fixture(autouse=True)
 def _clean(migrated_url: str) -> Iterator[None]:
     yield
+    _exec(migrated_url, "DELETE FROM app.job WHERE kind LIKE 'sync.%'")
     _exec(migrated_url, "DELETE FROM app.sync_run WHERE source IN ('jira', 'notion')")
     _exec(migrated_url, "DELETE FROM raw.record WHERE source IN ('jira', 'notion')")
 
@@ -62,7 +68,9 @@ async def test_req095_pause_and_resume_flip_paused_keep_enabled_and_write_one_au
 @pytest.mark.req("REQ-095")
 @pytest.mark.req("REQ-002")
 async def test_req095_remove_access_deletes_the_credential_pauses_and_keeps_every_record(
-    app_engine: AsyncEngine, migrated_url: str
+    app_engine: AsyncEngine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    migrated_url: str,
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
         await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
@@ -96,6 +104,12 @@ async def test_req095_remove_access_deletes_the_credential_pauses_and_keeps_ever
     )
     dumped = "".join(row for (row,) in _stored(migrated_url, ALL_COLUMNS))
     assert API_TOKEN not in dumped
+    # The config save above queued a reconcile; a job from before the removal does nothing.
+    _exec(migrated_url, "DELETE FROM app.job WHERE kind LIKE 'sync.%'")
+    # The next scheduler tick queues nothing for the removed source.
+    for schedule in build_schedules(60):
+        await enqueue_due(worker_engine, schedule)
+    assert _stored(migrated_url, JOBS.format(s="jira")) == []
 
 
 @pytest.mark.integration
@@ -182,3 +196,75 @@ async def test_req095_a_stored_pause_survives_a_config_save(
         await client.post(f"{JIRA}/pause")
         assert (await client.put(JIRA, json={"projects": ["AIA"]})).status_code == 200
     assert _paused(migrated_url) == [True]
+
+
+AUDIT_COUNT = "SELECT count(*) FROM app.audit_event WHERE step_type = 'admin_change'"
+
+
+async def _paused_source(client: httpx.AsyncClient) -> None:
+    await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+    await client.post(f"{JIRA}/pause")
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+@pytest.mark.parametrize(
+    "body",
+    [{"kind": "backfill", "startNow": True}, {"kind": "backfill"}, {"kind": "incremental"}],
+)
+async def test_req095_a_paused_source_gets_no_sync_queued_and_no_audit_row(
+    app_engine: AsyncEngine, migrated_url: str, body: dict[str, object]
+) -> None:
+    async with _client(_app(app_engine, A)) as client:
+        await _paused_source(client)
+        before = _stored(migrated_url, AUDIT_COUNT)
+        response = await client.post(f"{JIRA}/sync", json=body)
+    assert response.status_code == 409
+    assert response.json()["title"] == "Source paused"
+    assert _stored(migrated_url, JOBS.format(s="jira")) == []
+    assert _stored(migrated_url, AUDIT_COUNT) == before
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+async def test_req095_a_paused_source_cannot_confirm_a_stopped_reconcile(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    run_id = _run(migrated_url)
+    async with _client(_app(app_engine, A)) as client:
+        await _paused_source(client)
+        before = _stored(migrated_url, AUDIT_COUNT)
+        response = await client.post(CONFIRM, json={"runId": run_id})
+    assert response.status_code == 409
+    assert _stored(migrated_url, JOBS.format(s="jira")) == []
+    assert _stored(migrated_url, AUDIT_COUNT) == before
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+async def test_req095_saving_filters_of_a_paused_source_saves_them_and_queues_no_reconcile(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    async with _client(_app(app_engine, A)) as client:
+        await _paused_source(client)
+        response = await client.put(JIRA, json={"projects": ["AIA"]})
+        await client.post(f"{JIRA}/resume")
+        again = await client.put(JIRA, json={"projects": ["BEE"]})
+    assert (response.status_code, response.json()) == (200, {"reconcileQueued": False})
+    assert again.json() == {"reconcileQueued": True}  # a resumed source queues as before
+    assert _stored(migrated_url, JOBS.format(s="jira")) == [("sync.reconcile",)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+async def test_req095_a_remove_that_deletes_no_row_is_409_and_writes_no_audit_row(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # The DELETE row count is the check, so the loser of two concurrent removes writes nothing.
+    async with _client(_app(app_engine, A)) as client:
+        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        first = await client.delete(f"{JIRA}/credentials")
+        second = await client.delete(f"{JIRA}/credentials")
+    assert (first.status_code, second.status_code) == (204, 409)
+    removed = [r for r in _rows(migrated_url) if r[1] == "connector.access_removed"]
+    assert len(removed) == 1

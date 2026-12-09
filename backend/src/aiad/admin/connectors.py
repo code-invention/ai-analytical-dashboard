@@ -40,7 +40,7 @@ from aiad.sync.backfill import (
     start_backfill_now,
 )
 from aiad.sync.budget import RequestBudget, budget_for
-from aiad.sync.connector_config import PAUSED_KEY, parse_config
+from aiad.sync.connector_config import PAUSED_KEY, parse_config, source_paused
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -59,6 +59,7 @@ from aiad.tenancy.deps import TenantSession
 log = structlog.get_logger()
 
 NOT_CONFIGURED = "Credential storage is not configured."
+PAUSED_DETAIL = "The source is paused. Resume the sync first."
 
 
 router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
@@ -421,6 +422,8 @@ async def queue_sync(
         return problem(
             409, "No credentials", "Save credentials for this source first.", request.url.path
         )
+    if await source_paused(session, source):
+        return problem(409, "Source paused", PAUSED_DETAIL, request.url.path)
     if body.startNow:
         outcome = await start_backfill_now(session, tenant, source)
         if outcome in ("not_first_import", "running"):
@@ -550,6 +553,8 @@ async def confirm_stopped_reconcile(
     ).first()
     if has_credentials is None:
         return problem(409, "No credentials", "Save credentials for this source first.", path)
+    if await source_paused(session, source):
+        return problem(409, "Source paused", PAUSED_DETAIL, path)
     kind, lane = SYNC_JOBS["reconcile"]
     queued = await enqueue(
         session,
@@ -676,7 +681,8 @@ async def put_config(
             )
         )
     ).first()
-    if changed and has_credentials is not None:
+    # A paused source queues nothing (REQ-095): the filters save, the reconcile waits.
+    if changed and has_credentials is not None and stored.get(PAUSED_KEY) is not True:
         kind, lane = SYNC_JOBS["reconcile"]
         queued = await enqueue(
             session,
@@ -727,14 +733,20 @@ async def _manage(
     """Pause, resume or remove access: 409 without stored credentials. No stored record changes."""
     internal = _known_source(source)
     tenant = context.tenant_id
-    if not await _has_credentials(session, tenant, internal):
-        return problem(409, "No credentials", "This source has no stored access.", request.url.path)
+    no_access = problem(
+        409, "No credentials", "This source has no stored access.", request.url.path
+    )
     if action == "connector.access_removed":
-        await session.execute(
-            delete(ConnectorCredential).where(
-                ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == internal
-            )
+        # The row count is the existence check: of two concurrent removes only one writes audit.
+        removed = await session.execute(
+            delete(ConnectorCredential)
+            .where(ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == internal)
+            .returning(ConnectorCredential.source)
         )
+        if removed.first() is None:
+            return no_access
+    elif not await _has_credentials(session, tenant, internal):
+        return no_access
     # Removing access also pauses: the scheduler then queues no run that could only fail.
     await _set_paused(session, tenant, internal, action != "connector.resumed")
     await record_admin_change(session, context, action, source)

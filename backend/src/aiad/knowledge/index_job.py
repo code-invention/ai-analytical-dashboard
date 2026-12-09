@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiad.admin.excluded_pages import SOURCE, normalize_page_id
 from aiad.ai_provider import EmbedResult
 from aiad.knowledge.chunking import chunk_text
+from aiad.sync.connector_config import source_paused
 from aiad.sync.queue import Job, enqueue
 
 log = structlog.get_logger()
@@ -140,6 +141,11 @@ def make_index_handler(
     async def handle(session: AsyncSession, job: Job) -> None:
         # Only a TeamOS document event is ours; the outbox also carries other sources.
         if job.payload.get("source") != SOURCE or job.payload.get("entity") != "document":
+            return
+        # A paused source makes no source request (REQ-095). The job ends as done: not failed
+        # and not retried, because a pause is no error. The next page event or a reindex after
+        # the resume indexes the page again.
+        if await source_paused(session, SOURCE):
             return
 
         async def fetch(page_id: str) -> Mapping[str, Any]:

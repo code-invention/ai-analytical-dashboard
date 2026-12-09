@@ -871,7 +871,7 @@ paths:
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
-          description: Saved; reconcileQueued is true when changed filters queued a reconcile job
+          description: Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)
           content:
             application/json:
               schema:
@@ -1045,7 +1045,7 @@ paths:
                 type: object
                 properties:
                   queued: { type: boolean }
-        "409": { description: No credentials saved, or startNow on a running backfill or a source with a successful backfill }
+        "409": { description: No credentials saved, the source is paused (resume it first), or startNow on a running backfill or a source with a successful backfill }
         "422": { description: startNow with a kind other than backfill }
   /api/admin/connectors/first-import-window:
     get:
@@ -1122,7 +1122,7 @@ paths:
                   queued: { type: boolean }
         "403": { description: The caller is not an Admin }
         "404": { description: Unknown source, or no such reconcile run in this tenant and source }
-        "409": { description: The run is not the newest stopped reconcile, a reconcile is already queued, or no credentials are saved }
+        "409": { description: The run is not the newest stopped reconcile, a reconcile is already queued, no credentials are saved, or the source is paused }
         "422": { description: The body is not valid }
   /api/admin/connectors/jira/projects:
     get:
