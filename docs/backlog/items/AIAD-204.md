@@ -2,7 +2,7 @@
 key: AIAD-204
 type: task
 title: Add the audit log review API with OQ-05 content rules
-status: ready
+status: in_progress
 parent: AIAD-68
 labels:
   - backend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-204.md](../../tasks/AIAD-204.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
