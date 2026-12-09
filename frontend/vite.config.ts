@@ -13,6 +13,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // See src/test-setup.ts: under a loaded machine a test with many user events needs more than the 5 s default.
+    testTimeout: 15_000,
+    hookTimeout: 60_000,
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {

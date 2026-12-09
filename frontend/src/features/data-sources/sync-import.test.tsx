@@ -146,9 +146,11 @@ it('[REQ-091] a list cut at 500 databases says so and the search still works', a
   const { dialog } = await resume('TeamOS');
   await within(dialog).findAllByRole('radio');
   expect(within(dialog).getByText(/first 500 databases/)).toBeInTheDocument();
-  await userEvent.type(within(dialog).getByRole('searchbox'), 'database 519');
+  // One paste renders the 520 options once; typing it key by key renders them 11 times and passes 20 s on a busy machine.
+  await userEvent.click(within(dialog).getByRole('searchbox'));
+  await userEvent.paste('database 519');
   expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
-}, 20000);
+});
 
 it('[REQ-091] with no database the step shows the sharing help and "Refresh" loads the list again', async () => {
   let shown = databases(0);

@@ -1,13 +1,14 @@
-import { configure, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// The full suite runs many workers: give async queries room (the chart loads lazily and is slow under load).
-configure({ asyncUtilTimeout: 5000 });
+// The first chart import loads ECharts (hundreds of modules). Under a busy machine it takes many seconds,
+// so it gets its own budget here and the test waits then only for the render.
+beforeAll(() => import('@/widgets/EChart'), 60_000);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -115,9 +116,7 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
-  expect(
-    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' })).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
   expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
   expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);

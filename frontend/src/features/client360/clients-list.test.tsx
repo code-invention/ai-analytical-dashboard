@@ -78,6 +78,16 @@ it('[REQ-030] paginates 25 per page', async () => {
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
+it('[REQ-030] the search pause does not send the user back to page 1 when the text did not change', async () => {
+  stub(() => Response.json(clients(30)));
+  renderAt('/clients');
+  await screen.findByText('30 clients');
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  // Wait past the 250 ms search pause: its timer must not reset the page.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+});
+
 it('[REQ-030] shows the empty state with no clients and a no-match state for a search', async () => {
   stub(() => Response.json([]));
   renderAt('/clients');
