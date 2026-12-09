@@ -18,6 +18,8 @@ Split out of AIAD-192 by the Orchestrator on 2026-12-09 (PR #326). It follows th
 
 Requirements: REQ-025, REQ-076 · Risk: risk:low (frontend only) · Estimate: M (≈250 lines, ≈1.0M tokens) · Sprint: 3 (rank 3046) · Brief: [docs/tasks/AIAD-438.md](../../tasks/AIAD-438.md)
 
+Note (2026-12-09, orchestrator): the server mode reuses the sort and filter rules of `backend/src/aiad/metrics/table_rules.py` (AIAD-193, PR #342).
+
 ## Areas likely touched
 - `frontend/src/widgets/DataTable.tsx` (TanStack manual mode when `totalRows` is larger than the rows), `DataTable.test.tsx`, `frontend/src/widgets/types.ts`, `frontend/src/strings.ts`.
 - A new hook, for example `frontend/src/features/dashboards/useTablePage.ts`, and its test.
@@ -36,3 +38,4 @@ Requirements: REQ-025, REQ-076 · Risk: risk:low (frontend only) · Estimate: M 
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; split out of AIAD-192 by the Orchestrator (PR #326); follows the AIAD-437 decisions
+- 2026-12-09 (orchestrator): Note: the server mode reuses the sort and filter rules of backend/src/aiad/metrics/table_rules.py (AIAD-193, PR #342).
