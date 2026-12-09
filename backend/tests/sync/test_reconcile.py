@@ -850,6 +850,31 @@ async def test_req009_a_confirmed_deselect_does_not_hide_a_loss_in_a_selected_pr
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-009")
+async def test_req009_a_project_selected_again_before_the_job_runs_counts_in_the_guard(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_project(migrated_url, "AAA", 8)
+    kept = _seed_project(migrated_url, "BBB", 12)
+    _exec(
+        migrated_url,
+        "INSERT INTO app.connector (tenant_id, source, config)"
+        ' VALUES (:t, \'jira\', \'{"projects": ["AAA", "BBB"]}\')',
+        t=T,
+    )
+    # The job still carries AAA as deselected, but the Admin selected it again.
+    await _stopped(
+        worker_engine,
+        "jira",
+        _jira_listing(kept, {"s-BBB"}),
+        deselected_projects=frozenset({"AAA"}),
+    )
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 20
+    _exec(migrated_url, "DELETE FROM app.connector WHERE tenant_id = :t AND source = 'jira'", t=T)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
 async def test_req009_the_handler_reads_the_deselected_projects_of_the_job_payload(
     worker_engine: AsyncEngine,
     migrated_url: str,  # noqa: F811

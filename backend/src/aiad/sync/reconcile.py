@@ -89,7 +89,10 @@ _CONFIRMED = text(
     " AND n.source = r.source AND n.job_type = 'reconcile' AND n.status = 'success'"
     " AND n.started_at > r.started_at)"
 )
+_JIRA_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
 # Rows of the deselected Jira projects, by source ID. A status change belongs to its issue.
+# Limit: a sprint counts under its main project only, so a shared sprint whose main project is
+# deselected is left out of the guard count.
 _OF_PROJECTS = {
     "issue": text(
         "SELECT i.source_id FROM core.issue i JOIN core.project p ON p.id = i.project_id"
@@ -292,6 +295,11 @@ async def _delete(
     return purged
 
 
+async def _selected_projects(session: AsyncSession) -> frozenset[str]:
+    config = (await session.execute(_JIRA_CONFIG, {"s": "jira"})).scalar_one_or_none()
+    return frozenset(config.get("projects", [])) if config else frozenset()
+
+
 async def _purge(
     session: AsyncSession,
     source: str,
@@ -314,7 +322,8 @@ async def _purge(
         # An Admin excluded these pages on purpose (REQ-057): they count in neither number.
         skip = excluded if entity in PAGE_ENTITIES else set()
         if deselected and source == "jira" and entity in _OF_PROJECTS:
-            keys = sorted(deselected)
+            # Read now: a project selected again since the job was queued counts in the guard.
+            keys = sorted(deselected - await _selected_projects(session))
             skip = set((await session.execute(_OF_PROJECTS[entity], {"keys": keys})).scalars())
         stored, counted = len(stored_ids - skip), len(found - skip)
         shares[entity] = (stored, counted)
