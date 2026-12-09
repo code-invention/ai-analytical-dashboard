@@ -1,4 +1,9 @@
-const sourceNames: Record<string, string> = { notion: 'TeamOS', hubspot: 'HubSpot', jira: 'Jira', moco: 'MOCO' };
+const sourceNames: Record<string, string> = {
+  notion: 'TeamOS',
+  hubspot: 'HubSpot',
+  jira: 'Jira',
+  moco: 'MOCO',
+};
 
 export const mappingStrings = {
   title: 'Map clients',
@@ -74,4 +79,45 @@ export const mappingStrings = {
     `Delete ${client}? Its links and pending suggestions are removed. Its source records show as unlinked again. The projects of this client lose their client.`,
   deleted: (client: string) => `${client} is deleted.`,
   clientGone: 'This client does not exist anymore. The lists are up to date now.',
+};
+
+// Project screen: the shared words come from mappingStrings.
+export const projectStrings = {
+  title: 'Map projects',
+  meta: 'Link source projects to AIAD projects. Confirm a suggestion or create a project from a source project.',
+  suggestionsCaption: 'Suggested links between source projects and AIAD projects',
+  suggestionsEmptyBody: 'New suggestions appear here after the next sync.',
+  columnSource: 'Source project',
+  columnProject: 'AIAD project',
+  confirmLabel: (record: string, project: string) => `Confirm link of ${record} to ${project}`,
+  rejectLabel: (record: string, project: string) => `Reject link of ${record} to ${project}`,
+  confirmed: (record: string, project: string) => `${record} is linked to ${project}.`,
+  projectsTitle: 'AIAD projects',
+  projectsCaption: 'AIAD projects with their linked source projects',
+  projectsEmpty: 'No AIAD projects yet',
+  projectsEmptyBody: 'Create a project from an unlinked source project. It appears here.',
+  projectsLoadFailedTitle: 'Could not load the AIAD projects.',
+  columnName: 'Project',
+  columnLinks: 'Linked source projects',
+  noLinks: 'No linked projects',
+  unlinkedTitle: 'Unlinked source projects',
+  unlinkedCaption: 'Source projects that no AIAD project links',
+  unlinkedEmpty: 'No unlinked projects',
+  unlinkedEmptyBody: 'Every source project is linked to a project.',
+  unlinkedLoadFailedTitle: 'Could not load the unlinked projects.',
+  createProject: 'Create project',
+  createLabel: (record: string) => `Create project from ${record}`,
+  created: (name: string) => `Project ${name} is created and linked.`,
+  alreadyLinked: 'Another Admin linked this project already. The lists are up to date now.',
+  nameTaken: 'A project has this name already. The lists are up to date now.',
+  linkToProject: 'Link to a project',
+  linkLabel: (record: string) => `Link to a project for ${record}`,
+  linkNoProject: 'Create a project first. Then you can link a source project to it.',
+  linkIntro: (record: string) => `Choose the AIAD project for ${record}.`,
+  projectSelectLabel: 'AIAD project',
+  projectSelectPlaceholder: 'Choose a project',
+  projectRequired: 'Choose a project.',
+  linked: (record: string, project: string) => `${record} is linked to ${project}.`,
+  linkProjectGone: 'This project does not exist anymore. The lists are up to date now.',
+  linkRecordGone: 'This source project does not exist anymore. The lists are up to date now.',
 };
