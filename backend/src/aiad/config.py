@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
     credentials_encryption_key: SecretStr = SecretStr("")  # 32 bytes, standard base64
+    # Notion OAuth (REQ-096, ADR-009 amendment). One empty value turns the OAuth path off.
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: SecretStr = SecretStr("")
+    notion_oauth_redirect_uri: str = ""
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""

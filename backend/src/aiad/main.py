@@ -12,6 +12,7 @@ from aiad.admin.audit import router as audit_router
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
+from aiad.admin.notion_oauth import router as notion_oauth_router
 from aiad.admin.people import router as people_router
 from aiad.admin.prebuilt_dashboards import router as prebuilt_dashboards_router
 from aiad.admin.registry import router as registry_router
@@ -101,6 +102,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(me_router, dependencies=[Depends(require_session)])
     app.include_router(connectors_router, dependencies=[Depends(require_admin)])
+    app.include_router(notion_oauth_router, dependencies=[Depends(require_admin)])
     app.include_router(sync_runs_router, dependencies=[Depends(require_admin)])
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
