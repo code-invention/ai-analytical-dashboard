@@ -2,7 +2,7 @@
 key: AIAD-197
 type: task
 title: Propose and confirm the column mapping of an upload with never-store warnings
-status: in_progress
+status: in_review
 parent: AIAD-59
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3070
+pr: "380"
 ---
 ## Goal
 `GET /api/uploads/{id}/mapping-proposal` asks the small model for a name and type per column from the header and 20 sample rows (inside data blocks); `PUT /api/uploads/{id}/mapping` saves the user's mapping, lets the user drop columns, warns on never-store name patterns (IBAN, birthday, address, salary), loads `core.dataset_row` and deletes the original file.
@@ -39,3 +40,4 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - 2026-12-09: backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): (1) the task gets migration 0051, which the brief did not name; (2) one PR above the 400-line target; (3) the mapping proposal checks the AI cost cap before the model call; when the cap is reached it returns the default mapping with a note.
+- 2026-12-09 (orchestrator): in_progress -> in_review
