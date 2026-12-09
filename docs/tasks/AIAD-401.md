@@ -18,7 +18,7 @@
   - `backend/tests/admin/test_first_import.py`: a job back in `queued` with `attempts = 1` and `run_after` in the future keeps its `run_after` and the answer is 409; a start-now that ends in `"exists"` answers 409; the existing tests stay green (the move of a waiting job with `attempts = 0`, line 95).
   - `backend/tests/sync/test_backfill.py`: unit tests of the new outcome, if the admin tests do not cover each branch.
 - The frontend shows the problem detail of a 409 in step 4 of the connect dialog already; check it in `frontend/src/features/data-sources/sync.ts`, and note on the item if it does not. No frontend change in this task.
-- File overlap: AIAD-381 (in flight) and AIAD-434 change `connectors.py` and `openapi.yaml`. Do not run this task in the same batch as AIAD-434. Merge `origin/development` before review.
+- File overlap: AIAD-381 (in flight) and AIAD-434 change `connectors.py` and `openapi.yaml`; AIAD-439 changes `backend/tests/admin/test_first_import.py` (its credential set-up). Do not run this task in the same batch as AIAD-434 or AIAD-439. Merge `origin/development` before review.
 - Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill. ADR-007 (job queue). Requirement text: `docs/requirements.md`, `### REQ-092`.
 
 ## Constraints

@@ -1,6 +1,6 @@
 # AIAD-437: Add server-side sort, text filter and paging of large table results to the query API
 
-**Story:** AIAD-37 · **Requirement IDs:** REQ-025, REQ-024 · **Labels:** backend · **Estimate:** M · **Sprint:** 3 (rank 3045)
+**Story:** AIAD-37 · **Requirement IDs:** REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget spec) · **Labels:** backend · **Estimate:** M · **Sprint:** 3 (rank 3045)
 **Risk:** risk:high — the task builds SQL from user input (a sort column and a filter text) on curated views that hold per-person rows (time entries, people), under RLS (OWASP A03 injection; the RLS rules of REQ-053 must hold). No migration and no new data. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-192 (the table widget). Proposal for the Tech Lead: also AIAD-198 (see "Decisions before start", point 4).
 **Branch:** `feat/AIAD-437-query-table-paging` off `development` · **Approx. changed lines:** 280 (tests included) · **Tokens:** ≈1.3M
@@ -28,7 +28,7 @@ Do not start this task before the Tech Lead decides points 1 to 4. The Orchestra
 - `docs/api/openapi.yaml`: the `items` schema of `POST /api/query` (about lines 277-288) gets `table`; `QueryResult` (about line 2085) gets `totalRows`; the description says what "large" means (decision 1).
 - Tests: `backend/tests/metrics/test_query_api.py` (integration, PostgreSQL 16) and `backend/tests/metrics/test_compiler.py`. Use synthetic rows: for example 1,500 synthetic people in `hours` by `person`.
 - File overlap: AIAD-193 (export) and AIAD-194 (drill-down) also change `backend/src/aiad/api/query.py`. Do not run this task in the same batch as AIAD-193 or AIAD-194. If AIAD-193 has merged with the table filter and sort (its "Decision before start", option a), reuse its filter and sort function; if this task merges first, AIAD-193 reuses yours.
-- Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill. ADR-012 (widget spec), ADR-003 (data store and multi-tenancy) and `docs/architecture.md` §3 (RLS). Requirement text: `docs/requirements.md`, `### REQ-024`, `### REQ-025`.
+- Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill. ADR-012 (widget spec), ADR-003 (data store and multi-tenancy) and `docs/architecture.md` §3 (RLS). Requirement text: `docs/requirements.md`, `### REQ-025`, `### REQ-066` (and `### REQ-024` if decision 2 changes the spec).
 
 ## Constraints
 - No SQL text from the request: the sort column is one of the compiled result columns, and the filter is a bound parameter (OWASP A03).
@@ -46,10 +46,12 @@ Do not start this task before the Tech Lead decides points 1 to 4. The Orchestra
 
 ## Done when
 - [ ] Given a result of 1,500 rows and `table: {page: 2, pageSize: 50}`, then the API returns rows 51 to 100 and `totalRows: 1500` (REQ-025).
-- [ ] Given a sort on a result column, then the rows come in that order; given a sort on a name that is not a result column, or a text with SQL in it, then the API returns 422 and runs no query (REQ-025, OWASP A03).
+- [ ] Given a sort on a result column, then the rows come in that order; given a sort on a name that is not a result column, then the API returns 422 and runs no query (REQ-025, OWASP A03). The sort column is the only value that the API rejects.
+- [ ] Given a filter text with SQL syntax (for example `'; DROP TABLE x; --`), then the API returns 200, treats the text as data (a bound parameter) and returns only the rows that contain it; no table changes. There is no keyword list: a filter `select` finds a cell "Select Ltd" (OWASP A03).
+- [ ] Given a name with an apostrophe (for example `O'Brien`), then the filter finds it.
 - [ ] Given a filter text with `%` or `_`, then it matches those characters literally, case-insensitive.
 - [ ] Given no `table` and a result over the limit of decision 1, then the API returns at most the limit and the true `totalRows`.
-- [ ] Given two tenants, then the paged result of tenant A holds no row of tenant B (the isolation suite still passes).
+- [ ] Given two tenants, then the paged result of tenant A holds no row of tenant B, and `totalRows` counts only tenant A's rows (REQ-066; the isolation suite still passes).
 - [ ] Two pages of one widget have two ETags; a repeat of one page with `If-None-Match` gives 304.
 - [ ] Tests carry `@pytest.mark.req("REQ-025")`, so `node scripts/trace.mjs` links them; coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/metrics/test_query_api.py tests/isolation` with `AIAD_TEST_DATABASE_URL` set.

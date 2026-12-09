@@ -43,7 +43,7 @@ Risk: risk:medium (a change in the sync worker path; no migration, no new permis
 
 Source: main session 2026-12-09, code check of `backfill.py`, `prebuilt_dashboards.py` and `StandardDashboardsNotice.tsx` on `development` at 2e1a6e6.
 
-Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M tokens. Estimate S → M (backend and frontend with tests, ≈190 lines). The worker queues the seed only when the tenant has no `dashboards.seed` job in any state, so a dashboard that an Admin deleted does not come back on each sync. The query filters on `tenant_id` explicitly, because RLS does not scope `aiad_worker` reads of `app.job` (`0010_job_queue.py`, line 79); a cross-tenant test proves it. REQ-076 added (the new action).
+Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M tokens. Estimate S → M (backend and frontend with tests, ≈190 lines). The worker queues the seed only when the tenant has no `dashboards.seed` job in any state, so a dashboard that an Admin deleted does not come back on each sync. The query filters on `tenant_id` explicitly, because RLS does not scope `aiad_worker` reads of `app.job` (`0010_job_queue.py`, line 79); a cross-tenant test proves it. The rule needs the `dashboards.seed` rows to stay in `app.job`: migration 0010 (lines 88-91) allows the worker to delete done or failed jobs after 7 days, but no code does so on `development` at 1880eaf6. The brief keeps the job-row rule and names the dependency as a Constraint (a durable marker needs a migration, and the notice state of AIAD-377 reads the same rows). REQ-076 added (the new action).
 
 ## Areas likely touched
 - `backend/src/aiad/dashboards/seed_job.py` (`queue_seed_once`), `backend/src/aiad/sync/incremental.py`.
@@ -58,3 +58,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M
 ## Log
 - 2026-12-09 (orchestrator): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (planner): PR #327 review round 3: the seed rule depends on kept dashboards.seed rows (0010 allows a purge after 7 days; no code purges today); named as a Constraint, no durable marker
