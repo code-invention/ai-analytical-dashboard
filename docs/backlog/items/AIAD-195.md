@@ -2,7 +2,7 @@
 key: AIAD-195
 type: task
 title: Add the drill-down panel and client links to Client 360
-status: ready
+status: in_progress
 parent: AIAD-40
 labels:
   - frontend
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-195.md](../../tasks/AIAD-195.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-09: backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): Design: the Artifact file list of design.url was readable, but the boards are not read here. Built from the existing dialog, card, empty and error state components (board 05 and 06 patterns) with no new style. The gap analysis names no side panel frame. Orchestrator decision under the standing instruction of 2026-12-09.
