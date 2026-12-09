@@ -2,7 +2,7 @@
 key: AIAD-213
 type: task
 title: Load and run the management evaluation set per onboarded tenant on Staging
-status: ready
+status: backlog
 parent: AIAD-92
 labels:
   - backend
@@ -32,5 +32,3 @@ Brief: [docs/tasks/AIAD-213.md](../../tasks/AIAD-213.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-213.md.
-- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: build and merge the code now with synthetic fixtures. The question set of the COO (AIAD-150) and the first run on Staging stay external; no Staging stack exists yet.
-- 2026-12-09 (orchestrator): backlog -> ready
