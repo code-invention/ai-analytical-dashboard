@@ -44,7 +44,7 @@ Risk: risk:low · Estimate: M · Sprint: 3 (main session 2026-12-09, under the T
 
 Source: PR #309 review, round 2 findings 2, 4 and 5, round 3 findings 1, 2, 3 and 4; PR #313 review, round 1 findings 1 and 4; main-session check of the 200% screenshots of PR #309 and PR #313.
 
-Planning (2026-12-09): brief `docs/tasks/AIAD-421.md` · ≈230 lines · ≈1.3M tokens. No screen spec made the AIAD-405 and AIAD-406 screenshots; the task adds `frontend/e2e/screens/aiad-421.spec.ts`. Risk, requirements and estimate checked: no change.
+Planning (2026-12-09): brief `docs/tasks/AIAD-421.md` · ≈230 lines · ≈1.0M tokens (corrected 2026-12-09 from ≈1.3M: M risk:low). No screen spec made the AIAD-405 and AIAD-406 screenshots; the task adds `frontend/e2e/screens/aiad-421.spec.ts`. Risk, requirements and estimate checked: no change.
 
 ## Areas likely touched
 - `frontend/src/features/mapping/ClientDialogs.tsx`, `frontend/src/features/mapping/ClientMapping.tsx` (the `LinkDialog` mount, line 399).
@@ -58,3 +58,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-421.md` · ≈230 lines · ≈1.3M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (planner): Planned tokens corrected from 1.3M to 1.0M (M, risk:low rate; PR #327 review, finding 2). The cumulative columns in docs/plan.md are not recomputed.
