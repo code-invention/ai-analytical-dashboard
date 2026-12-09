@@ -95,8 +95,13 @@ GENERAL_FAILURE_MESSAGE = (
 )
 
 
+ACCESS_ENDED_MESSAGE = "The {source} access ended. Connect {source} again."
+
+
 def run_failure(source: str, error: str | None) -> tuple[str, str]:
     """The failure class and message of a failed run, from its stored error class name."""
+    if error == "SourceAccessEnded" and source in SOURCES:
+        return GENERAL_FAILURE, ACCESS_ENDED_MESSAGE.format(source=SOURCES[source][0])
     if error == "MassDeleteStopped":
         return CLEANUP_STOPPED, CLEANUP_STOPPED_MESSAGE
     failure_class = RUN_FAILURE_CLASSES.get(error or "")

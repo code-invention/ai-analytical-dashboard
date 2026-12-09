@@ -1,0 +1,50 @@
+# Tenant onboarding (AIAD-211, REQ-085)
+
+Scope: a tenant that is not yet `live` (EW-Tec and futurebrains). The delivery team and the Admin of the tenant do all steps as configuration. No code change and no release is needed.
+
+## What the checklist blocks
+
+The checklist has four configuration items. While one is open, the tenant status stays `onboarding`. The API then answers 409 on each route that stores access or switches a connector on:
+
+- `POST /api/admin/connectors/{source}/connect`
+- `PUT /api/admin/connectors/{source}` with `enabled: true`
+- `POST /api/admin/connectors/{source}/resume`
+- `GET /api/admin/connectors/teamos/oauth/start`
+- `GET /api/admin/connectors/teamos/oauth/callback`
+
+The 409 body lists the open items by key. It holds no personal data.
+
+These actions stay open while the checklist is incomplete: read routes, pause, and remove access.
+
+The four data steps show progress only. They never cause a 409.
+
+## Configuration items
+
+| Key | Done when | Who |
+|---|---|---|
+| `contact` | The named contact has a name and a valid email address. | Admin of the tenant |
+| `sources` | The list of planned sources has at least one source. | Admin of the tenant |
+| `entraGroups` | The group map holds one group for the Admin role and one for the Management role. | Delivery team, with the `aiad_owner` CLI |
+| `excludedPages` | The Admin reviewed the excluded-pages list. An empty list is valid. | Admin of the tenant |
+
+## Steps
+
+1. Map the Entra groups of the tenant with the `aiad_owner` CLI. Use the Admin and the Management group.
+2. The Admin opens `GET /api/admin/onboarding-checklist` and reads the open items.
+3. The Admin saves the contact, the planned sources and the review flag with `PUT /api/admin/onboarding-checklist`. The body names only the fields to change.
+4. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data.
+5. The Admin connects the sources on the Data sources page and starts the first import.
+6. The Admin reviews the clients and checks the standard dashboards. The data steps change to `done` by themselves.
+
+## Rules
+
+- The checklist never re-opens. After completion, a save that would clear the contact, the sources or the review flag answers 422. A live tenant keeps its connections.
+- A change of the contact after completion is allowed. The status stays `live`.
+- Only an Admin of the tenant reads and writes the checklist. Other roles get 403. A tenant never sees the checklist of another tenant.
+- Tenants that had a connector row when migration 0056 ran are `live` and complete. Check them with the same GET.
+
+## Checks
+
+- Before you start: `GET /api/admin/onboarding-checklist` shows `status: onboarding` and four open items.
+- After step 4: the same call shows `status: live`, `complete: true`, and four `done` configuration items.
+- Isolation: run `cd backend && uv run pytest -q tests/isolation` after you onboard a tenant.

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.admin.access_messages import LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
+from aiad.admin.onboarding import ensure_onboarded
 from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
@@ -265,6 +266,8 @@ async def connect_connector(
 ) -> Response:
     """Test the unsaved access in memory; store it only after a pass (REQ-089)."""
     source = _known_source(source)
+    if (blocked := await ensure_onboarded(request, context)) is not None:
+        return blocked
     errors, base_url = _form_errors(source, body)
     if errors:
         return JSONResponse(
@@ -578,6 +581,8 @@ async def put_config(
     """Save the enable flag and the filters; changed filters queue a reconcile (REQ-010)."""
     source = _known_source(source)
     path = request.url.path
+    if body.enabled and (blocked := await ensure_onboarded(request, context, session)):
+        return blocked
     new = _new_config(source, body)
     if isinstance(new, str):
         return problem(422, "Invalid config", new, path)
@@ -706,6 +711,10 @@ async def _manage(
     """Pause, resume or remove access: 409 without stored credentials. No stored record changes."""
     internal = _known_source(source)
     tenant = context.tenant_id
+    if action == "connector.resumed" and (
+        blocked := await ensure_onboarded(request, context, session)
+    ):
+        return blocked
     no_access = problem(
         409, "No credentials", "This source has no stored access.", request.url.path
     )

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.agent.resume import KIND as AGENT_RESUME
 from aiad.agent.resume import make_resume_handler
 from aiad.ai_provider import build_provider
+from aiad.audit.retention import RETENTION_JOB, run_retention
 from aiad.config import Settings, get_settings
 from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
 from aiad.dashboards.seed_job import handle_seed
@@ -24,6 +25,7 @@ from aiad.metrics.refresh import handle_refresh
 from aiad.model.link_suggestions import KIND as LINK_SUGGEST
 from aiad.model.link_suggestions import make_link_handler
 from aiad.model.people_matching import handle_people_match
+from aiad.sync.alerts import alert_config, configure_alerts
 from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
@@ -88,6 +90,7 @@ def build_registry(
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    configure_alerts(alert_config(settings))
     engine = create_worker_engine(settings)
     # Role aiad_app, only for the agent resume handler (ADR-003, Amendment 2026-12-04).
     app_engine = create_async_engine(
@@ -108,6 +111,14 @@ async def main() -> None:
         CronTrigger(hour=3, minute=0, timezone=TIMEZONE),
         args=(engine,),
         id=UPLOAD_CLEANUP,
+        coalesce=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        run_retention,
+        CronTrigger(hour=3, minute=30, timezone=TIMEZONE),
+        args=(engine, settings.audit_retention_days, settings.chat_retention_days),
+        id=RETENTION_JOB,
         coalesce=True,
         max_instances=1,
     )

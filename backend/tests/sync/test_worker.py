@@ -344,6 +344,8 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
         log_level="INFO",
         worker_concurrency=2,
         sync_poll_interval_minutes=60,
+        audit_retention_days=365,
+        chat_retention_days=200,
         database_pool_size=1,
         database_url=lambda: "postgresql+psycopg://app@invalid/db",
     )
@@ -366,13 +368,19 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
     assert calls == ["start", "run", "shutdown wait=False", "dispose app", "dispose"]
     assert registries[0].name == "dispose app"  # the aiad_app engine reaches the registry
     # AIAD-196: the upload cleanup is queued daily at 03:00 Europe/Berlin
-    (cleanup,) = jobs
+    cleanup, retention = jobs
     assert cleanup["id"] == "uploads.cleanup"
     assert cleanup["func"].__name__ == "enqueue_cleanup"
     trigger = str(cleanup["trigger"])
     assert "hour='3'" in trigger
     assert "minute='0'" in trigger
     assert str(cleanup["trigger"].timezone) == "Europe/Berlin"
+    # AIAD-208: the retention job runs daily at 03:30 with both limits from the settings
+    assert retention["id"] == "retention.daily"
+    assert retention["func"].__name__ == "run_retention"
+    assert retention["args"][1:] == (365, 200)
+    assert "hour='3'" in str(retention["trigger"])
+    assert "minute='30'" in str(retention["trigger"])
 
 
 @pytest.mark.req("REQ-012")
