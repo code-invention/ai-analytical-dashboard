@@ -192,6 +192,9 @@ async def test_req005_projects_clients_and_documents_are_stored(router: respx.Mo
         "roles": ["Lead"],
         "last_edited": pages[0]["last_edited_time"],
         "start_date": None,
+        "overview": None,
+        "success_criteria": None,
+        "business_value": None,
         "links": {
             key: None
             for key in ("prd", "figma", "githubBackend", "githubFrontend", "board")

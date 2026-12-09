@@ -3,7 +3,7 @@ key: AIAD-406
 type: task
 title: Add the rename and delete dialogs for an AIAD client on the client
   mapping screen
-status: ready
+status: done
 parent: AIAD-29
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-2
 estimate: M
 rank: 333
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/309
 ---
 ## Goal
 An Admin renames an AIAD client and deletes an AIAD client, each in a dialog, on the client mapping screen. Split from AIAD-402 (Tech Lead 2026-12-08), part 2 of the AIAD-191 split.
@@ -37,3 +38,7 @@ First draft to reuse: the local branch `wip/AIAD-191-part2` (`ClientDialogs.tsx`
 ## Log
 - 2026-12-08 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08: ready -> in_progress
+- 2026-12-08: in_progress -> in_review
+- 2026-12-08: PR size over 400 lines accepted as one PR by the Orchestrator on 2026-12-08. Source: the Tech Lead's standing instruction of 2026-12-08 to the Orchestrator session (finish sprint 2 today, decide without waiting for approval). This is not a Tech Lead approval of this PR. The Orchestrator reports it in the sprint status.
+- 2026-12-09: in_review -> done
