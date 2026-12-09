@@ -2,7 +2,7 @@
 key: AIAD-227
 type: task
 title: "Flag projects at risk: v_project_risk and the thresholds API (Jira rules)"
-status: backlog
+status: ready
 parent: AIAD-44
 labels:
   - backend
@@ -17,7 +17,7 @@ rank: 3370
 Brief: [docs/tasks/AIAD-227.md](../../tasks/AIAD-227.md) · Requirements: REQ-032 · Sprint: 3 · Branch: `feat/AIAD-227-projects-at-risk-api`
 
 ## Areas likely touched
-- `backend/migrations/versions/0030_project_risk.py`
+- `backend/migrations/versions/<NNNN>_project_risk.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
 - `backend/src/aiad/api/risk.py`
 - `backend/tests/api/test_project_risk.py`
 
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-227.md](../../tasks/AIAD-227.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-227.md.
+- 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

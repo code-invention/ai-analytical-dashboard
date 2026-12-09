@@ -10,6 +10,19 @@
 "Manage" on a "Connected" or "Sync failed" card shows the status, the last successful sync, the recent runs, the last error and the actions "Test again", "Replace access", "Change what to sync", "Pause sync" or "Resume sync", and "Remove access".
 
 ## Context
+- Files to change or add (checked against `development` on 2026-12-09):
+  - `frontend/src/features/data-sources/ManagePanel.tsx` (new): the panel with the status, the last successful sync, the recent runs, the last error, the actions and "Confirm the cleanup".
+  - `frontend/src/features/data-sources/manage.ts` (new): the calls to the sync runs, test, connect, pause, resume, remove access and reconcile APIs. `connect.ts` and `sync.ts` show the pattern.
+  - `frontend/src/features/data-sources/manage-strings.ts` (new): the copy of the panel, as `connect-strings.ts` and `sync-strings.ts` do.
+  - `frontend/src/features/data-sources/manage-panel.test.tsx` (new).
+  - `frontend/src/features/data-sources/DataSources.tsx`: open the panel from the `onManage` handler of `SourceCard`.
+  - `frontend/src/features/data-sources/SourceCard.tsx` and `strings.ts`: only if the card states need a change ("Sync paused" exists already; `Connector.paused` is in `api.ts`).
+  - `frontend/src/features/data-sources/ConnectDialog.tsx`: reuse it for "Replace access"; change it only if the replace mode needs it.
+  - `frontend/src/features/data-sources/JiraChoice.tsx` and `sync-import.test.tsx`: remove a saved Jira project that the list no longer returns, behind `RemovalWarning` (`StepParts.tsx`, reuse without a change).
+  - `frontend/src/features/data-sources/data-sources.test.tsx`: the card and panel flow.
+  - `frontend/e2e/a11y.spec.ts`: the open panel in the axe-core suite.
+  - `frontend/e2e/screens/aiad-382.spec.ts` (new): screenshots and the keyboard walk; helpers `saveScreens` and `checkAxe` in `frontend/e2e/support/screens.ts`.
+  - No route and no nav change: the panel opens on `/admin/data-sources`. No backend or `docs/api/openapi.yaml` change: AIAD-381 adds the pause, resume and remove-access API and its contract.
 - APIs: `GET /api/admin/sync-runs?source=&limit=`, `POST /{source}/test`, `POST /{source}/connect` (replace), `PUT /{source}` with the removal warning component of the steps 3 and 4 task, `POST /{source}/pause`, `POST /{source}/resume`, `DELETE /{source}/credentials`.
 - A panel or dialog from board 10 template C. "Remove access" shows the plain warning that the data stays (OQ-53 a). No MOCO area control (REQ-086).
 - "Confirm the cleanup" (Tech Lead 2026-12-07 via main session: Q4 a, REQ-095): when the newest reconcile of the source was stopped by the mass-delete guard (`GET /api/admin/connectors/{source}/reconcile/stopped`, AIAD-352), Manage shows the plain cause, the number of records per entity type that the cleanup removes, and the button "Confirm the cleanup". After a confirmation it calls `POST /api/admin/connectors/{source}/reconcile/confirm` with the run ID.

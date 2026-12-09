@@ -2,7 +2,7 @@
 key: AIAD-196
 type: task
 title: Accept CSV and XLSX uploads up to 20 MB for Management users
-status: backlog
+status: ready
 parent: AIAD-58
 labels:
   - backend
@@ -18,7 +18,7 @@ Brief: [docs/tasks/AIAD-196.md](../../tasks/AIAD-196.md) · Requirements: REQ-04
 
 ## Areas likely touched
 - `backend/src/aiad/uploads/routes.py`, `uploads/storage.py`, `uploads/sniff.py`
-- `backend/migrations/versions/0024_upload.py`
+- `backend/migrations/versions/<NNNN>_upload.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
 - `backend/tests/uploads/test_upload.py`
 
 ## Acceptance checks
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-196.md](../../tasks/AIAD-196.md) · Requirements: REQ-04
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

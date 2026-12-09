@@ -3,7 +3,7 @@ key: AIAD-226
 type: task
 title: Index Jira issue summaries and descriptions for selected projects, never
   TAL (Could)
-status: backlog
+status: ready
 parent: AIAD-35
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
