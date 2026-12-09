@@ -3,7 +3,7 @@ key: AIAD-440
 type: task
 title: Show an updating cue on dashboard widgets while a new result loads
   (keepPreviousData)
-status: in_review
+status: done
 parent: AIAD-37
 labels:
   - frontend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-440.md](../../tasks/AIAD-440.md) · Risk: risk:low (fron
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09: PR #375
+- 2026-12-09 (orchestrator): in_review -> done
