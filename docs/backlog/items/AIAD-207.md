@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-207.md](../../tasks/AIAD-207.md) · Requirements: REQ-08
 - 2026-12-09 (backend-engineer): in_progress -> in_review (PR #347)
 - 2026-12-09 (backend-engineer): Follow-up AIAD-449 wires the limiter into the chat entry (Settings field, acquire before each provider call, 429 with Retry-After). REQ-081 is met in the running system only after AIAD-449.
 - 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): Limiter rule: a grant only inside the tenant share (limit / active tenants) and inside the provider limit; only the share of fully idle tenants (no request in 60 s) is lent; 1/n in REQ-081 is a share of tokens, not of requests. The wiring (429, AI_PROVIDER_TPM_LIMIT) moved to AIAD-449, and REQ-081 stays open until AIAD-449 merges. Orchestrator decision under the Tech Lead standing instruction of 2026-12-09 (PR #347); Tech Lead check: confirm the idle-share rule and the token reading of 1/n.

@@ -1,6 +1,6 @@
 # AIAD-222: Write the operations runbook: deploy, rollback, backup and restore, alerts, onboarding
 
-**Story:** AIAD-77 · **Requirement IDs:** REQ-065, REQ-074, REQ-061, REQ-063, REQ-085 · **Labels:** docs · **Estimate:** M · **Sprint:** 3
+**Story:** AIAD-77 · **Requirement IDs:** REQ-065, REQ-074, REQ-061, REQ-063, REQ-085, REQ-079 · **Labels:** docs · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
 **Depends on:** AIAD-215, AIAD-209, AIAD-211
 **Branch:** `docs/AIAD-222-operations-runbook` off `development`
