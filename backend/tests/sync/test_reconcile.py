@@ -31,10 +31,12 @@ TABLES = (
     "core.document_chunk",
     "core.document",
     "core.time_entry",
+    "core.issue_status_change",
+    "core.issue",
+    "core.sprint",
     "core.project",
     "core.person_identity",
     "core.person",
-    "core.issue",
     "raw.record",
     "app.excluded_page",
     "app.sync_run",
@@ -753,3 +755,136 @@ async def test_req095_req057_a_paused_teamos_reconcile_purges_excluded_pages_wit
     assert line["tenant_id"] == T
     assert line["counts"]["document"] == {"raw": 1, "core": 0}
     assert excluded not in str(logs)
+
+
+def _seed_project(url: str, key: str, count: int) -> list[str]:
+    """One synthetic Jira project with `count` issues, one sprint and one status change each."""
+    ids = _ids(key.lower(), count)
+    _exec(
+        url,
+        "INSERT INTO core.project (tenant_id, source, source_id, name) VALUES (:t, 'jira', :k, :k);"
+        "INSERT INTO core.sprint (tenant_id, source, source_id, name, project_id)"
+        " SELECT :t, 'jira', 's-' || :k, :k, id FROM core.project WHERE source_id = :k"
+        " AND tenant_id = :t",
+        t=T,
+        k=key,
+    )
+    for i in ids:
+        _exec(
+            url,
+            "INSERT INTO core.issue (tenant_id, source, source_id, issue_key, status, created_at,"
+            " project_id) SELECT :t, 'jira', :i, :i, 'Open', now(), id FROM core.project"
+            " WHERE source_id = :k AND tenant_id = :t;"
+            "INSERT INTO core.issue_status_change (tenant_id, source, source_id, issue_id,"
+            " to_status, changed_at) SELECT :t, 'jira', 'c-' || :i, id, 'Done', now()"
+            " FROM core.issue WHERE source_id = :i AND tenant_id = :t",
+            t=T,
+            i=i,
+            k=key,
+        )
+    _raw(url, "jira", "issue", *ids)
+    _raw(url, "jira", "sprint", f"s-{key}")
+    _raw(url, "jira", "issue_status_change", *(f"c-{i}" for i in ids))
+    return ids
+
+
+def _jira_listing(keep_issues: list[str], keep_sprints: set[str]) -> Listing:
+    return Listing(
+        "jira",
+        ("issue", "sprint", "issue_status_change"),
+        {
+            "issue": set(keep_issues),
+            "sprint": keep_sprints,
+            "issue_status_change": {f"c-{i}" for i in keep_issues},
+        },
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-010")
+async def test_req009_req010_a_confirmed_deselect_deletes_its_issues_without_a_stop(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    gone = _seed_project(migrated_url, "AAA", 8)  # 40% of the issues
+    kept = _seed_project(migrated_url, "BBB", 12)
+    await _reconcile(
+        worker_engine,
+        "jira",
+        _jira_listing(kept, {"s-BBB"}),
+        20,
+        deselected_projects=frozenset({"AAA"}),
+    )
+    assert _raw_ids(migrated_url, "jira", "issue") == sorted(kept)
+    assert _raw_ids(migrated_url, "jira", "sprint") == ["s-BBB"]
+    issues = "SELECT count(*) FROM core.issue WHERE tenant_id = :t AND source_id = ANY(:g)"
+    assert _col(migrated_url, issues, t=T, g=gone) == [0]
+    assert _runs_of(migrated_url, "jira") == ["success:"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_the_same_deselect_without_confirmation_stops_the_guard(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_project(migrated_url, "AAA", 8)
+    kept = _seed_project(migrated_url, "BBB", 12)
+    await _stopped(worker_engine, "jira", _jira_listing(kept, {"s-BBB"}))
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 20
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_confirmed_deselect_does_not_hide_a_loss_in_a_selected_project(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_project(migrated_url, "AAA", 8)
+    selected = _seed_project(migrated_url, "BBB", 20)
+    listing = _jira_listing(selected[6:], {"s-BBB"})  # 30% of BBB is missing
+    await _stopped(worker_engine, "jira", listing, deselected_projects=frozenset({"AAA"}))
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 28
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_project_selected_again_before_the_job_runs_counts_in_the_guard(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_project(migrated_url, "AAA", 8)
+    kept = _seed_project(migrated_url, "BBB", 12)
+    _exec(
+        migrated_url,
+        "INSERT INTO app.connector (tenant_id, source, config)"
+        ' VALUES (:t, \'jira\', \'{"projects": ["AAA", "BBB"]}\')',
+        t=T,
+    )
+    # The job still carries AAA as deselected, but the Admin selected it again.
+    await _stopped(
+        worker_engine,
+        "jira",
+        _jira_listing(kept, {"s-BBB"}),
+        deselected_projects=frozenset({"AAA"}),
+    )
+    assert len(_raw_ids(migrated_url, "jira", "issue")) == 20
+    _exec(migrated_url, "DELETE FROM app.connector WHERE tenant_id = :t AND source = 'jira'", t=T)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_the_handler_reads_the_deselected_projects_of_the_job_payload(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_project(migrated_url, "AAA", 8)
+    kept = _seed_project(migrated_url, "BBB", 12)
+    handler = make_reconcile_handler(worker_engine, opened(_jira_listing(kept, {"s-BBB"})), 20)
+    await handler(AsyncMock(), _job({"source": "jira", "deselectedProjects": ["AAA"]}))
+    assert _runs_of(migrated_url, "jira") == ["success:"]
+    # A malformed list confirms nothing.
+    _seed_project(migrated_url, "CCC", 8)
+    await handler(AsyncMock(), _job({"source": "jira", "deselectedProjects": "CCC"}))
+    assert _runs_of(migrated_url, "jira")[-1] == "failed:MassDeleteStopped"
