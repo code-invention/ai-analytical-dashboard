@@ -25,15 +25,21 @@ export interface UnlinkedRecord {
 
 const ROOT = ['mapping'] as const;
 const SUGGESTIONS = [...ROOT, 'suggestions'] as const;
+export type Entity = 'clients' | 'projects';
 const REGISTRY = '/api/admin/registry/clients';
+const registryOf = (entity: Entity) => `/api/admin/registry/${entity}`;
 
-export const useRegistryClients = () =>
-  useQuery({ queryKey: [...ROOT, 'clients'], queryFn: () => apiJson<RegistryClient[]>(REGISTRY), retry: false });
-
-export const useUnlinkedRecords = () =>
+export const useRegistryClients = (entity: Entity = 'clients') =>
   useQuery({
-    queryKey: [...ROOT, 'unlinked'],
-    queryFn: () => apiJson<UnlinkedRecord[]>(`${REGISTRY}/unlinked-records`),
+    queryKey: [...ROOT, entity],
+    queryFn: () => apiJson<RegistryClient[]>(registryOf(entity)),
+    retry: false,
+  });
+
+export const useUnlinkedRecords = (entity: Entity = 'clients') =>
+  useQuery({
+    queryKey: [...ROOT, 'unlinked', entity],
+    queryFn: () => apiJson<UnlinkedRecord[]>(`${registryOf(entity)}/unlinked-records`),
     retry: false,
   });
 
@@ -47,20 +53,21 @@ export class ConflictError extends ApiError {
   }
 }
 
-export function useCreateClient() {
+export function useCreateClient(entity: Entity = 'clients') {
+  const registry = registryOf(entity);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (record: UnlinkedRecord) => {
-      const response = await apiFetch(REGISTRY, {
+      const response = await apiFetch(registry, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: record.source, sourceId: record.sourceId }),
       });
       if (response.status === 409) {
         const problem = (await response.json().catch(() => ({}))) as { title?: string };
-        throw new ConflictError(REGISTRY, problem.title === 'Name taken' ? 'name' : 'linked');
+        throw new ConflictError(registry, problem.title === 'Name taken' ? 'name' : 'linked');
       }
-      if (!response.ok) throw new ApiError(response.status, REGISTRY);
+      if (!response.ok) throw new ApiError(response.status, registry);
     },
     // A create moves a record between lists and queues new suggestions: reload all of them, also after a 409.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
@@ -78,11 +85,11 @@ export class LinkError extends ApiError {
   }
 }
 
-export function useLinkRecord() {
+export function useLinkRecord(entity: Entity = 'clients') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ clientId, record }: { clientId: string; record: UnlinkedRecord }) => {
-      const path = `${clientPath(clientId)}/links`;
+      const path = `${registryOf(entity)}/${encodeURIComponent(clientId)}/links`;
       const response = await apiFetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -98,12 +105,12 @@ export function useLinkRecord() {
   });
 }
 
-// The list holds client and project suggestions; this screen maps clients only.
-export const useSuggestions = () =>
+// The list holds client and project suggestions; each screen keeps its own type.
+export const useSuggestions = (entity: Entity = 'clients') =>
   useQuery({
     queryKey: SUGGESTIONS,
     queryFn: () => apiJson<Suggestion[]>('/api/admin/link-suggestions'),
-    select: (all) => all.filter((s) => s.entityType === 'client'),
+    select: (all) => all.filter((s) => s.entityType === (entity === 'clients' ? 'client' : 'project')),
     retry: false,
   });
 

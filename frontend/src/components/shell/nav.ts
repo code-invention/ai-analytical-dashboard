@@ -2,7 +2,7 @@ import { Building2, Database, FileX, Home, LayoutDashboard, LineChart, MessageSq
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
-import { mappingStrings } from '@/features/mapping/strings';
+import { mappingStrings, projectStrings } from '@/features/mapping/strings';
 import { excludedStrings } from '@/features/excluded-pages/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
@@ -83,6 +83,7 @@ export function crumbsFor(pathname: string): Crumb[] {
   }
   if (pathname.startsWith('/clients/')) return [home, { label: strings.navClients, to: '/clients' }, { label: strings.crumbClient }];
   if (pathname === '/admin/mapping/clients') return [home, { label: mappingStrings.title }];
+  if (pathname === '/admin/mapping/projects') return [home, { label: projectStrings.title }];
   if (pathname === '/no-access') return [home, { label: strings.noAccessTitle }];
   const item = navItems.find((i) => i.isActive(pathname));
   return item ? [home, { label: item.label }] : [home];
