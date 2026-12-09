@@ -43,8 +43,12 @@ export function WidgetRenderer({
   const empty = data.rows.length === 0;
   // The API takes `selected` only with a dimension: a KPI drills on its total, a bar or table on a value.
   const grouped = !!spec.query.dimensions?.length;
-  const kpiDrill = drill && !grouped ? drill : undefined;
-  const valueDrill = drill && grouped ? drill : undefined;
+  // A KPI tile shows the first row, so a KPI with a dimension drills on the dimension value of that row.
+  const kpiDrill = drill && (spec.type === 'kpi' || !grouped) ? drill : undefined;
+  const valueDrill = drill && grouped && spec.type !== 'kpi' ? drill : undefined;
+  const first = data.rows[0]?.[0];
+  // `undefined`: nothing to drill on (a null dimension value); `null`: no dimension, so no `selected`.
+  const kpiSelected = !grouped ? null : first == null || first === '' ? undefined : String(first);
   const chartType = spec.type === 'line' || spec.type === 'bar' ? spec.type : null;
 
   return (
@@ -87,7 +91,11 @@ export function WidgetRenderer({
       {status === 'error' && <ErrorWidget onRetry={onRetry} />}
       {ready && empty && <EmptyWidget notConnected={notConnected} />}
       {ready && !empty && spec.type === 'kpi' && (
-        <KpiTile data={data} target={spec.query.target} onDrill={kpiDrill && (() => kpiDrill.onSelect(null))} />
+        <KpiTile
+          data={data}
+          target={spec.query.target}
+          onDrill={kpiDrill && kpiSelected !== undefined ? () => kpiDrill.onSelect(kpiSelected) : undefined}
+        />
       )}
       {ready && !empty && spec.type === 'table' && (
         <DataTable

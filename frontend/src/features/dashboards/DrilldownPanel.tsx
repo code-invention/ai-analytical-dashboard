@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WidgetQuery } from '@/generated/widget-spec';
 import { ClientLink } from '@/widgets/DrillValues';
-import { drillStrings as s } from './strings';
+import { drillStrings as s, filterStrings as fs } from './strings';
 
 export interface DrillTarget {
   title: string;
@@ -36,6 +36,7 @@ interface DrillResult {
   rows: unknown[][];
   truncated: boolean;
   rowLimit: number;
+  filterNotes: string[];
 }
 
 const show = (cell: unknown) => (typeof cell === 'boolean' ? (cell ? 'Yes' : 'No') : String(cell ?? ''));
@@ -86,6 +87,7 @@ export function DrilldownPanel({
   });
 
   const data = records.data;
+  const status = records.error instanceof ApiError ? records.error.status : null;
   const clientAt = data?.columns.findIndex((c) => c.name === 'client_id') ?? -1;
 
   return (
@@ -114,11 +116,13 @@ export function DrilldownPanel({
       {records.isError && (
         <ErrorState
           title={s.errorTitle}
-          description={
-            records.error instanceof ApiError && records.error.status === 403 ? s.forbidden : s.errorDescription
-          }
-          onRetry={() => void records.refetch()}
+          description={status === 403 ? s.forbidden : status === 422 ? s.notPossible : s.errorDescription}
+          // A 403 or 422 does not change on a retry.
+          onRetry={status === 403 || status === 422 ? undefined : () => void records.refetch()}
         />
+      )}
+      {data?.filterNotes?.some((n) => n.startsWith('filter_not_applicable:')) && (
+        <p className="text-caption text-warning-fg">{fs.notApplicable}</p>
       )}
       {data && data.rows.length === 0 && (
         <EmptyState compact headingLevel={3} title={s.emptyTitle} description={s.emptyDescription} />

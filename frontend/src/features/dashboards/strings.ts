@@ -54,6 +54,7 @@ export const drillStrings = {
   errorTitle: 'Could not load the records',
   errorDescription: 'The query failed. Try again.',
   forbidden: 'Only Management users can open the records.',
+  notPossible: 'Drill-down is not possible for this widget.',
   truncated: (limit: number) => `Showing the first ${limit} records. Narrow the filters to see the rest.`,
   clientLink: 'Open Client 360',
   showRecords: (label: string) => `Show records for ${label}`,

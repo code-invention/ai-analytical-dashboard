@@ -29,6 +29,7 @@ const records = {
   rows: [['e1', 7.5, true, CLIENT]],
   truncated: false,
   rowLimit: 500,
+  filterNotes: [] as string[],
 };
 
 const spec = (type: WidgetSpec['type'], dimensions: string[] = []): WidgetSpec => ({
@@ -320,4 +321,42 @@ it('[REQ-028][REQ-076] focus returns to the value button after a click that leav
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(second).toHaveFocus();
+});
+
+it('[REQ-028] shows the not-applicable note of the widget when a filter does not apply to the records', async () => {
+  respond = () => Response.json({ ...records, filterNotes: ['filter_not_applicable:date'] });
+  panel();
+  expect(await screen.findByText('Filter does not apply')).toBeInTheDocument();
+});
+
+it('[REQ-028] a 422 shows its own text and no Retry button', async () => {
+  respond = () => new Response(null, { status: 422 });
+  panel();
+  expect(await screen.findByText('Drill-down is not possible for this widget.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+});
+
+it('[REQ-028] a KPI with a dimension drills on the dimension value of the first row it shows', async () => {
+  const user = userEvent.setup();
+  renderIn(
+    <Host
+      w={spec('kpi', ['client'])}
+      data={{
+        columns: ['client', 'hours'],
+        rows: [
+          [BAR, 42],
+          [CLIENT, 5],
+        ],
+      }}
+    />,
+  );
+  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  await screen.findByText('7.5');
+  expect(body().selected).toBe(BAR);
+});
+
+it('[REQ-028] a KPI with a null dimension value is not drillable', async () => {
+  renderIn(<Host w={spec('kpi', ['client'])} data={{ columns: ['client', 'hours'], rows: [[null, 42]] }} />);
+  await screen.findByText('42');
+  expect(screen.queryByRole('button', { name: /Show records/ })).not.toBeInTheDocument();
 });

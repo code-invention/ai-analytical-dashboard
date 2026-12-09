@@ -79,8 +79,7 @@ export function DashboardView({ id }: { id: string }) {
           </>
         }
       />
-      {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
-      {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
+      {/* Before the dialogs: both are fixed at the same level, so the later one paints on top. */}
       {drill && (
         <DrilldownPanel
           key={drill.seq}
@@ -89,6 +88,8 @@ export function DashboardView({ id }: { id: string }) {
           onClose={() => setDrill(null)}
         />
       )}
+      {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
+      {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
       <FilterBar onChange={setFilters} />
       <DashboardGrid
         key={`${id}:${widgets.map((w) => w.id).join(',')}`}
