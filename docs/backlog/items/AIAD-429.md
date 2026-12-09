@@ -2,7 +2,7 @@
 key: AIAD-429
 type: task
 title: Update minimatch to 11.0.10 in frontend/package-lock.json (Dependabot alert 1)
-status: backlog
+status: ready
 parent: AIAD-76
 labels:
   - frontend
@@ -20,6 +20,8 @@ Requirements: none (supply-chain hygiene; no critical CVE) · Risk: risk:low (de
 
 Source: Dependabot alert 1 (main-session finding 10).
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-429.md` · ≈10 lines · ≈0.3M tokens. Risk and estimate checked: no change.
+
 ## Areas likely touched
 - `frontend/package-lock.json` only: `cd frontend && npm update minimatch`. If npm keeps 11.0.9, raise the override to `^11.0.10` in `frontend/package.json`.
 
@@ -33,3 +35,5 @@ Source: Dependabot alert 1 (main-session finding 10).
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

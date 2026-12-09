@@ -39,8 +39,16 @@ Risk: risk:low · Estimate: M · Sprint: 3 (main session 2026-12-09, under the T
 
 Source: PR #302 review, round 1 findings 1, 2, 3 and 4; round 2 findings 1, 2 and 3.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-420.md` · ≈170 lines · ≈1.0M tokens. The create errors go to an inline live region in the unlinked records section, not to a toast, so the task does not depend on AIAD-419. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `frontend/src/features/mapping/ClientMapping.tsx` (`createFrom` and a live region in the unlinked records section).
+- `frontend/src/features/mapping/strings.ts`, `frontend/src/features/mapping/mapping.test.tsx`; `frontend/src/features/mapping/api.ts` only if the error needs more fields.
+- `docs/design/screens/aiad-420/` (new).
+
 ## Dependencies
 - AIAD-405 (PR #313 changes `ClientMapping.tsx`)
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

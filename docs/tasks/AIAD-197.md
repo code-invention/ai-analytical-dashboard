@@ -1,7 +1,7 @@
 # AIAD-197: Propose and confirm the column mapping of an upload with never-store warnings
 
 **Story:** AIAD-59 · **Requirement IDs:** REQ-047, REQ-069, REQ-077 · **Labels:** backend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:high — Sends sample rows of user uploads, which may hold personal data, to the AI provider (PR #6 review). Since 2026-11-16 the provider is an OpenAI EU project (ADR-005 amendment); before that date the data went outside the EU. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Sends sample rows of user uploads, which may hold personal data, to the AI provider (PR #6 review). Since 2026-11-16 the provider is an OpenAI EU project (ADR-005 amendment); before that date the data went outside the EU. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-196, AIAD-144
 **Branch:** `feat/AIAD-197-upload-column-mapping` off `development`
 **ADRs:** ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)
@@ -37,5 +37,5 @@
 - [ ] Given a confirmed mapping, when the load completes, then the original file no longer exists in upload storage (OQ-33; the 7-day cleanup of unconfirmed uploads is AIAD-196).
 - [ ] Tests: Integration tests with a fake model; names contain REQ-047. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-047")`, or `REQ-047` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/uploads/test_mapping.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-197 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

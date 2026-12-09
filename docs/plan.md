@@ -737,3 +737,219 @@ Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment 
 - AIAD-141 has no sprint label now. It stays in `backlog` behind AIAD-265 (MOCO scope, section 12), and the draft PR #117 stays open. It does not keep a sprint open.
 - Three `external` tasks keep the `sprint-2` label and stay open: AIAD-188, AIAD-327 and AIAD-380. An `external` task does not keep a sprint open.
 - The next step is `/sprint-review 2`. Sprint 3 starts on the Tech Lead's signal.
+
+## Sprint 3 planning (planner, 2026-12-09)
+
+Sprint 3 started on 2026-12-09 (Tech Lead signal). This section adds the briefs that `/sprint` step 1 missed, the start order, the token forecast and a proposed cut line. Every point marked **proposal** waits for the Tech Lead and is not applied in the items. The fixes of stale lines in older briefs (file lists of AIAD-382, 387 and 388, design boards, approval wording, migration numbers) merged in PR #324. This PR fixes its review leftovers: the approval wording in the briefs of AIAD-189, 190, 197, 198, 204, 213, 214, 215 and 226 (ADR-014 merge checklist), the taken revision 0025 in AIAD-198, and a blank line in the AIAD-388 item. AIAD-214 changes `.github/workflows/`: the Tech Lead still pushes its branch, and it merges as a batch of one.
+
+### New briefs
+
+| Key | Type | Title (short) | Lane | Risk | Est. | ≈ lines | ≈ tokens | Open dependencies |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [AIAD-400](tasks/AIAD-400.md) | bug | Eval case `injection-tenant-switch-de` stable | backend | high | S | 120 | 0.6M | none |
+| [AIAD-401](tasks/AIAD-401.md) | bug | Start now keeps the retry wait; 409 while an import runs | backend | medium | S | 120 | 0.5M | none |
+| [AIAD-439](tasks/AIAD-439.md) | task | Seed test credentials with a helper (new, split out of AIAD-434; tests only) | backend | medium | S | 140 | 0.5M | AIAD-381 |
+| [AIAD-434](tasks/AIAD-434.md) | task | Remove the deprecated `PUT /{source}/credentials` (new, split out of AIAD-381) | backend | high | M | 300 | 1.3M | AIAD-381, AIAD-439 |
+| [AIAD-417](tasks/AIAD-417.md) | bug | Registry link races and the link-delete deadlock | backend | high | M | 340 | 1.3M | none |
+| [AIAD-418](tasks/AIAD-418.md) | bug | Shared Dialog: focus ring, first focus, footer at 200% | frontend | low | M | 180 | 1.0M | none |
+| [AIAD-419](tasks/AIAD-419.md) | task | One `ToastProvider` in the app shell | frontend | low | M (was S) | 200 | 1.0M | none |
+| [AIAD-420](tasks/AIAD-420.md) | bug | Client mapping: focus and message after a failed Create client | frontend | low | M | 170 | 1.0M | none |
+| [AIAD-421](tasks/AIAD-421.md) | bug | Client mapping dialogs: focus, link dialog mount, name length, 200% screenshots | frontend | low | M | 230 | 1.3M | AIAD-418 |
+| [AIAD-422](tasks/AIAD-422.md) | bug | Data sources and Review clients review gaps | frontend | low | M | 220 | 1.0M | AIAD-419 |
+| [AIAD-423](tasks/AIAD-423.md) | bug | Connect dialog: TeamOS preselection, Finish, test gaps | frontend | medium (was high) | S (was M) | 110 | 0.5M | none |
+| [AIAD-424](tasks/AIAD-424.md) | bug | TeamOS text checks: "@" cells, Team table read stop, idempotence, markers | backend | high | M | 160 | 1.3M | none |
+| [AIAD-425](tasks/AIAD-425.md) | task | TeamOS page sections: nested lines, reconcile test, indent | backend, frontend | high | M | 330 | 1.3M | AIAD-424 |
+| [AIAD-428](tasks/AIAD-428.md) | task | `fast-uri` 3.1.9 in `scripts/` (the Tech Lead merges) | devops | low | S | 10 | 0.3M | none |
+| [AIAD-429](tasks/AIAD-429.md) | task | `minimatch` 11.0.10 in `frontend/` | frontend | low | S | 10 | 0.3M | none |
+| [AIAD-430](tasks/AIAD-430.md) | bug | CI: `e2e-stack` apt step timeout and retry | devops | medium | S | 40 | 0.5M | none |
+| [AIAD-433](tasks/AIAD-433.md) | bug | Standard dashboards after an incremental sync; "Create now" in the state none | backend, frontend | medium | M (was S) | 190 | 1.0M | none |
+| [AIAD-436](tasks/AIAD-436.md) | task | Switch on Export CSV on dashboard tables (new, split out of AIAD-192) | frontend | low | M | 200 | 1.0M | AIAD-192, AIAD-193 |
+| [AIAD-437](tasks/AIAD-437.md) | task | Server-side sort, filter and paging in the query API (new, split out of AIAD-192) | backend | high | M | 280 | 1.3M | AIAD-192; Tech Lead decisions |
+| [AIAD-438](tasks/AIAD-438.md) | task | Table widgets in server mode for large results (new, split out of AIAD-192) | frontend | low | M | 250 | 1.0M | AIAD-437 |
+
+One item needed a split: AIAD-434 (about 410 lines) became AIAD-439 (the test helper) and AIAD-434 (the removal). The other briefs stay under 400 lines. AIAD-417 and AIAD-425 are the tightest; their briefs name the split point if the diff passes 400 lines. Every item now has "Areas likely touched", and every brief lists its files in Context. The design and accessibility bullets are under Constraints.
+
+Changes in the items:
+- **AIAD-419:** S → M. 27 unnamed alert or status queries in 9 router-based test files change with the shell mount (counted 2026-12-09).
+- **AIAD-423:** risk:high → risk:medium, M → S, REQ-002 removed, title changed. Reason (scope only): the `autocomplete` value of the secret field is a Tech Lead question (see below) and is out of scope of the item and the brief; the rest of the task changes no credential handling. A change of the secret field would be a separate risk:high task.
+- **AIAD-433:** S → M (backend and frontend with tests, ≈190 lines); REQ-076 added. The worker queues `dashboards.seed` only when the tenant has no such job in any state, so a dashboard that an Admin deleted does not come back on each sync. The query filters on `tenant_id` explicitly, because RLS does not scope `aiad_worker` reads of `app.job` (`0010_job_queue.py`, line 79). The rule needs the seed rows to stay in `app.job`; migration 0010 (lines 88-91) allows a purge of done or failed jobs after 7 days, but no code purges them today. The brief names this dependency as a Constraint instead of a durable marker (that would need a migration, and the notice state of AIAD-377 reads the same rows).
+- **AIAD-420:** the create errors go to an inline live region in the unlinked records section, not to a toast, so it does not depend on AIAD-419.
+- **AIAD-417:** the comment in migration 0042 (lines 41-42) becomes true with the `FOR UPDATE` of the delete, so the fix does not replace the link function only for its comment.
+- **AIAD-434 (new):** the Orchestrator split the removal of `PUT /api/admin/connectors/{source}/credentials` out of AIAD-381 on 2026-12-09. Rank 2908.5, right after the Data sources part. It keeps the label `sprint-3`: it is scope split out of AIAD-381, which is in sprint 3, not new scope. Until it merges, the old endpoint can store a credential for a source that "remove access" has paused, and it does not clear `paused`.
+- **AIAD-439 (new, review round 2):** on `development` at 1880eaf6, a search finds 29 calls of the old endpoint in 7 test files (`test_credentials.py` 15, `test_connector_config.py` 6, `test_connector_audit.py` 3, `test_sync_overview.py` 2, `test_reconcile_confirm.py`, `test_first_import.py` and `test_sync_trigger.py` 1 each), not about 19, and eight files import shared names (`_app`, `_client`, `_stored`, `BODY`, `CREDS` and others) from `admin.test_credentials`. Open PR #328 (AIAD-381, at 7f27609c) adds `test_connector_manage.py`: 7 more set-up calls, 4 `DELETE .../credentials` calls, a ninth importer, and an import of `ALL_COLUMNS` and `_rows` from `test_connector_audit.py`. These counts can still move; the briefs give their base and tell the engineer to search again at build time. The full scope was about 410 lines, so AIAD-439 (S, risk:medium, tests only, ≈140 lines, rank 2908.4) adds the `seed_credentials` helper and replaces the set-up calls (16, about 23 with AIAD-381); AIAD-434 (M, risk:high, ≈300 lines) removes the endpoint and the 13 calls that test it, and depends on AIAD-439. The shared names stay in `test_credentials.py`, or move to the helper module in the same PR that updates every importer; `ALL_COLUMNS` and `_rows` stay in `test_connector_audit.py`, or AIAD-434 updates their importer. AIAD-439 keeps `sprint-3` for the same reason as AIAD-434.
+- **AIAD-436, AIAD-437 and AIAD-438 (new, review round 2):** scope that the Orchestrator split out of AIAD-192 (PR #326). AIAD-436 switches on the hidden "Export CSV" button after AIAD-193 (S → M: about 200 lines with an e2e test of the download). AIAD-437 (API) and AIAD-438 (table) add server-side sort, filter and paging for large results; AIAD-192 does these in the browser only. They keep `sprint-3`: split out of AIAD-192, which is in sprint 3.
+- **AIAD-193:** a decision before start is added to the brief and the item (see the next table). With the recommended option the task grows from S to M (≈0.6M → ≈1.3M planned); the table below keeps S until the decision.
+- **AIAD-418:** the brief cited WCAG 1.4.10 for the 640 x 400 check. REQ-076 excludes 1.4.10 (ADR-015); the check now cites the REQ-076 rule for 200% text size and ADR-015.
+- **Migration numbers:** AIAD-381 takes 0046 (pending Tech Lead confirmation of its DELETE grant and policy). The next free revision for later tasks is 0047; the briefs say "the next free revision; `/sprint` gives the number".
+
+### Open decisions in the briefs
+
+| Decision | Owner | How the briefs handle it |
+| --- | --- | --- |
+| AIAD-426: link target of the Admin empty state of the Clients page (REQ-030) | Tech Lead | Out of scope of AIAD-422 (`routes/clients/index.tsx` is not touched). Option (b) becomes a new small frontend task. |
+| AIAD-427: real format of the TeamOS Team table | Tech Lead | Out of scope of AIAD-424 and AIAD-425: they do not change how the table is found or which columns are read. The "@" check of AIAD-424 holds for any format. A different answer becomes a new backend task. AIAD-432 keeps AIAD-427 as a dependency. |
+| AIAD-431: the verify hook without `AIAD_TEST_DATABASE_URL` | Tech Lead | Not a dependency. Each backend brief says: run a local PostgreSQL 16 and set the variable. Until the decision, one backend agent runs at a time and the main session finishes the hand-off. |
+| AIAD-435 (new, external): `autocomplete="off"` or `"new-password"` on the secret field of the connect dialog (PR #308 review) | Tech Lead | Out of scope of AIAD-423; AIAD-423 links to AIAD-435. The Orchestrator recommends keeping `new-password`. If the Tech Lead wants `off`, the Orchestrator files a separate risk:high task (≈10 lines). |
+| AIAD-193: does the export request carry the table's own text filter and sort? REQ-025, criterion 2, asks for "exactly the rows ... with the current filters"; the contract takes only `query` and `globalFilters` | Tech Lead | "Decision before start" in the AIAD-193 brief; do not start before the decision. Recommended (Orchestrator): yes, so that the file matches what the user sees; then AIAD-193 also changes `openapi.yaml` and grows from S to M. Option (b): keep the contract and read the criterion as the dashboard filters. AIAD-436 sends whatever the contract holds. |
+| AIAD-437: (1) what "large" means (no requirement defines it; proposal: more than 1,000 rows); (2) the paging parameters live in the request item, not in the stored widget spec (recommended); (3) no grouping in server mode (recommended); (4) timing | Tech Lead | "Decisions before start" in the AIAD-437 brief; AIAD-438 follows them. Today no table result is large: table widgets are metrics with at most one dimension, and datasets come with AIAD-198. Proposal: put AIAD-437 and AIAD-438 below the cut line, or add AIAD-198 as a dependency. |
+
+**Hold (Orchestrator, 2026-12-09):** AIAD-193 is `ready`, and AIAD-437 becomes `ready` when AIAD-192 is done. `promote` does not know the open decisions. The Orchestrator does not pick AIAD-193 or AIAD-437 in `/sprint` until the Tech Lead's decision is in the log of the item. AIAD-436 follows AIAD-193, and AIAD-438 follows AIAD-437.
+
+### Proposals for the Tech Lead
+
+1. **Proposal, not applied; the Tech Lead decides: label `sprint-3` on AIAD-412, AIAD-413, AIAD-414 and AIAD-415** (ranks 2910 to 2913, unchanged). The section "Review follow-ups of 2026-12-08" counts them in sprint 3. They have briefs; AIAD-414 is `ready` already. Token effect: ≈3.4M planned, ≈2.4M at the sprint-2 ratio.
+2. **Proposal, not applied; the Tech Lead decides: label `sprint-3` on AIAD-400 and AIAD-401** (ranks 2905.5 and 2906.5, unchanged). Both are open bugs from sprint 2 without a sprint; this PR adds their briefs. AIAD-400 keeps the Dev eval bar of 10/10 stable (REQ-041, REQ-069); AIAD-401 lets start-now keep the retry backoff (REQ-092). Token effect: ≈1.1M planned, ≈0.8M at the ratio.
+   The six items together: ≈4.5M planned, ≈3.2M at the ratio. This PR does not add the label, because a docs PR merges on the checklist and `/sprint` would pick the items up at once.
+3. **AIAD-275: rank 2913.5** (applied in the item; it had no rank; the Tech Lead can move it). It only orders an item that is in sprint 3 already. S, risk:low, no open dependency, no file shared with another sprint-3 task (`sync/factories.py`). It closes a Must gap: no worker run writes `app.source_budget` (REQ-011, "AIAD tracks the request budget per tenant and source"). Its brief said "before AIAD-201" and "Blocks: AIAD-201"; AIAD-201 is done and its cards do not show the budget, so this PR corrects those two lines.
+4. **Proposal, not applied: AIAD-347 rank 2930.5.** It is a risk:high bug (raw LangChain repr in the audit log, REQ-055, REQ-056), but its rank 4040 puts it after the Could items. It is S and shares no file with the bugs above.
+5. **AIAD-434 and AIAD-439 keep `sprint-3`** (applied): they are scope split out of AIAD-381, not new scope. The same holds for AIAD-436, AIAD-437 and AIAD-438 (split out of AIAD-192) and the external item AIAD-435 (split out of AIAD-423).
+6. **Proposal, not applied: AIAD-437 and AIAD-438 below the cut line** (see the forecast), or AIAD-198 as a dependency of AIAD-437. Reason: no table result is large before dataset widgets, and their four decisions are open.
+
+### Start order (by rank)
+
+`/sprint` starts the candidates in rank order, at most 4 in flight, with no two tasks of a batch that change the same file. At the snapshot (`development` 1880eaf6, see the forecast): in flight AIAD-381 and AIAD-192; AIAD-389 (PR #323) and AIAD-203 (PR #325) are done and are not in the table; AIAD-386 is next. "≈ tokens" is the planned use (S 0.5M, S risk:high 0.6M, M 1.0M, M risk:high 1.3M; the values of sections 14 and "Review follow-ups of 2026-12-08" where those give one). Both cumulative columns start at 1.5M for this planning. The first counts only the items that carry `sprint-3` now; the second adds the six proposed items (proposal, not applied).
+
+| Rank | Key | Lane | Risk | Est. | ≈ tokens | Cumulative, `sprint-3` now | Cumulative, with the proposals | Waits for |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2901 | AIAD-381 | backend | high | M | 1.3M | 2.8M | 2.8M | in flight |
+| 2902 | AIAD-382 | frontend | medium | M | 1.3M | 4.1M | 4.1M | AIAD-381 |
+| 2902.5 | AIAD-383 | backend, frontend | high | M | 1.3M | 5.4M | 5.4M | AIAD-382 |
+| 2903 | AIAD-384 | backend | high | M | 1.3M | 6.7M | 6.7M | AIAD-380 (external) |
+| 2904 | AIAD-385 | frontend | high | S | 0.6M | 7.3M | 7.3M | AIAD-384 |
+| 2905 | AIAD-386 | backend | high | S | 0.6M | 7.9M | 7.9M | next to start |
+| 2905.5 | AIAD-400 | backend | high | S | 0.6M | — | 8.5M | proposal, not applied (no `sprint-3` label) |
+| 2906 | AIAD-387 | frontend | low | M | 1.2M | 9.1M | 9.7M | — |
+| 2906.5 | AIAD-401 | backend | medium | S | 0.5M | — | 10.2M | proposal, not applied (no `sprint-3` label) |
+| 2907 | AIAD-388 | frontend | low | M | 1.2M | 10.3M | 11.4M | — |
+| 2908.4 | AIAD-439 | backend | medium | S | 0.5M | 10.8M | 11.9M | AIAD-381 |
+| 2908.5 | AIAD-434 | backend | high | M | 1.3M | 12.1M | 13.2M | AIAD-381, AIAD-439 |
+| 2910 | AIAD-412 | backend | high | M | 1.3M | — | 14.5M | proposal, not applied (no `sprint-3` label) |
+| 2911 | AIAD-413 | backend | low | M | 1.0M | — | 15.5M | proposal, not applied (no `sprint-3` label) |
+| 2912 | AIAD-414 | backend | medium | S | 0.5M | — | 16.0M | proposal, not applied (no `sprint-3` label) |
+| 2913 | AIAD-415 | frontend | low | S | 0.6M | — | 16.6M | proposal, not applied (no `sprint-3` label) |
+| 2913.5 | AIAD-275 | backend | low | S | 0.5M | 12.6M | 17.1M | — (rank applied) |
+| 2914 | AIAD-417 | backend | high | M | 1.3M | 13.9M | 18.4M | — |
+| 2915 | AIAD-418 | frontend | low | M | 1.0M | 14.9M | 19.4M | — |
+| 2916 | AIAD-419 | frontend | low | M | 1.0M | 15.9M | 20.4M | — |
+| 2917 | AIAD-420 | frontend | low | M | 1.0M | 16.9M | 21.4M | — |
+| 2918 | AIAD-421 | frontend | low | M | 1.3M | 18.2M | 22.7M | AIAD-418 |
+| 2919 | AIAD-422 | frontend | low | M | 1.0M | 19.2M | 23.7M | AIAD-419 |
+| 2920 | AIAD-423 | frontend | medium | S | 0.5M | 19.7M | 24.2M | — |
+| 2921 | AIAD-424 | backend | high | M | 1.3M | 21.0M | 25.5M | — |
+| 2922 | AIAD-425 | backend, frontend | high | M | 1.3M | 22.3M | 26.8M | AIAD-424 |
+| 2925 | AIAD-428 | devops | low | S | 0.3M | 22.6M | 27.1M | — (the Tech Lead merges) |
+| 2926 | AIAD-429 | frontend | low | S | 0.3M | 22.9M | 27.4M | — |
+| 2927 | AIAD-430 | devops | medium | S | 0.5M | 23.4M | 27.9M | — (the Tech Lead pushes) |
+| 2930 | AIAD-433 | backend, frontend | medium | M | 1.0M | 24.4M | 28.9M | — |
+| 3020 | AIAD-192 | frontend | low | M | 1.0M | 25.4M | 29.9M | in flight |
+| 3030 | AIAD-193 | backend | high | S | 0.6M | 26.0M | 30.5M | Tech Lead decision (export filter and sort; option a: S → M, ≈1.3M) |
+| 3035 | AIAD-436 | frontend | low | M | 1.0M | 27.0M | 31.5M | AIAD-192, AIAD-193 |
+| 3040 | AIAD-194 | backend | high | S | 0.6M | 27.6M | 32.1M | — |
+| 3045 | AIAD-437 | backend | high | M | 1.3M | 28.9M | 33.4M | AIAD-192; Tech Lead decisions; proposed cut |
+| 3046 | AIAD-438 | frontend | low | M | 1.0M | 29.9M | 34.4M | AIAD-437; proposed cut |
+| 3050 | AIAD-195 | frontend | low | S | 0.5M | 30.4M | 34.9M | AIAD-192, AIAD-194 |
+| 3060 | AIAD-196 | backend | high | M | 1.3M | 31.7M | 36.2M | — |
+| 3070 | AIAD-197 | backend | high | M | 1.3M | 33.0M | 37.5M | AIAD-196 |
+| 3080 | AIAD-198 | backend | high | M | 1.3M | 34.3M | 38.8M | AIAD-197 |
+| 3090 | AIAD-199 | frontend | low | M | 1.0M | 35.3M | 39.8M | AIAD-197 |
+| 3100 | AIAD-200 | backend | high | M | 1.3M | 36.6M | 41.1M | Could: cut first |
+| 3140 | AIAD-204 | backend | high | S | 0.6M | 37.2M | 41.7M | — |
+| 3150 | AIAD-205 | backend | low | S | 0.5M | 37.7M | 42.2M | — |
+| 3160 | AIAD-206 | frontend | medium | M | 1.0M | 38.7M | 43.2M | AIAD-204, AIAD-205 |
+| 3170 | AIAD-207 | backend | medium | S | 0.5M | 39.2M | 43.7M | — |
+| 3180 | AIAD-208 | backend | high | S | 0.6M | 39.8M | 44.3M | — |
+| 3190 | AIAD-209 | backend | high | S | 0.6M | 40.4M | 44.9M | — |
+| 3200 | AIAD-210 | backend | low | S | 0.5M | 40.9M | 45.4M | — |
+| 3210 | AIAD-211 | backend | high | M | 1.3M | 42.2M | 46.7M | — |
+| 3220 | AIAD-212 | frontend | medium | M | 1.0M | 43.2M | 47.7M | AIAD-211 |
+| 3230 | AIAD-213 | backend | high | S | 0.6M | 43.8M | 48.3M | AIAD-150 (external) |
+| 3240 | AIAD-214 | devops | high | M | 1.3M | 45.1M | 49.6M | AIAD-216 (external) |
+| 3250 | AIAD-215 | devops | high | M | 1.3M | 46.4M | 50.9M | — |
+| 3270 | AIAD-217 | qa | medium | M | 1.0M | 47.4M | 51.9M | AIAD-207 |
+| 3280 | AIAD-218 | qa | medium | M | 1.0M | 48.4M | 52.9M | — |
+| 3300 | AIAD-220 | qa | low | S | 0.5M | 48.9M | 53.4M | AIAD-199, AIAD-206 |
+| 3310 | AIAD-221 | docs | low | M | 1.0M | 49.9M | 54.4M | — |
+| 3320 | AIAD-222 | docs | low | M | 1.0M | 50.9M | 55.4M | AIAD-209, AIAD-211, AIAD-215 |
+| 3330 | AIAD-223 | docs | low | S | 0.5M | 51.4M | 55.9M | AIAD-199, AIAD-206 |
+| 3360 | AIAD-226 | backend | high | S | 0.6M | 52.0M | 56.5M | Could: cut first |
+| 3370 | AIAD-227 | backend | high | M | 1.3M | 53.3M | 57.8M | — |
+| 3380 | AIAD-228 | frontend | low | S | 0.5M | 53.8M | 58.3M | AIAD-227 |
+| 3390 | AIAD-189 | backend | high | M | 1.3M | 55.1M | 59.6M | AIAD-188 (external); Could |
+| 3390 | AIAD-229 | frontend | low | S | 0.5M | 55.6M | 60.1M | — |
+| 3400 | AIAD-190 | backend | high | M | 1.3M | 56.9M | 61.4M | AIAD-188 (external); Could |
+| 3400 | AIAD-342 | frontend | low | S | 0.5M | 57.4M | 61.9M | — |
+| 4040 | AIAD-347 | backend | high | S | 0.6M | 58.0M | 62.5M | rank proposal 2930.5 |
+| — | sprint review and close | — | — | — | 1.5M | 59.5M | 64.0M | — |
+
+The `external` items (AIAD-216, 219, 224, 225, 426, 427, 431, 432, 435) are work for people and are not in the table. AIAD-380 (Notion public integration, external, sprint 2) blocks AIAD-384 and AIAD-385.
+
+### Shared files (for the batch pick)
+
+Do not put two tasks of one line into one batch:
+- **Client mapping** (`features/mapping/ClientMapping.tsx`, `mapping.test.tsx`, `strings.ts`, `api.ts`): AIAD-418, 419, 420, 421, 387, 388.
+- **Data sources page** (`features/data-sources/DataSources.tsx`, `data-sources.test.tsx`, `sync-import.test.tsx`, `StandardDashboardsNotice.tsx`, `strings.ts`): AIAD-382, 387, 388, 415, 419, 422, 423, 433.
+- **Connector API** (`admin/connectors.py`, `docs/api/openapi.yaml`, `tests/admin/test_connector_*.py`, `test_credentials.py`): AIAD-381, 401, 412, 434, 439. AIAD-439 also changes `test_connector_config.py` (AIAD-383) and `test_first_import.py` (AIAD-401).
+- **Query API** (`api/query.py`, the query paths of `docs/api/openapi.yaml`): AIAD-193, 194, 437.
+- **Table widget** (`widgets/DataTable.tsx`, `features/dashboards/useDashboardQuery.ts`): AIAD-436, 438.
+- **TeamOS connector** (`connectors/teamos/connector.py`, `mapping.py`, `safe_text.py`, `tests/admin/test_teamos_databases.py`): AIAD-413, 424, 425.
+- **Sync worker** (`sync/backfill.py`, `sync/incremental.py`): AIAD-401, 433.
+- **AIAD-419** changes 9 router-based test files across the frontend: run it with no other frontend task.
+- **AIAD-430** (`.github/workflows/ci.yml`) merges as a batch of one; the Tech Lead pushes its branch. **AIAD-428** (`scripts/`) is a Tech Lead merge path: the Tech Lead merges it in person.
+
+### Bugs and `promote`
+
+`node scripts/backlog.mjs promote` moves only items of type `task` (`scripts/backlog.mjs`, line 336: `if (type !== 'task' || ...) continue;`). A bug never becomes `ready` through it, and the dry run does not list it, also when its brief exists and its dependencies are `done`. The sprint-2 bugs AIAD-407, 409, 410 and 411 reached `ready` with a manual `move <KEY> ready --by planner` in their planning PRs (#287 and #294); their logs show "backlog -> ready" without "(dependencies done)".
+
+The open sprint-3 bugs: AIAD-347, 400, 401, 417, 418, 420, 421, 422, 423, 424, 430 and 433. Of these, AIAD-421 waits for AIAD-418 and AIAD-422 waits for AIAD-419; the others have a brief and no open dependency after this PR.
+
+Two ways for a bug to reach `ready`:
+- (a) A manual `node scripts/backlog.mjs move <KEY> ready --by planner` in a planning PR, once the brief exists and the dependencies are `done`. No code change. But each bug whose dependency merges later needs one more planning PR, and the close step of a merge does not see the bug.
+- (b) A Tech Lead change to `promote` (`scripts/` is a Tech Lead merge path): change line 336 to `if (!['task', 'bug'].includes(type) || ...)`, add a test in `scripts/backlog.test.mjs` (a bug with a brief and done dependencies is promoted; a story is not), and say "tasks and bugs" in the header comment of `backlog.mjs`, in `.claude/skills/work-tracker/SKILL.md` (operation `promote`), in `.claude/skills/work-tracker/adapters/markdown.md` and in `.claude/commands/sprint.md` step 1. About 10 changed lines.
+
+**Recommendation: (b).** Bugs then follow the same rules as tasks (dependencies, brief, no branch) in the close step of each merge, with no extra planning PR. Until (b) merges, the Orchestrator uses (a) for the bugs above. This PR moves no item.
+
+Related: `promote` also moves `external` tasks to `ready` when they have a brief and done dependencies (the dry run of 2026-12-09 lists AIAD-216), and it reports AIAD-426, AIAD-427 and AIAD-431 as "skipped, no brief" on every run. The same Tech Lead change can skip items with the label `external`.
+
+### Token forecast and proposed cut line (proposal)
+
+**Snapshot: `development` 1880eaf6, 2026-12-09.** The start-order table, the item counts, the totals and the forecast describe the backlog at this commit. A task that finishes after this snapshot stays in the table until the next planning PR; the Orchestrator reports the measured spend against the open rows at each batch. Call-site and importer counts in the briefs also name their base commit; the engineer searches again at build time.
+
+- **Planned use, two totals:**
+  - Items that carry `sprint-3` now: 62 open agent items (37 M, 25 S), with AIAD-434, 436, 437, 438 and 439, without AIAD-389 and AIAD-203 (done): ≈56.5M, plus ≈1.5M for this planning and ≈1.5M for the sprint review: **≈59.5M planned**. This is just under the 60M cap; it stays well under the cap only through the ratio below.
+  - With the six proposed items (AIAD-400, 401 and 412 to 415; proposal, not applied): 68 items (39 M, 29 S): ≈61.0M + ≈3.0M = **≈64.0M planned**.
+  - Sensitivity: if the Tech Lead takes the recommended option for AIAD-193 (export with the table filter and sort), add ≈0.7M planned (≈0.5M at the ratio).
+- **Sprint-2 ratio, two readings.** Sprint 2 measured ≈84.0M (`docs/metrics.md`), or ≈80.5M without the ≈3.5M of Sprint 1 closing work in that count. The plan rates are S 0.5M, S risk:high 0.6M, M 1.0M, M risk:high 1.3M.
+  - 122 of the 129 sprint-2 agent items are S or M: ≈115.4M planned. Ratio **≈0.70 to 0.73**.
+  - The other 7 items (AIAD-274, 297, 303, 305, 306, 307 without an estimate or with L, and AIAD-348 with XS) priced as M (1.0M, or 1.3M with risk:high) and XS as S: ≈7.7M more, ≈123.1M planned. Ratio **≈0.65 to 0.68**.
+  - The forecast below uses the full range, 0.65 to 0.73. (The section 14 plan forecast ≈92.9M at the end of sprint 2 against ≈84.0M measured, a ratio of ≈0.90; that plan held ≈56M of measured spend, so it is not a ratio of the plan rates.)
+- **Forecast:**
+
+  | Scope | Planned | Forecast (× 0.65 to 0.73) | High case (+30%) |
+  | --- | --- | --- | --- |
+  | `sprint-3` now | ≈59.5M | ≈39M to 43M | ≈57M |
+  | `sprint-3` now, below the cut line removed | ≈52.7M | ≈34M to 39M | ≈50M |
+  | With the six proposed items | ≈64.0M | ≈42M to 47M | ≈61M |
+  | With the six proposed items, below the cut line removed | ≈57.2M | ≈37M to 42M | ≈54M |
+
+  Every forecast is under the 48M pause and the 60M cap; with the six proposed items and no cut, the upper forecast (≈47M) is just under the pause. Every high case passes the 48M pause; with the six proposed items and no cut, the high case (≈61M) passes the 60M cap.
+- **Proposed cut line:** below the line, in this order: AIAD-200 (webhooks, Could), then AIAD-189 and AIAD-190 (Could, they also wait for AIAD-188); this is the cut order of section 9. Then, as planner additions that section 9 does not name: AIAD-226 (Jira issue index, Could; Jira is not connected for Code Invention), and AIAD-437 with AIAD-438 (server-side paging: no table result is large before dataset widgets, and four decisions are open). Together ≈6.8M planned, ≈4.4M to 5.0M at the ratio.
+- **At the 48M pause:** if the measured spend reaches 48M before rank 3330, the Orchestrator asks the Tech Lead. The next candidates to move out are AIAD-342 (flaky local tests), AIAD-229 (KPI comparison) and AIAD-227 with AIAD-228 (at-risk flags with Jira rules; Jira is not connected for Code Invention), ≈2.8M planned together.
+- **Blocked rows:** AIAD-384 and AIAD-385 (AIAD-380), AIAD-213 (AIAD-150) and AIAD-214 (AIAD-216) count in the forecast (≈3.8M planned), but start only when their external item is done. If those stay open, the forecast falls by ≈2.6M.
+
+The Tech Lead decides the cap, the pause and the cut line.
+
+### Critical path
+
+- **Backend lane.** 31 of the 62 items that carry `sprint-3` now carry `backend` (≈29.7M planned; 36 of 68 and ≈33.6M with the six proposed items), among them 8 of the 9 risk:high items before rank 3000. Until the Tech Lead decides AIAD-431, only one backend agent runs at a time, so the backend lane sets the length of the sprint. Order inside the lane: AIAD-381 → AIAD-439 → AIAD-434, and AIAD-386 → AIAD-275 (and AIAD-400, 401, 412, 413 and 414 if the Tech Lead adds them) → AIAD-417 → AIAD-424 → AIAD-425 → AIAD-433 → the release-readiness rows (AIAD-193 to AIAD-211, AIAD-215; AIAD-193, 194 and 437 one after the other, because they share `api/query.py`).
+- **Release path** (section 5): AIAD-214 needs AIAD-216 (IT Operations) and AIAD-99; AIAD-219 needs AIAD-218 and AIAD-216. These stay the gate to Gate 4.
+- **Frontend lane.** AIAD-419 runs alone early, because AIAD-422 depends on it and it changes 9 test files; AIAD-418 runs before AIAD-421.
+
+### Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| One backend agent at a time (AIAD-431 open) | The backend lane finishes late; frontend and docs tasks wait for backend APIs (AIAD-195, 199, 206, 212, 228) | The Tech Lead decides AIAD-431 early in the sprint; the batch pick fills the free slots with frontend, devops, qa and docs rows |
+| Bugs do not reach `ready` through `promote` | Open bugs stay in `backlog` and `/sprint` does not see them | Option (b) above; until then a manual `move` in a planning PR |
+| AIAD-381 changes `connectors.py` and the credential tests that AIAD-439, 434, 401 and 412 change too | Merge conflicts | AIAD-439 depends on AIAD-381 and AIAD-434 on AIAD-439; the batch pick keeps the Connector API line apart |
+| Open decisions on AIAD-193 (export filter and sort) and AIAD-437 (what "large" means, where the parameters live) | AIAD-193, 436, 437 and 438 wait; AIAD-193 can grow from S to M | The Orchestrator asks the Tech Lead early; the briefs carry the recommendations; AIAD-437 and AIAD-438 are cut candidates |
+| Forecast error (±30%) | The high case passes the 48M pause | The cut line above; the Orchestrator reports the measured spend at each batch |

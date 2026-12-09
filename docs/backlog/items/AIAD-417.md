@@ -48,9 +48,17 @@ Risk: risk:high (SECURITY DEFINER functions in a migration) · Estimate: M · Sp
 
 Source: PR #299 review, round 1 finding 3, round 2 findings 1 and 2, and round 3 findings 2 and 3.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-417.md` · ≈340 lines · ≈1.3M tokens. The comment in 0042 (lines 41-42) becomes true with the `FOR UPDATE` of the delete, so the fix does not replace `core.admin_link_registry_record` only for its comment; the new migration explains the lock order. If the PR passes 400 lines, split race 1 from races 2 and 3. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `backend/migrations/versions/<NNNN>_registry_link_locks.py` (new; the next free revision, `/sprint` gives the number; AIAD-381 takes 0046): `CREATE OR REPLACE` of `core.admin_decide_link_suggestion`, `core.admin_create_registry_record` and `core.admin_delete_registry_record`.
+- `backend/tests/admin/test_registry.py` (race tests; the existing lock-timeout test at about line 527 changes).
+- `backend/src/aiad/admin/links.py` and `backend/tests/admin/test_links.py`: only if the accept branch needs the "already linked" 409 mapping.
+
 ## Dependencies
 - AIAD-404
 
 ## Log
 - 2026-12-08 (orchestrator): created
 - 2026-12-09 (planner): body extended from the PR #299 review, round 3: race 3 (link and delete deadlock when a pending suggestion names the record) and the wrong code comment in migration 0042
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
