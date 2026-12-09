@@ -34,6 +34,7 @@ tags:
   - name: uploads
   - name: admin-connectors
   - name: admin-mapping
+  - name: admin-onboarding
   - name: admin-ai
   - name: admin-audit
   - name: admin-onboarding
@@ -996,6 +997,7 @@ paths:
                 properties:
                   reconcileQueued: { type: boolean }
         "404": { description: Unknown source }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1035,7 +1037,7 @@ paths:
       responses:
         "204": { description: Resumed (also when it was not paused) }
         "404": { description: Unknown source }
-        "409": { description: The source has no stored access }
+        "409": { description: "The source has no stored access, or the onboarding checklist has open items (openItems)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/OnboardingProblem" } } } }
   /api/admin/connectors/{source}/connect:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
@@ -1081,6 +1083,7 @@ paths:
                       properties:
                         field: { type: string, enum: [baseUrl, secret, account] }
                         message: { type: string }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/test:
@@ -1112,6 +1115,7 @@ paths:
       responses:
         "302": { description: Redirect to the Notion authorize page }
         "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
   /api/admin/connectors/teamos/oauth/callback:
     get:
       tags: [admin-connectors]
@@ -1132,6 +1136,7 @@ paths:
         "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
         "400": { description: The state is missing, wrong, used, expired or foreign (problem) }
         "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1348,6 +1353,55 @@ paths:
                 items: { $ref: "#/components/schemas/SyncRun" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/admin/onboarding-checklist:
+    get:
+      tags: [admin-onboarding]
+      summary: The onboarding checklist of the tenant (REQ-085)
+      description: >
+        Four configuration items (contact, sources, entraGroups, excludedPages) block real
+        connections while one is open. Four data steps (connectSources, firstImport,
+        reviewClients, standardDashboards) show progress and block nothing; an open data step
+        has an href to the Data sources page. The entraGroups item is done when the tenant has
+        a group for the Admin role and one for the Management role.
+      responses:
+        "200":
+          description: The checklist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [admin-onboarding]
+      summary: Save the checklist items; completing it sets the tenant live (REQ-085)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Keys the body does not name stay unchanged. When the four configuration items are done,
+        the same transaction sets the tenant status to live and writes the audit row
+        onboarding.completed. A completed checklist never re-opens: a body that would clear an
+        item answers 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                contactName: { type: string, maxLength: 200 }
+                contactEmail: { type: string, maxLength: 254 }
+                plannedSources:
+                  type: array
+                  maxItems: 6
+                  items: { $ref: "#/components/schemas/SourceName" }
+                excludedPagesReviewed: { type: boolean }
+      responses:
+        "200":
+          description: The checklist after the save
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
+        "403": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/admin/prebuilt-dashboards:
     get:
@@ -1947,7 +2001,42 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    OnboardingIncomplete:
+      description: A configuration item of the onboarding checklist is open (REQ-085). openItems names the keys only.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/OnboardingProblem" }
   schemas:
+    OnboardingProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            openItems:
+              type: array
+              items: { type: string, enum: [contact, sources, entraGroups, excludedPages] }
+    OnboardingChecklist:
+      type: object
+      required: [status, complete, contactName, contactEmail, plannedSources, excludedPagesReviewed, items]
+      properties:
+        status: { type: string, enum: [onboarding, live] }
+        complete: { type: boolean }
+        contactName: { type: string }
+        contactEmail: { type: string }
+        plannedSources:
+          type: array
+          items: { $ref: "#/components/schemas/SourceName" }
+        excludedPagesReviewed: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, kind, state, href]
+            properties:
+              key: { type: string, enum: [contact, sources, entraGroups, excludedPages, connectSources, firstImport, reviewClients, standardDashboards] }
+              kind: { type: string, enum: [config, data] }
+              state: { type: string, enum: [done, open] }
+              href: { type: [string, "null"], description: "The Data sources page for an open data step; null otherwise." }
     AccessTestResult:
       type: object
       required: [ok, failureClass, entity, message, readable]

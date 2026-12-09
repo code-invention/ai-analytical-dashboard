@@ -62,10 +62,10 @@ $$;
 """
 
 # Live tenant rule: runs as the migration owner, before RLS matters.
-_BACKFILL = f"""
+_BACKFILL = """
 UPDATE app.tenant SET status = 'live'
  WHERE tenant_id IN (SELECT DISTINCT tenant_id FROM app.connector);
-INSERT INTO {_T} (tenant_id, completed_at)
+INSERT INTO app.onboarding_checklist (tenant_id, completed_at)
 SELECT tenant_id, now() FROM app.tenant WHERE status = 'live'
 ON CONFLICT (tenant_id) DO NOTHING;
 """
