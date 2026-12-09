@@ -2,7 +2,7 @@
 key: AIAD-203
 type: task
 title: Build the TeamOS excluded-pages screen
-status: backlog
+status: in_progress
 parent: AIAD-69
 labels:
   - frontend
@@ -28,3 +28,4 @@ Brief: [docs/tasks/AIAD-203.md](../../tasks/AIAD-203.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (frontend-engineer): backlog -> in_progress
