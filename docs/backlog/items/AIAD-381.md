@@ -2,7 +2,7 @@
 key: AIAD-381
 type: task
 title: "Add the Manage API: pause, resume and remove access, with audit"
-status: in_review
+status: done
 parent: AIAD-360
 labels:
   - backend
@@ -41,3 +41,6 @@ Brief: [docs/tasks/AIAD-381.md](../../tasks/AIAD-381.md) · Requirements: REQ-09
 - 2026-12-09: Orchestrator decision 2026-12-09 (Tech Lead confirmation before the merge): migration 0046 adds the DELETE grant and admin_delete policy on app.connector_credential for aiad_app, because 0011 granted no DELETE and the check 'credential row is gone' cannot pass without it. The deprecated PUT /{source}/credentials is NOT removed in this PR (size split); a follow-up item removes it and moves the test set-up to a helper.
 - 2026-12-09: in_progress -> in_review
 - 2026-12-09: Fix round 1 (PR #328): a paused source now also blocks POST /sync and POST /reconcile/confirm (409), the reconcile of PUT /{source} (no job) and the TeamOS index.update job (ends without a source request, not retried, not failed). The deprecated PUT /{source}/credentials is removed by AIAD-434, not here; until AIAD-434 merges it can store a credential without clearing paused.
+- 2026-12-09 (orchestrator): Tech Lead confirmed migration 0046 (GRANT DELETE on app.connector_credential to aiad_app, policy admin_delete for an Admin of the same tenant) on 2026-12-09. It replaces the brief's 'No migration' line.
+- 2026-12-09 (orchestrator): PR #328 review finding 3 (low, not fixed): a TeamOS connect and a remove at the same time can leave the source paused after the connect. Safe direction; the Admin resumes it. Candidate fix: clear 'paused' with a separate UPDATE after save_credentials. Planner to file it.
+- 2026-12-09 (orchestrator): in_review -> done

@@ -2,7 +2,7 @@
 key: AIAD-382
 type: task
 title: "Build the Manage panel of a data source: runs, last error and the actions"
-status: backlog
+status: ready
 parent: AIAD-360
 labels:
   - frontend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-09 (planner): acceptance check and brief extended: the Jira step of Change what to sync lets the Admin remove a saved project that the list no longer returns (main-session review of PR #315)
 - 2026-12-09 (planner): Areas likely touched and the brief file list added from the code on development (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

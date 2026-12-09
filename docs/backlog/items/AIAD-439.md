@@ -3,7 +3,7 @@ key: AIAD-439
 type: task
 title: Seed test credentials with a helper instead of the deprecated PUT
   credentials endpoint (tests only)
-status: backlog
+status: ready
 parent: AIAD-360
 labels:
   - backend
@@ -38,3 +38,4 @@ Requirements: REQ-002, REQ-070 · Risk: risk:medium (tests only; no production c
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; split out of AIAD-434 (PR #327 review round 2)
 - 2026-12-09 (planner): PR #327 review round 3: counts given with their base (development 1880eaf6) and the AIAD-381 tests (PR #328 at 7f27609c: 7 more set-up calls in test_connector_manage.py, in scope; DELETE calls out of the check); about 140 lines, still S
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
