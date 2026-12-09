@@ -2,7 +2,7 @@
 
 **Story:** AIAD-83 · **Requirement IDs:** REQ-071, REQ-073, REQ-081, REQ-072 · **Labels:** qa · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:medium — Touches shared behaviour or security-relevant code, but none of the high-risk areas.
-**Depends on:** AIAD-184, AIAD-185, AIAD-183, AIAD-162, AIAD-119, AIAD-207
+**Depends on:** AIAD-184, AIAD-185, AIAD-183, AIAD-162, AIAD-119, AIAD-207, AIAD-449
 **Branch:** `test/AIAD-217-performance-load-tests` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`), ADR-002 (`project/decisions/adr-002-hosting-and-environment-isolation.md`)
 
