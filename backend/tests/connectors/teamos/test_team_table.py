@@ -135,6 +135,19 @@ async def test_req005_101_rows_give_100_and_a_long_cell_is_cut_to_200(
     assert len(team[0]["name"]) == MAX_CELL_LENGTH and team[0]["name"].endswith("…")
 
 
+@pytest.mark.req("REQ-005")
+async def test_req005_cut_flag_is_true_when_the_last_page_goes_past_the_cap(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    rows = [_row("Dev", f"Person {i}", "r", "") for i in range(150)]
+    connector, _ = _build_with_rows(router, [], [])
+    router.reset()
+    router.route().mock(return_value=httpx.Response(200, json={"results": rows, "has_more": False}))
+    blocks, cut = await connector._read_blocks(TABLE_ID, max_blocks=MAX_TEAM_ROWS + 1)
+    assert len(blocks) == MAX_TEAM_ROWS + 1
+    assert cut is True
+
+
 @pytest.mark.req("REQ-011")
 @pytest.mark.req("REQ-005")
 async def test_req011_a_table_of_300_rows_makes_two_calls_and_keeps_100_rows(

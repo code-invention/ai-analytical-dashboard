@@ -13,19 +13,34 @@ _JOINERS = "‌‍"
 _DROPPED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 
 
-def _kept_joiner(text: str, i: int) -> bool:
-    """A ZWJ or ZWNJ stays only between two non-space characters (emoji and some scripts)."""
-    if text[i] not in _JOINERS or i == 0 or i + 1 >= len(text):
-        return False
-    return not text[i - 1].isspace() and not text[i + 1].isspace()
+def _drop_joiners(text: str) -> str:
+    """Keep a run of ZWJ and ZWNJ only when both outer neighbours exist and are not spaces.
+
+    A whole run gets one answer, so a second pass finds the same neighbours and changes nothing.
+    A line break counts as a space, so a run never joins characters across lines.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        if text[i] not in _JOINERS:
+            out.append(text[i])
+            i += 1
+            continue
+        end = i
+        while end < len(text) and text[end] in _JOINERS:
+            end += 1
+        if i > 0 and end < len(text) and not text[i - 1].isspace() and not text[end].isspace():
+            out.append(text[i:end])
+        i = end
+    return "".join(out)
 
 
 def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
     """The text with control characters removed and at most `limit` characters, else None.
 
     Line breaks stay (CRLF and CR become LF); a tab becomes a space. Format characters (such as
-    bidi overrides) go too, except ZWJ and ZWNJ between two non-space characters. Each line is
-    trimmed (a line with two or more leading spaces keeps a two-space indent, for a list
+    bidi overrides) go too, except a run of ZWJ and ZWNJ between two non-space characters. Each
+    line is trimmed (a line with two or more leading spaces keeps a two-space indent, for a list
     continuation line) and runs of blank lines shrink to one. A text over the limit
     is cut at a word boundary and ends with "…", which counts in the limit.
     The function is idempotent, so the mapping and the API both call it.
@@ -33,11 +48,11 @@ def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
     if not isinstance(value, str):
         return None
     text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
-    # Filter first, then decide each joiner on the filtered text, so a second pass changes nothing.
+    # Filter first, then decide each joiner run on the filtered text: a second pass changes nothing.
     text = "".join(
         c for c in text if c == "\n" or unicodedata.category(c) not in _DROPPED or c in _JOINERS
     )
-    text = "".join(c for i, c in enumerate(text) if c not in _JOINERS or _kept_joiner(text, i))
+    text = _drop_joiners(text)
     lines = [
         ("  " if line.startswith("  ") and line.strip() else "") + line.strip()
         for line in text.split("\n")

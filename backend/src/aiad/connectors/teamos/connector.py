@@ -246,7 +246,8 @@ class TeamOsConnector:
         the result is no blocks (the sections become null, old text is not kept), the run
         continues and one warning holds the page ID only. Any other error (5xx, timeout, 429
         after the retries) raises and fails the run; the next run reads the page again.
-        With `max_blocks` the read stops as soon as it holds that many blocks (cut flag set).
+        With `max_blocks` the read stops as soon as it holds that many blocks. The cut flag is set
+        when more blocks or more pages remain.
         """
         blocks: list[Mapping[str, Any]] = []
         cursor: str | None = None
@@ -264,7 +265,8 @@ class TeamOsConnector:
             blocks.extend(body.get("results", []))
             cursor = body.get("next_cursor")
             if max_blocks is not None and len(blocks) >= max_blocks:
-                return blocks[:max_blocks], bool(body.get("has_more"))
+                cut = len(blocks) > max_blocks or bool(body.get("has_more"))
+                return blocks[:max_blocks], cut
             if not body.get("has_more") or not cursor:
                 break
             truncated = fetched == MAX_LIVE_BLOCK_PAGES
