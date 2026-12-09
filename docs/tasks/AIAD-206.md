@@ -1,7 +1,7 @@
 # AIAD-206: Build the Admin audit log, AI usage and AI caps screens
 
 **Story:** AIAD-68 · **Requirement IDs:** REQ-056, REQ-059, REQ-060 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:medium — Shows audit content.
+**Risk:** risk:high — Shows audit content.
 **Depends on:** AIAD-204, AIAD-205, AIAD-169
 **Branch:** `feat/AIAD-206-admin-audit-usage-caps-screens` off `development`
 **ADRs:** ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`), ADR-005 (`project/decisions/adr-005-ai-provider-and-model-layer.md`)
