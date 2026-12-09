@@ -3,7 +3,7 @@ key: AIAD-347
 type: bug
 title: Audit input summaries hold the raw LangChain repr for questions and are
   empty for model calls after a tool call
-status: in_review
+status: done
 parent: AIAD-67
 labels:
   - backend
@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-347.md](../../tasks/AIAD-347.md). Risk: risk:high (audit
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09: PR #358
+- 2026-12-09 (orchestrator): in_review -> done
