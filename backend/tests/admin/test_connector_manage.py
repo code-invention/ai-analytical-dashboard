@@ -10,8 +10,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from admin.credentials_helper import seed_credentials
 from admin.test_connector_audit import ALL_COLUMNS, _rows
-from admin.test_connector_config import JIRA, JIRA_BODY
+from admin.test_connector_config import JIRA, JIRA_CREDS, JIRA_URL
 from admin.test_credentials import API_TOKEN, A, B, _app, _client, _stored
 from admin.test_reconcile_confirm import CONFIRM, _run
 from aiad.sync.scheduler import build_schedules, enqueue_due
@@ -45,7 +46,7 @@ async def test_req095_pause_and_resume_flip_paused_keep_enabled_and_write_one_au
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"enabled": True, "projects": ["AIA"]})
         paused = await client.post(f"{JIRA}/pause")
         listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
@@ -76,7 +77,7 @@ async def test_req095_remove_access_deletes_the_credential_pauses_and_keeps_ever
     migrated_url: str,
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"enabled": True, "projects": ["AIA"]})
     _exec(
         migrated_url,
@@ -121,8 +122,7 @@ async def test_req095_remove_access_of_one_tenant_leaves_the_credential_of_the_o
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     for tenant in (A, B):
-        async with _client(_app(app_engine, tenant)) as client:
-            await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, tenant, "jira", JIRA_CREDS, JIRA_URL)
     async with _client(_app(app_engine, A)) as client:
         assert (await client.delete(f"{JIRA}/credentials")).status_code == 204
     assert _stored(migrated_url, CREDENTIALS.format(s="jira")) == [(B,)]
@@ -136,7 +136,7 @@ async def test_req095_a_source_without_a_connector_row_gets_one_when_it_is_pause
 ) -> None:
     # TeamOS stores no connector row on connect: pause must create it, not update nothing.
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{TEAMOS}/credentials", json={"secret": API_TOKEN})
+        await seed_credentials(app_engine, A, "notion", {"secret": API_TOKEN})
         assert _stored(migrated_url, CONFIG.format(t=A, s="notion")) == []
         assert (await client.post(f"{TEAMOS}/pause")).status_code == 204
         assert _paused(migrated_url, A, "notion") == [True]
@@ -195,7 +195,7 @@ async def test_req095_a_stored_pause_survives_a_config_save(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.post(f"{JIRA}/pause")
         assert (await client.put(JIRA, json={"projects": ["AIA"]})).status_code == 200
     assert _paused(migrated_url) == [True]
@@ -204,8 +204,8 @@ async def test_req095_a_stored_pause_survives_a_config_save(
 AUDIT_COUNT = "SELECT count(*) FROM app.audit_event WHERE step_type = 'admin_change'"
 
 
-async def _paused_source(client: httpx.AsyncClient) -> None:
-    await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+async def _paused_source(engine: AsyncEngine, client: httpx.AsyncClient) -> None:
+    await seed_credentials(engine, A, "jira", JIRA_CREDS, JIRA_URL)
     await client.post(f"{JIRA}/pause")
 
 
@@ -219,7 +219,7 @@ async def test_req095_a_paused_source_gets_no_sync_queued_and_no_audit_row(
     app_engine: AsyncEngine, migrated_url: str, body: dict[str, object]
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await _paused_source(client)
+        await _paused_source(app_engine, client)
         before = _stored(migrated_url, AUDIT_COUNT)
         response = await client.post(f"{JIRA}/sync", json=body)
     assert response.status_code == 409
@@ -235,7 +235,7 @@ async def test_req095_a_paused_source_cannot_confirm_a_stopped_reconcile(
 ) -> None:
     run_id = _run(migrated_url)
     async with _client(_app(app_engine, A)) as client:
-        await _paused_source(client)
+        await _paused_source(app_engine, client)
         before = _stored(migrated_url, AUDIT_COUNT)
         response = await client.post(CONFIRM, json={"runId": run_id})
     assert response.status_code == 409
@@ -249,7 +249,7 @@ async def test_req095_saving_filters_of_a_paused_source_saves_them_and_queues_no
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await _paused_source(client)
+        await _paused_source(app_engine, client)
         response = await client.put(JIRA, json={"projects": ["AIA"]})
         await client.post(f"{JIRA}/resume")
         again = await client.put(JIRA, json={"projects": ["BEE"]})
@@ -265,7 +265,7 @@ async def test_req095_a_remove_that_deletes_no_row_is_409_and_writes_no_audit_ro
 ) -> None:
     # The DELETE row count is the check, so the loser of two concurrent removes writes nothing.
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         first = await client.delete(f"{JIRA}/credentials")
         second = await client.delete(f"{JIRA}/credentials")
     assert (first.status_code, second.status_code) == (204, 409)
@@ -306,7 +306,7 @@ async def test_req095_remove_and_resume_lock_the_connector_row_before_the_creden
     # transaction is open, remove and resume must wait on the connector row and leave the
     # credential row free; the other lock order can deadlock (40P01).
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"projects": ["AIA"]})  # creates the connector row
         call = asyncio.ensure_future(client.request(method, f"{JIRA}/{path}"))
         try:
@@ -324,7 +324,7 @@ async def test_req095_resume_waits_for_an_open_remove_and_then_sees_the_removal(
     # TeamOS has no connector row, so only the credential row is locked: a plain SELECT would
     # still see the old row and resume a source that has no credential left (FOR SHARE).
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{TEAMOS}/credentials", json={"secret": API_TOKEN})
+        await seed_credentials(app_engine, A, "notion", {"secret": API_TOKEN})
         engine = create_engine(migrated_url)
         try:
             with engine.begin() as conn:

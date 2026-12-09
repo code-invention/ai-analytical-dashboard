@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from admin.test_credentials import BODY, CREDS, A, _app, _client, _stored
+from admin.credentials_helper import seed_moco
+from admin.test_credentials import A, _app, _client, _stored
 from aiad.sync.queue import enqueue
 
 SYNC = "/api/admin/connectors/moco/sync"
@@ -56,8 +57,8 @@ def _clean_runs(migrated_url: str) -> Iterator[None]:
     _exec(migrated_url, "DELETE FROM app.sync_run WHERE source = 'moco' AND job_type = 'backfill'")
 
 
-async def _post(client: Any, **body: Any) -> Any:
-    assert (await client.put(CREDS, json=BODY)).status_code == 204
+async def _post(engine: AsyncEngine, client: Any, **body: Any) -> Any:
+    await seed_moco(engine)
     return await client.post(SYNC, json=body)
 
 
@@ -69,7 +70,7 @@ async def test_req092_backfill_at_10_waits_for_18_without_start_now(
 ) -> None:
     _at(monkeypatch, MORNING)
     async with _client(_app(app_engine, A)) as client:
-        assert (await _post(client)).status_code == 202
+        assert (await _post(app_engine, client)).status_code == 202
     assert _stored(migrated_url, JOBS) == [("low", "queued", CLOSE)]
     assert _stored(migrated_url, AUDIT) == []
 
@@ -83,7 +84,7 @@ async def test_req092_start_now_on_a_first_import_queues_one_low_job_and_one_aud
 ) -> None:
     _at(monkeypatch, MORNING)
     async with _client(_app(app_engine, A)) as client:
-        response = await _post(client, startNow=True)
+        response = await _post(app_engine, client, startNow=True)
     assert (response.status_code, response.json()) == (202, {"queued": True})
     _assert_due_now(_stored(migrated_url, JOBS))
     assert _stored(migrated_url, AUDIT) == [("connector.import_started_now", "source=moco")]
@@ -97,7 +98,7 @@ async def test_req092_start_now_moves_a_waiting_job_and_keeps_one_job(
 ) -> None:
     _at(monkeypatch, MORNING)
     async with _client(_app(app_engine, A)) as client:
-        assert (await _post(client)).status_code == 202
+        assert (await _post(app_engine, client)).status_code == 202
         response = await client.post(SYNC, json={"startNow": True})
     assert (response.status_code, response.json()) == (202, {"queued": False})
     _assert_due_now(_stored(migrated_url, JOBS))
@@ -111,7 +112,7 @@ async def test_req092_start_now_gives_409_for_a_running_backfill(
 ) -> None:
     _at(monkeypatch, MORNING)
     async with _client(_app(app_engine, A)) as client:
-        assert (await _post(client)).status_code == 202
+        assert (await _post(app_engine, client)).status_code == 202
         _exec(
             migrated_url,
             "UPDATE app.job SET status = 'running', locked_by = 'w',"
@@ -131,7 +132,7 @@ async def test_req092_start_now_gives_409_after_a_successful_backfill(
     _at(monkeypatch, MORNING)
     _run(migrated_url, "success")
     async with _client(_app(app_engine, A)) as client:
-        response = await _post(client, startNow=True)
+        response = await _post(app_engine, client, startNow=True)
     assert response.status_code == 409
     assert _stored(migrated_url, JOBS) == []
     assert _stored(migrated_url, AUDIT) == []
@@ -145,7 +146,7 @@ async def test_req092_a_failed_earlier_backfill_is_still_a_first_import(
     _at(monkeypatch, MORNING)
     _run(migrated_url, "failed")
     async with _client(_app(app_engine, A)) as client:
-        response = await _post(client, startNow=True)
+        response = await _post(app_engine, client, startNow=True)
     assert response.status_code == 202
 
 
@@ -155,7 +156,7 @@ async def test_req092_start_now_with_another_kind_gives_422(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        response = await _post(client, kind="incremental", startNow=True)
+        response = await _post(app_engine, client, kind="incremental", startNow=True)
     assert response.status_code == 422
     assert _stored(migrated_url, "SELECT 1 FROM app.job WHERE kind LIKE 'sync.%'") == []
 
@@ -217,7 +218,7 @@ async def test_req092_a_job_queued_during_start_now_is_moved_to_now(
 
     monkeypatch.setattr("aiad.sync.backfill.enqueue", interleaved)
     async with _client(_app(app_engine, A)) as client:
-        response = await _post(client, startNow=True)
+        response = await _post(app_engine, client, startNow=True)
     assert (response.status_code, response.json()) == (202, {"queued": False})
     _assert_due_now(_stored(migrated_url, JOBS))
     assert len(_stored(migrated_url, AUDIT)) == 1

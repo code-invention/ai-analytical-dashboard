@@ -1,15 +1,15 @@
-import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from admin.test_credentials import BODY, CREDS, A, B, _app, _client, _stored
+from admin.credentials_helper import seed_moco
+from admin.test_credentials import A, B, _app, _client, _stored
 
 SYNC = "/api/admin/connectors/moco/sync"
 JOBS = "SELECT tenant_id, lane, kind, dedupe_key FROM app.job WHERE kind LIKE 'sync.%'"
 
 
-async def _save(client: httpx.AsyncClient) -> None:
-    assert (await client.put(CREDS, json=BODY)).status_code == 204
+async def _save(engine: AsyncEngine) -> None:
+    await seed_moco(engine)
 
 
 @pytest.mark.integration
@@ -18,7 +18,7 @@ async def test_req007_sync_trigger_queues_one_backfill_on_the_low_lane(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await _save(client)
+        await _save(app_engine)
         first = await client.post(SYNC, json={})
         again = await client.post(SYNC, json={"kind": "backfill"})
     assert (first.status_code, first.json()) == (202, {"queued": True})
@@ -32,7 +32,7 @@ async def test_req012_manual_incremental_uses_the_scheduler_job_on_the_high_lane
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await _save(client)
+        await _save(app_engine)
         response = await client.post(SYNC, json={"kind": "incremental"})
     assert response.status_code == 202
     assert _stored(migrated_url, JOBS) == [(A, "high", "sync.incremental", "incremental:moco")]
