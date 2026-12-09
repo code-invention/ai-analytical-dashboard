@@ -53,6 +53,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
+  const importDone = cards.some((c) => c.firstImport.state === 'succeeded' || c.lastSuccessAt != null);
   const managed = cards.find((c) => c.source === managing);
 
   // After a pass the card turns "Connected" and its button goes away, so the opener is gone.
@@ -82,7 +83,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           </div>
         }
       />
-      <StandardDashboardsNotice tenantId={tenantId} />
+      <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (

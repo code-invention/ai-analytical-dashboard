@@ -15,6 +15,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
     AnyMessage,
+    BaseMessage,
     HumanMessage,
     RemoveMessage,
     SystemMessage,
@@ -90,6 +91,7 @@ def build_graph(
     max_tool_calls: int = 8,
     guard_check: GuardCheck | None = None,
     before_model: Callable[[], Awaitable[None]] | None = None,
+    before_provider: Callable[[Sequence[BaseMessage]], Awaitable[None]] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     fixed = tuple(tools)  # the tool set is fixed here; no tool result can change it
     names = frozenset(t.name for t in fixed)
@@ -158,9 +160,10 @@ def build_graph(
         history = restore_results(state["messages"], _run(config))
         if before_model:
             await before_model()  # raises to stop the turn, e.g. at the cost cap (REQ-060)
-        response = await with_tools.ainvoke(
-            [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LANGUAGE_NOTE)]
-        )
+        prompt = [SystemMessage(SYSTEM_PROMPT), *history, SystemMessage(LANGUAGE_NOTE)]
+        if before_provider:
+            await before_provider(prompt)  # the fair-share limiter; raises to refuse (REQ-081)
+        response = await with_tools.ainvoke(prompt)
         return {
             "messages": [response],
             "tool_calls": state["tool_calls"] + len(response.tool_calls),
@@ -180,14 +183,15 @@ def build_graph(
         history = restore_results(kept, _run(config))
         if before_model:
             await before_model()
-        final = await model.ainvoke(
-            [
-                SystemMessage(SYSTEM_PROMPT),
-                *history,
-                SystemMessage(LIMIT_NOTE),
-                SystemMessage(LANGUAGE_NOTE),
-            ]
-        )
+        prompt = [
+            SystemMessage(SYSTEM_PROMPT),
+            *history,
+            SystemMessage(LIMIT_NOTE),
+            SystemMessage(LANGUAGE_NOTE),
+        ]
+        if before_provider:
+            await before_provider(prompt)
+        final = await model.ainvoke(prompt)
         return {"messages": [RemoveMessage(id=str(last.id)), final]}
 
     builder = StateGraph(AgentState)
