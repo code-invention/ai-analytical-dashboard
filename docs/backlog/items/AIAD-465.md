@@ -22,7 +22,9 @@ Source: PR #381 review, findings 1 to 3. Requirements: REQ-095, REQ-076 · Not p
 - `frontend/src/features/data-sources/manage-panel.test.tsx`
 
 ## Acceptance checks
-- Each of the three tests fails when the matching code line is removed: the reset of `confirm`, and the busy guard (REQ-095, REQ-076).
+- The refetch test fails when the reset of `confirm` (`ManagePanel.tsx` lines 102-104) is removed (REQ-076).
+- The "Close is disabled while an action runs" test fails when the busy guard `if (busy) return;` (`ManagePanel.tsx` line 131) is removed (REQ-095).
+- The testing-status query of the same test does not depend on the "Loading…" status line of the run list. It finds the "Testing the access…" status also while the run list still loads. This finding is a flakiness fix, so no code line goes with it.
 
 ## Dependencies
 - None.

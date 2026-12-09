@@ -30,6 +30,11 @@ Linked story: AIAD-73, requirements: REQ-061, REQ-074, REQ-066
 
 Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (backup and restore of the database, infrastructure; tenant isolation of the restored data) · Estimate: M · Sprint: 3 (rank 3256, after AIAD-444) · Branch: `fix/AIAD-458-restore-curated-owner`
 
+## Acceptance checks
+- Given a synthetic database at the current migration head on `pgvector/pgvector:pg16`, when `bash deploy/tests/dry-restore.sh` runs, then `restore.sh` ends with its JSON line and the restore has the same tables and row counts as the source (REQ-061, REQ-074).
+- Given the source and the restored database, when the dry run compares schema owners and ACLs, relation owners and grants, function owners and EXECUTE grants, default privileges and row-level security policies in `app`, `core`, `curated` and `raw`, then it finds no difference.
+- Given two synthetic tenants A and B in the restored database, when `aiad_app` with the settings of tenant A and the Management role reads a curated view, then it gets at least one row of tenant A and no row of tenant B; and when the same view belongs to `aiad_owner` in a rolled-back transaction, then the same query returns rows of tenant B (negative control, REQ-066).
+
 ## Areas likely touched
 - `deploy/restore.sh`
 - `deploy/tests/dry-restore.sh` (new in AIAD-444), `deploy/tests/test_backup_restore.py`
@@ -40,3 +45,4 @@ Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (bac
 
 ## Log
 - 2026-12-09 (planner): created from the AIAD-444 dry run (Orchestrator, 2026-12-09); it takes over "Done when" item 1 of AIAD-444
+- 2026-12-09 (planner): PR #383 review fixes: acceptance checks added; the brief now requires a second synthetic tenant, a negative control for the isolation probe, and a wider privilege comparison, and it names the superuser restore and the two-run restore as options
