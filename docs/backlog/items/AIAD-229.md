@@ -2,7 +2,7 @@
 key: AIAD-229
 type: task
 title: Show comparison period change and target gap on KPI widgets
-status: backlog
+status: ready
 parent: AIAD-46
 labels:
   - frontend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-229.md](../../tasks/AIAD-229.md) · Requirements: REQ-03
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

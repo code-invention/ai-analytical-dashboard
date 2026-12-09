@@ -2,7 +2,7 @@
 key: AIAD-209
 type: task
 title: Email IT Operations on failed sync runs, at most once per connector per hour
-status: backlog
+status: ready
 parent: AIAD-75
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

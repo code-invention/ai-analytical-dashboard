@@ -2,7 +2,7 @@
 key: AIAD-386
 type: task
 title: Share the standard dashboards with a Management user at the first sign-in
-status: backlog
+status: ready
 parent: AIAD-359
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-386.md](../../tasks/AIAD-386.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

@@ -2,7 +2,7 @@
 key: AIAD-208
 type: task
 title: Add daily retention jobs for the audit log and chat sessions (12 months)
-status: backlog
+status: ready
 parent: AIAD-94
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-208.md](../../tasks/AIAD-208.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
