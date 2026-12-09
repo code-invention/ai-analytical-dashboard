@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): (1) the task gets migration 0051, which the brief did not name; (2) one PR above the 400-line target; (3) the mapping proposal checks the AI cost cap before the model call; when the cap is reached it returns the default mapping with a note.
 - 2026-12-09 (orchestrator): in_progress -> in_review
+- 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): a number column is stored as a double-precision value (about 15 significant digits); an integer stays exact inside the signed 64-bit range. Reason: the widgets read the values as JavaScript numbers, so more digits give no benefit.
