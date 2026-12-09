@@ -3,7 +3,7 @@ key: AIAD-417
 type: bug
 title: "Close the two registry link races: a double link and an orphan link
   after a delete"
-status: in_progress
+status: in_review
 parent: AIAD-29
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2914
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/346
 ---
 Environment: dev; found in the review of PR #299 (AIAD-404, migration 0042), reproduced by the reviewer on Postgres 16
 
@@ -65,3 +66,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-417.md` · ≈340 lines · ≈1.3M
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): backlog -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
