@@ -35,7 +35,7 @@ CSV = b"name,hours\nAlpha,3\nBeta,4\n"
 
 def _xlsx(extra: dict[str, bytes] | None = None) -> bytes:
     book = Workbook()
-    book.active.append(["name", "hours"])  # type: ignore[union-attr]
+    book.active.append(["name", "hours"])
     raw = io.BytesIO()
     book.save(raw)
     if not extra:
@@ -203,7 +203,7 @@ async def test_req046_an_old_unconfirmed_upload_is_deleted_by_the_cleanup(
     removed = await run_job(worker, T, purge)
     await worker.dispose()
     with owner.connect() as conn:
-        state = dict(
+        state: dict[str, bool] = dict(
             conn.execute(text("SELECT id::text, file_deleted_at IS NOT NULL FROM app.upload")).all()
         )
     owner.dispose()

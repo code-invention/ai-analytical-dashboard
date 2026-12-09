@@ -65,7 +65,7 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["msal", "apscheduler.*"]
+module = ["msal", "apscheduler.*", "openpyxl.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
