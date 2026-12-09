@@ -148,7 +148,7 @@ async def test_req070_the_table_grants_and_policies_stay_as_they_were(
     assert secdef is True
     assert any("pg_catalog" in c and "pg_temp" in c for c in config)
     assert (public, app, worker, ai, owner) == (False, True, False, False, "aiad_owner")
-    assert policies == 4  # worker_select, admin_select, admin_insert, admin_update of 0011
+    assert policies == 5  # the four of 0011 and admin_delete of 0046 (AIAD-381)
 
 
 @pytest.mark.req("REQ-039")

@@ -21,7 +21,7 @@ from aiad.sync.contract import RawRecord
 from aiad.sync.credentials import seal
 from aiad.sync.factories import make_open_connector
 from aiad.sync.outbox import dispatch
-from aiad.sync.queue import Job, claim
+from aiad.sync.queue import Job, claim, enqueue
 from aiad.sync.worker import ALL_LANES, process
 from aiad.tenancy.worker import run_job
 from aiad.worker import make_open_fetcher
@@ -207,3 +207,102 @@ async def test_req021_a_tenant_without_credentials_fails_the_job_with_the_class_
     failed = query(owner, "SELECT kind, last_error FROM app.job")
     assert ("index.update", "CredentialError") in failed
     assert query(owner, "SELECT content FROM core.document_chunk") == [("Notes.",)]
+
+
+@pytest.mark.req("REQ-095")
+async def test_req095_a_paused_source_makes_no_notion_request_and_the_job_does_not_fail(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    server: CallRecorder,
+) -> None:
+    provider = FakeProvider()
+    seed_connector(owner)
+    await sync_page(worker_engine)
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE app.connector SET config = config || '{\"paused\": true}'"))
+    await dispatch(worker_engine)
+    jobs = await run_index_jobs(worker_engine, provider)
+    assert len(jobs) == 1
+    assert server.calls == [] and provider.calls == []
+    assert query(owner, "SELECT 1 FROM core.document_chunk") == []
+    # Ended as done: no error recorded, and nothing left to claim again.
+    assert query(owner, "SELECT last_error FROM app.job WHERE kind = 'index.update'") == [(None,)]
+    assert await run_index_jobs(worker_engine, provider) == []
+
+
+CHUNKS = "SELECT content FROM core.document_chunk"
+
+
+async def _indexed_then_paused(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    provider: FakeProvider,
+) -> None:
+    seed_connector(owner)
+    await sync_page(worker_engine)
+    await dispatch(worker_engine)
+    await run_index_jobs(worker_engine, provider)
+    assert query(owner, CHUNKS) == [("Notes.",)]
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE app.connector SET config = config || '{\"paused\": true}'"))
+
+
+async def _queue_event(engine: AsyncEngine, action: str) -> None:
+    payload = {"source": SOURCE, "entity": "document", "entity_id": PAGE, "action": action}
+
+    async def queue(session: AsyncSession) -> None:
+        await enqueue(session, TENANT, KIND, "low", payload=payload, dedupe_key=f"t:{action}")
+
+    await run_job(engine, TENANT, queue)
+
+
+@pytest.mark.req("REQ-095")
+async def test_req095_an_update_of_a_paused_source_keeps_the_stored_chunks(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    server: CallRecorder,
+) -> None:
+    provider = FakeProvider()
+    await _indexed_then_paused(owner, worker_engine, provider)
+    calls = len(server.calls)
+    await _queue_event(worker_engine, "updated")
+    assert len(await run_index_jobs(worker_engine, provider)) == 1
+    assert len(server.calls) == calls
+    assert query(owner, CHUNKS) == [("Notes.",)]
+
+
+@pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-077")
+async def test_req095_req077_a_deleted_page_of_a_paused_source_loses_its_chunks_without_a_request(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    server: CallRecorder,
+) -> None:
+    provider = FakeProvider()
+    await _indexed_then_paused(owner, worker_engine, provider)
+    calls = len(server.calls)
+    await _queue_event(worker_engine, "deleted")
+    await run_index_jobs(worker_engine, provider)
+    assert len(server.calls) == calls
+    assert query(owner, CHUNKS) == []
+
+
+@pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-057")
+async def test_req095_req057_an_excluded_page_of_a_paused_source_loses_its_chunks_without_a_request(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    server: CallRecorder,
+) -> None:
+    provider = FakeProvider()
+    await _indexed_then_paused(owner, worker_engine, provider)
+    with owner.begin() as conn:
+        conn.execute(
+            text("INSERT INTO app.excluded_page (tenant_id, page_id) VALUES (:t, :p)"),
+            {"t": TENANT, "p": PAGE},
+        )
+    calls = len(server.calls)
+    await _queue_event(worker_engine, "updated")
+    await run_index_jobs(worker_engine, provider)
+    assert len(server.calls) == calls
+    assert query(owner, CHUNKS) == []

@@ -16,7 +16,7 @@ import structlog
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -40,7 +40,7 @@ from aiad.sync.backfill import (
     start_backfill_now,
 )
 from aiad.sync.budget import RequestBudget, budget_for
-from aiad.sync.connector_config import parse_config
+from aiad.sync.connector_config import PAUSED_KEY, parse_config, source_paused
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -59,6 +59,7 @@ from aiad.tenancy.deps import TenantSession
 log = structlog.get_logger()
 
 NOT_CONFIGURED = "Credential storage is not configured."
+PAUSED_DETAIL = "The source is paused. Resume the sync first."
 
 
 router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
@@ -421,6 +422,8 @@ async def queue_sync(
         return problem(
             409, "No credentials", "Save credentials for this source first.", request.url.path
         )
+    if await source_paused(session, source):
+        return problem(409, "Source paused", PAUSED_DETAIL, request.url.path)
     if body.startNow:
         outcome = await start_backfill_now(session, tenant, source)
         if outcome in ("not_first_import", "running"):
@@ -550,6 +553,8 @@ async def confirm_stopped_reconcile(
     ).first()
     if has_credentials is None:
         return problem(409, "No credentials", "Save credentials for this source first.", path)
+    if await source_paused(session, source):
+        return problem(409, "Source paused", PAUSED_DETAIL, path)
     kind, lane = SYNC_JOBS["reconcile"]
     queued = await enqueue(
         session,
@@ -676,7 +681,8 @@ async def put_config(
             )
         )
     ).first()
-    if changed and has_credentials is not None:
+    # A paused source queues nothing (REQ-095): the filters save, the reconcile waits.
+    if changed and has_credentials is not None and stored.get(PAUSED_KEY) is not True:
         kind, lane = SYNC_JOBS["reconcile"]
         queued = await enqueue(
             session,
@@ -687,6 +693,103 @@ async def put_config(
             dedupe_key=f"reconcile:{source}",
         )
     return JSONResponse({"reconcileQueued": queued})
+
+
+_PAUSE = text(
+    "INSERT INTO app.connector (tenant_id, source, config) VALUES (:t, :s, CAST(:c AS jsonb))"
+    " ON CONFLICT (tenant_id, source)"
+    " DO UPDATE SET config = app.connector.config || CAST(:c AS jsonb), updated_at = now()"
+)
+_RESUME = text(
+    "UPDATE app.connector SET config = config - :k, updated_at = now()"
+    " WHERE tenant_id = :t AND source = :s"
+)
+
+
+async def _has_credentials(
+    session: AsyncSession, tenant: str, source: str, *, lock: bool = False
+) -> bool:
+    query = select(ConnectorCredential.source).where(
+        ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
+    )
+    if lock:
+        # FOR SHARE: a remove that is still open makes this wait, and then it sees the removal.
+        query = query.with_for_update(read=True)
+    return (await session.execute(query)).first() is not None
+
+
+async def _lock_connector(session: AsyncSession, tenant: str, source: str) -> None:
+    """Lock the connector row first, as `connect_connector` does: one lock order, no deadlock.
+
+    A source without a row (TeamOS: connect stores none) has nothing to lock. That is safe:
+    a concurrent connect then touches only the credential row, so the two share one lock.
+    """
+    await session.execute(
+        select(ConnectorRow.source)
+        .where(ConnectorRow.tenant_id == tenant, ConnectorRow.source == source)
+        .with_for_update()
+    )
+
+
+async def _set_paused(session: AsyncSession, tenant: str, source: str, paused: bool) -> None:
+    # `enabled` does not change, so the widgets of the source stay visible (AIAD-335).
+    if paused:
+        await session.execute(_PAUSE, {"t": tenant, "s": source, "c": f'{{"{PAUSED_KEY}": true}}'})
+    else:
+        await session.execute(_RESUME, {"t": tenant, "s": source, "k": PAUSED_KEY})
+
+
+async def _manage(
+    request: Request,
+    context: AdminContext,
+    session: AsyncSession,
+    source: str,
+    action: Literal["connector.paused", "connector.resumed", "connector.access_removed"],
+) -> Response:
+    """Pause, resume or remove access: 409 without stored credentials. No stored record changes."""
+    internal = _known_source(source)
+    tenant = context.tenant_id
+    no_access = problem(
+        409, "No credentials", "This source has no stored access.", request.url.path
+    )
+    if action != "connector.paused":
+        await _lock_connector(session, tenant, internal)
+    if action == "connector.access_removed":
+        # The row count is the existence check: of two concurrent removes only one writes audit.
+        removed = await session.execute(
+            delete(ConnectorCredential)
+            .where(ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == internal)
+            .returning(ConnectorCredential.source)
+        )
+        if removed.first() is None:
+            return no_access
+    elif not await _has_credentials(session, tenant, internal, lock=action == "connector.resumed"):
+        return no_access
+    # Removing access also pauses: the scheduler then queues no run that could only fail.
+    await _set_paused(session, tenant, internal, action != "connector.resumed")
+    await record_admin_change(session, context, action, source)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{source}/pause", status_code=status.HTTP_204_NO_CONTENT)
+async def pause_connector(
+    source: str, request: Request, context: AdminContext, session: TenantSession
+) -> Response:
+    return await _manage(request, context, session, source, "connector.paused")
+
+
+@router.post("/{source}/resume", status_code=status.HTTP_204_NO_CONTENT)
+async def resume_connector(
+    source: str, request: Request, context: AdminContext, session: TenantSession
+) -> Response:
+    return await _manage(request, context, session, source, "connector.resumed")
+
+
+@router.delete("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_access(
+    source: str, request: Request, context: AdminContext, session: TenantSession
+) -> Response:
+    return await _manage(request, context, session, source, "connector.access_removed")
 
 
 @router.get("/jira/projects")

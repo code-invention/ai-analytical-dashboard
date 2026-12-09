@@ -33,6 +33,7 @@ from aiad.admin.excluded_pages import SOURCE as TEAMOS_SOURCE
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.metrics.refresh import refresh_hours, refresh_issues
 from aiad.sync.backfill import OpenConnector
+from aiad.sync.connector_config import source_paused
 from aiad.sync.queue import Job
 from aiad.sync.raw_writer import WriteCounts
 from aiad.sync.runs import record_run
@@ -306,6 +307,29 @@ async def _purge(
     return PurgeResult(await _delete(session, source, stale), shares, stopped)
 
 
+async def purge_excluded_pages(engine: AsyncEngine, tenant_id: str) -> None:
+    """Delete the stored rows and chunks of the excluded TeamOS pages, with no source request.
+
+    A paused source skips its reconcile, but the purge of an excluded page must not wait for a
+    resume (REQ-057, REQ-077): it needs local data only.
+    """
+
+    async def purge(session: AsyncSession) -> dict[str, Purged]:
+        excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
+        if not excluded:
+            return {}
+        return await _delete(session, TEAMOS_SOURCE, {e: excluded for e in PAGE_ENTITIES})
+
+    purged = await run_job(engine, tenant_id, purge)
+    if purged:
+        # Counts only: a page ID or a page text never reaches the log (REQ-070).
+        log.info(
+            "teamos_excluded_purged",
+            tenant_id=tenant_id,
+            counts={e: {"raw": p.raw, "core": p.core} for e, p in purged.items()},
+        )
+
+
 async def run_reconcile(
     engine: AsyncEngine,
     tenant_id: str,
@@ -375,6 +399,11 @@ def make_reconcile_handler(
 
     async def handle(_: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
+        # A job queued before a pause ends here, before any source request (REQ-095).
+        if await run_job(engine, job.tenant_id, lambda s: source_paused(s, source)):
+            if source == TEAMOS_SOURCE:
+                await purge_excluded_pages(engine, job.tenant_id)
+            return
         try:
             await run_reconcile(
                 engine,

@@ -3,7 +3,9 @@
 The `index.update` job (outbox event of a `document`) replaces the chunks of one page. An
 excluded, deleted or unreadable page ends with no chunks. The exclusion list is read when the
 job runs, so a page excluded after the event was queued is still removed. Delete and insert
-share one transaction, so a failed embedding leaves the old chunks. Page text is never logged.
+share one transaction, so a failed embedding leaves the old chunks. A paused source skips only
+the read of a page (REQ-095): its deleted and excluded pages still lose their chunks. Page text
+is never logged.
 """
 
 import uuid
@@ -19,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiad.admin.excluded_pages import SOURCE, normalize_page_id
 from aiad.ai_provider import EmbedResult
 from aiad.knowledge.chunking import chunk_text
+from aiad.sync.connector_config import source_paused
 from aiad.sync.queue import Job, enqueue
 
 log = structlog.get_logger()
@@ -140,6 +143,21 @@ def make_index_handler(
     async def handle(session: AsyncSession, job: Job) -> None:
         # Only a TeamOS document event is ours; the outbox also carries other sources.
         if job.payload.get("source") != SOURCE or job.payload.get("entity") != "document":
+            return
+        # A paused source makes no source request (REQ-095). A deleted or excluded page needs
+        # none, so its chunks still go (REQ-057, REQ-077); only a read of the page waits. The
+        # skipped job ends as done: not failed and not retried, because a pause is no error.
+        # The next page event or a reindex after the resume indexes the page again.
+        if (
+            await source_paused(session, SOURCE)
+            and job.payload.get("action") != "deleted"
+            and (
+                await session.execute(
+                    _EXCLUDED, {"page_id": normalize_page_id(str(job.payload["entity_id"]))}
+                )
+            ).first()
+            is None
+        ):
             return
 
         async def fetch(page_id: str) -> Mapping[str, Any]:

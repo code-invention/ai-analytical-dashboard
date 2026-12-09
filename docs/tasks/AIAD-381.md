@@ -12,8 +12,9 @@ An Admin pauses, resumes or removes the access of a source through the API. Remo
 ## Context
 - Add `POST /api/admin/connectors/{source}/pause`, `POST /{source}/resume` and `DELETE /{source}/credentials` in `backend/src/aiad/admin/connectors.py`; audit `connector.paused`, `connector.resumed`, `connector.access_removed`.
 - `paused` lives in `app.connector.config`. `PUT /{source}` must not accept it (keep it out of `CONFIG_KEYS`); `parse_config` (`backend/src/aiad/sync/connector_config.py`) allows it. The scheduler (`backend/src/aiad/sync/scheduler.py`) skips a paused source when it queues, and the backfill, incremental and reconcile handlers check `paused` again when the job runs, so a job queued before the pause does nothing. `enabled` does not change, so AIAD-335 widget visibility does not change.
-- `DELETE /credentials` deletes the credential row and sets `paused`, so the scheduler queues no more runs and no hourly failed run follows (architect review 2026-12-07). The connect API clears `paused`. Nothing deletes stored records.
-- Remove the deprecated `PUT /{source}/credentials` (the connect API replaces it) and update `docs/runbook.md` and `docs/api/openapi.yaml`.
+- A paused source queues nothing from any path: the scheduler, `POST /sync`, `POST /reconcile/confirm` (409), the reconcile of `PUT /{source}` (no job) and the TeamOS `index.update` job (ends without a source request; Orchestrator 2026-12-09).
+- `DELETE /credentials` deletes the credential row and sets `paused`, so the scheduler queues no more runs and no hourly failed run follows (architect review 2026-12-07). The connect API clears `paused`. This call deletes no stored record. A paused TeamOS source still removes the chunks of deleted and excluded pages, and its reconcile still purges excluded pages from local data, with no source request (REQ-057, REQ-077).
+- Update `docs/runbook.md` and `docs/api/openapi.yaml` for the new endpoints. The deprecated `PUT /{source}/credentials` is removed by AIAD-434, not here.
 - Design: docs/architecture.md §5.2 "Data sources page" ("Manage").
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-095`, `### REQ-002`, `### REQ-009`, `### REQ-077`, and the section "Data sources page" before `### REQ-087`.
 - Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.
@@ -21,7 +22,8 @@ An Admin pauses, resumes or removes the access of a source through the API. Remo
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
-- No migration.
+- Migration 0046 adds the DELETE grant and the `admin_delete` policy on `app.connector_credential` for `aiad_app` (0011 granted SELECT, INSERT and UPDATE only). The "credential row is gone" check cannot pass without it. Orchestrator 2026-12-09, Tech Lead confirmation before the merge.
+- Out of this PR: removing the deprecated `PUT /{source}/credentials` (AIAD-434 removes it and moves the test set-up to a helper). Until AIAD-434 merges, the deprecated endpoint can store a credential without clearing `paused`.
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). The repository is public: no real tenant name, host name, ID, person name or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines. If it grows past 400 lines, stop and tell the Orchestrator.
 - Stack per ADR-001; no new runtime dependency without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.

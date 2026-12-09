@@ -30,10 +30,15 @@ OUTBOX_DISPATCH = "outbox.dispatch"
 OUTBOX_INTERVAL_SECONDS = 10
 
 _TENANTS = text("SELECT app.worker_tenants()")
-_CONNECTORS = text("SELECT source FROM app.connector WHERE enabled ORDER BY source")
+# A paused source queues nothing (REQ-095); `enabled` stays, so its data stays visible.
+_CONNECTORS = text(
+    "SELECT source FROM app.connector WHERE enabled"
+    " AND COALESCE(config ->> 'paused', 'false') <> 'true' ORDER BY source"
+)
 # Incremental runs start only after the backfill ended: a successful run and no resume cursor.
 _BACKFILLED = text(
     "SELECT c.source FROM app.connector c WHERE c.enabled"
+    " AND COALESCE(c.config ->> 'paused', 'false') <> 'true'"
     " AND EXISTS (SELECT 1 FROM app.sync_run r WHERE r.tenant_id = c.tenant_id"
     " AND r.source = c.source AND r.job_type = 'backfill' AND r.status = 'success')"
     " AND NOT EXISTS (SELECT 1 FROM app.sync_cursor k WHERE k.tenant_id = c.tenant_id"

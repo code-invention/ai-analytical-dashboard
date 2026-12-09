@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -698,3 +699,57 @@ async def test_req009_the_handler_passes_the_confirmed_run_id(
     payload = {"source": "jira", "confirmedRunId": str(run_id)}
     await handler(AsyncMock(), _job(payload))
     assert _raw_ids(migrated_url, "jira", "issue") == ids[9:]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-057")
+async def test_req095_req057_a_paused_teamos_reconcile_purges_excluded_pages_without_a_request(
+    worker_engine: AsyncEngine,  # noqa: F811
+    migrated_url: str,  # noqa: F811
+) -> None:
+    excluded, kept = _hex(1), _hex(2)
+    for page in (excluded, kept):
+        for entity in ("client", "project", "document"):
+            _raw(migrated_url, "notion", entity, page)
+        _exec(
+            migrated_url,
+            "INSERT INTO core.document_chunk (tenant_id, source, source_id, chunk_index, content)"
+            " VALUES (:t, 'notion', :i, 0, 'x')",
+            t=T,
+            i=f"{page}:0",
+        )
+    _exclude(migrated_url, excluded)
+    _exec(
+        migrated_url,
+        "INSERT INTO app.connector (tenant_id, source, config)"
+        " VALUES (:t, 'notion', '{\"paused\": true}')",
+        t=T,
+    )
+    opened_for: list[str] = []
+
+    @asynccontextmanager
+    async def open_connector(_tenant: str, name: str) -> AsyncIterator[Any]:
+        opened_for.append(name)
+        raise AssertionError("a paused source must not open its connector")
+        yield  # pragma: no cover
+
+    handler = make_reconcile_handler(worker_engine, open_connector, 20)
+    try:
+        with structlog.testing.capture_logs() as logs:
+            await handler(AsyncMock(), _job({"source": "notion"}))
+    finally:
+        _exec(
+            migrated_url,
+            "DELETE FROM app.connector WHERE tenant_id = :t AND source = 'notion'",
+            t=T,
+        )
+    assert opened_for == []
+    assert _raw_ids(migrated_url, "notion", "document") == [kept]
+    chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
+    assert _col(migrated_url, chunks, t=T) == [f"{kept}:0"]
+    assert _runs_of(migrated_url, "notion") == []
+    [line] = [e for e in logs if e["event"] == "teamos_excluded_purged"]
+    assert line["tenant_id"] == T
+    assert line["counts"]["document"] == {"raw": 1, "core": 0}
+    assert excluded not in str(logs)

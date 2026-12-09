@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.sync.backfill import OpenConnector
+from aiad.sync.connector_config import source_paused
 from aiad.sync.contract import RawRecord
 from aiad.sync.hooks import HOOKS, SourceHooks, close_run
 from aiad.sync.queue import Job
@@ -124,6 +125,9 @@ def make_incremental_handler(engine: AsyncEngine, open_connector: OpenConnector)
 
     async def handle(_: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
+        # A job queued before a pause ends here, before any source request (REQ-095).
+        if await run_job(engine, job.tenant_id, lambda s: source_paused(s, source)):
+            return
         await run_incremental(engine, job.tenant_id, source, open_connector)
 
     return handle

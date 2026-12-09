@@ -9,10 +9,23 @@ from collections.abc import Mapping
 from typing import Any, Literal, overload
 
 from pydantic import BaseModel, ConfigDict, StrictStr, ValidationError, field_validator
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.jira.connector import DEFAULT_SPRINT_FIELD
 from aiad.connectors.jira.mapping import is_excluded
 from aiad.connectors.moco.areas import parse_areas
+
+# Set by the Manage API (AIAD-381), never by `PUT /{source}`; the scheduler and the job
+# handlers stop a paused source. `enabled` does not change, so widget visibility stays.
+PAUSED_KEY = "paused"
+_PAUSED = text("SELECT config FROM app.connector WHERE source = :s")
+
+
+async def source_paused(session: AsyncSession, source: str) -> bool:
+    """True when the tenant of the session has paused the source (REQ-095)."""
+    config = (await session.execute(_PAUSED, {"s": source})).scalar_one_or_none()
+    return bool(config and config.get(PAUSED_KEY) is True)
 
 
 class MocoConfig(BaseModel):
