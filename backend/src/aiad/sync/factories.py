@@ -7,11 +7,13 @@ request leaves the process. Only the exception class is logged, never a value (R
 """
 
 import base64
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+import structlog
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -24,7 +26,7 @@ from aiad.connectors.moco.connector import MocoConnector
 from aiad.connectors.teamos.connector import NOTION_VERSION, POST_ALLOWLIST, TeamOsConnector
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.sync.backfill import OpenConnector
-from aiad.sync.budget import RequestBudget, budget_for
+from aiad.sync.budget import BudgetSnapshot, RequestBudget, budget_for, save_budget
 from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
@@ -35,6 +37,8 @@ from aiad.tenancy.worker import run_job
 # Until a source documents its limits, the budget starts conservative: 30 requests a minute.
 DEFAULT_LIMIT = 60
 DEFAULT_WINDOW_SECONDS = 60
+BUDGET_SAVE_INTERVAL_SECONDS = 5
+logger = structlog.get_logger()
 _EXCLUDED = text("SELECT page_id FROM app.excluded_page")
 
 
@@ -52,6 +56,7 @@ class ConnectorSetup:
     load_excluded: Callable[[], Awaitable[Collection[str]]] | None = None
     # A test-connection needs no database IDs; a sync does.
     for_sync: bool = True
+    on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None
 
 
 # A connector module registers one factory per source; the context manager closes its client.
@@ -75,7 +80,9 @@ def _secret(setup: ConnectorSetup) -> str:
 async def moco_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     areas = parse_areas(setup.config)  # a bad config fails here, before any request
     headers = {"Authorization": f"Token token={_secret(setup)}"}
-    async with SourceClient("moco", setup.base_url, setup.budget, headers=headers) as client:
+    async with SourceClient(
+        "moco", setup.base_url, setup.budget, headers=headers, on_budget=setup.on_budget
+    ) as client:
         yield MocoConnector(client, areas=areas)
 
 
@@ -87,7 +94,11 @@ async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     config = parse_config("jira", setup.config)
     basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
     async with SourceClient(
-        "jira", setup.base_url, setup.budget, headers={"Authorization": f"Basic {basic}"}
+        "jira",
+        setup.base_url,
+        setup.budget,
+        headers={"Authorization": f"Basic {basic}"},
+        on_budget=setup.on_budget,
     ) as client:
         yield JiraConnector(client, config.projects, sprint_field=config.sprintField)
 
@@ -101,7 +112,12 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         raise ValueError("notion config needs the projects database ID")
     headers = {"Authorization": f"Bearer {_secret(setup)}", "Notion-Version": NOTION_VERSION}
     async with SourceClient(
-        "notion", setup.base_url, setup.budget, post_allowlist=POST_ALLOWLIST, headers=headers
+        "notion",
+        setup.base_url,
+        setup.budget,
+        post_allowlist=POST_ALLOWLIST,
+        headers=headers,
+        on_budget=setup.on_budget,
     ) as client:
         yield TeamOsConnector(
             client,
@@ -118,7 +134,12 @@ async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     # HubSpot has no connector config; setup.config is ignored.
     headers = {"Authorization": f"Bearer {_secret(setup)}"}
     async with SourceClient(
-        "hubspot", setup.base_url, setup.budget, post_allowlist=HUBSPOT_POSTS, headers=headers
+        "hubspot",
+        setup.base_url,
+        setup.budget,
+        post_allowlist=HUBSPOT_POSTS,
+        headers=headers,
+        on_budget=setup.on_budget,
     ) as client:
         yield HubSpotConnector(client)
 
@@ -154,6 +175,7 @@ async def _open(
     budgets: dict[tuple[str, str], RequestBudget],
     setup: tuple[str, str, Mapping[str, str], Mapping[str, Any]],
     load_excluded: Callable[[], Awaitable[Collection[str]]],
+    on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
 ) -> AsyncIterator[Connector]:
     """The build step after the credential read; the worker and the agent share it."""
     tenant_id, source, credentials, config = setup
@@ -166,13 +188,48 @@ async def _open(
         )
     base_url = fixed_base_url(source) or str(config.get("baseUrl", ""))
     connector_setup = ConnectorSetup(
-        source, base_url, credentials, budgets[(tenant_id, source)], config, load_excluded
+        source,
+        base_url,
+        credentials,
+        budgets[(tenant_id, source)],
+        config,
+        load_excluded,
+        on_budget=on_budget,
     )
     async with factory(connector_setup) as connector:
         yield connector
 
 
-def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnector:
+class _BudgetSaver:
+    """Saves the budget of one (tenant, source) at most every BUDGET_SAVE_INTERVAL_SECONDS, and at
+    once when a 429 wait starts or ends. A failed save never fails the run."""
+
+    def __init__(
+        self, engine: AsyncEngine, tenant_id: str, source: str, now: Callable[[], float]
+    ) -> None:
+        self._engine, self._tenant_id, self._source, self._now = engine, tenant_id, source, now
+        self._last_at: float | None = None
+        self._was_throttled = False
+
+    async def on_budget(self, snapshot: BudgetSnapshot) -> None:
+        now = self._now()
+        throttled = snapshot.throttled_until is not None
+        due = self._last_at is None or now - self._last_at >= BUDGET_SAVE_INTERVAL_SECONDS
+        if due or throttled != self._was_throttled:
+            self._was_throttled = throttled
+            await self.save(snapshot)
+
+    async def save(self, snapshot: BudgetSnapshot) -> None:
+        self._last_at = self._now()
+        try:
+            await save_budget(self._engine, self._tenant_id, self._source, snapshot)
+        except Exception as exc:
+            logger.warning("budget_save_failed", error=type(exc).__name__)
+
+
+def make_open_connector(
+    engine: AsyncEngine, settings: Settings, *, monotonic: Callable[[], float] = time.monotonic
+) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
 
@@ -195,10 +252,18 @@ def make_open_connector(engine: AsyncEngine, settings: Settings) -> OpenConnecto
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
         setup = (tenant_id, source, credentials, config)
-        async with _open(
-            settings, budgets, setup, lambda: load_excluded_pages(engine, tenant_id)
-        ) as connector:
-            yield connector
+        saver = _BudgetSaver(engine, tenant_id, source, monotonic)
+        try:
+            async with _open(
+                settings,
+                budgets,
+                setup,
+                lambda: load_excluded_pages(engine, tenant_id),
+                saver.on_budget,
+            ) as connector:
+                yield connector
+        finally:
+            await saver.save(budgets[(tenant_id, source)].snapshot())
 
     return open_connector
 

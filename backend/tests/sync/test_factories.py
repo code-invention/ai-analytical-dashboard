@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
 from aiad.connectors.hubspot.connector import POST_ALLOWLIST as HUBSPOT_POSTS
+from aiad.sync import factories
 from aiad.sync.backfill import run_backfill
-from aiad.sync.budget import RequestBudget, budget_for
+from aiad.sync.budget import BudgetSnapshot, RequestBudget, budget_for, save_budget
 from aiad.sync.credentials import CredentialError, seal
 from aiad.sync.factories import (
     FACTORIES,
@@ -34,7 +35,7 @@ from aiad.tenancy.context import MissingTenantContextError
 from aiad.tenancy.worker import run_job
 from aiad.worker import build_registry
 from db.conftest import migrated_url, owner_url  # noqa: F401
-from sync.conftest import TENANT, opened, worker_engine  # noqa: F401
+from sync.conftest import OTHER_TENANT, TENANT, opened, worker_engine  # noqa: F401
 from sync.recorder import CallRecorder
 
 pytestmark = pytest.mark.integration
@@ -78,6 +79,7 @@ WIPE = (
     "core.project",
     "app.job",
     "app.sync_run",
+    "app.source_budget",
     "app.sync_cursor",
     "app.connector_credential",
     "app.excluded_page",
@@ -588,3 +590,127 @@ async def test_req021_the_worker_registry_with_valid_ai_settings_starts_the_outb
     registry = build_registry(worker_engine, SETTINGS)
     scheduler = build_scheduler(worker_engine, registry, build_schedules(60))
     assert OUTBOX_DISPATCH in [job.id for job in scheduler.get_jobs()]
+
+
+BUDGET = "SELECT * FROM app.source_budget WHERE tenant_id = :t AND source = 'moco'"
+MOCO_OK = httpx.Response(200, json=[])
+
+
+async def _sync(engine: AsyncEngine, tenant: str, requests: int, **kwargs: Any) -> None:
+    open_connector = make_open_connector(engine, SETTINGS, **kwargs)
+    async with open_connector(tenant, "moco") as connector:
+        for _ in range(requests):
+            await connector._client.get("/api/v1/users")  # type: ignore[attr-defined]
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_closing_the_connector_saves_the_request_count(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+    await _sync(worker_engine, TENANT, 3)
+    (row,) = rows(owner, BUDGET)
+    assert (row.requests_in_window, row.window_limit, row.window_seconds) == (3, 60, 60)
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_a_429_wait_saves_a_throttled_snapshot_and_throttle_is_rate_limited(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+    saved: list[BudgetSnapshot] = []
+
+    async def spy(engine: AsyncEngine, tenant: str, source: str, snap: BudgetSnapshot) -> None:
+        saved.append(snap)
+        await save_budget(engine, tenant, source, snap)
+
+    monkeypatch.setattr(factories, "save_budget", spy)
+    answers = iter([httpx.Response(429, headers={"Retry-After": "1"})])
+    recorder = CallRecorder(lambda _: next(answers, MOCO_OK))
+    with respx.mock(assert_all_called=False) as router:
+        recorder.install(router)
+        await _sync(worker_engine, TENANT, 20, monotonic=lambda: 100.0)
+    assert any(s.throttled_until is not None for s in saved)
+    # The wait start, the wait end and the final save; none per request.
+    assert len(saved) == 3
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_twenty_requests_within_the_interval_save_at_most_twice(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+    count = 0
+
+    async def spy(*args: Any) -> None:
+        nonlocal count
+        count += 1
+
+    monkeypatch.setattr(factories, "save_budget", spy)
+    await _sync(worker_engine, TENANT, 20, monotonic=lambda: 100.0)
+    assert count == 2
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_a_failed_budget_save_does_not_fail_the_run(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+
+    async def boom(*args: Any) -> None:
+        raise RuntimeError("secret-detail")
+
+    monkeypatch.setattr(factories, "save_budget", boom)
+    with structlog.testing.capture_logs() as logs:
+        await run(worker_engine, "sync.backfill", "moco")
+    (status,) = rows(owner, "SELECT status FROM app.sync_run WHERE tenant_id = :t")
+    assert status.status == "success"
+    failed = [entry for entry in logs if entry["event"] == "budget_save_failed"]
+    assert failed
+    assert all(entry["error"] == "RuntimeError" for entry in failed)
+    assert "secret-detail" not in str(logs)
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_each_tenant_has_its_own_budget_row(
+    owner: Engine,
+    worker_engine: AsyncEngine,  # noqa: F811
+    recorder: CallRecorder,
+) -> None:
+    seed(owner, "moco", MOCO_CONFIG)
+    sealed = seal(base64.b64decode(KEY), OTHER_TENANT, "moco", {"secret": "s"})
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, config)"
+                " VALUES (:t, 'moco', CAST(:c AS jsonb))"
+            ),
+            {"t": OTHER_TENANT, "c": json.dumps(MOCO_CONFIG)},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO app.connector_credential (tenant_id, source, ciphertext)"
+                " VALUES (:t, 'moco', :b)"
+            ),
+            {"t": OTHER_TENANT, "b": sealed},
+        )
+    try:
+        await _sync(worker_engine, TENANT, 2)
+        await _sync(worker_engine, OTHER_TENANT, 4)
+        assert [r.requests_in_window for r in rows(owner, BUDGET)] == [2]
+        other = rows(owner, BUDGET, t=OTHER_TENANT)
+        assert [r.requests_in_window for r in other] == [4]
+    finally:
+        with owner.begin() as conn:
+            for table in ("app.source_budget", "app.connector_credential", "app.connector"):
+                conn.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t"), {"t": OTHER_TENANT})  # noqa: S608
