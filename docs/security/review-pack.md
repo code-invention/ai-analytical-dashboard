@@ -1,0 +1,127 @@
+# Endpoint security review pack (REQ-064, REQ-068, REQ-070, OQ-38)
+
+This pack is for IT Operations. It lists each check, its result and where the evidence is.
+The pack holds no host name beyond the three in `project/project.yaml`, no IP address, no key fingerprint and no secret.
+A line marked **To fill by IT Operations** needs the real VM. No agent can run it.
+High or critical findings block Gate 4 (REQ-064).
+
+Status words: **Pass** (a test or a file proves it), **Open** (IT Operations must run it), **Finding** (a weakness; see the bug key).
+
+## 1. Findings
+
+| ID | Severity | Item | Bug |
+|---|---|---|---|
+| none | - | The automated checks found no state-changing route without CSRF protection and no token in the browser. | - |
+
+IT Operations adds its own findings here. Keep exploit detail out of this public file; give the bug key only.
+
+## 2. TLS
+
+| Check | Result | Evidence |
+|---|---|---|
+| HTTPS only; HTTP redirects to HTTPS | Open | nginx-proxy with Let's Encrypt (ADR-002, ADR-011) |
+| HSTS header sent by the app | Pass | `frontend/nginx.conf`, `frontend/e2e/skeleton.spec.ts` |
+| Protocol and cipher grade | Open | Run the scanner below |
+
+**To fill by IT Operations on the VM** (run from a host that may reach the URL; Dev and Staging are VPN-only):
+
+```
+testssl.sh --quiet --color 0 https://aiad.code-invention.com
+```
+
+Repeat for `https://aiad-dev.code-invention.com` and `https://aiad-staging.code-invention.com`. Expect TLS 1.2 or higher, a valid certificate and no weak cipher.
+
+## 3. HTTP headers
+
+| Header | Value (summary) | Result | Evidence |
+|---|---|---|---|
+| Content-Security-Policy | `default-src 'self'`, no inline script, `frame-ancestors 'none'` | Pass | `frontend/nginx.conf`, `skeleton.spec.ts` |
+| Strict-Transport-Security | `max-age=31536000` | Pass | same |
+| X-Content-Type-Options | `nosniff` | Pass | same |
+| Referrer-Policy | `strict-origin-when-cross-origin` | Pass | same |
+| Server version | hidden (`server_tokens off`) | Pass | same |
+
+The `skeleton.spec.ts` test checks the headers on a page, an API response, a 404 and an asset.
+**To fill by IT Operations:** confirm the same headers on the live URLs with `curl -sI <url>`.
+
+## 4. Open ports
+
+| Check | Result | Evidence |
+|---|---|---|
+| The Compose file publishes no port from `api`, `db`, `worker` or `web` | Pass | `deploy/compose.yaml` has no `ports:` key; only `deploy/compose.e2e.yaml` (CI only) publishes a local port |
+| `db` and `worker` sit on the `internal` network only | Pass | `deploy/compose.yaml` networks |
+| Only 80 and 443 are open to the internet | Open | Scan below |
+| No database or admin UI is exposed | Open | Scan below |
+
+**To fill by IT Operations** (from a host outside the office and the VPN):
+
+```
+nmap -Pn -p- <VM address>
+```
+
+Expect only 80 and 443 (plus SSH, see section 7). Then open the Dev and Staging URLs from outside the VPN. Expect a refused connection (REQ-068).
+
+## 5. Routes without authentication
+
+The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callback`. No webhook endpoint exists in the code today. If one ships, add it here with its signature check.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Every route outside the public list has a role guard | Pass | `backend/tests/auth/test_guards.py` |
+| An API path without a session returns 401 | Pass | `frontend/e2e/skeleton.spec.ts`, `backend/tests/auth/test_session.py` |
+| The public paths use safe methods only (GET) | Pass | `backend/tests/security/test_csrf_all_routes.py` |
+
+## 6. CSRF and session (REQ-068, REQ-050)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Every state-changing route returns 403 without a valid CSRF check | Pass | `backend/tests/security/test_csrf_all_routes.py` reads the route table at run time; a new route is covered with no test change. The exemption list is empty. |
+| No state-changing route sits outside the guarded `/api/` prefix | Pass | same test |
+| Valid token and Origin pass; a token of another session fails | Pass | `backend/tests/auth/test_csrf.py` |
+| After login the browser holds only the httpOnly session cookie | Pass | `frontend/e2e/security.spec.ts` |
+| No access or refresh token in cookies, storage, IndexedDB, caches, URL or API responses | Pass | same spec |
+| The login callback sets only httpOnly, Secure, SameSite cookies and keeps no token | Pass | `backend/tests/auth/test_login.py` |
+
+Limit: the browser spec mocks the API (there is no Entra login in a test stack). The backend tests above cover the real response headers.
+
+## 7. SSH set-up (OQ-42, ADR-011)
+
+Design: one deploy user, one `restrict,command=` key per environment, no password, no forwarding, no PTY, `AllowUsers`, fail2ban.
+
+**To fill by IT Operations on the VM:**
+
+```
+sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin|allowusers|allowtcpforwarding|x11forwarding'
+sudo grep -c '^restrict,command=' /home/<deploy-user>/.ssh/authorized_keys
+sudo fail2ban-client status sshd
+```
+
+Expected: password login off, root login off, only the deploy user allowed, forwarding off, one forced-command key per environment, fail2ban active. Do not paste key material or fingerprints into this file.
+
+## 8. Secrets (REQ-070)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Secret scan on every PR and on all branches | Pass | `secret-scan` job in `.github/workflows/ci.yml`, `.gitleaks.toml` |
+| No secret in logs or in AI prompts | Pass | `backend/tests/compliance/test_never_store.py`, `backend/tests/audit/test_audit_request_id.py` |
+| Source credentials are stored encrypted | Pass | `backend/tests/admin/test_credentials.py` |
+| App secrets live only in the VM `.env`, mode allows the deploy user only | Open | ADR-009; run `stat -c '%a %U' /opt/stacks/aiad-<env>/.env` |
+
+## 9. OWASP Top 10 (2021)
+
+| Item | Result | Evidence or note |
+|---|---|---|
+| A01 Broken access control | Pass | Role guard on every route (`test_guards.py`); tenant isolation by RLS (`backend/tests/isolation`, `backend/tests/tenancy`); CSRF test (section 6) |
+| A02 Cryptographic failures | Pass, with Open item | Credentials encrypted at rest; HSTS. TLS grade is Open (section 2) |
+| A03 Injection | Pass | SQL through SQLAlchemy bound parameters; prompt injection tests in `backend/tests/agent/test_injection.py`; CSP blocks inline script |
+| A04 Insecure design | Pass | ADR-003, ADR-004: server-side session, tenant context on each request |
+| A05 Security misconfiguration | Open | Headers pass (section 3); ports and SSH are Open (sections 4, 7) |
+| A06 Vulnerable components | Pass | `audit`, `sbom` and image scan jobs in `ci.yml`; fail on high or critical |
+| A07 Identification and authentication failures | Pass | Entra ID login with nonce and token checks (`test_login.py`); no local password |
+| A08 Software and data integrity failures | Pass | Actions pinned by commit SHA; images pinned by digest where named in `ci.yml`; deploy only through the gated workflows (ADR-010) |
+| A09 Logging and monitoring failures | Pass, with Open item | Structured logs with request ID (`backend/tests/test_logging.py`); the alert path on the VM is Open |
+| A10 Server-side request forgery | Pass | Connector base URLs are fixed per source or checked by `validate_base_url` against the allowed source hosts (`backend/src/aiad/sync/http.py`, `backend/src/aiad/admin/connectors.py`). IT Operations: confirm the egress rule on the VM |
+
+## 9a. Sign-off
+
+IT Operations records name, date and the decision here: **To fill by IT Operations.**
