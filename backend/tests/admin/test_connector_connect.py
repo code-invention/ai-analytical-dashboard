@@ -192,3 +192,54 @@ async def test_req070_the_secret_is_in_no_response_log_or_audit_row(
     captured = capfd.readouterr()
     audit = _stored(migrated_url, "SELECT row_to_json(e)::text FROM app.audit_event e")
     assert API_TOKEN not in ok.text + bad.text + captured.out + captured.err + str(audit)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+@pytest.mark.parametrize(
+    "url", ["http://acme.mocoapp.com", "https://evil.example", "https://127.0.0.1"]
+)
+async def test_req002_a_base_url_outside_the_allow_list_is_422_and_nothing_is_stored(
+    app_engine: AsyncEngine, migrated_url: str, url: str
+) -> None:
+    factory = _Factory(OK)
+    async with _client(_app(app_engine, factories={"moco": factory})) as client:
+        response = await client.post(MOCO, json={**BODY, "baseUrl": url})
+    assert response.status_code == 422
+    assert API_TOKEN not in response.text
+    assert factory.setups == []
+    assert _stored(migrated_url, "SELECT 1 FROM app.connector_credential") == []
+    assert _stored(migrated_url, "SELECT 1 FROM app.connector WHERE source = 'moco'") == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_an_unknown_source_is_404_and_stores_nothing(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    async with _client(_app(app_engine)) as client:
+        assert (
+            await client.post("/api/admin/connectors/nope/connect", json=BODY)
+        ).status_code == 404
+        assert (
+            await client.post("/api/admin/connectors/notion/connect", json=BODY)
+        ).status_code == 404
+    assert _stored(migrated_url, "SELECT 1 FROM app.connector_credential") == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-002")
+async def test_req002_the_api_says_teamos_and_stores_notion(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    factory = _Factory(OK)
+    async with _client(_app(app_engine, factories={"notion": factory})) as client:
+        connected = await client.post(
+            "/api/admin/connectors/teamos/connect", json={"secret": API_TOKEN}
+        )
+        listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
+    assert connected.json()["ok"] is True
+    assert listed["teamos"]["hasCredentials"] is True
+    assert "notion" not in listed
+    assert factory.setups[0].source == "notion"
+    assert _secret(migrated_url, source="notion") == API_TOKEN

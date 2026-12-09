@@ -159,7 +159,6 @@ def test_req070_settings_refuse_to_start_on_a_bad_or_missing_key() -> None:
 @pytest.mark.req("REQ-002")
 async def test_req002_only_admin_reaches_the_credential_routes() -> None:
     async with _client(_app(roles=("management",))) as client:
-        assert (await client.put(CREDS, json=BODY)).status_code == 403
         assert (await client.post(TEST)).status_code == 403
         assert (await client.get("/api/admin/connectors")).status_code == 403
 
@@ -172,8 +171,8 @@ async def test_req002_only_admin_reaches_the_credential_routes() -> None:
 async def test_req002_tenant_b_admin_sees_none_of_tenant_a_credentials(
     app_engine: AsyncEngine,
 ) -> None:
+    await seed_moco(app_engine)
     async with _client(_app(app_engine, A)) as client:
-        assert (await client.put(CREDS, json=BODY)).status_code == 204
         listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
         assert listed["moco"]["hasCredentials"] is True
     async with _client(_app(app_engine, B, factories={"moco": _Factory(OK)})) as client:
@@ -185,67 +184,27 @@ async def test_req002_tenant_b_admin_sees_none_of_tenant_a_credentials(
 @pytest.mark.integration
 @pytest.mark.req("REQ-002")
 @pytest.mark.req("REQ-070")
-async def test_req070_no_response_and_no_stored_column_holds_the_secret(
-    app_engine: AsyncEngine, migrated_url: str
+async def test_req070_the_listing_does_not_hold_the_secret_or_the_ciphertext(
+    app_engine: AsyncEngine,
 ) -> None:
+    await seed_moco(app_engine)
     async with _client(_app(app_engine)) as client:
-        put = await client.put(CREDS, json=BODY)
         listing = await client.get("/api/admin/connectors")
-    assert put.status_code == 204
-    for body in (put.text, listing.text):
-        assert API_TOKEN not in body
-        assert "ciphertext" not in body
-    [(blob,)] = _stored(migrated_url, "SELECT ciphertext FROM app.connector_credential")
-    [(config,)] = _stored(migrated_url, "SELECT config::text FROM app.connector")
-    assert API_TOKEN.encode() not in bytes(blob)
-    assert unseal(parse_key(KEY), A, "moco", bytes(blob))["secret"] == API_TOKEN
-    assert API_TOKEN not in str(config)
-    assert "https://acme.mocoapp.com" in str(config)
+    assert API_TOKEN not in listing.text
+    assert "ciphertext" not in listing.text
+    assert "acme.mocoapp.com" not in listing.text
 
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-002")
-@pytest.mark.parametrize(
-    "url", ["http://acme.mocoapp.com", "https://evil.example", "https://127.0.0.1", None]
-)
-async def test_req002_a_base_url_outside_the_allow_list_is_rejected_and_nothing_is_stored(
-    app_engine: AsyncEngine, migrated_url: str, url: str | None
+async def test_req002_the_old_put_credentials_route_is_gone_and_stores_nothing(
+    app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine)) as client:
-        response = await client.put(CREDS, json={**BODY, "baseUrl": url})
-    assert response.status_code == 422
-    assert API_TOKEN not in response.text
+        response = await client.put(CREDS, json=BODY)
+    assert response.status_code == 405
     assert _stored(migrated_url, "SELECT 1 FROM app.connector_credential") == []
     assert _stored(migrated_url, "SELECT 1 FROM app.connector WHERE source = 'moco'") == []
-
-
-@pytest.mark.integration
-@pytest.mark.req("REQ-002")
-async def test_req002_unknown_source_is_404_and_fixed_host_sources_ignore_the_base_url(
-    app_engine: AsyncEngine, migrated_url: str
-) -> None:
-    async with _client(_app(app_engine)) as client:
-        assert (
-            await client.put("/api/admin/connectors/nope/credentials", json=BODY)
-        ).status_code == 404
-        body = {"secret": API_TOKEN, "baseUrl": "https://evil.example"}
-        put = await client.put("/api/admin/connectors/teamos/credentials", json=body)
-    assert put.status_code == 204
-    assert _stored(migrated_url, "SELECT 1 FROM app.connector WHERE source = 'notion'") == []
-
-
-@pytest.mark.integration
-@pytest.mark.req("REQ-002")
-async def test_req002_a_second_save_replaces_the_secret(
-    app_engine: AsyncEngine, migrated_url: str
-) -> None:
-    async with _client(_app(app_engine)) as client:
-        await client.put(CREDS, json=BODY)
-        again = await client.put(CREDS, json={**BODY, "secret": "synthetic-two"})
-    assert again.status_code == 204
-    rows = _stored(migrated_url, "SELECT ciphertext FROM app.connector_credential")
-    assert len(rows) == 1
-    assert unseal(parse_key(KEY), A, "moco", bytes(rows[0][0]))["secret"] == "synthetic-two"  # noqa: S105
 
 
 @pytest.mark.integration
@@ -352,30 +311,6 @@ def test_req070_a_bad_key_error_shows_neither_the_key_nor_other_secrets() -> Non
         )
     assert bad_key not in str(error.value)
     assert session not in str(error.value)
-
-
-@pytest.mark.integration
-@pytest.mark.req("REQ-002")
-async def test_req002_the_api_says_teamos_and_stores_notion(
-    app_engine: AsyncEngine, migrated_url: str
-) -> None:
-    factory = _Factory(OK)
-    async with _client(_app(app_engine, factories={"notion": factory})) as client:
-        put = await client.put(
-            "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
-        )
-        listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
-        tested = await client.post("/api/admin/connectors/teamos/test")
-        assert (
-            await client.put("/api/admin/connectors/notion/credentials", json=BODY)
-        ).status_code == 404
-        assert (await client.post("/api/admin/connectors/notion/test")).status_code == 404
-    assert listed["teamos"]["hasCredentials"] is True
-    assert put.status_code == 204
-    assert "notion" not in listed
-    assert tested.json()["ok"] is True
-    assert factory.setups[0].source == "notion"
-    assert _stored(migrated_url, "SELECT source FROM app.connector_credential") == [("notion",)]
 
 
 @pytest.mark.integration
