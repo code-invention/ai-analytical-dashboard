@@ -1,6 +1,5 @@
 """One check for a stored or returned page text section (REQ-005, REQ-030, REQ-077)."""
 
-import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -10,24 +9,38 @@ ELLIPSIS = "…"
 MAX_CELL_LENGTH = 200
 MAX_TEAM_ROWS = 100
 TEAM_FIELDS = ("role", "name", "responsibilities")
+_JOINERS = "‌‍"
 _DROPPED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
-# Anything of the form x@y: a person can paste an address into the wrong cell (REQ-077).
-_EMAIL = re.compile(r"[^\s@]+\s*@\s*[^\s@]+")
 
 
-def _kept_joiner(text: str, i: int) -> bool:
-    """A ZWJ or ZWNJ stays only between two non-space characters (emoji and some scripts)."""
-    if text[i] not in "‌‍" or i == 0 or i + 1 >= len(text):
-        return False
-    return not text[i - 1].isspace() and not text[i + 1].isspace()
+def _drop_joiners(text: str) -> str:
+    """Keep a run of ZWJ and ZWNJ only when both outer neighbours exist and are not spaces.
+
+    A whole run gets one answer, so a second pass finds the same neighbours and changes nothing.
+    A line break counts as a space, so a run never joins characters across lines.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        if text[i] not in _JOINERS:
+            out.append(text[i])
+            i += 1
+            continue
+        end = i
+        while end < len(text) and text[end] in _JOINERS:
+            end += 1
+        if i > 0 and end < len(text) and not text[i - 1].isspace() and not text[end].isspace():
+            out.append(text[i:end])
+        i = end
+    return "".join(out)
 
 
 def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
     """The text with control characters removed and at most `limit` characters, else None.
 
     Line breaks stay (CRLF and CR become LF); a tab becomes a space. Format characters (such as
-    bidi overrides) go too, except ZWJ and ZWNJ between two non-space characters. Each line is
-    trimmed (a line with two or more leading spaces keeps a two-space indent, for a list
+    bidi overrides) go too, except a run of ZWJ and ZWNJ between two non-space characters. Each
+    line is trimmed (a line with two or more leading spaces keeps a two-space indent, for a list
     continuation line) and runs of blank lines shrink to one. A text over the limit
     is cut at a word boundary and ends with "…", which counts in the limit.
     The function is idempotent, so the mapping and the API both call it.
@@ -35,11 +48,11 @@ def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
     if not isinstance(value, str):
         return None
     text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    # Filter first, then decide each joiner run on the filtered text: a second pass changes nothing.
     text = "".join(
-        c
-        for i, c in enumerate(text)
-        if c == "\n" or unicodedata.category(c) not in _DROPPED or _kept_joiner(text, i)
+        c for c in text if c == "\n" or unicodedata.category(c) not in _DROPPED or c in _JOINERS
     )
+    text = _drop_joiners(text)
     lines = [
         ("  " if line.startswith("  ") and line.strip() else "") + line.strip()
         for line in text.split("\n")
@@ -67,10 +80,10 @@ def clean_cell(value: Any, limit: int = MAX_CELL_LENGTH) -> str | None:
     """One line of a table cell, at most `limit` characters; None when empty or an email address.
 
     Control and format characters go first, so a hidden character cannot split an address. A cell
-    that holds anything like an email address is dropped whole (REQ-077). The check runs on the
-    NFKC form (so the full-width and small at signs count) and allows spaces around the "@". It
-    is a best-effort second control: "alex at example dot com" passes. The first control is that
-    the contact column is never read. Idempotent.
+    that holds an "@" anywhere is dropped whole (REQ-077). A mention loses its "@" before this
+    check, so a typed one is never legitimate. The check runs on the NFKC form (so the full-width
+    and small at signs count). It is a best-effort second control: "alex at example dot com"
+    passes. The first control is that the contact column is never read. Idempotent.
     """
     if not isinstance(value, str):
         return None
@@ -78,7 +91,7 @@ def clean_cell(value: Any, limit: int = MAX_CELL_LENGTH) -> str | None:
     if text is None:
         return None
     text = " ".join(text.split())
-    if _EMAIL.search(unicodedata.normalize("NFKC", text)):
+    if "@" in unicodedata.normalize("NFKC", text):
         return None
     return clean_section(text, limit)
 
