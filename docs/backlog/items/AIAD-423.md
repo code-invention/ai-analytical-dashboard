@@ -3,7 +3,7 @@ key: AIAD-423
 type: bug
 title: "Connect dialog: TeamOS preselection, Finish after a failed window
   request and the test gaps"
-status: ready
+status: in_progress
 parent: AIAD-366
 labels:
   - frontend
@@ -60,3 +60,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-423.md` · ≈110 lines · ≈0.5M
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (orchestrator): Scope change after the AIAD-435 decision (option (a), keep new-password): the test asserts new-password only and docs/tasks/AIAD-373.md records the reason. The field does not change; the task stays risk:medium.
+- 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): no board was compared, because no new pattern or style is added (existing components, no UI change besides the shown selection and button). Choices: the saved TeamOS database is derived from the connector filters (no effect, no StepProps change); a queued import wins over a failed window request for the Finish button; new messages for PUT config 404 and sync 422 in sync-strings.ts; docs/tasks/AIAD-373.md names new-password. Stacked on PR 356.
