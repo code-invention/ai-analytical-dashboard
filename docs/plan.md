@@ -938,6 +938,8 @@ Related: `promote` also moves `external` tasks to `ready` when they have a brief
 
 The Tech Lead decides the cap, the pause and the cut line.
 
+**Decided 2026-12-09 (Tech Lead via main session):** the Sprint 3 cap is 90M, the pause 88M and the cut line 86M (gate-2 decision 14, note of 2026-12-09). The lines above that name the 60M cap and the 48M pause are history.
+
 ### Critical path
 
 - **Backend lane.** 31 of the 62 items that carry `sprint-3` now carry `backend` (≈29.7M planned; 36 of 68 and ≈33.6M with the six proposed items), among them 8 of the 9 risk:high items before rank 3000. Until the Tech Lead decides AIAD-431, only one backend agent runs at a time, so the backend lane sets the length of the sprint. Order inside the lane: AIAD-381 → AIAD-439 → AIAD-434, and AIAD-386 → AIAD-275 (and AIAD-400, 401, 412, 413 and 414 if the Tech Lead adds them) → AIAD-417 → AIAD-424 → AIAD-425 → AIAD-433 → the release-readiness rows (AIAD-193 to AIAD-211, AIAD-215; AIAD-193, 194 and 437 one after the other, because they share `api/query.py`).
