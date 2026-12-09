@@ -115,6 +115,9 @@ def _project(name: str, url: str | None, status: str | None) -> SimpleNamespace:
             if url
             else None
         ),
+        overview="Line one\x00\n\n\n\nLine two" if url else None,
+        success_criteria="- a\n- b" if url else "   ",
+        business_value="w " * 1500 if url else None,
     )
 
 
@@ -257,8 +260,13 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
             "lastEditedAt": "2026-02-01T00:00:00+00:00",
             "startDate": "2026-01-15",
             "links": {"prd": "https://example.com/prd"},
+            "overview": "Line one\n\nLine two",
+            "successCriteria": "- a\n- b",
+            "businessValue": body["teamos"]["projects"][0]["businessValue"],
         }
     ]
+    # The API cuts again, whatever the store holds (REQ-077).
+    assert len(body["teamos"]["projects"][0]["businessValue"]) <= 2000
     assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
 
 
@@ -361,7 +369,8 @@ INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VAL
   ('{TP2}', :t, 'notion', 'tp2', '{TC}', 'Mobile App'),
   ('{TP3}', :t, 'notion', 'tp3', '{TC2}', 'Project of another client');
 UPDATE core.project SET start_date = '2026-01-15',
-  links = '{{"prd": "https://example.com/prd", "figma": "ftp://x"}}'::jsonb WHERE id = '{TP1}';
+  links = '{{"prd": "https://example.com/prd", "figma": "ftp://x"}}'::jsonb,
+  overview = 'Synthetic overview', success_criteria = E'- one\n- two' WHERE id = '{TP1}';
 INSERT INTO core.person (id, tenant_id, name) VALUES
   ('{PA}', :t, 'Person A'), ('{PB}', :t, 'Person B');
 INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
@@ -591,3 +600,7 @@ async def test_req030_the_start_date_and_only_http_links_show_per_project(
     assert by_name["Portal"]["startDate"] == "2026-01-15"
     assert by_name["Portal"]["links"] == {"prd": "https://example.com/prd"}
     assert (by_name["Mobile App"]["startDate"], by_name["Mobile App"]["links"]) == (None, {})
+    assert by_name["Portal"]["overview"] == "Synthetic overview"
+    assert by_name["Portal"]["successCriteria"] == "- one\n- two"
+    assert by_name["Portal"]["businessValue"] is None
+    assert by_name["Mobile App"]["overview"] is None

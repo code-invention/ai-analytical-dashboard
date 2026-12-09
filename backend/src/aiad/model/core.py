@@ -75,6 +75,9 @@ class Project(Base):
     start_date: Mapped[date | None]
     end_date: Mapped[date | None]
     links: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
+    overview: Mapped[str | None] = mapped_column(Text)
+    success_criteria: Mapped[str | None] = mapped_column(Text)
+    business_value: Mapped[str | None] = mapped_column(Text)
 
 
 class Task(Base):
