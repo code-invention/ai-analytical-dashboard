@@ -305,6 +305,16 @@ paths:
     post:
       tags: [query]
       summary: Records behind a widget value (REQ-028)
+      description: >
+        Management only. The query goes through the same checks as POST /api/query. For a query
+        with a dimension, selected is the value of that dimension (a UUID); without a dimension,
+        selected must be absent. The records come from allowlisted curated views, with the
+        widget filters and global filters of the query, so they sum to the KPI value. Metrics
+        hours and billable_ratio return time entries (hours, billable); delivery_health returns
+        the open issues of the selected project (is_bug, is_overdue); pipeline returns the deals.
+        Every record carries client_id for the Client 360 link. The person key (person_id) comes
+        with time entries only for the dimensions person and team. At most rowLimit records come
+        back; truncated is true when there are more. A spec outside the allowlist returns 422.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -314,14 +324,34 @@ paths:
               type: object
               properties:
                 query: { $ref: "#/components/schemas/WidgetQuery" }
-                selection: { type: object, additionalProperties: true }
-                page: { type: integer, minimum: 1 }
+                selected: { type: string, format: uuid }
+                globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
+              required: [query]
       responses:
         "200":
           description: Records
+          headers:
+            Cache-Control: { schema: { type: string } }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/QueryResult" }
+              schema:
+                type: object
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        type: { type: string }
+                  rows:
+                    type: array
+                    items: { type: array, items: {} }
+                  truncated: { type: boolean }
+                  rowLimit: { type: integer }
+                  filterNotes: { type: array, items: { type: string } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/query/export:
     post:
       tags: [query]
@@ -802,8 +832,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Upload" }
+        "403": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/uploads/{uploadId}/mapping-proposal:
     parameters: [{ $ref: "#/components/parameters/UploadId" }]
     get:
@@ -887,7 +919,7 @@ paths:
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
-                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the credentials endpoint
+                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the connect call
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
@@ -902,36 +934,6 @@ paths:
         "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
-    put:
-      tags: [admin-connectors]
-      deprecated: true
-      summary: Save read-only credentials without a test; use POST /connect (REQ-002)
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                baseUrl:
-                  type: string
-                  format: uri
-                  description: >-
-                    Per-account host for MOCO and Jira. The server checks it (SSRF, OWASP A10):
-                    HTTPS only; the host must match the domain allow-list of the source
-                    (MOCO *.mocoapp.com, Jira *.atlassian.net); no IP literals; no private,
-                    loopback or link-local ranges; no port other than 443. Otherwise the
-                    server returns 422. TeamOS (Notion) and HubSpot use fixed API hosts,
-                    so the server ignores baseUrl for them.
-                secret: { type: string, writeOnly: true }
-                account: { type: string, description: "Jira: the account email, used with the API token in secret. MOCO and TeamOS ignore it." }
-              required: [secret]
-      responses:
-        "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }
-        "404": { description: Unknown source }
-        "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
-        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
     delete:
       tags: [admin-connectors]
       summary: Remove the stored access of a source and pause it (REQ-095)
@@ -1703,21 +1705,32 @@ paths:
     get:
       tags: [admin-audit]
       summary: Search the audit log of the tenant (REQ-055, REQ-056)
-      description: Admins without the Management role get metadata only (OQ-05).
+      description: >-
+        Newest first, keyset paging. Roles Admin or Management. The tenant comes from the session.
+        Without the Management role, content is always null (OQ-05); with it, content holds the
+        stored question, SQL, result summary or admin-change detail. A from or to without a time
+        zone is a 422, and so is a bad cursor.
       parameters:
         - { name: userId, in: query, schema: { type: string } }
         - { name: tool, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
-          description: Audit entries
+          description: One page of audit entries
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/AuditEvent" }
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEvent" }
+                  nextCursor: { type: [string, "null"] }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { description: A filter, the limit or the cursor is not valid }
 
   /api/admin/onboarding-checklist:
     get:
@@ -2335,7 +2348,7 @@ components:
         id: { type: string, format: uuid }
         at: { type: string, format: date-time }
         userId: { type: string }
-        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection] }
+        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection, admin_change] }
         tool: { type: [string, "null"] }
         tokensIn: { type: integer }
         tokensOut: { type: integer }

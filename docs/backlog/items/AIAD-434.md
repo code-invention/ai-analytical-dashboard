@@ -3,7 +3,7 @@ key: AIAD-434
 type: task
 title: Remove the deprecated PUT /api/admin/connectors/{source}/credentials and
   move its tests to the connect API
-status: ready
+status: done
 parent: AIAD-360
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2908.5
+pr: "364"
 ---
 ## Goal
 The Admin API has one way to store source credentials: the connect API (AIAD-370), which tests the access before it saves it. The deprecated `PUT /api/admin/connectors/{source}/credentials` is gone. Every credential rule that the old endpoint's tests proved is still proved.
@@ -45,3 +46,7 @@ Requirements: REQ-002, REQ-070, REQ-089 · Risk: risk:high (it removes a credent
 - 2026-12-09 (planner): split again (PR #327 review round 2): 29 test calls of the old endpoint in 7 files, about 410 lines; the helper and the 16 set-up calls moved to AIAD-439, which this task now depends on; title changed
 - 2026-12-09 (planner): PR #327 review round 3: nine importers with AIAD-381; ALL_COLUMNS and _rows stay in test_connector_audit.py or their importer changes; the done check counts PUT calls only; about 300 lines, under 400
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): PR #364
+- 2026-12-09 (orchestrator): in_review -> done

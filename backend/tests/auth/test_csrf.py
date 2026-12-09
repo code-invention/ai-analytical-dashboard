@@ -126,6 +126,7 @@ async def test_req068_csrf_endpoint_issues_a_session_bound_token_and_needs_a_ses
     assert r.headers["cache-control"] == "no-store"
     cookie = r.headers["set-cookie"]
     assert cookie.startswith(f"{CSRF_COOKIE}=") and "Secure" in cookie and "HttpOnly" in cookie
+    assert "SameSite=strict" in cookie
 
 
 @pytest.mark.req("REQ-068")

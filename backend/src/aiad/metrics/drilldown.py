@@ -1,0 +1,154 @@
+"""Map a widget value to the records behind it (AIAD-194, REQ-028).
+
+The widget spec goes through `compile_query` first, so the metric, dimension and filter rules are
+the ones of `POST /api/query`. The filters of the compiled query then apply to one allowlisted
+record view (`curated.v_drill_*`), so the records sum to the KPI value with the same filters.
+View and column names come from the tables below; user values only travel as bind parameters.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+from aiad.dashboards.spec import WidgetQuery
+from aiad.metrics.compiler import CompileError, GlobalFilters, compile_query
+
+MAX_ROWS = 5000
+
+
+@dataclass(frozen=True)
+class Detail:
+    view: str
+    columns: tuple[tuple[str, str], ...]  # (view column, type)
+    order: str
+    base_where: str = ""
+    # SQL condition per widget dimension; `:value` is the selected value, or ids for a filter.
+    dimension_where: dict[str, str] = field(default_factory=dict)
+    # Extra columns that only a widget with these dimensions needs (the person key).
+    person_dimensions: tuple[str, ...] = ()
+
+
+_TIME_ENTRY = Detail(
+    "curated.v_drill_time_entry",
+    (
+        ("entry_id", "uuid"),
+        ("entry_date", "date"),
+        ("hours", "number"),
+        ("billable", "boolean"),
+        ("project_id", "uuid"),
+        ("client_id", "uuid"),
+    ),
+    "entry_date DESC, entry_id",
+    dimension_where={
+        "person": "person_id = ANY(CAST(:ids AS uuid[]))",
+        "team": "team_ids && CAST(:ids AS uuid[])",
+        "client": "client_id = ANY(CAST(:ids AS uuid[]))",
+        "project": "project_id = ANY(CAST(:ids AS uuid[]))",
+    },
+    person_dimensions=("person", "team"),
+)
+_ISSUE = Detail(
+    "curated.v_drill_issue",
+    (
+        ("issue_id", "uuid"),
+        ("issue_key", "string"),
+        ("issue_type", "string"),
+        ("status", "string"),
+        ("created_at", "datetime"),
+        ("is_bug", "boolean"),
+        ("is_overdue", "boolean"),
+        ("project_id", "uuid"),
+        ("client_id", "uuid"),
+    ),
+    "created_at DESC, issue_id",
+    base_where="resolved_at IS NULL",
+    dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
+)
+_DEAL = Detail(
+    "curated.v_drill_deal",
+    (
+        ("deal_id", "uuid"),
+        ("deal_name", "string"),
+        ("stage", "string"),
+        ("status", "string"),
+        ("amount", "number"),
+        ("currency", "string"),
+        ("close_date", "date"),
+        ("client_id", "uuid"),
+    ),
+    "close_date DESC NULLS LAST, deal_id",
+)
+DETAILS = {
+    "hours": _TIME_ENTRY,
+    "billable_ratio": _TIME_ENTRY,
+    "pipeline": _DEAL,
+    "delivery_health": _ISSUE,
+}
+
+
+@dataclass(frozen=True)
+class Drill:
+    sql: str
+    params: dict[str, Any]
+    columns: list[dict[str, str]]
+    notes: list[str]
+
+
+def build(
+    query: WidgetQuery,
+    tenant_id: str,
+    global_filters: GlobalFilters,
+    selected: str | None,
+    limit: int | None = None,
+) -> Drill:
+    """One parameterised SELECT with at most `limit` rows; CompileError when not allowed."""
+    limit = limit or MAX_ROWS
+    compiled = compile_query(query, tenant_id, global_filters)
+    detail = DETAILS.get(compiled.metric)
+    if detail is None:
+        raise CompileError(f"metric {compiled.metric} has no drill-down")
+    dimension = query.dimensions[0] if query.dimensions else None
+    if (dimension is None) != (selected is None):
+        raise CompileError("set selected when the query has a dimension, and only then")
+    where = ["tenant_id = :tenant_id"]
+    if detail.base_where:
+        where.append(detail.base_where)
+    params: dict[str, Any] = {"tenant_id": tenant_id, "limit": limit + 1}
+
+    # The grouping dimension (the selected value) and the filters the compiler applied.
+    conditions: list[tuple[str, list[str]]] = []
+    if dimension is not None and selected is not None:
+        try:
+            conditions.append((dimension, [str(uuid.UUID(selected))]))
+        except ValueError:
+            raise CompileError("selected takes a UUID value") from None
+    source = compiled.params.get("dimension")
+    conditions += [
+        (str(source), ids) for key, ids in compiled.params.items() if key.startswith("ids")
+    ]
+    for n, (name, ids) in enumerate(conditions):
+        clause = detail.dimension_where.get(name)
+        if clause is None:
+            raise CompileError(f"drill-down takes no dimension {name} for {compiled.metric}")
+        params[f"ids{n}"] = ids
+        where.append(clause.replace(":ids", f":ids{n}"))
+    for key, condition in (
+        ("range_from", "period_month >= :range_from"),
+        ("range_to", "period_month <= :range_to"),
+        ("date_from", "period_month >= :date_from"),
+        ("date_to", "period_month <= :date_to"),
+    ):
+        if key in compiled.params:
+            params[key] = compiled.params[key]
+            where.append(condition)
+
+    names = list(detail.columns)
+    if dimension in detail.person_dimensions:
+        names.insert(4, ("person_id", "uuid"))
+    select = ", ".join(name for name, _ in names)
+    sql = (
+        f"SELECT {select} FROM {detail.view} WHERE {' AND '.join(where)}"  # noqa: S608
+        f" ORDER BY {detail.order} LIMIT :limit"
+    )
+    columns = [{"name": name, "type": kind} for name, kind in names]
+    return Drill(sql, params, columns, compiled.notes)

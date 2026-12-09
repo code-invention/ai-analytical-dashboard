@@ -77,6 +77,8 @@ async def switch_tenant(
     engine: AsyncEngine, old_hash: bytes, new_hash: bytes, tenant_id: str
 ) -> "SessionInfo | None":
     """Move the session to another tenant of the same user; the old session ID dies."""
+    from aiad.auth.session import SessionInfo, share_prebuilt  # noqa: PLC0415  (session imports tenancy)
+
     async with engine.begin() as conn:
         row = (
             await conn.execute(
@@ -84,8 +86,8 @@ async def switch_tenant(
                 {"old": old_hash, "new": new_hash, "tenant": tenant_id},
             )
         ).first()
-    if row is None:
-        return None
-    from aiad.auth.session import SessionInfo  # noqa: PLC0415  (session imports tenancy)
+        if row is None:
+            return None
+        await share_prebuilt(conn, row.out_tenant_id, row.out_user_id, row.out_roles)
 
     return SessionInfo(str(row.out_tenant_id), str(row.out_user_id), tuple(row.out_roles))

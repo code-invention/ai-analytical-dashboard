@@ -322,6 +322,19 @@ const openDialog = async (button: string) => {
   return screen.findByRole('dialog');
 };
 
+it('[REQ-076] the rename dialog opens with the focus on the name field, the delete and link dialogs on the heading', async () => {
+  fakeApi();
+  renderPage();
+  const rename = await openDialog('Rename Contoso Demo');
+  expect(within(rename).getByLabelText('Client name')).toHaveFocus();
+  await userEvent.click(within(rename).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+  const remove = await openDialog('Delete Contoso Demo');
+  expect(within(remove).getByRole('heading', { level: 2 })).toHaveFocus();
+  await userEvent.click(within(remove).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+  const link = await openDialog('Link to a client for Tailspin Demo');
+  expect(within(link).getByRole('heading', { level: 2 })).toHaveFocus();
+});
+
 it('[REQ-017] renaming a client updates the table, closes the dialog and shows a toast', async () => {
   const { calls } = fakeApi();
   renderPage();

@@ -32,6 +32,13 @@ interface ApiResult {
 
 const PREFIX = 'filter_not_applicable:';
 
+// The same body goes to the data query and to the CSV export (REQ-025).
+export const toGlobalFilters = (filters: DashboardFilters) => ({
+  ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+  ...(filters.dateTo && { dateTo: filters.dateTo }),
+  ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
+});
+
 // One batched POST for all widgets; empty filter fields are left out of the body.
 export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[], filters: DashboardFilters) {
   return useQuery({
@@ -41,11 +48,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async () => {
-      const globalFilters = {
-        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
-        ...(filters.dateTo && { dateTo: filters.dateTo }),
-        ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
-      };
+      const globalFilters = toGlobalFilters(filters);
       const { results } = await apiJson<{ results: ApiResult[] }>('/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

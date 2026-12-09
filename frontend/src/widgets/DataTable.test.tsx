@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { DataTable } from './DataTable';
+import { DataTable, compareCells, exportFileName } from './DataTable';
 import type { QueryResult } from './types';
 
 const apiFetch = vi.fn();
@@ -115,9 +115,80 @@ describe('DataTable', () => {
     );
     expect(click).toHaveBeenCalled();
     // The object URL is revoked after the click, so the download can start.
-    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x'));
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x'), { timeout: 3000 });
     expect(order).toEqual(['click', 'revoke']);
     click.mockRestore();
+  });
+
+  it('[REQ-025] sends the table filter and the sort with the export request', async () => {
+    apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const request = { query: { metric: 'hours' }, globalFilters: {} };
+    render(<DataTable data={grouped} caption="Hours" exportRequest={request} />);
+    const body = () => JSON.parse(apiFetch.mock.calls.at(-1)?.[1].body as string);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter rows' }), 'alp');
+    // A number column sorts descending on the first click.
+    await userEvent.click(screen.getByRole('button', { name: 'Hours' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(body()).toEqual({ ...request, tableFilter: 'alp', sort: { column: 'Hours', direction: 'desc' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Team' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(body().sort).toEqual({ column: 'Team', direction: 'asc' });
+    click.mockRestore();
+  });
+
+  it('[REQ-025] adds the link to the page for the click and removes it, and keeps the URL for one second', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    let attached = false;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      attached = document.body.contains(this);
+    });
+    render(<DataTable data={grouped} caption="Hours" exportRequest={{ query: {}, globalFilters: {} }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await vi.waitFor(() => expect(click).toHaveBeenCalled());
+    expect(attached).toBe(true);
+    expect(document.querySelector('a[download]')).toBeNull();
+    vi.advanceTimersByTime(900);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+    vi.useRealTimers();
+    click.mockRestore();
+  });
+
+  it('[REQ-025] builds a safe file name from the widget title', () => {
+    expect(exportFileName('Hours / client: A&B')).toBe('Hours - client- A-B.csv');
+    expect(exportFileName('Stunden_2026-Q1 Übersicht')).toBe('Stunden_2026-Q1 Übersicht.csv');
+    expect(exportFileName('')).toBe('export.csv');
+  });
+
+  it('[REQ-025] sorts every column in the order of the CSV export (same rows as the backend test)', async () => {
+    // Copied from backend/tests/metrics/test_csv_export.py (_NATURAL, _ROWS).
+    const natural = ['x10', 'X2', '10ab', '1a2b', 'b', null, 'A', true, 3.5, -1] as never[];
+    const sorted = (dir: 'asc' | 'desc') =>
+      [...natural].sort((a, b) => (a === null ? 1 : b === null ? -1 : compareCells(a, b) * (dir === 'asc' ? 1 : -1)));
+    expect(sorted('asc')).toEqual([-1, 3.5, '1a2b', '10ab', 'A', 'b', true, 'X2', 'x10', null]);
+    expect(sorted('desc')).toEqual(['x10', 'X2', true, 'b', 'A', '10ab', '1a2b', 3.5, -1, null]);
+
+    const rows = [
+      ['Acme', 1.5],
+      ['acme Two', 10],
+      ['Beta', null],
+      ['Zed', 15],
+    ];
+    render(<DataTable data={{ columns: ['Name', 'Hours'], rows }} caption="Hours" />);
+    const hours = () => bodyRows().map((r) => within(r).getAllByRole('cell')[1].textContent);
+    await userEvent.click(screen.getByRole('button', { name: 'Hours' }));
+    expect(hours()).toEqual(['15', '10', '1.5', '']);
+    await userEvent.click(screen.getByRole('button', { name: 'Hours' }));
+    expect(hours()).toEqual(['1.5', '10', '15', '']);
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    expect(firstCells()).toEqual(['Acme', 'acme Two', 'Beta', 'Zed']);
   });
 
   it('[REQ-025] shows an alert when the export fails and hides the button without a request', async () => {
@@ -127,6 +198,7 @@ describe('DataTable', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The export failed');
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
     unmount();
     render(<DataTable data={grouped} caption="Hours" />);
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();

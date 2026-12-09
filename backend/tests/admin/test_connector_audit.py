@@ -2,12 +2,13 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_connector_config import JIRA, JIRA_BODY
-from admin.test_credentials import API_TOKEN, A, B, _app, _client, _stored
+from admin.test_credentials import API_TOKEN, OK, A, B, _app, _client, _Factory, _stored
 
 ROWS = (
     "SELECT user_id, tool_name, input_summary, status FROM app.audit_event"
     " WHERE tenant_id = '{t}' AND step_type = 'admin_change' ORDER BY occurred_at, tool_name"
 )
+CONNECT = f"{JIRA}/connect"
 ALL_COLUMNS = "SELECT row_to_json(e)::text FROM app.audit_event e WHERE step_type = 'admin_change'"
 
 
@@ -20,10 +21,10 @@ def _rows(url: str, tenant: str = A) -> list[tuple[str, ...]]:
 async def test_req002_first_access_is_saved_then_replaced_with_one_row_each(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
-    async with _client(_app(app_engine, A)) as client:
-        assert (await client.put(f"{JIRA}/credentials", json=JIRA_BODY)).status_code == 204
+    async with _client(_app(app_engine, A, factories={"jira": _Factory(OK)})) as client:
+        assert (await client.post(CONNECT, json=JIRA_BODY)).json()["ok"] is True
         assert _rows(migrated_url) == [("u-1", "connector.access_saved", "source=jira", "ok")]
-        assert (await client.put(f"{JIRA}/credentials", json=JIRA_BODY)).status_code == 204
+        assert (await client.post(CONNECT, json=JIRA_BODY)).json()["ok"] is True
     assert sorted(r[1] for r in _rows(migrated_url)) == [
         "connector.access_replaced",
         "connector.access_saved",
@@ -63,8 +64,8 @@ async def test_req002_a_422_leaves_no_audit_row(app_engine: AsyncEngine, migrate
 async def test_req070_no_column_of_an_audit_row_holds_the_secret(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
-    async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+    async with _client(_app(app_engine, A, factories={"jira": _Factory(OK)})) as client:
+        assert (await client.post(CONNECT, json=JIRA_BODY)).json()["ok"] is True
     dumped = _stored(migrated_url, ALL_COLUMNS)
     assert dumped
     for (row,) in dumped:
