@@ -2,7 +2,7 @@
 key: AIAD-449
 type: task
 title: Wire the fair-share limiter into the chat entry and return 429 with Retry-After
-status: in_review
+status: done
 parent: AIAD-93
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-449.md](../../tasks/AIAD-449.md) · Requirements: REQ-08
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09: PR #366
+- 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): one PR of about 665 changed lines (about 230 of production code), above the 400-line target; the brief's split rule is not applied. The non-blocking findings 1, 2, 4 and 5 of the review of PR #366 (APPROVE on 82b6b8e3) go to a follow-up item.
