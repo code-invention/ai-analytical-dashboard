@@ -62,6 +62,7 @@ async def client_as(
     roles: tuple[str, ...] = ("management",),
     tenant: str = T,
     engines: list[AsyncEngine] | None = None,
+    provider: Any = None,
 ) -> AsyncIterator[httpx.AsyncClient]:
     engine = create_async_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
     if engines is not None:
@@ -77,6 +78,8 @@ async def client_as(
         upload_dir=str(folder),
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
+    if provider is not None:
+        app.state.upload_provider = provider
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="http://test",
