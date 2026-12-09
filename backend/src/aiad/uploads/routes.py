@@ -1,7 +1,7 @@
 """POST /api/uploads: accept a CSV or XLSX file for the tenant (AIAD-196, REQ-046, REQ-069).
 
-Management only; the tenant and the user come from the session. The column mapping that
-follows is not part of this route (AIAD-197).
+Management only; the tenant and the user come from the session. The column mapping routes
+are in `confirm.py` (AIAD-197).
 """
 
 import asyncio
@@ -15,6 +15,7 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.uploads.confirm import router as confirm_router
 from aiad.uploads.sniff import RejectedFileError, sniff_file
 from aiad.uploads.storage import (
     TooLargeError,
@@ -26,6 +27,7 @@ from aiad.uploads.storage import (
 from aiad.uploads.stream import BadMultipartError, FilePartReader, boundary_of
 
 router = APIRouter(tags=["uploads"])
+router.include_router(confirm_router)
 
 PATH = "/api/uploads"
 # Room for the form fields and the multipart framing around the file.
