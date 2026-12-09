@@ -314,12 +314,20 @@ async def purge_excluded_pages(engine: AsyncEngine, tenant_id: str) -> None:
     resume (REQ-057, REQ-077): it needs local data only.
     """
 
-    async def purge(session: AsyncSession) -> None:
+    async def purge(session: AsyncSession) -> dict[str, Purged]:
         excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
-        if excluded:
-            await _delete(session, TEAMOS_SOURCE, {e: excluded for e in PAGE_ENTITIES})
+        if not excluded:
+            return {}
+        return await _delete(session, TEAMOS_SOURCE, {e: excluded for e in PAGE_ENTITIES})
 
-    await run_job(engine, tenant_id, purge)
+    purged = await run_job(engine, tenant_id, purge)
+    if purged:
+        # Counts only: a page ID or a page text never reaches the log (REQ-070).
+        log.info(
+            "teamos_excluded_purged",
+            tenant_id=tenant_id,
+            counts={e: {"raw": p.raw, "core": p.core} for e, p in purged.items()},
+        )
 
 
 async def run_reconcile(

@@ -31,9 +31,9 @@ An Admin manages a source with three calls. Each writes one audit row without a 
 
 - `POST /api/admin/connectors/{source}/pause` sets `paused` in the connector config. The scheduler queues no job for the source. A job that was queued before the pause ends without a source request. `enabled` does not change, so the widgets keep showing the stored data.
 - `POST /api/admin/connectors/{source}/resume` clears `paused`. The next tick queues runs again.
-- `DELETE /api/admin/connectors/{source}/credentials` deletes the stored credential and sets `paused`. No stored record is deleted. A new connect (`POST .../connect`) stores new access and clears `paused`.
+- `DELETE /api/admin/connectors/{source}/credentials` deletes the stored credential and sets `paused`. No stored record is deleted by this call. A new connect (`POST .../connect`) stores new access and clears `paused`.
 - The three calls answer 409 when the source has no stored credential.
-- While a source is paused, `POST .../sync` and `POST .../reconcile/confirm` answer 409, a filter save queues no reconcile (`reconcileQueued: false`), and the TeamOS page indexing job ends without a Notion request. That job is not retried and is not shown as failed.
+- While a source is paused, `POST .../sync` and `POST .../reconcile/confirm` answer 409, a filter save queues no reconcile (`reconcileQueued: false`), and the TeamOS page indexing job ends without a Notion request. That job is not retried and is not shown as failed. A paused TeamOS source still removes the chunks of deleted and excluded pages. Its reconcile still purges the excluded pages from local data. Neither step sends a source request (REQ-057, REQ-077).
 - `PUT /api/admin/connectors/{source}` rejects `paused` with 422.
 - To find paused sources, read `paused` in `GET /api/admin/connectors`.
 

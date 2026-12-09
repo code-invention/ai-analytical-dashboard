@@ -736,7 +736,8 @@ async def test_req095_req057_a_paused_teamos_reconcile_purges_excluded_pages_wit
 
     handler = make_reconcile_handler(worker_engine, open_connector, 20)
     try:
-        await handler(AsyncMock(), _job({"source": "notion"}))
+        with structlog.testing.capture_logs() as logs:
+            await handler(AsyncMock(), _job({"source": "notion"}))
     finally:
         _exec(
             migrated_url,
@@ -748,3 +749,7 @@ async def test_req095_req057_a_paused_teamos_reconcile_purges_excluded_pages_wit
     chunks = "SELECT source_id FROM core.document_chunk WHERE tenant_id = :t"
     assert _col(migrated_url, chunks, t=T) == [f"{kept}:0"]
     assert _runs_of(migrated_url, "notion") == []
+    [line] = [e for e in logs if e["event"] == "teamos_excluded_purged"]
+    assert line["tenant_id"] == T
+    assert line["counts"]["document"] == {"raw": 1, "core": 0}
+    assert excluded not in str(logs)
