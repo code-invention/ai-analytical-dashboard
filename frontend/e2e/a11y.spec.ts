@@ -6,6 +6,7 @@ import { checkAxe } from './support/screens';
 
 // Synthetic data only (ADR-008): the API is mocked.
 const none = { status: 'no_linked_record' };
+const longText = 'The synthetic portal gives staff one place for requests and status. '.repeat(20).trim();
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };
 
 // One entry per route in src/routes: the pattern as declared, an example URL and the h1 of the loaded page.
@@ -64,6 +65,9 @@ async function mockApi(page: Page) {
                   lastEditedAt: '2026-11-20T10:00:00Z',
                   startDate: '2026-03-01',
                   links: { prd: 'https://example.com/prd', figma: 'https://example.com/figma' },
+                  overview: longText,
+                  successCriteria: longText,
+                  businessValue: 'Fewer manual steps for the demo team.',
                 },
                 {
                   projectId: 'p2',
@@ -160,6 +164,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       await page.route('**/api/me', (route) => route.fulfill({ json: me }));
       await page.route('**/api/admin/link-suggestions', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/prebuilt-dashboards', (route) => route.fulfill({ json: { state: 'none' } }));
       await page.route('**/api/admin/registry/clients/review**', (route) => route.fulfill({ json: { records: [] } }));
     }
     if ('signedInWithoutGroup' in rest)
@@ -197,6 +202,11 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
   for (const label of ['PRD', 'Figma']) {
     await page.keyboard.press('Tab');
     await expect(section.getByRole('link', { name: `Open ${label} of Portal (new tab)` })).toBeFocused();
+  }
+  // The two long sections of Portal add a "Show more" button each; the short one adds none.
+  for (const name of ['Overview', 'Success criteria']) {
+    await page.keyboard.press('Tab');
+    await expect(section.getByRole('button', { name: `Show more of ${name} of Portal` })).toBeFocused();
   }
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();

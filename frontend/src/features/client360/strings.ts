@@ -57,6 +57,11 @@ export const client360Strings = {
     teamsChannel: 'Teams channel',
   },
   projectLinks: (project: string) => `Links of ${project}`,
+  sections: { overview: 'Overview', successCriteria: 'Success criteria', businessValue: 'Business value' },
+  showMore: 'Show more',
+  showLess: 'Show less',
+  showMoreOf: (section: string, project: string) => `Show more of ${section} of ${project}`,
+  showLessOf: (section: string, project: string) => `Show less of ${section} of ${project}`,
   openProjectLink: (label: string, project: string) => `Open ${label} of ${project} (new tab)`,
 };
 

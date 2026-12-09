@@ -3,13 +3,24 @@ import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
+import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
+import { ConnectDialog } from './ConnectDialog';
 import { SourceCard } from './SourceCard';
+import { StandardDashboardsNotice } from './StandardDashboardsNotice';
 import { dataSourcesStrings as s } from './strings';
 
 const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'hubspot'];
 
-function ConnectedCard({ connector, tenantId }: { connector: Connector; tenantId: string }) {
+function ConnectedCard({
+  connector,
+  tenantId,
+  onConnect,
+}: {
+  connector: Connector;
+  tenantId: string;
+  onConnect: (source: SourceId) => void;
+}) {
   const { source } = connector;
   const reviewable = isReviewSource(source) && connector.status !== 'not_connected';
   const review = useClientReview(tenantId, isReviewSource(source) ? source : 'teamos', reviewable);
@@ -17,6 +28,7 @@ function ConnectedCard({ connector, tenantId }: { connector: Connector; tenantId
   return (
     <SourceCard
       connector={connector}
+      onConnect={onConnect}
       reviewCount={reviewable ? review.data?.length : undefined}
       onRetry={() => retry.mutate(source)}
       retryPending={retry.isPending}
@@ -27,7 +39,17 @@ function ConnectedCard({ connector, tenantId }: { connector: Connector; tenantId
 
 export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
+  const [connecting, setConnecting] = useState<SourceId | null>(null);
+  const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
+
+  // After a pass the card turns "Connected" and its button goes away, so the opener is gone.
+  // The focus then goes to the card heading, which stays.
+  useEffect(() => {
+    if (!restore.current || connecting) return;
+    document.getElementById(`source-${restore.current}-heading`)?.focus();
+    restore.current = null;
+  }, [connecting]);
 
   return (
     <>
@@ -40,6 +62,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           </Button>
         }
       />
+      <StandardDashboardsNotice tenantId={tenantId} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (
@@ -58,9 +81,24 @@ export function DataSources({ tenantId }: { tenantId: string }) {
       {connectors.isSuccess && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {cards.map((connector) => (
-            <ConnectedCard key={connector.source} connector={connector} tenantId={tenantId} />
+            <ConnectedCard
+              key={connector.source}
+              connector={connector}
+              tenantId={tenantId}
+              onConnect={setConnecting}
+            />
           ))}
         </div>
+      )}
+      {connecting && (
+        <ConnectDialog
+          source={connecting}
+          tenantId={tenantId}
+          onClose={(passed) => {
+            if (passed) restore.current = connecting;
+            setConnecting(null);
+          }}
+        />
       )}
     </>
   );

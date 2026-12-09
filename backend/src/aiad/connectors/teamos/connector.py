@@ -19,12 +19,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import httpx
+import structlog
 
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.connectors.teamos import mapping
 from aiad.sync.access_check import AccessCheck, NotADatabaseError, Probe, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
+
+logger = structlog.get_logger()
 
 SOURCE = "notion"
 NOTION_VERSION = "2022-06-28"
@@ -201,7 +204,8 @@ class TeamOsConnector:
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         ids: dict[str, set[str]] = {name: set() for name in mapping.ALLOWLISTS}
-        async for page in self._run(None, since=None):
+        # Only IDs are needed: no block read (a failing page read must not stop the purge).
+        async for page in self._run(None, since=None, read_sections=False):
             for record in page.records:
                 ids[record.entity].add(record.source_id)
         return {name: frozenset(values) for name, values in ids.items()}
@@ -222,27 +226,45 @@ class TeamOsConnector:
         # Notion answers 200 for a trashed page.
         if page.get("in_trash") or page.get("archived") or await self._is_excluded(page):
             return {}
-        lines: list[str] = []
-        cursor: str | None = None
-        truncated = False
-        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
-            params: dict[str, Any] = {"page_size": PAGE_SIZE}
-            if cursor:
-                params["start_cursor"] = cursor
-            blocks = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
-            blocks.raise_for_status()
-            body = blocks.json()
-            lines.extend(self._block_text(b) for b in body.get("results", []))
-            cursor = body.get("next_cursor")
-            if not body.get("has_more") or not cursor:
-                break
-            truncated = fetched == MAX_LIVE_BLOCK_PAGES
+        blocks, truncated = await self._read_blocks(page_id)
+        lines = [self._block_text(b) for b in blocks]
         return {
             "title": mapping.title_of(page),
             "last_edited": page.get("last_edited_time"),
             "text": "\n".join(line for line in lines if line),
             "truncated": truncated,
         }
+
+    async def _read_blocks(
+        self, page_id: str, *, lenient: bool = False
+    ) -> tuple[list[Mapping[str, Any]], bool]:
+        """The top-level blocks of a page, at most MAX_LIVE_BLOCK_PAGES pages; and a cut flag.
+
+        Failure rule when `lenient` (the sync of a project page): 401 raises, so the run fails
+        as for every other call. 403 or 404 means AIAD cannot read the page content anymore, so
+        the result is no blocks (the sections become null, old text is not kept), the run
+        continues and one warning holds the page ID only. Any other error (5xx, timeout, 429
+        after the retries) raises and fails the run; the next run reads the page again.
+        """
+        blocks: list[Mapping[str, Any]] = []
+        cursor: str | None = None
+        truncated = False
+        for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
+            params: dict[str, Any] = {"page_size": PAGE_SIZE}
+            if cursor:
+                params["start_cursor"] = cursor
+            response = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
+            if lenient and response.status_code in (403, 404):
+                logger.warning("teamos_block_read_denied", page_id=page_id)
+                return [], False
+            response.raise_for_status()
+            body = response.json()
+            blocks.extend(body.get("results", []))
+            cursor = body.get("next_cursor")
+            if not body.get("has_more") or not cursor:
+                break
+            truncated = fetched == MAX_LIVE_BLOCK_PAGES
+        return blocks, truncated
 
     @staticmethod
     def _block_text(block: Mapping[str, Any]) -> str:
@@ -256,7 +278,9 @@ class TeamOsConnector:
         self._excluded = frozenset(normalize_page_id(raw) for raw in loaded)
         self._verdicts = {}
 
-    async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+    async def _run(
+        self, cursor: str | None, since: datetime | None, read_sections: bool = True
+    ) -> AsyncIterator[SyncPage]:
         await self._refresh()
         self._client_names = {}
         token = cursor or None
@@ -277,7 +301,7 @@ class TeamOsConnector:
                 if since is not None and self._edited(page) < since:
                     done = True
                     break
-                records.extend(await self._records(page))
+                records.extend(await self._records(page, read_sections))
             token = None if done else data.get("next_cursor")
             yield SyncPage(records, token)
             if token is None:
@@ -292,7 +316,9 @@ class TeamOsConnector:
             return datetime.max.replace(tzinfo=UTC)  # unknown age: keep it
         return edited if edited.tzinfo else edited.replace(tzinfo=UTC)
 
-    async def _records(self, page: Mapping[str, Any]) -> list[RawRecord]:
+    async def _records(
+        self, page: Mapping[str, Any], read_sections: bool = True
+    ) -> list[RawRecord]:
         page_id = mapping.source_id(page.get("id"))
         gone = page.get("in_trash") or page.get("archived")
         if page_id is None or page.get("object") != "page" or gone:
@@ -308,7 +334,11 @@ class TeamOsConnector:
         records: list[RawRecord] = []
         if database == self._projects_db:
             kind = "project"
-            fields = mapping.map_project(page, self._excluded, self._client_property)
+            # One block read per project page of a sync run; the page is not excluded (above).
+            blocks = (await self._read_blocks(page_id, lenient=True))[0] if read_sections else []
+            fields = mapping.map_project(
+                page, self._excluded, self._client_property, mapping.page_sections(blocks)
+            )
             records.extend(self._named_clients(fields))
             records.append(RawRecord(kind, page_id, fields))
         elif self._clients_db is not None and database == self._clients_db:

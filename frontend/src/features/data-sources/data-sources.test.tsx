@@ -187,6 +187,190 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
 });
 
+const waiting = 'AIAD creates the standard dashboards after the first import.';
+const ready = 'The standard dashboards are ready: Management Overview, Capacity and Delivery.';
+const noticeBox = () => screen.getByTestId('standard-dashboards-live').parentElement as HTMLElement;
+// The one live region carries the announced text; the visible Alert repeats it.
+const expectLive = (text: string) =>
+  waitFor(() => expect(screen.getByTestId('standard-dashboards-live')).toHaveTextContent(text));
+
+function prebuiltApi(initial: string, retryStatus = 202, afterRetry = retryStatus === 202 ? 'pending' : initial) {
+  let state = initial;
+  const base = fakeApi();
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state });
+    if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (path === '/api/admin/prebuilt-dashboards/retry') {
+      state = afterRetry;
+      if (retryStatus !== 202) return new Response(null, { status: retryStatus });
+      return Response.json({ state }, { status: 202 });
+    }
+    return base(path);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return Object.assign(fetchMock, { setState: (next: string) => void (state = next) });
+}
+
+it.each([
+  ['none', waiting],
+  ['pending', waiting],
+  ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
+])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
+  prebuiltApi(state);
+  const { container } = renderPage();
+  await expectLive(text);
+  const notice = within(noticeBox());
+  expect(notice.queryByRole('button')).not.toBeInTheDocument();
+  expect(notice.queryByRole('link')).not.toBeInTheDocument();
+  expect(noticeBox().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
+  const fetchMock = prebuiltApi('failed');
+  const { container } = renderPage();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
+  expect((await axe(container)).violations).toEqual([]);
+  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+  await expectLive(waiting);
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/admin/prebuilt-dashboards/retry',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it('[REQ-094] a failed retry keeps the error and the button, and says so', async () => {
+  prebuiltApi('failed', 500);
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('AIAD could not start a new try. Try again later.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+it('[REQ-094] the notice stays out of the page when the state does not load', async () => {
+  const base = fakeApi();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      path === '/api/admin/prebuilt-dashboards' ? new Response(null, { status: 500 }) : base(path),
+    ),
+  );
+  renderPage();
+  expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
+  expect(screen.queryByText(/standard dashboards/)).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a 409 on retry refetches the state and shows the pending text', async () => {
+  prebuiltApi('failed', 409, 'pending');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await expectLive(waiting);
+  expect(screen.queryByText('AIAD could not start a new try. Try again later.')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] [REQ-076] after "Try again" the focus moves to the notice, and the pending text is announced', async () => {
+  prebuiltApi('failed');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await expectLive(waiting);
+  await waitFor(() => expect(noticeBox()).toHaveFocus());
+});
+
+it('[REQ-094] [REQ-076] when the retry call fails and the state stays failed, the focus stays on the button', async () => {
+  prebuiltApi('failed', 500);
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Try again' });
+  await userEvent.click(button);
+  await screen.findByText('AIAD could not start a new try. Try again later.');
+  expect(button).toHaveFocus();
+});
+
+it('[REQ-094] [REQ-076] the one live region stays mounted and announces the change from pending to created', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const api = prebuiltApi('pending');
+    renderPage();
+    await expectLive(waiting);
+    const region = screen.getByTestId('standard-dashboards-live');
+    expect(region).toHaveAttribute('role', 'status');
+    api.setState('created');
+    await vi.advanceTimersByTimeAsync(15000);
+    await expectLive(ready);
+    expect(screen.getByTestId('standard-dashboards-live')).toBe(region);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('[REQ-094] a 409 does not leave a "could not start" text on a later failed state', async () => {
+  let state = 'failed';
+  const base = fakeApi();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state });
+      if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+      if (path === '/api/admin/prebuilt-dashboards/retry') {
+        state = 'failed';
+        return new Response(null, { status: 409 });
+      }
+      return base(path);
+    }),
+  );
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument());
+  expect(screen.queryByText('AIAD could not start a new try. Try again later.')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] an older state request in flight does not overwrite the pending state of a successful retry', async () => {
+  let release: () => void = () => {};
+  let gets = 0;
+  const base = fakeApi();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      if (path === '/api/admin/prebuilt-dashboards') {
+        gets += 1;
+        if (gets === 1) return Response.json({ state: 'failed' });
+        // The second GET starts before the retry and answers after it.
+        await new Promise<void>((resolve) => (release = resolve));
+        return Response.json({ state: 'failed' });
+      }
+      if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+      if (path === '/api/admin/prebuilt-dashboards/retry') return Response.json({ state: 'pending' }, { status: 202 });
+      return base(path);
+    }),
+  );
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Try again' });
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  window.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() => expect(gets).toBe(2));
+  await userEvent.click(button);
+  await expectLive(waiting);
+  release();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByTestId('standard-dashboards-live')).toHaveTextContent(waiting);
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a pending state refetches every 15 seconds until the job ends', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const api = prebuiltApi('pending');
+    renderPage();
+    await expectLive(waiting);
+    api.setState('created');
+    await vi.advanceTimersByTimeAsync(15000);
+    await expectLive(ready);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
   fakeApi();
   renderPage();
