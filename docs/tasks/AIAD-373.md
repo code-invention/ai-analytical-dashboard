@@ -3,7 +3,7 @@
 **Story:** AIAD-366 · **Requirement IDs:** REQ-089, REQ-090, REQ-076, REQ-002 · **Labels:** frontend · **Estimate:** M · **Sprint:** 2 (rank 322)
 **Risk:** risk:medium — Credential entry UI. The secret goes to the API once and never back. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-369, AIAD-370, AIAD-202
-**Branch:** `feat/AIAD-373-connect-dialog-access-test` off `development` · **Approx. changed lines:** 390
+**Branch:** `feat/AIAD-373-connect-dialog` off `development` (PR #308; it replaces the closed PR #303 and its deleted branch `feat/AIAD-373-connect-dialog-access-test`) · **Approx. changed lines:** 390
 **Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
 
 ## Goal

@@ -685,3 +685,46 @@ Sprint 2 grows by ≈1.7M to ≈92.9M (cut line 106M, pause 108M). The four item
 1. **AIAD-411 joins sprint 2** at rank 321.9, before AIAD-373 (rank 322), ≈0.6M. AIAD-373 is the first screen that calls the connect API. Without AIAD-411, an Admin who pastes a key with a trailing space or line break gets "Copy the whole key again" or "Check that MOCO is online", both wrong. Sprint 2 ends at ≈92.9M.
 2. **AIAD-416: option (b).** The Firefox axe skip stays. The rule is "axe in Chromium; end-to-end tests in Chromium and Firefox". PR #294 changed this wording in the briefs and items of the open tasks (state `backlog` or `ready`) and pointed the skip comment in `frontend/e2e/a11y.spec.ts` at AIAD-295 (the root cause of the Firefox crash, still open). Not changed: AIAD-377 and AIAD-408 (in flight; the item of AIAD-408 still says "(Chromium and Firefox)"), and the briefs and items of `done` tasks (history). No file under `.claude/` has this wording. AIAD-416 is `done`.
 3. **AIAD-409 stays in sprint 2** at rank 320.6.
+
+## Sprint 2 standing authority and the batch 4 review follow-ups (2026-12-08 and 2026-12-09)
+
+### Standing authority (Tech Lead 2026-12-08, main session)
+On 2026-12-08 the Tech Lead gave the main session standing authority for the rest of sprint 2:
+- Build 4 tasks at a time. Review, fix and merge them without a question.
+- Decide open points with the best solution found.
+- AIAD-141 stays parked.
+- The token cap can go up by 10M. PR #298 did this: cap 120M.
+
+### Decisions under that authority (the Tech Lead reads them afterwards)
+1. **PR size.** The main session accepted one PR over 400 lines for each of AIAD-373, AIAD-374, AIAD-376, AIAD-397, AIAD-398, AIAD-399, AIAD-402, AIAD-404, AIAD-405 and AIAD-406. This is not a Tech Lead approval of those PRs.
+2. **AIAD-399.** A user @-mention in the Name cell of the TeamOS Team table is stored as its display name. AIAD-427 asks the Tech Lead to confirm the real table format.
+3. **AIAD-398.** The reconcile makes no block read. During a sync, a 401 on a block read fails the run. A 403 or 404 gives null sections and one warning that holds the page ID only.
+4. **AIAD-374.** The Jira step keeps a saved project that the list no longer returns (AIAD-382 adds its removal). "Continue setup" opens step 3 for each source that is not enabled. "Start now" is hidden when an import is scheduled or running.
+5. **AIAD-397.** `safe_url` rejects a backslash, a `%` in the host and a non-ASCII host.
+
+### Stacked PRs
+- A PR whose branch holds the commits of another PR merges only after its base PRs are in `development`. It merges only when `git diff --stat origin/development <head>` lists its own files and no other files.
+- After a squash merge of the base, update the stacked branch like this: merge the true final head of the base (or the train head). Then run `git merge -s ours origin/development`, but only when `git diff --quiet origin/development <that head>` succeeds. The PR then needs a new Bot review.
+
+### Review follow-ups of batch 4 (planned 2026-12-09)
+The planner filed the findings that the Bot reviews of PRs #296, #297, #299, #300, #302, #304, #305, #307, #308, #309, #311, #312, #313 and #315 did not fix, and the findings that the main session collected. Each item has `sprint-3` and state `backlog`, under the Tech Lead's standing authority; the Tech Lead can move it. The briefs come at the sprint-3 planning. Items with the label `external` are work for people, not for an agent.
+
+| Rank | Key | Title (short) | Labels | Risk | Est. | Depends on |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2915 | AIAD-418 | Shared Dialog: focus ring, first focus, footer in view at 200% | frontend | risk:low | M | AIAD-374, AIAD-405 |
+| 2916 | AIAD-419 | One ToastProvider in the app shell | frontend | risk:low | S | AIAD-405 |
+| 2917 | AIAD-420 | Client mapping: focus and messages after a failed Create client | frontend | risk:low | M | AIAD-405 |
+| 2918 | AIAD-421 | Client mapping dialogs: focus, link dialog mount, test gaps, 200% screenshots | frontend | risk:low | M | AIAD-405, AIAD-418 |
+| 2919 | AIAD-422 | Data sources and Review clients: review gaps of AIAD-376, AIAD-378, AIAD-410 | frontend | risk:low | M | AIAD-374, AIAD-419 |
+| 2920 | AIAD-423 | Connect dialog: autocomplete, TeamOS preselection, Finish, test gaps | frontend | risk:high | M | AIAD-374 |
+| 2921 | AIAD-424 | TeamOS text checks: "@" cells, Team table read stop, idempotence, test markers | backend | risk:high | M | AIAD-399 |
+| 2922 | AIAD-425 | TeamOS page sections: nested list lines, reconcile test, indent | backend, frontend | risk:high | M | AIAD-399, AIAD-424 |
+| 2923 | AIAD-426 | Tech Lead question: REQ-030 empty-state link target | frontend, external | risk:low | S | none |
+| 2924 | AIAD-427 | Tech Lead question: real format of the TeamOS Team table | backend, external | risk:low | S | AIAD-399 |
+| 2925 | AIAD-428 | `fast-uri` 3.1.9 in `scripts/` (the Tech Lead merges) | devops | risk:low | S | none |
+| 2926 | AIAD-429 | `minimatch` 11.0.10 in `frontend/` | frontend | risk:low | S | none |
+| 2927 | AIAD-430 | CI: `e2e-stack` hangs in the apt step | devops | risk:medium | S | none |
+| 2928 | AIAD-431 | Tech Lead: verify hook without `AIAD_TEST_DATABASE_URL` | devops, external | risk:medium | S | none |
+| 2929 | AIAD-432 | Dev: full TeamOS backfill after AIAD-397 to AIAD-399 | devops, external | risk:high | S | AIAD-397, AIAD-398, AIAD-399, AIAD-427 |
+
+Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment in migration 0042 (PR #299, round 3). AIAD-382 gets the removal of a saved Jira project that the list no longer returns (item and brief). AIAD-330 gets the "Sign in" link assert of `/no-access` (PR #297). The brief of AIAD-373 names the branch `feat/AIAD-373-connect-dialog` (PR #308).

@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 - Given a connected source, then "Manage" shows the runs and the last error (REQ-095, REQ-058).
 - Given "Replace access" with a failing key, then the old access stays and the message shows (REQ-095).
 - Given "Pause sync", then the card says "Sync paused" and stays "Connected" (REQ-095).
+- Given "Change what to sync" for Jira and a saved project that the list no longer returns, then the Admin can remove it behind the removal warning; without that choice the save keeps it (REQ-091). Source: main-session review of PR #315 (AIAD-374).
 - End-to-end check: `cd frontend && npm test -- src/features/data-sources`
 
 ## Dependencies
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-09 (planner): acceptance check and brief extended: the Jira step of Change what to sync lets the Admin remove a saved project that the list no longer returns (main-session review of PR #315)

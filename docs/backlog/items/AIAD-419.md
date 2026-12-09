@@ -1,0 +1,39 @@
+---
+key: AIAD-419
+type: task
+title: Mount one ToastProvider in the app shell instead of one per screen
+status: backlog
+parent: AIAD-88
+labels:
+  - frontend
+  - risk:low
+  - sprint-3
+estimate: S
+rank: 2916
+---
+## Goal
+One `ToastProvider` in the app shell serves every screen. A toast stays visible after a route change. No screen mounts its own provider.
+
+Today `ClientMapping.tsx` (AIAD-402) and `ReviewClients.tsx` (AIAD-376) each mount a local `ToastProvider` (`frontend/src/components/ui/toast.tsx`). Each new screen with a toast adds one more. A toast that a screen shows just before a navigation disappears with the screen. The PR #304 body says why the mount is local: a shared mount adds an empty `role="alert"` and `role="status"` region to every page, and tests that use `getByRole('alert')` then find two alerts. PR #302 changed its tests from `findByRole('alert')` to `findByText` for the same reason (see AIAD-420).
+
+Requirements: REQ-076 · Risk: risk:low (shared UI, no data path) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+
+Source: PR #302 review, round 2 ("Toast: `ToastProvider` is mounted only in `ClientMapping`"); PR #304 body ("A shared mount is a follow-up"); main-session finding 4.
+
+## Areas likely touched
+- `frontend/src/routes/__root.tsx` or the app shell layout: mount `ToastProvider` once, inside the signed-in shell.
+- `frontend/src/features/mapping/ClientMapping.tsx`, `frontend/src/features/data-sources/ReviewClients.tsx`: remove the local providers.
+- `frontend/src/components/ui/toast.tsx`: keep both live regions mounted. Give them a label (for example `aria-label="Notifications"`) so that tests and screen readers can tell them from a page alert.
+- Tests that find a page alert with `getByRole('alert')`: scope them to the page region or use the name.
+
+## Acceptance checks
+- Given a create on the client mapping screen, when it succeeds, then the toast shows from the shell provider (REQ-076).
+- Given the Review clients page, when the Admin submits and then goes back to Data sources, then the toast stays until it times out.
+- Given any page, then axe finds 0 serious or critical issues, and the toast regions do not change the page heading order (REQ-076).
+- End-to-end check: `cd frontend && npm test -- src/features/mapping src/features/data-sources src/components/ui`
+
+## Dependencies
+- AIAD-405 (PR #313 changes `ClientMapping.tsx`)
+
+## Log
+- 2026-12-09 (planner): created
