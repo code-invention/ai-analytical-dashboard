@@ -148,7 +148,7 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations, backups and the operator CLI (`aiad tenant-groups set`, `aiad excluded-pages import`, `aiad moco-areas show` and `aiad moco-areas set` for the MOCO area config, REQ-086) only; EXECUTE `set_config` |
 | `aiad_app` | `api`; `worker` (only for the `agent.resume` job, AIAD-312) | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only, the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding; `app.excluded_page`: Admin writes through the API, Admin or Management reads, and the `aiad_owner` CLI `aiad excluded-pages import` loads the initial list; `app.oauth_state`: SELECT, INSERT and DELETE only); SELECT on `curated`; EXECUTE `app.store_refreshed_token()` (OAuth refresh in the connection test, the database list and the live lookup, ADR-009 Amendment 2026-12-07); SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
-| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit()` and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `app.store_refreshed_token()` (OAuth refresh) and `app.purge_oauth_state()` (retention job), ADR-009 Amendment 2026-12-07; EXECUTE `set_config` |
+| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit(days)`, `app.purge_chat_sessions(days)` (sessions and their checkpoints) and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `app.store_refreshed_token()` (OAuth refresh) and `app.purge_oauth_state()` (retention job), ADR-009 Amendment 2026-12-07; EXECUTE `set_config` |
 | `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
@@ -378,6 +378,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
 - Token storage (`kind = 'oauth'` in `app.connector_credential`), the refresh on demand, the failure class `access_ended`, the `app.oauth_state` table, revocation and the sequence diagram: ADR-009 Amendment 2026-12-07. The Tech Lead's merge of its PR records the decision. The build of REQ-096 starts only after the merge.
 - Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
+- Built in AIAD-384: the `state` check, the code exchange and the token storage (`admin/notion_oauth.py`, migration 0052), and the refresh on a 401 for worker runs (`sync/oauth_tokens.py`). A refresh that Notion refuses with `invalid_grant` stores the run error `SourceAccessEnded`; the overview shows `sync_failed` with the text "The TeamOS access ended. Connect TeamOS again." Not built yet: the refresh in the API connection test and in the live lookup, the revocation (ADR-009 item 8) and the daily call of `app.purge_oauth_state()`.
 
 ## 6. AI agent design
 
@@ -477,8 +478,9 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | TeamOS database title and parent page title (may name a client) | Notion | Not stored: read live for the connect dialog (§5.2, REQ-091) | Admin of the tenant in the connect dialog (Admin-only endpoints); databases under an excluded page are skipped (REQ-057) | Not stored |
 | Source client record name (may name a person, for example a sole trader) | The connected sources (for example TeamOS, HubSpot) | `core.client`, `raw.record` | Management; the Admin in "Review clients" (§5.2, REQ-093) and on the link-suggestion screen (row below) | While the source has it |
 | Link suggestion reason (may quote names) | AIAD | `core.link_suggestion` (`reason`) | Management; the Admin reads the reason and both record names through two SECURITY DEFINER functions (migration 0027) | Until the suggestion is confirmed or rejected, then follows the link |
-| Uploaded rows (any columns the user keeps) | Upload | `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
+| Uploaded rows (any columns the user keeps) | Upload | `core.dataset` (`name`, `mapping`), `core.dataset_row`; original file in the uploads volume until mapping is confirmed | Management of the tenant | Until replaced or deleted; original file deleted after mapping (OQ-33) |
 | Upload file name (as the user named it; may name a person or client) | Management user | `app.upload` (`file_name`); the file itself is in the uploads volume | Management of the tenant | Row kept as a record; original file deleted after mapping or after 7 days unconfirmed (OQ-33) |
+| Upload column mapping (the column names the user chose; a dropped column keeps only its position; a header can name a person) | Management user | `app.upload` (`mapping`), `core.dataset` (`mapping`) | Management of the tenant | Row kept as a record; the dataset follows the rows |
 | App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |
 | Dashboard title (free text, may name a person or client) | Management user | `app.dashboard` (`title`) | Owner and the Management users it is shared with, view only (REQ-033) | Until the owner deletes the dashboard; removed with the owner account |
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
@@ -597,7 +599,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `RECONCILE_MAX_DELETE_PERCENT` | | 20 |
 | `BACKFILL_QUIET_HOURS` | | `08:00-18:00` (OQ-14) |
 | `SOURCE_QUOTA_SHARE` | | 0.5 (OQ-14) |
-| `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 |
+| `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 each; at least 1 (the app refuses 0 or less at start). The daily job (03:30 `SCHEDULER_TIMEZONE`) calls `app.purge_audit(days)` and `app.purge_chat_sessions(days)`. Chat age is the last activity (`updated_at`). |
 | `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27) |
 | `SMTP_PASSWORD` | S | |
 | `EVAL_SMOKE_CASES` | | 10 in Dev, 0 (= full) elsewhere |

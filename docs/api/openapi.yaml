@@ -882,26 +882,49 @@ paths:
     parameters: [{ $ref: "#/components/parameters/UploadId" }]
     get:
       tags: [uploads]
-      summary: AI-proposed column mapping with never-store warnings (REQ-047)
+      summary: AI-proposed column mapping with never-store warnings (REQ-047, REQ-077)
+      description: >
+        The small model sees the header and 20 sample rows inside data blocks; values of
+        never-store columns are masked first. A bad or missing model answer gives the default
+        mapping (`source` is `default`). When the monthly AI cap of the tenant is reached, the
+        route makes no model call and gives the default mapping with a `note` about the limit
+        (status 200, not 429: the user can map the columns by hand). After the confirm, the
+        response holds the saved mapping.
       responses:
         "200":
-          description: Proposal
+          description: Proposal, or the saved mapping when `status` is `loaded`
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ColumnMapping" }
+              schema: { $ref: "#/components/schemas/MappingProposal" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/uploads/{uploadId}/mapping:
     parameters: [{ $ref: "#/components/parameters/UploadId" }]
     put:
       tags: [uploads]
-      summary: Confirm the mapping; loads or replaces the dataset (REQ-047, REQ-048)
+      summary: Confirm the mapping; loads the rows and deletes the original (REQ-047, REQ-077)
+      description: >
+        One entry per source column. The rows load in one transaction without the dropped
+        columns, then the original file is deleted. A second confirm answers 409. Replacing an
+        existing dataset is REQ-048. A cell that does not fit its type loads as null. An integer
+        loads exactly; a number loads as a decimal value. A text with `_` is not a number. A
+        decimal comma (`3,5`) counts as 3.5 when the text has a comma and no dot; a text with
+        both separators (`1.000,5`) loads as null.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ColumnMapping" }
+            schema: { $ref: "#/components/schemas/ConfirmMapping" }
       responses:
-        "200": { description: Dataset loaded }
+        "200":
+          description: Dataset loaded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MappingConfirmed" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/datasets:
     get:
@@ -1077,6 +1100,38 @@ paths:
               schema: { $ref: "#/components/schemas/AccessTestResult" }
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/oauth/start:
+    get:
+      tags: [admin-connectors]
+      summary: Start the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Makes a single-use `state` (10 minutes, bound to the session and the tenant) and redirects
+        to Notion. Asks for read content only. The redirect URI comes from the environment
+        setting, never from the request. The browser never receives a token.
+      responses:
+        "302": { description: Redirect to the Notion authorize page }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+  /api/admin/connectors/teamos/oauth/callback:
+    get:
+      tags: [admin-connectors]
+      summary: Finish the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Notion sends the browser here. A missing, wrong, used, expired or foreign `state` gives
+        400 and saves nothing. With a valid `state` the API exchanges the code on the server,
+        stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
+        or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
+        (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
+        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        and `Cache-Control: no-store`. No redirect holds a value from Notion.
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
+        "400": { description: The state is missing, wrong, used, expired or foreign (problem) }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -2293,21 +2348,61 @@ components:
         fileName: { type: string }
         sizeBytes: { type: integer }
         status: { type: string, enum: [received, mapping_proposed, loaded, rejected] }
-    ColumnMapping:
+    ColumnType:
+      type: string
+      enum: [text, integer, number, date, boolean]
+    MappingProposal:
       type: object
+      required: [uploadId, status, columns]
       properties:
-        datasetName: { type: string }
-        sheet: { type: string }
+        uploadId: { type: string, format: uuid }
+        status: { type: string, enum: [received, loaded] }
+        source: { type: string, enum: [model, default] }
+        note: { type: [string, "null"], description: Set when the default mapping replaces the AI proposal }
         columns:
           type: array
           items:
             type: object
             properties:
-              sourceColumn: { type: string }
-              name: { type: string }
-              type: { type: string, enum: [string, integer, number, date, boolean] }
-              drop: { type: boolean }
+              index: { type: integer }
+              header: { type: string }
+              name: { type: string, pattern: "^[a-z][a-z0-9_]{0,62}$" }
+              type: { $ref: "#/components/schemas/ColumnType" }
+              drop: { type: boolean, description: Only in the saved mapping }
+              neverStore: { type: boolean }
               warning: { type: [string, "null"], description: Never-store name pattern match }
+    ConfirmMapping:
+      type: object
+      required: [columns]
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required: [index]
+            properties:
+              index: { type: integer, minimum: 0 }
+              name: { type: string, pattern: "^[a-z][a-z0-9_]{0,62}$" }
+              type: { $ref: "#/components/schemas/ColumnType" }
+              drop: { type: boolean, default: false }
+    MappingConfirmed:
+      type: object
+      required: [uploadId, status, datasetId, rows, fileDeleted, columns, warnings]
+      properties:
+        uploadId: { type: string, format: uuid }
+        status: { type: string, enum: [loaded] }
+        datasetId: { type: string, format: uuid }
+        rows: { type: integer }
+        fileDeleted: { type: boolean, description: False when the delete failed; the cleanup retries }
+        columns: { type: array, items: { type: object, additionalProperties: true } }
+        warnings:
+          type: array
+          description: Kept columns whose header matches a never-store pattern
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              warning: { type: string }
     Connector:
       type: object
       required: [source, enabled, hasCredentials, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]

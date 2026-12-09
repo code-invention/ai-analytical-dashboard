@@ -3,7 +3,7 @@ key: AIAD-384
 type: task
 title: "Connect TeamOS with Notion OAuth: start, callback with state check and
   encrypted token storage"
-status: ready
+status: in_progress
 parent: AIAD-361
 labels:
   - backend
@@ -35,3 +35,5 @@ Brief: [docs/tasks/AIAD-384.md](../../tasks/AIAD-384.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-09 (orchestrator): Tech Lead 2026-12-09: build and merge the code now with synthetic fixtures. The registration of the Notion integration and the secrets in each environment stay on the external item AIAD-380; the check with the real integration follows there.
 - 2026-12-09 (orchestrator): backlog -> ready
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): Decisions (Orchestrator, standing instruction of the Tech Lead, 2026-12-09): build now with synthetic fixtures. The Notion token endpoint is a fake in the tests; no real call to Notion. Registration of the Notion integration and the secrets of each environment stay on AIAD-380. Where the brief or the ADR leaves a choice open, take the ADR amendment, else the simplest solution; each choice goes in the PR body under Decisions. Migration: 0052 (kind column, app.oauth_state, store_refreshed_token, purge_oauth_state).

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
     credentials_encryption_key: SecretStr = SecretStr("")  # 32 bytes, standard base64
+    # Notion OAuth (REQ-096, ADR-009 amendment). One empty value turns the OAuth path off.
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: SecretStr = SecretStr("")
+    notion_oauth_redirect_uri: str = ""
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
@@ -60,6 +64,9 @@ class Settings(BaseSettings):
     ai_provider_tpm_limit: int | None = Field(None, gt=0)
     upload_dir: str = "/var/lib/aiad/uploads"  # volume path; one folder per tenant (REQ-046)
     upload_max_bytes: int = Field(20 * 1024 * 1024, gt=0)
+    # Daily retention job (REQ-082, REQ-040): a limit of zero or less would delete everything.
+    audit_retention_days: int = Field(365, ge=1)
+    chat_retention_days: int = Field(365, ge=1)
 
     @field_validator("ai_provider_tpm_limit", mode="before")
     @classmethod
