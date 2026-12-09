@@ -194,9 +194,14 @@ const noticeBox = () => screen.getByTestId('standard-dashboards-live').parentEle
 const expectLive = (text: string) =>
   waitFor(() => expect(screen.getByTestId('standard-dashboards-live')).toHaveTextContent(text));
 
-function prebuiltApi(initial: string, retryStatus = 202, afterRetry = retryStatus === 202 ? 'pending' : initial) {
+function prebuiltApi(
+  initial: string,
+  retryStatus = 202,
+  afterRetry = retryStatus === 202 ? 'pending' : initial,
+  connectors: Connector[] = overview,
+) {
   let state = initial;
-  const base = fakeApi();
+  const base = fakeApi(['admin'], connectors);
   const fetchMock = vi.fn(async (path: string) => {
     if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state });
     if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
@@ -211,12 +216,16 @@ function prebuiltApi(initial: string, retryStatus = 202, afterRetry = retryStatu
   return Object.assign(fetchMock, { setState: (next: string) => void (state = next) });
 }
 
+const notImported = [connector({ source: 'moco' }), connector({ source: 'teamos', status: 'not_connected' })];
+const missing = 'The standard dashboards are not on the Dashboards page.';
+
 it.each([
+  // No finished import: the state none keeps the waiting text.
   ['none', waiting],
   ['pending', waiting],
   ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
 ])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
-  prebuiltApi(state);
+  prebuiltApi(state, 202, undefined, notImported);
   const { container } = renderPage();
   await expectLive(text);
   const notice = within(noticeBox());
@@ -376,4 +385,43 @@ it('[REQ-017] the Data sources header links to the client mapping screen', async
   renderPage();
   const link = await screen.findByRole('link', { name: 'Map clients' });
   expect(link).toHaveAttribute('href', '/admin/mapping/clients');
+});
+
+it('[REQ-094] [REQ-076] the state "none" with a finished import shows the neutral text and "Create now"', async () => {
+  prebuiltApi('none');
+  const { container } = renderPage();
+  await expectLive(missing);
+  expect(within(noticeBox()).getByRole('button', { name: 'Create now' })).toBeInTheDocument();
+  expect(noticeBox()).not.toHaveTextContent(/never|did not create/i);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-094] "Create now" calls retry, shows the pending text and moves the focus to the notice', async () => {
+  const fetchMock = prebuiltApi('none');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Create now' }));
+  await expectLive(waiting);
+  expect(screen.queryByRole('button', { name: 'Create now' })).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/admin/prebuilt-dashboards/retry',
+    expect.objectContaining({ method: 'POST' }),
+  );
+  await waitFor(() => expect(noticeBox()).toHaveFocus());
+});
+
+it('[REQ-094] a 409 on "Create now" is not an error and shows the pending text', async () => {
+  prebuiltApi('none', 409, 'pending');
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Create now' }));
+  await expectLive(waiting);
+  expect(screen.queryByText('AIAD could not start a new try. Try again later.')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a failed "Create now" call says so and keeps the button', async () => {
+  prebuiltApi('none', 500);
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Create now' });
+  await userEvent.click(button);
+  expect(await screen.findByText('AIAD could not start a new try. Try again later.')).toBeInTheDocument();
+  expect(button).toHaveFocus();
 });
