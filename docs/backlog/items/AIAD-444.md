@@ -1,9 +1,9 @@
 ---
 key: AIAD-444
 type: task
-title: Prove the backup and restore scripts on a real PostgreSQL 16 container and
-  add them to the CI shellcheck step
-status: backlog
+title: Prove the backup and restore scripts on a real PostgreSQL 16 container
+  and add them to the CI shellcheck step
+status: ready
 parent: AIAD-73
 labels:
   - devops
@@ -34,3 +34,4 @@ The change in `.github/workflows/ci.yml` is a workflow path: the engineer commit
 
 ## Log
 - 2026-12-09 (planner): created from the PR #329 review (finding 2 and the `Tech Lead check:` line on the dry restore)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
