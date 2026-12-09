@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.ai_caps import router as ai_caps_router
+from aiad.admin.ai_usage import router as ai_usage_router
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
@@ -102,6 +103,7 @@ def create_app(
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
     app.include_router(ai_caps_router, dependencies=[Depends(require_admin)])
+    app.include_router(ai_usage_router, dependencies=[Depends(require_admin)])
     app.include_router(links_router, dependencies=[Depends(require_admin)])
     app.include_router(registry_router, dependencies=[Depends(require_admin)])
     app.include_router(prebuilt_dashboards_router, dependencies=[Depends(require_admin)])

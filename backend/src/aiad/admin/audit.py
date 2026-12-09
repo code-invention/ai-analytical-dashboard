@@ -33,7 +33,12 @@ _INSERT = text(
 
 
 async def record_admin_change(
-    session: AsyncSession, context: TenantContext, action: Action, source: str
+    session: AsyncSession,
+    context: TenantContext,
+    action: Action,
+    source: str,
+    *,
+    removal_confirmed: bool = False,
 ) -> None:
     """Insert one `admin_change` row; `source` is the API source name."""
     await session.execute(
@@ -43,6 +48,7 @@ async def record_admin_change(
             "user_id": context.user_id,
             "request_id": safe_request_id(get_request_id()),
             "action": action,
-            "summary": f"source={source}",
+            "summary": f"source={source}"
+            + (" removal_confirmed=true" if removal_confirmed else ""),
         },
     )

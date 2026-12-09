@@ -18,6 +18,9 @@ Rules that keep the delete safe:
   `failed` with `error = MassDeleteStopped` and the counts. An entity with fewer than
   MIN_DELETE_ROWS rows to delete is ignored, unless all its rows would go. A job that carries the
   ID of a stopped run deletes up to the `toDelete` count of that run, not more.
+- A job that carries `deselectedProjects` (AIAD-383: an Admin confirmed the removal of these Jira
+  projects) does not count the issues, sprints and status changes of those projects. Every other
+  row stays guarded.
 """
 
 import uuid
@@ -86,6 +89,28 @@ _CONFIRMED = text(
     " AND n.source = r.source AND n.job_type = 'reconcile' AND n.status = 'success'"
     " AND n.started_at > r.started_at)"
 )
+_JIRA_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
+# Rows of the deselected Jira projects, by source ID. A status change belongs to its issue.
+# Limit: a sprint counts under its main project only, so a shared sprint whose main project is
+# deselected is left out of the guard count.
+_OF_PROJECTS = {
+    "issue": text(
+        "SELECT i.source_id FROM core.issue i JOIN core.project p ON p.id = i.project_id"
+        " WHERE i.tenant_id = current_setting('app.tenant_id') AND i.source = 'jira'"
+        " AND p.source = 'jira' AND p.source_id = ANY(CAST(:keys AS text[]))"
+    ),
+    "sprint": text(
+        "SELECT s.source_id FROM core.sprint s JOIN core.project p ON p.id = s.project_id"
+        " WHERE s.tenant_id = current_setting('app.tenant_id') AND s.source = 'jira'"
+        " AND p.source = 'jira' AND p.source_id = ANY(CAST(:keys AS text[]))"
+    ),
+    "issue_status_change": text(
+        "SELECT c.source_id FROM core.issue_status_change c JOIN core.issue i ON i.id = c.issue_id"
+        " JOIN core.project p ON p.id = i.project_id"
+        " WHERE c.tenant_id = current_setting('app.tenant_id') AND c.source = 'jira'"
+        " AND p.source = 'jira' AND p.source_id = ANY(CAST(:keys AS text[]))"
+    ),
+}
 _DELETE_RAW = text(
     "DELETE FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
     " AND source = :s AND entity = :e AND source_id = ANY(CAST(:ids AS text[]))"
@@ -270,6 +295,11 @@ async def _delete(
     return purged
 
 
+async def _selected_projects(session: AsyncSession) -> frozenset[str]:
+    config = (await session.execute(_JIRA_CONFIG, {"s": "jira"})).scalar_one_or_none()
+    return frozenset(config.get("projects", [])) if config else frozenset()
+
+
 async def _purge(
     session: AsyncSession,
     source: str,
@@ -277,6 +307,7 @@ async def _purge(
     started: datetime,
     max_delete_percent: int,
     confirmed_run_id: uuid.UUID | None,
+    deselected: frozenset[str] = frozenset(),
 ) -> PurgeResult:
     stale: dict[str, set[str]] = {}
     shares: dict[str, tuple[int, int]] = {}
@@ -290,6 +321,10 @@ async def _purge(
         stale[entity] = found
         # An Admin excluded these pages on purpose (REQ-057): they count in neither number.
         skip = excluded if entity in PAGE_ENTITIES else set()
+        if deselected and source == "jira" and entity in _OF_PROJECTS:
+            # Read now: a project selected again since the job was queued counts in the guard.
+            keys = sorted(deselected - await _selected_projects(session))
+            skip = set((await session.execute(_OF_PROJECTS[entity], {"keys": keys})).scalars())
         stored, counted = len(stored_ids - skip), len(found - skip)
         shares[entity] = (stored, counted)
         if _trips(stored, counted, max_delete_percent) and not await _allowed(
@@ -338,6 +373,7 @@ async def run_reconcile(
     *,
     max_delete_percent: int,
     confirmed_run_id: uuid.UUID | None = None,
+    deselected_projects: frozenset[str] = frozenset(),
 ) -> None:
     async def clock(session: AsyncSession) -> datetime:
         now: datetime = (await session.execute(_NOW)).scalar_one()
@@ -357,7 +393,13 @@ async def run_reconcile(
 
         async def purge(session: AsyncSession) -> PurgeResult:
             return await _purge(
-                session, source, listed, started, max_delete_percent, confirmed_run_id
+                session,
+                source,
+                listed,
+                started,
+                max_delete_percent,
+                confirmed_run_id,
+                deselected_projects,
             )
 
         result = await run_job(engine, tenant_id, purge)
@@ -392,6 +434,13 @@ def _confirmed_run_id(payload: Mapping[str, object]) -> uuid.UUID | None:
         return None  # an unknown ID confirms nothing: the guard decides as without one
 
 
+def _deselected_projects(payload: Mapping[str, object]) -> frozenset[str]:
+    value = payload.get("deselectedProjects")
+    if not isinstance(value, list) or not all(isinstance(k, str) for k in value):
+        return frozenset()  # a malformed list confirms nothing
+    return frozenset(value)
+
+
 def make_reconcile_handler(
     engine: AsyncEngine, open_connector: OpenConnector, max_delete_percent: int
 ) -> Handler:
@@ -412,6 +461,7 @@ def make_reconcile_handler(
                 open_connector,
                 max_delete_percent=max_delete_percent,
                 confirmed_run_id=_confirmed_run_id(job.payload),
+                deselected_projects=_deselected_projects(job.payload),
             )
         except MassDeleteStopped as stopped:
             # No retry: it would only stop again and write more failed runs.
