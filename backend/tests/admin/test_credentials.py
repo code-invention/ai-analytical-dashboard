@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from admin.credentials_helper import seed_credentials, seed_moco
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, issue_token
 from aiad.auth.session import SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
@@ -254,7 +255,7 @@ async def test_req002_test_connection_reports_success_and_shares_one_budget(
 ) -> None:
     factory = _Factory(OK)
     async with _client(_app(app_engine, factories={"moco": factory})) as client:
-        await client.put(CREDS, json=BODY)
+        await seed_moco(app_engine)
         first = await client.post(TEST)
         await client.post(TEST)
     assert first.json()["ok"] is True
@@ -278,7 +279,7 @@ async def test_req070_a_failing_test_connection_shows_a_clear_error_without_the_
     app_engine: AsyncEngine, result: AccessCheck | Exception, capfd: pytest.CaptureFixture[str]
 ) -> None:
     async with _client(_app(app_engine, factories={"moco": _Factory(result)})) as client:
-        await client.put(CREDS, json=BODY)
+        await seed_moco(app_engine)
         response = await client.post(TEST)
     captured = capfd.readouterr()
     assert API_TOKEN not in captured.out + captured.err
@@ -295,7 +296,7 @@ async def test_req011_rate_limiting_means_retry_later_not_a_failure(
 ) -> None:
     factory = _Factory(AccessCheck(False, "rate_limited", None, ()))
     async with _client(_app(app_engine, factories={"moco": factory})) as client:
-        await client.put(CREDS, json=BODY)
+        await seed_moco(app_engine)
         body = (await client.post(TEST)).json()
     assert body["failureClass"] == "rate_limited"
     assert body["ok"] is False
@@ -327,8 +328,7 @@ async def test_req002_app_without_factory_argument_has_the_source_factories(
 async def test_req002_only_admin_role_reads_or_writes_credential_rows(
     app_engine: AsyncEngine,
 ) -> None:
-    async with _client(_app(app_engine)) as client:
-        await client.put(CREDS, json=BODY)
+    await seed_moco(app_engine)
     # RLS, below the route guard: a Management session of the same tenant sees no row.
     from aiad.tenancy.context import TenantContext, tenant_session
 
@@ -370,8 +370,8 @@ async def test_req002_the_api_says_teamos_and_stores_notion(
             await client.put("/api/admin/connectors/notion/credentials", json=BODY)
         ).status_code == 404
         assert (await client.post("/api/admin/connectors/notion/test")).status_code == 404
-    assert put.status_code == 204
     assert listed["teamos"]["hasCredentials"] is True
+    assert put.status_code == 204
     assert "notion" not in listed
     assert tested.json()["ok"] is True
     assert factory.setups[0].source == "notion"
@@ -386,9 +386,6 @@ async def test_req002_teamos_test_connection_with_default_factories_is_ok(
     with respx.mock(assert_all_called=False) as router:
         router.post("https://api.notion.com/v1/search").respond(200, json={"results": []})
         async with _client(_app(app_engine)) as client:
-            saved = await client.put(
-                "/api/admin/connectors/teamos/credentials", json={"secret": API_TOKEN}
-            )
+            await seed_credentials(app_engine, A, "notion", {"secret": API_TOKEN})
             body = (await client.post("/api/admin/connectors/teamos/test")).json()
-    assert saved.status_code == 204
     assert body["ok"] is True

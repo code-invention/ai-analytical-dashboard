@@ -10,6 +10,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from admin.credentials_helper import seed_credentials
 from admin.test_credentials import API_TOKEN, A, B, _app, _client, _stored
 from aiad.admin.connectors import (
     ConfigBody,
@@ -34,6 +35,8 @@ JIRA_BODY = {
     "secret": API_TOKEN,
     "account": "svc@example.test",
 }
+JIRA_URL = JIRA_BODY["baseUrl"]
+JIRA_CREDS = {"secret": JIRA_BODY["secret"], "account": JIRA_BODY["account"]}
 
 
 class _Projects(FakeConnector):
@@ -100,7 +103,7 @@ async def test_req010_changed_filters_are_stored_and_queue_one_reconcile(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         first = await client.put(JIRA, json={"enabled": True, "projects": ["AIA", "BEE", "AIA"]})
         same = await client.put(JIRA, json={"projects": ["AIA", "BEE"]})
         narrowed = await client.put(JIRA, json={"projects": ["AIA"]})
@@ -153,7 +156,7 @@ async def test_req010_jira_save_keeps_the_base_url_and_teamos_keys_save_under_no
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_app(app_engine, A)) as client:
-        assert (await client.put(f"{JIRA}/credentials", json=JIRA_BODY)).status_code == 204
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"projects": ["AIA"]})
         teamos = await client.put(
             "/api/admin/connectors/teamos",
@@ -203,7 +206,7 @@ async def test_req010_project_list_marks_tal_not_selectable_and_shows_the_select
     app = _app(app_engine, A, factories={"jira": _jira_factory})
     async with _client(app) as client:
         assert (await client.get(f"{JIRA}/projects")).status_code == 409
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"projects": ["BEE"]})
         response = await client.get(f"{JIRA}/projects")
     assert response.status_code == 200
@@ -238,7 +241,7 @@ async def test_req010_project_list_maps_a_rate_limit_to_503_and_hides_a_source_e
 ) -> None:
     limited = _app(app_engine, A, factories={"jira": _failing_factory(RateLimitedError())})
     async with _client(limited) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         assert (await client.get(f"{JIRA}/projects")).status_code == 503
     broken = _app(app_engine, A, factories={"jira": _failing_factory(RuntimeError("leak-9f3"))})
     async with _client(broken) as client:
@@ -254,7 +257,7 @@ async def test_req010_project_list_answers_409_when_the_stored_jira_config_is_in
 ) -> None:
     app = _app(app_engine, A, factories={"jira": _jira_factory})
     async with _client(app) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         engine = create_engine(migrated_url)
         with engine.begin() as conn:
             conn.execute(
@@ -287,7 +290,7 @@ async def test_req010_the_connector_list_returns_the_saved_filters_but_never_bas
 ) -> None:
     _seed_areas(migrated_url, A)
     async with _client(_app(app_engine, A)) as client:
-        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await seed_credentials(app_engine, A, "jira", JIRA_CREDS, JIRA_URL)
         await client.put(JIRA, json={"projects": ["AIA"], "sprintField": "customfield_10099"})
         await client.put(MOCO, json={"enabled": True})
         listed = {c["source"]: c for c in (await client.get("/api/admin/connectors")).json()}
