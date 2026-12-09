@@ -40,6 +40,10 @@ export const manageStrings = {
   cleanupBody: 'The source returned far fewer records than AIAD stores. AIAD stopped the cleanup to protect your data. If you confirm, AIAD removes these records:',
   cleanupConfirm: 'Confirm the cleanup',
   cleanupPaused: 'The sync is paused. Select "Resume sync" first. Then confirm the cleanup.',
+  cleanupConfirmTitle: 'Remove these records?',
+  cleanupConfirmBody: 'AIAD removes the records that the list shows. This cannot be undone.',
+  cleanupRemove: 'Remove the records',
+  cleanupKeep: 'Keep the records',
   cleanupQueued: 'AIAD queued the cleanup.',
   cleanupFailed: (status: number) => (status === 409 ? 'AIAD cannot queue the cleanup now. A cleanup is already queued, or the sync is paused. Resume the sync if it is paused.' : failure(status)),
   // Jira: a saved project that the list no longer returns (REQ-091).

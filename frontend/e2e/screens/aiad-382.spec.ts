@@ -54,7 +54,7 @@ for (const [label, viewport, scale] of [
   // A 1280 px window at 200% zoom has a 640 x 400 CSS pixel viewport (ADR-015).
   ['200pct', { width: 640, height: 400 }, 2],
 ] as const) {
-  for (const [state, stopped] of [['runs', false], ['cleanup', true], ['remove', false]] as const) {
+  for (const [state, stopped] of [['runs', false], ['cleanup', true], ['remove', false], ['cleanup-confirm', true]] as const) {
     test(`[REQ-095] [REQ-058] Manage panel ${state} at ${label}`, async ({ browser, browserName }) => {
       test.skip(browserName !== 'chromium', 'Chromium screenshots only');
       const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
@@ -63,6 +63,10 @@ for (const [label, viewport, scale] of [
       await page.goto('/admin/data-sources');
       await page.getByRole('button', { name: 'Manage MOCO' }).click();
       await expect(page.getByRole('table')).toBeVisible();
+      if (state === 'cleanup-confirm') {
+        await page.getByRole('button', { name: 'Confirm the cleanup' }).click();
+        await expect(page.getByRole('button', { name: 'Keep the records' })).toBeFocused();
+      }
       if (state === 'remove') {
         await page.getByRole('button', { name: 'Remove access' }).click();
         await expect(page.getByText(/The data that AIAD saved stays/)).toBeVisible();
@@ -95,6 +99,15 @@ test('[REQ-095] [REQ-076] Manage by keyboard: open, axe, every action reachable,
   await expect(dialog.getByText(/The data that AIAD saved stays/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Keep access' })).toBeFocused();
   if (browserName !== 'firefox') await checkAxe(page);
+  // "Keep access" has the focus: Enter closes the warning and the focus returns to "Remove access".
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Remove access' })).toBeFocused();
+  // The cleanup has its own confirmation, with the focus on "Keep the records".
+  await dialog.getByRole('button', { name: 'Confirm the cleanup' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Keep the records' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Confirm the cleanup' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();

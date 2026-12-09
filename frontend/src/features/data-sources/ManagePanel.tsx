@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -34,7 +34,21 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
   const stopped = useStopped(tenantId, source);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
-  const [removing, setRemoving] = useState(false);
+  // The confirmation that shows in place of the panel body.
+  const [confirm, setConfirm] = useState<'remove' | 'cleanup' | null>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const cleanupButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Where the focus goes when a confirmation closes: the button that opened it, or the heading when that button is gone or the call failed (REQ-076).
+  const back = useRef<'button' | 'heading'>('button');
+  const was = useRef<typeof confirm>(null);
+  useEffect(() => {
+    if (was.current && !confirm) {
+      const opener = was.current === 'remove' ? removeButton.current : cleanupButton.current;
+      (back.current === 'button' && opener && !opener.disabled ? opener : heading.current)?.focus();
+    }
+    was.current = confirm;
+  }, [confirm]);
   // The stopped run stays visible until the worker starts a new reconcile: one confirmation per run.
   const [confirmedRun, setConfirmedRun] = useState<string>();
 
@@ -58,22 +72,44 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
     );
   const remove = async () => {
     if (await act(() => removeAccess(source), () => undefined, m.actionFailed)) onClose();
-    else setRemoving(false);
+    else {
+      back.current = 'heading';
+      setConfirm(null);
+    }
   };
+  const cleanup = async (runId: string) => {
+    const ok = await act(() => confirmCleanup(source, runId), () => ({ ok: true, text: m.cleanupQueued }), m.cleanupFailed);
+    if (ok) setConfirmedRun(runId);
+    back.current = 'heading';
+    setConfirm(null);
+  };
+  const cancel = () => {
+    back.current = 'button';
+    setConfirm(null);
+  };
+  const cleanupList = (
+    <ul className="my-2 list-disc pl-5">
+      {Object.entries(stopped.data?.entities ?? {})
+        .filter(([, e]) => e.toDelete > 0)
+        .map(([entity, e]) => (
+          <li key={entity}>{s.counts({ [entity]: e.toDelete })}</li>
+        ))}
+    </ul>
+  );
 
   // A Connected source can have a failed run in the list: show its message, so the line agrees with the table.
   const failedRun = runs.data?.find((r) => r.status === 'failed');
   const lastError = status === 'sync_failed' ? (connector.lastRun?.message ?? s.importFailed) : failedRun ? (failedRun.message ?? m.runFailedNoText) : null;
   const Icon = status === 'sync_failed' ? CircleAlert : CircleCheck;
-  const footer = removing ? undefined : (
+  const footer = confirm ? undefined : (
     <Button variant="secondary" onClick={onClose}>
       {m.close}
     </Button>
   );
 
   return (
-    <Dialog open title={m.title(source)} onRequestClose={() => !busy && onClose()} footer={footer}>
-      {removing ? (
+    <Dialog open title={m.title(source)} onRequestClose={() => !busy && onClose()} headingRef={heading} footer={footer}>
+      {confirm === 'remove' ? (
         <ConfirmPanel
           title={m.removeTitle}
           confirmLabel={m.removeConfirm}
@@ -82,9 +118,22 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
           busy={busy}
           error={message && !message.ok ? message.text : undefined}
           onConfirm={() => void remove()}
-          onCancel={() => setRemoving(false)}
+          onCancel={cancel}
         >
           {m.removeBody}
+        </ConfirmPanel>
+      ) : confirm === 'cleanup' && stopped.data ? (
+        <ConfirmPanel
+          title={m.cleanupConfirmTitle}
+          confirmLabel={m.cleanupRemove}
+          cancelLabel={m.cleanupKeep}
+          focus="cancel"
+          busy={busy}
+          onConfirm={() => void cleanup(stopped.data!.runId)}
+          onCancel={cancel}
+        >
+          {m.cleanupConfirmBody}
+          {cleanupList}
         </ConfirmPanel>
       ) : (
         <div className="space-y-4">
@@ -112,23 +161,9 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
           {stopped.data && (
             <Alert status="warning" title={m.cleanupTitle} icon={<CircleAlert className="size-4" />}>
               <p>{m.cleanupBody}</p>
-              <ul className="my-2 list-disc pl-5">
-                {Object.entries(stopped.data.entities)
-                  .filter(([, e]) => e.toDelete > 0)
-                  .map(([entity, e]) => (
-                    <li key={entity}>{s.counts({ [entity]: e.toDelete })}</li>
-                  ))}
-              </ul>
+              {cleanupList}
               {paused && <p className="mb-2">{m.cleanupPaused}</p>}
-              <Button
-                size="sm"
-                loading={busy}
-                disabled={paused || confirmedRun === stopped.data.runId}
-                onClick={async () => {
-                  const runId = stopped.data!.runId;
-                  if (await act(() => confirmCleanup(source, runId), () => ({ ok: true, text: m.cleanupQueued }), m.cleanupFailed)) setConfirmedRun(runId);
-                }}
-              >
+              <Button ref={cleanupButton} size="sm" disabled={paused || confirmedRun === stopped.data.runId} onClick={() => setConfirm('cleanup')}>
                 {m.cleanupConfirm}
               </Button>
             </Alert>
@@ -197,7 +232,7 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
             >
               {paused ? m.resume : m.pause}
             </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRemoving(true)}>
+            <Button ref={removeButton} variant="secondary" size="sm" disabled={busy} onClick={() => setConfirm('remove')}>
               {m.remove}
             </Button>
           </div>

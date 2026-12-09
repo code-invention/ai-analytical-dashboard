@@ -122,6 +122,15 @@ it('[REQ-095] "Replace access" with a failing key keeps the old access and shows
   await userEvent.click(within(connect).getByRole('button', { name: 'Next' }));
   expect(await within(connect).findByText('MOCO rejected the key.')).toBeInTheDocument();
   expect(api.calls.map((c) => c.key)).not.toContain('DELETE /api/admin/connectors/moco/credentials');
+  expect((await cardOf('MOCO')).getByText('Connected')).toBeInTheDocument();
+});
+
+it('[REQ-095] [REQ-076] "Keep access" closes the warning and the focus returns to "Remove access"', async () => {
+  setup([card('moco')]);
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep access' }));
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Remove access' })).toHaveFocus());
 });
 
 it('[REQ-095] "Remove access" warns that the data stays, then the card shows "Not connected"', async () => {
@@ -154,7 +163,12 @@ it('[REQ-095] [REQ-009] a stopped cleanup shows the counts per type and "Confirm
   expect(within(dialog).getByRole('button', { name: 'Confirm the cleanup' })).toBeEnabled();
   expect(within(dialog).queryByText(/absence/)).not.toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm the cleanup' }));
+  // A confirmation comes first: Cancel has the focus and nothing is sent.
+  expect(within(dialog).getByRole('button', { name: 'Keep the records' })).toHaveFocus();
+  expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toHaveLength(0);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove the records' }));
   expect(await within(dialog).findByText('AIAD queued the cleanup.')).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'Manage MOCO' })).toHaveFocus());
   expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toEqual([{ key: 'POST /api/admin/connectors/moco/reconcile/confirm', body: { runId: RUN_ID } }]);
   // The run stays stopped until the worker starts a new reconcile: a second click sends no second POST.
   const again = within(dialog).getByRole('button', { name: 'Confirm the cleanup' });
@@ -176,10 +190,19 @@ it('[REQ-095] [REQ-009] a paused source disables "Confirm the cleanup" and says 
   expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toHaveLength(0);
 });
 
+it('[REQ-095] [REQ-076] "Keep the records" closes the confirmation and the focus returns to "Confirm the cleanup"', async () => {
+  setup([card('moco')], { [STOPPED]: stoppedBody });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Confirm the cleanup' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Keep the records' }));
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Confirm the cleanup' })).toHaveFocus());
+});
+
 it('[REQ-095] a 409 on the cleanup confirm names both causes', async () => {
   setup([card('moco')], { [STOPPED]: stoppedBody, 'POST /api/admin/connectors/moco/reconcile/confirm': new Response(null, { status: 409 }) });
   const { dialog } = await open('MOCO');
   await userEvent.click(await within(dialog).findByRole('button', { name: 'Confirm the cleanup' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove the records' }));
   expect(await within(dialog).findByText(/already queued, or the sync is paused/)).toBeInTheDocument();
 });
 
@@ -203,6 +226,7 @@ it('[REQ-095] a failed "Remove access" shows the message and leaves the warning'
   await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('AIAD could not do this. Try again in a moment.');
   expect(within(dialog).getByRole('button', { name: 'Test again' })).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'Manage MOCO' })).toHaveFocus());
 });
 
 it('[REQ-058] a failed runs call shows a message, and no run shows "No run yet."', async () => {
