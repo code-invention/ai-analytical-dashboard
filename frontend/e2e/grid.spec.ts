@@ -62,12 +62,14 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
-// The grid animates a dropped item for 200 ms; wait for every running animation of its grid item, then read the box.
+// The grid animates a dropped item for 200 ms. Loop until its grid item has no animation left: a retargeted
+// transition cancels the old animation and starts a new one. No subtree: infinite animations inside the widget never finish.
 async function settledBox(target: Locator) {
-  await target.evaluate((el) => {
+  await target.evaluate(async (el) => {
     const item = el.closest('.react-grid-item') ?? el;
+    let running: Animation[];
     // A cancelled animation rejects `finished`; that also means it stopped.
-    return Promise.allSettled(item.getAnimations({ subtree: true }).map((a) => a.finished));
+    while ((running = item.getAnimations()).length) await Promise.allSettled(running.map((a) => a.finished));
   });
   return (await target.boundingBox())!;
 }
@@ -117,11 +119,9 @@ test('[REQ-026] [REQ-076] keyboard alone moves and resizes a widget and saves th
   await page.mouse.up();
   await expect.poll(() => moved(saves)).toMatchObject({ x: 1, y: 0 });
   const handle = page.locator('.react-grid-item', { has: frame }).locator('.react-resizable-handle');
-  const hb = await settledBox(handle);
-  // The press point must hit the handle, not the item body below it.
-  await expect
-    .poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className ?? '', [hb.x + 10, hb.y + 10]))
-    .toContain('react-resizable-handle');
+  // hover() waits until the handle is stable and receives the pointer; read the press point after it.
+  await handle.hover();
+  const hb = (await handle.boundingBox())!;
   await page.mouse.move(hb.x + 10, hb.y + 10);
   await page.mouse.down();
   await page.mouse.move(hb.x + 10, hb.y + 10 + rowStep * 0.75, { steps: 8 });
