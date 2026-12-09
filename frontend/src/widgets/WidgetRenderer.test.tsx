@@ -57,6 +57,14 @@ describe('WidgetRenderer', () => {
     },
   );
 
+  it('[REQ-025] shows "Export CSV" on a table widget only when the host passes global filters', () => {
+    const rows = { columns: ['A'], rows: [['x']] };
+    const { rerender } = render(<WidgetRenderer spec={spec('table')} data={rows} globalFilters={{}} />);
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    rerender(<WidgetRenderer spec={spec('table')} data={rows} />);
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+  });
+
   it('[REQ-024] shows a KPI value with a text target status', () => {
     render(
       <WidgetRenderer
