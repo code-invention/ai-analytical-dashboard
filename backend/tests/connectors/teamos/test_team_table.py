@@ -67,8 +67,19 @@ def _build_with_rows(
             return httpx.Response(200, json={"results": [project], "has_more": False})
         if path.endswith("/children"):
             calls.append(path)
-            body = rows if TABLE_ID.replace("-", "") in path.replace("-", "") else blocks
-            return httpx.Response(200, json={"results": body, "has_more": False})
+            if TABLE_ID.replace("-", "") not in path.replace("-", ""):
+                return httpx.Response(200, json={"results": blocks, "has_more": False})
+            start = int(request.url.params.get("start_cursor") or 0)
+            size = int(request.url.params["page_size"])
+            more = start + size < len(rows)
+            return httpx.Response(
+                200,
+                json={
+                    "results": rows[start : start + size],
+                    "has_more": more,
+                    "next_cursor": str(start + size) if more else None,
+                },
+            )
         if path.startswith("/v1/databases/"):
             return httpx.Response(200, json={"parent": {"type": "workspace", "workspace": True}})
         return httpx.Response(404)
@@ -122,6 +133,30 @@ async def test_req005_101_rows_give_100_and_a_long_cell_is_cut_to_200(
     team = _team(payload) or []
     assert len(team) == MAX_TEAM_ROWS
     assert len(team[0]["name"]) == MAX_CELL_LENGTH and team[0]["name"].endswith("…")
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_cut_flag_is_true_when_the_last_page_goes_past_the_cap(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    rows = [_row("Dev", f"Person {i}", "r", "") for i in range(150)]
+    connector, _ = _build_with_rows(router, [], [])
+    router.reset()
+    router.route().mock(return_value=httpx.Response(200, json={"results": rows, "has_more": False}))
+    blocks, cut = await connector._read_blocks(TABLE_ID, max_blocks=MAX_TEAM_ROWS + 1)
+    assert len(blocks) == MAX_TEAM_ROWS + 1
+    assert cut is True
+
+
+@pytest.mark.req("REQ-011")
+@pytest.mark.req("REQ-005")
+async def test_req011_a_table_of_300_rows_makes_two_calls_and_keeps_100_rows(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    rows = [HEADER] + [_row("Dev", f"Person {i}", "r", "") for i in range(299)]
+    payload, calls = await _sync(router, _blocks(), rows)
+    assert len(_team(payload) or []) == MAX_TEAM_ROWS
+    assert len(calls) == 3  # the page blocks and at most two calls for the table
 
 
 @pytest.mark.req("REQ-030")
@@ -287,11 +322,27 @@ async def test_req009_reconcile_reads_no_blocks_and_no_table_rows(
 @pytest.mark.req("REQ-077")
 @pytest.mark.parametrize(
     "value",
-    ["alex @ example.com", "alex@ example.com", "alex\uff20example.com", "alex\ufe6bexample.com"],
+    [
+        "alex @ example.com",
+        "alex@ example.com",
+        "alex\uff20example.com",
+        "alex\ufe6bexample.com",
+        "alex@@example.com",
+        "alex @@ example.com",
+        "ask alex@@example.com",
+        "@example.com",
+        "alex@",
+    ],
 )
 def test_req077_email_forms_with_spaces_and_other_at_signs_are_dropped(value: str) -> None:
     assert clean_cell(value) is None
     assert clean_cell(f"Ask {value} please") is None
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_a_cell_with_an_at_sign_is_dropped_and_the_other_cells_stay() -> None:
+    table = mapping.team_table([HEADER, _row("Lead", "alex@@example.com", "Delivery", "")], True)
+    assert table == [{"role": "Lead", "name": None, "responsibilities": "Delivery"}]
 
 
 def _mention(text: str, kind: str = "user") -> dict[str, Any]:
