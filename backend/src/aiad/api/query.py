@@ -27,6 +27,7 @@ from aiad.dashboards.spec import WidgetQuery
 from aiad.metrics import definitions, drilldown
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
+from aiad.metrics import table_page
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
 
@@ -50,9 +51,24 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class SortBody(_Strict):
+    column: str = Field(min_length=1, max_length=64)
+    direction: Literal["asc", "desc"] = "asc"
+
+
+class TablePage(_Strict):
+    """One page of a table result, sorted and filtered on the server (AIAD-437)."""
+
+    page: int = Field(ge=1, le=table_page.MAX_PAGE)
+    pageSize: int = Field(ge=10, le=100)  # noqa: N815
+    sort: SortBody | None = None
+    filter: str = Field(default="", max_length=200)
+
+
 class QueryItem(_Strict):
     widgetId: str = Field(min_length=1, max_length=64)  # noqa: N815
     query: WidgetQuery
+    table: TablePage | None = None
 
 
 class GlobalFiltersBody(_Strict):
@@ -93,6 +109,11 @@ async def run_queries(
             compiled.append(compile_query(item.query, context.tenant_id, filters))
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
+        sort = item.table.sort if item.table else None
+        if sort is not None and sort.column not in [col["name"] for col in compiled[n].columns]:
+            return problem(
+                422, "Sort not allowed", f"items[{n}]: unknown sort column.", request.url.path
+            )
 
     tenant = {"tenant_id": context.tenant_id}
     syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
@@ -115,13 +136,32 @@ async def run_queries(
 
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
-        rows = (await session.execute(text(c.sql), c.params)).all()
+        names = [col["name"] for col in c.columns]
+        t = item.table
+        paged = table_page.build(
+            c.sql,
+            c.params,
+            names,
+            **(
+                {
+                    "page": t.page,
+                    "page_size": t.pageSize,
+                    "sort": (t.sort.column, t.sort.direction) if t.sort else None,
+                    "needle": t.filter,
+                }
+                if t
+                else {}
+            ),
+        )
+        total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
         summary = summaries[c.metric]
         results.append(
             {
                 "widgetId": item.widgetId,
                 "columns": c.columns,
-                "rows": jsonable_encoder([list(r) for r in rows]),
+                "rows": jsonable_encoder(rows),
+                "totalRows": total,
+                "truncated": t is None and total > len(rows),
                 "freshness": [
                     {
                         "source": s,
@@ -136,11 +176,6 @@ async def run_queries(
             }
         )
     return JSONResponse({"results": results}, headers=headers)
-
-
-class SortBody(_Strict):
-    column: str = Field(min_length=1, max_length=64)
-    direction: Literal["asc", "desc"] = "asc"
 
 
 class ExportBody(_Strict):

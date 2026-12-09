@@ -1,0 +1,76 @@
+"""SQL paging of a compiled result: sort, text filter and one page, in one statement (REQ-025).
+
+The compiled query runs as a CTE. The request gives no SQL text: the sort column must be one of
+the compiled result columns (the caller checks it) and is quoted as an identifier, the filter
+is a bound `ILIKE` pattern with `%`, `_` and backslash escaped.
+
+Order: the sort column in the database order (numbers as numbers, text by the database
+collation, NULLs last in both directions), then every result column ascending. The tie-breaker
+makes the order total, so two pages never show a row twice or skip one. It can differ from
+the natural order of `table_rules.py`, which the export still uses.
+"""
+
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from sqlalchemy import TextClause, text
+
+ROW_CAP = 1000  # a result without paging parameters returns at most this many rows
+MAX_PAGE = 1000  # keeps OFFSET at 99,900 rows at most
+
+
+def quote(name: str) -> str:
+    """A SQL identifier: wrapped in double quotes, embedded double quotes doubled."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def like_pattern(needle: str) -> str:
+    """Case-insensitive "contains" pattern; backslash, `%` and `_` match themselves."""
+    escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+@dataclass(frozen=True)
+class PageQuery:
+    statement: TextClause
+    params: dict[str, Any]
+
+
+def build(
+    sql: str,
+    params: dict[str, Any],
+    names: list[str],
+    *,
+    page: int = 1,
+    page_size: int = ROW_CAP,
+    sort: tuple[str, Literal["asc", "desc"]] | None = None,
+    needle: str = "",
+) -> PageQuery:
+    """One row per result row: `total_rows`, the columns, then a flag that is null for the
+    placeholder row of an empty page (the total still comes back)."""
+    cols = ", ".join(quote(n) for n in names)
+    where = ""
+    bound = dict(params)
+    if needle.strip():
+        tests = [f"CAST({quote(n)} AS text) ILIKE :pg_pattern ESCAPE '\\'" for n in names]
+        where = " WHERE " + " OR ".join(tests)
+        bound["pg_pattern"] = like_pattern(needle)
+    order = [f"{quote(n)} ASC NULLS LAST" for n in names]
+    if sort is not None:
+        column, direction = sort
+        lead = f"{quote(column)} {'DESC' if direction == 'desc' else 'ASC'} NULLS LAST"
+        order.insert(0, lead)
+    bound["pg_limit"], bound["pg_offset"] = page_size, (page - 1) * page_size
+    statement = (
+        f"WITH r AS ({sql}), f AS (SELECT {cols} FROM r{where})"  # noqa: S608
+        f" SELECT t.total_rows, q.* FROM (SELECT count(*) AS total_rows FROM f) AS t"
+        f" LEFT JOIN LATERAL (SELECT {cols}, true AS present FROM f"
+        f" ORDER BY {', '.join(order)} LIMIT :pg_limit OFFSET :pg_offset) AS q ON true"
+    )
+    return PageQuery(text(statement), bound)
+
+
+def split(rows: list[Any]) -> tuple[int, list[list[Any]]]:
+    """The total count and the result rows of a `build` statement."""
+    total = int(rows[0][0])
+    return total, [list(r[1:-1]) for r in rows if r[-1]]

@@ -3,7 +3,7 @@ key: AIAD-437
 type: task
 title: Add server-side sort, text filter and paging of large table results to
   the query API
-status: ready
+status: in_progress
 parent: AIAD-37
 labels:
   - backend
@@ -43,3 +43,5 @@ Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget sp
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (orchestrator): promote moved this task to ready (AIAD-192 is done). The hold of docs/plan.md stays: /sprint does not pick it until the Tech Lead's decisions on paging, the row limit and grouping are in this log.
 - 2026-12-09 (planner): Brief line 4 fixed (PR #327 review, finding 6): RLS is REQ-066, the role guard is REQ-053.
+- 2026-12-09 (orchestrator): Orchestrator decisions under the Tech Lead standing instruction of 2026-12-09: (1) Large means more than 1,000 rows. Without paging parameters POST /api/query returns at most the first 1,000 rows and totalRows; with table it returns one page. (2) The parameters live in the request item (QueryItem.table), not in WidgetQuery. No change of the widget spec, spec_version or widget-spec.schema.json. (3) No server-side grouping in this task; a large result has no grouping (frontend part is AIAD-438). (4) Build now, without a dependency on AIAD-198: the paging wraps the compiled SQL, and the tests use synthetic rows.
+- 2026-12-09 (backend-engineer): ready -> in_progress
