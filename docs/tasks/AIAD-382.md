@@ -1,7 +1,7 @@
 # AIAD-382: Build the Manage panel of a data source: runs, last error and the actions
 
 **Story:** AIAD-360 · **Requirement IDs:** REQ-095, REQ-058, REQ-091, REQ-009, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3 (rank 2902)
-**Risk:** risk:medium — UI for credential replacement and removal. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high (raised from risk:medium in the PR #331 review; the label is risk:high) — UI for credential replacement and removal. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-381, AIAD-374, AIAD-201, AIAD-352
 **Branch:** `feat/AIAD-382-manage-panel` off `development` · **Approx. changed lines:** 390
 **Planned:** 2026-12-07 (planner), Data sources page epic AIAD-363. No build task starts before the Tech Lead approves the planning PR.
