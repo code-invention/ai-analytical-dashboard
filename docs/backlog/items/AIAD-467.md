@@ -1,5 +1,5 @@
 ---
-key: AIAD-459
+key: AIAD-467
 type: task
 title: Lint and test perf/ in CI and cover its dependencies in the SBOM and the audit
 status: backlog
