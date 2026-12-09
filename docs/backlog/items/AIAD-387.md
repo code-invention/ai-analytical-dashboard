@@ -3,7 +3,7 @@ key: AIAD-387
 type: task
 title: "Build the project mapping screen: link MOCO time-entry and Jira projects
   to AIAD projects"
-status: in_progress
+status: in_review
 parent: AIAD-29
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2906
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/336
 ---
 ## Goal
 An Admin links source projects (MOCO time-entry projects, OQ-46; Jira projects; TeamOS projects) to AIAD projects with the same patterns as the client mapping screen.
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-387.md](../../tasks/AIAD-387.md) · Requirements: REQ-01
 - 2026-12-09 (planner): Areas likely touched and the brief file list added from the code on development (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09: ready -> in_progress
+- 2026-12-09: in_progress -> in_review
