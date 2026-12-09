@@ -887,7 +887,7 @@ paths:
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
-                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the credentials endpoint
+                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the connect call
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
@@ -902,36 +902,6 @@ paths:
         "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
-    put:
-      tags: [admin-connectors]
-      deprecated: true
-      summary: Save read-only credentials without a test; use POST /connect (REQ-002)
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                baseUrl:
-                  type: string
-                  format: uri
-                  description: >-
-                    Per-account host for MOCO and Jira. The server checks it (SSRF, OWASP A10):
-                    HTTPS only; the host must match the domain allow-list of the source
-                    (MOCO *.mocoapp.com, Jira *.atlassian.net); no IP literals; no private,
-                    loopback or link-local ranges; no port other than 443. Otherwise the
-                    server returns 422. TeamOS (Notion) and HubSpot use fixed API hosts,
-                    so the server ignores baseUrl for them.
-                secret: { type: string, writeOnly: true }
-                account: { type: string, description: "Jira: the account email, used with the API token in secret. MOCO and TeamOS ignore it." }
-              required: [secret]
-      responses:
-        "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }
-        "404": { description: Unknown source }
-        "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
-        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
     delete:
       tags: [admin-connectors]
       summary: Remove the stored access of a source and pause it (REQ-095)
