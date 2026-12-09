@@ -1,10 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// A page render waits for the router and two loads; on a busy machine it passes the 1 s default (1413 ms seen). Only this file waits longer.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -318,8 +321,7 @@ it.each([
 });
 
 const openDialog = async (button: string) => {
-  // The first table render of a test waits for two loads and a router render: on a busy machine that passes the 1 s default (1413 ms in loop 8).
-  await userEvent.click(await screen.findByRole('button', { name: button }, { timeout: 5000 }));
+  await userEvent.click(await screen.findByRole('button', { name: button }));
   return screen.findByRole('dialog');
 };
 
