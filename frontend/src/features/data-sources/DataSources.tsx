@@ -69,9 +69,14 @@ export function DataSources({ tenantId }: { tenantId: string }) {
         title={s.title}
         meta={s.meta}
         actions={
-          <Button asChild variant="secondary">
-            <Link to="/admin/mapping/clients">{s.mapClients}</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="secondary">
+              <Link to="/admin/mapping/clients">{s.mapClients}</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
+            </Button>
+          </div>
         }
       />
       <StandardDashboardsNotice tenantId={tenantId} />

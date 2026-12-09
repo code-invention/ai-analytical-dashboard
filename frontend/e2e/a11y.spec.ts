@@ -22,6 +22,7 @@ const ROUTES = [
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
+  { pattern: '/admin/mapping/projects', path: '/admin/mapping/projects', h1: 'Map projects', admin: true },
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
   { pattern: '/admin/excluded-pages', path: '/admin/excluded-pages', h1: 'Excluded pages', admin: true },
@@ -136,6 +137,12 @@ async function mockRegistry(page: Page) {
   ];
   await page.route('**/api/admin/registry/clients/unlinked-records', (route) => route.fulfill({ json: unlinked }));
   await page.route('**/api/admin/registry/clients/c1', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/admin/registry/projects/unlinked-records', (route) =>
+    route.fulfill({ json: [{ source: 'moco', sourceId: 'm1', name: 'Intranet Demo' }] }),
+  );
+  await page.route('**/api/admin/registry/projects', (route) =>
+    route.fulfill({ json: [{ id: 'p1', name: 'Portal Demo', clientId: null, links: [{ source: 'jira', sourceId: 'j1', name: 'PORTAL' }] }] }),
+  );
   await page.route('**/api/admin/registry/clients', (route) =>
     route.request().method() === 'POST' ? route.fulfill({ status: 201, json: {} }) : route.fulfill({ json: clients }),
   );
