@@ -18,6 +18,7 @@ personal:
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
+  app.upload.file_name: "`app.upload`"
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
@@ -54,6 +55,7 @@ reviewed_not_personal:
   - app.sync_run.error
   - app.tenant.display_name
   - app.tenant_group_map.role
+  - app.upload.storage_name
   - app.widget.created_by
   - core.client.name
   - core.company.name
