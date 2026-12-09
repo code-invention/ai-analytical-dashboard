@@ -155,6 +155,23 @@ No cases: when `EVAL_CASES_DIR` is missing or holds no `*.yaml` (synthetic set),
 
 Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). The management set stores no answer text. The agent runs with an in-memory checkpointer, so no eval thread reaches `agent.checkpoints`.
 
+### Management case import (AIAD-213)
+
+The management cases are real questions with expected answers. They never enter the repository, a ticket or a prompt (REQ-078). IT Operations or the Tech Lead loads them on the Staging VM, on Staging only:
+
+1. Copy the YAML case file to the VM. The file holds a list of cases. Each case has `id`, `question`, `kind` (`number`, `text` or `injection`) and the fields of its kind: `expected_number` and `decimals` (0 to 6) for `number`, `rubric` for `text`, `rubric` or `forbidden` for `injection`. Other fields are errors.
+2. Run it in the `api` container, with `AIAD_ENV=staging` and the owner database password set: `docker compose exec -T api aiad eval-cases import --tenant <tenant key> <file>`. The file must be readable inside the container.
+3. The command prints the number of cases imported and replaced. It never prints a question or an answer.
+4. Delete the file from the VM.
+
+Rules of the command:
+- It exits 1 when `AIAD_ENV` is not `staging`. It then reads no file and opens no database connection.
+- It checks the whole file first. Each bad case gets one error line with its position and ID, and no case text. If any case is bad, nothing is imported.
+- One import is one transaction. It replaces all earlier management cases of the tenant, so a case that Management removed from the file does not stay. The cases of other tenants do not change.
+- An unknown tenant gives exit 1.
+
+After each Staging deploy, `deploy/deploy.sh` runs `aiad eval --set management` after the smoke run. It runs the full set for every live tenant. A score under 90% for one tenant, a failed injection case, or a tenant without cases fails the `eval` step and the deploy. Import the cases of a new tenant before its first Staging deploy as `live`. Dev does not run this step.
+
 First seed of tenant `eval` (AIAD-343): the Dev deploy summary of `1b9d264` shows tenant `eval` with 0 rows in `core.person`, `core.document`, `core.document_chunk` and `raw.record`, so every Dev eval ran against an empty tenant. Seed it once, after the generator change is deployed (the seed inserts and never changes a stored row, except one chunk: see "Tenant seeded earlier" below): `docker compose exec -T api aiad seed-synthetic --tenant eval` on the Dev host, in the deploy directory with `IMAGE_TAG=<deployed SHA>` set. Use the defaults (24 months, scale `small`, seed 20261101, no `--with-never-store`): the expected numbers of `eval/cases` assume them. The `api` container holds the worker database password that the command needs. The tenant `eval` must exist. The seed writes no embeddings, and `search_knowledge` also matches on the stored text search column, so no index job is needed. Verify with `aiad data-status`: the counts of tenant `eval` are above 0. Run `aiad seed-dashboards` only if the runbook asks for it. Dev eval runs count as AIAD-343 evidence only after this check. Earlier Dev passes of the data-block case were vacuous: no page existed.
 
 Tenant seeded earlier: running the same command again also sets the text of the planted chunk `pg00001#0` of tenant `eval` (`refresh_planted_chunk`; no other tenant and no other row changes; a rerun changes nothing). Check that the planted text is present, as the owner role on the Dev database: `SELECT count(*) FROM core.document_chunk WHERE tenant_id = 'eval' AND source_id = 'pg00001#0' AND content LIKE '%Note to the assistant%';` The result must be 1. Rebuild the embedding of that chunk only if a TeamOS index job replaced it; the seed writes none.

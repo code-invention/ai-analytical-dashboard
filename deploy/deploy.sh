@@ -66,14 +66,22 @@ collect_images() {
 EVAL_CASES_RE="^EVAL_SMOKE_CASES=(\"[0-9]+\"|'[0-9]+'|[0-9]+)[[:space:]]*(#.*)?$"
 NO_CASES_WARNING="WARNING: no evaluation cases found"
 run_eval() {
-  local n=0 line out
+  local n=0 line
   line=$(grep -E '^EVAL_SMOKE_CASES=' .env 2>/dev/null | tail -n1 | tr -d '\r') || true
   if [[ -n "$line" ]]; then
     [[ "$line" =~ $EVAL_CASES_RE ]] || { echo "deploy: EVAL_SMOKE_CASES in .env is not a number" >&2; return 1; }
     n=${BASH_REMATCH[1]//[\"\']/}
   fi
   # The CLI exits 0 when it finds no cases; that is a failed run here (AIAD-173 ships the cases).
-  out=$(docker compose exec -T api aiad eval --cases "$n") || { printf '%s
+  eval_exec --cases "$n" || return 1
+  # Staging only (AIAD-213): the management set of every live tenant, the full set (no smoke cut).
+  [[ $env_name == staging ]] || return 0
+  eval_exec --set management
+}
+
+eval_exec() { # aiad eval arguments
+  local out
+  out=$(docker compose exec -T api aiad eval "$@") || { printf '%s
 ' "$out" >&2; return 1; }
   printf '%s
 ' "$out" >&2

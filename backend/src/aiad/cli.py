@@ -1,7 +1,7 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
 `aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
 `aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041), `aiad data-status` (REQ-013),
-`aiad freshness-report` (REQ-075)."""
+`aiad freshness-report` (REQ-075), `aiad eval-cases import` (REQ-080)."""
 
 import argparse
 import asyncio
@@ -18,7 +18,7 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.excluded_pages import add_pages, parse_import
@@ -31,6 +31,7 @@ from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_state
 from aiad.dashboards.prebuilt import seed_capacity_delivery, seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
+from aiad.eval.import_cases import CaseFileError, parse_cases, replace_cases
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.ops.data_status import data_status
 from aiad.sync.freshness_report import format_report, freshness_report, week_start
@@ -294,6 +295,41 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
             await opened.dispose()
 
 
+async def _replace_cases(tenant: str, cases: list[Case]) -> int:
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        removed = await replace_cases(engine, tenant, cases)
+    except SQLAlchemyError as error:
+        # The SQLAlchemy message quotes the bound values, which are case text: print the class.
+        unknown = getattr(getattr(error, "orig", None), "sqlstate", None) == FOREIGN_KEY_VIOLATION
+        sys.stderr.write(
+            f"unknown tenant: {tenant}\n"
+            if unknown
+            else f"database error: {type(error).__name__}\n"
+        )
+        return 1
+    finally:
+        await engine.dispose()
+    sys.stdout.write(f"{tenant}: {len(cases)} cases imported, {removed} replaced\n")
+    return 0
+
+
+def _eval_cases_import(tenant: str, file: Path) -> int:
+    # Staging only: the file holds real management questions (REQ-078). Nothing of it is printed.
+    if get_settings().aiad_env != "staging":
+        sys.stderr.write("eval-cases import runs only when AIAD_ENV is staging\n")
+        return 1
+    try:
+        cases = parse_cases(file.read_text(encoding="utf-8"))
+    except OSError as error:
+        sys.stderr.write(f"cannot read the case file: {type(error).__name__}\n")
+        return 1
+    except CaseFileError as error:
+        sys.stderr.write(f"{error}\nnothing imported\n")
+        return 1
+    return asyncio.run(_replace_cases(tenant, cases))
+
+
 def _reject(message: str) -> None:
     sys.stderr.write(f"{message}\n")
 
@@ -361,7 +397,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--cases", type=int, default=0, help="run only the first N cases; 0 runs them all"
     )
     evaluation.add_argument("--tenant", help="management set: only this tenant")
+    eval_cases = commands.add_parser(
+        "eval-cases", help="manage the management evaluation cases (Staging only)"
+    )
+    eval_cases_commands = eval_cases.add_subparsers(dest="action", required=True)
+    import_eval = eval_cases_commands.add_parser(
+        "import", help="replace the management cases of a tenant with the cases of a YAML file"
+    )
+    import_eval.add_argument("--tenant", required=True)
+    import_eval.add_argument("file", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "eval-cases":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
+        return _eval_cases_import(args.tenant, args.file)
     if args.command == "data-status":
         return asyncio.run(_data_status())
     if args.command == "freshness-report":

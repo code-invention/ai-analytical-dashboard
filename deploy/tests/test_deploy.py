@@ -45,6 +45,7 @@ case "$*" in
   "compose ps --format json worker") echo "${STUB_WORKER_PS-$WORKER_PS}" ;;
   *"aiad data-status --help"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1 ;;
   *"aiad data-status"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1; echo "${STUB_DATA_OUT-$DATA_OUT}" ;;
+  *"aiad eval --set management"*) echo "${STUB_EVAL_OUT_MANAGEMENT-management score 0.95 (10 cases)}" ;;
   *"aiad eval"*) echo "${STUB_EVAL_OUT-synthetic score 0.90 (10 cases)}" ;;
 esac
 exit 0
@@ -338,3 +339,36 @@ def test_req_058_unreadable_worker_status_gives_null_and_keeps_ok(env, ps):
     out = json.loads(proc.stdout)
     assert proc.returncode == 0
     assert out["worker"] is None and out["status"] == "ok"
+
+
+MANAGEMENT_CALL = "compose exec -T api aiad eval --set management"
+
+
+@pytest.mark.req("REQ-080")
+def test_req_080_staging_runs_the_management_set_after_the_smoke_set(env):
+    _, stack, _ = env
+    (stack.parent / "aiad-staging").mkdir()
+    proc, calls = run(env, f"deploy {SHA}", STUB_USER="deploy-staging")
+    evals = [c for c in calls if "aiad eval" in c]
+    assert proc.returncode == 0 and json.loads(proc.stdout)["eval"] == "ok"
+    assert evals == ["compose exec -T api aiad eval --cases 0", MANAGEMENT_CALL]
+
+
+@pytest.mark.req("REQ-080")
+def test_req_080_dev_never_runs_the_management_set(env):
+    proc, calls = run(env, f"deploy {SHA}")
+    assert proc.returncode == 0
+    assert not any(MANAGEMENT_CALL in c for c in calls)
+
+
+@pytest.mark.req("REQ-080")
+@pytest.mark.parametrize("failure", ["exit", "no_cases"])
+def test_req_080_a_failed_management_run_fails_the_staging_deploy(env, failure):
+    _, stack, _ = env
+    (stack.parent / "aiad-staging").mkdir()
+    extra = {"STUB_FAIL": MANAGEMENT_CALL} if failure == "exit" else {}
+    if failure == "no_cases":
+        extra["STUB_EVAL_OUT_MANAGEMENT"] = "WARNING: no evaluation cases found, eval skipped (tenant t1)"
+    proc, _ = run(env, f"deploy {SHA}", STUB_USER="deploy-staging", **extra)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["eval"] == "failed" and out["status"] == "failed"

@@ -2,7 +2,7 @@
 key: AIAD-213
 type: task
 title: Load and run the management evaluation set per onboarded tenant on Staging
-status: ready
+status: in_progress
 parent: AIAD-92
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-213.md](../../tasks/AIAD-213.md) · Requirements: REQ-08
 - 2026-12-09 (planner): Tech Lead decision 2026-12-09 (relayed by the Orchestrator): build and merge the code now with tests on synthetic fixtures. The Staging run with the management question set moves to the external item AIAD-448, which depends on AIAD-213 and AIAD-150. AIAD-150 is no longer a dependency of this task.
 - 2026-12-09 (planner): backlog -> ready
 - 2026-12-09 (planner): backlog -> ready by hand: brief updated, dependencies AIAD-172 and AIAD-174 done; promote does not move it before this planning PR merges.
+- 2026-12-09 (backend-engineer): ready -> in_progress
