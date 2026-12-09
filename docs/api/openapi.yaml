@@ -844,7 +844,10 @@ paths:
       description: >
         The small model sees the header and 20 sample rows inside data blocks; values of
         never-store columns are masked first. A bad or missing model answer gives the default
-        mapping (`source` is `default`). After the confirm, the response holds the saved mapping.
+        mapping (`source` is `default`). When the monthly AI cap of the tenant is reached, the
+        route makes no model call and gives the default mapping with a `note` about the limit
+        (status 200, not 429: the user can map the columns by hand). After the confirm, the
+        response holds the saved mapping.
       responses:
         "200":
           description: Proposal, or the saved mapping when `status` is `loaded`
