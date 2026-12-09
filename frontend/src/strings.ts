@@ -70,7 +70,6 @@ export const tableStrings = {
   next: 'Next page',
   page: (n: number, total: number) => `Page ${n} of ${total}`,
   group: (value: string, count: number) => `${value} (${count})`,
-  expandGroup: (value: string) => `Show rows of ${value}`,
 };
 
 export const metricLabel = (key: string) => {

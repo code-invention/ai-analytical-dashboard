@@ -32,3 +32,6 @@ Brief: [docs/tasks/AIAD-192.md](../../tasks/AIAD-192.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-12-09: backlog -> in_progress
 - 2026-12-09: in_progress -> in_review
+- 2026-12-09 (frontend-engineer): Deferred (a): large results still sort, filter and page in the client, because WidgetQuery has no sort, filter or paging parameters. This needs a backend and contract task.
+- 2026-12-09 (frontend-engineer): Deferred (b): the Export CSV button is built but hidden until AIAD-193 merges. The export contract takes only the query and the global filters, so the table's own filter, sort and group are not part of the file. REQ-025 AC 2 is open.
+- 2026-12-09 (frontend-engineer): Size (c): the PR is about 540 lines: about 270 code lines and about 270 test lines (unit and e2e).

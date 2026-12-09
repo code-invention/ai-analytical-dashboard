@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   aggregationFns,
   createExpandedRowModel,
@@ -90,11 +90,16 @@ export function DataTable({
       columns,
       data: data.rows,
       globalFilterFn: 'includesString',
+      // Keep the header order equal to the cell order when a column is grouped.
+      groupedColumnMode: false,
       initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
       state,
     },
     (slice) => slice,
   );
+  // New data (a refetch with fewer rows) must not leave the table on a page that no longer exists.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `table` changes with every state update
+  useEffect(() => table.setPageIndex(0), [data.rows]);
   if (data.rows.length === 0) return <EmptyWidget />;
 
   const rows = table.getRowModel().rows;
@@ -147,7 +152,8 @@ export function DataTable({
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="bg-bg-subtle">
-              {table.getHeaderGroups()[0]?.headers.map((h, i) => {
+              {table.getHeaderGroups()[0]?.headers.map((h) => {
+                const i = Number(h.column.id);
                 const sorted = h.column.getIsSorted();
                 return (
                   <th
@@ -188,7 +194,6 @@ export function DataTable({
                       <button
                         type="button"
                         aria-expanded={row.getIsExpanded()}
-                        aria-label={s.expandGroup(value)}
                         onClick={row.getToggleExpandedHandler()}
                         className="inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
                       >

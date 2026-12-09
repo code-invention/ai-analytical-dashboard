@@ -52,17 +52,12 @@ async function mockApi(page: Page) {
   await page.route('**/api/query', (route) => route.fulfill({ json: { results } }));
 }
 
-test('[REQ-025] [REQ-076] table widget: sort, filter, group, page and export with the keyboard', async ({
+test('[REQ-025] [REQ-076] table widget: sort, filter, group and page with the keyboard', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
   await mockApi(page);
-  let exportBody = '';
-  await page.route('**/api/query/export', (route) => {
-    exportBody = route.request().postData() ?? '';
-    return route.fulfill({ contentType: 'text/csv', body: 'Person,Hours' });
-  });
   await page.goto('/dashboards/d1');
   const rows = page.getByRole('row');
   await expect(page.getByText('Page 1 of 3')).toBeVisible();
@@ -79,15 +74,12 @@ test('[REQ-025] [REQ-076] table widget: sort, filter, group, page and export wit
   await page.getByRole('searchbox', { name: 'Filter rows' }).fill('grace');
   await expect(rows).toHaveCount(6 + 1);
   await page.getByRole('combobox', { name: 'Group by' }).selectOption({ label: 'Project' });
-  await expect(page.getByRole('button', { name: /Show rows of Project 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Project 1 \(1\)/ })).toBeVisible();
+  // Sorting while grouped sorts the column that was clicked.
+  await page.getByRole('button', { name: 'Person' }).press('Enter');
+  await expect(page.getByRole('columnheader', { name: 'Person' })).toHaveAttribute('aria-sort', 'ascending');
   await saveScreens(page, 'aiad-192-grouped');
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export CSV' }).press('Enter');
-  expect((await download).suggestedFilename()).toBe('Recent bookings.csv');
-  expect(JSON.parse(exportBody)).toEqual({
-    query: { metric: 'hours' },
-    globalFilters: {},
-  });
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
   await checkAxe(page);
 });

@@ -10,7 +10,7 @@ import { FilterBar } from '@/features/dashboards/FilterBar';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
 import { useDashboard } from '@/features/dashboards/api';
 import { hiddenByConnector } from '@/features/dashboards/connectorRule';
-import { NO_FILTERS, toGlobalFilters, useDashboardQuery, type DashboardFilters } from '@/features/dashboards/useDashboardQuery';
+import { NO_FILTERS, useDashboardQuery, type DashboardFilters } from '@/features/dashboards/useDashboardQuery';
 import { filterStrings as fs } from '@/features/dashboards/strings';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { dashboardStrings as ds, strings } from '@/strings';
@@ -96,7 +96,7 @@ export function DashboardView({ id }: { id: string }) {
                 status={status}
                 onRetry={() => void data.refetch()}
                 notConnected={result?.notConnected}
-                globalFilters={toGlobalFilters(filters)}
+                // The Export CSV button shows when `globalFilters` is passed here: it goes live after AIAD-193.
               />
             </>
           );

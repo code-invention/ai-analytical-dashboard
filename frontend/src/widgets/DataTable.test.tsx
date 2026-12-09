@@ -67,12 +67,31 @@ describe('DataTable', () => {
     render(<DataTable data={grouped} caption="Hours" />);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), '0');
     expect(bodyRows()).toHaveLength(2);
-    const alpha = screen.getByRole('button', { name: 'Show rows of Alpha' });
+    const alpha = screen.getByRole('button', { name: 'Alpha (2)' });
     expect(alpha).toHaveAttribute('aria-expanded', 'false');
     expect(alpha).toHaveTextContent('Alpha (2)');
     await userEvent.click(alpha);
     expect(alpha).toHaveAttribute('aria-expanded', 'true');
     expect(bodyRows()).toHaveLength(4);
+  });
+
+  it('[REQ-025] sorts the clicked column while the table is grouped', async () => {
+    render(<DataTable data={grouped} caption="Hours" />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), '1');
+    await userEvent.click(within(screen.getByRole('columnheader', { name: 'Team' })).getByRole('button'));
+    expect(screen.getByRole('columnheader', { name: 'Team' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: 'Hours' })).not.toHaveAttribute('aria-sort');
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Team', 'Hours']);
+  });
+
+  it('[REQ-025] goes back to the first page when new data has fewer rows', async () => {
+    const { rerender } = render(<DataTable data={data} caption="Hours" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    rerender(<DataTable data={{ columns: data.columns, rows: data.rows.slice(0, 12) }} caption="Hours" />);
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.queryByText('No rows match the filter.')).toBeNull();
   });
 
   it('[REQ-025] exports with the query and the global filters', async () => {
