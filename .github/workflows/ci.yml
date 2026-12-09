@@ -291,8 +291,9 @@ jobs:
           APT
           for try in 1 2 3; do
             echo "try ${try} of 3"
-            # The if keeps set -e from stopping the step at a failed try; 124 means timeout.
-            if timeout 240 sudo env "PATH=$PATH" npx playwright install-deps chromium firefox; then
+            # The if keeps set -e from stopping the step at a failed try. Exit code 124 means the try
+            # timed out; 137 means it was killed after the 10 s grace time. timeout runs as root.
+            if sudo timeout -k 10 240 env "PATH=$PATH" npx playwright install-deps chromium firefox; then
               exit 0
             else
               code=$?
