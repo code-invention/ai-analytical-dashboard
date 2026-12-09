@@ -58,6 +58,18 @@ BACKUP_IDENTITY_FILE=/path/to/age-identity.txt ./restore.sh 20261208
 
 The restore passes REQ-074 when the backup is at most 24 hours old and `durationSeconds` is inside one business day.
 
+## Dry run on a test machine (AIAD-444)
+
+Run `bash deploy/tests/dry-restore.sh` on a Linux machine or WSL2 with Docker, the compose plugin, `age` and the AWS CLI. Never run it on the Dev or Production VM.
+
+1. It starts a source stack (`aiad-dry-src`) on `pgvector/pgvector:pg16` with synthetic data, one uploaded file, and an S3 stub (`motoserver/moto`). It uses a throwaway `age` key pair.
+2. It runs `backup.sh`, and it checks that both objects start with the `age-encryption.org/v1` header and that no plain dump stays on disk.
+3. It runs `backup.sh` again with a missing bucket. It passes only when the script exits non-zero, names the step `upload`, and sends the alert mail (REQ-063).
+4. It runs `restore.sh` and compares the table list and the row count of every table in `app`, `core` and `raw` with the source (REQ-061, REQ-074). It prints the restore JSON line.
+5. It removes all containers, volumes and networks that it made, also after a failure.
+
+Without a local `age` or `aws`, run the script inside a `docker:cli` container with the Docker socket mounted. Mount the repository at the same path that the Docker daemon sees, and install `bash`, `coreutils`, `age` and `aws-cli` with `apk add`. Set `IMAGE_TAG` to a built api image tag, `DRY_S3_BIND=0.0.0.0` and `DRY_S3_HOST=host.docker.internal`.
+
 ## Common failures
 
 | Symptom | Cause | Action |
