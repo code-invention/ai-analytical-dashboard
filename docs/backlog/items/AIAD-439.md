@@ -3,7 +3,7 @@ key: AIAD-439
 type: task
 title: Seed test credentials with a helper instead of the deprecated PUT
   credentials endpoint (tests only)
-status: in_review
+status: done
 parent: AIAD-360
 labels:
   - backend
@@ -42,3 +42,4 @@ Requirements: REQ-002, REQ-070 · Risk: risk:medium (tests only; no production c
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09: ready -> in_progress
 - 2026-12-09: in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
