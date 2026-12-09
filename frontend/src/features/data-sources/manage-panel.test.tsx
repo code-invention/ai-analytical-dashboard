@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -65,13 +65,14 @@ function setup(initial: Connector[], routes: Record<string, Handler | Response> 
 
 async function open(name: string) {
   const router = makeRouter(createMemoryHistory({ initialEntries: ['/admin/data-sources'] }));
+  const client = new QueryClient();
   const view = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   await userEvent.click(await screen.findByRole('button', { name: `Manage ${name}` }, { timeout: 5000 }));
-  return { dialog: await screen.findByRole('dialog'), view };
+  return { dialog: await screen.findByRole('dialog'), view, client };
 }
 const cardOf = async (name: string) => within((await screen.findByRole('heading', { level: 2, name })).closest('div.rounded-lg') as HTMLElement);
 const noContent = () => new Response(null, { status: 204 });
@@ -304,4 +305,79 @@ it('[REQ-091] [REQ-095] "Change what to sync" from Manage opens step 3 with the 
   const connect = await screen.findByRole('dialog', { name: 'Connect Jira: Choose what to sync' });
   expect(await within(connect).findByRole('checkbox', { name: 'Alpha' })).toBeChecked();
   expect(within(connect).getByRole('checkbox', { name: 'Beta' })).not.toBeChecked();
+});
+
+it('[REQ-095] "Remove access" shows no old error of a failed "Test again"', async () => {
+  setup([card('moco')], { 'POST /api/admin/connectors/moco/test': Response.json({ ok: false, message: 'MOCO rejected the key.' }) });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Test again' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('The access test failed.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  expect(within(dialog).getByText(/The data that AIAD saved stays/)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/The access test failed/)).not.toBeInTheDocument();
+});
+
+it('[REQ-095] [REQ-076] Escape in the "Remove access" step returns to the main view, the dialog stays open and the focus is on the opener', async () => {
+  setup([card('moco')]);
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Manage MOCO' })).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Remove access' })).toHaveFocus());
+  expect(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)).toBeEnabled();
+  // A second Escape, now in the main view, closes the dialog.
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('[REQ-095] [REQ-076] Escape in the cleanup step returns to the main view, the dialog stays open and the focus is on the opener', async () => {
+  setup([card('moco')], { [STOPPED]: stoppedBody });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Confirm the cleanup' }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Manage MOCO' })).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Confirm the cleanup' })).toHaveFocus());
+});
+
+it('[REQ-095] a refetch to no stopped run while the cleanup step is open shows the main view with Close', async () => {
+  let stopped = true;
+  setup([card('moco')], { [STOPPED]: () => (stopped ? stoppedBody() : new Response(null, { status: 404 })) });
+  const { dialog, client } = await open('MOCO');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Confirm the cleanup' }));
+  // Only the X button of the heading is there: the footer Close is hidden in a confirm step.
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+  stopped = false;
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['admin', 'reconcile-stopped'] });
+  });
+  expect(await within(dialog).findByRole('button', { name: 'Test again' })).toBeInTheDocument();
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+  expect(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)).toBeEnabled();
+});
+
+it('[REQ-095] Close is disabled while an action runs, and "Test again" shows the testing status', async () => {
+  let release: (r: Response) => void = () => undefined;
+  setup([card('moco')], { 'POST /api/admin/connectors/moco/test': () => new Promise<Response>((res) => (release = res)) });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Test again' }));
+  expect(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)).toBeDisabled();
+  expect(within(dialog).getByRole('status')).toHaveTextContent('Testing the access…');
+  release(Response.json({ ok: true, message: '' }));
+  expect(await within(dialog).findByText('The access works.')).toBeInTheDocument();
+  expect(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)).toBeEnabled();
+  expect(within(dialog).queryByText('Testing the access…')).not.toBeInTheDocument();
+});
+
+it('[REQ-095] after an action the sync-runs query refetches', async () => {
+  let runCalls = 0;
+  setup([card('moco')], { 'POST /api/admin/connectors/moco/test': Response.json({ ok: true, message: '' }) }, () => {
+    runCalls += 1;
+    return Response.json(runs);
+  });
+  const { dialog } = await open('MOCO');
+  await within(dialog).findByRole('table');
+  const before = runCalls;
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Test again' }));
+  await within(dialog).findByText('The access works.');
+  await waitFor(() => expect(runCalls).toBeGreaterThan(before));
 });
