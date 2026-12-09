@@ -3,7 +3,7 @@ key: AIAD-437
 type: task
 title: Add server-side sort, text filter and paging of large table results to
   the query API
-status: in_review
+status: done
 parent: AIAD-37
 labels:
   - backend
@@ -49,3 +49,5 @@ Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget sp
 - 2026-12-09 (backend-engineer): For AIAD-438: server mode sorts by the database order of the column (numbers as numbers, text by the database collation, NULLs last in both directions) with every result column as tie-breaker. The browser table and the CSV export (table_rules.py) still use the natural, case-insensitive order, so a large table in server mode can sort text differently from its export. The export was left as it is. Also: a dimension column (person, client, ...) holds an ID today, so sort and filter on it work on the ID text; the CTE names columns by position because the compiled SQL does not alias dimension_id.
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09 (backend-engineer): PR #376
+- 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): one PR of 409 changed lines (246 of them tests), a little above the 400-line target. PR #376, Bot review APPROVE on de48fc37.
