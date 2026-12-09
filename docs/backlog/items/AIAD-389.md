@@ -3,7 +3,7 @@ key: AIAD-389
 type: task
 title: "E2E: connect a source, choose what to sync, start the first import and
   review clients (Chromium and Firefox)"
-status: in_progress
+status: in_review
 parent: AIAD-366
 labels:
   - qa
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2908
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/323
 ---
 ## Goal
 One Playwright spec proves the critical path of the Data sources page end to end, with keyboard only and axe (axe in Chromium; end-to-end tests in Chromium and Firefox).
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-389.md](../../tasks/AIAD-389.md) · Requirements: REQ-08
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-09 (qa-engineer): backlog -> in_progress
+- 2026-12-09 (qa-engineer): in_progress -> in_review
