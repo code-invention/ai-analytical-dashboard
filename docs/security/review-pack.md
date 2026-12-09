@@ -11,7 +11,7 @@ Status words: **Pass** (a test or a file proves it), **Open** (IT Operations mus
 
 | ID | Severity | Item | Bug |
 |---|---|---|---|
-| none | - | The automated checks found no state-changing route without CSRF protection and no token in the browser. | - |
+| none | - | The automated checks found no state-changing route without CSRF protection and no token in SPA storage or URL. Cookie attributes and API responses are checked by backend tests only (section 6). | - |
 
 IT Operations adds its own findings here. Keep exploit detail out of this public file; give the bug key only.
 
@@ -63,7 +63,7 @@ Expect only 80 and 443 (plus SSH, see section 7). Then open the Dev and Staging 
 
 ## 5. Routes without authentication
 
-The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callback`. No webhook endpoint exists in the code today. If one ships, add it here with its signature check.
+The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callback`. `GET /openapi.json` also needs no session (`openapi_url` is not disabled in `backend/src/aiad/main.py`). The nginx config does not proxy that path, so only the Compose network can reach it. A follow-up may disable `openapi_url` outside Dev. No webhook endpoint exists in the code today. If one ships, add it here with its signature check.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -75,14 +75,19 @@ The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callbac
 
 | Check | Result | Evidence |
 |---|---|---|
-| Every state-changing route returns 403 without a valid CSRF check | Pass | `backend/tests/security/test_csrf_all_routes.py` reads the route table at run time; a new route is covered with no test change. The exemption list is empty. |
+| Every state-changing route returns a CSRF 403 (not a role 403) for: no token, header only, no Origin, wrong Origin with a valid token pair, cookie only | Pass | `backend/tests/security/test_csrf_all_routes.py` reads the route table at run time; a new route is covered with no test change. The fake session has every role, and the test checks the 403 detail is a CSRF reason. Checked by disabling the CSRF check: the admin routes then fail. The exemption list is empty. |
 | No state-changing route sits outside the guarded `/api/` prefix | Pass | same test |
 | Valid token and Origin pass; a token of another session fails | Pass | `backend/tests/auth/test_csrf.py` |
-| After login the browser holds only the httpOnly session cookie | Pass | `frontend/e2e/security.spec.ts` |
-| No access or refresh token in cookies, storage, IndexedDB, caches, URL or API responses | Pass | same spec |
+| The session cookie is httpOnly, Secure and SameSite=Lax | Pass | `backend/tests/auth/test_login.py` |
+| The CSRF cookie has the httpOnly, Secure and SameSite attributes | Not verified by an automated test | `backend/tests/auth/test_csrf.py` tests the token logic, not the cookie attributes. IT Operations checks the cookie in the browser developer tools on Dev. |
+| After login every cookie in the browser is httpOnly and `document.cookie` is empty | Pass, mocked API | `frontend/e2e/security.spec.ts` (the test seeds the session cookie; it fails if the SPA sets a readable cookie) |
+| No access or refresh token in browser storage, IndexedDB, caches, cookies or URL | Pass, mocked API | `frontend/e2e/security.spec.ts` |
+| No token in real API responses | Not verified by an automated test | The login callback test (`test_login.py`) checks that the callback keeps no token. IT Operations checks the live responses with the browser developer tools once on Dev. |
 | The login callback sets only httpOnly, Secure, SameSite cookies and keeps no token | Pass | `backend/tests/auth/test_login.py` |
 
-Limit: the browser spec mocks the API (there is no Entra login in a test stack). The backend tests above cover the real response headers.
+Known limit: the repository has no fake IdP, so the browser spec runs against a mocked API. It checks only what the SPA stores. The backend tests above cover the real cookie attributes and responses.
+
+Limit: the method-based route scan does not cover GET routes that change state. `GET /api/auth/callback` is one (OAuth by design).
 
 ## 7. SSH set-up (OQ-42, ADR-011)
 
@@ -111,7 +116,7 @@ Expected: password login off, root login off, only the deploy user allowed, forw
 
 | Item | Result | Evidence or note |
 |---|---|---|
-| A01 Broken access control | Pass | Role guard on every route (`test_guards.py`); tenant isolation by RLS (`backend/tests/isolation`, `backend/tests/tenancy`); CSRF test (section 6) |
+| A01 Broken access control | Pass | Role guard on every route (`test_guards.py`); tenant isolation by RLS (`backend/tests/isolation`, `backend/tests/tenancy`); CSRF test for every state-changing route, with the role guard out of the way (section 6) |
 | A02 Cryptographic failures | Pass, with Open item | Credentials encrypted at rest; HSTS. TLS grade is Open (section 2) |
 | A03 Injection | Pass | SQL through SQLAlchemy bound parameters; prompt injection tests in `backend/tests/agent/test_injection.py`; CSP blocks inline script |
 | A04 Insecure design | Pass | ADR-003, ADR-004: server-side session, tenant context on each request |

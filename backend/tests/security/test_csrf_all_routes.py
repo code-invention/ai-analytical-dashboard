@@ -5,11 +5,13 @@ The test reads the routes from the app at run time, so a new route is covered wi
 
 import httpx
 import pytest
+from _pytest.mark.structures import ParameterSet
 from fastapi import FastAPI
 from fastapi.routing import iter_route_contexts
 from starlette.routing import BaseRoute, Mount
 
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER, UNSAFE_METHODS, issue_token
+from aiad.auth.roles import Role
 from aiad.auth.session import PUBLIC_PATHS, SESSION_COOKIE, SessionInfo, hash_session_id
 from aiad.config import Settings
 from aiad.main import create_app
@@ -22,14 +24,21 @@ SID = "session-one"
 # Keep this empty unless the route has its own protection (for example a webhook signature).
 EXEMPT: dict[tuple[str, str], str] = {}
 
-# Known gaps: route -> bug key. Each one is an xfail(strict=True) case below.
+# Known gaps: route -> bug key. Each runs as a strict xfail case below; a fixed gap fails the run.
 KNOWN_GAPS: dict[tuple[str, str], str] = {}
+
+# The messages csrf_violation returns. A role-guard 403 has another detail and does not count.
+CSRF_REASONS = {
+    "The Origin header is missing or not allowed.",
+    "The CSRF token is missing or does not match.",
+    "The CSRF token is not valid for this session.",
+}
 
 
 async def _lookup(h: bytes) -> SessionInfo | None:
-    return (
-        SessionInfo("code-invention", "u-1", ("management",)) if h == hash_session_id(SID) else None
-    )
+    # Every role, so no role guard can answer 403 before the CSRF check runs.
+    roles = tuple(role.value for role in Role)
+    return SessionInfo("code-invention", "u-1", roles) if h == hash_session_id(SID) else None
 
 
 def _app() -> FastAPI:
@@ -91,31 +100,43 @@ async def test_req068_every_state_changing_route_is_under_the_guarded_prefix() -
     assert outside == []
 
 
+def _attempts(good: str) -> dict[str, tuple[dict[str, str], dict[str, str]]]:
+    session = {SESSION_COOKIE: SID}
+    return {
+        "no token": ({"Origin": ORIGIN}, session),
+        "token in header only": ({"Origin": ORIGIN, CSRF_HEADER: good}, session),
+        "token without origin": ({CSRF_HEADER: good}, {**session, CSRF_COOKIE: good}),
+        "wrong origin with a valid token pair": (
+            {"Origin": "https://evil.test", CSRF_HEADER: good},
+            {**session, CSRF_COOKIE: good},
+        ),
+        "cookie only, no header": ({"Origin": ORIGIN}, {**session, CSRF_COOKIE: good}),
+    }
+
+
+def _cases() -> list[ParameterSet]:
+    cases: list[ParameterSet] = []
+    for key in state_changing_routes(_app()):
+        if key in EXEMPT or not key[1].startswith("/api/"):
+            continue
+        marks = (
+            [pytest.mark.xfail(strict=True, reason=f"known gap {KNOWN_GAPS[key]}")]
+            if key in KNOWN_GAPS
+            else []
+        )
+        cases.append(pytest.param(*key, marks=marks, id=f"{key[0]} {key[1]}"))
+    return cases
+
+
 @pytest.mark.req("REQ-068")
-async def test_req068_every_state_changing_route_returns_403_without_csrf() -> None:
-    app = _app()
+@pytest.mark.parametrize(("method", "path"), _cases())
+async def test_req068_every_state_changing_route_returns_a_csrf_403(method: str, path: str) -> None:
     good = issue_token(SECRET, hash_session_id(SID))
     failures = []
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as c:
-        for method, path in state_changing_routes(app):
-            if (method, path) in EXEMPT or not path.startswith("/api/"):
-                continue
-            url = _concrete(path)
-            attempts = {
-                "no token": ({"Origin": ORIGIN}, {SESSION_COOKIE: SID}),
-                "token in header only": (
-                    {"Origin": ORIGIN, CSRF_HEADER: good},
-                    {SESSION_COOKIE: SID},
-                ),
-                "token without origin": (
-                    {CSRF_HEADER: good},
-                    {SESSION_COOKIE: SID, CSRF_COOKIE: good},
-                ),
-            }
-            for name, (headers, cookies) in attempts.items():
-                r = await c.request(method, url, headers=headers, cookies=cookies, json={})
-                if (method, path) in KNOWN_GAPS:
-                    continue
-                if r.status_code != 403:
-                    failures.append(f"{method} {path} {name}: {r.status_code}")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_app()), base_url=ORIGIN) as c:
+        for name, (headers, cookies) in _attempts(good).items():
+            r = await c.request(method, _concrete(path), headers=headers, cookies=cookies, json={})
+            detail = r.json().get("detail") if r.status_code == 403 else None
+            if detail not in CSRF_REASONS:
+                failures.append(f"{name}: {r.status_code} {detail}")
     assert failures == []

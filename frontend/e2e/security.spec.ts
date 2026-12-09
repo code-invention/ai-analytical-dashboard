@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The API is mocked (fake IdP: the sign-in already happened); the preview server only serves the SPA.
-// The only cookie the browser holds is the httpOnly session cookie, as the backend sets it.
-// The real name has a __Host- prefix, which a browser accepts only over https; the test serves http.
+// Known limit: the repository has no fake IdP, so this spec runs against a mocked API; the preview server only serves the SPA.
+// It checks what the SPA itself does: where it keeps data (storage, IndexedDB, caches, URL, document.cookie).
+// The real cookie attributes and API responses are covered by the backend tests
+// `backend/tests/auth/test_login.py` (session cookie: httpOnly, Secure, SameSite) and `backend/tests/auth/test_csrf.py`.
+// The real session cookie name has a __Host- prefix, which a browser accepts only over https; the test serves http.
 const SESSION_COOKIE = "aiad_session";
 const tenant = { id: "t1", name: "Tenant One", roles: ["management"] };
 const me = {
@@ -15,25 +17,16 @@ const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:4173";
 const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]+/;
 const TOKEN_KEY = /(access|refresh|id)[_-]?token/i;
 
-async function signIn(page: Page, bodies: string[]) {
-  await page
-    .context()
-    .addCookies([
-      {
-        name: SESSION_COOKIE,
-        value: "opaque-session-id",
-        url: baseUrl,
-        httpOnly: true,
-        sameSite: "Lax",
-      },
-    ]);
-  page.on("response", async (r) => {
-    if (!new URL(r.url()).pathname.startsWith("/api/")) return;
-    // The page can close while a body loads; that response is then not inspected.
-    const text = await r.text().catch(() => "");
-    const headers = await r.allHeaders().catch(() => ({}));
-    bodies.push(text + JSON.stringify(headers));
-  });
+async function signIn(page: Page) {
+  await page.context().addCookies([
+    {
+      name: SESSION_COOKIE,
+      value: "opaque-session-id",
+      url: baseUrl,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
   await page.route("**/api/auth/csrf", (route) =>
     route.fulfill({ json: { token: "nonce.mac" } }),
@@ -46,27 +39,26 @@ async function signIn(page: Page, bodies: string[]) {
   );
 }
 
-test("[REQ-068] [REQ-050] after login only the httpOnly session cookie exists and JS cannot read it", async ({
+test("[REQ-068] [REQ-050] after login every cookie is httpOnly and JS cannot read any", async ({
   page,
   context,
 }) => {
-  await signIn(page, []);
+  await signIn(page);
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "Account menu" }),
   ).toBeVisible();
   const cookies = await context.cookies();
-  expect(cookies.map((c) => c.name)).toEqual([SESSION_COOKIE]);
+  expect(cookies.length).toBeGreaterThan(0);
   expect(cookies.every((c) => c.httpOnly)).toBe(true);
   expect(await page.evaluate(() => document.cookie)).toBe("");
 });
 
-test("[REQ-068] [REQ-050] after login no token is in storage, cookies or API responses", async ({
+test("[REQ-068] [REQ-050] after login no token is in storage, IndexedDB, caches or cookies", async ({
   page,
   context,
 }) => {
-  const bodies: string[] = [];
-  await signIn(page, bodies);
+  await signIn(page);
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "Account menu" }),
@@ -89,11 +81,6 @@ test("[REQ-068] [REQ-050] after login no token is in storage, cookies or API res
   const cookieDump = JSON.stringify(await context.cookies());
   expect(cookieDump).not.toMatch(JWT);
   expect(cookieDump).not.toMatch(TOKEN_KEY);
-  expect(bodies.length).toBeGreaterThan(0);
-  for (const body of bodies) {
-    expect(body).not.toMatch(JWT);
-    expect(body).not.toMatch(TOKEN_KEY);
-  }
   const html = await page.content();
   expect(html).not.toMatch(JWT);
 });
@@ -101,7 +88,7 @@ test("[REQ-068] [REQ-050] after login no token is in storage, cookies or API res
 test("[REQ-068] the page URL never carries a token after login", async ({
   page,
 }) => {
-  await signIn(page, []);
+  await signIn(page);
   await page.goto("/?view=week");
   await expect(
     page.getByRole("button", { name: "Account menu" }),
