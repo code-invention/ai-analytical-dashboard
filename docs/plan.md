@@ -754,7 +754,7 @@ Sprint 3 started on 2026-12-09 (Tech Lead signal). This section adds the briefs 
 | [AIAD-418](tasks/AIAD-418.md) | bug | Shared Dialog: focus ring, first focus, footer at 200% | frontend | low | M | 180 | 1.0M | none |
 | [AIAD-419](tasks/AIAD-419.md) | task | One `ToastProvider` in the app shell | frontend | low | M (was S) | 200 | 1.0M | none |
 | [AIAD-420](tasks/AIAD-420.md) | bug | Client mapping: focus and message after a failed Create client | frontend | low | M | 170 | 1.0M | none |
-| [AIAD-421](tasks/AIAD-421.md) | bug | Client mapping dialogs: focus, link dialog mount, name length, 200% screenshots | frontend | low | M | 230 | 1.3M | AIAD-418 |
+| [AIAD-421](tasks/AIAD-421.md) | bug | Client mapping dialogs: focus, link dialog mount, name length, 200% screenshots | frontend | low | M | 230 | 1.0M (was 1.3M; see the last section) | AIAD-418 |
 | [AIAD-422](tasks/AIAD-422.md) | bug | Data sources and Review clients review gaps | frontend | low | M | 220 | 1.0M | AIAD-419 |
 | [AIAD-423](tasks/AIAD-423.md) | bug | Connect dialog: TeamOS preselection, Finish, test gaps | frontend | medium (was high) | S (was M) | 110 | 0.5M | none |
 | [AIAD-424](tasks/AIAD-424.md) | bug | TeamOS text checks: "@" cells, Team table read stop, idempotence, markers | backend | high | M | 160 | 1.3M | none |
@@ -832,7 +832,7 @@ Changes in the items:
 | 2915 | AIAD-418 | frontend | low | M | 1.0M | 14.9M | 19.4M | — |
 | 2916 | AIAD-419 | frontend | low | M | 1.0M | 15.9M | 20.4M | — |
 | 2917 | AIAD-420 | frontend | low | M | 1.0M | 16.9M | 21.4M | — |
-| 2918 | AIAD-421 | frontend | low | M | 1.3M | 18.2M | 22.7M | AIAD-418 |
+| 2918 | AIAD-421 | frontend | low | M | 1.0M (was 1.3M) | 18.2M | 22.7M | AIAD-418 |
 | 2919 | AIAD-422 | frontend | low | M | 1.0M | 19.2M | 23.7M | AIAD-419 |
 | 2920 | AIAD-423 | frontend | medium | S | 0.5M | 19.7M | 24.2M | — |
 | 2921 | AIAD-424 | backend | high | M | 1.3M | 21.0M | 25.5M | — |
@@ -955,3 +955,45 @@ The Tech Lead decides the cap, the pause and the cut line.
 | AIAD-381 changes `connectors.py` and the credential tests that AIAD-439, 434, 401 and 412 change too | Merge conflicts | AIAD-439 depends on AIAD-381 and AIAD-434 on AIAD-439; the batch pick keeps the Connector API line apart |
 | Open decisions on AIAD-193 (export filter and sort) and AIAD-437 (what "large" means, where the parameters live) | AIAD-193, 436, 437 and 438 wait; AIAD-193 can grow from S to M | The Orchestrator asks the Tech Lead early; the briefs carry the recommendations; AIAD-437 and AIAD-438 are cut candidates |
 | Forecast error (±30%) | The high case passes the 48M pause | The cut line above; the Orchestrator reports the measured spend at each batch |
+
+## Sprint 3 continuous run (Tech Lead 2026-12-09)
+
+### Standing instruction (Tech Lead 2026-12-09, main session)
+
+- Build every open `sprint-3` task in one continuous run, with up to 4 tasks in flight.
+- For each open decision, the Orchestrator takes its own recommendation, records it on the item, and reports it in the sprint status and in the sprint review.
+- These stay with the Tech Lead: the Tech Lead merge paths, `main`, Production, and every change of the sandbox, the hooks and the permissions.
+
+### Tech Lead answers (2026-12-09)
+
+- The Sprint 3 token cap goes up by 30M (PR #339).
+- The Claude and GitHub connectors are not needed now. Code Invention does not use Jira or HubSpot. Other tenants need HubSpot. So AIAD-189, AIAD-190 and AIAD-226 leave sprint 3 (PR #340). AIAD-200 stays in sprint 3 (Orchestrator decision, because other tenants need HubSpot).
+- The tasks behind external work (AIAD-384, AIAD-385, AIAD-213 and AIAD-214) are built now with synthetic fixtures. The step in the real environment stays on the external items AIAD-380, AIAD-150 and AIAD-216. For AIAD-213, the Staging run with the management question set moves to the new external item AIAD-448 (it depends on AIAD-213 and AIAD-150).
+- AIAD-214 also depends on AIAD-99 (external). Its PR is built and reviewed now. It merges only after AIAD-99 is done.
+- A Dev deploy that fails only in the eval step gets one rerun. If the app is healthy, the merges go on.
+
+### Orchestrator decisions under the instruction
+
+- AIAD-435: option (a), keep `autocomplete="new-password"` on the secret field.
+- AIAD-193: option (a), the export carries the table filter and sort (S → M, see the AIAD-193 brief).
+- AIAD-426 is not an Orchestrator decision. It stays open for the Tech Lead, because option (a) needs a change request for REQ-030.
+
+### Follow-ups of the 2026-12-09 reviews (planning PR of 2026-12-09)
+
+| Rank | Key | Type | Title (short) | Lane | Risk | Est. | ≈ tokens | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2906.8 | [AIAD-441](tasks/AIAD-441.md) | bug | Flaky E2E grid drag test: wait until the grid item stops moving (starts next) | frontend | low | S | 0.5M | ready |
+| 2908.6 | [AIAD-442](tasks/AIAD-442.md) | bug | Manage panel: old error, Escape in a confirm step, Close, run list refresh (PR #331) | frontend | medium | M | 1.0M | ready |
+| 2908.7 | [AIAD-443](tasks/AIAD-443.md) | bug | Standard dashboards at a tenant switch; share test teardown (PR #332) | backend | high | S | 0.6M | ready |
+| 3047 | [AIAD-440](tasks/AIAD-440.md) | task | Updating cue on dashboard widgets (PR #326; label `sprint-3` added) | frontend | low | S | 0.5M | backlog (promote) |
+| 3231 | AIAD-448 | task | External: management question set on Staging (Tech Lead and IT Operations) | qa | high | S | — | backlog |
+| 3255 | [AIAD-444](tasks/AIAD-444.md) | task | Dry backup and restore on a real PostgreSQL 16; CI shellcheck (PR #329; the Tech Lead pushes) | devops | high | M | 1.3M | backlog (promote) |
+
+- Planned use: ≈3.9M for the four new agent items and AIAD-440, ≈2.5M to 2.8M at the sprint-2 ratio (0.65 to 0.73). AIAD-421 drops from ≈1.3M to ≈1.0M (M, risk:low rate; PR #327 review). Net change: ≈+3.6M planned. The cumulative columns of the start-order table above are not recomputed.
+- Not in a sprint (nits, no brief): AIAD-445 (project mapping header, PR #336), AIAD-446 (sync worker test order and log, PR #335 and PR #328), AIAD-447 (`seed_credentials` base URL guard, PR #337).
+- Folded into existing items: the EU-region command of the backup runbook goes to AIAD-222 (PR #329, finding 1).
+- AIAD-328 is deleted: AIAD-441 replaces it, and its Vitest note goes to AIAD-342.
+- The CI logs of the three failed runs also print "✘" for `frontend/e2e/screens/aiad-325.spec.ts:227`. That test has `test.fail()` (known gap, AIAD-339). It is an expected failure, not a flake: each run summary counts only `grid.spec.ts:81` as failed.
+- Moved to `ready` by hand (brief exists, no open dependency): AIAD-213 (Tech Lead decision above), AIAD-433 (brief text fixed first), AIAD-441, AIAD-442 and AIAD-443.
+- Planner fixes: the neutral `none` text in the AIAD-433 brief; REQ-066 and REQ-053 in the AIAD-437 brief; risk:high in the AIAD-382 brief; the AIAD-400 brief names every unstable injection case; REQ-095 says that "Pause sync" is one click and that "Confirm the cleanup" has a confirm step.
+- Shared files: AIAD-442 is in the Data sources page line; AIAD-440 is in the Table widget line (with AIAD-436 and AIAD-438); AIAD-444 changes `.github/workflows/ci.yml` and merges as a batch of one.

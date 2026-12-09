@@ -16,6 +16,7 @@
 - Design: `docs/architecture.md` (§2 components, §3 data model and RLS, §5 connectors and queue, §6 agent, §7 NFRs, §8 security, §12 env vars) and the ADRs above.
 - Repository layout (fixed in Sprint 1 scaffold tasks): `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/` (Compose, VM scripts), `eval/cases/` (synthetic evaluation set).
 - Document the operator CLI commands that run as `aiad_owner` (BYPASSRLS) during tenant onboarding: `aiad tenant-groups set` (AIAD-124) and `aiad excluded-pages import <tenant> <file>` (AIAD-135: one `<pageId>` per line, `#` comments and blank lines skipped; a line with text after the page ID is rejected (exit 1); exit 1 for an unknown tenant, a bad line or a file with no page IDs; exit 2 for an empty tenant).
+- `docs/runbook/backup-restore.md` exists since AIAD-215 (PR #329). Its install step (line 26) asks for an EU-region check of the backup bucket but gives no command. Add it: `aws s3api get-bucket-location --bucket <bucket>` (with `--endpoint-url "$BACKUP_ENDPOINT_URL"` when that variable is set), and list the values that count as EU (for AWS a `LocationConstraint` that starts with `eu-`; for another S3 provider, its EU region names from its documentation). Source: PR #329 review (APPROVE on e099a301), finding 1; added 2026-12-09.
 - Read first: `CLAUDE.md`, `project/project.yaml`; standards: the `engineering-standards` skill.
 
 ## Constraints
@@ -28,6 +29,7 @@
 
 ## Done when
 - [ ] Given the runbook, when IT Operations walks through a restore with it, then it succeeds without other sources (REQ-074).
+- [ ] `docs/runbook/backup-restore.md` gives the command for the EU-region check of the backup bucket and the values that count as EU (REQ-079, REQ-061).
 - [ ] Tests: Docs review by IT Operations. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-065")`, or `REQ-065` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `test -f docs/runbook/README.md && grep -q "restore" docs/runbook/backup-restore.md`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
