@@ -41,3 +41,4 @@ Decision before start (Tech Lead, added 2026-12-09): does the export request car
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review (PR #342)
 - 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): The server owns the sort rules (table_rules.py); AIAD-436 and AIAD-438 got required frontend criteria so that the browser sort follows them, and the Export button stayed hidden until AIAD-436. Orchestrator decision under the Tech Lead standing instruction of 2026-12-09 (PR #342).

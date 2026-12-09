@@ -14,7 +14,7 @@ excluded list, not when it is a child of one. Only the target page ID is kept, n
 """
 
 import hashlib
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
@@ -184,14 +184,10 @@ def _section_field(heading: str) -> str | None:
     return None
 
 
-def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
-    """The three text sections of a project page body (REQ-005).
-
-    A section starts at a heading with a known name and ends at the next heading. Paragraph
-    text is kept; a list item is one line that starts with "- ". Other blocks and nested
-    children are ignored. A missing or empty section is None.
-    """
-    lines: dict[str, list[str]] = {}
+def _section_items(
+    blocks: Sequence[Mapping[str, Any]],
+) -> Iterator[tuple[str, Mapping[str, Any], str]]:
+    """The text blocks inside a known section, as (field, block, text), in page order."""
     current: str | None = None
     for block in blocks:
         kind = str(block.get("type"))
@@ -199,14 +195,58 @@ def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
         text = plain_text(body.get("rich_text")) if isinstance(body, Mapping) else None
         if kind in HEADINGS:
             current = _section_field(text or "")
-            if current is not None:
-                lines.setdefault(current, [])
         elif current is not None and kind in _TEXT_BLOCKS and text:
-            if kind in _LIST_ITEMS:
-                # Continuation lines of one item are indented, so the item stays one unit.
-                text = "- " + text.replace(_JOIN, _JOIN + "  ")
-            lines[current].append(text)
-    return {f: clean_section(_JOIN.join(lines.get(f, []))) for f in SECTION_FIELDS}
+            yield current, block, text
+
+
+def nested_parents(blocks: Sequence[Mapping[str, Any]]) -> list[str]:
+    """IDs of the list items inside a known section that have nested children (REQ-005)."""
+    ids = []
+    for _, block, _ in _section_items(blocks):
+        child_id = source_id(block.get("id"))
+        if block.get("type") in _LIST_ITEMS and block.get("has_children") is True and child_id:
+            ids.append(child_id)
+    return ids
+
+
+def page_sections(
+    blocks: Sequence[Mapping[str, Any]],
+    children: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+) -> dict[str, str | None]:
+    """The three text sections of a project page body (REQ-005).
+
+    A section starts at a heading with a known name and ends at the next heading. Paragraph
+    text is kept; a list item is one line that starts with "- ". `children` maps the ID of a
+    list item to its child blocks (one level): a nested list item is a line that starts with
+    two spaces and "- ", a nested paragraph a line that starts with two spaces. Other blocks
+    and deeper levels are ignored. A missing or empty section is None.
+    """
+    lines: dict[str, list[str]] = {f: [] for f in SECTION_FIELDS}
+    for field, block, text in _section_items(blocks):
+        if block.get("type") in _LIST_ITEMS:
+            # Continuation lines of one item are indented, so the item stays one unit.
+            lines[field].append("- " + text.replace(_JOIN, _JOIN + "  "))
+            lines[field].extend(
+                _nested_lines((children or {}).get(source_id(block.get("id")) or ""))
+            )
+        else:
+            lines[field].append(text)
+    return {f: clean_section(_JOIN.join(lines[f])) for f in SECTION_FIELDS}
+
+
+def _nested_lines(blocks: Sequence[Mapping[str, Any]] | None) -> list[str]:
+    out = []
+    for block in blocks or []:
+        kind = str(block.get("type"))
+        body = block.get(kind)
+        text = plain_text(body.get("rich_text")) if isinstance(body, Mapping) else None
+        if kind not in _TEXT_BLOCKS or not text:
+            continue
+        if kind in _LIST_ITEMS:
+            out.append("  - " + text.replace(_JOIN, _JOIN + "    "))
+        else:
+            out.append("  " + text.replace(_JOIN, _JOIN + "  "))
+    return out
 
 
 def team_table(rows: Sequence[Mapping[str, Any]], has_header: bool) -> list[dict[str, Any]] | None:
