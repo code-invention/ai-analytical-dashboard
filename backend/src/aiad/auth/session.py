@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import structlog
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -23,6 +24,8 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from aiad.auth.csrf import csrf_violation
 from aiad.tenancy.context import TenantContext
+
+log = structlog.get_logger()
 
 SESSION_COOKIE = "__Host-aiad_session"
 LOGIN_COOKIE = "__Host-aiad_login"
@@ -154,15 +157,23 @@ async def create_login_session(
         ).first()
         if row is None:
             return None
-        # The function reads the session context, so set it for this transaction first.
-        await conn.execute(
-            text(
-                "SELECT set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true),"
-                " set_config('app.roles', :r, true)"
-            ),
-            {"t": str(row.out_tenant_id), "u": str(row.out_user_id), "r": ",".join(row.out_roles)},
-        )
-        await conn.execute(text("SELECT app.share_prebuilt_dashboards()"))
+        # The share must never fail the sign-in; the savepoint keeps the session row on error.
+        try:
+            async with conn.begin_nested():
+                await conn.execute(
+                    text(
+                        "SELECT set_config('app.tenant_id', :t, true),"
+                        " set_config('app.user_id', :u, true), set_config('app.roles', :r, true)"
+                    ),
+                    {
+                        "t": str(row.out_tenant_id),
+                        "u": str(row.out_user_id),
+                        "r": ",".join(row.out_roles),
+                    },
+                )
+                await conn.execute(text("SELECT app.share_prebuilt_dashboards()"))
+        except Exception as error:
+            log.warning("prebuilt_share_failed", error_class=type(error).__name__)
     return _info(row)
 
 

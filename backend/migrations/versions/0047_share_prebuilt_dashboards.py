@@ -39,6 +39,7 @@ BEGIN
   FROM app.dashboard d
   JOIN app.user_account o ON o.tenant_id = d.tenant_id AND o.user_id = d.owner_id
   JOIN app.user_account u ON u.tenant_id = d.tenant_id AND u.user_id = v_user
+    AND 'management' = ANY(u.roles)
   WHERE d.tenant_id = v_tenant AND o.entra_object_id = 'system:prebuilt-dashboards'
     AND d.owner_id <> v_user
   ON CONFLICT DO NOTHING;

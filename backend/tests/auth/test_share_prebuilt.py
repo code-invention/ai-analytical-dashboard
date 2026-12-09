@@ -26,6 +26,14 @@ def prebuilt(migrated_url: str) -> Iterator[str]:  # noqa: F811
     """Both standard dashboards of the tenant, owned by the system user, plus an admin group."""
     owner = create_engine(migrated_url)
     with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email,"
+                " roles) VALUES (:t, 'share-owner', 'O', 'o@example.invalid', '{}')"
+                " ON CONFLICT DO NOTHING"
+            ),
+            {"t": TENANT},
+        )
         owner_id = c.scalar(
             text(
                 "INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email,"
@@ -42,14 +50,38 @@ def prebuilt(migrated_url: str) -> Iterator[str]:  # noqa: F811
             )
         c.execute(
             text(
-                "INSERT INTO app.tenant_group_map VALUES (:t, 'g-admin', 'admin')"
+                "INSERT INTO app.tenant_group_map VALUES (:t, 'g-share-admin', 'admin')"
                 " ON CONFLICT DO NOTHING"
             ),
             {"t": TENANT},
         )
+        # Not shareable: an ordinary user's dashboard, and a system dashboard of another tenant.
+        c.execute(
+            text(
+                "INSERT INTO app.dashboard (tenant_id, owner_id, title)"
+                " SELECT :t, user_id, 'Ordinary' FROM app.user_account"
+                " WHERE entra_object_id = 'share-owner'"
+            ),
+            {"t": TENANT},
+        )
+        other = c.scalar(
+            text(
+                "INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email,"
+                " roles) VALUES ('ew-tec', 'system:prebuilt-dashboards', 'P', 'p@system.invalid',"
+                " '{}') ON CONFLICT (tenant_id, entra_object_id) DO UPDATE SET display_name = 'P'"
+                " RETURNING user_id"
+            )
+        )
+        c.execute(
+            text(
+                "INSERT INTO app.dashboard (tenant_id, owner_id, title)"
+                " VALUES ('ew-tec', :o, 'Management Overview')"
+            ),
+            {"o": other},
+        )
     yield migrated_url
     with owner.begin() as c:
-        c.execute(text("DELETE FROM app.tenant_group_map WHERE group_object_id = 'g-admin'"))
+        c.execute(text("DELETE FROM app.tenant_group_map WHERE group_object_id = 'g-share-admin'"))
         c.execute(text("DELETE FROM app.user_account WHERE entra_object_id LIKE 'share-%'"))
         c.execute(text("DELETE FROM app.user_account WHERE entra_object_id LIKE 'system:%'"))
     owner.dispose()
@@ -84,7 +116,7 @@ async def test_req052_user_without_management_role_gets_no_share(
     engine: AsyncEngine,  # noqa: F811
     prebuilt: str,
 ) -> None:
-    await _login(engine, "share-a1", "g-admin")
+    await _login(engine, "share-a1", "g-share-admin")
     assert _shares(prebuilt, "share-a1") == 0
 
 
@@ -93,7 +125,7 @@ async def test_req052_direct_call_with_admin_only_session_shares_nothing(
     engine: AsyncEngine,  # noqa: F811
     prebuilt: str,
 ) -> None:
-    await _login(engine, "share-a2", "g-admin")
+    await _login(engine, "share-a2", "g-share-admin")
     owner = create_engine(prebuilt)
     with owner.connect() as c:
         user_id = str(
@@ -125,3 +157,20 @@ async def test_req052_worker_role_cannot_execute_the_function(prebuilt: str) -> 
                 await conn.scalar(text("SELECT app.share_prebuilt_dashboards()"))
     finally:
         await worker.dispose()
+
+
+@pytest.mark.req("REQ-094")
+async def test_req094_failing_share_does_not_fail_the_sign_in(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,
+) -> None:
+    owner = create_engine(prebuilt)
+    with owner.begin() as c:
+        c.execute(text("ALTER FUNCTION app.share_prebuilt_dashboards() RENAME TO share_broken"))
+    try:
+        await _login(engine, "share-m2", "g-mgmt")
+    finally:
+        with owner.begin() as c:
+            c.execute(text("ALTER FUNCTION app.share_broken() RENAME TO share_prebuilt_dashboards"))
+        owner.dispose()
+    assert _shares(prebuilt, "share-m2") == 0
