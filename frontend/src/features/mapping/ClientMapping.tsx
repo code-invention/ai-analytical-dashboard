@@ -422,7 +422,7 @@ function ClientMappingScreen() {
           </div>
         )}
       </section>
-      {linking && clients.isSuccess && (
+      {linking && clients.data && (
         <LinkDialog
           record={linking}
           clients={clients.data}

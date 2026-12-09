@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import {
@@ -25,11 +25,14 @@ interface Props {
 export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
   const [name, setName] = useState(client.name);
   const [error, setError] = useState<string | null>(null);
+  // A 403 or a 5xx is not an error of the field: it shows as an alert of the dialog.
+  const [alert, setAlert] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const rename = useRenameClient();
 
   // A field error moves the focus to the field, also on a second submit of the same input.
   const invalid = (message: string) => {
+    setAlert(null);
     setError(message);
     input.current?.focus();
   };
@@ -43,8 +46,10 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return invalid(s.nameRequired);
-    if (trimmed.length > 200) return invalid(s.nameTooLong);
+    // The API counts code points, not UTF-16 code units.
+    if ([...trimmed].length > 200) return invalid(s.nameTooLong);
     setError(null);
+    setAlert(null);
     rename.mutate(
       { id: client.id, name: trimmed },
       {
@@ -52,7 +57,9 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
         onError: (err) => {
           const status = err instanceof ApiError ? err.status : 0;
           if (status === 404) return onGone();
-          invalid(status === 409 ? s.renameNameTaken : status === 422 ? s.nameRequired : s.failed);
+          if (status === 409) return invalid(s.renameNameTaken);
+          if (status === 422) return invalid(s.nameRequired);
+          setAlert(s.failed);
         },
       },
     );
@@ -95,6 +102,11 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
             {error}
           </p>
         )}
+        {alert && (
+          <p role="alert" className="mt-2 text-caption text-error-fg">
+            {alert}
+          </p>
+        )}
       </form>
     </Dialog>
   );
@@ -103,6 +115,12 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
 export function DeleteDialog({ client, onClose, onDone, onGone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const remove = useDeleteClient();
+  const confirm = useRef<HTMLButtonElement>(null);
+
+  // The button is disabled while the request runs, so the browser drops its focus: put it back after the error.
+  useEffect(() => {
+    if (error) confirm.current?.focus();
+  }, [error]);
 
   // A close during the request would drop the result callbacks.
   const close = () => {
@@ -120,14 +138,16 @@ export function DeleteDialog({ client, onClose, onDone, onGone }: Props) {
             {s.cancel}
           </Button>
           <Button
+            ref={confirm}
             variant="danger"
             loading={remove.isPending}
-            onClick={() =>
+            onClick={() => {
+              setError(null);
               remove.mutate(client.id, {
                 onSuccess: () => onDone(s.deleted(client.name)),
                 onError: (err) => (err instanceof ApiError && err.status === 404 ? onGone() : setError(s.failed)),
-              })
-            }
+              });
+            }}
           >
             {s.delete}
           </Button>
@@ -157,12 +177,15 @@ interface LinkProps {
 export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkProps) {
   const [clientId, setClientId] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // A 403 or a 5xx is not an error of the field: it shows as an alert of the dialog.
+  const [alert, setAlert] = useState<string | null>(null);
   const select = useRef<HTMLSelectElement>(null);
   const link = useLinkRecord();
   const sorted = [...clients].sort((a, b) => a.name.localeCompare(b.name));
 
   // A field error moves the focus to the field, also on a second submit of the same input.
   const invalid = (message: string) => {
+    setAlert(null);
     setError(message);
     select.current?.focus();
   };
@@ -177,6 +200,7 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
     const client = clients.find((c) => c.id === clientId);
     if (!client) return invalid(s.clientRequired);
     setError(null);
+    setAlert(null);
     link.mutate(
       { clientId: client.id, record },
       {
@@ -187,7 +211,8 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
           if (status === 409) return onStale(s.alreadyLinked);
           if (status === 404 && title === 'Source record not found') return onStale(s.linkRecordGone);
           if (status === 404) return onStale(s.linkClientGone);
-          invalid(status === 422 ? s.linkInvalid : s.failed);
+          if (status === 422) return invalid(s.linkInvalid);
+          setAlert(s.failed);
         },
       },
     );
@@ -235,6 +260,11 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
         {error && (
           <p id="link-client-error" role="alert" className="mt-1.5 text-caption text-error-fg">
             {error}
+          </p>
+        )}
+        {alert && (
+          <p role="alert" className="mt-2 text-caption text-error-fg">
+            {alert}
           </p>
         )}
       </form>
