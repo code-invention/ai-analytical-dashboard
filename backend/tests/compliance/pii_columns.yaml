@@ -39,11 +39,14 @@ personal:
   core.person.role: "`core.person`"
   core.person_identity.email: "`core.person_identity`"
   curated.v_client_360_hours.person_name: "`core.person`"
+  curated.v_dataset_rows.data: "`core.dataset_row`"
   curated.v_knowledge_chunk.content: "`core.document_chunk`"
   curated.v_knowledge_chunk.embedding: "`core.document_chunk`"
   curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
   raw.record.payload: "`raw.record`"
 reviewed_not_personal:
+  - curated.v_dataset.name
+  - curated.v_dataset_rows.dataset_name
   - app.ai_cap.monthly_cost_cap_usd
   - app.audit_event.cost_usd
   - app.audit_event.tool_name

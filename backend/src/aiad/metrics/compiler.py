@@ -6,6 +6,7 @@ parameters, never inside the statement text (OWASP A03).
 
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -108,6 +109,7 @@ class Compiled:
     params: dict[str, Any]
     columns: list[dict[str, str]]
     notes: list[str] = field(default_factory=list)
+    dataset: str | None = None  # the dataset id of a dataset query; `metric` is empty then
 
 
 def _ids(name: str, value: Any) -> list[str]:
@@ -154,12 +156,54 @@ def _compile_snapshot(
     return Compiled(str(query.metric), sql, {"tenant_id": tenant_id}, columns, notes)
 
 
-def compile_query(
-    query: WidgetQuery, tenant_id: str, global_filters: GlobalFilters | None = None
+# A dataset widget shows at most this many rows (REQ-049).
+DATASET_ROW_LIMIT = 1000
+
+
+def _compile_dataset(
+    query: WidgetQuery,
+    tenant_id: str,
+    g: GlobalFilters,
+    columns: Sequence[dict[str, str]] | None,
 ) -> Compiled:
+    """The rows of one dataset in the order of the file. Column names are bind parameters."""
+    if query.dimensions or query.filters or query.time_range or query.compare_to:
+        raise CompileError("a dataset query takes no dimension, filter, time_range or compare_to")
+    if columns is None:
+        raise CompileError("unknown dataset")
+    params: dict[str, Any] = {
+        "tenant_id": tenant_id,
+        "dataset": query.dataset,
+        "limit": DATASET_ROW_LIMIT,
+    }
+    select = []
+    for n, column in enumerate(columns):
+        params[f"k{n}"] = column["name"]
+        select.append(f"data -> CAST(:k{n} AS text) AS c{n}")
+    notes = [
+        f"filter_not_applicable:{n}"
+        for n, on in (("date", g.date_from or g.date_to), ("client", g.client_ids))
+        if on
+    ]
+    sql = (
+        f"SELECT {', '.join(select)} FROM curated.v_dataset_rows"  # noqa: S608
+        " WHERE tenant_id = :tenant_id AND dataset_id = CAST(:dataset AS uuid)"
+        " ORDER BY row_number LIMIT :limit"
+    )
+    shown = [{"name": c["name"], "type": c["type"]} for c in columns]
+    return Compiled("", sql, params, shown, notes, dataset=query.dataset)
+
+
+def compile_query(
+    query: WidgetQuery,
+    tenant_id: str,
+    global_filters: GlobalFilters | None = None,
+    dataset_columns: Sequence[dict[str, str]] | None = None,
+) -> Compiled:
+    """`dataset_columns` is the mapping of the dataset of a dataset query, read by the caller."""
     g = global_filters or GlobalFilters()
     if query.metric is None:
-        raise CompileError("datasets are not supported yet; set a metric")
+        return _compile_dataset(query, tenant_id, g, dataset_columns)
     if query.metric in DEFERRED:
         raise CompileError(f"metric {query.metric} is deferred (REQ-019)")
     metric = METRICS.get(query.metric)

@@ -11,6 +11,7 @@ lookup from the API process and pass the label on.
 
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -29,6 +30,7 @@ from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
+from aiad.uploads.datasets import Dataset, get_dataset
 
 router = APIRouter(prefix="/api/query", tags=["query"])
 
@@ -88,9 +90,15 @@ async def run_queries(
     g = batch.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     compiled: list[Compiled] = []
+    datasets: dict[str, Dataset | None] = {}
     for n, item in enumerate(batch.items):
+        wanted = item.query.dataset
+        if wanted is not None and wanted not in datasets:
+            datasets[wanted] = await get_dataset(session, context.tenant_id, wanted)
+        found = datasets.get(wanted) if wanted is not None else None
         try:
-            compiled.append(compile_query(item.query, context.tenant_id, filters))
+            columns = None if found is None else found.columns
+            compiled.append(compile_query(item.query, context.tenant_id, filters, columns))
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
 
@@ -100,11 +108,19 @@ async def run_queries(
     versions = await definitions.list_versions(session, context.tenant_id, None)
     summaries: dict[str, dict[str, object]] = {}
     for c in compiled:
+        if c.dataset is not None:
+            continue
         key = METRICS[c.metric].definition_key
         by_key = [v for v in versions if v.key == key]
         summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
     state = {
-        "sync": {s: syncs.get(s) for c in compiled for s in METRICS[c.metric].sources},
+        "sync": {
+            s: syncs.get(s)
+            for c in compiled
+            if c.dataset is None
+            for s in METRICS[c.metric].sources
+        },
+        "datasets": {k: v.uploaded_at for k, v in datasets.items() if v is not None},
         "aggregates": [refresh.last_done, refresh.open_jobs],
         "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
     }
@@ -116,6 +132,9 @@ async def run_queries(
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
         rows = (await session.execute(text(c.sql), c.params)).all()
+        if c.dataset is not None and (found := datasets[c.dataset]) is not None:
+            results.append(_dataset_result(item.widgetId, c, rows, found))
+            continue
         summary = summaries[c.metric]
         results.append(
             {
@@ -136,6 +155,27 @@ async def run_queries(
             }
         )
     return JSONResponse({"results": results}, headers=headers)
+
+
+def _dataset_result(
+    widget_id: str, c: Compiled, rows: Sequence[Any], dataset: Dataset
+) -> dict[str, Any]:
+    """The upload date is the freshness of a dataset (REQ-049); it has no metric definition."""
+    return {
+        "widgetId": widget_id,
+        "columns": c.columns,
+        "rows": jsonable_encoder([list(r) for r in rows]),
+        "freshness": [
+            {
+                "source": dataset.name,
+                "lastSuccessAt": dataset.uploaded_at.isoformat(),
+                "status": "ok",
+            }
+        ],
+        "metricVersion": None,
+        "draftDefinition": False,
+        "filterNotes": c.notes,
+    }
 
 
 class SortBody(_Strict):

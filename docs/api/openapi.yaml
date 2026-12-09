@@ -265,6 +265,9 @@ paths:
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
+        A query with `dataset` returns the mapped columns of that dataset and at most 1000 rows in
+        file order. It takes no dimension, filter or time_range; an unknown dataset returns 422.
+        Its freshness entry holds the dataset name as source and the upload date (REQ-049).
       parameters:
         - { $ref: "#/components/parameters/Csrf" }
         - { name: If-None-Match, in: header, schema: { type: string } }
@@ -864,8 +867,10 @@ paths:
       summary: Confirm the mapping; loads the rows and deletes the original (REQ-047, REQ-077)
       description: >
         One entry per source column. The rows load in one transaction without the dropped
-        columns, then the original file is deleted. A second confirm answers 409. Replacing an
-        existing dataset is REQ-048.
+        columns, then the original file is deleted. A second confirm answers 409. With
+        `replaceDatasetId` the confirm replaces all rows and the mapping of that dataset in the same
+        transaction (REQ-048); an unknown dataset, or one of another tenant, answers 404 and
+        changes nothing.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -897,8 +902,15 @@ paths:
                   properties:
                     id: { type: string, format: uuid }
                     name: { type: string }
-                    uploadedAt: { type: string, format: date-time }
+                    uploadedAt: { type: string, format: date-time, description: Date of the last upload that filled the dataset }
                     rowCount: { type: integer }
+                    columns:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          type: { $ref: "#/components/schemas/ColumnType" }
 
   /api/admin/connectors:
     get:
@@ -2294,6 +2306,7 @@ components:
       type: object
       required: [columns]
       properties:
+        replaceDatasetId: { type: [string, "null"], format: uuid, description: "Dataset to replace on a re-upload (REQ-048). Without it the confirm creates a dataset." }
         columns:
           type: array
           items:

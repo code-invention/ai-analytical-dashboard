@@ -18,6 +18,7 @@ import structlog
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent.guard import CapReachedError
@@ -51,8 +52,12 @@ _LOCK = text(
 _DATASET = text(
     "SELECT core.create_upload_dataset(CAST(:id AS uuid), :name, CAST(:mapping AS jsonb))"
 )
+_REPLACE = text("SELECT core.replace_dataset(CAST(:id AS uuid), CAST(:mapping AS jsonb))")
 _ROWS = text("SELECT core.load_dataset_rows(CAST(:dataset AS uuid), :start, CAST(:rows AS jsonb))")
 _MARK = text("UPDATE app.upload SET file_deleted_at = now() WHERE id = CAST(:id AS uuid)")
+
+
+_NOT_FOUND = "P0002"  # raised by core.replace_dataset
 
 
 class _Conflict(Exception):
@@ -169,9 +174,11 @@ async def _load(
     keep = [(i, n, t) for i, n, t in kept if n is not None and t is not None]
     name = f"{row.file_name.rsplit('.', 1)[0][:80]} ({str(row.id)[:8]})"
     columns = [{"name": n, "type": t} for _, n, t in keep]
-    await session.execute(
-        _DATASET, {"id": dataset_id, "name": name, "mapping": json.dumps({"columns": columns})}
-    )
+    stored = json.dumps({"columns": columns})
+    if body.replaceDatasetId is None:
+        await session.execute(_DATASET, {"id": dataset_id, "name": name, "mapping": stored})
+    else:  # the old rows go in this transaction; a failed load keeps them
+        await session.execute(_REPLACE, {"id": dataset_id, "mapping": stored})
     rows = m.iter_rows(path, row.kind, keep)
     total = 0
     try:
@@ -203,12 +210,16 @@ async def confirm_mapping(
         return problem(422, "Unreadable file", str(error), instance)
     if (message := m.check_confirm(body, len(header))) is not None:
         return problem(422, "Invalid mapping", message, instance)
-    dataset_id = str(uuid.uuid4())
+    dataset_id = str(body.replaceDatasetId or uuid.uuid4())
     try:
         async with tenant_session(request.app.state.engine, context) as session:
             total = await _load(session, context, row, body, path, dataset_id)
     except _Conflict:
         return _gone(instance)
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) != _NOT_FOUND:
+            raise
+        return problem(404, "Dataset not found", "No such dataset to replace.", instance)
     except m.UnreadableFileError as error:
         return problem(422, "Unreadable file", str(error), instance)
     deleted = await _delete_file(request, context, row.id, path)

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
+from uuid import UUID
 
 import structlog
 from openpyxl import load_workbook
@@ -229,6 +230,8 @@ class ConfirmColumn(BaseModel):
 class ConfirmBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     columns: list[ConfirmColumn] = Field(min_length=1, max_length=MAX_COLUMNS)
+    # An existing dataset to replace (REQ-048); without it the confirm creates a new dataset.
+    replaceDatasetId: UUID | None = None  # noqa: N815
 
 
 def check_confirm(body: ConfirmBody, width: int) -> str | None:
