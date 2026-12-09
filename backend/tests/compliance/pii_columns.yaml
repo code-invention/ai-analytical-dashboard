@@ -66,6 +66,7 @@ reviewed_not_personal:
   - core.task.name
   - core.team.name
   - curated.v_client_360_deal.deal_name
+  - curated.v_drill_deal.deal_name
   - curated.v_client_360_delivery.project_name
   - curated.v_client_360_link.link_name
   - curated.v_client_360_teamos.project_name
