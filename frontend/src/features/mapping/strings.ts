@@ -119,5 +119,6 @@ export const projectStrings = {
   projectRequired: 'Choose a project.',
   linked: (record: string, project: string) => `${record} is linked to ${project}.`,
   linkProjectGone: 'This project does not exist anymore. The lists are up to date now.',
+  linkInvalid: 'AIAD cannot link this source project. Choose a project and try again.',
   linkRecordGone: 'This source project does not exist anymore. The lists are up to date now.',
 };

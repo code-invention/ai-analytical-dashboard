@@ -29,6 +29,7 @@ interface Options {
     links: { source: string; sourceId: string; name: string }[];
   }[];
   unlinkedFails?: boolean;
+  decide?: number;
 }
 
 function fakeApi(o: Options = {}) {
@@ -102,7 +103,13 @@ function fakeApi(o: Options = {}) {
       const decide = /link-suggestions\/(\w+)\/(confirm|reject)$/.exec(path);
       if (decide && init?.method === 'POST') {
         calls.push(`POST ${path}`);
-        suggestions = suggestions.filter((x) => x.id !== decide[1]);
+        if (o.decide) return new Response(null, { status: o.decide });
+        const decided = suggestions.find((x) => x.id === decide[1])!;
+        suggestions = suggestions.filter((x) => x !== decided);
+        if (decide[2] === 'confirm')
+          projects = projects.map((p) =>
+            p.id === decided.aiadRecord.id ? { ...p, links: [...p.links, decided.sourceRecord] } : p,
+          );
         return new Response(null, { status: 204 });
       }
       return new Response(null, { status: 404 });
@@ -151,6 +158,8 @@ it('[REQ-017] confirming a project suggestion removes it, says it is linked and 
     }),
   );
   expect(await screen.findByText('Portal Build is linked to Portal Demo.')).toBeInTheDocument();
+  const projectsTable = await screen.findByRole('table', { name: 'AIAD projects with their linked source projects' });
+  await waitFor(() => expect(within(projectsTable).getByText('Portal Build')).toBeInTheDocument());
   expect(await screen.findByText('No link suggestions')).toBeInTheDocument();
   expect(calls).toEqual(['POST /api/admin/link-suggestions/s1/confirm']);
   await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Link suggestions' })).toHaveFocus());
@@ -258,4 +267,25 @@ it('[REQ-017] a non-Admin sees the no-access page', async () => {
   renderPage();
   expect(await screen.findByRole('heading', { name: /Admin|access/i })).toBeInTheDocument();
   expect(screen.queryByText('Link suggestions')).not.toBeInTheDocument();
+});
+
+it('[REQ-017] [REQ-076] a 500 on confirm shows an error, keeps the row and moves the focus to the heading', async () => {
+  fakeApi({ decide: 500 });
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Portal Build to Portal Demo' }));
+  expect(await screen.findByText('The change failed. Try again.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Confirm link of Portal Build to Portal Demo' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Link suggestions' })).toHaveFocus());
+});
+
+it('[REQ-017] a 422 on link says to choose a project, not a client', async () => {
+  fakeApi({ link: { status: 422, title: 'Invalid client' } });
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Link to a project for Mobile Demo' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.selectOptions(within(dialog).getByLabelText('AIAD project'), 'p1');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+  expect(
+    await within(dialog).findByText('AIAD cannot link this source project. Choose a project and try again.'),
+  ).toBeInTheDocument();
 });

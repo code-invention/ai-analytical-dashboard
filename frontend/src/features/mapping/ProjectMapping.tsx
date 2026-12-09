@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleAlert, FolderKanban, Link2 } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -113,18 +113,27 @@ function ProjectMappingScreen() {
   const noProject = projects.isSuccess && projects.data.length === 0;
 
   // The acted row unmounts and takes the focus with it: the heading of its section is stable.
-  const focusHeading = (id: string) => setTimeout(() => document.getElementById(`${id}-heading`)?.focus());
+  const pendingFocus = useRef<string | null>(null);
+  const focusHeading = (id: string) => {
+    pendingFocus.current = id;
+  };
+  // Runs after a closing dialog has given the focus back to its opener, so the heading wins.
+  useEffect(() => {
+    if (!pendingFocus.current || linking) return;
+    document.getElementById(`${pendingFocus.current}-heading`)?.focus();
+    pendingFocus.current = null;
+  });
 
   const done = (message: string, section: string) => {
     setError('');
     toast.success(message);
     focusHeading(section);
   };
-  // A 404 or 409 means another Admin changed the lists: the reload drops the row.
+  // A 404 or 409 means another Admin changed the lists and the reload drops the row; after any failure the heading holds the focus.
   const fail = (err: unknown, conflict: string, gone: string, section: string) => {
     const status = err instanceof ApiError ? err.status : 0;
     setError(status === 409 ? conflict : status === 404 ? gone : m.failed);
-    if (status === 409 || status === 404) focusHeading(section);
+    focusHeading(section);
   };
 
   return (
@@ -168,7 +177,10 @@ function ProjectMappingScreen() {
             return (
               <tr key={sg.id} className="border-t border-border-default">
                 <td className="px-4 py-3">
-                  <SourceTag source={sg.sourceRecord.source} /> <span className="text-label">{record}</span>
+                  <div className="flex items-center gap-2">
+                    <SourceTag source={sg.sourceRecord.source} />
+                    <span className="text-label">{record}</span>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-label">{project}</td>
                 <td className="px-4 py-3 font-mono tabular-nums">{m.confidence(sg.confidence)}</td>
@@ -349,7 +361,7 @@ function ProjectLinkDialog({ record, projects, onClose, onDone }: LinkProps) {
           if (status === 409) return onDone(s.alreadyLinked, true);
           if (status === 404)
             return onDone(title === 'Source record not found' ? s.linkRecordGone : s.linkProjectGone, true);
-          invalid(status === 422 ? m.linkInvalid : m.failed);
+          invalid(status === 422 ? s.linkInvalid : m.failed);
         },
       },
     );
