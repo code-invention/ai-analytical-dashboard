@@ -3,7 +3,7 @@ key: AIAD-389
 type: task
 title: "E2E: connect a source, choose what to sync, start the first import and
   review clients (Chromium and Firefox)"
-status: in_review
+status: done
 parent: AIAD-366
 labels:
   - qa
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-389.md](../../tasks/AIAD-389.md) · Requirements: REQ-08
 - 2026-12-07 (planner): created
 - 2026-12-09 (qa-engineer): backlog -> in_progress
 - 2026-12-09 (qa-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
