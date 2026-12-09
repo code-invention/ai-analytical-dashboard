@@ -307,6 +307,21 @@ async def _purge(
     return PurgeResult(await _delete(session, source, stale), shares, stopped)
 
 
+async def purge_excluded_pages(engine: AsyncEngine, tenant_id: str) -> None:
+    """Delete the stored rows and chunks of the excluded TeamOS pages, with no source request.
+
+    A paused source skips its reconcile, but the purge of an excluded page must not wait for a
+    resume (REQ-057, REQ-077): it needs local data only.
+    """
+
+    async def purge(session: AsyncSession) -> None:
+        excluded = {normalize_page_id(p) for p in (await session.execute(_EXCLUDED)).scalars()}
+        if excluded:
+            await _delete(session, TEAMOS_SOURCE, {e: excluded for e in PAGE_ENTITIES})
+
+    await run_job(engine, tenant_id, purge)
+
+
 async def run_reconcile(
     engine: AsyncEngine,
     tenant_id: str,
@@ -378,6 +393,8 @@ def make_reconcile_handler(
         source = str(job.payload["source"])
         # A job queued before a pause ends here, before any source request (REQ-095).
         if await run_job(engine, job.tenant_id, lambda s: source_paused(s, source)):
+            if source == TEAMOS_SOURCE:
+                await purge_excluded_pages(engine, job.tenant_id)
             return
         try:
             await run_reconcile(
