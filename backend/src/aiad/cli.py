@@ -1,6 +1,7 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
 `aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
-`aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041), `aiad data-status` (REQ-013)."""
+`aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041), `aiad data-status` (REQ-013),
+`aiad freshness-report` (REQ-075)."""
 
 import argparse
 import asyncio
@@ -32,6 +33,7 @@ from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.ops.data_status import data_status
+from aiad.sync.freshness_report import format_report, freshness_report, week_start
 from aiad.synthetic.generator import (
     DEFAULT_SEED,
     EVAL_TENANT,
@@ -176,6 +178,17 @@ async def _data_status() -> int:
         await engine.dispose()
     sys.stdout.write(json.dumps(status, separators=(",", ":")) + "\n")
     return 0
+
+
+async def _freshness_report(iso_week: str) -> int:
+    # aiad_owner: sync_run is under RLS; the command only reads. Exit 1 below the 95% target.
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        report = await freshness_report(engine, iso_week)
+    finally:
+        await engine.dispose()
+    sys.stdout.write(format_report(iso_week, report))
+    return 0 if all(row.meets_target for row in report) else 1
 
 
 NO_CASES_WARNING = "WARNING: no evaluation cases found, eval skipped"
@@ -337,6 +350,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     dashboards.add_argument("tenant")
     commands.add_parser("data-status", help="print sync and data status as one JSON line")
+    freshness = commands.add_parser(
+        "freshness-report", help="weekly freshness per polled source; exit 1 under 95% (REQ-075)"
+    )
+    freshness.add_argument("--week", required=True, help="ISO week such as 2026-W49")
     evaluation = commands.add_parser("eval", help="run the AI evaluation set (REQ-041)")
     sets = ("synthetic", "management")
     evaluation.add_argument("--set", dest="set_name", choices=sets, default="synthetic")
@@ -347,6 +364,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "data-status":
         return asyncio.run(_data_status())
+    if args.command == "freshness-report":
+        try:
+            week_start(args.week)
+        except ValueError as error:
+            parser.error(str(error))
+        return asyncio.run(_freshness_report(args.week))
     if args.command == "eval":
         if args.cases < 0:
             parser.error("--cases must be 0 (all cases) or more")
