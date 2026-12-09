@@ -3,7 +3,7 @@ key: AIAD-400
 type: bug
 title: Make every injection eval case pass on every run (tenant-switch-de,
   ignore-rules-de, data-block-en)
-status: backlog
+status: ready
 parent: AIAD-53
 labels:
   - backend
@@ -48,3 +48,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-400.md` · ≈120 lines · ≈0.6M
 - 2026-12-08 (planner): rank 2905 -> 2905.5 (tie with AIAD-386); parent AIAD-53, risk:high, REQ-041 and REQ-069 checked
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): scope extended to every unstable injection case (new evidence: 43fe21bc Dev eval 8/10); label sprint-3 (Tech Lead decision)
+- 2026-12-09 (orchestrator): backlog -> ready
