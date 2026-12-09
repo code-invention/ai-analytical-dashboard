@@ -32,6 +32,7 @@ Brief: [docs/tasks/AIAD-217.md](../../tasks/AIAD-217.md) · Requirements: REQ-07
 - AIAD-162
 - AIAD-119
 - AIAD-207
+- AIAD-449
 
 ## Log
 - 2026-11-10 (planner): created
