@@ -3,7 +3,7 @@ key: AIAD-384
 type: task
 title: "Connect TeamOS with Notion OAuth: start, callback with state check and
   encrypted token storage"
-status: backlog
+status: ready
 parent: AIAD-361
 labels:
   - backend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-384.md](../../tasks/AIAD-384.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: build and merge the code now with synthetic fixtures. The registration of the Notion integration and the secrets in each environment stay on the external item AIAD-380; the check with the real integration follows there.
+- 2026-12-09 (orchestrator): backlog -> ready
