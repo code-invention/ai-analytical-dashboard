@@ -2,7 +2,7 @@
 key: AIAD-194
 type: task
 title: Add the drill-down API that returns the records behind a widget value
-status: in_review
+status: done
 parent: AIAD-40
 labels:
   - backend
@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-02
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): in_progress -> in_review
 - 2026-12-09 (orchestrator): PR #370
+- 2026-12-09 (orchestrator): Orchestrator decisions under the Tech Lead standing instruction of 2026-12-09 (PR #370): (1) migration 0050 with the record-level views curated.v_drill_time_entry, v_drill_issue and v_drill_deal was added, because aiad_app has no SELECT on core (the brief planned no migration); (2) the PR size of about 575 lines (283 of them tests) is accepted; (3) the views grant SELECT to aiad_app and aiad_ai, as for all curated views (migration 0032, architecture section 3). For the Tech Lead in the sprint review.
+- 2026-12-09 (orchestrator): in_review -> done

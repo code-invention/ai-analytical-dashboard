@@ -76,6 +76,13 @@ const openFor = async (user: ReturnType<typeof userEvent.setup>, name: string) =
   return screen.findByRole('dialog');
 };
 
+it('[REQ-018] [REQ-076] the identities dialog opens with the focus on its heading', async () => {
+  fakeApi();
+  renderPage();
+  const dialog = await openFor(userEvent.setup(), 'Grace Example');
+  expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus();
+});
+
 it('[REQ-018] [REQ-076] lists the unmatched people with their sources and has no axe violation', async () => {
   fakeApi();
   const { container } = renderPage();
