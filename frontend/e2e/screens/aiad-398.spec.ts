@@ -6,9 +6,10 @@ const tenants = [{ id: "t1", name: "Northwind Demo", roles: ["management"] }];
 const sentence =
   "The synthetic portal gives staff one place for requests and status. ";
 const long = sentence.repeat(22).trim().slice(0, 1500);
-const list = Array.from(
-  { length: 30 },
-  (_, i) => `- Criterion ${i + 1} is met`,
+const list = Array.from({ length: 30 }, (_, i) =>
+  i === 0
+    ? "- Criterion 1 is met\n  - Nested check of criterion 1\n  - Second nested check"
+    : `- Criterion ${i + 1} is met`,
 ).join("\n");
 const short = "Fewer manual steps for the demo team.";
 const body = {
@@ -165,4 +166,47 @@ test("[REQ-030] [REQ-076] a keyboard-only walk reaches every Show more button; E
     ).toBeFocused();
   }
   if (browserName !== "firefox") await checkAxe(page);
+});
+
+test("[REQ-030] [REQ-076] a nested list line shows its indent at 1280 px and reflows at 200% zoom with no horizontal scroll", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium screenshots only");
+  for (const [label, viewport, scale] of [
+    ["1280x800", { width: 1280, height: 800 }, 1],
+    // A 1280 px window at 200% zoom has a 640 x 400 CSS pixel viewport (ADR-015).
+    ["200pct", { width: 640, height: 400 }, 2],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport,
+      deviceScaleFactor: scale,
+    });
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/clients/c1");
+    const section = page.getByRole("region", { name: "Projects", exact: true });
+    const criteria = section.getByText("- Criterion 1 is met", {
+      exact: false,
+    });
+    await expect(criteria).toBeVisible();
+    const indent = await criteria.evaluate((el) => {
+      const text = el.textContent ?? "";
+      return {
+        keepsSpaces: text.includes("\n  - Nested check"),
+        wrap: getComputedStyle(el).whiteSpace,
+        // ADR-015: the page keeps a 1280 px minimum; the text itself must not scroll.
+        scrolls: el.scrollWidth > el.clientWidth,
+      };
+    });
+    expect(indent).toEqual({
+      keepsSpaces: true,
+      wrap: "pre-wrap",
+      scrolls: false,
+    });
+    await section.screenshot({
+      path: `test-results/screens/aiad-425-nested-${label}.png`,
+    });
+    await context.close();
+  }
 });
