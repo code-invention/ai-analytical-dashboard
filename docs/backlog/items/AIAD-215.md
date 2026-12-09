@@ -2,7 +2,7 @@
 key: AIAD-215
 type: task
 title: Write the encrypted nightly backup script and the restore procedure
-status: ready
+status: in_progress
 parent: AIAD-73
 labels:
   - devops
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-215.md](../../tasks/AIAD-215.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (devops-engineer): ready -> in_progress
