@@ -4,7 +4,7 @@ type: bug
 title: "TeamOS text checks: drop every cell with an at sign, stop the Team table
   read at 101 rows, make clean_section idempotent and fix the database test
   markers"
-status: backlog
+status: in_progress
 parent: AIAD-42
 labels:
   - backend
@@ -55,3 +55,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-424.md` · ≈160 lines · ≈1.3M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (backend-engineer): backlog -> in_progress
