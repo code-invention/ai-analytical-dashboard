@@ -17,7 +17,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
-from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import LLMResult
 
 from aiad.agent.tools.live_lookup import LOOKUP_TOOLS
@@ -50,12 +50,25 @@ def _summarize(value: object) -> str:
     return text[:MAX_SUMMARY]
 
 
+def _question_text(inputs: object) -> str:
+    """The text of the user's question: the last human message of the root input, not the repr
+    of the message objects. Any other input shape is kept as it was (json)."""
+    messages = inputs.get("messages") if isinstance(inputs, dict) else None
+    if isinstance(messages, list):
+        for m in reversed(messages):
+            if isinstance(m, HumanMessage) and m.content:
+                return _summarize(m.content)
+    return _summarize(inputs)
+
+
 def _last_summarizable(messages: list[BaseMessage]) -> Any:
-    """The last message that is not a result of an unaudited tool (live lookup, knowledge search,
-    entity resolution): those hold personal or source text. A system message is a fixed note of
-    the agent (such as the language note), never what the user or a tool said."""
+    """The last message with text that is not a result of an unaudited tool (live lookup,
+    knowledge search, entity resolution): those hold personal or source text. A system message
+    is a fixed note of the agent (such as the language note), never what the user or a tool said.
+    An AI message without text (a tool-call request) is skipped, so a model call after a tool
+    call still shows the question, never an empty summary."""
     for m in reversed(messages):
-        if isinstance(m, SystemMessage):
+        if isinstance(m, SystemMessage) or not m.content:
             continue
         if isinstance(m, ToolMessage) and m.name in UNAUDITED_RESULTS:
             continue
@@ -139,7 +152,7 @@ class AuditCallback(AsyncCallbackHandler):
     ) -> None:
         if parent_run_id is None and self._root is None:
             self._root = run_id
-            self._begin(run_id, "question", _summarize(inputs))
+            self._begin(run_id, "question", _question_text(inputs))
 
     async def on_chain_end(self, outputs: Any, *, run_id: UUID, **kwargs: Any) -> None:
         await self._finish(run_id, "ok")
