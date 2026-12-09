@@ -2,7 +2,7 @@
 key: AIAD-196
 type: task
 title: Accept CSV and XLSX uploads up to 20 MB for Management users
-status: ready
+status: in_progress
 parent: AIAD-58
 labels:
   - backend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-196.md](../../tasks/AIAD-196.md) · Requirements: REQ-04
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
