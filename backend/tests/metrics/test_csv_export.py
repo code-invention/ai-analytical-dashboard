@@ -81,8 +81,8 @@ async def test_req025_export_applies_table_filter_and_sort(client: httpx.AsyncCl
     def booked_hours(csv_text: str) -> list[str]:
         return [line.split(",")[1] for line in csv_text.split(CRLF)[1:-1]]
 
-    assert booked_hours(asc) == ["6", "14"]
-    assert booked_hours(desc) == ["14", "6"]
+    assert booked_hours(asc) == ["6", "24"]
+    assert booked_hours(desc) == ["24", "6"]
     assert filtered.text == asc.split(CRLF)[0] + CRLF  # header only
 
 
