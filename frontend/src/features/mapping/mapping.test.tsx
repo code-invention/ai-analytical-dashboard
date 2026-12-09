@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -131,6 +131,16 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the mapping route loads its modules, which takes seconds on a busy machine. One warm-up
+// render gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  fakeApi();
+  renderPage();
+  await screen.findByRole('table', { name: 'Suggested links between source records and AIAD clients' }, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confidence, and no project suggestion', async () => {
   fakeApi();

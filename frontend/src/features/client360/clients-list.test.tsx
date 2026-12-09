@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
 afterEach(() => {
@@ -39,6 +39,16 @@ function renderAt(path: string) {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the clients route loads its modules, which takes seconds on a busy machine. One warm-up
+// render gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  stub(() => Response.json(clients(3)));
+  renderAt('/clients');
+  await screen.findByText('3 clients', {}, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-030] lists the clients with a count and links each row to Client 360', async () => {
   stub(() => Response.json(clients(3)));
