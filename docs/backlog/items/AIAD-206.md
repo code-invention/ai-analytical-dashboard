@@ -2,7 +2,7 @@
 key: AIAD-206
 type: task
 title: Build the Admin audit log, AI usage and AI caps screens
-status: in_progress
+status: in_review
 parent: AIAD-68
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3160
+pr: "372"
 ---
 ## Goal
 Admins filter the audit log by user, date and tool, open an entry (content per role), see tokens and cost per day and month with the share of the cap and the 80% warning, and save token and cost caps.
@@ -35,3 +36,5 @@ Brief: [docs/tasks/AIAD-206.md](../../tasks/AIAD-206.md) · Requirements: REQ-05
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-09: backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09: PR #372
