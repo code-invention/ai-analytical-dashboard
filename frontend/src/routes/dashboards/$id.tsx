@@ -6,6 +6,7 @@ import { useFreshness, type SourceFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
+import { DrilldownPanel, type DrillTarget } from '@/features/dashboards/DrilldownPanel';
 import { FilterBar } from '@/features/dashboards/FilterBar';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
 import { useDashboard } from '@/features/dashboards/api';
@@ -36,6 +37,7 @@ export function DashboardView({ id }: { id: string }) {
   const [dialog, setDialog] = useState<'widget' | 'share' | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
   const [arrange, setArrange] = useState(false);
+  const [drill, setDrill] = useState<DrillTarget | null>(null);
   const freshness = useFreshness();
   const allWidgets = dashboard.data?.widgets;
   const widgets = useMemo(
@@ -78,6 +80,9 @@ export function DashboardView({ id }: { id: string }) {
       />
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
+      {drill && (
+        <DrilldownPanel target={drill} globalFilters={toGlobalFilters(filters)} onClose={() => setDrill(null)} />
+      )}
       <FilterBar onChange={setFilters} />
       <DashboardGrid
         key={`${id}:${widgets.map((w) => w.id).join(',')}`}
@@ -102,6 +107,15 @@ export function DashboardView({ id }: { id: string }) {
                 onRetry={() => void data.refetch()}
                 notConnected={result?.notConnected}
                 globalFilters={toGlobalFilters(filters)}
+                drill={{
+                  clientDimension: widget.spec.query.dimensions?.[0] === 'client',
+                  onSelect: (selected) =>
+                    setDrill({
+                      title: widget.spec.title,
+                      query: widget.spec.query,
+                      ...(selected && { selected }),
+                    }),
+                }}
               />
             </>
           );

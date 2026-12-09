@@ -4,6 +4,7 @@ import { widgetStrings as s } from '@/strings';
 import { BasicTable } from './BasicTable';
 import { DataTable } from './DataTable';
 import { KpiTile } from './KpiTile';
+import { DrillValues, type Drill } from './DrillValues';
 import { EmptyWidget, ErrorWidget, LoadingWidget } from './WidgetStates';
 import type { QueryResult } from './types';
 
@@ -19,6 +20,7 @@ export function WidgetRenderer({
   onRetry,
   notConnected = false,
   globalFilters,
+  drill,
 }: {
   spec: WidgetSpec;
   data: QueryResult;
@@ -29,11 +31,17 @@ export function WidgetRenderer({
   notConnected?: boolean;
   // Set by hosts that own global filters: shows "Export CSV" on table widgets (REQ-025).
   globalFilters?: unknown;
+  // Set by hosts with a drill-down panel: a value of the widget opens it (REQ-028).
+  drill?: Drill;
 }) {
   const titleId = useId();
   const [asTable, setAsTable] = useState(false);
   const ready = status === 'ready';
   const empty = data.rows.length === 0;
+  // The API takes `selected` only with a dimension: a KPI drills on its total, a bar or table on a value.
+  const grouped = !!spec.query.dimensions?.length;
+  const kpiDrill = drill && !grouped ? drill : undefined;
+  const valueDrill = drill && grouped ? drill : undefined;
   const chartType = spec.type === 'line' || spec.type === 'bar' ? spec.type : null;
 
   return (
@@ -65,11 +73,14 @@ export function WidgetRenderer({
       {status === 'loading' && <LoadingWidget type={spec.type} />}
       {status === 'error' && <ErrorWidget onRetry={onRetry} />}
       {ready && empty && <EmptyWidget notConnected={notConnected} />}
-      {ready && !empty && spec.type === 'kpi' && <KpiTile data={data} target={spec.query.target} />}
+      {ready && !empty && spec.type === 'kpi' && (
+        <KpiTile data={data} target={spec.query.target} onDrill={kpiDrill && (() => kpiDrill.onSelect(null))} />
+      )}
       {ready && !empty && spec.type === 'table' && (
         <DataTable
           data={data}
           caption={spec.title}
+          drill={valueDrill}
           exportRequest={globalFilters ? { query: spec.query, globalFilters } : undefined}
         />
       )}
@@ -80,9 +91,17 @@ export function WidgetRenderer({
           <BasicTable data={data} caption={spec.title} />
         ) : (
           <Suspense fallback={<LoadingWidget type={chartType} />}>
-            <EChart type={chartType} data={data} label={s.chartLabel(chartType, spec.title)} />
+            <EChart
+              type={chartType}
+              data={data}
+              label={s.chartLabel(chartType, spec.title)}
+              onSelect={chartType === 'bar' && valueDrill ? valueDrill.onSelect : undefined}
+            />
           </Suspense>
         ))}
+      {ready && !empty && chartType === 'bar' && !asTable && valueDrill && (
+        <DrillValues data={data} drill={valueDrill} />
+      )}
     </section>
   );
 }

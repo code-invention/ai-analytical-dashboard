@@ -17,6 +17,8 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/api/client';
 import { tableStrings as s } from '@/strings';
+import { ClientLink, type Drill } from './DrillValues';
+import { drillStrings as ds } from '@/features/dashboards/strings';
 import { EmptyWidget } from './WidgetStates';
 import type { Cell, QueryResult } from './types';
 
@@ -94,10 +96,12 @@ export function DataTable({
   data,
   caption,
   exportRequest,
+  drill,
 }: {
   data: QueryResult;
   caption: string;
   exportRequest?: ExportRequest;
+  drill?: Drill;
 }) {
   const [filter, setFilter] = useState('');
   const [groupBy, setGroupBy] = useState('');
@@ -151,7 +155,12 @@ export function DataTable({
         {
           ...exportRequest,
           ...(filter && { tableFilter: filter }),
-          ...(sort && { sort: { column: data.columns[Number(sort.id)], direction: sort.desc ? 'desc' : 'asc' } }),
+          ...(sort && {
+            sort: {
+              column: data.columns[Number(sort.id)],
+              direction: sort.desc ? 'desc' : 'asc',
+            },
+          }),
         },
         caption,
       );
@@ -253,7 +262,21 @@ export function DataTable({
                   ) : (
                     row.original.map((cell, j) => (
                       <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
-                        {cell ?? ''}
+                        {drill && j === 0 && cell != null ? (
+                          <span className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={ds.showRecords(String(cell))}
+                              onClick={() => drill.onSelect(String(cell))}
+                              className="underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                            >
+                              {cell}
+                            </button>
+                            {drill.clientDimension && <ClientLink id={String(cell)} label={String(cell)} />}
+                          </span>
+                        ) : (
+                          (cell ?? '')
+                        )}
                       </td>
                     ))
                   )}

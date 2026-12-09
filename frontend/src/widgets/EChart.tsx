@@ -31,11 +31,21 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
     textStyle: text.textStyle,
     // Decal patterns keep series apart without colour (REQ-076).
     color: chartColors(),
-    aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
+    aria: {
+      enabled: true,
+      decal: { show: true },
+      label: { description: describe(label, data) },
+    },
     tooltip: { trigger: 'axis', ...text.tooltip },
     // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
     legend: { show: series.length > 1, top: 0, ...text.legend },
-    grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },
+    grid: {
+      left: '10%',
+      right: '10%',
+      top: 60,
+      bottom: 70,
+      outerBoundsMode: 'none',
+    },
     xAxis: {
       type: 'category',
       axisTick: { show: true },
@@ -54,14 +64,26 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
   };
 }
 
-export default function EChart({ type, data, label }: { type: 'line' | 'bar'; data: QueryResult; label: string }) {
+export default function EChart({
+  type,
+  data,
+  label,
+  onSelect,
+}: {
+  type: 'line' | 'bar';
+  data: QueryResult;
+  label: string;
+  // A mouse click on a bar; the keyboard path is the value buttons next to the chart.
+  onSelect?: (selected: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const chart = echarts.init(el, undefined, { renderer: 'svg', ...SIZE });
     chart.setOption(buildOption(type, data, label));
+    if (onSelect) chart.on('click', (p) => onSelect(String(data.rows[p.dataIndex]?.[0] ?? '')));
     return () => chart.dispose();
-  }, [type, data, label]);
+  }, [type, data, label, onSelect]);
   return <div ref={ref} role="img" aria-label={label} style={SIZE} />;
 }

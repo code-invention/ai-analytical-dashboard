@@ -1,0 +1,225 @@
+import { useState } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { axe } from 'jest-axe';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { setCsrfToken } from '@/api/client';
+import { WidgetRenderer } from '@/widgets/WidgetRenderer';
+import type { WidgetSpec } from '@/generated/widget-spec';
+import { DrilldownPanel, type DrillTarget } from './DrilldownPanel';
+
+const CLIENT = '11111111-1111-4111-8111-111111111111';
+const BAR = '22222222-2222-4222-8222-222222222222';
+const records = {
+  columns: [
+    { name: 'entry_id', type: 'uuid' },
+    { name: 'hours', type: 'number' },
+    { name: 'billable', type: 'boolean' },
+    { name: 'client_id', type: 'uuid' },
+  ],
+  rows: [['e1', 7.5, true, CLIENT]],
+  truncated: false,
+  rowLimit: 500,
+};
+
+const spec = (type: WidgetSpec['type'], dimensions: string[] = []): WidgetSpec => ({
+  spec_version: 1,
+  type,
+  title: 'Hours by client',
+  query: { metric: 'hours', ...(dimensions.length && { dimensions }) },
+});
+
+// ECharts loads lazily and is slow on a cold start: load it once before the tests.
+beforeAll(() => import('@/widgets/EChart'), 60_000);
+
+let respond: () => Response | Promise<Response>;
+const fetchMock = vi.fn();
+beforeEach(() => {
+  setCsrfToken('t');
+  respond = () => Response.json(records);
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (path: string) => {
+    if (path === '/api/query/drilldown') return respond();
+    // A 403 on a write makes the client fetch a fresh CSRF token once.
+    if (path === '/api/auth/csrf') return Response.json({ token: 't' });
+    if (path === '/api/me')
+      return Response.json({
+        userId: 'u',
+        activeTenant: { id: 't', name: 'T', roles: ['management'] },
+        roles: ['management'],
+        tenants: [],
+      });
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const body = () => JSON.parse(fetchMock.mock.calls.find((c) => c[0] === '/api/query/drilldown')![1].body);
+
+function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (string | number)[][] } }) {
+  const [target, setTarget] = useState<DrillTarget | null>(null);
+  return (
+    <>
+      <WidgetRenderer
+        spec={w}
+        data={data}
+        drill={{
+          clientDimension: w.query.dimensions?.[0] === 'client',
+          onSelect: (selected) =>
+            setTarget({
+              title: w.title,
+              query: w.query,
+              ...(selected && { selected }),
+            }),
+        }}
+      />
+      {target && (
+        <DrilldownPanel target={target} globalFilters={{ dateFrom: '2026-01-01' }} onClose={() => setTarget(null)} />
+      )}
+    </>
+  );
+}
+
+function renderIn(ui: React.ReactElement) {
+  // A small router gives the links their context; the Client 360 page is a stub.
+  const root = createRootRoute({ component: () => ui });
+  const client = createRoute({
+    getParentRoute: () => root,
+    path: '/clients/$id',
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([client]),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+const grouped = { columns: ['client', 'hours'], rows: [[BAR, 12]] };
+
+it('[REQ-028] a bar value selected with the keyboard opens the panel with its records', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('bar', ['client'])} data={grouped} />);
+  const trigger = await screen.findByRole('button', {
+    name: `Show records for ${BAR}`,
+  });
+  trigger.focus();
+  await user.keyboard('{Enter}');
+  const panel = await screen.findByRole('dialog', {
+    name: 'Records: Hours by client',
+  });
+  expect(await within(panel).findByText('7.5')).toBeInTheDocument();
+  expect(within(panel).getByText('Yes')).toBeInTheDocument();
+  expect(body()).toMatchObject({
+    selected: BAR,
+    globalFilters: { dateFrom: '2026-01-01' },
+  });
+});
+
+it('[REQ-028] a KPI value selected with the mouse opens the panel without a selected value', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
+  await user.click(await screen.findByRole('button', { name: 'Show records for hours' }));
+  await screen.findByRole('dialog');
+  await screen.findByText('7.5');
+  expect(body()).not.toHaveProperty('selected');
+});
+
+it('[REQ-028] a table value selected with the keyboard opens the panel', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('table', ['project'])} data={{ columns: ['project', 'hours'], rows: [[BAR, 3]] }} />);
+  const trigger = await screen.findByRole('button', {
+    name: `Show records for ${BAR}`,
+  });
+  trigger.focus();
+  await user.keyboard(' ');
+  await screen.findByText('7.5');
+  expect(body().selected).toBe(BAR);
+});
+
+it('[REQ-028] a client name in the records and in a client widget opens Client 360', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('table', ['client'])} data={{ columns: ['client', 'hours'], rows: [[CLIENT, 3]] }} />);
+  const widgetLink = await screen.findByRole('link', {
+    name: `Open Client 360 for ${CLIENT}`,
+  });
+  expect(widgetLink).toHaveAttribute('href', `/clients/${CLIENT}`);
+  await user.click(screen.getByRole('button', { name: `Show records for ${CLIENT}` }));
+  const panel = await screen.findByRole('dialog');
+  const link = await within(panel).findByRole('link', {
+    name: `Open Client 360 for ${CLIENT}`,
+  });
+  expect(link).toHaveAttribute('href', `/clients/${CLIENT}`);
+});
+
+it('[REQ-028][REQ-076] focus moves into the panel and returns to the trigger on Escape', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
+  const trigger = await screen.findByRole('button', {
+    name: 'Show records for hours',
+  });
+  await user.click(trigger);
+  const panel = await screen.findByRole('dialog');
+  expect(within(panel).getByRole('heading', { name: 'Records: Hours by client' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(trigger).toHaveFocus();
+});
+
+it('[REQ-028] the close button closes the panel and returns focus', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
+  const trigger = await screen.findByRole('button', {
+    name: 'Show records for hours',
+  });
+  await user.click(trigger);
+  await user.click(await screen.findByRole('button', { name: 'Close records panel' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+
+const target: DrillTarget = { title: 'Hours', query: { metric: 'hours' } };
+const panel = () => renderIn(<DrilldownPanel target={target} globalFilters={{}} onClose={() => undefined} />);
+
+it('[REQ-028] shows a loading state, then an empty state', async () => {
+  respond = () => Response.json({ ...records, rows: [] });
+  panel();
+  expect(await screen.findByText('Loading the records')).toBeInTheDocument();
+  expect(await screen.findByText('No records')).toBeInTheDocument();
+});
+
+it('[REQ-028] shows an error state with Retry', async () => {
+  const user = userEvent.setup();
+  respond = () => new Response(null, { status: 500 });
+  panel();
+  expect(await screen.findByText('Could not load the records')).toBeInTheDocument();
+  respond = () => Response.json(records);
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('7.5')).toBeInTheDocument();
+});
+
+it('[REQ-028] tells a user without access in words when the API answers 403', async () => {
+  respond = () => new Response(null, { status: 403 });
+  panel();
+  expect(await screen.findByText('Only Management users can open the records.')).toBeInTheDocument();
+});
+
+it('[REQ-028][REQ-076] shows a truncation note and has no axe violations', async () => {
+  respond = () => Response.json({ ...records, truncated: true, rowLimit: 500 });
+  const { container } = panel();
+  expect(await screen.findByText(/first 500 records/)).toBeInTheDocument();
+  expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+});

@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { drillStrings as d } from '@/features/dashboards/strings';
 import { widgetStrings as s } from '@/strings';
 import { EmptyWidget } from './WidgetStates';
 import type { QueryResult } from './types';
@@ -6,7 +7,15 @@ import type { QueryResult } from './types';
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 // Status is a badge with a word, never colour alone (REQ-076).
-export function KpiTile({ data, target }: { data: QueryResult; target?: number | null }) {
+export function KpiTile({
+  data,
+  target,
+  onDrill,
+}: {
+  data: QueryResult;
+  target?: number | null;
+  onDrill?: () => void;
+}) {
   const valueIndex = data.columns.length > 1 ? 1 : 0;
   const value = data.rows[0]?.[valueIndex];
   if (typeof value !== 'number') return <EmptyWidget />;
@@ -21,7 +30,18 @@ export function KpiTile({ data, target }: { data: QueryResult; target?: number |
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-2">
-        <p className="text-heading-1 tabular-nums">{format.format(value)}</p>
+        {onDrill ? (
+          <button
+            type="button"
+            aria-label={d.showRecords(String(data.columns[valueIndex]))}
+            onClick={onDrill}
+            className="text-heading-1 tabular-nums underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+          >
+            {format.format(value)}
+          </button>
+        ) : (
+          <p className="text-heading-1 tabular-nums">{format.format(value)}</p>
+        )}
         {status && <Badge status={status.tone}>{status.word}</Badge>}
       </div>
       <p className="text-caption text-text-muted">
