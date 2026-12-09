@@ -1,9 +1,19 @@
 """Fair share of the provider tokens-per-minute budget between tenants (REQ-081).
 
-In-process sliding window (ADR-006: one api process). A tenant is active while it has grants in
-the window. A grant is allowed when the tenant stays inside its share (limit / active tenants),
-or when the whole window stays inside the limit, so idle share is lent to busy tenants. A
-tenant inside its share is never refused, so a busy tenant cannot lock out a new one.
+In-process sliding window (ADR-006: one api process). A tenant is active when it made a request,
+granted or refused, inside the window. With n active tenants the share is limit / n. A request is
+granted only when both hold: the tenant stays inside its share, and the window total stays inside
+the limit. So the window total never goes above the limit. The share of idle tenants is lent
+through n: a lone tenant can use the full limit.
+
+A request above the share is refused while other tenants are active. A request above the limit
+raises ValueError.
+
+Accepted transient: a tenant that arrives while another tenant has filled the window waits until
+grants leave the window (at most one window). The busy tenant is refused until it is back inside
+its new share, so it cannot take the freed capacity.
+
+The limiter has no lock: call it from the event loop only, not from threads.
 """
 
 from collections import deque
@@ -31,28 +41,48 @@ class FairShareLimiter:
         self._limit = limit
         self._clock = clock
         self._window = window
-        self._grants: dict[str, deque[tuple[float, int]]] = {}
+        self._grants: deque[tuple[float, str, int]] = deque()
+        self._last_request: dict[str, float] = {}
 
-    def _used(self, tenant: str, now: float) -> int:
-        events = self._grants.get(tenant)
-        if events is None:
-            return 0
-        while events and events[0][0] <= now - self._window:
-            events.popleft()
-        if not events:
-            del self._grants[tenant]
-            return 0
-        return sum(tokens for _, tokens in events)
+    def _expire(self, now: float) -> None:
+        horizon = now - self._window
+        while self._grants and self._grants[0][0] <= horizon:
+            self._grants.popleft()
+        for tenant in [t for t, seen in self._last_request.items() if seen <= horizon]:
+            del self._last_request[tenant]
 
     def acquire(self, tenant: str, tokens: int) -> None:
-        """Record a grant of `tokens`, or raise FairShareExceeded."""
+        """Record a grant of `tokens`, or raise FairShareExceeded.
+
+        Raises ValueError when tokens <= 0 or tokens > limit.
+        """
+        if tokens <= 0:
+            raise ValueError("tokens must be positive")
+        if tokens > self._limit:
+            raise ValueError("tokens must not exceed the limit")
         now = self._clock()
-        used = {t: self._used(t, now) for t in list(self._grants)}
-        mine = used.get(tenant, 0)
-        active = len(used | {tenant: mine})
-        within_share = mine + tokens <= self._limit / active
-        within_limit = sum(used.values()) + tokens <= self._limit
-        if not (within_share or within_limit):
-            oldest = self._grants[tenant][0][0] if tenant in self._grants else now
-            raise FairShareExceeded(tenant, max(oldest + self._window - now, 1.0))
-        self._grants.setdefault(tenant, deque()).append((now, tokens))
+        self._expire(now)
+        self._last_request[tenant] = now
+        share = self._limit / len(self._last_request)
+        mine = sum(t for _, name, t in self._grants if name == tenant)
+        total = sum(t for _, _, t in self._grants)
+        if mine + tokens > share or total + tokens > self._limit:
+            raise FairShareExceeded(tenant, self._retry_after(tenant, tokens, share, now))
+        self._grants.append((now, tenant, tokens))
+
+    def _retry_after(self, tenant: str, tokens: int, share: float, now: float) -> float:
+        """Lower bound: earliest time both rules hold if no other grant happens.
+
+        Uses the share of now; later idle tenants would only raise it.
+        """
+        mine = sum(t for _, name, t in self._grants if name == tenant)
+        total = sum(t for _, _, t in self._grants)
+        ready = now
+        for at, name, granted in self._grants:
+            if mine + tokens <= share and total + tokens <= self._limit:
+                break
+            ready = at + self._window
+            total -= granted
+            if name == tenant:
+                mine -= granted
+        return max(ready - now, 1.0)
