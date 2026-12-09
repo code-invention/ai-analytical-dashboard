@@ -85,3 +85,6 @@ desktop.ini
 
 # Generated work-item board (AIAD-235): render with node scripts/backlog.mjs render
 docs/backlog.md
+
+# Load test output (AIAD-217): CSV and verdict files
+perf/out*
