@@ -2,7 +2,7 @@
 key: AIAD-449
 type: task
 title: Wire the fair-share limiter into the chat entry and return 429 with Retry-After
-status: backlog
+status: ready
 parent: AIAD-93
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-449.md](../../tasks/AIAD-449.md) · Requirements: REQ-08
 
 ## Log
 - 2026-12-09 (backend-engineer): created
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
