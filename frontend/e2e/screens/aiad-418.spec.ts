@@ -71,12 +71,12 @@ for (const [label, viewport, scale] of [
     const box = await dialog.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-    const body = dialog.locator('div.overflow-y-auto');
+    const body = dialog.locator('div.overflow-y-auto').first();
     if (label === '200pct') {
       expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     }
     await page.waitForTimeout(500);
-    await page.screenshot({ path: `test-results/screens/aiad-418-connect-${label}.png` });
+    await page.screenshot({ path: `../docs/design/screens/aiad-418/aiad-418-connect-${label}.png` });
     await context.close();
   });
 
@@ -86,14 +86,16 @@ for (const [label, viewport, scale] of [
     await mockApi(page);
     await mockClients(page);
     await page.goto('/admin/mapping/clients');
-    await page.getByRole('button', { name: 'Delete Fabrikam Demo GmbH' }).click();
+    // The ring shows for a keyboard user: a mouse click does not make a script focus match :focus-visible.
+    await page.getByRole('button', { name: 'Delete Fabrikam Demo GmbH' }).focus();
+    await page.keyboard.press('Enter');
     const heading = page.getByRole('dialog').getByRole('heading', { level: 2 });
     await expect(heading).toBeFocused();
     await expect(heading).toHaveCSS('outline-style', 'solid');
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true })).toBeInViewport({
       ratio: 1,
     });
-    await page.screenshot({ path: `test-results/screens/aiad-418-delete-${label}.png` });
+    await page.screenshot({ path: `../docs/design/screens/aiad-418/aiad-418-delete-${label}.png` });
     await context.close();
   });
 }

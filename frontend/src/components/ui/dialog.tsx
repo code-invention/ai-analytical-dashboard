@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { strings } from '@/strings';
 
 interface DialogProps {
@@ -21,15 +21,6 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
   const ref = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  const headingEl = useRef<HTMLHeadingElement | null>(null);
-  const setHeading = useCallback(
-    (el: HTMLHeadingElement | null) => {
-      headingEl.current = el;
-      if (typeof headingRef === 'function') headingRef(el);
-      else if (headingRef) headingRef.current = el;
-    },
-    [headingRef],
-  );
   const initialFocusRef = useRef(initialFocus);
   useEffect(() => {
     initialFocusRef.current = initialFocus;
@@ -45,13 +36,13 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
     if (open && !el.open) {
       openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       el.showModal();
-      (initialFocusRef.current?.current ?? headingEl.current)?.focus();
+      (initialFocusRef.current?.current ?? document.getElementById(titleId))?.focus();
     } else if (!open && el.open) {
       el.close();
       openerRef.current?.focus();
       openerRef.current = null;
     }
-  }, [open]);
+  }, [open, titleId]);
 
   // The dialog closes with the page too: give the focus back to the opener.
   useEffect(
@@ -88,7 +79,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
       <div className="flex shrink-0 items-start gap-3 p-5 pb-0">
         <h2
           id={titleId}
-          ref={setHeading}
+          ref={headingRef}
           tabIndex={-1}
           className="flex-1 text-heading-3"
         >
