@@ -2,7 +2,7 @@
 key: AIAD-192
 type: task
 title: Add sort, filter, group and paging to table widgets with TanStack Table
-status: in_review
+status: done
 parent: AIAD-37
 labels:
   - frontend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-192.md](../../tasks/AIAD-192.md) · Requirements: REQ-02
 - 2026-12-09 (frontend-engineer): Size (c): the PR is about 540 lines: about 270 code lines and about 270 test lines (unit and e2e).
 - 2026-12-09 (orchestrator): Follow-ups filed in PR #327: AIAD-436 shows the Export CSV button once AIAD-193 passes the table's filters; AIAD-437 and AIAD-438 add server-side sort, filter and paging for large tables. The Export CSV button stays hidden in this PR.
 - 2026-12-09 (orchestrator): Size accepted by the Orchestrator: about 590 changed lines, over the 400-line aim. Most lines are tests; the shared keepPreviousData fix in useDashboardQuery.ts cannot be split out without leaving the table flicker.
+- 2026-12-09 (orchestrator): PR #326 review (APPROVE on e332a78c), finding 2: the shared keepPreviousData shows the old result with no busy cue on every widget. Follow-up AIAD-440 (backlog, needs a brief from the planner).
+- 2026-12-09 (orchestrator): in_review -> done
