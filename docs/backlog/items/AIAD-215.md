@@ -2,7 +2,7 @@
 key: AIAD-215
 type: task
 title: Write the encrypted nightly backup script and the restore procedure
-status: in_review
+status: done
 parent: AIAD-73
 labels:
   - devops
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-215.md](../../tasks/AIAD-215.md) · Requirements: REQ-06
 - 2026-12-09 (devops-engineer): ready -> in_progress
 - 2026-12-09 (devops-engineer): in_progress -> in_review
 - 2026-12-09 (devops-engineer): PR: https://github.com/code-invention/ai-analytical-dashboard/pull/329 (in_review)
+- 2026-12-09 (orchestrator): in_review -> done
