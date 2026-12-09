@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-01
 - 2026-12-09 (frontend-engineer): PR https://github.com/code-invention/ai-analytical-dashboard/pull/343
 - 2026-12-09: The reviewer raised the risk from risk:low to risk:high in PR #343 (PII on the screen; the override moves person records).
 - 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): One PR of about 620 lines accepted; the reviewer raised the risk to risk:high (personal data on the screen). Orchestrator decision under the Tech Lead standing instruction of 2026-12-09 (PR #343).
