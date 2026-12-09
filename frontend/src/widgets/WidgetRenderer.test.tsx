@@ -275,3 +275,25 @@ describe('WidgetRenderer', () => {
     expect((await axe(container, noRegionRule)).violations).toEqual([]);
   });
 });
+
+describe('WidgetRenderer updating cue', () => {
+  it('[REQ-076] updating keeps the result, shows the cue and sets aria-busy', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} updating />);
+    const section = screen.getByRole('region', { name: 'Sample metric' });
+    expect(section).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Updating…')).toBeInTheDocument();
+    expect(screen.getByText('Feb')).toBeInTheDocument();
+  });
+
+  it('[REQ-076] without updating there is no cue and no aria-busy', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} />);
+    expect(screen.getByRole('region', { name: 'Sample metric' })).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] an error state shows no cue even if updating is set', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} status="error" updating />);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sample metric' })).not.toHaveAttribute('aria-busy');
+  });
+});
