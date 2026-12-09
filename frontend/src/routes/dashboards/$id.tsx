@@ -99,6 +99,7 @@ export function DashboardView({ id }: { id: string }) {
                 data={result ?? { columns: [], rows: [] }}
                 hideTitle
                 status={status}
+                updating={data.isPlaceholderData}
                 onRetry={() => void data.refetch()}
                 notConnected={result?.notConnected}
                 globalFilters={toGlobalFilters(filters)}
