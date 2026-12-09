@@ -3,7 +3,7 @@ key: AIAD-217
 type: task
 title: Write the Locust load test and Playwright timing for dashboards, chat and
   fair share
-status: backlog
+status: ready
 parent: AIAD-83
 labels:
   - qa
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-217.md](../../tasks/AIAD-217.md) · Requirements: REQ-07
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09: backlog -> ready (dependencies done)

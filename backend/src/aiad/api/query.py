@@ -25,7 +25,7 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions, drilldown
+from aiad.metrics import definitions, drilldown, table_page
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
@@ -52,9 +52,24 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class SortBody(_Strict):
+    column: str = Field(min_length=1, max_length=64)
+    direction: Literal["asc", "desc"] = "asc"
+
+
+class TablePage(_Strict):
+    """One page of a table result, sorted and filtered on the server (AIAD-437)."""
+
+    page: int = Field(ge=1, le=table_page.MAX_PAGE)
+    pageSize: int = Field(ge=10, le=100)  # noqa: N815
+    sort: SortBody | None = None
+    filter: str = Field(default="", max_length=200)
+
+
 class QueryItem(_Strict):
     widgetId: str = Field(min_length=1, max_length=64)  # noqa: N815
     query: WidgetQuery
+    table: TablePage | None = None
 
 
 class GlobalFiltersBody(_Strict):
@@ -101,6 +116,11 @@ async def run_queries(
             compiled.append(compile_query(item.query, context.tenant_id, filters, columns))
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
+        sort = item.table.sort if item.table else None
+        if sort is not None and sort.column not in [col["name"] for col in compiled[n].columns]:
+            return problem(
+                422, "Sort not allowed", f"items[{n}]: unknown sort column.", request.url.path
+            )
 
     tenant = {"tenant_id": context.tenant_id}
     syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
@@ -131,16 +151,33 @@ async def run_queries(
 
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
-        rows = (await session.execute(text(c.sql), c.params)).all()
+        names = [col["name"] for col in c.columns]
+        t = item.table
+        if t is None:
+            paged = table_page.build(c.sql, c.params, names)
+        else:
+            order = (t.sort.column, t.sort.direction) if t.sort else None
+            paged = table_page.build(
+                c.sql,
+                c.params,
+                names,
+                page=t.page,
+                page_size=t.pageSize,
+                sort=order,
+                needle=t.filter,
+            )
+        total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
         if c.dataset is not None and (found := datasets[c.dataset]) is not None:
-            results.append(_dataset_result(item.widgetId, c, rows, found))
+            results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
             continue
         summary = summaries[c.metric]
         results.append(
             {
                 "widgetId": item.widgetId,
                 "columns": c.columns,
-                "rows": jsonable_encoder([list(r) for r in rows]),
+                "rows": jsonable_encoder(rows),
+                "totalRows": total,
+                "truncated": t is None and total > len(rows),
                 "freshness": [
                     {
                         "source": s,
@@ -158,13 +195,15 @@ async def run_queries(
 
 
 def _dataset_result(
-    widget_id: str, c: Compiled, rows: Sequence[Any], dataset: Dataset
+    widget_id: str, c: Compiled, rows: Sequence[Any], total: int, unpaged: bool, dataset: Dataset
 ) -> dict[str, Any]:
     """The upload date is the freshness of a dataset (REQ-049); it has no metric definition."""
     return {
         "widgetId": widget_id,
         "columns": c.columns,
-        "rows": jsonable_encoder([list(r) for r in rows]),
+        "rows": jsonable_encoder(rows),
+        "totalRows": total,
+        "truncated": unpaged and total > len(rows),
         "freshness": [
             {
                 "source": dataset.name,
@@ -176,11 +215,6 @@ def _dataset_result(
         "draftDefinition": False,
         "filterNotes": c.notes,
     }
-
-
-class SortBody(_Strict):
-    column: str = Field(min_length=1, max_length=64)
-    direction: Literal["asc", "desc"] = "asc"
 
 
 class ExportBody(_Strict):

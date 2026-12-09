@@ -15,12 +15,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.responses import StreamingResponse
 
-from agent.test_graph import call, model
+from agent.test_graph import FakeModel, call, model
 from agent.test_resume import Scripted
 from agent.test_stream import get_metric
 from aiad.agent import stream as agent_stream
 from aiad.agent.checkpointer import thread_id
+from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.graph import build_graph
+from aiad.agent.prompts import STOP_MESSAGE
+from aiad.agent.provider_gate import ProviderGate
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.api.chat import Turn, TurnFactory
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER
@@ -51,6 +54,7 @@ async def chat_as(
     roles: tuple[str, ...] = ("management",),
     csrf: bool = True,
     answer_timeout: int = 30,
+    tpm_limit: int | None = None,
 ) -> AsyncIterator[httpx.AsyncClient]:
     engine = create_async_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
 
@@ -62,6 +66,7 @@ async def chat_as(
         session_secret=SecretStr(_SECRET),
         entra_redirect_uri="http://test/api/auth/callback",
         ai_answer_timeout_seconds=answer_timeout,
+        ai_provider_tpm_limit=tpm_limit,
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
     app.state.chat_turns = factory
@@ -381,6 +386,50 @@ async def test_req035_the_lock_is_released_after_a_normal_and_a_failed_stream(
     assert (after_normal, after_failed) == (True, True)
 
 
+async def _ignore(_: Any) -> None: ...
+
+
+async def _raw_post(
+    http: httpx.AsyncClient,
+    session_id: str,
+    send: Any,
+    disconnect_after: float,
+) -> None:
+    """Drive the ASGI app by hand: the client sends one message, then goes away."""
+    body = json.dumps({"text": "Hi"}).encode()
+    sent = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def receive() -> dict[str, Any]:
+        if sent:
+            return sent.pop()
+        await asyncio.sleep(disconnect_after)  # the stream is running and holds the lock
+        return {"type": "http.disconnect"}
+
+    headers = {
+        "cookie": f"{SESSION_COOKIE}=synthetic; {CSRF_COOKIE}={_TOKEN}",
+        "origin": "http://test",
+        CSRF_HEADER.lower(): _TOKEN,
+        "content-type": "application/json",
+        "content-length": str(len(body)),
+    }
+    path = f"/api/chat/sessions/{session_id}/messages"
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "scheme": "http",
+        "server": ("test", 80),
+        "client": ("127.0.0.1", 1),
+        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+    }
+    await http._transport.app(scope, receive, send)  # type: ignore[attr-defined]  # noqa: SLF001
+
+
 @pytest.mark.req("REQ-035")
 async def test_req035_the_lock_is_released_after_a_client_disconnect(db: str) -> None:  # noqa: F811
     slow = Scripted(script=[AIMessage("late")], slow=1, seen=[])
@@ -393,40 +442,7 @@ async def test_req035_the_lock_is_released_after_a_client_disconnect(db: str) ->
             yield Turn(build_graph(slow, [get_metric], InMemorySaver()))
 
         app.state.chat_turns = slow_turn
-        body = json.dumps({"text": "Hi"}).encode()
-        sent = [{"type": "http.request", "body": body, "more_body": False}]
-
-        async def receive() -> dict[str, Any]:
-            if sent:
-                return sent.pop()
-            await asyncio.sleep(0.5)  # the stream is running and holds the lock
-            return {"type": "http.disconnect"}
-
-        async def send(_: Any) -> None: ...
-
-        headers = {
-            "cookie": f"{SESSION_COOKIE}=synthetic; {CSRF_COOKIE}={_TOKEN}",
-            "origin": "http://test",
-            CSRF_HEADER.lower(): _TOKEN,
-            "content-type": "application/json",
-            "content-length": str(len(body)),
-        }
-        path = f"/api/chat/sessions/{sid}/messages"
-        scope = {
-            "type": "http",
-            "asgi": {"version": "3.0"},
-            "http_version": "1.1",
-            "method": "POST",
-            "path": path,
-            "raw_path": path.encode(),
-            "query_string": b"",
-            "root_path": "",
-            "scheme": "http",
-            "server": ("test", 80),
-            "client": ("127.0.0.1", 1),
-            "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
-        }
-        await app(scope, receive, send)
+        await _raw_post(http, sid, _ignore, disconnect_after=0.5)
         free = await _is_free(http, sid)
 
     assert free
@@ -476,3 +492,196 @@ async def test_req035_the_lock_is_released_when_the_response_never_starts(
         free = await _is_free(http, sid)
 
     assert free
+
+
+def limited_turns(limiter: FairShareLimiter, *script: AIMessage) -> TurnFactory:
+    @asynccontextmanager
+    async def factory(context: Any) -> AsyncIterator[Turn]:
+        gate = ProviderGate(limiter, context.tenant_id)
+        yield Turn(build_graph(model(*script), [get_metric], InMemorySaver(), before_provider=gate))
+
+    return factory
+
+
+async def _ask(http: httpx.AsyncClient, text_: str = "Hi") -> httpx.Response:
+    sid = await _create(http)
+    return await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": text_})
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_tenant_over_its_share_gets_429_with_retry_after_and_the_other_is_served(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(6000, clock=lambda: 0.0)
+    factory = limited_turns(limiter, AIMessage("Hello."))
+    async with (
+        chat_as(db, OWNER, factory, tpm_limit=6000) as mine,
+        chat_as(db, STRANGER, factory, tenant="ew-tec", tpm_limit=6000) as other,
+    ):
+        assert (await _ask(mine)).status_code == 200
+        assert (await _ask(mine)).status_code == 200
+        assert (await _ask(other)).status_code == 200  # a second tenant is now active
+        refused = await _ask(mine)
+    assert refused.status_code == 429
+    assert refused.headers["content-type"] == "application/problem+json"
+    assert refused.headers["retry-after"] == "60"
+    assert refused.json()["status"] == 429
+    assert "detail" in refused.json()
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_refusal_after_the_stream_started_ends_the_turn_with_an_error_event(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    limiter.acquire("ew-tec", 1010)  # a second tenant is active
+    factory = limited_turns(limiter, call("revenue"), AIMessage("Revenue is 42."))
+    async with chat_as(db, OWNER, factory, tpm_limit=4000) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    events = parse(response.text)
+    errors = [data for name, data in events if name == "error"]
+    assert errors[0]["code"] == "fair_share_exceeded"
+    assert errors[0]["retryAfter"] == 60
+    assert events[-1][0] == "done"
+    assert not any(name == "token" for name, _ in events)
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_an_oversized_estimate_is_capped_and_the_response_is_not_a_500(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(500, clock=lambda: 0.0)
+    factory = limited_turns(limiter, AIMessage("Hello."))
+    async with chat_as(db, OWNER, factory, tpm_limit=500) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    assert ("token", {"event": "token", "text": "Hello."}) in parse(response.text)
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_without_a_limit_the_stream_starts_at_once_and_nothing_is_refused(
+    db: str,  # noqa: F811
+) -> None:
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("Hello."))) as http:
+        responses = [await _ask(http) for _ in range(3)]
+    assert [r.status_code for r in responses] == [200, 200, 200]
+
+
+class Held(FakeModel):
+    """A provider that answers only after the test lets it."""
+
+    release: Any = None
+
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> Any:
+        await self.release.wait()
+        return await super()._agenerate(*args, **kwargs)
+
+
+def watched(limiter: FairShareLimiter, closed: list[str], m: FakeModel) -> TurnFactory:
+    @asynccontextmanager
+    async def factory(context: Any) -> AsyncIterator[Turn]:
+        gate = ProviderGate(limiter, context.tenant_id)
+        try:
+            yield Turn(build_graph(m, [get_metric], InMemorySaver(), before_provider=gate))
+        finally:
+            closed.append("closed")
+
+    return factory
+
+
+def _others(before: set[asyncio.Task[Any]]) -> set[asyncio.Task[Any]]:
+    return {t for t in asyncio.all_tasks() if t not in before and not t.done()}
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_with_the_limiter_on_the_answer_timeout_stops_the_turn(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(60000, clock=lambda: 0.0)
+    slow = model(AIMessage("late"), delay=5)
+    async with chat_as(
+        db, OWNER, watched(limiter, [], slow), tpm_limit=60000, answer_timeout=1
+    ) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    events = parse(response.text)
+    assert ("error", {"event": "error", "text": STOP_MESSAGE}) in events
+    assert events[-1][0] == "done"
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_refused_first_call_gets_429_and_the_turn_is_closed(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    limiter.acquire("ew-tec", 1500)  # a second tenant is active
+    limiter.acquire(T, 1500)
+    closed: list[str] = []
+    before = set(asyncio.all_tasks())
+    async with chat_as(
+        db, OWNER, watched(limiter, closed, model(AIMessage("x"))), tpm_limit=4000
+    ) as http:
+        sid = await _create(http)
+        refused = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+        free = await _is_free(http, sid)
+    assert refused.status_code == 429
+    assert refused.headers["retry-after"] == "60"
+    assert closed == ["closed"]
+    assert free
+    assert not _others(before)
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_the_response_starts_when_the_first_call_is_granted_not_at_the_first_token(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(60000, clock=lambda: 0.0)
+    release = asyncio.Event()
+    held = Held(script=[AIMessage("Hello.")], seen=[], release=release)
+    started = asyncio.Event()
+
+    async def send(message: Any) -> None:
+        if message["type"] == "http.response.start":
+            started.set()
+            release.set()  # a response that started only at the first token would never get here
+
+    async with chat_as(db, OWNER, watched(limiter, [], held), tpm_limit=60000) as http:
+        sid = await _create(http)
+        await asyncio.wait_for(_raw_post(http, sid, send, disconnect_after=0.2), 10)
+    assert started.is_set()
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_granted_first_call_with_refused_tools_then_a_refused_second_call_is_200(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    limiter.acquire("ew-tec", 1010)  # a second tenant is active
+    unknown = AIMessage("", tool_calls=[{"name": "not_a_tool", "args": {}, "id": "x"}])
+    async with chat_as(
+        db, OWNER, limited_turns(limiter, unknown, AIMessage("Hello.")), tpm_limit=4000
+    ) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    events = parse(response.text)
+    errors = [data for name, data in events if name == "error"]
+    assert errors[0]["code"] == "fair_share_exceeded"
+    assert events[-1][0] == "done"
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_disconnect_in_mid_stream_cancels_the_turn_task_and_frees_the_lock(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(60000, clock=lambda: 0.0)
+    closed: list[str] = []
+    slow = model(AIMessage("late"), delay=30)
+    before = set(asyncio.all_tasks())
+    async with chat_as(db, OWNER, watched(limiter, closed, slow), tpm_limit=60000) as http:
+        sid = await _create(http)
+        await _raw_post(http, sid, _ignore, disconnect_after=0.5)
+        free = await _is_free(http, sid)
+    assert free
+    assert closed == ["closed"]
+    assert not _others(before)
