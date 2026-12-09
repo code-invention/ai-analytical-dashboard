@@ -48,6 +48,8 @@ async def _decide(
         return problem(404, "Not found", "The suggestion does not exist.", path)
     if result == -2:
         return problem(409, "Already decided", "The suggestion has a decision already.", path)
+    if result == -3:
+        return problem(409, "Already linked", "The source record is linked already.", path)
     return Response(status_code=204)
 
 
