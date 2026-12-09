@@ -381,3 +381,13 @@ test('[REQ-030] a project without startDate and links still renders', async () =
   expect(within(projects).queryByText(/^Started /)).not.toBeInTheDocument();
   expect(within(projects).queryByRole('list')).not.toBeInTheDocument();
 });
+
+test('[REQ-030] [REQ-076] a nested list line keeps its two-space indent and wraps instead of collapsing', async () => {
+  const nested = { projectId: 'p8', name: 'Portal', status: null, url: null, lastEditedAt: null, successCriteria: '- parent\n  - child' };
+  open({ ...full, teamos: { status: 'ok', projects: [nested] } });
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  const text = within(projects).getByText('- parent', { exact: false, normalizer: (s) => s });
+  expect(text.textContent).toBe('- parent\n  - child');
+  expect(text).toHaveClass('whitespace-pre-wrap');
+  expect(text).not.toHaveClass('whitespace-pre-line');
+});

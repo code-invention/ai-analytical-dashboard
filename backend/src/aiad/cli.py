@@ -1,7 +1,7 @@
 """Command line entry point: `aiad seed-synthetic` (REQ-078), `aiad tenant-groups set` (REQ-052),
 `aiad excluded-pages import` (REQ-057), `aiad moco-areas show|set` (REQ-086),
 `aiad seed-dashboards` (REQ-029), `aiad eval` (REQ-041), `aiad data-status` (REQ-013),
-`aiad freshness-report` (REQ-075)."""
+`aiad freshness-report` (REQ-075), `aiad eval-cases import` (REQ-080)."""
 
 import argparse
 import asyncio
@@ -18,7 +18,7 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.excluded_pages import add_pages, parse_import
@@ -31,6 +31,7 @@ from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_state
 from aiad.dashboards.prebuilt import seed_capacity_delivery, seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
+from aiad.eval.import_cases import CaseFileError, parse_cases, replace_cases
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.ops.data_status import data_status
 from aiad.sync.freshness_report import format_report, freshness_report, week_start
@@ -213,6 +214,27 @@ def _turn_factory(settings: Settings, engine: AsyncEngine) -> TurnFactory | None
     )
 
 
+async def _live_tenant_keys(engine: AsyncEngine) -> list[str]:
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval ORDER BY 1"
+            )
+        )
+        return [row[0] for row in rows]
+
+
+async def _print_live_tenant_keys() -> int:
+    # aiad_owner: app.tenant is under RLS. Keys only, one per line.
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        keys = await _live_tenant_keys(engine)
+    finally:
+        await engine.dispose()
+    sys.stdout.write("".join(f"{key}\n" for key in keys))
+    return 0
+
+
 async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -> int:
     settings = get_settings()
     # Engines open on first use: a run without cases needs no database password (Staging).
@@ -236,12 +258,12 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                 synthetic = load_synthetic(SYNTHETIC_CASES, limit)
             except FileNotFoundError:
                 pass
+        elif only_tenant is not None:
+            # One named tenant needs no owner role: the Staging deploy lists the live keys in the
+            # migrate service and runs one call per key here, where the owner password is absent.
+            tenants = [only_tenant]
         else:
-            async with engine("owner").connect() as conn:
-                rows = await conn.execute(
-                    text("SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval")
-                )
-                tenants = [row[0] for row in rows if only_tenant in (None, row[0])]
+            tenants = await _live_tenant_keys(engine("owner"))
         turns: TurnFactory | None = None
         grader: Any = None
         prices: PriceTable | None = None
@@ -252,6 +274,10 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                 if set_name == "synthetic"
                 else await load_management(engine("worker"), tenant, limit)
             )
+            if not cases and only_tenant is not None:
+                # A named tenant is a typo or not live: fail, do not skip.
+                sys.stderr.write(f"no evaluation cases for tenant {tenant}\n")
+                return 1
             if not cases:
                 # No case set (AIAD-173) or a tenant without cases: skip loudly and write no
                 # run row. A bad case file raises ValueError and still fails the command.
@@ -292,6 +318,41 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
     finally:
         for opened in engines.values():
             await opened.dispose()
+
+
+async def _replace_cases(tenant: str, cases: list[Case]) -> int:
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        removed = await replace_cases(engine, tenant, cases)
+    except SQLAlchemyError as error:
+        # The SQLAlchemy message quotes the bound values, which are case text: print the class.
+        unknown = getattr(getattr(error, "orig", None), "sqlstate", None) == FOREIGN_KEY_VIOLATION
+        sys.stderr.write(
+            f"unknown tenant: {tenant}\n"
+            if unknown
+            else f"database error: {type(error).__name__}\n"
+        )
+        return 1
+    finally:
+        await engine.dispose()
+    sys.stdout.write(f"{tenant}: {len(cases)} cases imported, {removed} replaced\n")
+    return 0
+
+
+def _eval_cases_import(tenant: str, file: Path) -> int:
+    # Staging only: the file holds real management questions (REQ-078). Nothing of it is printed.
+    if get_settings().aiad_env != "staging":
+        sys.stderr.write("eval-cases import runs only when AIAD_ENV is staging\n")
+        return 1
+    try:
+        cases = parse_cases(file.read_text(encoding="utf-8"))
+    except OSError as error:
+        sys.stderr.write(f"cannot read the case file: {type(error).__name__}\n")
+        return 1
+    except CaseFileError as error:
+        sys.stderr.write(f"{error}\nnothing imported\n")
+        return 1
+    return asyncio.run(_replace_cases(tenant, cases))
 
 
 def _reject(message: str) -> None:
@@ -349,6 +410,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "seed-dashboards", help="load the prebuilt dashboards for a tenant"
     )
     dashboards.add_argument("tenant")
+    tenants_parser = commands.add_parser("tenants", help="list tenants")
+    tenants_commands = tenants_parser.add_subparsers(dest="action", required=True)
+    tenants_commands.add_parser(
+        "live-keys", help="print the keys of the live tenants without the eval tenant"
+    )
     commands.add_parser("data-status", help="print sync and data status as one JSON line")
     freshness = commands.add_parser(
         "freshness-report", help="weekly freshness per polled source; exit 1 under 95% (REQ-075)"
@@ -361,7 +427,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--cases", type=int, default=0, help="run only the first N cases; 0 runs them all"
     )
     evaluation.add_argument("--tenant", help="management set: only this tenant")
+    eval_cases = commands.add_parser(
+        "eval-cases", help="manage the management evaluation cases (Staging only)"
+    )
+    eval_cases_commands = eval_cases.add_subparsers(dest="action", required=True)
+    import_eval = eval_cases_commands.add_parser(
+        "import", help="replace the management cases of a tenant with the cases of a YAML file"
+    )
+    import_eval.add_argument("--tenant", required=True)
+    import_eval.add_argument("file", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "eval-cases":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
+        return _eval_cases_import(args.tenant, args.file)
+    if args.command == "tenants":
+        return asyncio.run(_print_live_tenant_keys())
     if args.command == "data-status":
         return asyncio.run(_data_status())
     if args.command == "freshness-report":
