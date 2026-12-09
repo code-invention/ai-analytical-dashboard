@@ -3,7 +3,7 @@ key: AIAD-275
 type: task
 title: "Persist the worker request budget: wire on_budget to save_budget for the
   sync overview"
-status: in_review
+status: done
 parent: AIAD-20
 labels:
   - backend
@@ -32,3 +32,4 @@ Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and sour
 - 2026-12-09: ready -> in_progress
 - 2026-12-09: in_progress -> in_review
 - 2026-12-09: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/335
+- 2026-12-09 (orchestrator): in_review -> done
