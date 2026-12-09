@@ -1,7 +1,7 @@
 # AIAD-437: Add server-side sort, text filter and paging of large table results to the query API
 
 **Story:** AIAD-37 · **Requirement IDs:** REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget spec) · **Labels:** backend · **Estimate:** M · **Sprint:** 3 (rank 3045)
-**Risk:** risk:high — the task builds SQL from user input (a sort column and a filter text) on curated views that hold per-person rows (time entries, people), under RLS (OWASP A03 injection; the RLS rules of REQ-053 must hold). No migration and no new data. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — the task builds SQL from user input (a sort column and a filter text) on curated views that hold per-person rows (time entries, people), under RLS (OWASP A03 injection; the RLS rules of REQ-066 and the role guard of REQ-053 must hold). No migration and no new data. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-192 (the table widget). Proposal for the Tech Lead: also AIAD-198 (see "Decisions before start", point 4).
 **Branch:** `feat/AIAD-437-query-table-paging` off `development` · **Approx. changed lines:** 280 (tests included) · **Tokens:** ≈1.3M
 **Planned:** 2026-12-09 (planner, PR #327 review round 2): scope split out of AIAD-192 by the Orchestrator. AIAD-192 says "through the query API for large ones", but `WidgetQuery` has no sort, filter or paging parameters, so PR #326 sorts, filters and pages in the browser only. The frontend part is AIAD-438.
