@@ -830,7 +830,7 @@ async def test_req077_a_dropped_column_with_a_name_and_a_type_is_never_stored(
 async def test_req077_a_dropped_column_may_reuse_the_name_of_a_kept_column(
     db: str, tmp_path: Path
 ) -> None:
-    columns = [
+    columns: list[dict[str, Any]] = [
         {"index": 0, "name": "x", "type": "text", "drop": True},
         {"index": 4, "name": "x", "type": "number"},
         *({"index": i, "drop": True} for i in (1, 2, 3)),
