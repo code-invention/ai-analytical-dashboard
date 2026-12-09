@@ -9,7 +9,7 @@ import { dataSourcesStrings } from './strings';
 
 const s = dataSourcesStrings.standardDashboards;
 
-export function StandardDashboardsNotice({ tenantId }: { tenantId: string }) {
+export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: string; importDone: boolean }) {
   const state = usePrebuiltDashboards(tenantId);
   const retry = useRetryPrebuiltDashboards(tenantId);
   const client = useQueryClient();
@@ -19,7 +19,9 @@ export function StandardDashboardsNotice({ tenantId }: { tenantId: string }) {
 
   const current = state.data.state;
   // An unknown state falls through to the waiting text without polling. This is fine: the OpenAPI enum and the backend Literal agree.
-  const liveText = current === 'failed' ? '' : current === 'created' ? s.created : s.waiting;
+  // In the state none with a finished import, the Admin can start the creation.
+  const canCreate = current === 'none' && importDone;
+  const liveText = current === 'failed' ? '' : current === 'created' ? s.created : canCreate ? s.missing : s.waiting;
   // A 409 means a job was already open, not that this retry failed.
   const retryFailed = retry.isError && !(retry.error instanceof ApiError && retry.error.status === 409);
 
@@ -29,7 +31,8 @@ export function StandardDashboardsNotice({ tenantId }: { tenantId: string }) {
       onSuccess: () => container.current?.focus(),
       // The state is refetched by now: the button is gone unless the state is still failed.
       onError: () => {
-        if (client.getQueryData<{ state: string }>(prebuiltKey(tenantId))?.state !== 'failed') container.current?.focus();
+        const now = client.getQueryData<{ state: string }>(prebuiltKey(tenantId))?.state;
+        if (now !== 'failed' && !(now === 'none' && importDone)) container.current?.focus();
       },
     });
   };
@@ -49,6 +52,20 @@ export function StandardDashboardsNotice({ tenantId }: { tenantId: string }) {
         }
       >
         {retryFailed && s.retryFailed}
+      </Alert>
+    ) : canCreate ? (
+      <Alert
+        role="group"
+        status="info"
+        icon={<Info className="size-4" />}
+        title={s.missing}
+        action={
+          <Button size="sm" variant="secondary" aria-disabled={retry.isPending} onClick={onRetry}>
+            {s.createNow}
+          </Button>
+        }
+      >
+        {retryFailed && <span role="alert">{s.retryFailed}</span>}
       </Alert>
     ) : (
       <Alert role="group" status="info" icon={<Info className="size-4" />} title={s.waiting} />

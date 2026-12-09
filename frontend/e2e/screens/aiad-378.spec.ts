@@ -41,7 +41,8 @@ async function mockApi(page: Page, initial: string) {
 }
 
 const STATES = [
-  ['none', 'AIAD creates the standard dashboards after the first import.'],
+  // The mock connector has a finished import: the state none offers "Create now".
+  ['none', 'The standard dashboards are not on the Dashboards page.'],
   ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
   ['failed', 'AIAD could not create the standard dashboards.'],
 ] as const;
