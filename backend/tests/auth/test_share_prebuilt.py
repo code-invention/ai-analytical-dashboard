@@ -7,7 +7,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from aiad.auth.session import Identity, create_login_session, hash_session_id, new_session_id
+from aiad.auth.session import (
+    Identity,
+    create_login_session,
+    hash_session_id,
+    lookup_session,
+    new_session_id,
+)
 from aiad.tenancy.context import TenantContext, tenant_session
 from auth.test_session import engine  # noqa: F401  (aiad_app engine and mapped group)
 from db.conftest import migrated_url  # noqa: F401
@@ -140,6 +146,25 @@ async def test_req052_direct_call_with_admin_only_session_shares_nothing(
 
 
 @pytest.mark.req("REQ-052")
+async def test_req052_session_claiming_management_for_an_admin_only_user_shares_nothing(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,
+) -> None:
+    await _login(engine, "share-a3", "g-share-admin")
+    owner = create_engine(prebuilt)
+    with owner.connect() as c:
+        user_id = str(
+            c.scalar(
+                text("SELECT user_id FROM app.user_account WHERE entra_object_id = 'share-a3'")
+            )
+        )
+    owner.dispose()
+    async with tenant_session(engine, TenantContext(TENANT, user_id, ("management",))) as session:
+        assert await session.scalar(text("SELECT app.share_prebuilt_dashboards()")) == 0
+    assert _shares(prebuilt, "share-a3") == 0
+
+
+@pytest.mark.req("REQ-052")
 async def test_req052_call_without_a_session_context_returns_zero(
     engine: AsyncEngine,  # noqa: F811
     prebuilt: str,  # noqa: ARG001
@@ -167,10 +192,22 @@ async def test_req094_failing_share_does_not_fail_the_sign_in(
     owner = create_engine(prebuilt)
     with owner.begin() as c:
         c.execute(text("ALTER FUNCTION app.share_prebuilt_dashboards() RENAME TO share_broken"))
+    sid = new_session_id()
+    identity = Identity("share-m2", "Test User", "t@example.invalid", ("g-mgmt",))
     try:
-        await _login(engine, "share-m2", "g-mgmt")
+        info = await create_login_session(engine, identity, hash_session_id(sid), 8)
     finally:
         with owner.begin() as c:
             c.execute(text("ALTER FUNCTION app.share_broken() RENAME TO share_prebuilt_dashboards"))
-        owner.dispose()
+    assert info is not None
+    assert await lookup_session(engine, hash_session_id(sid)) == info
+    with owner.connect() as c:
+        assert (
+            c.scalar(
+                text("SELECT count(*) FROM app.user_account WHERE entra_object_id = :o"),
+                {"o": "share-m2"},
+            )
+            == 1
+        )
+    owner.dispose()
     assert _shares(prebuilt, "share-m2") == 0
