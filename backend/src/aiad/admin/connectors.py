@@ -65,14 +65,6 @@ PAUSED_DETAIL = "The source is paused. Resume the sync first."
 router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
 
 
-class CredentialsBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    baseUrl: str | None = Field(None, max_length=2048)  # noqa: N815
-    secret: SecretStr = Field(min_length=1, max_length=4096)
-    account: str | None = Field(None, max_length=256)
-
-
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
 API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
 
@@ -122,56 +114,6 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
         }
         for source in SOURCE_HOSTS
     ]
-
-
-@router.put("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
-async def put_credentials(
-    source: str,
-    body: CredentialsBody,
-    request: Request,
-    context: AdminContext,
-    session: TenantSession,
-) -> Response:
-    source = _known_source(source)
-    path = request.url.path
-    key = _key(request.app.state.settings)
-    if key is None:
-        return problem(503, "Not configured", NOT_CONFIGURED, path)
-    if fixed_base_url(source) is None:
-        try:
-            base_url = validate_base_url(source, body.baseUrl or "")
-        except InvalidBaseUrlError:
-            return problem(422, "Invalid base URL", "The base URL is not allowed here.", path)
-        # The URL is not a secret: it lives in the connector config, in plain text.
-        stmt = insert(ConnectorRow).values(
-            tenant_id=context.tenant_id, source=source, config={"baseUrl": base_url}
-        )
-        merged = ConnectorRow.config.op("||")(stmt.excluded.config)
-        await session.execute(
-            stmt.on_conflict_do_update(
-                index_elements=["tenant_id", "source"],
-                set_={"config": merged, "updated_at": func.now()},
-            )
-        )
-    values = {"secret": body.secret.get_secret_value()}
-    if body.account:
-        values["account"] = body.account
-    had_access = (
-        await session.execute(
-            select(ConnectorCredential.source).where(
-                ConnectorCredential.tenant_id == context.tenant_id,
-                ConnectorCredential.source == source,
-            )
-        )
-    ).first()
-    await save_credentials(session, key, context.tenant_id, source, values)
-    await record_admin_change(
-        session,
-        context,
-        "connector.access_replaced" if had_access else "connector.access_saved",
-        INTERNAL_TO_API.get(source, source),
-    )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def _connector_setup(
