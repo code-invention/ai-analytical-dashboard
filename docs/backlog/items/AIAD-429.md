@@ -2,7 +2,7 @@
 key: AIAD-429
 type: task
 title: Update minimatch to 11.0.10 in frontend/package-lock.json (Dependabot alert 1)
-status: in_progress
+status: in_review
 parent: AIAD-76
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 2926
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/330
 ---
 ## Goal
 `frontend/package-lock.json` resolves `minimatch` 11.0.10 or later under `@typescript-eslint/typescript-estree`. The open Dependabot alert 1 (low, GHSA-3924-r96c-gp9w, opened 2026-12-05) closes.
@@ -38,3 +39,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-429.md` · ≈10 lines · ≈0.3M 
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
