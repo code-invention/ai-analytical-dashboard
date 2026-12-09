@@ -2,7 +2,7 @@
 key: AIAD-386
 type: task
 title: Share the standard dashboards with a Management user at the first sign-in
-status: in_review
+status: done
 parent: AIAD-359
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-386.md](../../tasks/AIAD-386.md) · Requirements: REQ-09
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review (PR https://github.com/code-invention/ai-analytical-dashboard/pull/332)
 - 2026-12-09 (backend-engineer): Planner follow-up (review finding 3): a Management user of a second tenant reached through switch_tenant gets no share at that switch, because the share runs only at sign-in for the signed-in tenant. Not changed in this PR.
+- 2026-12-09 (orchestrator): in_review -> done
