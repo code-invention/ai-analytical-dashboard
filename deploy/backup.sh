@@ -16,6 +16,7 @@ step=start
 
 alert() {
   printf 'backup: FAILED at step "%s" on %s\n' "$step" "$(hostname)" >&2
+  [[ -n "${BACKUP_ALERT_EMAIL:-}" ]] || { echo "backup: BACKUP_ALERT_EMAIL is not set, no alert sent" >&2; return 0; }
   printf 'The nightly backup of %s failed at step "%s". See the host log.\n' "$stamp" "$step" |
     mail -s "AIAD backup failed ($stamp)" "$BACKUP_ALERT_EMAIL" || echo "backup: alert mail failed" >&2
 }
@@ -27,9 +28,11 @@ finish() {
 }
 trap finish EXIT
 
-: "${BACKUP_TARGET_URL:?}" "${BACKUP_ACCESS_KEY_ID:?}" "${BACKUP_SECRET_ACCESS_KEY:?}"
-: "${BACKUP_ENCRYPTION_KEY:?}" "${BACKUP_ALERT_EMAIL:?}"
-[[ $stamp =~ ^[0-9]{8}$ && $KEEP_DAILY =~ ^[0-9]+$ && $KEEP_WEEKLY =~ ^[0-9]+$ ]] || { step=settings; exit 2; }
+step=settings
+for v in BACKUP_TARGET_URL BACKUP_ACCESS_KEY_ID BACKUP_SECRET_ACCESS_KEY BACKUP_ENCRYPTION_KEY BACKUP_ALERT_EMAIL; do
+  [[ -n "${!v:-}" ]] || { echo "backup: required setting $v is not set" >&2; exit 2; }
+done
+[[ $stamp =~ ^[0-9]{8}$ && $KEEP_DAILY =~ ^[0-9]+$ && $KEEP_WEEKLY =~ ^[0-9]+$ ]] || { echo "backup: invalid date or retention setting" >&2; exit 2; }
 target="${BACKUP_TARGET_URL%/}"
 export AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_ACCESS_KEY"
 s3() { aws ${BACKUP_ENDPOINT_URL:+--endpoint-url "$BACKUP_ENDPOINT_URL"} s3 "$@"; }
@@ -50,20 +53,21 @@ docker compose exec -T api tar -C "$UPLOADS_DIR" -cf - . |
 step=upload
 for f in "$workdir"/*.age; do s3 cp --only-show-errors "$f" "$target/$(basename "$f")"; done
 
-# Keep the newest KEEP_DAILY dates and the newest KEEP_WEEKLY Sunday dates (UTC).
+# Keep the newest KEEP_DAILY dates, plus the newest KEEP_WEEKLY Sunday dates older than that window (UTC).
 step=retention
-mapfile -t dates < <(s3 ls "$target/" | awk '{print $NF}' | sed -n 's/^aiad-\([0-9]\{8\}\)-.*\.age$/\1/p' | sort -ur)
+listing=$(s3 ls "$target/")
+mapfile -t dates < <(sed -n 's/.* aiad-\([0-9]\{8\}\)-.*\.age$/\1/p' <<<"$listing" | sort -ur)
 declare -A keep=()
 for d in "${dates[@]:0:KEEP_DAILY}"; do keep[$d]=1; done
 weekly=0
-for d in "${dates[@]}"; do
+for d in "${dates[@]:KEEP_DAILY}"; do
   ((weekly < KEEP_WEEKLY)) || break
   [[ $(date -u -d "$d" +%u) == 7 ]] && { keep[$d]=1; weekly=$((weekly + 1)); }
 done
 for d in "${dates[@]}"; do
   [[ -n "${keep[$d]:-}" ]] && continue
-  s3 rm --only-show-errors "$target/aiad-$d-db.dump.age" || true
-  s3 rm --only-show-errors "$target/aiad-$d-uploads.tar.age" || true
+  s3 rm --only-show-errors "$target/aiad-$d-db.dump.age"
+  s3 rm --only-show-errors "$target/aiad-$d-uploads.tar.age"
 done
-step=done
+step="done"
 echo "backup: ok $stamp (${#keep[@]} dates kept)"

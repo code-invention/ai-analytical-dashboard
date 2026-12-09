@@ -5,7 +5,7 @@ import os
 import shutil
 import subprocess
 import tarfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="bash needed")
 DOCKER = """#!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
 case "$*" in
-  *"compose -p aiad-dev ps -q"*) echo "${STUB_DEV_RUNNING:-}" ;;
+  *"compose -p aiad-dev ps -q"*) [[ -z "${STUB_DEV_FAIL:-}" ]] || exit 1; echo "${STUB_DEV_RUNNING:-}" ;;
   *pg_dump*) echo PLAIN-DUMP-MARKER ;;
   *"tar -C"*) echo PLAIN-UPLOADS-MARKER ;;
   *pg_restore*) cat > "$STUB_DIR/restored" ;;
@@ -49,8 +49,8 @@ case "$2" in
       [[ -z "${STUB_FAIL_UPLOAD:-}" ]] || { echo "upload denied" >&2; exit 1; }
       cp "$src" "$STUB_STORE/$(basename "$dst")"
     else cp "$STUB_STORE/$(basename "$src")" "$dst"; fi ;;
-  ls) for f in "$STUB_STORE"/*; do [[ -e "$f" ]] && echo "2026-01-01 00:00:00 10 $(basename "$f")"; done ;;
-  rm) rm -f "$STUB_STORE/$(basename "${@: -1}")" ;;
+  ls) [[ -z "${STUB_FAIL_LS:-}" ]] || exit 1; for f in "$STUB_STORE"/*; do [[ -e "$f" ]] && echo "2026-01-01 00:00:00 10 $(basename "$f")"; done ;;
+  rm) [[ -z "${STUB_FAIL_RM:-}" ]] || exit 1; rm -f "$STUB_STORE/$(basename "${@: -1}")" ;;
 esac
 exit 0
 """
@@ -105,7 +105,7 @@ def store_of(env):
 def test_req_061_backup_uploads_only_encrypted_files(env, tmp_path):
     result = run("backup.sh", env)
     assert result.returncode == 0, result.stderr
-    stamp = f"{date.today():%Y%m%d}"
+    stamp = f"{datetime.now(timezone.utc):%Y%m%d}"
     assert store_of(env) == [f"aiad-{stamp}-db.dump.age", f"aiad-{stamp}-uploads.tar.age"]
     for f in Path(env["STUB_STORE"]).iterdir():
         assert f.read_bytes().startswith(b"ENC:")
@@ -148,9 +148,10 @@ def test_req_061_retention_keeps_14_daily_and_8_weekly(env):
     kept = sorted({n.split("-")[1] for n in store_of(env)})
     all_dates = sorted({f"{d:%Y%m%d}" for d in days} | {f"{today:%Y%m%d}"}, reverse=True)
     daily = all_dates[:14]
-    weekly = [d for d in all_dates if date(int(d[:4]), int(d[4:6]), int(d[6:])).isoweekday() == 7][:8]
+    older_sundays = [d for d in all_dates[14:] if date(int(d[:4]), int(d[4:6]), int(d[6:])).isoweekday() == 7]
+    weekly = older_sundays[:8]
     assert kept == sorted(set(daily) | set(weekly))
-    assert len([d for d in kept if d in weekly]) == 8
+    assert len(weekly) == 8 and not set(daily) & set(weekly), "weekly copies lie outside the daily window"
     assert len(store_of(env)) == 2 * len(kept), "db and uploads files are removed together"
 
 
@@ -179,3 +180,37 @@ def test_req_061_restore_refuses_while_dev_runs(env):
 @pytest.mark.parametrize("arg", ["", "latest", "2026120; rm", "202612081"])
 def test_req_061_restore_validates_input(env, arg):
     assert run("restore.sh", env, arg).returncode == 2
+
+
+def seed_old_backups(env):
+    for d in ("20260101", "20260102"):
+        Path(env["STUB_STORE"], f"aiad-{d}-db.dump.age").write_text("x")
+    env["BACKUP_KEEP_DAILY"] = "1"
+    env["BACKUP_KEEP_WEEKLY"] = "0"
+
+
+@pytest.mark.req("REQ-061")
+@pytest.mark.parametrize("flag", ["STUB_FAIL_LS", "STUB_FAIL_RM"])
+def test_req_061_retention_failure_exits_non_zero_and_alerts(env, flag):
+    seed_old_backups(env)
+    env[flag] = "1"
+    result = run("backup.sh", env)
+    assert result.returncode != 0
+    assert 'step "retention"' in Path(env["STUB_DIR"], "mail-body").read_text()
+
+
+@pytest.mark.req("REQ-063")
+def test_req_063_missing_alert_address_exits_non_zero_with_message(env):
+    del env["BACKUP_ALERT_EMAIL"]
+    result = run("backup.sh", env)
+    assert result.returncode == 2
+    assert "BACKUP_ALERT_EMAIL is not set" in result.stderr
+
+
+@pytest.mark.req("REQ-061")
+def test_req_061_restore_fails_closed_when_dev_check_fails(env):
+    env["STUB_DEV_FAIL"] = "1"
+    result = run("restore.sh", env, "20261208")
+    assert result.returncode == 3
+    assert "cannot check Dev" in result.stderr
+    assert "aiad-restore up" not in Path(env["STUB_LOG"]).read_text()

@@ -15,27 +15,36 @@ Set these on the host, for the cron user. Never put them in the app `.env` or in
 | `BACKUP_ALERT_EMAIL` | The IT Operations address for failure mail |
 | `BACKUP_ENDPOINT_URL` | Optional, for an S3-compatible store |
 
+Keep them in `/etc/aiad-backup.env`: mode `600`, owner the cron user.
+
 The host needs `age`, the AWS CLI (`aws`), and a working `mail` command. The `age` private key stays offline with IT Operations. It never goes on the VM that runs the backup.
+
+## Install
+
+Copy `deploy/backup.sh` and `deploy/restore.sh` to `/opt/stacks/aiad-prod/` (owner the cron user, mode `750`). Copy them again after each change in the repository.
 
 ## Nightly backup
 
 `deploy/backup.sh` runs from the Production stack folder (`AIAD_STACK_DIR`, default `/opt/stacks/aiad-prod`). Example cron line:
 
 ```
-30 1 * * * . /etc/aiad-backup.env && /opt/stacks/aiad-prod/backup.sh >> /var/log/aiad-backup.log 2>&1
+30 1 * * * set -a; . /etc/aiad-backup.env; set +a; /opt/stacks/aiad-prod/backup.sh >> /var/log/aiad-backup.log 2>&1
 ```
 
 1. It dumps the database with `pg_dump -Fc` as `aiad_owner` and archives the uploads volume.
 2. It pipes both streams through `age`. No plain dump or archive reaches the disk.
 3. It copies `aiad-<YYYYMMDD>-db.dump.age` and `aiad-<YYYYMMDD>-uploads.tar.age` to the target.
-4. Retention keeps the newest 14 dates and the newest 8 Sunday dates. It deletes the other files.
+4. Retention keeps the newest 14 dates and the 8 newest Sunday dates that are older than those 14. That is about 10 weeks of history (architecture section 9). It deletes the other files. A failed listing or delete is a failure with an alert.
 5. On any failure the script exits non-zero and sends one mail to `BACKUP_ALERT_EMAIL`. The mail names the failed step only.
 
 ## Restore test (go-live, then monthly)
 
-Run at night. Dev must be stopped: the script refuses to run while the `aiad-dev` project has containers.
+Run at night. Dev must be stopped: the script refuses to run while the `aiad-dev` project has containers, and when it cannot check.
+
+The script runs on the Production VM and needs the private key there for the test only. Copy the identity file to the VM (mode `600`, owner the cron user), run the test, and delete the file at once after the run (`shred -u` or `rm`). Never leave the private key on the VM.
 
 ```
+set -a; . /etc/aiad-backup.env; set +a
 BACKUP_IDENTITY_FILE=/path/to/age-identity.txt ./restore.sh 20261208
 ```
 
@@ -53,6 +62,6 @@ The restore passes REQ-074 when the backup is at most 24 hours old and `duration
 |---|---|---|
 | Mail says step `dump` or `uploads` | A container is down, or `aiad_owner` cannot connect | Check `docker compose ps`, then the db log |
 | Mail says step `upload` | Target or key is wrong, or the network is down | Check `BACKUP_*` and run `aws s3 ls` with the same values |
-| Mail says step `retention` | The delete right is missing | Fix the key policy. The new backup is already stored |
+| Mail says step `retention` (listing or delete failed) | The delete right is missing | Fix the key policy. The new backup is already stored |
 | No mail and no backup | Cron did not run | Check the cron log and the host `mail` setup |
 | `restore.sh` exits 3 | Dev is running | Stop Dev, then run again |

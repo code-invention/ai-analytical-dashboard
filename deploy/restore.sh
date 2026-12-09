@@ -17,9 +17,8 @@ s3() { aws ${BACKUP_ENDPOINT_URL:+--endpoint-url "$BACKUP_ENDPOINT_URL"} s3 "$@"
 dc() { docker compose -p aiad-restore "$@"; }
 
 cd "$STACK_DIR"
-if [[ -n "$(docker compose -p "${AIAD_DEV_PROJECT:-aiad-dev}" ps -q 2>/dev/null)" ]]; then
-  echo "restore: Dev is running; stop it first (shared VM)" >&2; exit 3
-fi
+dev_ids=$(docker compose -p "${AIAD_DEV_PROJECT:-aiad-dev}" ps -q) || { echo "restore: cannot check Dev" >&2; exit 3; }
+[[ -z "$dev_ids" ]] || { echo "restore: Dev is running; stop it first (shared VM)" >&2; exit 3; }
 umask 077
 workdir=$(mktemp -d)
 cleanup() { dc down -v --remove-orphans >&2 || true; rm -rf "$workdir"; }
