@@ -24,7 +24,11 @@ export function Dialog({ title, onClose, children }: Props) {
     node.querySelector<HTMLElement>(FOCUSABLE)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') return close.current();
+      if (event.key === 'Escape') {
+        // Marks the key as used, so a panel behind the dialog stays open.
+        event.preventDefault();
+        return close.current();
+      }
       if (event.key !== 'Tab' || !node) return;
       const items = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE));
       const [first, last] = [items[0], items[items.length - 1]];
