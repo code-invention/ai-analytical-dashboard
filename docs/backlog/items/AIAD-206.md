@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-68
 labels:
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: M
 rank: 3160
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-206.md](../../tasks/AIAD-206.md) · Requirements: REQ-05
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09: PR #372
+- 2026-12-09 (orchestrator): The reviewer raised the risk from risk:medium to risk:high in the review of PR #372: the PR adds the first UI for audit entries, which are in the PII inventory.
