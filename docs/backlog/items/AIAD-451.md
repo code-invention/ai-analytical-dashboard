@@ -10,7 +10,7 @@ labels:
   - risk:medium
 estimate: S
 ---
-Environment: code review of PR #370 (AIAD-194, head 5cc0f123); synthetic data. The root cause is in the query compiler on `development`.
+Environment: code review of PR #370 (AIAD-194, head 5cc0f123; merged as ea654b89); synthetic data. The root cause is in the query compiler.
 
 ## Steps to reproduce
 1. Take a person who is a member of two teams, A and B.
@@ -27,7 +27,7 @@ Severity: minor (only a multi-team filter without a dimension; the drill-down it
 
 Linked story: AIAD-40, requirements: REQ-028
 
-Source: PR #370 review (APPROVE on 5cc0f123), finding 3 (`backend/src/aiad/metrics/drilldown.py:44` on the PR branch). Not planned in a sprint (no brief; the Tech Lead plans it).
+Source: PR #370 review (APPROVE on 5cc0f123), finding 3 (`backend/src/aiad/metrics/drilldown.py`, line 44). Not planned in a sprint (no brief; the Tech Lead plans it).
 
 ## Areas likely touched
 - `backend/src/aiad/metrics/compiler.py` (team filter)
