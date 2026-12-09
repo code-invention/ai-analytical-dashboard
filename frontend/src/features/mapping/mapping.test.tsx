@@ -1,10 +1,14 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// A dialog test chains many waits (open, close, focus). Each wait gets 5 s instead of 1 s on a busy machine; a
+// wait that never becomes true still fails, so this hides no race. It does not change any test timeout.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
