@@ -171,7 +171,10 @@ def test_req080_import_then_the_staging_eval_scores_each_tenant(
     assert _scalar(tenants, sql, t=TENANTS[0]) == 10
     assert _scalar(tenants, sql, t=TENANTS[1]) == 20
     # REQ-078: no result row keeps answer text.
-    assert _scalar(tenants, sql + " AND answer_text IS NOT NULL", t=TENANTS[1]) == 0
+    both = (
+        "SELECT count(*) FROM app.eval_run WHERE tenant_id = ANY(:ts) AND answer_text IS NOT NULL"
+    )
+    assert _scalar(tenants, both, ts=list(TENANTS)) == 0
 
 
 @pytest.mark.req("REQ-080")

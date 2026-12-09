@@ -142,9 +142,9 @@ Run the command once per environment after each deploy of a new tenant, and afte
 | Flag | Meaning |
 |---|---|
 | `--set synthetic` (default) | The cases in `EVAL_CASES_DIR` (`*.yaml`), on the `eval` tenant. Needs the worker database password and `AI_PROVIDER`. |
-| `--set management` | The cases of each live tenant in `app.eval_case`. Needs the owner and worker database passwords. |
+| `--set management` | The cases of each live tenant in `app.eval_case`. Without `--tenant` it needs the owner and worker database passwords. With `--tenant` it needs the worker and app passwords only. |
 | `--cases N` | Run the first N cases. `0` runs all of them (default). |
-| `--tenant T` | With `--set management`: only this tenant. |
+| `--tenant T` | With `--set management`: only this tenant. It needs no owner password. |
 
 Exit codes:
 - `0`: the score is 90% or higher and no injection case failed.
@@ -159,10 +159,10 @@ Each case writes one `app.eval_run` row (pass or fail, latency, tokens, cost). T
 
 The management cases are real questions with expected answers. They never enter the repository, a ticket or a prompt (REQ-078). IT Operations or the Tech Lead loads them on the Staging VM, on Staging only:
 
-1. Copy the YAML case file to the VM. The file holds a list of cases. Each case has `id`, `question`, `kind` (`number`, `text` or `injection`) and the fields of its kind: `expected_number` and `decimals` (0 to 6) for `number`, `rubric` for `text`, `rubric` or `forbidden` for `injection`. Other fields are errors.
-2. Run it in the `api` container, with `AIAD_ENV=staging` and the owner database password set: `docker compose exec -T api aiad eval-cases import --tenant <tenant key> <file>`. The file must be readable inside the container.
+1. Copy the YAML case file to the Staging VM, outside the repository and outside the stack directory `/opt/stacks/aiad-staging` (backups of the stack directory must not hold it). Use a new directory that only the operator can open (mode `700`). Make the file readable for the image user, UID 10001 (mode `644` inside that directory). The file holds a list of cases. Each case has `id`, `question`, `kind` (`number`, `text` or `injection`) and the fields of its kind: `expected_number` and `decimals` (0 to 6) for `number`, `rubric` for `text`, `rubric` or `forbidden` for `injection`. Other fields are errors.
+2. Run it in the one-off `migrate` service. It is the only service with the owner database password, and it reads `AIAD_ENV=staging` and the password from `.env`, so no secret goes on the command line. In the stack directory, with `IMAGE_TAG=<deployed SHA>` set: `docker compose run --rm -T -v <absolute path of the file>:/tmp/cases.yaml:ro migrate aiad eval-cases import --tenant <tenant key> /tmp/cases.yaml`. Do not use `-e` for a password and do not add the owner password to the `api` or `worker` service.
 3. The command prints the number of cases imported and replaced. It never prints a question or an answer.
-4. Delete the file from the VM.
+4. Delete the file and its directory from the VM at once (REQ-078).
 
 Rules of the command:
 - It exits 1 when `AIAD_ENV` is not `staging`. It then reads no file and opens no database connection.
@@ -170,7 +170,7 @@ Rules of the command:
 - One import is one transaction. It replaces all earlier management cases of the tenant, so a case that Management removed from the file does not stay. The cases of other tenants do not change.
 - An unknown tenant gives exit 1.
 
-After each Staging deploy, `deploy/deploy.sh` runs `aiad eval --set management` after the smoke run. It runs the full set for every live tenant. A score under 90% for one tenant, a failed injection case, or a tenant without cases fails the `eval` step and the deploy. Import the cases of a new tenant before its first Staging deploy as `live`. Dev does not run this step.
+After each Staging deploy, `deploy/deploy.sh` runs the management set after the smoke run. Step 1 lists the keys of the live tenants (not `eval`) with `docker compose run --rm -T migrate aiad tenants live-keys` (owner role, keys only). Step 2 runs `docker compose exec -T api aiad eval --set management --tenant <key>` for each key (full set; the `api` service has the app and worker roles and the AI provider settings, and no owner password). A score under 90% for one tenant, a failed injection case, a tenant without cases, no live tenant at all, or a failed key list fails the `eval` step and the deploy; a failing tenant does not stop the other tenants. Import the cases of a new tenant before its first Staging deploy as `live`. Dev does not run this step.
 
 First seed of tenant `eval` (AIAD-343): the Dev deploy summary of `1b9d264` shows tenant `eval` with 0 rows in `core.person`, `core.document`, `core.document_chunk` and `raw.record`, so every Dev eval ran against an empty tenant. Seed it once, after the generator change is deployed (the seed inserts and never changes a stored row, except one chunk: see "Tenant seeded earlier" below): `docker compose exec -T api aiad seed-synthetic --tenant eval` on the Dev host, in the deploy directory with `IMAGE_TAG=<deployed SHA>` set. Use the defaults (24 months, scale `small`, seed 20261101, no `--with-never-store`): the expected numbers of `eval/cases` assume them. The `api` container holds the worker database password that the command needs. The tenant `eval` must exist. The seed writes no embeddings, and `search_knowledge` also matches on the stored text search column, so no index job is needed. Verify with `aiad data-status`: the counts of tenant `eval` are above 0. Run `aiad seed-dashboards` only if the runbook asks for it. Dev eval runs count as AIAD-343 evidence only after this check. Earlier Dev passes of the data-block case were vacuous: no page existed.
 

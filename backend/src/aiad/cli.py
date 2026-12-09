@@ -214,6 +214,27 @@ def _turn_factory(settings: Settings, engine: AsyncEngine) -> TurnFactory | None
     )
 
 
+async def _live_tenant_keys(engine: AsyncEngine) -> list[str]:
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval ORDER BY 1"
+            )
+        )
+        return [row[0] for row in rows]
+
+
+async def _print_live_tenant_keys() -> int:
+    # aiad_owner: app.tenant is under RLS. Keys only, one per line.
+    engine = create_async_engine(get_settings().owner_database_url())
+    try:
+        keys = await _live_tenant_keys(engine)
+    finally:
+        await engine.dispose()
+    sys.stdout.write("".join(f"{key}\n" for key in keys))
+    return 0
+
+
 async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -> int:
     settings = get_settings()
     # Engines open on first use: a run without cases needs no database password (Staging).
@@ -237,12 +258,12 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                 synthetic = load_synthetic(SYNTHETIC_CASES, limit)
             except FileNotFoundError:
                 pass
+        elif only_tenant is not None:
+            # One named tenant needs no owner role: the Staging deploy lists the live keys in the
+            # migrate service and runs one call per key here, where the owner password is absent.
+            tenants = [only_tenant]
         else:
-            async with engine("owner").connect() as conn:
-                rows = await conn.execute(
-                    text("SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval")
-                )
-                tenants = [row[0] for row in rows if only_tenant in (None, row[0])]
+            tenants = await _live_tenant_keys(engine("owner"))
         turns: TurnFactory | None = None
         grader: Any = None
         prices: PriceTable | None = None
@@ -385,6 +406,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "seed-dashboards", help="load the prebuilt dashboards for a tenant"
     )
     dashboards.add_argument("tenant")
+    tenants_parser = commands.add_parser("tenants", help="list tenants")
+    tenants_commands = tenants_parser.add_subparsers(dest="action", required=True)
+    tenants_commands.add_parser(
+        "live-keys", help="print the keys of the live tenants without the eval tenant"
+    )
     commands.add_parser("data-status", help="print sync and data status as one JSON line")
     freshness = commands.add_parser(
         "freshness-report", help="weekly freshness per polled source; exit 1 under 95% (REQ-075)"
@@ -411,6 +437,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.tenant.strip():
             parser.error("tenant must not be empty")
         return _eval_cases_import(args.tenant, args.file)
+    if args.command == "tenants":
+        return asyncio.run(_print_live_tenant_keys())
     if args.command == "data-status":
         return asyncio.run(_data_status())
     if args.command == "freshness-report":

@@ -68,6 +68,7 @@ def test_req078_errors_never_quote_case_text() -> None:
         f"- {{id: a, question: '{wording}', kind: number}}",
         f"- {{id: a, question: '{wording}', kind: text, rubric: r, extra: '{wording}'}}",
         f"- {{id: '{wording}', question: Q, kind: text, rubric: r}}",
+        f"- {{id: a, question: Q, kind: text, rubric: r, '{wording}': 1}}",
         f"- [{wording}, '",
     ):
         with pytest.raises(CaseFileError) as error:

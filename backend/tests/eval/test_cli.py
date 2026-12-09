@@ -269,8 +269,8 @@ def test_req041_tenant_narrows_the_management_set(monkeypatch: pytest.MonkeyPatc
 def test_req041_no_tenant_to_evaluate_returns_1(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    harness = Harness(monkeypatch, tenants=["code-invention"])
-    assert cli.main(["eval", "--set", "management", "--tenant", "unknown"]) == 1
+    harness = Harness(monkeypatch, tenants=[])
+    assert cli.main(["eval", "--set", "management"]) == 1
     assert harness.evaluated == []
     assert "no tenant to evaluate" in capsys.readouterr().err
 
@@ -339,3 +339,40 @@ async def test_req040_an_eval_turn_writes_nothing_to_the_postgres_checkpointer(
     async with turns(TenantContext("eval", "u", ("management",))) as turn:
         assert await ask(turn.graph, "Hi", "thread-1") == "Hello."
     await engine.dispose()
+
+
+class _NoOwnerSettings(Settings):
+    """What the api container has on Staging: no owner password."""
+
+    def owner_database_url(self) -> str:
+        raise ValueError("AIAD_OWNER_DB_PASSWORD must be set when AIAD_ENV is not dev")
+
+
+@pytest.mark.req("REQ-080")
+def test_req080_a_named_tenant_runs_without_the_owner_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # deploy.sh runs this path in the api service; it fails while `_eval` asks for the owner role.
+    harness = Harness(monkeypatch, tenants=["code-invention", "ew-tec"])
+    monkeypatch.setattr(cli, "get_settings", lambda: _NoOwnerSettings())
+    assert cli.main(["eval", "--set", "management", "--tenant", "ew-tec"]) == 0
+    assert harness.evaluated == [("ew-tec", "management")]
+
+
+@pytest.mark.req("REQ-080")
+def test_req080_a_named_tenant_without_cases_warns(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(monkeypatch, tenants=[], without_cases=["ew-tec"])
+    assert cli.main(["eval", "--set", "management", "--tenant", "ew-tec"]) == 0
+    assert harness.evaluated == []
+    assert "eval skipped (tenant ew-tec)" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-080")
+def test_req080_live_keys_prints_the_keys_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    Harness(monkeypatch, tenants=["code-invention", "ew-tec"])
+    assert cli.main(["tenants", "live-keys"]) == 0
+    assert capsys.readouterr().out == "code-invention\new-tec\n"

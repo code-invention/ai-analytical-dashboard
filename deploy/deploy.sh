@@ -74,9 +74,26 @@ run_eval() {
   fi
   # The CLI exits 0 when it finds no cases; that is a failed run here (AIAD-173 ships the cases).
   eval_exec --cases "$n" || return 1
-  # Staging only (AIAD-213): the management set of every live tenant, the full set (no smoke cut).
   [[ $env_name == staging ]] || return 0
-  eval_exec --set management
+  run_management_eval
+}
+
+# Staging only (AIAD-213): the full management set (no smoke cut) of every live tenant.
+# The owner role lists the keys, so that runs in the one-off migrate service; the api service
+# has no owner password and runs the turns (app and worker roles, AI provider settings).
+TENANT_KEY_RE='^[A-Za-z0-9._-]{1,64}$'
+run_management_eval() {
+  local keys key rc=0
+  keys=$(docker compose run --rm -T migrate aiad tenants live-keys) || { echo "deploy: cannot list the live tenants" >&2; return 1; }
+  keys=${keys//$'\r'/}
+  [[ -n "$keys" ]] || { echo "deploy: no live tenant to evaluate" >&2; return 1; }
+  while IFS= read -r key; do
+    [[ "$key" =~ $TENANT_KEY_RE ]] || { echo "deploy: unexpected tenant key line" >&2; return 1; }
+  done <<<"$keys"
+  while IFS= read -r key; do
+    eval_exec --set management --tenant "$key" || rc=1
+  done <<<"$keys"
+  return "$rc"
 }
 
 eval_exec() { # aiad eval arguments

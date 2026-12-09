@@ -41,7 +41,16 @@ def _case(position: int, raw: object) -> tuple[Case | None, list[str]]:
     case_id = raw.get("id")
     if isinstance(case_id, str) and _ID.fullmatch(case_id):
         label += f" ({case_id})"
-    errors = [f"{label}: unknown field {name!r}" for name in sorted(set(raw) - _FIELDS, key=str)]
+    # A key comes from the confidential file and may be question text: echo it only as an ID.
+    unknown = sorted(set(raw) - _FIELDS, key=str)
+    errors = [
+        f"{label}: unknown field {name!r}"
+        for name in unknown
+        if isinstance(name, str) and _ID.fullmatch(name)
+    ]
+    hidden = sum(1 for name in unknown if not (isinstance(name, str) and _ID.fullmatch(name)))
+    if hidden:
+        errors.append(f"{label}: unknown field ({hidden} not shown)")
     errors += [
         f"{label}: {name} must be a non-empty string"
         for name in ("id", "question")
