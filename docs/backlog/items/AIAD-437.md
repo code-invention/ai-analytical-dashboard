@@ -1,0 +1,42 @@
+---
+key: AIAD-437
+type: task
+title: Add server-side sort, text filter and paging of large table results to
+  the query API
+status: backlog
+parent: AIAD-37
+labels:
+  - backend
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 3045
+---
+## Goal
+`POST /api/query` can return one page of a table result: sorted by one result column, filtered by a text, with the total row count. A large result never goes to the browser in full.
+
+Split out of AIAD-192 by the Orchestrator on 2026-12-09 (PR #326): `WidgetQuery` has no sort, filter or paging parameters, so AIAD-192 does these in the browser only. This item is the API part; AIAD-438 is the table part.
+
+Decisions before start (Tech Lead; details in the brief): (1) what "large" means: no requirement defines it; proposal: more than 1,000 rows; (2) the parameters live in the request item, not in the stored widget spec (recommended); (3) no grouping in server mode (recommended); (4) timing: today no table result is large (metric widgets with one dimension; datasets come with AIAD-198), so the proposal is to add AIAD-198 as a dependency or to put AIAD-437 and AIAD-438 below the cut line. Do not start before the decisions are in this log.
+
+Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget spec) · Risk: risk:high (SQL built from a user's sort column and filter text on views with per-person rows, under RLS; OWASP A03) · Estimate: M (≈280 lines, ≈1.3M tokens) · Sprint: 3 (rank 3045) · Brief: [docs/tasks/AIAD-437.md](../../tasks/AIAD-437.md)
+
+## Areas likely touched
+- `backend/src/aiad/api/query.py` (`QueryItem.table`, the paged subquery, `totalRows`), `docs/api/openapi.yaml` (`POST /api/query` items and `QueryResult`).
+- `backend/tests/metrics/test_query_api.py`, `backend/tests/metrics/test_compiler.py`.
+- Do not batch with AIAD-193 or AIAD-194 (`api/query.py`).
+
+## Acceptance checks
+- Given 1,500 result rows and page 2 of 50, then the API returns rows 51 to 100 and `totalRows` 1500 (REQ-025).
+- Given a sort on a name that is not a result column, then 422 and no query runs (OWASP A03).
+- Given a filter text with SQL syntax (for example `'; DROP TABLE x; --`) or an apostrophe (`O'Brien`), then the API matches it literally as data: no 422, no keyword list, no table change (OWASP A03).
+- Given two tenants, then a page of tenant A holds no row of tenant B, and `totalRows` counts only tenant A's rows (REQ-066).
+
+## Dependencies
+- AIAD-192
+
+## Log
+- 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added with four decisions before start (large, parameter place, grouping, timing); split out of AIAD-192 by the Orchestrator (PR #326)
+- 2026-12-09 (planner): PR #327 review round 3: 422 only for an unknown sort column; SQL syntax and apostrophes in the filter match literally; REQ-024 replaced by REQ-066
+- 2026-12-09 (orchestrator): PR #327 review (APPROVE on 9d33b0a3), finding 6, open: the brief (docs/tasks/AIAD-437.md line 4) names REQ-053 for the RLS rules. RLS is REQ-066; REQ-053 is the role guard. Fix the brief in the next planning PR.

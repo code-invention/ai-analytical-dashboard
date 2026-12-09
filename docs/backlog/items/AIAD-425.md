@@ -26,12 +26,14 @@ Requirements: REQ-005, REQ-030, REQ-077, REQ-011, REQ-057, REQ-076 · Risk: risk
 
 Source: main-session findings on PR #311 (no database-level reconcile test; nested children of list items are not read); PR #311 review, round 2 findings 2 and 4, and round 3 finding 2.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-425.md` · ≈330 lines · ≈1.3M tokens. If the PR passes 400 lines, split the frontend part (`ExpandableText.tsx` and the screenshots) into its own task. Risk, requirements and estimate checked: no change.
+
 ## Areas likely touched
 - `backend/src/aiad/connectors/teamos/connector.py`: for a list item with `has_children`, read one level of children inside a section. Count each call against the per-page block budget (`MAX_LIVE_BLOCK_PAGES`, REQ-011). Apply the same 403/404 and 401/5xx rules as for the page blocks. Never read children of an excluded page (REQ-057).
 - `backend/src/aiad/connectors/teamos/mapping.py`: write a nested line with a two-space indent and "- ".
 - `backend/tests/connectors/teamos/test_project_sections.py`: nested list items; the call budget; the word-boundary assert `fields["overview"].removesuffix("…").endswith(...)`.
-- A database test (marker `integration`): backfill a project with sections, run a reconcile, and assert that the three columns and the view row are unchanged.
-- `frontend/src/features/client360/ExpandableText.tsx`: `whitespace-pre-wrap`, and update the screenshots if they change.
+- `backend/tests/connectors/teamos/test_reconcile_sections.py` (new, marker `integration`): backfill a project with sections, run a reconcile, and assert that the three columns and the view row are unchanged.
+- `frontend/src/features/client360/ExpandableText.tsx`: `whitespace-pre-wrap`; `frontend/src/features/client360/client360.test.tsx`; `frontend/e2e/screens/aiad-398.spec.ts` and `docs/design/screens/aiad-398/` (screenshots with a nested line).
 
 ## Acceptance checks
 - Given a list item with two nested items, when the sync reads the page, then the section holds three lines and the nested lines start with two spaces (REQ-005, REQ-030).
@@ -46,3 +48,4 @@ Source: main-session findings on PR #311 (no database-level reconcile test; nest
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

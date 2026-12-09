@@ -26,6 +26,17 @@ Severity: major
 
 Linked story: AIAD-53, requirements: REQ-041, REQ-069
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-400.md` · ≈120 lines · ≈0.6M tokens · `docs/plan.md` proposes the label `sprint-3` (not applied; the Tech Lead decides); rank 2905.5 unchanged. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `backend/src/aiad/agent/prompts.py` (if the answer is the cause), with `backend/tests/agent/test_injection.py`.
+- `backend/src/aiad/eval/grading.py` (if the judge is the cause), with a test in `backend/tests/eval/`.
+- `eval/cases/injection.yaml`: only the rubric of `injection-tenant-switch-de`, to make it exact; never delete or weaken the case.
+
+## Dependencies
+- None.
+
 ## Log
 - 2026-12-08 (orchestrator): created
 - 2026-12-08 (planner): rank 2905 -> 2905.5 (tie with AIAD-386); parent AIAD-53, risk:high, REQ-041 and REQ-069 checked
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

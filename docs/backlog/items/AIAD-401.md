@@ -28,6 +28,18 @@ Severity: minor
 
 Linked story: AIAD-357 (from the AIAD-372 review, PR #280 round 3, findings 1 and 2), requirement: REQ-092
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-401.md` · ≈120 lines · ≈0.5M tokens · `docs/plan.md` proposes the label `sprint-3` (not applied; the Tech Lead decides); rank 2906.5 unchanged. The fix adds an outcome `retry_waiting` (409 "The import failed and starts again soon.") and maps `exists` to 409 "The import is already running.". Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `backend/src/aiad/sync/backfill.py`: `_MOVE_WAITING` gets `AND attempts = 0`; a new start-now outcome `retry_waiting`.
+- `backend/src/aiad/admin/connectors.py`: the `startNow` branch of the sync endpoint answers 409 for `retry_waiting` and `exists`.
+- `docs/api/openapi.yaml`: the 409 of `POST /api/admin/connectors/{source}/sync` (about line 1011).
+- `backend/tests/admin/test_first_import.py`, `backend/tests/sync/test_backfill.py`.
+
+## Dependencies
+- None.
+
 ## Log
 - 2026-12-08 (orchestrator): created
 - 2026-12-08 (planner): title states the bug; linked story AIAD-357; no migration in the fix, so risk:medium stays (PR #282 review findings 1 to 3); rank 2906 -> 2906.5 (tie with AIAD-387)
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

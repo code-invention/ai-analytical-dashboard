@@ -30,7 +30,7 @@ Fix direction (one PR, in the shared component):
 - Height: `max-h-[calc(100dvh-2rem)]` (or a token value) on the dialog, a flex column, `overflow-y-auto` on the body, and the header and footer outside the scroll area.
 - Tests: a jsdom test for the first focus, and a Playwright check at 640 x 400 that "Next" is in the viewport without a scroll. Retake the connect dialog screenshots at 200%.
 
-Severity: minor (keyboard and zoom users can still finish each flow, but WCAG 2.4.7 and 1.4.10 fail)
+Severity: minor (keyboard and zoom users can still finish each flow, but WCAG 2.4.7 and the REQ-076 rule for 200% text size (ADR-015) fail)
 
 Linked story: AIAD-88, requirements: REQ-076
 
@@ -38,9 +38,18 @@ Risk: risk:low (shared UI component, no data path) · Estimate: M · Sprint: 3 (
 
 Source: PR #308 review, round 2 finding 2 and its `Tech Lead check:` line (`dialog.tsx:76`); PR #315 body, open point 7 (200% height); main-session check of PR #309 and PR #313 (first focus on "Close").
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-418.md` · ≈180 lines · ≈1.0M tokens. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `frontend/src/components/ui/dialog.tsx` and `frontend/src/components/ui/overlays.test.tsx`.
+- `frontend/src/features/mapping/mapping.test.tsx`, `frontend/src/features/data-sources/connect-dialog.test.tsx`: first-focus assertions only.
+- `frontend/e2e/screens/aiad-418.spec.ts` (new) and `docs/design/screens/aiad-418/` (new).
+
 ## Dependencies
 - AIAD-374 (PR #315 changes `dialog.tsx`)
 - AIAD-405 (PR #313 adds the link dialog)
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (planner): WCAG 1.4.10 references replaced: the 640 x 400 check traces to the REQ-076 200% text-size rule and ADR-015 (PR #327 review round 2)

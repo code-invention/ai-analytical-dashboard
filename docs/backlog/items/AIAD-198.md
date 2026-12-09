@@ -19,7 +19,7 @@ Brief: [docs/tasks/AIAD-198.md](../../tasks/AIAD-198.md) · Requirements: REQ-04
 
 ## Areas likely touched
 - `backend/src/aiad/uploads/datasets.py`, `backend/src/aiad/agent/tools/query_dataset.py`, compiler change
-- `backend/migrations/versions/0025_v_dataset_rows.py`
+- `backend/migrations/versions/<NNNN>_v_dataset_rows.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
 - `backend/tests/uploads/test_datasets.py`
 
 ## Acceptance checks

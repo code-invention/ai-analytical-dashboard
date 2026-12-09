@@ -2,13 +2,13 @@
 key: AIAD-419
 type: task
 title: Mount one ToastProvider in the app shell instead of one per screen
-status: backlog
+status: ready
 parent: AIAD-88
 labels:
   - frontend
   - risk:low
   - sprint-3
-estimate: S
+estimate: M
 rank: 2916
 ---
 ## Goal
@@ -16,15 +16,18 @@ One `ToastProvider` in the app shell serves every screen. A toast stays visible 
 
 Today `ClientMapping.tsx` (AIAD-402) and `ReviewClients.tsx` (AIAD-376) each mount a local `ToastProvider` (`frontend/src/components/ui/toast.tsx`). Each new screen with a toast adds one more. A toast that a screen shows just before a navigation disappears with the screen. The PR #304 body says why the mount is local: a shared mount adds an empty `role="alert"` and `role="status"` region to every page, and tests that use `getByRole('alert')` then find two alerts. PR #302 changed its tests from `findByRole('alert')` to `findByText` for the same reason (see AIAD-420).
 
-Requirements: REQ-076 · Risk: risk:low (shared UI, no data path) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+Requirements: REQ-076 · Risk: risk:low (shared UI, no data path) · Estimate: M · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
 
 Source: PR #302 review, round 2 ("Toast: `ToastProvider` is mounted only in `ClientMapping`"); PR #304 body ("A shared mount is a follow-up"); main-session finding 4.
+
+Planning (2026-12-09): brief `docs/tasks/AIAD-419.md` · ≈200 lines · ≈1.0M tokens. Estimate S → M: 27 unnamed alert or status queries in 9 router-based test files must change (counted 2026-12-09). Run it in a batch with no other frontend task.
 
 ## Areas likely touched
 - `frontend/src/routes/__root.tsx` or the app shell layout: mount `ToastProvider` once, inside the signed-in shell.
 - `frontend/src/features/mapping/ClientMapping.tsx`, `frontend/src/features/data-sources/ReviewClients.tsx`: remove the local providers.
 - `frontend/src/components/ui/toast.tsx`: keep both live regions mounted. Give them a label (for example `aria-label="Notifications"`) so that tests and screen readers can tell them from a page alert.
-- Tests that find a page alert with `getByRole('alert')`: scope them to the page region or use the name.
+- Tests that render the whole router and query an unnamed alert or status: `client360.test.tsx`, `clients-list.test.tsx`, `personal-dashboards.test.tsx`, `data-sources.test.tsx`, `sync-import.test.tsx`, `home.test.tsx`, `metrics.test.tsx`, `routes/auth.test.tsx`, `routes/shell.test.tsx`; scope them to the page or exclude the toast regions by name.
+- `frontend/src/strings.ts` (the region names), `frontend/src/components/ui/overlays.test.tsx`.
 
 ## Acceptance checks
 - Given a create on the client mapping screen, when it succeeds, then the toast shows from the shell provider (REQ-076).
@@ -37,3 +40,5 @@ Source: PR #302 review, round 2 ("Toast: `ToastProvider` is mounted only in `Cli
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

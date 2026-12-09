@@ -1,9 +1,9 @@
 # AIAD-275: Persist the worker request budget: wire on_budget to save_budget for the sync overview
 
-**Story:** AIAD-20 · **Requirement IDs:** REQ-011, REQ-058 · **Labels:** backend · **Estimate:** S · **Sprint:** 3 (before AIAD-201, which shows the budget)
+**Story:** AIAD-20 · **Requirement IDs:** REQ-011, REQ-058 · **Labels:** backend · **Estimate:** S · **Sprint:** 3 (rank 2913.5, sprint-3 planning 2026-12-09)
 **Risk:** risk:low — Writes request counters (no personal data, no credential) to an existing table; no migration, no production config.
 **Depends on:** AIAD-270 (adds `sync/factories.py`; PR #129)
-**Blocks:** AIAD-201 (the sync overview API reads `app.source_budget`)
+**Blocks:** none. AIAD-201 is done and its cards do not show the budget (`docs/tasks/AIAD-201.md`, line 31); this task closes the REQ-011 gap that no worker run writes `app.source_budget`.
 **Branch:** `feat/AIAD-275-persist-worker-budget` off `development`
 **ADRs:** ADR-007 (`project/decisions/adr-007-sync-job-queue-and-outbox.md`)
 

@@ -10,6 +10,7 @@ labels:
   - risk:low
   - sprint-3
 estimate: S
+rank: 2913.5
 ---
 ## Goal
 Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and source, but `on_budget` is not wired to `save_budget`, so worker runs do not update the budget row of the sync overview (REQ-011). Planner: write the brief and set the sprint.
@@ -27,3 +28,4 @@ Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and sour
 ## Log
 - 2026-12-01 (orchestrator): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (planner): rank 2913.5 applied by the sprint-3 planning (PR #327; the Tech Lead can move it): S, risk:low, closes the REQ-011 gap that no worker run writes app.source_budget
