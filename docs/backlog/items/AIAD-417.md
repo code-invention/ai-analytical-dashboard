@@ -3,7 +3,7 @@ key: AIAD-417
 type: bug
 title: "Close the two registry link races: a double link and an orphan link
   after a delete"
-status: in_review
+status: done
 parent: AIAD-29
 labels:
   - backend
@@ -67,3 +67,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-417.md` · ≈340 lines · ≈1.3M
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): backlog -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
