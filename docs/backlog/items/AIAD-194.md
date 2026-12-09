@@ -2,7 +2,7 @@
 key: AIAD-194
 type: task
 title: Add the drill-down API that returns the records behind a widget value
-status: ready
+status: in_progress
 parent: AIAD-40
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-02
 - 2026-11-30 (planner): Brief narrowed for the MOCO scope (Management 2026-11-30): see the Scope note in docs/tasks/AIAD-194.md.
 - 2026-12-09 (planner): brief approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
