@@ -3,7 +3,7 @@ key: AIAD-433
 type: bug
 title: "Standard dashboards: a tenant that imported before 2026-12-08 never gets
   them, and the page offers no action"
-status: in_progress
+status: in_review
 parent: AIAD-359
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2930
+pr: "371"
 ---
 Environment: dev; `development` at 2e1a6e6 (AIAD-377 merged in PR #293, AIAD-378 in PR #305). Found by the main session on 2026-12-09 from a question of the Tech Lead about the notice on the Data sources page. Found in the code; not reproduced on the Dev database, because the main session has no access to it.
 
@@ -64,3 +65,6 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-433.md` · ≈190 lines · ≈1.0M
 - 2026-12-09 (planner): backlog -> ready
 - 2026-12-09 (planner): backlog -> ready by hand: a bug with a brief and no open dependency; promote moves only tasks.
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09: PR #371
+- 2026-12-09: No Artifact tool in this run: design.url and design.design_system_url were not read. Used existing Alert and Button components with semantic tokens (Orchestrator decision).
