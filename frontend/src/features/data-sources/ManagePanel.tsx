@@ -1,0 +1,196 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { connectorsKey, type Connector } from './api';
+import { confirmCleanup, pause, removeAccess, resume, testAccess, useRuns, useStopped } from './manage';
+import type { Outcome } from './sync';
+import { manageStrings as m } from './manage-strings';
+import { ConfirmPanel } from './StepParts';
+import { dataSourcesStrings as s } from './strings';
+import { syncStrings } from './sync-strings';
+
+const loading = syncStrings.loading;
+
+const berlin = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+const time = (iso: string) => berlin.format(new Date(iso));
+
+interface ManagePanelProps {
+  connector: Connector;
+  tenantId: string;
+  onClose: () => void;
+  onReplace: () => void;
+  onChangeSync: () => void;
+}
+
+export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeSync }: ManagePanelProps) {
+  const { source, status, paused } = connector;
+  const name = s.sourceName(source);
+  const queryClient = useQueryClient();
+  const runs = useRuns(tenantId, source);
+  const stopped = useStopped(tenantId, source);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  const [removing, setRemoving] = useState(false);
+
+  // One action at a time; the card and the lists refresh after each call.
+  const act = async (run: () => Promise<Outcome<unknown>>, done: (data: never) => { ok: boolean; text: string } | undefined, failed: (status: number) => string) => {
+    setBusy(true);
+    setMessage(undefined);
+    const outcome = await run();
+    void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'reconcile-stopped', tenantId, source] });
+    setBusy(false);
+    setMessage(outcome.ok ? done(outcome.data as never) : { ok: false, text: failed(outcome.status) });
+    return outcome.ok;
+  };
+
+  const test = () =>
+    act(
+      () => testAccess(source),
+      (r: { ok: boolean; message: string }) => ({ ok: r.ok, text: r.ok ? m.testPassed : m.testFailed(r.message) }),
+      m.actionFailed,
+    );
+  const remove = async () => {
+    if (await act(() => removeAccess(source), () => undefined, m.actionFailed)) onClose();
+    else setRemoving(false);
+  };
+
+  const lastError = status === 'sync_failed' ? (connector.lastRun?.message ?? s.importFailed) : null;
+  const Icon = status === 'sync_failed' ? CircleAlert : CircleCheck;
+  const footer = removing ? undefined : (
+    <Button variant="secondary" onClick={onClose}>
+      {m.close}
+    </Button>
+  );
+
+  return (
+    <Dialog open title={m.title(source)} onRequestClose={() => !busy && onClose()} footer={footer}>
+      {removing ? (
+        <ConfirmPanel
+          title={m.removeTitle}
+          confirmLabel={m.removeConfirm}
+          cancelLabel={m.removeCancel}
+          focus="cancel"
+          busy={busy}
+          error={message && !message.ok ? message.text : undefined}
+          onConfirm={() => void remove()}
+          onCancel={() => setRemoving(false)}
+        >
+          {m.removeBody}
+        </ConfirmPanel>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge status={status === 'sync_failed' ? 'error' : 'success'}>
+              <Icon aria-hidden="true" className="size-3.5" />
+              {status === 'sync_failed' ? s.statusFailed : s.statusConnected}
+            </Badge>
+            {paused && <span className="text-caption text-text-secondary">{s.paused}</span>}
+          </div>
+          <p className="text-body text-text-secondary">
+            {m.lastSuccess}: {connector.lastSuccessAt ? time(connector.lastSuccessAt) : s.notSynced}
+          </p>
+          <section aria-labelledby="manage-error" className="space-y-1">
+            <h3 id="manage-error" className="text-label text-text-primary">
+              {m.lastError}
+            </h3>
+            <p className={lastError ? 'text-body text-error-fg' : 'text-body text-text-secondary'}>{lastError ?? m.noError}</p>
+          </section>
+          {stopped.data && (
+            <Alert status="warning" title={m.cleanupTitle} icon={<CircleAlert className="size-4" />}>
+              <p>{m.cleanupBody}</p>
+              <ul className="my-2 list-disc pl-5">
+                {Object.entries(stopped.data.entities)
+                  .filter(([, e]) => e.toDelete > 0)
+                  .map(([entity, e]) => (
+                    <li key={entity}>{s.counts({ [entity]: e.toDelete })}</li>
+                  ))}
+              </ul>
+              <Button
+                size="sm"
+                loading={busy}
+                onClick={() =>
+                  void act(() => confirmCleanup(source, stopped.data!.runId), () => ({ ok: true, text: m.cleanupQueued }), m.cleanupFailed)
+                }
+              >
+                {m.cleanupConfirm}
+              </Button>
+            </Alert>
+          )}
+          <section aria-labelledby="manage-runs" className="space-y-2">
+            <h3 id="manage-runs" className="text-label text-text-primary">
+              {m.runsHeading}
+            </h3>
+            {runs.isPending && (
+              <p role="status" className="text-body text-text-secondary">
+                {loading}
+              </p>
+            )}
+            {runs.isError && (
+              <p role="alert" className="text-body text-error-fg">
+                {m.runsFailed}
+              </p>
+            )}
+            {runs.isSuccess && !runs.data.length && <p className="text-body text-text-secondary">{m.noRuns}</p>}
+            {!!runs.data?.length && (
+              <div className="max-h-48 overflow-y-auto">
+                <table className="w-full text-left text-body">
+                  <caption className="sr-only">{m.runsCaption(name)}</caption>
+                  <thead>
+                    <tr className="text-label text-text-secondary">
+                      <th scope="col">{m.colKind}</th>
+                      <th scope="col">{m.colStatus}</th>
+                      <th scope="col">{m.colStarted}</th>
+                      <th scope="col">{m.colWritten}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {runs.data.map((r) => (
+                      <tr key={r.id}>
+                        <td>{m.kind(r.kind)}</td>
+                        <td>{m.runStatus[r.status]}</td>
+                        <td>{time(r.startedAt)}</td>
+                        <td>{r.recordsWritten.toLocaleString('en-US')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          {message && (
+            <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-body text-text-primary' : 'text-body text-error-fg'}>
+              {message.text}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void test()}>
+              {m.testAgain}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onReplace}>
+              {m.replace}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onChangeSync}>
+              {m.changeSync}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void act(() => (paused ? resume(source) : pause(source)), () => undefined, m.actionFailed)}
+            >
+              {paused ? m.resume : m.pause}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRemoving(true)}>
+              {m.remove}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}

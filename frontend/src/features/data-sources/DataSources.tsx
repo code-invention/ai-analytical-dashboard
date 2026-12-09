@@ -6,6 +6,7 @@ import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
 import { ConnectDialog } from './ConnectDialog';
+import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
 import { dataSourcesStrings as s } from './strings';
@@ -18,11 +19,13 @@ function ConnectedCard({
   tenantId,
   onConnect,
   onContinue,
+  onManage,
 }: {
   connector: Connector;
   tenantId: string;
   onConnect: (source: SourceId) => void;
   onContinue: (connector: Connector) => void;
+  onManage: (source: SourceId) => void;
 }) {
   const { source } = connector;
   const reviewable = isReviewSource(source) && connector.status !== 'not_connected';
@@ -33,6 +36,7 @@ function ConnectedCard({
       connector={connector}
       onConnect={onConnect}
       onContinue={onContinue}
+      onManage={onManage}
       reviewCount={reviewable ? review.data?.length : undefined}
       onRetry={() => retry.mutate(source)}
       retryPending={retry.isPending}
@@ -44,9 +48,12 @@ function ConnectedCard({
 export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
+  const [managing, setManaging] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
   const restore = useRef<SourceId | null>(null);
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
+
+  const managed = cards.find((c) => c.source === managing);
 
   // After a pass the card turns "Connected" and its button goes away, so the opener is gone.
   // The focus then goes to the card heading, which stays.
@@ -94,6 +101,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
                 setStartAt(undefined);
                 setConnecting(source);
               }}
+              onManage={setManaging}
               onContinue={(c) => {
                 setStartAt(firstOpenStep(c));
                 setConnecting(c.source);
@@ -101,6 +109,23 @@ export function DataSources({ tenantId }: { tenantId: string }) {
             />
           ))}
         </div>
+      )}
+      {managing && managed && (
+        <ManagePanel
+          connector={managed}
+          tenantId={tenantId}
+          onClose={() => setManaging(null)}
+          onReplace={() => {
+            setManaging(null);
+            setStartAt(undefined);
+            setConnecting(managing);
+          }}
+          onChangeSync={() => {
+            setManaging(null);
+            setStartAt('sync');
+            setConnecting(managing);
+          }}
+        />
       )}
       {connecting && (
         <ConnectDialog

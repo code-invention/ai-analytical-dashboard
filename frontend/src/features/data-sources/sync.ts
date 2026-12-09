@@ -25,7 +25,7 @@ export type StartStep = 'sync' | 'import';
 // Status 0 is a network failure. `message` is the plain text of a 422 from resolve-link.
 export type Outcome<T> = { ok: true; data: T } | { ok: false; status: number; message?: string };
 
-async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
+export async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
   try {
     const response = await apiFetch(path, init);
     if (response.ok) return { ok: true, data: (await response.json().catch(() => ({}))) as T };
