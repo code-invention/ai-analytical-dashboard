@@ -1936,6 +1936,17 @@ components:
                       overview: { type: [string, "null"], maxLength: 2000, description: "Project Overview section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
                       successCriteria: { type: [string, "null"], maxLength: 2000, description: "Success Criteria section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
                       businessValue: { type: [string, "null"], maxLength: 2000, description: "Business Value section; plain text with line breaks, at most 2,000 characters, null when the page has no such section. May name people (REQ-077)" }
+                      team:
+                        type: [array, "null"]
+                        maxItems: 100
+                        description: "Rows of the Team table of the project page (Code Invention staff and client staff); null when the page has no Team table with a header row. Never the contact email; the cell check is a best-effort second control (the contact column is never read), and a cell that holds an email address is dropped (REQ-077). May name people"
+                        items:
+                          type: object
+                          properties:
+                            role: { type: [string, "null"], maxLength: 200 }
+                            name: { type: [string, "null"], maxLength: 200 }
+                            responsibilities: { type: [string, "null"], maxLength: 200 }
+                          required: [role, name, responsibilities]
                       links:
                         type: object
                         description: Project links from the TeamOS row; a key is present only when its URL is http or https
