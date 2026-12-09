@@ -40,3 +40,4 @@ Note (2026-12-09, orchestrator): the server mode reuses the sort and filter rule
 - 2026-12-09 (planner): brief added; split out of AIAD-192 by the Orchestrator (PR #326); follows the AIAD-437 decisions
 - 2026-12-09 (orchestrator): Note: the server mode reuses the sort and filter rules of backend/src/aiad/metrics/table_rules.py (AIAD-193, PR #342).
 - 2026-12-09: backlog -> ready (dependencies done)
+- 2026-12-09 (planner): From the PR #376 review (finding 3, info): without paging parameters the API returns at most 1,000 rows with truncated: true and totalRows; until this task lands, useDashboardQuery ignores both, so rows after the first 1,000 are dropped without notice. This task also shows that state. The CSV export does not use the server order yet (PR #376 decision).
