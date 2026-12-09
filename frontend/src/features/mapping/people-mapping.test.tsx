@@ -33,7 +33,7 @@ function fakeApi(o: Options = {}) {
       email: 'grace@example.test',
       sources: ['jira'],
     },
-    { id: 'p2', name: 'Alan Sample', email: 'alan@example.test', sources: [] },
+    { id: 'p2', name: 'Alan Sample', email: null, sources: [] },
   ];
   const puts: string[] = [];
   vi.stubGlobal(
@@ -154,4 +154,46 @@ it('[REQ-018] shows no screen to a non-Admin', async () => {
   renderPage();
   await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
   expect(screen.queryByRole('button', { name: /Set identities/ })).not.toBeInTheDocument();
+});
+
+it('[REQ-018] warns that a save replaces the earlier links and shows the current sources', async () => {
+  fakeApi();
+  const user = userEvent.setup();
+  renderPage();
+  const dialog = await openFor(user, 'Grace Example');
+  expect(within(dialog).getByText(/replaces the earlier manual links of this person/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Enter every ID again/)).toBeInTheDocument();
+  expect(within(dialog).getByText('Sources linked now: Jira.')).toBeInTheDocument();
+});
+
+it('[REQ-018] shows a placeholder for a person without an email', async () => {
+  fakeApi();
+  renderPage();
+  const table = await screen.findByRole('table');
+  expect(within(table).getByText('No email')).toBeInTheDocument();
+});
+
+it('[REQ-018] rejects an ID of more than 200 characters and sends nothing', async () => {
+  const { puts } = fakeApi();
+  const user = userEvent.setup();
+  renderPage();
+  const dialog = await openFor(user, 'Grace Example');
+  await user.click(within(dialog).getByLabelText('Jira ID'));
+  await user.paste('x'.repeat(201));
+  await user.click(within(dialog).getByRole('button', { name: 'Save identities' }));
+  expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Jira ID')).toHaveAttribute('aria-invalid', 'true');
+  expect(puts).toHaveLength(0);
+});
+
+it('[REQ-018] shows a generic error for a failed save (500) without marking the fields invalid', async () => {
+  fakeApi({ put: 500 });
+  const user = userEvent.setup();
+  renderPage();
+  const dialog = await openFor(user, 'Grace Example');
+  await user.type(within(dialog).getByLabelText('Jira ID'), 'j-1');
+  await user.click(within(dialog).getByRole('button', { name: 'Save identities' }));
+  expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Jira ID')).not.toHaveAttribute('aria-invalid');
+  expect(dialog).toHaveAttribute('open');
 });

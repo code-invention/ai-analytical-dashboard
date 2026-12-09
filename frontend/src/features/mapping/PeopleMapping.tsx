@@ -86,7 +86,7 @@ function PeopleMappingScreen() {
                 {people.data.map((person) => (
                   <tr key={person.id} className="border-t border-border-default">
                     <td className="px-4 py-3 text-label">{person.name}</td>
-                    <td className="px-4 py-3 text-text-secondary">{person.email}</td>
+                    <td className="px-4 py-3 text-text-secondary">{person.email ?? s.noEmail}</td>
                     <td className="px-4 py-3">
                       {person.sources.length === 0 ? (
                         <span className="text-text-secondary">{s.noSources}</span>
@@ -149,6 +149,8 @@ function IdentityDialog({
 }) {
   const [ids, setIds] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  // A 500 error is not a problem of a field, so it does not mark the fields.
+  const [fieldError, setFieldError] = useState(false);
   const first = useRef<HTMLInputElement>(null);
   const save = useSetIdentities();
 
@@ -166,6 +168,7 @@ function IdentityDialog({
     const invalid =
       identities.length === 0 ? s.idRequired : identities.some((i) => i.externalId.length > 200) ? s.idTooLong : null;
     setError(invalid);
+    setFieldError(invalid !== null);
     if (invalid) return first.current?.focus();
     save.mutate(
       { personId: person.id, identities },
@@ -175,6 +178,7 @@ function IdentityDialog({
           const status = err instanceof ApiError ? err.status : 0;
           if (status === 404) return onDone(s.gone, true);
           setError(status === 422 ? s.unknown : m.failed);
+          setFieldError(status === 422);
           first.current?.focus();
         },
       },
@@ -199,6 +203,9 @@ function IdentityDialog({
     >
       <form id="set-identities" onSubmit={submit} noValidate>
         <p className="mb-3">{s.dialogIntro(person.name)}</p>
+        <p className="mb-3 text-text-secondary">
+          {s.currentSources(person.sources.length ? person.sources.map(sourceName).join(', ') : s.noSources)}
+        </p>
         {SOURCES.map(({ key, name }, index) => (
           <div key={key} className="mb-3">
             <label htmlFor={`identity-${key}`} className="mb-1.5 block text-label text-text-primary">
@@ -209,10 +216,10 @@ function IdentityDialog({
               ref={index === 0 ? first : undefined}
               value={ids[key] ?? ''}
               onChange={(e) => setIds({ ...ids, [key]: e.target.value })}
-              aria-invalid={error ? true : undefined}
+              aria-invalid={fieldError ? true : undefined}
               aria-describedby={error ? 'identity-error' : undefined}
               className={`block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
-                error ? 'border-error' : 'border-border-control hover:border-border-strong'
+                fieldError ? 'border-error' : 'border-border-control hover:border-border-strong'
               }`}
             />
           </div>

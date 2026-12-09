@@ -138,7 +138,9 @@ export const peopleStrings = {
   setIdentities: 'Set identities',
   setLabel: (name: string) => `Set identities for ${name}`,
   dialogIntro: (name: string) =>
-    `Enter the ID of ${name} in each source. Leave a field empty to skip that source. AIAD keeps these links in later syncs.`,
+    `Enter the ID of ${name} in each source. Leave a field empty to skip that source. A save replaces the earlier manual links of this person. Enter every ID again, also for a source that is already linked.`,
+  currentSources: (sources: string) => `Sources linked now: ${sources}.`,
+  noEmail: 'No email',
   idLabel: (source: string) => `${source} ID`,
   idRequired: 'Enter at least one ID.',
   idTooLong: 'Use at most 200 characters.',
@@ -147,5 +149,4 @@ export const peopleStrings = {
   saved: (name: string) => `The identities of ${name} are saved.`,
   gone: 'This person does not exist anymore. The list is up to date now.',
   unknown: 'AIAD does not know one of these IDs yet. Check the IDs. Try again after the next sync.',
-  failed: 'The change failed. Try again.',
 };

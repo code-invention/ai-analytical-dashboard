@@ -4,7 +4,7 @@ import { ApiError, apiFetch, apiJson } from '@/api/client';
 export interface UnmatchedPerson {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   sources: string[];
 }
 export interface Identity {
