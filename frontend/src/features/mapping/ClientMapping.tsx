@@ -18,7 +18,7 @@ import {
   type RegistryClient,
   type UnlinkedRecord,
 } from './api';
-import { DeleteDialog, RenameDialog } from './ClientDialogs';
+import { DeleteDialog, LinkDialog, RenameDialog } from './ClientDialogs';
 import { mappingStrings as s } from './strings';
 
 const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
@@ -50,6 +50,7 @@ function ClientMappingScreen() {
     kind: 'rename' | 'delete';
     client: RegistryClient;
   } | null>(null);
+  const [linking, setLinking] = useState<UnlinkedRecord | null>(null);
   // undefined: nothing to do; null: the heading; a string: the id of the element to focus.
   const focusAfter = useRef<string | null | undefined>(undefined);
 
@@ -101,6 +102,25 @@ function ClientMappingScreen() {
         setError(conflict ? (err.reason === 'name' ? s.nameTaken : s.alreadyLinked) : s.failed);
       },
     });
+
+  // The linked or missing record has no row after the reload: the focus goes to the table heading.
+  const linkDone = (message: string) => {
+    focusAfter.current = 'unlinked-heading';
+    setLinking(null);
+    setNotice('');
+    setError('');
+    toast.success(message);
+  };
+
+  // The trigger may be gone or disabled after the reload (last client deleted): the heading is stable.
+  const linkStale = (message: string) => {
+    focusAfter.current = 'unlinked-heading';
+    setLinking(null);
+    setNotice('');
+    setError(message);
+  };
+
+  const noClient = clients.isSuccess && clients.data.length === 0;
 
   return (
     <>
@@ -321,6 +341,11 @@ function ClientMappingScreen() {
             description={s.unlinkedEmptyBody}
           />
         )}
+        {unlinked.isSuccess && unlinked.data.length > 0 && noClient && (
+          <p id="link-hint" className="mb-3 text-body text-text-secondary">
+            {s.linkNoClient}
+          </p>
+        )}
         {unlinked.isSuccess && unlinked.data.length > 0 && (
           <div className={CARD}>
             <table className="w-full text-left text-body">
@@ -342,15 +367,27 @@ function ClientMappingScreen() {
                     </td>
                     <td className="px-4 py-3 text-label">{record.name}</td>
                     <td className="px-4 py-3">
-                      <Button
-                        id={`create-${record.source}-${record.sourceId}`}
-                        size="sm"
-                        disabled={busy}
-                        aria-label={s.createLabel(record.name)}
-                        onClick={() => createFrom(record, unlinked.data[index + 1] ?? unlinked.data[index - 1])}
-                      >
-                        {s.createClient}
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          id={`create-${record.source}-${record.sourceId}`}
+                          size="sm"
+                          disabled={busy}
+                          aria-label={s.createLabel(record.name)}
+                          onClick={() => createFrom(record, unlinked.data[index + 1] ?? unlinked.data[index - 1])}
+                        >
+                          {s.createClient}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy || !clients.isSuccess || noClient}
+                          aria-describedby={noClient ? 'link-hint' : undefined}
+                          aria-label={s.linkLabel(record.name)}
+                          onClick={() => setLinking(record)}
+                        >
+                          {s.linkToClient}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -359,6 +396,15 @@ function ClientMappingScreen() {
           </div>
         )}
       </section>
+      {linking && clients.isSuccess && (
+        <LinkDialog
+          record={linking}
+          clients={clients.data}
+          onClose={() => setLinking(null)}
+          onDone={linkDone}
+          onStale={linkStale}
+        />
+      )}
       {dialog?.kind === 'rename' && (
         <RenameDialog
           client={dialog.client}

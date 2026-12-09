@@ -67,6 +67,37 @@ export function useCreateClient() {
   });
 }
 
+// A 404 carries a problem title: "Not found" (the client) or "Source record not found"; a 409 means "Already linked".
+export class LinkError extends ApiError {
+  constructor(
+    status: number,
+    path: string,
+    readonly title?: string,
+  ) {
+    super(status, path);
+  }
+}
+
+export function useLinkRecord() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ clientId, record }: { clientId: string; record: UnlinkedRecord }) => {
+      const path = `${clientPath(clientId)}/links`;
+      const response = await apiFetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: record.source, sourceId: record.sourceId }),
+      });
+      if (!response.ok) {
+        const problem = (await response.json().catch(() => ({}))) as { title?: string };
+        throw new LinkError(response.status, path, problem.title);
+      }
+    },
+    // A link moves a record between the lists and queues new suggestions: reload all of them, also after a 404 or 409.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
+  });
+}
+
 // The list holds client and project suggestions; this screen maps clients only.
 export const useSuggestions = () =>
   useQuery({
