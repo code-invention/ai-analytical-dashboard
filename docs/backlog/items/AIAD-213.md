@@ -2,7 +2,7 @@
 key: AIAD-213
 type: task
 title: Load and run the management evaluation set per onboarded tenant on Staging
-status: in_progress
+status: in_review
 parent: AIAD-92
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3230
+pr: "369"
 ---
 ## Goal
 `aiad eval-cases import --tenant <key> <file>` loads the COO-confirmed cases into `app.eval_case` (tenant-scoped, RLS) on Staging only; the Staging deploy runs them per onboarded tenant; results keep no answer text.
@@ -35,3 +36,5 @@ Brief: [docs/tasks/AIAD-213.md](../../tasks/AIAD-213.md) · Requirements: REQ-08
 - 2026-12-09 (planner): backlog -> ready
 - 2026-12-09 (planner): backlog -> ready by hand: brief updated, dependencies AIAD-172 and AIAD-174 done; promote does not move it before this planning PR merges.
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09: PR #369
