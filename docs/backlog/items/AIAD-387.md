@@ -3,7 +3,7 @@ key: AIAD-387
 type: task
 title: "Build the project mapping screen: link MOCO time-entry and Jira projects
   to AIAD projects"
-status: in_review
+status: done
 parent: AIAD-29
 labels:
   - frontend
@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-387.md](../../tasks/AIAD-387.md) · Requirements: REQ-01
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09: ready -> in_progress
 - 2026-12-09: in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
