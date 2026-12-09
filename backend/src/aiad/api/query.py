@@ -24,10 +24,9 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions, drilldown
+from aiad.metrics import definitions, drilldown, table_page
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
-from aiad.metrics import table_page
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
 
@@ -138,21 +137,19 @@ async def run_queries(
     for item, c in zip(batch.items, compiled, strict=True):
         names = [col["name"] for col in c.columns]
         t = item.table
-        paged = table_page.build(
-            c.sql,
-            c.params,
-            names,
-            **(
-                {
-                    "page": t.page,
-                    "page_size": t.pageSize,
-                    "sort": (t.sort.column, t.sort.direction) if t.sort else None,
-                    "needle": t.filter,
-                }
-                if t
-                else {}
-            ),
-        )
+        if t is None:
+            paged = table_page.build(c.sql, c.params, names)
+        else:
+            order = (t.sort.column, t.sort.direction) if t.sort else None
+            paged = table_page.build(
+                c.sql,
+                c.params,
+                names,
+                page=t.page,
+                page_size=t.pageSize,
+                sort=order,
+                needle=t.filter,
+            )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
         summary = summaries[c.metric]
         results.append(

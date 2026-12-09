@@ -32,6 +32,10 @@ INSERT INTO core.time_entry
 """
 
 
+def _literal(cell: str | None) -> str:
+    return "NULL" if cell is None else "'" + cell.replace("'", "''") + "'"
+
+
 def _body(table: dict[str, Any] | None, dims: tuple[str, ...] = ("person",)) -> dict[str, Any]:
     item: dict[str, Any] = {"widgetId": "w", "query": {"metric": "hours", "dimensions": list(dims)}}
     if table is not None:
@@ -102,7 +106,7 @@ async def test_req025_equal_sort_values_give_a_total_order_across_pages(
 ) -> None:
     sort = {"column": "booked_hours", "direction": "desc"}  # about 214 people share each value
     seen: list[str] = []
-    for page in range(1, 16):
+    for page in range(1, 17):
         seen += [
             r[0]
             for r in (await _result(big, {"page": page, "pageSize": 100, "sort": sort}))["rows"]
@@ -175,7 +179,8 @@ async def test_req025_without_table_a_large_result_is_cut_at_1000_rows(
 
 @pytest.mark.req("REQ-066")
 async def test_req066_total_rows_never_count_another_tenants_rows(
-    big: httpx.AsyncClient, query_db: str
+    big: httpx.AsyncClient,
+    query_db: str,  # noqa: F811
 ) -> None:
     async with http_client(query_db, tenant="ew-tec") as other:
         result = await _result(other, {"page": 1, "pageSize": 10})
@@ -184,7 +189,7 @@ async def test_req066_total_rows_never_count_another_tenants_rows(
 
 
 @pytest.mark.req("REQ-066")
-async def test_req066_a_role_without_access_still_gets_403(query_db: str) -> None:
+async def test_req066_a_role_without_access_still_gets_403(query_db: str) -> None:  # noqa: F811
     async with http_client(query_db, roles=("admin",)) as admin:
         response = await admin.post("/api/query", json=_body({"page": 1, "pageSize": 10}))
 
@@ -221,10 +226,7 @@ def test_req025_table_model_rejects_unknown_fields() -> None:
 def test_req025_text_column_sort_filter_and_escapes(migrated_url: str) -> None:  # noqa: F811
     """Text cells with %, _, a backslash and a quote; the filter and the sort work on them."""
     cells = ["O'Brien", "100%", "a_b", "axb", "back\\slash", "Select Ltd", "b", "B", None]
-    values = ", ".join(
-        f"({i}, {'NULL' if c is None else repr(c.replace(chr(92), chr(92) * 2))})"
-        for i, c in enumerate(cells)
-    )
+    values = ", ".join(f"({n}, {_literal(c)})" for n, c in enumerate(cells))
     sql = f"SELECT * FROM (VALUES {values}) AS v(n, label)"  # noqa: S608
     engine = create_engine(migrated_url)
 
