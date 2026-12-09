@@ -65,7 +65,7 @@ export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: s
           </Button>
         }
       >
-        {retryFailed && s.retryFailed}
+        {retryFailed && <span role="alert">{s.retryFailed}</span>}
       </Alert>
     ) : (
       <Alert role="group" status="info" icon={<Info className="size-4" />} title={s.waiting} />

@@ -422,6 +422,6 @@ it('[REQ-094] a failed "Create now" call says so and keeps the button', async ()
   renderPage();
   const button = await screen.findByRole('button', { name: 'Create now' });
   await userEvent.click(button);
-  expect(await screen.findByText('AIAD could not start a new try. Try again later.')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('AIAD could not start a new try. Try again later.');
   expect(button).toHaveFocus();
 });
