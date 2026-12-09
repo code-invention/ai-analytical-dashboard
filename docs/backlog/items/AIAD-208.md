@@ -2,7 +2,7 @@
 key: AIAD-208
 type: task
 title: Add daily retention jobs for the audit log and chat sessions (12 months)
-status: backlog
+status: ready
 parent: AIAD-94
 labels:
   - backend
@@ -17,7 +17,7 @@ rank: 3180
 Brief: [docs/tasks/AIAD-208.md](../../tasks/AIAD-208.md) · Requirements: REQ-082, REQ-040, REQ-055 · Sprint: 3 · Branch: `feat/AIAD-208-audit-chat-retention`
 
 ## Areas likely touched
-- `backend/migrations/versions/0027_purge_audit.py`
+- `backend/migrations/versions/<NNNN>_purge_audit.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
 - `backend/src/aiad/audit/retention.py`
 - `backend/tests/audit/test_retention.py`
 
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-208.md](../../tasks/AIAD-208.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

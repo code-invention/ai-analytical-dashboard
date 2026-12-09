@@ -10,6 +10,18 @@
 An Admin sees the unmatched people and sets their identities by hand.
 
 ## Context
+- Files to change or add (checked against `development` on 2026-12-09):
+  - `frontend/src/routes/admin/mapping/people.tsx` (new): the Admin-only route `/admin/mapping/people`, as `frontend/src/routes/admin/mapping/clients.tsx` does.
+  - `frontend/src/router.tsx`: add the route.
+  - `frontend/src/components/shell/nav.ts`: the breadcrumb for `/admin/mapping/people` in `crumbsFor`.
+  - `frontend/src/features/mapping/PeopleMapping.tsx` (new): the unmatched people and the identity override.
+  - `frontend/src/features/mapping/people-api.ts` (new): hooks over `GET /api/admin/people/unmatched` and `PUT /api/admin/people/{personId}/identities`. A separate file keeps AIAD-387 (`api.ts`) out of the way.
+  - `frontend/src/features/mapping/strings.ts`: the copy.
+  - `frontend/src/features/mapping/people-mapping.test.tsx` (new).
+  - `frontend/src/features/data-sources/DataSources.tsx` and `frontend/src/features/data-sources/strings.ts`: a "Map people" link next to "Map clients" in the page header.
+  - `frontend/e2e/a11y.spec.ts`: the new route in the route list and its API mocks.
+  - `frontend/e2e/screens/aiad-388.spec.ts` (new): screenshots and the keyboard walk; helpers `saveScreens` and `checkAxe` in `frontend/e2e/support/screens.ts`.
+  - No backend or `docs/api/openapi.yaml` change: the API in `backend/src/aiad/admin/people.py` and its contract exist.
 - Split from AIAD-191 (planning 2026-12-07). API: `backend/src/aiad/admin/people.py` (AIAD-139). Reuse the layout of the client mapping screen.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-018`, `### REQ-076`.
 - Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.

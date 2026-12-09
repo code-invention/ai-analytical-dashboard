@@ -1,7 +1,7 @@
 # AIAD-211: Add the tenant onboarding checklist that blocks real connections until complete
 
 **Story:** AIAD-97 · **Requirement IDs:** REQ-085, REQ-051, REQ-066, REQ-088 · **Labels:** backend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:high — Gate for real personal data of a new tenant. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Gate for real personal data of a new tenant. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-131, AIAD-135, AIAD-169, AIAD-120, AIAD-201, AIAD-370, AIAD-375, AIAD-377
 **Branch:** `feat/AIAD-211-tenant-onboarding-checklist` off `development`
 **ADRs:** ADR-003 (`project/decisions/adr-003-data-store-and-multi-tenancy.md`), ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`), ADR-008 (`project/decisions/adr-008-real-data-outside-production.md`)
@@ -12,7 +12,7 @@
 ## Context
 - Files to change or add:
   - `backend/src/aiad/admin/onboarding.py`
-  - `backend/migrations/versions/0029_onboarding_checklist.py`
+  - `backend/migrations/versions/<NNNN>_onboarding_checklist.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
   - `backend/tests/admin/test_onboarding.py`
   - `docs/runbook/onboarding.md` (configuration steps)
 - Requirement text and full acceptance criteria: `docs/requirements.md` (`### REQ-085`, `### REQ-051`, `### REQ-066`).
@@ -24,7 +24,7 @@
 - Decision (Tech Lead 2026-12-07 via main session: Q6 a): AIAD-211 and AIAD-212 stay in sprint 3. Only the first tenant is live, the onboarding of the other tenants has no date (OQ-44), and sprint 2 has no token budget left for them. The Data sources page ships first without the checklist block; this task and AIAD-212 add it.
 
 ## Constraints
-- Alembic revision: the number in the file name is a placeholder. At rebase, set `down_revision` to the current head on `development` and use the next free number; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
+- Alembic revision: use the next free revision; `/sprint` gives the number in the delegation message. The head on `development` is 0045 on 2026-12-09. At rebase, set `down_revision` to the current head on `development`; `uv run alembic heads` must show one head (the CI test from AIAD-114 fails otherwise).
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
@@ -40,5 +40,5 @@
 - [ ] Given a tenant with a connector row before the migration, then its checklist is complete after the migration and connect works (REQ-085).
 - [ ] Tests: Integration tests; names contain REQ-085. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-085")`, or `REQ-085` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/admin/test_onboarding.py tests/isolation`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-211 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

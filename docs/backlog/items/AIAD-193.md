@@ -2,7 +2,7 @@
 key: AIAD-193
 type: task
 title: Add server-side CSV export with formula escaping
-status: backlog
+status: ready
 parent: AIAD-37
 labels:
   - backend
@@ -30,3 +30,5 @@ Brief: [docs/tasks/AIAD-193.md](../../tasks/AIAD-193.md) · Requirements: REQ-02
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-11 (orchestrator): risk:medium -> risk:high: personal data (AIAD-230, PR #6 review)
+- 2026-12-09 (planner): brief approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
