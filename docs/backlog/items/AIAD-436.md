@@ -3,7 +3,7 @@ key: AIAD-436
 type: task
 title: "Switch on Export CSV on dashboard table widgets: pass the global filters
   and test the download"
-status: in_review
+status: done
 parent: AIAD-37
 labels:
   - frontend
@@ -44,3 +44,4 @@ Requirements: REQ-025 (acceptance criterion 2), REQ-076 · Risk: risk:low (front
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09 (frontend-engineer): PR #361
+- 2026-12-09 (orchestrator): in_review -> done
