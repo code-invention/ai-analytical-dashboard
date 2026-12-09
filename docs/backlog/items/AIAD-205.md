@@ -2,7 +2,7 @@
 key: AIAD-205
 type: task
 title: Add the AI usage API per day and month with share of cap
-status: in_review
+status: done
 parent: AIAD-71
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-205.md](../../tasks/AIAD-205.md) · Requirements: REQ-05
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review (PR #349, https://github.com/code-invention/ai-analytical-dashboard/pull/349)
+- 2026-12-09 (orchestrator): in_review -> done
