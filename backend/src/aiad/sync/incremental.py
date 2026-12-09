@@ -14,9 +14,11 @@ from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from aiad.dashboards.seed_job import queue_seed_once
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.connector_config import source_paused
 from aiad.sync.contract import RawRecord
@@ -40,6 +42,7 @@ _SAVE_CURSOR = text(
 _CLEAR_CURSOR = text(
     "DELETE FROM app.sync_cursor WHERE tenant_id = :t AND source = :s AND job_type = 'incremental'"
 )
+logger = structlog.get_logger()
 # Covers clock skew with the source and records that change while a page is read.
 SYNC_SINCE_SAFETY_MARGIN = timedelta(minutes=10)
 # started_at, not ended_at: a record may change after the run read it. The latest success S
@@ -117,6 +120,20 @@ async def run_incremental(
                 await close_run(session, tenant_id, source, _CLEAR_CURSOR)
 
             await run_job(engine, tenant_id, close)
+
+    # The run row is closed as success when the block above ends without an error.
+    async def queue_seed(session: AsyncSession) -> None:
+        await queue_seed_once(session, tenant_id)
+
+    # A failure here must not fail the sync; the Admin retry endpoint recovers.
+    try:
+        await run_job(engine, tenant_id, queue_seed)
+    except Exception as error:
+        logger.error(
+            "dashboards_seed_enqueue_failed",
+            tenant_id=tenant_id,
+            error_type=type(error).__name__,
+        )
 
 
 def make_incremental_handler(engine: AsyncEngine, open_connector: OpenConnector) -> Handler:

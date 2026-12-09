@@ -45,6 +45,8 @@ case "$*" in
   "compose ps --format json worker") echo "${STUB_WORKER_PS-$WORKER_PS}" ;;
   *"aiad data-status --help"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1 ;;
   *"aiad data-status"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1; echo "${STUB_DATA_OUT-$DATA_OUT}" ;;
+  *"aiad tenants live-keys"*) printf '%b' "${STUB_KEYS-t1\\n}" ;;
+  *"aiad eval --set management"*) cat >/dev/null; echo "${STUB_EVAL_OUT_MANAGEMENT-management score 0.95 (10 cases)}" ;;
   *"aiad eval"*) echo "${STUB_EVAL_OUT-synthetic score 0.90 (10 cases)}" ;;
 esac
 exit 0
@@ -338,3 +340,75 @@ def test_req_058_unreadable_worker_status_gives_null_and_keeps_ok(env, ps):
     out = json.loads(proc.stdout)
     assert proc.returncode == 0
     assert out["worker"] is None and out["status"] == "ok"
+
+
+LIST_CALL = "compose run --rm -T migrate aiad tenants live-keys"
+
+
+def management_call(key):
+    return f"compose exec -T api aiad eval --set management --tenant {key}"
+
+
+def staging(env):
+    env[1].parent.joinpath("aiad-staging").mkdir()
+
+
+@pytest.mark.req("REQ-080")
+def test_req_080_staging_lists_keys_in_migrate_and_runs_each_tenant_in_api(env):
+    staging(env)
+    proc, calls = run(env, f"deploy {SHA}", STUB_USER="deploy-staging", STUB_KEYS="t1\nt2\n")
+    evals = [c for c in calls if "aiad eval" in c or "live-keys" in c]
+    assert proc.returncode == 0 and json.loads(proc.stdout)["eval"] == "ok"
+    assert evals == [
+        "compose exec -T api aiad eval --cases 0",
+        LIST_CALL,
+        management_call("t1"),
+        management_call("t2"),
+    ]
+    # The owner role is only in migrate: no `aiad eval --set management` without --tenant, no
+    # key listing in the api service.
+    assert not any("exec -T api aiad tenants" in c for c in calls)
+    assert not any(c.endswith("--set management") for c in calls)
+
+
+@pytest.mark.req("REQ-080")
+def test_req_080_dev_never_runs_the_management_set(env):
+    proc, calls = run(env, f"deploy {SHA}")
+    assert proc.returncode == 0
+    assert not any("--set management" in c or "live-keys" in c for c in calls)
+
+
+@pytest.mark.req("REQ-080")
+@pytest.mark.parametrize("failure", ["exit", "no_cases", "list_fails", "no_tenant", "bad_key"])
+def test_req_080_a_failed_management_run_fails_the_staging_deploy(env, failure):
+    staging(env)
+    extra = {}
+    if failure == "exit":
+        extra["STUB_FAIL"] = management_call("t1")
+    if failure == "no_cases":
+        extra["STUB_EVAL_OUT_MANAGEMENT"] = "WARNING: no evaluation cases found, eval skipped (tenant t1)"
+    if failure == "list_fails":
+        extra["STUB_FAIL"] = "live-keys"
+    if failure == "no_tenant":
+        extra["STUB_KEYS"] = ""
+    if failure == "bad_key":
+        extra["STUB_KEYS"] = "t1; rm -rf /\n"
+    proc, calls = run(env, f"deploy {SHA}", STUB_USER="deploy-staging", **extra)
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1 and out["eval"] == "failed" and out["status"] == "failed"
+    if failure == "bad_key":
+        assert not any("--set management" in c for c in calls)
+
+
+@pytest.mark.req("REQ-080")
+def test_req_080_one_failing_tenant_does_not_stop_the_others(env):
+    staging(env)
+    proc, calls = run(
+        env,
+        f"deploy {SHA}",
+        STUB_USER="deploy-staging",
+        STUB_KEYS="t1\nt2\n",
+        STUB_FAIL=management_call("t1"),
+    )
+    assert proc.returncode == 1
+    assert management_call("t2") in calls

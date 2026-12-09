@@ -21,6 +21,7 @@ export function WidgetRenderer({
   notConnected = false,
   globalFilters,
   drill,
+  updating = false,
 }: {
   spec: WidgetSpec;
   data: QueryResult;
@@ -33,6 +34,8 @@ export function WidgetRenderer({
   globalFilters?: unknown;
   // Set by hosts with a drill-down panel: a value of the widget opens it (REQ-028).
   drill?: Drill;
+  // The old result stays on screen while a new one loads: show a cue and mark the widget busy (REQ-076).
+  updating?: boolean;
 }) {
   const titleId = useId();
   const [asTable, setAsTable] = useState(false);
@@ -48,16 +51,26 @@ export function WidgetRenderer({
     <section
       aria-labelledby={hideTitle ? undefined : titleId}
       aria-label={hideTitle ? spec.title : undefined}
+      aria-busy={updating && ready ? true : undefined}
       // The host frame already draws the card when it shows the title.
       className={hideTitle ? undefined : 'rounded-lg border border-border-default bg-bg-surface p-4'}
     >
-      <header className="mb-2 flex items-center justify-between gap-2">
+      <header className={`mb-2 flex items-center justify-between gap-2${hideTitle ? ' min-h-6' : ''}`}>
         {hideTitle ? (
           <span />
         ) : (
           <h2 id={titleId} className="text-lg font-semibold">
             {spec.title}
           </h2>
+        )}
+        {updating && ready && (
+          <span role="status" className="ml-auto flex items-center gap-1 text-caption text-text-secondary">
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+            />
+            {s.updating}
+          </span>
         )}
         {chartType && ready && !empty && (
           <button
