@@ -12,7 +12,7 @@ lookup from the API process and pass the label on.
 import hashlib
 import json
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Request, Response
@@ -26,6 +26,8 @@ from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
 from aiad.metrics import definitions
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
+from aiad.metrics.csv_export import to_csv
+from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
 
 router = APIRouter(prefix="/api/query", tags=["query"])
@@ -134,3 +136,42 @@ async def run_queries(
             }
         )
     return JSONResponse({"results": results}, headers=headers)
+
+
+class SortBody(_Strict):
+    column: str = Field(min_length=1, max_length=64)
+    direction: Literal["asc", "desc"] = "asc"
+
+
+class ExportBody(_Strict):
+    query: WidgetQuery
+    globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
+    tableFilter: str = Field(default="", max_length=200)  # noqa: N815
+    sort: SortBody | None = None
+
+
+@router.post("/export", response_model=None)
+async def export_csv(
+    body: ExportBody, request: Request, context: ManagementContext, session: TenantSession
+) -> Response:
+    """All rows of the widget query with the global and table filters, in the table's order."""
+    g = body.globalFilters
+    filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
+    try:
+        c = compile_query(body.query, context.tenant_id, filters)
+    except CompileError as error:
+        return problem(422, "Query not allowed", str(error), request.url.path)
+    names = [col["name"] for col in c.columns]
+    if body.sort is not None and body.sort.column not in names:
+        return problem(422, "Sort not allowed", "Unknown sort column.", request.url.path)
+
+    result = await session.execute(text(c.sql), c.params)
+    rows = jsonable_encoder([list(r) for r in result.all()])
+    rows = filter_rows(rows, body.tableFilter)
+    if body.sort is not None:
+        rows = sort_rows(rows, names.index(body.sort.column), body.sort.direction)
+    headers = {
+        "Content-Disposition": 'attachment; filename="export.csv"',
+        "Cache-Control": "no-store",
+    }
+    return Response(to_csv(names, rows), media_type="text/csv", headers=headers)

@@ -41,3 +41,4 @@ Requirements: REQ-024, REQ-027, REQ-030, REQ-076 · Sprint: 3
 - 2026-12-07 (planner): review of PR #250 (16291ba): fetch-stub hypothesis removed (all three files unstub in afterEach); no-reproduction path and the known evidence of 2026-12-07 added; end-to-end check loops the whole suite plus one loaded run; parent scope noted.
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (planner): AIAD-328 is deleted (replaced by AIAD-441 for the E2E grid test). Its Vitest note: frontend/src/features/metrics/metrics.test.tsx also failed once under local load on 2026-12-04 (REQ-020); check it in the same repeated runs.
