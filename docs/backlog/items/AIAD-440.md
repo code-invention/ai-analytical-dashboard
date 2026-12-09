@@ -3,7 +3,7 @@ key: AIAD-440
 type: task
 title: Show an updating cue on dashboard widgets while a new result loads
   (keepPreviousData)
-status: in_progress
+status: in_review
 parent: AIAD-37
 labels:
   - frontend
@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3047
+pr: "375"
 ---
 ## Goal
 After a global filter change, every dashboard widget keeps the old result on screen until the new result arrives (`placeholderData: keepPreviousData` in `useDashboardQuery.ts`, added by AIAD-192). The widget then shows the old result as ready, with no busy cue. Each widget shows an "updating" cue and sets `aria-busy` while `isPlaceholderData` is true.
@@ -38,3 +39,5 @@ Brief: [docs/tasks/AIAD-440.md](../../tasks/AIAD-440.md) · Risk: risk:low (fron
 - 2026-12-09 (planner): Brief added; parent AIAD-37, label sprint-3, rank 3047 (planner, sprint-3 follow-ups). Shares useDashboardQuery and the dashboard route with AIAD-436 and AIAD-438: not in one batch with them.
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09: PR #375
