@@ -10,6 +10,19 @@
 An Admin links source projects (MOCO time-entry projects, OQ-46; Jira projects; TeamOS projects) to AIAD projects with the same patterns as the client mapping screen.
 
 ## Context
+- Files to change or add (checked against `development` on 2026-12-09):
+  - `frontend/src/routes/admin/mapping/projects.tsx` (new): the Admin-only route `/admin/mapping/projects`, as `frontend/src/routes/admin/mapping/clients.tsx` does.
+  - `frontend/src/router.tsx`: add the route.
+  - `frontend/src/components/shell/nav.ts`: the breadcrumb for `/admin/mapping/projects` in `crumbsFor` (the client screen has one).
+  - `frontend/src/features/mapping/ProjectMapping.tsx` (new): suggestions, AIAD projects and unlinked source projects.
+  - `frontend/src/features/mapping/api.ts`: project hooks over `/api/admin/registry/projects`, `/api/admin/registry/projects/unlinked-records` and `/api/admin/registry/projects/{recordId}/links`; the project suggestions (`useSuggestions` keeps only `entityType: 'client'` today).
+  - `frontend/src/features/mapping/strings.ts`: the copy.
+  - `frontend/src/features/mapping/ClientMapping.tsx`, `ClientDialogs.tsx`: only if a shared part moves out for reuse; the client screen must not change its behaviour.
+  - `frontend/src/features/mapping/project-mapping.test.tsx` (new).
+  - `frontend/src/features/data-sources/DataSources.tsx` and `frontend/src/features/data-sources/strings.ts`: a "Map projects" link next to "Map clients" in the page header.
+  - `frontend/e2e/a11y.spec.ts`: the new route in the route list and its API mocks.
+  - `frontend/e2e/screens/aiad-387.spec.ts` (new): screenshots and the keyboard walk; helpers `saveScreens` and `checkAxe` in `frontend/e2e/support/screens.ts`.
+  - No backend or `docs/api/openapi.yaml` change: the registry API accepts `projects` already.
 - Split from AIAD-191 (planning 2026-12-07). APIs: link suggestions and confirm/reject (AIAD-157), `/api/admin/registry/projects*` (AIAD-291). Reuse the layout and components of the client mapping screen.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-017`, `### REQ-076`.
 - Tech Lead decisions 2026-12-07 (relayed by the main session): OQ-51 to OQ-57 are answered with option (a); see `docs/open-questions.md`.
