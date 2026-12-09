@@ -883,6 +883,7 @@ paths:
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
+                confirmRemoval: { type: boolean, default: false, description: "Jira only: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
