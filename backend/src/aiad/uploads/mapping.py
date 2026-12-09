@@ -10,14 +10,17 @@ No cell value and no header text goes to a log line or an error message.
 import csv
 import re
 import unicodedata
+import zipfile
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Literal
 
 import structlog
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from aiad.agent.data_blocks import data_block
@@ -52,6 +55,12 @@ _NEVER_STORE = re.compile(
             "dob",
             "kreditkarte",
             "kontonummer",
+            "bankverbindung",
+            "strasse",
+            "wohnort",
+            "plz",
+            "abwesenheit",
+            "fehlzeit",
         )
     )
 )
@@ -96,7 +105,15 @@ def _cells(path: Path, kind: str) -> Generator[tuple[Any, ...]]:
                 yield from (tuple(row) for row in sheet.iter_rows(values_only=True))
             finally:
                 book.close()
-    except (csv.Error, OSError, ValueError, KeyError, IndexError) as error:
+    except (
+        csv.Error,
+        OSError,
+        ValueError,
+        KeyError,
+        IndexError,
+        zipfile.BadZipFile,
+        InvalidFileException,
+    ) as error:
         if isinstance(error, FileNotFoundError):
             raise
         raise UnreadableFileError("The file could not be read as a table.") from error
@@ -129,14 +146,31 @@ def read_sample(path: Path, kind: str) -> Sample:
         rows.close()
 
 
+def _ascii_lower(text: str) -> str:
+    """NFKD, ASCII only, lower case: Gehälter -> gehalter, fullwidth IBAN -> iban, ß -> ss."""
+    folded = unicodedata.normalize("NFKD", text.replace("ß", "ss").replace("\u1e9e", "SS"))
+    return folded.encode("ascii", "ignore").decode().lower()
+
+
+# Two letters, two digits, 11 to 30 letters or digits (spaces allowed): the shape of an IBAN.
+_IBAN_SHAPE = re.compile(r"[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]){11,30}")
+
+
 def is_never_store(header: str) -> bool:
-    normal = re.sub(r"[^a-z0-9]+", "_", header.lower())
-    return bool(_NEVER_STORE.search(normal))
+    return bool(_NEVER_STORE.search(re.sub(r"[^a-z0-9]+", "_", _ascii_lower(header))))
+
+
+def flagged_columns(sample: Sample) -> list[bool]:
+    """Never-store by name, or by an IBAN-shaped value in the sample rows."""
+    return [
+        is_never_store(h)
+        or any(i < len(r) and _IBAN_SHAPE.fullmatch(r[i].strip()) for r in sample.rows)
+        for i, h in enumerate(sample.header)
+    ]
 
 
 def clean_name(header: str, index: int) -> str:
-    ascii_text = unicodedata.normalize("NFKD", header).encode("ascii", "ignore").decode()
-    name = re.sub(r"[^a-z0-9]+", "_", ascii_text.lower()).strip("_")[:63]
+    name = re.sub(r"[^a-z0-9]+", "_", _ascii_lower(header)).strip("_")[:63]
     return name if re.fullmatch(NAME, name) else f"column_{index + 1}"
 
 
@@ -159,7 +193,7 @@ def default_mapping(header: list[str]) -> list[tuple[str, ColumnType]]:
 
 def model_messages(upload_id: str, sample: Sample) -> list[dict[str, str]]:
     """The model input. Values of never-store columns are masked before this point."""
-    flagged = [is_never_store(h) for h in sample.header]
+    flagged = flagged_columns(sample)
     rows = [
         [MASK if flagged[i] and v else v[:MAX_CELL_CHARS] for i, v in enumerate(row)]
         for row in sample.rows
@@ -210,6 +244,9 @@ async def propose(
         result = await provider.chat(model_messages(upload_id, sample))
     except ModelProviderError as error:
         log.warning("upload_mapping_model_failed", detail=error.log_detail())
+        return default_mapping(sample.header), "default", None, True
+    except Exception as error:  # noqa: BLE001 - any provider failure gives the default mapping
+        log.warning("upload_mapping_model_failed", error_type=type(error).__name__)
         return default_mapping(sample.header), "default", None, True
     columns = parse_reply(result.text, len(sample.header))
     if columns is None:
@@ -287,12 +324,35 @@ def _convert(value: Any, kind: ColumnType) -> Any:
             except ValueError:
                 continue
         return None
-    number = float(str(value).strip()) if isinstance(value, str) else float(value)
-    if number != number or number in (float("inf"), float("-inf")):
+    return _number(value, kind)
+
+
+def _decimal(value: Any) -> Decimal | None:
+    """A finite Decimal, or None. `_` is refused; `3,5` counts as 3.5 when there is no dot."""
+    text = repr(value) if isinstance(value, float) else str(value).strip()
+    if "_" in text or ("," in text and "." in text):
         return None
+    try:
+        number = Decimal(text.replace(",", "."))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() else None
+
+
+def _number(value: Any, kind: ColumnType) -> int | float | None:
     if kind == "integer":
-        return int(number) if number == int(number) else None
-    return number
+        if not isinstance(value, float) and "_" not in str(value):
+            try:
+                return int(str(value).strip())  # exact, no float round trip
+            except ValueError:
+                pass
+        number = _decimal(value)
+        return int(number) if number is not None and number == number.to_integral_value() else None
+    number = _decimal(value)
+    if number is None:
+        return None
+    result = float(number)
+    return result if abs(result) != float("inf") else None
 
 
 def iter_rows(

@@ -907,7 +907,10 @@ paths:
       description: >
         One entry per source column. The rows load in one transaction without the dropped
         columns, then the original file is deleted. A second confirm answers 409. Replacing an
-        existing dataset is REQ-048.
+        existing dataset is REQ-048. A cell that does not fit its type loads as null. An integer
+        loads exactly; a number loads as a decimal value. A text with `_` is not a number. A
+        decimal comma (`3,5`) counts as 3.5 when the text has a comma and no dot; a text with
+        both separators (`1.000,5`) loads as null.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
