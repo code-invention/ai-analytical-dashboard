@@ -31,6 +31,7 @@ personal:
   core.project.overview: "TeamOS project text sections"
   core.project.success_criteria: "TeamOS project text sections"
   core.project.business_value: "TeamOS project text sections"
+  core.project.team: "TeamOS project team"
   core.person.email: "`core.person`"
   core.person.name: "`core.person`"
   core.person.role: "`core.person`"
