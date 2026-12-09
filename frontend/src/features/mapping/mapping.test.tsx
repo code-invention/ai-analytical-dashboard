@@ -31,6 +31,9 @@ const suggestion = (id: string, entityType: string, record: string, confidence: 
 interface WriteStatus {
   rename?: number;
   remove?: number;
+  link?: number;
+  linkTitle?: string;
+  linkDelayed?: Promise<void>;
 }
 
 function fakeApi(
@@ -73,6 +76,21 @@ function fakeApi(
       unlinked = unlinked.filter((u) => u !== record);
       clients = [...clients, { id: 'c2', name: record.name, links: [record] }];
       return Response.json({}, { status: 201 });
+    }
+    const linkPath = /^\/api\/admin\/registry\/clients\/(c\d)\/links$/.exec(path);
+    if (linkPath && init?.method === 'POST') {
+      calls.push(`POST ${path} ${String(init.body)}`);
+      await write.linkDelayed;
+      const status = write.link ?? 201;
+      const { sourceId } = JSON.parse(String(init.body)) as { sourceId: string };
+      const record = unlinked.find((u) => u.sourceId === sourceId)!;
+      // A 409 or a 404 for the record means that the record is not unlinked anymore.
+      if (status === 201 || status === 409 || write.linkTitle === 'Source record not found')
+        unlinked = unlinked.filter((u) => u !== record);
+      if (status === 201) clients = clients.map((c) => (c.id === linkPath[1] ? { ...c, links: [...c.links, record] } : c));
+      if (status === 404 && !write.linkTitle) clients = clients.filter((c) => c.id !== linkPath[1]);
+      if (status !== 201) return Response.json({ title: write.linkTitle ?? 'Error' }, { status });
+      return Response.json({}, { status });
     }
     const one = /^\/api\/admin\/registry\/clients\/(c\d)$/.exec(path);
     if (one && init?.method === 'PATCH') {
@@ -475,4 +493,131 @@ it.each([
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   release();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+const chooseClient = async (dialog: HTMLElement, name: string) => {
+  await userEvent.selectOptions(within(dialog).getByLabelText('AIAD client'), name);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+};
+
+it('[REQ-017] linking a record adds the link to the client, drops the record, shows a toast and keeps the focus', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  await chooseClient(dialog, 'Contoso Demo');
+  expect(await screen.findByText('Adventure Demo Ltd is linked to Contoso Demo.')).toBeInTheDocument();
+  const unlinked = screen.getByRole('table', { name: 'Source records that no AIAD client links' });
+  await waitFor(() => expect(within(unlinked).queryByText('Adventure Demo Ltd')).not.toBeInTheDocument());
+  const clients = screen.getByRole('table', { name: 'AIAD clients with their linked source records' });
+  // The client holds the record of the same source twice.
+  expect(within(clients).getByText('Contoso Legacy')).toBeInTheDocument();
+  expect(within(clients).getByText('Adventure Demo Ltd')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls).toEqual(['POST /api/admin/registry/clients/c1/links {"source":"hubspot","sourceId":"h-9"}']);
+  const heading = screen.getByRole('heading', { level: 2, name: 'Unlinked source records' });
+  await waitFor(() => expect(heading).toHaveFocus());
+});
+
+it('[REQ-017] [REQ-076] the client select lists the clients by name and the dialog passes axe', async () => {
+  const api = fakeApi();
+  const base = api.fetchMock.getMockImplementation()!;
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) =>
+    p === '/api/admin/registry/clients' && i?.method === 'GET'
+      ? Response.json([
+          { id: 'c2', name: 'Zeta Demo', links: [] },
+          { id: 'c1', name: 'Alpha Demo', links: [] },
+        ])
+      : base(p, i),
+  );
+  renderPage();
+  const dialog = await openDialog('Link to a client for Tailspin Demo');
+  const options = within(dialog)
+    .getAllByRole('option')
+    .map((o) => o.textContent);
+  expect(options).toEqual(['Choose a client', 'Alpha Demo', 'Zeta Demo']);
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-017] [REQ-076] Link without a client shows a field error, focuses the select and sends no request', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  const select = within(dialog).getByLabelText('AIAD client');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+  expect(within(dialog).getByText('Choose a client.')).toBeInTheDocument();
+  expect(select).toHaveAttribute('aria-invalid', 'true');
+  expect(select).toHaveAttribute('aria-describedby', 'link-client-error');
+  expect(select).toHaveClass('border-error');
+  expect(select).toHaveFocus();
+  expect(calls).toEqual([]);
+});
+
+it('[REQ-076] Cancel closes the link dialog and gives the focus back to its button', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Link to a client for Tailspin Demo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Link to a client for Tailspin Demo' })).toHaveFocus();
+  expect(calls).toEqual([]);
+});
+
+it('[REQ-017] Cancel and Escape do nothing while the link request runs', async () => {
+  let release!: () => void;
+  fakeApi(['admin'], 204, { status: 201 }, { linkDelayed: new Promise((r) => (release = r)) });
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  await chooseClient(dialog, 'Contoso Demo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  expect(await screen.findByText('Adventure Demo Ltd is linked to Contoso Demo.')).toBeInTheDocument();
+});
+
+it.each([
+  [409, 'Already linked', 'Another Admin linked this record already'],
+  [404, 'Source record not found', 'This source record does not exist anymore'],
+  [404, undefined, 'This client does not exist anymore'],
+])('[REQ-017] a %i "%s" on link reloads both tables, closes the dialog and explains it', async (status, title, text) => {
+  const { fetchMock } = fakeApi(['admin'], 204, { status: 201 }, { link: status, linkTitle: title });
+  const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  await chooseClient(dialog, 'Contoso Demo');
+  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  // Two loads at the start, one POST, two reloads.
+  await waitFor(() => expect(loads()).toBe(5));
+  const heading = screen.getByRole('heading', { level: 2, name: 'Unlinked source records' });
+  await waitFor(() => expect(heading).toHaveFocus());
+});
+
+it.each([
+  [422, 'AIAD cannot link this record', 5],
+  // A 403 on a write retries once with a new CSRF token.
+  [403, 'The change failed', 6],
+  [500, 'The change failed', 5],
+])('[REQ-017] a %i on link keeps the dialog open with an inline message and reloads the tables', async (status, text, requests) => {
+  const { fetchMock } = fakeApi(['admin'], 204, { status: 201 }, { link: status });
+  const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  await chooseClient(dialog, 'Contoso Demo');
+  expect(await within(dialog).findByText(new RegExp(text))).toBeInTheDocument();
+  await waitFor(() => expect(loads()).toBe(requests));
+});
+
+it('[REQ-017] [REQ-076] without an AIAD client the Link to a client buttons are disabled and a hint says to create one', async () => {
+  const api = fakeApi();
+  const base = api.fetchMock.getMockImplementation()!;
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) =>
+    p === '/api/admin/registry/clients' && i?.method === 'GET' ? Response.json([]) : base(p, i),
+  );
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Link to a client for Adventure Demo Ltd' });
+  await waitFor(() => expect(button).toBeDisabled());
+  expect(button).toHaveAccessibleDescription('Create a client first. Then you can link a record to it.');
+  expect(screen.getByRole('button', { name: 'Create client from Adventure Demo Ltd' })).toBeEnabled();
 });
