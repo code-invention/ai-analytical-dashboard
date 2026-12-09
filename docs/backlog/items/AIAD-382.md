@@ -2,7 +2,7 @@
 key: AIAD-382
 type: task
 title: "Build the Manage panel of a data source: runs, last error and the actions"
-status: in_progress
+status: in_review
 parent: AIAD-360
 labels:
   - frontend
@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 - 2026-12-09 (planner): Areas likely touched and the brief file list added from the code on development (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
