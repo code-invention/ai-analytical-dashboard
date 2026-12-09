@@ -3,7 +3,7 @@ key: AIAD-428
 type: task
 title: Update fast-uri to 3.1.9 in scripts/package-lock.json (Dependabot alerts
   2 to 5; the Tech Lead merges)
-status: in_progress
+status: in_review
 parent: AIAD-76
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 2925
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/334
 ---
 ## Goal
 `scripts/package-lock.json` resolves `fast-uri` 3.1.9 or later. The four open Dependabot alerts for `fast-uri` (opened 2026-12-05: two medium, two low; GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-xhq7-xmqj-769h, GHSA-333x-w4r6-6crp) close.
@@ -42,3 +43,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-428.md` · ≈10 lines · ≈0.3M 
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (devops-engineer): ready -> in_progress
+- 2026-12-09 (devops-engineer): in_progress -> in_review
