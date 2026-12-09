@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-384.md](../../tasks/AIAD-384.md) · Requirements: REQ-09
 - See the brief.
 
 ## Acceptance checks
-- Given a callback with a wrong or reused `state`, then 400 and nothing is saved (REQ-096).
+- Given a callback with a wrong or reused `state`, then nothing is saved and the browser is redirected to step 1 with `oauth=failed` (ADR-009 item 6 wins over the first brief text, which said 400) (REQ-096).
 - Given a valid callback (fake Notion token endpoint), then the tokens are stored encrypted and the test runs (REQ-096).
 - Given `error=access_denied`, then the redirect carries the stopped state and nothing is saved (REQ-096).
 - End-to-end check: `cd backend && uv run pytest -q tests/admin/test_notion_oauth.py`
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-384.md](../../tasks/AIAD-384.md) · Requirements: REQ-09
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): Decisions (Orchestrator, standing instruction of the Tech Lead, 2026-12-09): build now with synthetic fixtures. The Notion token endpoint is a fake in the tests; no real call to Notion. Registration of the Notion integration and the secrets of each environment stay on AIAD-380. Where the brief or the ADR leaves a choice open, take the ADR amendment, else the simplest solution; each choice goes in the PR body under Decisions. Migration: 0052 (kind column, app.oauth_state, store_refreshed_token, purge_oauth_state).
 - 2026-12-09 (orchestrator): in_progress -> in_review
+- 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): a callback without a matching state row saves nothing and redirects to step 1 with oauth=failed, as ADR-009 item 6 says. The brief asked for 400; the ADR wins.

@@ -40,7 +40,6 @@ SOURCE = "notion"
 API_SOURCE = "teamos"
 DIALOG = "/admin/data-sources?connect=teamos"
 NOT_AVAILABLE = "Notion sign-in is not set up for this environment."
-BAD_STATE = "The sign-in link is not valid. Start the Notion connection again."
 
 _PURGE_OLD = text(
     "DELETE FROM app.oauth_state WHERE tenant_id = :t AND"
@@ -115,7 +114,8 @@ async def oauth_callback(
     # The hash lookup is the constant-time compare: the database sees a digest, not the state.
     if consumed is None:
         log.info("oauth_callback", source=SOURCE, result="bad_state")
-        return problem(400, "Invalid state", BAD_STATE, request.url.path)
+        # ADR-009 item 6: save nothing, back to step 1 with the same fixed failure as the others.
+        return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
     if error or not code:
         result = "stopped" if error == "access_denied" else "failed"
         log.info("oauth_callback", source=SOURCE, result=result)

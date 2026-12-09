@@ -95,13 +95,14 @@ GENERAL_FAILURE_MESSAGE = (
 )
 
 
-ACCESS_ENDED_MESSAGE = "The {source} access ended. Connect {source} again."
+# Fixed text of ADR-009 item 5 and REQ-096: Notion ends the access, the Admin connects TeamOS.
+ACCESS_ENDED_MESSAGE = "The Notion access ended. Connect TeamOS again."
 
 
 def run_failure(source: str, error: str | None) -> tuple[str, str]:
     """The failure class and message of a failed run, from its stored error class name."""
     if error == "SourceAccessEnded" and source in SOURCES:
-        return GENERAL_FAILURE, ACCESS_ENDED_MESSAGE.format(source=SOURCES[source][0])
+        return GENERAL_FAILURE, ACCESS_ENDED_MESSAGE
     if error == "MassDeleteStopped":
         return CLEANUP_STOPPED, CLEANUP_STOPPED_MESSAGE
     failure_class = RUN_FAILURE_CLASSES.get(error or "")
