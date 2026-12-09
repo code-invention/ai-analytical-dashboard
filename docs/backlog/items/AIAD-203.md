@@ -2,7 +2,7 @@
 key: AIAD-203
 type: task
 title: Build the TeamOS excluded-pages screen
-status: in_review
+status: done
 parent: AIAD-69
 labels:
   - frontend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-203.md](../../tasks/AIAD-203.md) · Requirements: REQ-05
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09 (frontend-engineer): PR 325 is about 450 changed lines, over the 400 aim. Code is about 245 lines (ExcludedPages 136, api 51, strings 27, route 20, router and nav 12). Tests are about 205 lines (Vitest 139, Playwright 66). The tests stay. The screen needs the form, the table and the loading, empty and error states in one PR, so I did not split it.
 - 2026-12-09 (orchestrator): Size: the PR is about 640 changed lines after two review rounds (about 320 code and strings, about 320 tests), because round 2 added the Remove confirmation. The Orchestrator accepts it as one PR; no split.
+- 2026-12-09 (orchestrator): in_review -> done
