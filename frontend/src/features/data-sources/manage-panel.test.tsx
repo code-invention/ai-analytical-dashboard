@@ -125,6 +125,12 @@ it('[REQ-095] "Replace access" with a failing key keeps the old access and shows
   expect((await cardOf('MOCO')).getByText('Connected')).toBeInTheDocument();
 });
 
+it('[REQ-076] the manage dialog opens with the focus on its heading', async () => {
+  setup([card('moco')]);
+  const { dialog } = await open('MOCO');
+  expect(within(dialog).getByRole('heading', { name: 'Manage MOCO' })).toHaveFocus();
+});
+
 it('[REQ-095] [REQ-076] "Keep access" closes the warning and the focus returns to "Remove access"', async () => {
   setup([card('moco')]);
   const { dialog } = await open('MOCO');
