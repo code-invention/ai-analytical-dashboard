@@ -3,7 +3,7 @@ key: AIAD-420
 type: bug
 title: "Client mapping: keep the focus and show the right message after a failed
   Create client"
-status: in_progress
+status: in_review
 parent: AIAD-29
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2917
+pr: "384"
 ---
 Environment: dev; `development` at 1f74a57 (AIAD-402 merged in PR #302)
 
@@ -56,3 +57,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-420.md` · ≈170 lines · ≈1.0M
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): Design source: the Artifact is not read in this task. Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): use the board PNG files (10-admin-documents-c-d, 05-components-3 for the alert, 06-interaction-states) and the existing components, with no new style.
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
