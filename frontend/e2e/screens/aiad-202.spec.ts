@@ -35,6 +35,7 @@ async function mockApi(page: Page, roles: string[], connectors: () => Promise<{ 
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
   await page.route('**/api/admin/connectors', async (r) => r.fulfill(await connectors()));
+  await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
 }
 
 const ok = async () => ({ status: 200, json: overview });

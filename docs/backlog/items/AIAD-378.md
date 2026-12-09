@@ -2,7 +2,7 @@
 key: AIAD-378
 type: task
 title: Show the standard dashboards state with "Try again" on the Data sources page
-status: ready
+status: done
 parent: AIAD-359
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-2
 estimate: S
 rank: 330
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/305
 ---
 ## Goal
 The Data sources page says whether the standard dashboards exist, and offers "Try again" when AIAD could not create them.
@@ -31,3 +32,5 @@ Brief: [docs/tasks/AIAD-378.md](../../tasks/AIAD-378.md) · Requirements: REQ-09
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-08 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-08 (frontend-engineer): ready -> in_review
+- 2026-12-09: in_review -> done

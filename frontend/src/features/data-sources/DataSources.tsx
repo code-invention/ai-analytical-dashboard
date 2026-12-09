@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
 import { ConnectDialog } from './ConnectDialog';
 import { SourceCard } from './SourceCard';
+import { StandardDashboardsNotice } from './StandardDashboardsNotice';
 import { dataSourcesStrings as s } from './strings';
 
 const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'hubspot'];
@@ -61,6 +62,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           </Button>
         }
       />
+      <StandardDashboardsNotice tenantId={tenantId} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (
