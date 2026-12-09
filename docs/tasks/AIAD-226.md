@@ -1,6 +1,6 @@
 # AIAD-226: Index Jira issue summaries and descriptions for selected projects, never TAL (Could)
 
-**Story:** AIAD-35 · **Requirement IDs:** REQ-023, REQ-004 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
+**Story:** AIAD-35 · **Requirement IDs:** REQ-023, REQ-004 · **Labels:** backend · **Estimate:** S · **Sprint:** none (left sprint 3 on 2026-12-09, Tech Lead)
 **Risk:** risk:high — Free text with personal data sent to the AI provider. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-145, AIAD-134
 **Branch:** `feat/AIAD-226-jira-text-index` off `development`
