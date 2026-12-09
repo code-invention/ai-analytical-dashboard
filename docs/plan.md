@@ -740,7 +740,7 @@ Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment 
 
 ## Sprint 3 planning (planner, 2026-12-09)
 
-Sprint 3 started on 2026-12-09 (Tech Lead signal). This section adds the briefs that `/sprint` step 1 missed, the start order, the token forecast and a proposed cut line. Every point marked **proposal** waits for the Tech Lead. The fixes of stale lines in older briefs (file lists of AIAD-382, 387 and 388, design boards, approval wording, migration numbers) are in a separate docs PR (#324).
+Sprint 3 started on 2026-12-09 (Tech Lead signal). This section adds the briefs that `/sprint` step 1 missed, the start order, the token forecast and a proposed cut line. Every point marked **proposal** waits for the Tech Lead. The fixes of stale lines in older briefs (file lists of AIAD-382, 387 and 388, design boards, approval wording, migration numbers) merged in PR #324. This PR fixes its review leftovers: the approval wording in the briefs of AIAD-189, 190, 197, 198, 204, 213, 214, 215 and 226 (ADR-014 merge checklist), the taken revision 0025 in AIAD-198, and a blank line in the AIAD-388 item. AIAD-214 changes `.github/workflows/`: the Tech Lead still pushes its branch, and it merges as a batch of one.
 
 ### New briefs
 

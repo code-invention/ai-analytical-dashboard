@@ -21,6 +21,7 @@ Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-01
 - `frontend/src/features/mapping/PeopleMapping.tsx` (new), `people-api.ts` (new), `people-mapping.test.tsx` (new), `strings.ts`
 - `frontend/src/features/data-sources/DataSources.tsx`, `frontend/src/features/data-sources/strings.ts`
 - `frontend/e2e/a11y.spec.ts`, `frontend/e2e/screens/aiad-388.spec.ts` (new)
+
 ## Acceptance checks
 - Given an unmatched person, when the Admin sets identities, then the person leaves the unmatched list (REQ-018).
 - End-to-end check: `cd frontend && npm test -- src/features/mapping`
