@@ -15,6 +15,13 @@ export const NO_FILTERS: DashboardFilters = {
   clientIds: [],
 };
 
+// Empty filter fields are left out of the request body.
+export const toGlobalFilters = (filters: DashboardFilters) => ({
+  ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+  ...(filters.dateTo && { dateTo: filters.dateTo }),
+  ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
+});
+
 export interface WidgetResult extends QueryResult {
   // Names of filters the widget cannot apply, e.g. "client" (from `filter_not_applicable:client`).
   notApplicable: string[];
@@ -39,11 +46,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
     enabled: widgets.length > 0,
     retry: false,
     queryFn: async () => {
-      const globalFilters = {
-        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
-        ...(filters.dateTo && { dateTo: filters.dateTo }),
-        ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
-      };
+      const globalFilters = toGlobalFilters(filters);
       const { results } = await apiJson<{ results: ApiResult[] }>('/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -59,6 +59,20 @@ export const widgetStrings = {
   chartLabel: (type: string, title: string) => `${type === 'line' ? 'Line' : 'Bar'} chart: ${title}`,
 };
 
+export const tableStrings = {
+  filter: 'Filter rows',
+  groupBy: 'Group by',
+  noGroup: 'No grouping',
+  exportCsv: 'Export CSV',
+  exportFailed: 'The export failed. Try again.',
+  noMatch: 'No rows match the filter.',
+  previous: 'Previous page',
+  next: 'Next page',
+  page: (n: number, total: number) => `Page ${n} of ${total}`,
+  group: (value: string, count: number) => `${value} (${count})`,
+  expandGroup: (value: string) => `Show rows of ${value}`,
+};
+
 export const metricLabel = (key: string) => {
   const text = key.replace(/_/g, ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

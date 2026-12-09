@@ -1,0 +1,134 @@
+import { vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { DataTable } from './DataTable';
+import type { QueryResult } from './types';
+
+const apiFetch = vi.fn();
+vi.mock('@/api/client', () => ({
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+}));
+
+const teams = ['Alpha', 'Beta', 'Gamma'];
+const data: QueryResult = {
+  columns: ['Team', 'Hours'],
+  rows: Array.from({ length: 25 }, (_, i) => [`${teams[i % 3]} ${i}`, 100 - i]),
+};
+const grouped: QueryResult = {
+  columns: ['Team', 'Hours'],
+  rows: [
+    ['Alpha', 5],
+    ['Beta', 7],
+    ['Alpha', 9],
+  ],
+};
+const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]).getAllByRole('row');
+const firstCells = () => bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent);
+
+beforeEach(() => apiFetch.mockReset());
+
+describe('DataTable', () => {
+  it('[REQ-025] pages the rows and moves with the page buttons', async () => {
+    render(<DataTable data={data} caption="Hours" />);
+    expect(bodyRows()).toHaveLength(10);
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(firstCells()[0]).toBe('Beta 10');
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  });
+
+  it('[REQ-025] sorts by a column and sets aria-sort', async () => {
+    render(<DataTable data={grouped} caption="Hours" />);
+    const header = screen.getByRole('columnheader', { name: /Hours/ });
+    // A numeric column sorts largest first on the first click.
+    await userEvent.click(within(header).getByRole('button'));
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+    expect(bodyRows().map((r) => within(r).getAllByRole('cell')[1].textContent)).toEqual(['9', '7', '5']);
+    await userEvent.click(within(header).getByRole('button'));
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+    expect(bodyRows().map((r) => within(r).getAllByRole('cell')[1].textContent)).toEqual(['5', '7', '9']);
+  });
+
+  it('[REQ-025] filters the rows, shows a message when none match and returns to page 1', async () => {
+    render(<DataTable data={data} caption="Hours" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter rows' }), 'gamma 2');
+    expect(firstCells()).toEqual(['Gamma 2', 'Gamma 20', 'Gamma 23']);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Filter rows' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter rows' }), 'nothing');
+    expect(screen.getByText('No rows match the filter.')).toBeInTheDocument();
+  });
+
+  it('[REQ-025] groups by a column and expands a group', async () => {
+    render(<DataTable data={grouped} caption="Hours" />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), '0');
+    expect(bodyRows()).toHaveLength(2);
+    const alpha = screen.getByRole('button', { name: 'Show rows of Alpha' });
+    expect(alpha).toHaveAttribute('aria-expanded', 'false');
+    expect(alpha).toHaveTextContent('Alpha (2)');
+    await userEvent.click(alpha);
+    expect(alpha).toHaveAttribute('aria-expanded', 'true');
+    expect(bodyRows()).toHaveLength(4);
+  });
+
+  it('[REQ-025] exports with the query and the global filters', async () => {
+    apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const request = {
+      query: { metric: 'hours' },
+      globalFilters: { dateFrom: '2026-01-01' },
+    };
+    render(<DataTable data={grouped} caption="Hours" exportRequest={request} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/query/export',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
+    );
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('[REQ-025] shows an alert when the export fails and hides the button without a request', async () => {
+    apiFetch.mockResolvedValue({ ok: false });
+    const { unmount } = render(
+      <DataTable data={grouped} caption="Hours" exportRequest={{ query: {}, globalFilters: {} }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The export failed');
+    unmount();
+    render(<DataTable data={grouped} caption="Hours" />);
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+  });
+
+  it('[REQ-025] shows the empty state without rows', () => {
+    render(<DataTable data={{ columns: ['A'], rows: [] }} caption="Hours" />);
+    expect(screen.getByText('No data yet')).toBeInTheDocument();
+  });
+
+  it('[REQ-076] every control works with the keyboard and has an accessible name', async () => {
+    const { container } = render(<DataTable data={data} caption="Hours" />);
+    await userEvent.tab();
+    expect(screen.getByRole('searchbox', { name: 'Filter rows' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('combobox', { name: 'Group by' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Team' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('columnheader', { name: 'Team' })).toHaveAttribute('aria-sort', 'ascending');
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});

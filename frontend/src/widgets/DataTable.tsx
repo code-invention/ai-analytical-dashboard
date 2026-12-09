@@ -1,0 +1,236 @@
+import { useMemo, useState } from 'react';
+import {
+  aggregationFns,
+  createExpandedRowModel,
+  createFilteredRowModel,
+  createGroupedRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFns,
+  sortFns,
+  stockFeatures,
+  useTable,
+  type ColumnDef,
+} from '@tanstack/react-table';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { apiFetch } from '@/api/client';
+import { tableStrings as s } from '@/strings';
+import { EmptyWidget } from './WidgetStates';
+import type { Cell, QueryResult } from './types';
+
+const PAGE_SIZE = 10;
+const features = {
+  ...stockFeatures,
+  filterFns,
+  sortFns,
+  aggregationFns,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  groupedRowModel: createGroupedRowModel(),
+  expandedRowModel: createExpandedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+};
+
+// What the export endpoint needs to reproduce the table: the widget query and the global filters (REQ-025).
+export interface ExportRequest {
+  query: unknown;
+  globalFilters: unknown;
+}
+
+async function downloadCsv(request: ExportRequest, name: string) {
+  const response = await apiFetch('/api/query/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error(s.exportFailed);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const control =
+  'h-9 rounded-md border border-border-default bg-bg-surface px-3 text-body text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
+
+export function DataTable({
+  data,
+  caption,
+  exportRequest,
+}: {
+  data: QueryResult;
+  caption: string;
+  exportRequest?: ExportRequest;
+}) {
+  const [filter, setFilter] = useState('');
+  const [groupBy, setGroupBy] = useState('');
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  // A column is numeric when every filled cell is a number: it aligns right in the mono font.
+  const numeric = useMemo(
+    () => data.columns.map((_, j) => data.rows.every((r) => r[j] == null || typeof r[j] === 'number')),
+    [data],
+  );
+  const columns = useMemo<ColumnDef<typeof features, Cell[]>[]>(
+    () =>
+      data.columns.map((header, j) => ({
+        id: String(j),
+        header,
+        accessorFn: (row) => row[j],
+      })),
+    [data.columns],
+  );
+  // A stable object: a new one per render would be published as a state change.
+  const state = useMemo(() => ({ globalFilter: filter, grouping: groupBy ? [groupBy] : [] }), [filter, groupBy]);
+  const table = useTable(
+    {
+      features,
+      columns,
+      data: data.rows,
+      globalFilterFn: 'includesString',
+      initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+      state,
+    },
+    (slice) => slice,
+  );
+  if (data.rows.length === 0) return <EmptyWidget />;
+
+  const rows = table.getRowModel().rows;
+  const total = table.getPrePaginatedRowModel().rows.length;
+  const { pageIndex } = table.state.pagination;
+  const pages = Math.max(1, table.getPageCount());
+  const exportCsv = async () => {
+    if (!exportRequest) return;
+    setExportState('busy');
+    try {
+      await downloadCsv(exportRequest, caption);
+      setExportState('idle');
+    } catch {
+      setExportState('failed');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          aria-label={s.filter}
+          placeholder={s.filter}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className={control}
+        />
+        <select aria-label={s.groupBy} value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className={control}>
+          <option value="">{s.noGroup}</option>
+          {columns.map((c) => (
+            <option key={c.id} value={c.id}>
+              {String(c.header)}
+            </option>
+          ))}
+        </select>
+        {exportRequest && (
+          <Button variant="secondary" size="md" loading={exportState === 'busy'} onClick={() => void exportCsv()}>
+            {s.exportCsv}
+          </Button>
+        )}
+        {exportState === 'failed' && (
+          <p role="alert" className="text-caption text-error-fg">
+            {s.exportFailed}
+          </p>
+        )}
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border-default">
+        <table className="w-full text-left text-body">
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr className="bg-bg-subtle">
+              {table.getHeaderGroups()[0]?.headers.map((h, i) => {
+                const sorted = h.column.getIsSorted();
+                return (
+                  <th
+                    key={h.id}
+                    scope="col"
+                    aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                    className={`h-11 px-4 font-mono text-caption font-medium uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={h.column.getToggleSortingHandler()}
+                      className="inline-flex items-center gap-1 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                    >
+                      {data.columns[i]}
+                      {sorted === 'asc' && <ArrowUp aria-hidden size={14} />}
+                      {sorted === 'desc' && <ArrowDown aria-hidden size={14} />}
+                    </button>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={data.columns.length} className="h-11 px-4 text-text-muted">
+                  {s.noMatch}
+                </td>
+              </tr>
+            )}
+            {rows.map((row) => {
+              const grouped = row.getIsGrouped();
+              const value = grouped ? String(row.getGroupingValue(row.groupingColumnId ?? '') ?? '') : '';
+              return (
+                <tr key={row.id} className="h-11 border-t border-border-subtle hover:bg-bg-subtle">
+                  {grouped ? (
+                    <td colSpan={data.columns.length} className="px-4 font-medium">
+                      <button
+                        type="button"
+                        aria-expanded={row.getIsExpanded()}
+                        aria-label={s.expandGroup(value)}
+                        onClick={row.getToggleExpandedHandler()}
+                        className="inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                      >
+                        {row.getIsExpanded() ? (
+                          <ChevronDown aria-hidden size={16} />
+                        ) : (
+                          <ChevronRight aria-hidden size={16} />
+                        )}
+                        {s.group(value, row.subRows.length)}
+                      </button>
+                    </td>
+                  ) : (
+                    row.original.map((cell, j) => (
+                      <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
+                        {cell ?? ''}
+                      </td>
+                    ))
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {total > PAGE_SIZE && (
+        <nav aria-label={caption} className="flex items-center justify-between text-caption text-text-secondary">
+          <span aria-live="polite">{s.page(pageIndex + 1, pages)}</span>
+          <span className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!table.getCanPreviousPage()}
+              onClick={() => table.previousPage()}
+            >
+              {s.previous}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+              {s.next}
+            </Button>
+          </span>
+        </nav>
+      )}
+    </div>
+  );
+}
