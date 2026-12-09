@@ -152,7 +152,18 @@ async def create_login_session(
                 },
             )
         ).first()
-    return _info(row) if row else None
+        if row is None:
+            return None
+        # The function reads the session context, so set it for this transaction first.
+        await conn.execute(
+            text(
+                "SELECT set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true),"
+                " set_config('app.roles', :r, true)"
+            ),
+            {"t": str(row.out_tenant_id), "u": str(row.out_user_id), "r": ",".join(row.out_roles)},
+        )
+        await conn.execute(text("SELECT app.share_prebuilt_dashboards()"))
+    return _info(row)
 
 
 def problem(status: int, title: str, detail: str, instance: str) -> JSONResponse:

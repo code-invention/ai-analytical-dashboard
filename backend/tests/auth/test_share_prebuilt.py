@@ -1,0 +1,127 @@
+"""The standard dashboards are shared with a Management user at the first sign-in (AIAD-386)."""
+
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from aiad.auth.session import Identity, create_login_session, hash_session_id, new_session_id
+from aiad.tenancy.context import TenantContext, tenant_session
+from auth.test_session import engine  # noqa: F401  (aiad_app engine and mapped group)
+from db.conftest import migrated_url  # noqa: F401
+from sync.conftest import role_url
+
+TENANT = "code-invention"
+SHARES = (
+    "SELECT count(*) FROM app.dashboard_share s JOIN app.user_account u ON u.user_id = s.user_id"
+    " WHERE u.entra_object_id = :o"
+)
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def prebuilt(migrated_url: str) -> Iterator[str]:  # noqa: F811
+    """Both standard dashboards of the tenant, owned by the system user, plus an admin group."""
+    owner = create_engine(migrated_url)
+    with owner.begin() as c:
+        owner_id = c.scalar(
+            text(
+                "INSERT INTO app.user_account (tenant_id, entra_object_id, display_name, email,"
+                " roles) VALUES (:t, 'system:prebuilt-dashboards', 'P', 'p@system.invalid', '{}')"
+                " ON CONFLICT (tenant_id, entra_object_id) DO UPDATE SET display_name = 'P'"
+                " RETURNING user_id"
+            ),
+            {"t": TENANT},
+        )
+        for title in ("Management Overview", "Capacity and Delivery"):
+            c.execute(
+                text("INSERT INTO app.dashboard (tenant_id, owner_id, title) VALUES (:t, :o, :n)"),
+                {"t": TENANT, "o": owner_id, "n": title},
+            )
+        c.execute(
+            text(
+                "INSERT INTO app.tenant_group_map VALUES (:t, 'g-admin', 'admin')"
+                " ON CONFLICT DO NOTHING"
+            ),
+            {"t": TENANT},
+        )
+    yield migrated_url
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM app.tenant_group_map WHERE group_object_id = 'g-admin'"))
+        c.execute(text("DELETE FROM app.user_account WHERE entra_object_id LIKE 'share-%'"))
+        c.execute(text("DELETE FROM app.user_account WHERE entra_object_id LIKE 'system:%'"))
+    owner.dispose()
+
+
+def _shares(url: str, oid: str) -> int:
+    owner = create_engine(url)
+    with owner.connect() as c:
+        count = c.scalar(text(SHARES), {"o": oid})
+    owner.dispose()
+    return int(count or 0)
+
+
+async def _login(eng: AsyncEngine, oid: str, group: str) -> None:
+    identity = Identity(oid, "Test User", "t@example.invalid", (group,))
+    assert await create_login_session(eng, identity, hash_session_id(new_session_id()), 8)
+
+
+@pytest.mark.req("REQ-094")
+async def test_req094_first_sign_in_shares_both_dashboards_once(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,
+) -> None:
+    await _login(engine, "share-m1", "g-mgmt")
+    assert _shares(prebuilt, "share-m1") == 2
+    await _login(engine, "share-m1", "g-mgmt")
+    assert _shares(prebuilt, "share-m1") == 2
+
+
+@pytest.mark.req("REQ-052")
+async def test_req052_user_without_management_role_gets_no_share(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,
+) -> None:
+    await _login(engine, "share-a1", "g-admin")
+    assert _shares(prebuilt, "share-a1") == 0
+
+
+@pytest.mark.req("REQ-052")
+async def test_req052_direct_call_with_admin_only_session_shares_nothing(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,
+) -> None:
+    await _login(engine, "share-a2", "g-admin")
+    owner = create_engine(prebuilt)
+    with owner.connect() as c:
+        user_id = str(
+            c.scalar(
+                text("SELECT user_id FROM app.user_account WHERE entra_object_id = 'share-a2'")
+            )
+        )
+    owner.dispose()
+    async with tenant_session(engine, TenantContext(TENANT, user_id, ("admin",))) as session:
+        assert await session.scalar(text("SELECT app.share_prebuilt_dashboards()")) == 0
+    assert _shares(prebuilt, "share-a2") == 0
+
+
+@pytest.mark.req("REQ-052")
+async def test_req052_call_without_a_session_context_returns_zero(
+    engine: AsyncEngine,  # noqa: F811
+    prebuilt: str,  # noqa: ARG001
+) -> None:
+    async with engine.begin() as conn:
+        assert await conn.scalar(text("SELECT app.share_prebuilt_dashboards()")) == 0
+
+
+@pytest.mark.req("REQ-052")
+async def test_req052_worker_role_cannot_execute_the_function(prebuilt: str) -> None:
+    worker = create_async_engine(role_url(prebuilt, "aiad_worker"), pool_size=1)
+    try:
+        async with worker.connect() as conn:
+            with pytest.raises(DBAPIError, match="permission denied"):
+                await conn.scalar(text("SELECT app.share_prebuilt_dashboards()"))
+    finally:
+        await worker.dispose()
