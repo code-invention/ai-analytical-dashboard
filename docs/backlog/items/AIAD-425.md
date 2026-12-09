@@ -51,3 +51,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-425.md` · ≈330 lines · ≈1.3M
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): Artifact read of design.url and design.design_system_url not completed (the tool serves no content for these type-based links: https://claude.ai/artifact/K34L6AoAmeGeGj2UJEPXwc and https://claude.ai/artifact/7kAm8MGCYCuF18kU8MLb2U). Used board 08 A and docs/design/client360-projects.md. The style change is one class: whitespace-pre-wrap in place of whitespace-pre-line; no new style.
