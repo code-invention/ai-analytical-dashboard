@@ -3,8 +3,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// jsdom has no showModal and close; the real one moves the focus into the dialog.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,7 +28,17 @@ const suggestion = (id: string, entityType: string, record: string, confidence: 
   reason,
 });
 
-function fakeApi(roles = ['admin'], decideStatus = 204, create: { status: number; title?: string } = { status: 201 }) {
+interface WriteStatus {
+  rename?: number;
+  remove?: number;
+}
+
+function fakeApi(
+  roles = ['admin'],
+  decideStatus = 204,
+  create: { status: number; title?: string } = { status: 201 },
+  write: WriteStatus = {},
+) {
   let list = [
     suggestion('s1', 'client', 'Contoso Ltd', 0.92, 'Names match'),
     suggestion('s2', 'client', 'Contoso Europe', 0.71, 'Names are close'),
@@ -52,6 +73,25 @@ function fakeApi(roles = ['admin'], decideStatus = 204, create: { status: number
       unlinked = unlinked.filter((u) => u !== record);
       clients = [...clients, { id: 'c2', name: record.name, links: [record] }];
       return Response.json({}, { status: 201 });
+    }
+    const one = /^\/api\/admin\/registry\/clients\/(c\d)$/.exec(path);
+    if (one && init?.method === 'PATCH') {
+      calls.push(`PATCH ${path} ${String(init.body)}`);
+      const status = write.rename ?? 204;
+      if (status !== 204) return Response.json({ title: status === 409 ? 'Name taken' : 'Error' }, { status });
+      const { name } = JSON.parse(String(init.body)) as { name: string };
+      clients = clients.map((c) => (c.id === one[1] ? { ...c, name } : c));
+      return new Response(null, { status });
+    }
+    if (one && init?.method === 'DELETE') {
+      calls.push(`DELETE ${path}`);
+      const status = write.remove ?? 204;
+      if (status === 204 || status === 404) {
+        const gone = clients.find((c) => c.id === one[1]);
+        clients = clients.filter((c) => c.id !== one[1]);
+        unlinked = [...unlinked, ...(gone?.links ?? [])];
+      }
+      return new Response(null, { status });
     }
     const decide = /link-suggestions\/(\w+)\/(confirm|reject)$/.exec(path);
     if (decide && init?.method === 'POST') {
@@ -257,4 +297,182 @@ it.each([
     expect(await screen.findByText(expected)).toBeInTheDocument();
     unmount();
   }
+});
+
+const openDialog = async (button: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: button }));
+  return screen.findByRole('dialog');
+};
+
+it('[REQ-017] renaming a client updates the table, closes the dialog and shows a toast', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  expect(field).toHaveValue('Contoso Demo');
+  await userEvent.clear(field);
+  await userEvent.type(field, '  Fabrikam Demo  ');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  expect(await screen.findByText('The client is renamed to Fabrikam Demo.')).toBeInTheDocument();
+  const table = screen.getByRole('table', {
+    name: 'AIAD clients with their linked source records',
+  });
+  await waitFor(() => expect(within(table).getByText('Fabrikam Demo')).toBeInTheDocument());
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls).toEqual(['PATCH /api/admin/registry/clients/c1 {"name":"Fabrikam Demo"}']);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Fabrikam Demo' })).toHaveFocus());
+});
+
+it('[REQ-017] [REQ-076] an empty or long name shows a field error, keeps the dialog open and sends no request', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  await userEvent.clear(field);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  expect(await within(dialog).findByText('Enter a name.')).toBeInTheDocument();
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(field).toHaveAccessibleDescription('Enter a name.');
+  expect(field).toHaveFocus();
+  await userEvent.type(field, 'x'.repeat(201));
+  await userEvent.keyboard('{Enter}');
+  expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
+  expect(calls).toEqual([]);
+});
+
+it('[REQ-017] [REQ-076] a 409 "Name taken" on rename shows a field error, keeps the dialog open and focuses the field', async () => {
+  fakeApi(['admin'], 204, { status: 201 }, { rename: 409 });
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  await userEvent.type(within(dialog).getByLabelText('Client name'), ' 2');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  expect(await within(dialog).findByText(/An AIAD client has this name already/)).toBeInTheDocument();
+  expect(dialog).toBeVisible();
+  await waitFor(() => expect(within(dialog).getByLabelText('Client name')).toHaveFocus());
+});
+
+it('[REQ-017] a 500 on rename shows an inline error and keeps the dialog open', async () => {
+  fakeApi(['admin'], 204, { status: 201 }, { rename: 500 });
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
+});
+
+it('[REQ-017] [REQ-076] Cancel and Escape close the rename dialog, change nothing and return the focus to Rename', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const trigger = await screen.findByRole('button', {
+    name: 'Rename Contoso Demo',
+  });
+  await openDialog('Rename Contoso Demo');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(trigger).toHaveFocus());
+  await openDialog('Rename Contoso Demo');
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(calls).toEqual([]);
+});
+
+it('[REQ-017] the delete dialog says what the delete removes, and Cancel changes nothing', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Delete Contoso Demo');
+  expect(within(dialog).getByText(/Its source records show as unlinked again/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/pending suggestions are removed/)).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Delete Contoso Demo' })).toBeInTheDocument();
+  expect(calls).toEqual([]);
+});
+
+it('[REQ-017] [REQ-076] deleting a client removes it, unlinks its records, shows a toast and moves the focus to the table heading', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Delete Contoso Demo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Contoso Demo is deleted.')).toBeInTheDocument();
+  expect(calls).toEqual(['DELETE /api/admin/registry/clients/c1']);
+  expect(await screen.findByText('No AIAD clients yet')).toBeInTheDocument();
+  const unlinked = screen.getByRole('table', {
+    name: 'Source records that no AIAD client links',
+  });
+  expect(within(unlinked).getByText('Contoso Legacy')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'AIAD clients' })).toHaveFocus());
+});
+
+it.each([
+  ['rename', 'Rename Contoso Demo', 'Save name', { rename: 404 }],
+  ['delete', 'Delete Contoso Demo', 'Delete', { remove: 404 }],
+])(
+  '[REQ-017] a 404 on %s closes the dialog, reloads the tables and says the client is gone',
+  async (_k, open, confirm, write) => {
+    const { fetchMock } = fakeApi(['admin'], 204, { status: 201 }, write);
+    const loads = () => fetchMock.mock.calls.filter(([p]) => p === '/api/admin/registry/clients').length;
+    renderPage();
+    const dialog = await openDialog(open);
+    await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+    expect(
+      await screen.findByText('This client does not exist anymore. The lists are up to date now.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(loads()).toBeGreaterThanOrEqual(2));
+  },
+);
+
+it('[REQ-017] a 500 on delete shows an inline error and keeps the dialog open', async () => {
+  fakeApi(['admin'], 204, { status: 201 }, { remove: 500 });
+  renderPage();
+  const dialog = await openDialog('Delete Contoso Demo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
+});
+
+it('[REQ-076] the rename and delete dialogs have no axe violation', async () => {
+  fakeApi();
+  renderPage();
+  for (const open of ['Rename Contoso Demo', 'Delete Contoso Demo']) {
+    const dialog = await openDialog(open);
+    expect((await axe(dialog)).violations).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+});
+
+it('[REQ-076] a second submit of the same invalid name moves the focus to the field again', async () => {
+  fakeApi();
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  await userEvent.clear(field);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  await waitFor(() => expect(field).toHaveFocus());
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  await waitFor(() => expect(field).toHaveFocus());
+  expect(field).toHaveClass('border-error');
+});
+
+it.each([
+  ['rename', 'Rename Contoso Demo', 'Save name', 'PATCH'],
+  ['delete', 'Delete Contoso Demo', 'Delete', 'DELETE'],
+])('[REQ-017] Cancel and Escape do nothing while the %s request runs', async (_k, open, confirm, method) => {
+  const api = fakeApi();
+  const base = api.fetchMock.getMockImplementation()!;
+  let release = () => {};
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) => {
+    if (i?.method !== method) return base(p, i);
+    await new Promise<void>((resolve) => (release = resolve));
+    return base(p, i);
+  });
+  renderPage();
+  const dialog = await openDialog(open);
+  await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+  const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+  await waitFor(() => expect(cancel).toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(cancel);
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
