@@ -56,6 +56,14 @@ def _is_page_answer(response: Any) -> bool:
     return isinstance(message, str) and "is a page" in message.lower()
 
 
+@dataclass
+class _PageReads:
+    """The block-read calls left for one page, and whether a read was denied (REQ-011)."""
+
+    left: int = MAX_LIVE_BLOCK_PAGES
+    denied: bool = False
+
+
 @dataclass(frozen=True)
 class DatabaseInfo:
     id: str
@@ -237,7 +245,13 @@ class TeamOsConnector:
         }
 
     async def _read_blocks(
-        self, page_id: str, *, lenient: bool = False, max_blocks: int | None = None
+        self,
+        page_id: str,
+        *,
+        lenient: bool = False,
+        max_blocks: int | None = None,
+        reads: _PageReads | None = None,
+        owner: str | None = None,
     ) -> tuple[list[Mapping[str, Any]], bool]:
         """The top-level blocks of a page, at most MAX_LIVE_BLOCK_PAGES pages; and a cut flag.
 
@@ -247,18 +261,26 @@ class TeamOsConnector:
         continues and one warning holds the page ID only. Any other error (5xx, timeout, 429
         after the retries) raises and fails the run; the next run reads the page again.
         With `max_blocks` the read stops as soon as it holds that many blocks. The cut flag is set
-        when more blocks or more pages remain.
+        when more blocks or more pages remain. With `reads` every call is counted against the
+        page budget and the read stops, cut, when it is used up; a 403 or 404 sets `reads.denied`.
+        `owner` is the page ID that the warning names when `page_id` is a block of that page.
         """
         blocks: list[Mapping[str, Any]] = []
         cursor: str | None = None
         truncated = False
         for fetched in range(1, MAX_LIVE_BLOCK_PAGES + 1):
+            if reads is not None:
+                if reads.left <= 0:
+                    return blocks, True
+                reads.left -= 1
             params: dict[str, Any] = {"page_size": PAGE_SIZE}
             if cursor:
                 params["start_cursor"] = cursor
             response = await self._client.get(f"/v1/blocks/{page_id}/children", params=params)
             if lenient and response.status_code in (403, 404):
-                logger.warning("teamos_block_read_denied", page_id=page_id)
+                logger.warning("teamos_block_read_denied", page_id=owner or page_id)
+                if reads is not None:
+                    reads.denied = True
                 return [], False
             response.raise_for_status()
             body = response.json()
@@ -271,6 +293,22 @@ class TeamOsConnector:
                 break
             truncated = fetched == MAX_LIVE_BLOCK_PAGES
         return blocks, truncated
+
+    async def _nested_blocks(
+        self, page_id: str, blocks: list[Mapping[str, Any]], reads: _PageReads
+    ) -> dict[str, list[Mapping[str, Any]]]:
+        """One level of children of the list items in known sections (REQ-005, REQ-011).
+
+        Each read counts against the page budget; when it is used up, or after a denied read,
+        the lines read so far stay and no more calls are made.
+        """
+        children: dict[str, list[Mapping[str, Any]]] = {}
+        for parent_id in mapping.nested_parents(blocks):
+            if reads.left <= 0 or reads.denied:
+                break
+            nested, _ = await self._read_blocks(parent_id, lenient=True, reads=reads, owner=page_id)
+            children[parent_id] = list(nested)
+        return children
 
     async def _team_rows(self, blocks: list[Mapping[str, Any]]) -> list[dict[str, Any]] | None:
         """Rows of the first table after the heading "Team" (REQ-005); one more read sequence.
@@ -373,12 +411,17 @@ class TeamOsConnector:
         if database == self._projects_db:
             kind = "project"
             # One block read per project page of a sync run; the page is not excluded (above).
-            blocks = (await self._read_blocks(page_id, lenient=True))[0] if read_sections else []
+            blocks: list[Mapping[str, Any]] = []
+            children: dict[str, list[Mapping[str, Any]]] = {}
+            if read_sections:
+                reads = _PageReads()
+                blocks = (await self._read_blocks(page_id, lenient=True, reads=reads))[0]
+                children = await self._nested_blocks(page_id, blocks, reads)
             fields = mapping.map_project(
                 page,
                 self._excluded,
                 self._client_property,
-                mapping.page_sections(blocks),
+                mapping.page_sections(blocks, children),
                 await self._team_rows(blocks),
             )
             records.extend(self._named_clients(fields))

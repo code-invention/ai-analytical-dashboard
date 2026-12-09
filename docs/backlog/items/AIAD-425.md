@@ -3,7 +3,7 @@ key: AIAD-425
 type: task
 title: "TeamOS page sections: read the nested lines of list items, prove that a
   reconcile keeps the sections, and show the list indent"
-status: ready
+status: in_progress
 parent: AIAD-42
 labels:
   - backend
@@ -50,3 +50,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-425.md` · ≈330 lines · ≈1.3M
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
