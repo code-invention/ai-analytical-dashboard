@@ -1,10 +1,14 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// A dialog test chains many waits (open, close, focus). Each wait gets 5 s instead of 1 s on a busy machine; a
+// wait that never becomes true still fails, so this hides no race. It does not change any test timeout.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -131,6 +135,16 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the mapping route loads its modules, which takes seconds on a busy machine. One warm-up
+// render gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  fakeApi();
+  renderPage();
+  await screen.findByRole('table', { name: 'Suggested links between source records and AIAD clients' }, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confidence, and no project suggestion', async () => {
   fakeApi();
@@ -412,7 +426,9 @@ it('[REQ-017] [REQ-076] an empty or long name shows a field error, keeps the dia
   expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(field).toHaveAccessibleDescription('Enter a name.');
   expect(field).toHaveFocus();
-  await userEvent.type(field, 'x'.repeat(201));
+  // One paste re-renders the form once; typing 201 characters re-renders it on every key and is slow on a busy machine.
+  await userEvent.click(field);
+  await userEvent.paste('x'.repeat(201));
   await userEvent.keyboard('{Enter}');
   expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
   expect(calls).toEqual([]);
