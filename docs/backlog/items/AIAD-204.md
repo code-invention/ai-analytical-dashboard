@@ -2,7 +2,7 @@
 key: AIAD-204
 type: task
 title: Add the audit log review API with OQ-05 content rules
-status: ready
+status: done
 parent: AIAD-68
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3140
+pr: "363"
 ---
 ## Goal
 `GET /api/admin/audit?user=&from=&to=&tool=` returns the tenant's entries; Admins without Management get metadata only (user, time, step, tool, tokens, cost, duration, status); Management of the same tenant also gets question, SQL and result summary (OQ-05 default).
@@ -31,3 +32,7 @@ Brief: [docs/tasks/AIAD-204.md](../../tasks/AIAD-204.md) · Requirements: REQ-05
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09: PR #363
+- 2026-12-09 (orchestrator): in_review -> done
