@@ -3,7 +3,7 @@ key: AIAD-275
 type: task
 title: "Persist the worker request budget: wire on_budget to save_budget for the
   sync overview"
-status: ready
+status: in_progress
 parent: AIAD-20
 labels:
   - backend
@@ -29,3 +29,4 @@ Gap found in AIAD-270: the worker builds one `RequestBudget` per tenant and sour
 - 2026-12-01 (orchestrator): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (planner): rank 2913.5 applied by the sprint-3 planning (PR #327; the Tech Lead can move it): S, risk:low, closes the REQ-011 gap that no worker run writes app.source_budget
+- 2026-12-09: ready -> in_progress
