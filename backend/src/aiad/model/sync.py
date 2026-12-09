@@ -77,3 +77,14 @@ class ConnectorCredential(Base):
     ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     updated_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))
     kind: Mapped[str] = mapped_column(Text, server_default=text("'api_key'"))
+
+
+class AlertLog(Base):
+    __tablename__ = "alert_log"
+    __table_args__ = {"schema": "app"}
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("app.tenant.tenant_id"), primary_key=True)
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    alerted_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))
+    error_class: Mapped[str] = mapped_column(Text)
+    send_status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
