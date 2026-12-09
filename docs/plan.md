@@ -339,7 +339,7 @@ AIAD-269 and AIAD-270 come from AIAD-138 decision 2, option (b) (Tech Lead 2026-
 
 | Key | Why | How it stays parked |
 | --- | --- | --- |
-| AIAD-141 | Needs invoices, planned billing and internal cost rates; revenue, forecast, margin and unbilled hours are deferred (REQ-019). Draft PR #117 keeps the branch. | `backlog`, dependency on the placeholder story AIAD-265. `promote` moves only tasks and only when every dependency is `done`; AIAD-265 stays `backlog` until the scope widens. |
+| AIAD-141 | Needs invoices, planned billing and internal cost rates; revenue, forecast, margin and unbilled hours are deferred (REQ-019). Draft PR #117 keeps the branch. | `backlog`, dependency on the placeholder story AIAD-265. `promote` moves only tasks and only when every dependency is `done`; AIAD-265 stays `backlog` until the scope widens. Since 2026-12-09 the task has no sprint label (the Tech Lead closed sprint 2 without it); the planner gives it a sprint when the scope widens. |
 
 ### Narrowed (brief has a "Scope note (MOCO scope, Management 2026-11-30)")
 
@@ -729,3 +729,11 @@ The planner filed the findings that the Bot reviews of PRs #296, #297, #299, #30
 | 2930 | AIAD-433 | Standard dashboards: no creation for a tenant that imported before 2026-12-08 (filed by the main session after the batch) | backend, frontend | risk:medium | S | AIAD-377, AIAD-378 |
 
 Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment in migration 0042 (PR #299, round 3). AIAD-382 gets the removal of a saved Jira project that the list no longer returns (item and brief). AIAD-330 gets the "Sign in" link assert of `/no-access` (PR #297). The brief of AIAD-373 names the branch `feat/AIAD-373-connect-dialog` (PR #308).
+
+## Sprint 2 closed (Tech Lead 2026-12-09, main session)
+
+- On 2026-12-09 the Tech Lead closed sprint 2 without AIAD-141.
+- All other sprint-2 tasks for agents are `done`. The last 14 tasks merged on 2026-12-08 and 2026-12-09 (PRs #296, #297, #299, #300, #302, #304, #305, #307, #308, #309, #311, #312, #313 and #315).
+- AIAD-141 has no sprint label now. It stays in `backlog` behind AIAD-265 (MOCO scope, section 12), and the draft PR #117 stays open. It does not keep a sprint open.
+- Three `external` tasks keep the `sprint-2` label and stay open: AIAD-188, AIAD-327 and AIAD-380. An `external` task does not keep a sprint open.
+- The next step is `/sprint-review 2`. Sprint 3 starts on the Tech Lead's signal.
