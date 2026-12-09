@@ -3,7 +3,7 @@ key: AIAD-383
 type: task
 title: Count a confirmed Jira deselect in "Change what to sync" as the reconcile
   guard confirmation (deselected projects only)
-status: in_progress
+status: in_review
 parent: AIAD-21
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2902.5
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/348
 ---
 ## Goal
 When an Admin deselects Jira projects in "Change what to sync" and confirms the removal warning, the reconcile that follows deletes the issues and sprints of those projects without a guard stop. Every other entity stays guarded.
@@ -38,3 +39,4 @@ Brief: [docs/tasks/AIAD-383.md](../../tasks/AIAD-383.md) · Requirements: REQ-00
 - 2026-12-07 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
