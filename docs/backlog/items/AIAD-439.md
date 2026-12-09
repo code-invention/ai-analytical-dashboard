@@ -3,7 +3,7 @@ key: AIAD-439
 type: task
 title: Seed test credentials with a helper instead of the deprecated PUT
   credentials endpoint (tests only)
-status: in_progress
+status: in_review
 parent: AIAD-360
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 2908.4
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/337
 ---
 ## Goal
 The backend tests that only need stored credentials as a set-up store them with one test helper, `seed_credentials` in `backend/tests/admin/credentials_helper.py`. They do not call the deprecated `PUT /api/admin/connectors/{source}/credentials`. No test changes what it proves.
@@ -40,3 +41,4 @@ Requirements: REQ-002, REQ-070 · Risk: risk:medium (tests only; no production c
 - 2026-12-09 (planner): PR #327 review round 3: counts given with their base (development 1880eaf6) and the AIAD-381 tests (PR #328 at 7f27609c: 7 more set-up calls in test_connector_manage.py, in scope; DELETE calls out of the check); about 140 lines, still S
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09: ready -> in_progress
+- 2026-12-09: in_progress -> in_review
