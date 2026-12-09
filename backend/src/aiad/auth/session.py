@@ -10,7 +10,7 @@ import hmac
 import json
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -19,7 +19,7 @@ import structlog
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from aiad.auth.csrf import csrf_violation
@@ -134,6 +134,25 @@ async def delete_session(engine: AsyncEngine, session_hash: bytes) -> None:
         await conn.execute(text("SELECT app.session_delete(:h)"), {"h": session_hash})
 
 
+async def share_prebuilt(
+    conn: AsyncConnection, tenant_id: object, user_id: object, roles: Sequence[str]
+) -> None:
+    """Share the standard dashboards with the user; it never fails the caller's transaction."""
+    # The savepoint keeps the session row when the share errors.
+    try:
+        async with conn.begin_nested():
+            await conn.execute(
+                text(
+                    "SELECT set_config('app.tenant_id', :t, true),"
+                    " set_config('app.user_id', :u, true), set_config('app.roles', :r, true)"
+                ),
+                {"t": str(tenant_id), "u": str(user_id), "r": ",".join(roles)},
+            )
+            await conn.execute(text("SELECT app.share_prebuilt_dashboards()"))
+    except Exception as error:
+        log.warning("prebuilt_share_failed", error_class=type(error).__name__)
+
+
 async def create_login_session(
     engine: AsyncEngine, identity: Identity, session_hash: bytes, absolute_hours: int
 ) -> SessionInfo | None:
@@ -157,23 +176,7 @@ async def create_login_session(
         ).first()
         if row is None:
             return None
-        # The share must never fail the sign-in; the savepoint keeps the session row on error.
-        try:
-            async with conn.begin_nested():
-                await conn.execute(
-                    text(
-                        "SELECT set_config('app.tenant_id', :t, true),"
-                        " set_config('app.user_id', :u, true), set_config('app.roles', :r, true)"
-                    ),
-                    {
-                        "t": str(row.out_tenant_id),
-                        "u": str(row.out_user_id),
-                        "r": ",".join(row.out_roles),
-                    },
-                )
-                await conn.execute(text("SELECT app.share_prebuilt_dashboards()"))
-        except Exception as error:
-            log.warning("prebuilt_share_failed", error_class=type(error).__name__)
+        await share_prebuilt(conn, row.out_tenant_id, row.out_user_id, row.out_roles)
     return _info(row)
 
 
