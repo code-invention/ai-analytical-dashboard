@@ -3,7 +3,7 @@ key: AIAD-200
 type: task
 title: Receive verified Jira and HubSpot webhooks with replay protection and
   fetch the current record (Could)
-status: ready
+status: in_progress
 parent: AIAD-26
 labels:
   - backend
@@ -40,3 +40,4 @@ Brief: [docs/tasks/AIAD-200.md](../../tasks/AIAD-200.md) · Requirements: REQ-01
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (orchestrator): Tech Lead 2026-12-09: Code Invention does not use Jira or HubSpot; other tenants need HubSpot. Orchestrator decision under the Tech Lead's standing instruction of 2026-12-09: the item stays in sprint 3 because of the HubSpot part.
+- 2026-12-09 (backend-engineer): ready -> in_progress
