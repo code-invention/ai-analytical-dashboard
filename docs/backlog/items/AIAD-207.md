@@ -2,7 +2,7 @@
 key: AIAD-207
 type: task
 title: Add the fair-share limiter for the provider tokens-per-minute budget
-status: ready
+status: done
 parent: AIAD-93
 labels:
   - backend
@@ -29,3 +29,7 @@ Brief: [docs/tasks/AIAD-207.md](../../tasks/AIAD-207.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review (PR #347)
+- 2026-12-09 (backend-engineer): Follow-up AIAD-449 wires the limiter into the chat entry (Settings field, acquire before each provider call, 429 with Retry-After). REQ-081 is met in the running system only after AIAD-449.
+- 2026-12-09 (orchestrator): in_review -> done
