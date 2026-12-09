@@ -1615,10 +1615,13 @@ paths:
   /api/admin/ai-usage:
     get:
       tags: [admin-ai]
-      summary: AI tokens and cost per day and month (REQ-059)
+      summary: AI tokens and cost per day or month, with the share of the caps (REQ-059)
+      description: >
+        UTC buckets from the audit log; days with no usage are left out. day returns the last 30 days,
+        month the last 12 months. The shares are month-to-date usage over the monthly caps (REQ-060)
+        and are null when no cap is set.
       parameters:
-        - { name: from, in: query, schema: { type: string, format: date } }
-        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: granularity, in: query, schema: { type: string, enum: [day, month], default: day } }
       responses:
         "200":
           description: Usage
@@ -1627,7 +1630,8 @@ paths:
               schema:
                 type: object
                 properties:
-                  days:
+                  granularity: { type: string, enum: [day, month] }
+                  buckets:
                     type: array
                     items:
                       type: object
@@ -1640,8 +1644,12 @@ paths:
                     properties:
                       tokens: { type: integer }
                       costUsd: { type: number }
-                      shareOfTokenCap: { type: number }
-                      shareOfCostCap: { type: number }
+                      monthlyTokenCap: { type: integer, nullable: true }
+                      monthlyCostCapUsd: { type: number, nullable: true }
+                      shareOfTokenCap: { type: number, nullable: true }
+                      shareOfCostCap: { type: number, nullable: true }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/admin/ai-caps:
     get:
       tags: [admin-ai]
