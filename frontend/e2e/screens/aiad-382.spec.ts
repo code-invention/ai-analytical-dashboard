@@ -51,7 +51,7 @@ for (const [label, viewport, scale] of [
   // A 1280 px window at 200% zoom has a 640 x 400 CSS pixel viewport (ADR-015).
   ['200pct', { width: 640, height: 400 }, 2],
 ] as const) {
-  for (const [state, stopped] of [['runs', false], ['cleanup', true]] as const) {
+  for (const [state, stopped] of [['runs', false], ['cleanup', true], ['remove', false]] as const) {
     test(`[REQ-095] [REQ-058] Manage panel ${state} at ${label}`, async ({ browser, browserName }) => {
       test.skip(browserName !== 'chromium', 'Chromium screenshots only');
       const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
@@ -60,6 +60,10 @@ for (const [label, viewport, scale] of [
       await page.goto('/admin/data-sources');
       await page.getByRole('button', { name: 'Manage MOCO' }).click();
       await expect(page.getByRole('table')).toBeVisible();
+      if (state === 'remove') {
+        await page.getByRole('button', { name: 'Remove access' }).click();
+        await expect(page.getByText(/The data that AIAD saved stays/)).toBeVisible();
+      }
       await page.screenshot({ path: `test-results/screens/aiad-382-${state}-${label}.png` });
       await context.close();
     });
