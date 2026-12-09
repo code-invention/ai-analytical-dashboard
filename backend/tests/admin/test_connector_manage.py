@@ -1,10 +1,13 @@
 """Manage API: pause, resume and remove access, each with one audit row (AIAD-381, REQ-095)."""
 
+import asyncio
 import json
 from collections.abc import Iterator
 
 import httpx
 import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_connector_audit import ALL_COLUMNS, _rows
@@ -104,7 +107,7 @@ async def test_req095_remove_access_deletes_the_credential_pauses_and_keeps_ever
     )
     dumped = "".join(row for (row,) in _stored(migrated_url, ALL_COLUMNS))
     assert API_TOKEN not in dumped
-    # The config save above queued a reconcile; a job from before the removal does nothing.
+    # Clear the reconcile that the config save above queued.
     _exec(migrated_url, "DELETE FROM app.job WHERE kind LIKE 'sync.%'")
     # The next scheduler tick queues nothing for the removed source.
     for schedule in build_schedules(60):
@@ -268,3 +271,68 @@ async def test_req095_a_remove_that_deletes_no_row_is_409_and_writes_no_audit_ro
     assert (first.status_code, second.status_code) == (204, 409)
     removed = [r for r in _rows(migrated_url) if r[1] == "connector.access_removed"]
     assert len(removed) == 1
+
+
+async def _while_holding(
+    url: str, hold: str, probe: str, request: asyncio.Future[httpx.Response]
+) -> None:
+    """Hold `hold` in an open transaction, let the API call reach the database, then run `probe`.
+
+    The probe runs with a short lock timeout: it fails when the API call holds a lock it needs.
+    """
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(hold))
+            await asyncio.sleep(0.7)  # the API call now waits on a lock, or has taken its own
+            conn.execute(text("SET LOCAL lock_timeout = '300ms'"))
+            conn.execute(text(probe))
+    finally:
+        engine.dispose()
+    assert (await request).status_code in (204, 409)
+
+
+LOCK_CONNECTOR = "SELECT 1 FROM app.connector WHERE source = 'jira' FOR UPDATE"
+TOUCH_CREDENTIAL = "UPDATE app.connector_credential SET updated_at = now() WHERE source = 'jira'"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+@pytest.mark.parametrize(("method", "path"), [("DELETE", "credentials"), ("POST", "resume")])
+async def test_req095_remove_and_resume_lock_the_connector_row_before_the_credential_row(
+    app_engine: AsyncEngine, migrated_url: str, method: str, path: str
+) -> None:
+    # connect_connector locks the connector row, then writes the credential. While such a
+    # transaction is open, remove and resume must wait on the connector row and leave the
+    # credential row free; the other lock order can deadlock (40P01).
+    async with _client(_app(app_engine, A)) as client:
+        await client.put(f"{JIRA}/credentials", json=JIRA_BODY)
+        await client.put(JIRA, json={"projects": ["AIA"]})  # creates the connector row
+        call = asyncio.ensure_future(client.request(method, f"{JIRA}/{path}"))
+        try:
+            await _while_holding(migrated_url, LOCK_CONNECTOR, TOUCH_CREDENTIAL, call)
+        except OperationalError as error:  # pragma: no cover - only without the lock
+            await call
+            raise AssertionError("the call took the credential lock first") from error
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-095")
+async def test_req095_resume_waits_for_an_open_remove_and_then_sees_the_removal(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # TeamOS has no connector row, so only the credential row is locked: a plain SELECT would
+    # still see the old row and resume a source that has no credential left (FOR SHARE).
+    async with _client(_app(app_engine, A)) as client:
+        await client.put(f"{TEAMOS}/credentials", json={"secret": API_TOKEN})
+        engine = create_engine(migrated_url)
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM app.connector_credential WHERE source = 'notion'"))
+                call = asyncio.ensure_future(client.post(f"{TEAMOS}/resume"))
+                await asyncio.sleep(0.7)
+                assert not call.done()  # waiting on the row lock of the open remove
+        finally:
+            engine.dispose()
+        response = await call
+    assert response.status_code == 409

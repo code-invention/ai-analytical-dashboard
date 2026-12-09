@@ -706,13 +706,29 @@ _RESUME = text(
 )
 
 
-async def _has_credentials(session: AsyncSession, tenant: str, source: str) -> bool:
-    found = await session.execute(
-        select(ConnectorCredential.source).where(
-            ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
-        )
+async def _has_credentials(
+    session: AsyncSession, tenant: str, source: str, *, lock: bool = False
+) -> bool:
+    query = select(ConnectorCredential.source).where(
+        ConnectorCredential.tenant_id == tenant, ConnectorCredential.source == source
     )
-    return found.first() is not None
+    if lock:
+        # FOR SHARE: a remove that is still open makes this wait, and then it sees the removal.
+        query = query.with_for_update(read=True)
+    return (await session.execute(query)).first() is not None
+
+
+async def _lock_connector(session: AsyncSession, tenant: str, source: str) -> None:
+    """Lock the connector row first, as `connect_connector` does: one lock order, no deadlock.
+
+    A source without a row (TeamOS: connect stores none) has nothing to lock. That is safe:
+    a concurrent connect then touches only the credential row, so the two share one lock.
+    """
+    await session.execute(
+        select(ConnectorRow.source)
+        .where(ConnectorRow.tenant_id == tenant, ConnectorRow.source == source)
+        .with_for_update()
+    )
 
 
 async def _set_paused(session: AsyncSession, tenant: str, source: str, paused: bool) -> None:
@@ -736,6 +752,8 @@ async def _manage(
     no_access = problem(
         409, "No credentials", "This source has no stored access.", request.url.path
     )
+    if action != "connector.paused":
+        await _lock_connector(session, tenant, internal)
     if action == "connector.access_removed":
         # The row count is the existence check: of two concurrent removes only one writes audit.
         removed = await session.execute(
@@ -745,7 +763,7 @@ async def _manage(
         )
         if removed.first() is None:
             return no_access
-    elif not await _has_credentials(session, tenant, internal):
+    elif not await _has_credentials(session, tenant, internal, lock=action == "connector.resumed"):
         return no_access
     # Removing access also pauses: the scheduler then queues no run that could only fail.
     await _set_paused(session, tenant, internal, action != "connector.resumed")
