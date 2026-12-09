@@ -1,7 +1,7 @@
 # AIAD-442: Manage panel: clear an old error in the confirm steps, Escape cancels only the confirm step, keep Close in view and off while busy, refresh the run list
 
 **Story:** AIAD-360 · **Requirement IDs:** REQ-095, REQ-076 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3 (rank 2908.6)
-**Risk:** risk:medium — the UI of "Remove access" and "Confirm the cleanup". The task changes no API call, no request body and no credential handling. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — the confirm steps of "Remove access" and "Confirm the cleanup" (Escape, Close, the cleared error). These steps remove credentials and confirm a data deletion, and REQ-095 is risk:high (PR #345 review, finding 1). The task changes no API call, no request body and no credential handling. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
 **Branch:** `fix/AIAD-442-manage-panel-review` off `development` · **Approx. changed lines:** 220 (tests and screen spec included, screenshots not counted) · **Tokens:** ≈1.0M
 **Planned:** 2026-12-09 (planner, sprint-3 follow-ups). Bug details: `docs/backlog/items/AIAD-442.md`. Source: PR #331 review (APPROVE on a64e1282), findings 1 to 7.
@@ -38,7 +38,7 @@ In the Manage panel of a data source, each confirm step shows only its own error
 ## Constraints
 - No change to `manage.ts` calls, `connect.ts`, the API or `openapi.yaml`.
 - Do not change `frontend/src/components/ui/dialog.tsx` (AIAD-418 changes it). Use its `reason` argument as it is.
-- Design system: semantic tokens only; WCAG 2.2 AA (REQ-076). Screenshots at 1280 px and 200% for each changed state, next to the board crop. No waiver.
+- Design system: semantic tokens only. Accessibility: WCAG 2.1 AA (REQ-076) and, for the Data sources page and its dialogs, also WCAG 2.2 criteria 2.4.11 (focus not obscured), 2.5.8 (target size at least 24 × 24 CSS px) and 3.3.8 (accessible authentication) (OQ-55 a), as in the AIAD-382 brief. Screenshots at 1280 px and 200% for each changed state, next to the board crop. No waiver.
 - Synthetic data only (ADR-008, REQ-078). The repository is public: no real tenant, client or person name, no ID and no secret.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 - Do not change a Tech Lead merge path (the list in the `code-host` skill).

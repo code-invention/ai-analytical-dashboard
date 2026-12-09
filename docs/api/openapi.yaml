@@ -923,7 +923,7 @@ paths:
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
-          description: Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)
+          description: "Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)"
           content:
             application/json:
               schema:
