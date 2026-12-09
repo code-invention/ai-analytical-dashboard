@@ -97,8 +97,9 @@ describe('DataTable', () => {
   it('[REQ-025] exports with the query and the global filters', async () => {
     apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
     URL.createObjectURL = vi.fn(() => 'blob:x');
-    URL.revokeObjectURL = vi.fn();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const order: string[] = [];
+    URL.revokeObjectURL = vi.fn(() => void order.push('revoke'));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => void order.push('click'));
     const request = {
       query: { metric: 'hours' },
       globalFilters: { dateFrom: '2026-01-01' },
@@ -113,6 +114,9 @@ describe('DataTable', () => {
       }),
     );
     expect(click).toHaveBeenCalled();
+    // The object URL is revoked after the click, so the download can start.
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x'));
+    expect(order).toEqual(['click', 'revoke']);
     click.mockRestore();
   });
 

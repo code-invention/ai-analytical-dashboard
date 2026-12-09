@@ -50,7 +50,8 @@ async function downloadCsv(request: ExportRequest, name: string) {
   link.href = url;
   link.download = `${name}.csv`;
   link.click();
-  URL.revokeObjectURL(url);
+  // Revoke after the browser has started the download.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 const control =
