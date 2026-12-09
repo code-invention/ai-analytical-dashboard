@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
+from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.agent.resume import KIND as AGENT_RESUME
@@ -27,9 +28,11 @@ from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
 from aiad.sync.reconcile import make_reconcile_handler
-from aiad.sync.scheduler import INCREMENTAL, RECONCILE, build_scheduler, build_schedules
+from aiad.sync.scheduler import INCREMENTAL, RECONCILE, TIMEZONE, build_scheduler, build_schedules
 from aiad.sync.worker import Handler, Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
+from aiad.uploads.cleanup import KIND as UPLOAD_CLEANUP
+from aiad.uploads.cleanup import enqueue_cleanup, make_cleanup_handler
 
 POLL_INTERVAL_SECONDS = 5.0
 LEASE = timedelta(minutes=15)
@@ -70,6 +73,7 @@ def build_registry(
         "aggregate.refresh": handle_refresh,
         "people.match": handle_people_match,
         SEED_DASHBOARDS: handle_seed,
+        UPLOAD_CLEANUP: make_cleanup_handler(settings.upload_dir),
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
         RECONCILE: make_reconcile_handler(
@@ -98,6 +102,14 @@ async def main() -> None:
             loop.add_signal_handler(sig, stop.set)
     scheduler = build_scheduler(
         engine, registry, build_schedules(settings.sync_poll_interval_minutes)
+    )
+    scheduler.add_job(
+        enqueue_cleanup,
+        CronTrigger(hour=3, minute=0, timezone=TIMEZONE),
+        args=(engine,),
+        id=UPLOAD_CLEANUP,
+        coalesce=True,
+        max_instances=1,
     )
     scheduler.start()
     try:

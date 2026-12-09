@@ -217,6 +217,7 @@ it('[REQ-017] [REQ-076] links an unlinked project to an AIAD project in a dialog
     }),
   );
   const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
   expect(await within(dialog).findByText('Choose a project.')).toBeInTheDocument();
   await userEvent.selectOptions(within(dialog).getByLabelText('AIAD project'), 'p1');

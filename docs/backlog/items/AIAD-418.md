@@ -3,7 +3,7 @@ key: AIAD-418
 type: bug
 title: "Shared Dialog: show a focus ring on the heading, put the first focus on
   a useful control, and keep the footer in view at 200% zoom"
-status: ready
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2915
+pr: "368"
 ---
 Environment: dev; `development` at 1f74a57 (AIAD-406 merged in PR #309)
 
@@ -55,3 +56,7 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-418.md` · ≈180 lines · ≈1.0M
 - 2026-12-09 (planner): WCAG 1.4.10 references replaced: the 640 x 400 check traces to the REQ-076 200% text-size rule and ADR-015 (PR #327 review round 2)
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
+- 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09: PR #368
+- 2026-12-09 (orchestrator): in_review -> done
