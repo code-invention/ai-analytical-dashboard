@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PROJECT_LINK_KEYS, type Client360 } from "./api";
+import { DataTable } from "./DataTable";
 import { ExpandableText } from "./ExpandableText";
 import { safeHref } from "./safe-href";
 import { client360Strings as cs } from "./strings";
@@ -53,6 +54,7 @@ export function ProjectCard({
       )}
       <ProjectLinks project={p} />
       <ProjectTexts project={p} />
+      <ProjectTeam project={p} />
       {children}
     </Card>
   );
@@ -105,6 +107,30 @@ function ProjectTexts({ project: p }: { project: Project }) {
           />
         </div>
       ))}
+    </div>
+  );
+}
+
+// The team table; the region scrolls on its own, so the page never scrolls sideways (REQ-076).
+function ProjectTeam({ project: p }: { project: Project }) {
+  const rows = (p.team ?? []).map((r) => [r.role, r.name, r.responsibilities]);
+  if (rows.length === 0) return null;
+  const caption = cs.teamCaption(p.name);
+  return (
+    <div
+      role="region"
+      aria-label={caption}
+      // A scroll region must take focus, or a keyboard user cannot scroll it (WCAG 2.1.1).
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      className="mt-4 overflow-x-auto rounded-md border border-border-default"
+    >
+      <DataTable
+        caption={caption}
+        columns={cs.teamColumns}
+        numeric={[false, false, false]}
+        rows={rows}
+      />
     </div>
   );
 }

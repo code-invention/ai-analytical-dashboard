@@ -78,6 +78,7 @@ class Project(Base):
     overview: Mapped[str | None] = mapped_column(Text)
     success_criteria: Mapped[str | None] = mapped_column(Text)
     business_value: Mapped[str | None] = mapped_column(Text)
+    team: Mapped[list[dict[str, str | None]] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class Task(Base):

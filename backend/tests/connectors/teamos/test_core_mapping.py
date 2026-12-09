@@ -1,5 +1,6 @@
 """TeamOS raw-to-core mapping on synthetic pages, on the tenant session (RLS)."""
 
+import json
 from collections.abc import AsyncIterator, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -398,6 +399,27 @@ async def test_req005_the_start_date_and_valid_links_reach_core_project(db: Asyn
         db, "SELECT overview, length(success_criteria), business_value FROM core.project"
     )
     assert texts == [("AB", 2000, None)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-005")
+@pytest.mark.req("REQ-077")
+async def test_req005_the_team_reaches_core_project_cleaned_again(db: AsyncEngine) -> None:
+    team = {
+        "role": ["Lead", "Sponsor", None, "Dev"],
+        "name": ["Alex Example", "Pat​ Example", None, "x@example.com"],
+        "responsibilities": ["Delivery", "ask pat@example.com", None],
+    }
+    await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project", "team": team})])
+    rows = await _rows(db, "SELECT team::text FROM core.project")
+    assert json.loads(rows[0][0]) == [
+        {"role": "Lead", "name": "Alex Example", "responsibilities": "Delivery"},
+        {"role": "Sponsor", "name": "Pat Example", "responsibilities": None},
+        {"role": "Dev", "name": None, "responsibilities": None},
+    ]
+    # A later sync without a table clears the stored team.
+    await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project"})])
+    assert await _rows(db, "SELECT team IS NULL FROM core.project") == [(True,)]
     # A later page edit that removes the links clears them.
     await _page(db, [RawRecord("project", PROJECT, {"name": "Synthetic Project"})])
     assert await _rows(db, "SELECT start_date::text, links::text FROM core.project") == [

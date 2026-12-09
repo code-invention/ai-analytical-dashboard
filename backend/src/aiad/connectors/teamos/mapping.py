@@ -3,7 +3,10 @@
 Each mapper builds a new flat dict from named properties only. Free-text properties, people
 names and emails never enter the result; people are kept as Notion user IDs. From a project
 page body only three sections enter (overview, success criteria, business value), each cleaned
-and cut to 2,000 characters by `clean_section`; other page text does not.
+and cut to 2,000 characters by `clean_section`; other page text does not. The Team table adds
+names, roles and responsibilities (each cell cleaned and cut to 200 characters by `clean_cell`);
+the contact email column is never read, and a cell that holds an email address is dropped.
+In the Name cell only, a user mention gives its display name (never the user object).
 `ALLOWLISTS` repeats the same names for the single raw write path.
 
 Known limit: `map_project` drops a client link only when the target page is itself on the
@@ -15,7 +18,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from aiad.admin.excluded_pages import normalize_page_id
-from aiad.safe_text import clean_section
+from aiad.safe_text import TEAM_FIELDS, clean_section, clean_team
 from aiad.safe_url import safe_url
 
 # Notion property of a project row -> key in `links` (fixed; no config).
@@ -33,6 +36,7 @@ SECTION_FIELDS = ("overview", "success_criteria", "business_value")
 PROJECT_FIELDS = frozenset(
     {"name", "client_ids", "status", "team_ids", "roles", "last_edited", "start_date"}
     | set(SECTION_FIELDS)
+    | {f"team.{f}" for f in TEAM_FIELDS}
     | {f"links.{key}" for key in LINK_PROPERTIES.values()}
 )
 
@@ -68,11 +72,13 @@ def _prop(page: Mapping[str, Any], name: str, *types: str) -> Mapping[str, Any]:
 REDACTED = "[mention]"
 
 
-def plain_text(parts: Any) -> str | None:
+def plain_text(parts: Any, user_names: bool = False) -> str | None:
     """Join rich text with every mention replaced.
 
     A mention carries the real title or name of its target (a child of an excluded page, a
     database, a person), so it is redacted whatever the target is. Date mentions are kept.
+    With `user_names` (the Name cell of the Team table only) a user mention gives its display
+    text without the leading "@"; the user object of the mention is never read.
     """
     if not isinstance(parts, list):
         return None
@@ -81,7 +87,9 @@ def plain_text(parts: Any) -> str | None:
         if not isinstance(part, Mapping):
             continue
         mention = part.get("mention")
-        if isinstance(mention, Mapping) and mention.get("type") != "date":
+        if user_names and isinstance(mention, Mapping) and mention.get("type") == "user":
+            out.append(str(part.get("plain_text", "")).strip().removeprefix("@"))
+        elif isinstance(mention, Mapping) and mention.get("type") != "date":
             out.append(REDACTED)
         else:
             out.append(str(part.get("plain_text", "")))
@@ -160,7 +168,7 @@ def _start_date(page: Mapping[str, Any]) -> str | None:
 
 
 _JOIN = "\n"
-_HEADINGS = frozenset({"heading_1", "heading_2", "heading_3"})
+HEADINGS = ("heading_1", "heading_2", "heading_3")  # the index is the level
 _LIST_ITEMS = frozenset({"bulleted_list_item", "numbered_list_item", "to_do"})
 _TEXT_BLOCKS = frozenset({"paragraph", "quote", "callout"}) | _LIST_ITEMS
 
@@ -189,7 +197,7 @@ def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
         kind = str(block.get("type"))
         body = block.get(kind)
         text = plain_text(body.get("rich_text")) if isinstance(body, Mapping) else None
-        if kind in _HEADINGS:
+        if kind in HEADINGS:
             current = _section_field(text or "")
             if current is not None:
                 lines.setdefault(current, [])
@@ -201,11 +209,47 @@ def page_sections(blocks: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
     return {f: clean_section(_JOIN.join(lines.get(f, []))) for f in SECTION_FIELDS}
 
 
+def team_table(rows: Sequence[Mapping[str, Any]], has_header: bool) -> list[dict[str, Any]] | None:
+    """Role, name and responsibilities of the rows of a Team table (REQ-005, REQ-077).
+
+    The header row maps the columns by name; without one nothing is stored. Other columns, the
+    contact email included, are never read. A missing column gives null cells; no known column,
+    or no row left, gives None. At most MAX_TEAM_ROWS rows, each cell cleaned by `clean_cell`.
+    """
+    if not has_header or not rows:
+        return None
+
+    def cells(row: Mapping[str, Any], names: int | None = None) -> list[str | None]:
+        body = row.get("table_row")
+        raw = body.get("cells") if isinstance(body, Mapping) else None
+        if not isinstance(raw, list):
+            return []
+        return [plain_text(c, user_names=i == names) for i, c in enumerate(raw)]
+
+    header = [" ".join((h or "").lower().split()) for h in cells(rows[0])]
+    columns = {f: header.index(f) for f in TEAM_FIELDS if f in header}
+    if not columns:
+        return None
+    items = []
+    for row in rows[1:]:
+        values = cells(row, columns.get("name"))
+        items.append({f: values[i] if i < len(values) else None for f, i in columns.items()})
+    return clean_team(items)
+
+
+def team_payload(team: Sequence[Mapping[str, Any]] | None) -> dict[str, list[str | None]] | None:
+    """The raw form: one list of strings per field, since the raw write keeps no objects."""
+    if not team:
+        return None
+    return {f: [row.get(f) for row in team] for f in TEAM_FIELDS}
+
+
 def map_project(
     page: Mapping[str, Any],
     excluded: Collection[str],
     client_property: str = "Client",
     sections: Mapping[str, str | None] | None = None,
+    team: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     people = _prop(page, "Team", "people").get("people") or []
     roles = _prop(page, "Roles", "multi_select").get("multi_select") or []
@@ -221,6 +265,7 @@ def map_project(
         "start_date": _start_date(page),
         "links": {key: _link(page, name) for name, key in LINK_PROPERTIES.items()},
         **{f: clean_section((sections or {}).get(f)) for f in SECTION_FIELDS},
+        "team": team_payload(clean_team(team)),
     }
 
 

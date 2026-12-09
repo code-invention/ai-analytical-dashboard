@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExpandableText } from "./ExpandableText";
@@ -110,3 +110,45 @@ it("[REQ-030] sections show as plain text, a missing one is not shown", () => {
   expect(screen.queryByRole("heading", { name: "Business value" })).toBeNull();
   expect(document.querySelector("script")).toBeNull();
 });
+
+const base = {
+  projectId: "p1",
+  name: "Portal",
+  status: null,
+  url: null,
+  lastEditedAt: null,
+};
+
+it("[REQ-030] [REQ-077] a project card shows the team table with a caption and three headers", () => {
+  render(
+    <ProjectCard
+      project={{
+        ...base,
+        team: [
+          { role: "Lead", name: "Alex Example", responsibilities: "Delivery" },
+          { role: null, name: "Pat Example", responsibilities: null },
+        ],
+      }}
+    />,
+  );
+  const table = screen.getByRole("table", { name: "Team of Portal" });
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent),
+  ).toEqual(["Role", "Name", "Responsibilities"]);
+  expect(within(table).getAllByRole("row")).toHaveLength(3);
+  expect(screen.getByRole("region", { name: "Team of Portal" })).toHaveAttribute(
+    "tabindex",
+    "0",
+  );
+  expect(screen.queryByText(/@/)).toBeNull();
+});
+
+it.each([undefined, null, []])(
+  "[REQ-030] a project with team %s shows no table",
+  (team) => {
+    render(<ProjectCard project={{ ...base, team }} />);
+    expect(screen.queryByRole("table")).toBeNull();
+  },
+);
