@@ -4,7 +4,7 @@ type: bug
 title: "TeamOS text checks: drop every cell with an at sign, stop the Team table
   read at 101 rows, make clean_section idempotent and fix the database test
   markers"
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -58,3 +58,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-424.md` · ≈160 lines · ≈1.3M
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): backlog -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): PR https://github.com/code-invention/ai-analytical-dashboard/pull/344
