@@ -31,21 +31,11 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
     textStyle: text.textStyle,
     // Decal patterns keep series apart without colour (REQ-076).
     color: chartColors(),
-    aria: {
-      enabled: true,
-      decal: { show: true },
-      label: { description: describe(label, data) },
-    },
+    aria: { enabled: true, decal: { show: true }, label: { description: describe(label, data) } },
     tooltip: { trigger: 'axis', ...text.tooltip },
     // ECharts 6 moved the legend to the bottom and changed the grid margins and added outerBoundsMode (shrinks the grid for wide labels); keep the v5 layout.
     legend: { show: series.length > 1, top: 0, ...text.legend },
-    grid: {
-      left: '10%',
-      right: '10%',
-      top: 60,
-      bottom: 70,
-      outerBoundsMode: 'none',
-    },
+    grid: { left: '10%', right: '10%', top: 60, bottom: 70, outerBoundsMode: 'none' },
     xAxis: {
       type: 'category',
       axisTick: { show: true },
@@ -77,13 +67,23 @@ export default function EChart({
   onSelect?: (selected: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // In a ref: a new callback from the host must not re-create the chart.
+  const select = useRef(onSelect);
+  useEffect(() => {
+    select.current = onSelect;
+  });
+  const clickable = !!onSelect;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const chart = echarts.init(el, undefined, { renderer: 'svg', ...SIZE });
     chart.setOption(buildOption(type, data, label));
-    if (onSelect) chart.on('click', (p) => onSelect(String(data.rows[p.dataIndex]?.[0] ?? '')));
+    if (clickable)
+      chart.on('click', (p) => {
+        const value = data.rows[p.dataIndex]?.[0];
+        if (value != null && value !== '') select.current?.(String(value));
+      });
     return () => chart.dispose();
-  }, [type, data, label, onSelect]);
+  }, [type, data, label, clickable]);
   return <div ref={ref} role="img" aria-label={label} style={SIZE} />;
 }

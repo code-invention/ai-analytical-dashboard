@@ -33,11 +33,11 @@ export function KpiTile({
         {onDrill ? (
           <button
             type="button"
-            aria-label={d.showRecords(String(data.columns[valueIndex]))}
             onClick={onDrill}
             className="text-heading-1 tabular-nums underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
           >
             {format.format(value)}
+            <span className="sr-only"> {d.showRecords(String(data.columns[valueIndex]))}</span>
           </button>
         ) : (
           <p className="text-heading-1 tabular-nums">{format.format(value)}</p>

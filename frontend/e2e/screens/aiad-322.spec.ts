@@ -85,7 +85,8 @@ test('[REQ-033] [REQ-076] an editable dashboard with Arrange off shows a clean v
   for (const name of ['Ask AI about this dashboard', 'Arrange', 'Share', 'Add widget'])
     await expect(page.getByRole(name.startsWith('Ask') ? 'link' : 'button', { name })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(6);
-  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('button')).toHaveCount(0);
+  // Only the drill-down value buttons (AIAD-195) may be in the grid; no layout control.
+  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('button', { name: /^(?!.*show records)/i })).toHaveCount(0);
   await checkAxe(page);
   await saveScreens(page, 'aiad-322-arrange-off');
 });

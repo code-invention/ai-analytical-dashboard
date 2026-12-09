@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createRoute, Link } from '@tanstack/react-router';
 import { rootRoute } from '../__root';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -6,7 +6,7 @@ import { useFreshness, type SourceFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
-import { DrilldownPanel, type DrillTarget } from '@/features/dashboards/DrilldownPanel';
+import { DrilldownPanel, drillTrigger, type DrillTarget } from '@/features/dashboards/DrilldownPanel';
 import { FilterBar } from '@/features/dashboards/FilterBar';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
 import { useDashboard } from '@/features/dashboards/api';
@@ -38,6 +38,7 @@ export function DashboardView({ id }: { id: string }) {
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
   const [arrange, setArrange] = useState(false);
   const [drill, setDrill] = useState<DrillTarget | null>(null);
+  const drillSeq = useRef(0);
   const freshness = useFreshness();
   const allWidgets = dashboard.data?.widgets;
   const widgets = useMemo(
@@ -81,7 +82,12 @@ export function DashboardView({ id }: { id: string }) {
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {drill && (
-        <DrilldownPanel target={drill} globalFilters={toGlobalFilters(filters)} onClose={() => setDrill(null)} />
+        <DrilldownPanel
+          key={drill.seq}
+          target={drill}
+          globalFilters={toGlobalFilters(filters)}
+          onClose={() => setDrill(null)}
+        />
       )}
       <FilterBar onChange={setFilters} />
       <DashboardGrid
@@ -115,6 +121,8 @@ export function DashboardView({ id }: { id: string }) {
                       title: widget.spec.title,
                       query: widget.spec.query,
                       ...(selected && { selected }),
+                      trigger: drillTrigger(widget.spec.title, selected),
+                      seq: ++drillSeq.current,
                     }),
                 }}
               />

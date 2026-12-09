@@ -155,12 +155,7 @@ export function DataTable({
         {
           ...exportRequest,
           ...(filter && { tableFilter: filter }),
-          ...(sort && {
-            sort: {
-              column: data.columns[Number(sort.id)],
-              direction: sort.desc ? 'desc' : 'asc',
-            },
-          }),
+          ...(sort && { sort: { column: data.columns[Number(sort.id)], direction: sort.desc ? 'desc' : 'asc' } }),
         },
         caption,
       );
@@ -262,7 +257,7 @@ export function DataTable({
                   ) : (
                     row.original.map((cell, j) => (
                       <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
-                        {drill && j === 0 && cell != null ? (
+                        {drill && j === 0 && cell != null && cell !== '' ? (
                           <span className="inline-flex items-center gap-2">
                             <button
                               type="button"

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -14,7 +14,8 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import type { WidgetSpec } from '@/generated/widget-spec';
-import { DrilldownPanel, type DrillTarget } from './DrilldownPanel';
+import { Dialog } from './Dialog';
+import { DrilldownPanel, drillTrigger, type DrillTarget } from './DrilldownPanel';
 
 const CLIENT = '11111111-1111-4111-8111-111111111111';
 const BAR = '22222222-2222-4222-8222-222222222222';
@@ -65,13 +66,15 @@ afterEach(() => vi.unstubAllGlobals());
 
 const body = () => JSON.parse(fetchMock.mock.calls.find((c) => c[0] === '/api/query/drilldown')![1].body);
 
-function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (string | number)[][] } }) {
+function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (string | number | null)[][] } }) {
   const [target, setTarget] = useState<DrillTarget | null>(null);
+  const seq = useRef(0);
   return (
     <>
       <WidgetRenderer
         spec={w}
         data={data}
+        hideTitle
         drill={{
           clientDimension: w.query.dimensions?.[0] === 'client',
           onSelect: (selected) =>
@@ -79,11 +82,18 @@ function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (st
               title: w.title,
               query: w.query,
               ...(selected && { selected }),
+              trigger: drillTrigger(w.title, selected),
+              seq: ++seq.current,
             }),
         }}
       />
       {target && (
-        <DrilldownPanel target={target} globalFilters={{ dateFrom: '2026-01-01' }} onClose={() => setTarget(null)} />
+        <DrilldownPanel
+          key={target.seq}
+          target={target}
+          globalFilters={{ dateFrom: '2026-01-01' }}
+          onClose={() => setTarget(null)}
+        />
       )}
     </>
   );
@@ -101,11 +111,12 @@ function renderIn(ui: React.ReactElement) {
     routeTree: root.addChildren([client]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
-  return render(
+  const view = render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...view, router };
 }
 
 const grouped = { columns: ['client', 'hours'], rows: [[BAR, 12]] };
@@ -132,7 +143,7 @@ it('[REQ-028] a bar value selected with the keyboard opens the panel with its re
 it('[REQ-028] a KPI value selected with the mouse opens the panel without a selected value', async () => {
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
-  await user.click(await screen.findByRole('button', { name: 'Show records for hours' }));
+  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
   await screen.findByRole('dialog');
   await screen.findByText('7.5');
   expect(body()).not.toHaveProperty('selected');
@@ -152,7 +163,9 @@ it('[REQ-028] a table value selected with the keyboard opens the panel', async (
 
 it('[REQ-028] a client name in the records and in a client widget opens Client 360', async () => {
   const user = userEvent.setup();
-  renderIn(<Host w={spec('table', ['client'])} data={{ columns: ['client', 'hours'], rows: [[CLIENT, 3]] }} />);
+  const { router } = renderIn(
+    <Host w={spec('table', ['client'])} data={{ columns: ['client', 'hours'], rows: [[CLIENT, 3]] }} />,
+  );
   const widgetLink = await screen.findByRole('link', {
     name: `Open Client 360 for ${CLIENT}`,
   });
@@ -162,6 +175,8 @@ it('[REQ-028] a client name in the records and in a client widget opens Client 3
   const link = await within(panel).findByRole('link', {
     name: `Open Client 360 for ${CLIENT}`,
   });
+  await user.click(link);
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/clients/${CLIENT}`));
   expect(link).toHaveAttribute('href', `/clients/${CLIENT}`);
 });
 
@@ -169,7 +184,7 @@ it('[REQ-028][REQ-076] focus moves into the panel and returns to the trigger on 
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
   const trigger = await screen.findByRole('button', {
-    name: 'Show records for hours',
+    name: /Show records for hours/,
   });
   await user.click(trigger);
   const panel = await screen.findByRole('dialog');
@@ -183,7 +198,7 @@ it('[REQ-028] the close button closes the panel and returns focus', async () => 
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
   const trigger = await screen.findByRole('button', {
-    name: 'Show records for hours',
+    name: /Show records for hours/,
   });
   await user.click(trigger);
   await user.click(await screen.findByRole('button', { name: 'Close records panel' }));
@@ -222,4 +237,87 @@ it('[REQ-028][REQ-076] shows a truncation note and has no axe violations', async
   const { container } = panel();
   expect(await screen.findByText(/first 500 records/)).toBeInTheDocument();
   expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+});
+
+it('[REQ-028] a dimension value that is null gets no records button and no Client 360 link', async () => {
+  renderIn(
+    <Host
+      w={spec('table', ['client'])}
+      data={{
+        columns: ['client', 'hours'],
+        rows: [
+          [null, 1],
+          [CLIENT, 3],
+        ],
+      }}
+    />,
+  );
+  await screen.findByRole('button', { name: `Show records for ${CLIENT}` });
+  expect(screen.getAllByRole('button', { name: /^Show records for/ })).toHaveLength(1);
+  expect(screen.getAllByRole('link', { name: /Open Client 360/ })).toHaveLength(1);
+});
+
+it('[REQ-028] a null bar value gets no value button', async () => {
+  renderIn(
+    <Host
+      w={spec('bar', ['client'])}
+      data={{
+        columns: ['client', 'hours'],
+        rows: [
+          [null, 1],
+          [BAR, 12],
+        ],
+      }}
+    />,
+  );
+  await screen.findByRole('button', { name: `Show records for ${BAR}`, hidden: true });
+  expect(screen.getAllByRole('button', { name: /^Show records for/, hidden: true })).toHaveLength(1);
+});
+
+it('[REQ-028][REQ-076] Escape in a dialog that opened over the panel closes only the dialog', async () => {
+  const user = userEvent.setup();
+  const closeDialog = vi.fn();
+  const closePanel = vi.fn();
+  renderIn(
+    <>
+      <DrilldownPanel target={target} globalFilters={{}} onClose={closePanel} />
+      <Dialog title="Share this dashboard" onClose={closeDialog}>
+        <button type="button">Share</button>
+      </Dialog>
+    </>,
+  );
+  await screen.findByRole('dialog', { name: 'Records: Hours' });
+  screen.getByRole('button', { name: 'Share' }).focus();
+  await user.keyboard('{Escape}');
+  expect(closeDialog).toHaveBeenCalledTimes(1);
+  expect(closePanel).not.toHaveBeenCalled();
+});
+
+it('[REQ-028][REQ-076] focus returns to the value button after a click that leaves no focus, and a second selection moves focus to the heading', async () => {
+  const user = userEvent.setup();
+  renderIn(
+    <Host
+      w={spec('bar', ['client'])}
+      data={{
+        columns: ['client', 'hours'],
+        rows: [
+          [BAR, 12],
+          [CLIENT, 5],
+        ],
+      }}
+    />,
+  );
+  const first = await screen.findByRole('button', { name: `Show records for ${BAR}`, hidden: true });
+  // A click on a chart bar leaves the focus on the page body: fireEvent does not focus the button.
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.click(first);
+  const panel = await screen.findByRole('dialog');
+  expect(within(panel).getByRole('heading')).toHaveFocus();
+  const second = screen.getByRole('button', { name: `Show records for ${CLIENT}`, hidden: true });
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.click(second);
+  await waitFor(() => expect(screen.getByRole('dialog').querySelector('h2')).toHaveFocus());
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(second).toHaveFocus();
 });

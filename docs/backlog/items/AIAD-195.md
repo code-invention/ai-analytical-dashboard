@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-40
 labels:
   - frontend
-  - risk:low
+  - risk:high
   - sprint-3
 estimate: S
 rank: 3050
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-195.md](../../tasks/AIAD-195.md) · Requirements: REQ-02
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): Design: the Artifact file list of design.url was readable, but the boards are not read here. Built from the existing dialog, card, empty and error state components (board 05 and 06 patterns) with no new style. The gap analysis names no side panel frame. Orchestrator decision under the standing instruction of 2026-12-09.
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): Risk raised to risk:high by the reviewer: the panel shows person-linked time entries (personal data). Size: The brief says to split above 400 lines. Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): one PR; size and reason are named in the PR body.

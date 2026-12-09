@@ -27,13 +27,19 @@ export function ClientLink({ id, label }: { id: string; label: string }) {
 // Keyboard and screen reader path to the values of a chart: the chart itself reacts to the mouse only.
 export function DrillValues({ data, drill }: { data: QueryResult; drill: Drill }) {
   return (
-    <ul aria-label={s.valuesLabel} className="mt-2 flex flex-wrap gap-2">
+    // Hidden until a button has focus, so the widget layout does not change for mouse users.
+    <ul
+      aria-label={s.valuesLabel}
+      className="sr-only focus-within:not-sr-only focus-within:mt-2 focus-within:flex focus-within:flex-wrap focus-within:gap-2"
+    >
       {data.rows.map((row, i) => {
-        const key = String(row[0] ?? '');
+        if (row[0] == null || row[0] === '') return null;
+        const key = String(row[0]);
         return (
           <li key={i} className="flex items-center gap-1">
             <button
               type="button"
+              data-drill-value={key}
               aria-label={s.showRecords(key)}
               onClick={() => drill.onSelect(key)}
               className={`rounded-md border border-border-default px-2 py-1 text-caption hover:bg-bg-subtle ${focus}`}

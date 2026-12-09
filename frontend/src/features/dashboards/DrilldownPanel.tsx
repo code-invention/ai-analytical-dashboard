@@ -15,6 +15,20 @@ export interface DrillTarget {
   query: WidgetQuery;
   // The dimension value (a UUID); absent for a KPI.
   selected?: string;
+  // The element that opened the panel: focus returns to it on close.
+  trigger?: HTMLElement | null;
+  // Changes with each selection, so the panel starts again and takes focus.
+  seq?: number;
+}
+
+// The element that opened the panel; a mouse click on a chart bar leaves no focus, so use the value button of the widget.
+export function drillTrigger(title: string, selected: string | null): HTMLElement | null {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body) return active;
+  if (!selected) return null;
+  return document.querySelector<HTMLElement>(
+    `section[aria-label="${CSS.escape(title)}"] [data-drill-value="${CSS.escape(selected)}"]`,
+  );
 }
 
 interface DrillResult {
@@ -45,14 +59,15 @@ export function DrilldownPanel({
 
   // Focus moves into the panel on open and back to the trigger on close.
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    const opener = target.trigger ?? (document.activeElement as HTMLElement | null);
     heading.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close.current();
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       opener?.focus();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the host re-creates the panel (key) for a new target
   }, []);
 
   const records = useQuery({
