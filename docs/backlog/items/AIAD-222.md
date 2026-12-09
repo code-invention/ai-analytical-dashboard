@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (planner): Brief: the EU-region check command for the backup bucket in docs/runbook/backup-restore.md is added to the scope (PR #329 review, finding 1).

@@ -2,7 +2,7 @@
 key: AIAD-213
 type: task
 title: Load and run the management evaluation set per onboarded tenant on Staging
-status: backlog
+status: ready
 parent: AIAD-92
 labels:
   - backend
@@ -22,13 +22,15 @@ Brief: [docs/tasks/AIAD-213.md](../../tasks/AIAD-213.md) · Requirements: REQ-08
 
 ## Acceptance checks
 - Given `AIAD_ENV=dev`, when import runs, then it exits 1 (REQ-078).
-- Given a Staging deploy, when it ends, then each onboarded tenant has a management-set result, score >= 90% to pass (REQ-080).
+- Given synthetic fixtures for two tenants, when the import and the Staging eval step run in the tests, then each tenant has a management-set result, score >= 90% to pass (REQ-080). The run on the real Staging stack is AIAD-448.
 
 ## Dependencies
 - AIAD-172
 - AIAD-174
-- AIAD-150
 
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-30 (planner): Scope note added for the MOCO scope (Management 2026-11-30): see docs/tasks/AIAD-213.md.
+- 2026-12-09 (planner): Tech Lead decision 2026-12-09 (relayed by the Orchestrator): build and merge the code now with tests on synthetic fixtures. The Staging run with the management question set moves to the external item AIAD-448, which depends on AIAD-213 and AIAD-150. AIAD-150 is no longer a dependency of this task.
+- 2026-12-09 (planner): backlog -> ready
+- 2026-12-09 (planner): backlog -> ready by hand: brief updated, dependencies AIAD-172 and AIAD-174 done; promote does not move it before this planning PR merges.
