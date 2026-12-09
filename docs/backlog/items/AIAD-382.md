@@ -2,7 +2,7 @@
 key: AIAD-382
 type: task
 title: "Build the Manage panel of a data source: runs, last error and the actions"
-status: in_review
+status: done
 parent: AIAD-360
 labels:
   - frontend
@@ -14,7 +14,7 @@ rank: 2902
 ## Goal
 "Manage" on a "Connected" or "Sync failed" card shows the status, the last successful sync, the recent runs, the last error and the actions "Test again", "Replace access", "Change what to sync", "Pause sync" or "Resume sync", and "Remove access".
 
-Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-095, REQ-058, REQ-091, REQ-009, REQ-076 · Risk: risk:medium · Estimate: M · Sprint: 3 (rank 2902) · Branch: `feat/AIAD-382-manage-panel` · Approx. lines: 390 · Tokens: ≈1.3M
+Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-095, REQ-058, REQ-091, REQ-009, REQ-076 · Risk: risk:high (raised in review, PR #331) · Estimate: M · Sprint: 3 (rank 2902) · Branch: `feat/AIAD-382-manage-panel` · Approx. lines: 390 · Tokens: ≈1.3M
 
 ## Areas likely touched
 - `frontend/src/features/data-sources/ManagePanel.tsx` (new), `manage.ts` (new), `manage-strings.ts` (new), `manage-panel.test.tsx` (new)
@@ -43,3 +43,5 @@ Brief: [docs/tasks/AIAD-382.md](../../tasks/AIAD-382.md) · Requirements: REQ-09
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09 (orchestrator): 2026-12-09 Orchestrator: one PR over 400 lines accepted (Manage, cleanup and Jira removal belong together)
+- 2026-12-09 (orchestrator): 2026-12-09 Orchestrator: merged after APPROVE on a64e1282; non-blocking findings 1-6 of the last review (stale error in the warning, Escape in a confirm step, footer Close after refetch, Close while busy, sync-runs refresh, unused testing string) and the board-crop column go to a planner follow-up
+- 2026-12-09 (orchestrator): in_review -> done
