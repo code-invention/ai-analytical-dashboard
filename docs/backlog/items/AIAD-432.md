@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-17
 labels:
   - devops
-  - risk:medium
+  - risk:high
   - sprint-3
   - external
 estimate: S
@@ -18,7 +18,7 @@ On Dev, every existing TeamOS project row has the fields that AIAD-397, AIAD-398
 
 This is work for people (IT Operations or the Tech Lead on Dev), not for an agent.
 
-Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:medium (a full sync of real data on Dev; no schema change) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it) · Owner: IT Operations or Tech Lead (external) · Branch: none (no PR)
+Requirements: REQ-005, REQ-030, REQ-077 · Risk: risk:high (a full sync of real data on Dev; the Team rows hold the names of people, REQ-077; no schema change) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it) · Owner: IT Operations or Tech Lead (external) · Branch: none (no PR)
 
 Source: PR #307 review, rounds 2 and 4 (`Tech Lead check:` "Dev needs a full TeamOS sync or backfill to fill `start_date` and `links` on existing rows"); main-session finding 13.
 

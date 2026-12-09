@@ -723,8 +723,8 @@ The planner filed the findings that the Bot reviews of PRs #296, #297, #299, #30
 | 2924 | AIAD-427 | Tech Lead question: real format of the TeamOS Team table | backend, external | risk:low | S | AIAD-399 |
 | 2925 | AIAD-428 | `fast-uri` 3.1.9 in `scripts/` (the Tech Lead merges) | devops | risk:low | S | none |
 | 2926 | AIAD-429 | `minimatch` 11.0.10 in `frontend/` | frontend | risk:low | S | none |
-| 2927 | AIAD-430 | CI: `e2e-stack` hangs in the apt step | devops | risk:low | S | none |
+| 2927 | AIAD-430 | CI: `e2e-stack` hangs in the apt step | devops | risk:medium | S | none |
 | 2928 | AIAD-431 | Tech Lead: verify hook without `AIAD_TEST_DATABASE_URL` | devops, external | risk:medium | S | none |
-| 2929 | AIAD-432 | Dev: full TeamOS backfill after AIAD-397 to AIAD-399 | devops, external | risk:medium | S | AIAD-397, AIAD-398, AIAD-399, AIAD-427 |
+| 2929 | AIAD-432 | Dev: full TeamOS backfill after AIAD-397 to AIAD-399 | devops, external | risk:high | S | AIAD-397, AIAD-398, AIAD-399, AIAD-427 |
 
 Changed items: AIAD-417 gets the link and delete deadlock and the wrong comment in migration 0042 (PR #299, round 3). AIAD-382 gets the removal of a saved Jira project that the list no longer returns (item and brief). AIAD-330 gets the "Sign in" link assert of `/no-access` (PR #297). The brief of AIAD-373 names the branch `feat/AIAD-373-connect-dialog` (PR #308).

@@ -7,7 +7,7 @@ status: backlog
 parent: AIAD-76
 labels:
   - devops
-  - risk:low
+  - risk:medium
   - sprint-3
 estimate: S
 rank: 2927
@@ -16,7 +16,7 @@ Environment: GitHub Actions, CI workflow `.github/workflows/ci.yml`, job `e2e-st
 
 ## Steps to reproduce
 1. Push to a PR branch that runs the `e2e-stack` job.
-2. Some runs stop in the step "Install browser OS dependencies" (about line 281: `sudo env "PATH=$PATH" npx playwright install-deps chromium firefox`).
+2. Some runs stop in the step "Install browser OS dependencies" (about line 289: `sudo env "PATH=$PATH" npx playwright install-deps chromium firefox`).
 
 ## Expected / Actual
 Expected: the step ends in a few minutes. If apt cannot finish, the step fails fast, and a retry inside the job runs it again.
@@ -34,7 +34,7 @@ Severity: minor (CI time and manual reruns; no product impact)
 
 Linked story: AIAD-76, requirements: none (CI reliability)
 
-Risk: risk:low (CI only) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+Risk: risk:medium (CI only; `.github/workflows/ci.yml` is an always-check path, and AIAD-286 changed the same step at risk:medium) · Estimate: S · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
 
 Source: main-session observation during sprint 2 batch 4 (finding 11); related to AIAD-286.
 
