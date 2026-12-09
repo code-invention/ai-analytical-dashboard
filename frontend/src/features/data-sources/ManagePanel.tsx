@@ -35,6 +35,8 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const [removing, setRemoving] = useState(false);
+  // The stopped run stays visible until the worker starts a new reconcile: one confirmation per run.
+  const [confirmedRun, setConfirmedRun] = useState<string>();
 
   // One action at a time; the card and the lists refresh after each call.
   const act = async (run: () => Promise<Outcome<unknown>>, done: (data: never) => { ok: boolean; text: string } | undefined, failed: (status: number) => string) => {
@@ -117,12 +119,15 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
                     <li key={entity}>{s.counts({ [entity]: e.toDelete })}</li>
                   ))}
               </ul>
+              {paused && <p className="mb-2">{m.cleanupPaused}</p>}
               <Button
                 size="sm"
                 loading={busy}
-                onClick={() =>
-                  void act(() => confirmCleanup(source, stopped.data!.runId), () => ({ ok: true, text: m.cleanupQueued }), m.cleanupFailed)
-                }
+                disabled={paused || confirmedRun === stopped.data.runId}
+                onClick={async () => {
+                  const runId = stopped.data!.runId;
+                  if (await act(() => confirmCleanup(source, runId), () => ({ ok: true, text: m.cleanupQueued }), m.cleanupFailed)) setConfirmedRun(runId);
+                }}
               >
                 {m.cleanupConfirm}
               </Button>

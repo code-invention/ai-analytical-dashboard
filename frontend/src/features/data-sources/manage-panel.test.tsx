@@ -39,7 +39,7 @@ const runs = [
 const RUN_ID = '11111111-1111-4111-8111-111111111111';
 
 type Handler = (init?: RequestInit) => Response | Promise<Response>;
-function setup(initial: Connector[], routes: Record<string, Handler | Response> = {}) {
+function setup(initial: Connector[], routes: Record<string, Handler | Response> = {}, runsReply: () => Response = () => Response.json(runs)) {
   let cards = initial;
   const calls: { key: string; body: unknown }[] = [];
   vi.stubGlobal(
@@ -53,7 +53,7 @@ function setup(initial: Connector[], routes: Record<string, Handler | Response> 
       if (path === '/api/freshness') return Response.json([]);
       if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
       if (key === 'GET /api/admin/connectors') return Response.json(cards);
-      if (path.startsWith('/api/admin/sync-runs')) return Response.json(runs);
+      if (path.startsWith('/api/admin/sync-runs')) return runsReply();
       const route = routes[key];
       if (!route) return new Response(null, { status: 404 });
       calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
@@ -151,10 +151,68 @@ it('[REQ-095] [REQ-009] a stopped cleanup shows the counts per type and "Confirm
   });
   const { dialog } = await open('MOCO');
   expect(await within(dialog).findByText('40 people')).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Confirm the cleanup' })).toBeEnabled();
   expect(within(dialog).queryByText(/absence/)).not.toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm the cleanup' }));
   expect(await within(dialog).findByText('AIAD queued the cleanup.')).toBeInTheDocument();
   expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toEqual([{ key: 'POST /api/admin/connectors/moco/reconcile/confirm', body: { runId: RUN_ID } }]);
+  // The run stays stopped until the worker starts a new reconcile: a second click sends no second POST.
+  const again = within(dialog).getByRole('button', { name: 'Confirm the cleanup' });
+  expect(again).toBeDisabled();
+  await userEvent.click(again);
+  expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toHaveLength(1);
+});
+
+const STOPPED = 'GET /api/admin/connectors/moco/reconcile/stopped';
+const stoppedBody = () => Response.json({ runId: RUN_ID, entities: { user: { stored: 50, toDelete: 40 } } });
+
+it('[REQ-095] [REQ-009] a paused source disables "Confirm the cleanup" and says to resume first', async () => {
+  const api = setup([card('moco', { paused: true })], { [STOPPED]: stoppedBody });
+  const { dialog } = await open('MOCO');
+  const button = await within(dialog).findByRole('button', { name: 'Confirm the cleanup' });
+  expect(button).toBeDisabled();
+  expect(within(dialog).getByText(/Select "Resume sync" first/)).toBeInTheDocument();
+  await userEvent.click(button);
+  expect(api.calls.filter((c) => c.key.endsWith('/reconcile/confirm'))).toHaveLength(0);
+});
+
+it('[REQ-095] a 409 on the cleanup confirm names both causes', async () => {
+  setup([card('moco')], { [STOPPED]: stoppedBody, 'POST /api/admin/connectors/moco/reconcile/confirm': new Response(null, { status: 409 }) });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Confirm the cleanup' }));
+  expect(await within(dialog).findByText(/already queued, or the sync is paused/)).toBeInTheDocument();
+});
+
+it('[REQ-095] "Resume sync" calls the API and the card drops "Sync paused"', async () => {
+  const api = setup([card('moco', { paused: true })], {
+    'POST /api/admin/connectors/moco/resume': () => {
+      api.setCards([card('moco')]);
+      return noContent();
+    },
+  });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Resume sync' }));
+  expect(await within(dialog).findByRole('button', { name: 'Pause sync' })).toBeInTheDocument();
+  expect(api.calls.filter((c) => c.key.endsWith('/resume'))).toHaveLength(1);
+});
+
+it('[REQ-095] a failed "Remove access" shows the message and leaves the warning', async () => {
+  setup([card('moco')], { 'DELETE /api/admin/connectors/moco/credentials': new Response(null, { status: 500 }) });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('AIAD could not do this. Try again in a moment.');
+  expect(within(dialog).getByRole('button', { name: 'Test again' })).toBeInTheDocument();
+});
+
+it('[REQ-058] a failed runs call shows a message, and no run shows "No run yet."', async () => {
+  setup([card('moco')], {}, () => new Response(null, { status: 500 }));
+  const first = await open('MOCO');
+  expect(await within(first.dialog).findByText(/could not load the runs/)).toBeInTheDocument();
+  first.view.unmount();
+  setup([card('moco')], {}, () => Response.json([]));
+  const second = await open('MOCO');
+  expect(await within(second.dialog).findByText('No run yet.')).toBeInTheDocument();
 });
 
 function jiraStep(saved: string[]) {
@@ -181,7 +239,9 @@ it('[REQ-091] a saved Jira project that the list no longer returns stays in the 
 
 it('[REQ-091] the Admin removes an unlisted Jira project behind the removal warning', async () => {
   const api = jiraStep(['AAA', 'OLD']);
-  await userEvent.click(await screen.findByRole('checkbox', { name: 'Remove OLD' }));
+  const group = await screen.findByRole('group', { name: 'Saved projects that AIAD cannot list' });
+  expect(group).toHaveAccessibleDescription(/archived or not readable/);
+  await userEvent.click(within(group).getByRole('checkbox', { name: 'Remove OLD' }));
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByText(/AIAD removes the stored data of OLD/)).toBeInTheDocument();
   expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(false);

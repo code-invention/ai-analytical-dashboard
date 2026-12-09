@@ -102,9 +102,11 @@ export function JiraChoice(props: StepProps) {
           ))}
         </div>
         {!!unlisted.length && (
-          <div className="space-y-1">
-            <p className="text-label text-text-primary">{m.keptHeading}</p>
-            <p className="text-caption text-text-secondary">{m.keptHelp}</p>
+          <fieldset className="space-y-1" aria-describedby="jira-kept-help">
+            <legend className="text-label text-text-primary">{m.keptHeading}</legend>
+            <p id="jira-kept-help" className="text-caption text-text-secondary">
+              {m.keptHelp}
+            </p>
             {unlisted.map((key) => (
               <label key={key} className="flex min-h-6 items-center gap-2 text-body">
                 <input
@@ -115,7 +117,7 @@ export function JiraChoice(props: StepProps) {
                 {m.removeProject(key)}
               </label>
             ))}
-          </div>
+          </fieldset>
         )}
         {empty && (
           <p id="jira-empty" role="alert" className="text-caption text-error-fg">
