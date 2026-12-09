@@ -33,6 +33,7 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
   const runs = useRuns(tenantId, source);
   const stopped = useStopped(tenantId, source);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   // The confirmation that shows in place of the panel body.
   const [confirm, setConfirm] = useState<'remove' | 'cleanup' | null>(null);
@@ -59,17 +60,29 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
     const outcome = await run();
     void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'reconcile-stopped', tenantId, source] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'sync-runs', tenantId, source] });
     setBusy(false);
     setMessage(outcome.ok ? done(outcome.data as never) : { ok: false, text: failed(outcome.status) });
     return outcome.ok;
   };
 
-  const test = () =>
-    act(
-      () => testAccess(source),
-      (r: { ok: boolean; message: string }) => ({ ok: r.ok, text: r.ok ? m.testPassed : m.testFailed(r.message) }),
-      m.actionFailed,
-    );
+  const test = async () => {
+    setTesting(true);
+    try {
+      return await act(
+        () => testAccess(source),
+        (r: { ok: boolean; message: string }) => ({ ok: r.ok, text: r.ok ? m.testPassed : m.testFailed(r.message) }),
+        m.actionFailed,
+      );
+    } finally {
+      setTesting(false);
+    }
+  };
+  // A confirm step shows only its own errors: clear the old message when it opens.
+  const openConfirm = (step: 'remove' | 'cleanup') => {
+    setMessage(undefined);
+    setConfirm(step);
+  };
   const remove = async () => {
     if (await act(() => removeAccess(source), () => undefined, m.actionFailed)) onClose();
     else {
@@ -83,6 +96,12 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
     back.current = 'heading';
     setConfirm(null);
   };
+  // The cleanup step needs the stopped run: when a refetch removes it, show the main view and its Close button again.
+  const hasStopped = !!stopped.data;
+  // The opener is gone then, so the focus goes to the heading.
+  if (confirm === 'cleanup' && !hasStopped) {
+    setConfirm(null);
+  }
   const cancel = () => {
     back.current = 'button';
     setConfirm(null);
@@ -101,14 +120,19 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
   const failedRun = runs.data?.find((r) => r.status === 'failed');
   const lastError = status === 'sync_failed' ? (connector.lastRun?.message ?? s.importFailed) : failedRun ? (failedRun.message ?? m.runFailedNoText) : null;
   const Icon = status === 'sync_failed' ? CircleAlert : CircleCheck;
-  const footer = confirm ? undefined : (
-    <Button variant="secondary" onClick={onClose}>
+  const footer = confirm === 'remove' || (confirm === 'cleanup' && hasStopped) ? undefined : (
+    <Button variant="secondary" disabled={busy} onClick={onClose}>
       {m.close}
     </Button>
   );
 
   return (
-    <Dialog open title={m.title(source)} onRequestClose={() => !busy && onClose()} headingRef={heading} footer={footer}>
+    <Dialog open title={m.title(source)} onRequestClose={(reason) => {
+        if (busy) return;
+        // Escape in a confirm step goes back to the main view; the X button and Escape in the main view close the dialog.
+        if (confirm && reason === 'escape') cancel();
+        else onClose();
+      }} headingRef={heading} footer={footer}>
       {confirm === 'remove' ? (
         <ConfirmPanel
           title={m.removeTitle}
@@ -163,7 +187,7 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
               <p>{m.cleanupBody}</p>
               {cleanupList}
               {paused && <p className="mb-2">{m.cleanupPaused}</p>}
-              <Button ref={cleanupButton} size="sm" disabled={paused || confirmedRun === stopped.data.runId} onClick={() => setConfirm('cleanup')}>
+              <Button ref={cleanupButton} size="sm" disabled={paused || confirmedRun === stopped.data.runId} onClick={() => openConfirm('cleanup')}>
                 {m.cleanupConfirm}
               </Button>
             </Alert>
@@ -209,6 +233,11 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
               </div>
             )}
           </section>
+          {testing && (
+            <p role="status" className="text-body text-text-secondary">
+              {m.testing}
+            </p>
+          )}
           {message && (
             <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-body text-text-primary' : 'text-body text-error-fg'}>
               {message.text}
@@ -232,7 +261,7 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
             >
               {paused ? m.resume : m.pause}
             </Button>
-            <Button ref={removeButton} variant="secondary" size="sm" disabled={busy} onClick={() => setConfirm('remove')}>
+            <Button ref={removeButton} variant="secondary" size="sm" disabled={busy} onClick={() => openConfirm('remove')}>
               {m.remove}
             </Button>
           </div>
