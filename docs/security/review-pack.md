@@ -11,7 +11,7 @@ Status words: **Pass** (a test or a file proves it), **Open** (IT Operations mus
 
 | ID | Severity | Item | Bug |
 |---|---|---|---|
-| none | - | The automated checks found no state-changing route without CSRF protection and no token in SPA storage or URL. Cookie attributes and API responses are checked by backend tests only (section 6). | - |
+| none | - | The automated checks found no state-changing route without CSRF protection and no token in SPA storage. The browser spec runs on a mocked API; a real login in the browser is Open (AIAD-450, section 6). | - |
 
 IT Operations adds its own findings here. Keep exploit detail out of this public file; give the bug key only.
 
@@ -49,7 +49,7 @@ The `skeleton.spec.ts` test checks the headers on a page, an API response, a 404
 | Check | Result | Evidence |
 |---|---|---|
 | The Compose file publishes no port from `api`, `db`, `worker` or `web` | Pass | `deploy/compose.yaml` has no `ports:` key; only `deploy/compose.e2e.yaml` (CI only) publishes a local port |
-| `db` and `worker` sit on the `internal` network only | Pass | `deploy/compose.yaml` networks |
+| `db` and `migrate` sit on the `internal` network only; `api` is on `app`, `internal` and `egress`; `web` is on `proxy` and `app`; `worker` is on `internal` and `egress` (outbound connector calls) | Pass | `deploy/compose.yaml` networks (`internal` and `app` are internal networks; `egress` is not) |
 | Only 80 and 443 are open to the internet | Open | Scan below |
 | No database or admin UI is exposed | Open | Scan below |
 
@@ -79,13 +79,14 @@ The app has these public paths: `/health`, `/api/auth/login`, `/api/auth/callbac
 | No state-changing route sits outside the guarded `/api/` prefix | Pass | same test |
 | Valid token and Origin pass; a token of another session fails | Pass | `backend/tests/auth/test_csrf.py` |
 | The session cookie is httpOnly, Secure and SameSite=Lax | Pass | `backend/tests/auth/test_login.py` |
-| The CSRF cookie has the httpOnly, Secure and SameSite attributes | Not verified by an automated test | `backend/tests/auth/test_csrf.py` tests the token logic, not the cookie attributes. IT Operations checks the cookie in the browser developer tools on Dev. |
-| After login every cookie in the browser is httpOnly and `document.cookie` is empty | Not verified by an automated browser test (no fake IdP); follow-up planned | `frontend/e2e/security.spec.ts` only shows that the SPA cannot read a cookie through `document.cookie` with a mocked API. Backend cookie attributes: `test_login.py`. |
-| No access or refresh token, and no CSRF token, in browser storage, IndexedDB, caches, cookies or URL | Pass, mocked API | `frontend/e2e/security.spec.ts`. The CSRF token test signs out (a real write), waits for the `/api/auth/csrf` request, dumps the storage before the page can navigate, and fails if the synthetic token value is found in any of them or in the URL. |
-| No token in real API responses | Not verified by an automated test | The login callback test (`test_login.py`) checks that the callback keeps no token. IT Operations checks the live responses with the browser developer tools once on Dev. |
+| The CSRF cookie is httpOnly, Secure and SameSite=Strict | Pass | `backend/tests/auth/test_csrf.py` |
+| The SPA sets no cookie and cannot read one through `document.cookie` | Pass, mocked API | `frontend/e2e/security.spec.ts` (the only cookie is the one the test seeds). |
+| After a real login in the browser, the cookies and the callback URL carry no token | Open | The QA Engineer checks it when AIAD-450 adds a fake IdP to the e2e stack. Until then the backend tests above cover the real cookies. |
+| No access or refresh token, and no CSRF token, in browser storage, IndexedDB (keys and values), Cache Storage (request URLs and response texts), cookies or the page HTML | Pass, mocked API | `frontend/e2e/security.spec.ts`. The CSRF token test signs out (a real write), checks the write carried the token, waits for the `/api/auth/csrf` request, dumps the contents of every store before the page can navigate, and fails if the synthetic token value or a JWT is found. |
+| No access, refresh or ID token, and no JWT, in any response body or `Set-Cookie` header after a login, `/api/me`, `/api/auth/csrf` and a write; only the session and CSRF cookies are set (the login cookie is set and cleared), with their attributes | Pass | `backend/tests/security/test_no_token_in_responses.py` (fake OIDC provider of `test_login.py`, real MSAL flow) |
 | The login callback sets only httpOnly, Secure, SameSite cookies and keeps no token | Pass | `backend/tests/auth/test_login.py` |
 
-Known limit: the repository has no fake IdP, so the browser spec runs against a mocked API. It checks only what the SPA stores. The backend tests above cover the real cookie attributes and responses.
+Known limit: only the e2e stack has no fake IdP (the backend tests have one), so the browser spec runs against a mocked API. It checks only what the SPA stores. The backend tests above cover the real cookie attributes and responses. A real login in the browser is Open: AIAD-450, planned by the Tech Lead.
 
 Limit: the method-based route scan does not cover GET routes that change state. `GET /api/auth/callback` is one (OAuth by design).
 

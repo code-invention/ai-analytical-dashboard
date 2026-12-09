@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Known limit: the repository has no fake IdP, so this spec runs against a mocked API; the preview server only serves the SPA.
-// It checks what the SPA itself does: where it keeps data (storage, IndexedDB, caches, URL, document.cookie).
-// The real cookie attributes and API responses are covered by the backend tests
-// `backend/tests/auth/test_login.py` (session cookie: httpOnly, Secure, SameSite) and `backend/tests/auth/test_csrf.py`.
+// Known limit: the e2e stack has no fake IdP, so this spec runs against a mocked API; the preview server only serves the SPA.
+// It checks what the SPA itself does: where it keeps data (storage, IndexedDB, caches, document.cookie).
+// Real cookie attributes and real API responses are checked by the backend tests
+// `backend/tests/security/test_no_token_in_responses.py`, `backend/tests/auth/test_login.py` and `test_csrf.py`.
+// Follow-up AIAD-450: a fake IdP in the e2e stack, a real login in the browser, and the callback URL check.
 // The real session cookie name has a __Host- prefix, which a browser accepts only over https; the test serves http.
 const SESSION_COOKIE = "aiad_session";
 const tenant = { id: "t1", name: "Tenant One", roles: ["management"] };
@@ -41,7 +42,7 @@ async function signIn(page: Page) {
   );
 }
 
-test("[REQ-068] [REQ-050] after login the SPA cannot read any cookie through document.cookie (mocked API)", async ({
+test("[REQ-068] [REQ-050] the SPA sets no script-readable cookie (mocked API)", async ({
   page,
   context,
 }) => {
@@ -50,10 +51,10 @@ test("[REQ-068] [REQ-050] after login the SPA cannot read any cookie through doc
   await expect(
     page.getByRole("button", { name: "Account menu" }),
   ).toBeVisible();
-  const cookies = await context.cookies();
-  expect(cookies.length).toBeGreaterThan(0);
-  expect(cookies.every((c) => c.httpOnly)).toBe(true);
+  // The only cookie is the httpOnly one the test seeds; the SPA must add no cookie of its own.
   expect(await page.evaluate(() => document.cookie)).toBe("");
+  const names = (await context.cookies()).map((c) => c.name);
+  expect(names).toEqual([SESSION_COOKIE]);
 });
 
 test("[REQ-068] [REQ-050] after login and a write, no token (CSRF included) is in storage, IndexedDB, caches, cookies or URL", async ({
@@ -80,7 +81,8 @@ test("[REQ-068] [REQ-050] after login and a write, no token (CSRF included) is i
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await csrfFetch;
-  await logoutPost; // the write was sent with the token; the response is still held
+  // The write carried the token; the response is still held.
+  expect((await logoutPost).headers()["x-csrf-token"]).toBe(CSRF_VALUE);
   const stored = await page.evaluate(async () => {
     const dump: string[] = [];
     for (const area of [localStorage, sessionStorage]) {
@@ -88,8 +90,37 @@ test("[REQ-068] [REQ-050] after login and a write, no token (CSRF included) is i
         dump.push(`${area.key(i)}=${area.getItem(area.key(i) as string)}`);
     }
     const dbs = (await indexedDB.databases?.()) ?? [];
-    dump.push(...dbs.map((d) => `idb:${d.name}`));
-    dump.push(...(await caches.keys()));
+    for (const info of dbs) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open(info.name as string);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      for (const store of Array.from(db.objectStoreNames)) {
+        const tx = db.transaction(store, "readonly");
+        const objectStore = tx.objectStore(store);
+        const [keys, values] = await Promise.all(
+          [objectStore.getAllKeys(), objectStore.getAll()].map(
+            (req) =>
+              new Promise<unknown[]>((resolve, reject) => {
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+              }),
+          ),
+        );
+        dump.push(
+          `idb:${info.name}/${store}=${JSON.stringify([keys, values])}`,
+        );
+      }
+      db.close();
+    }
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const response = await cache.match(request);
+        dump.push(`cache:${name} ${request.url} ${await response?.text()}`);
+      }
+    }
     return dump.join(String.fromCharCode(10));
   });
   const cookieDump = JSON.stringify(await context.cookies());
@@ -105,16 +136,4 @@ test("[REQ-068] [REQ-050] after login and a write, no token (CSRF included) is i
   expect(html).not.toMatch(JWT);
   expect(html).not.toContain(CSRF_VALUE);
   expect(url).not.toContain(CSRF_VALUE);
-});
-
-test("[REQ-068] the page URL never carries a token after login", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto("/?view=week");
-  await expect(
-    page.getByRole("button", { name: "Account menu" }),
-  ).toBeVisible();
-  expect(page.url()).not.toMatch(JWT);
-  expect(page.url()).not.toMatch(TOKEN_KEY);
 });

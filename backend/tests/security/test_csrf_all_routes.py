@@ -6,7 +6,7 @@ The test reads the routes from the app at run time, so a new route is covered wi
 import httpx
 import pytest
 from _pytest.mark.structures import ParameterSet
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.routing import iter_route_contexts
 from starlette.routing import BaseRoute, Mount
 
@@ -28,11 +28,9 @@ EXEMPT: dict[tuple[str, str], str] = {}
 KNOWN_GAPS: dict[tuple[str, str], str] = {}
 
 # The messages csrf_violation returns. A role-guard 403 has another detail and does not count.
-CSRF_REASONS = {
-    "The Origin header is missing or not allowed.",
-    "The CSRF token is missing or does not match.",
-    "The CSRF token is not valid for this session.",
-}
+ORIGIN_REASON = "The Origin header is missing or not allowed."
+TOKEN_REASON = "The CSRF token is missing or does not match."  # noqa: S105
+CSRF_REASONS = {ORIGIN_REASON, TOKEN_REASON, "The CSRF token is not valid for this session."}
 
 
 async def _lookup(h: bytes) -> SessionInfo | None:
@@ -50,24 +48,42 @@ def _app() -> FastAPI:
     return create_app(settings, session_lookup=_lookup)
 
 
-def state_changing_routes(app: FastAPI) -> list[tuple[str, str]]:
-    """List (method, path) from the live route table, hidden routes included; a Mount fails."""
-    found: set[tuple[str, str]] = set()
-    pending: list[BaseRoute] = list(app.routes)
-    while pending:
-        route = pending.pop()
+def _children(route: BaseRoute) -> list[BaseRoute]:
+    # An included router keeps its own table in `original_router`; a Router or Host has `routes`.
+    router = getattr(route, "original_router", route)
+    return list(getattr(router, "routes", []))
+
+
+def _fail_on_mount(routes: list[BaseRoute]) -> None:
+    for route in routes:
         if isinstance(route, Mount):
             pytest.fail("a Mount exists; extend the CSRF route walker")
-        for context in iter_route_contexts([route]):
-            for method in context.methods or set():
-                if method in UNSAFE_METHODS and context.path:
-                    found.add((method, context.path))
+        _fail_on_mount(_children(route))
+
+
+def state_changing_routes(app: FastAPI) -> list[tuple[str, str]]:
+    """List (method, path) from the live route table, hidden routes included; a Mount fails."""
+    _fail_on_mount(list(app.routes))
+    found: set[tuple[str, str]] = set()
+    for context in iter_route_contexts(app.routes):
+        for method in context.methods or set():
+            if method in UNSAFE_METHODS and context.path:
+                found.add((method, context.path))
     return sorted(found)
 
 
 def test_req068_walker_fails_when_a_mount_exists() -> None:
     app = FastAPI()
     app.mount("/sub", FastAPI())
+    with pytest.raises(pytest.fail.Exception, match="a Mount exists"):
+        state_changing_routes(app)
+
+
+def test_req068_walker_fails_when_a_mount_is_nested_in_a_router() -> None:
+    router = APIRouter()
+    router.mount("/sub", FastAPI())
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
     with pytest.raises(pytest.fail.Exception, match="a Mount exists"):
         state_changing_routes(app)
 
@@ -106,17 +122,27 @@ async def test_req068_every_state_changing_route_is_under_the_guarded_prefix() -
     assert outside == []
 
 
-def _attempts(good: str) -> dict[str, tuple[dict[str, str], dict[str, str]]]:
+def _attempts(good: str) -> dict[str, tuple[dict[str, str], dict[str, str], str]]:
+    """Each rejected attempt with the CSRF reason it must get."""
     session = {SESSION_COOKIE: SID}
     return {
-        "no token": ({"Origin": ORIGIN}, session),
-        "token in header only": ({"Origin": ORIGIN, CSRF_HEADER: good}, session),
-        "token without origin": ({CSRF_HEADER: good}, {**session, CSRF_COOKIE: good}),
+        "no token": ({"Origin": ORIGIN}, session, TOKEN_REASON),
+        "token in header only": ({"Origin": ORIGIN, CSRF_HEADER: good}, session, TOKEN_REASON),
+        "token without origin": (
+            {CSRF_HEADER: good},
+            {**session, CSRF_COOKIE: good},
+            ORIGIN_REASON,
+        ),
         "wrong origin with a valid token pair": (
             {"Origin": "https://evil.test", CSRF_HEADER: good},
             {**session, CSRF_COOKIE: good},
+            ORIGIN_REASON,
         ),
-        "cookie only, no header": ({"Origin": ORIGIN}, {**session, CSRF_COOKIE: good}),
+        "cookie only, no header": (
+            {"Origin": ORIGIN},
+            {**session, CSRF_COOKIE: good},
+            TOKEN_REASON,
+        ),
     }
 
 
@@ -140,9 +166,26 @@ async def test_req068_every_state_changing_route_returns_a_csrf_403(method: str,
     good = issue_token(SECRET, hash_session_id(SID))
     failures = []
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_app()), base_url=ORIGIN) as c:
-        for name, (headers, cookies) in _attempts(good).items():
+        for name, (headers, cookies, reason) in _attempts(good).items():
             r = await c.request(method, _concrete(path), headers=headers, cookies=cookies, json={})
             detail = r.json().get("detail") if r.status_code == 403 else None
-            if detail not in CSRF_REASONS:
-                failures.append(f"{name}: {r.status_code} {detail}")
+            if detail != reason:
+                failures.append(f"{name}: {r.status_code} {detail}, expected {reason}")
     assert failures == []
+
+
+@pytest.mark.req("REQ-068")
+async def test_req068_positive_control_a_valid_pair_and_origin_pass_the_csrf_check() -> None:
+    # Without this, a drift in the allowed origin would reject every attempt above on the Origin
+    # check, and the token checks would never run. Any status other than a CSRF 403 is fine.
+    good = issue_token(SECRET, hash_session_id(SID))
+    transport = httpx.ASGITransport(app=_app(), raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as c:
+        r = await c.post(
+            "/api/widgets/validate",
+            json={},
+            headers={"Origin": ORIGIN, CSRF_HEADER: good},
+            cookies={SESSION_COOKIE: SID, CSRF_COOKIE: good},
+        )
+    detail = r.json().get("detail") if r.status_code == 403 else None
+    assert detail not in CSRF_REASONS, detail
