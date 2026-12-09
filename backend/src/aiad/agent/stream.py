@@ -17,8 +17,10 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.graph.state import CompiledStateGraph
 
 from aiad.agent.data_blocks import block_bodies
+from aiad.agent.fair_share import FairShareExceeded
 from aiad.agent.graph import NOT_ALLOWED, turn_config
 from aiad.agent.prompts import STOP_MESSAGE
+from aiad.agent.provider_gate import retry_after_seconds
 from aiad.audit.callback import SQL_TOOLS
 
 Event = dict[str, Any]
@@ -28,6 +30,8 @@ logger = logging.getLogger(__name__)
 
 HEARTBEAT_SECONDS = 10.0
 _FAILURE_MESSAGE = "The answer failed. Please try again."
+FAIR_SHARE_CODE = "fair_share_exceeded"
+FAIR_SHARE_MESSAGE = "The AI assistant is busy with other requests. Please try again shortly."
 
 
 def frame(event: Event) -> str:
@@ -149,6 +153,15 @@ async def run_events(
                 yield event
     except TimeoutError:
         yield {"event": "error", "text": STOP_MESSAGE}
+    except FairShareExceeded as error:
+        # The fair-share limiter refused a provider call (REQ-081); the API turns a refusal
+        # before the first event into a plain 429 with Retry-After.
+        yield {
+            "event": "error",
+            "text": FAIR_SHARE_MESSAGE,
+            "code": FAIR_SHARE_CODE,
+            "retryAfter": retry_after_seconds(error),
+        }
     except Exception as error:  # noqa: BLE001  # the client gets a clear error, not a broken stream
         # The class name only: an exception text can carry question or answer data.
         logger.error("chat turn failed: %s", type(error).__name__)

@@ -21,7 +21,7 @@ from sqlalchemy import text
 from starlette.background import BackgroundTask
 
 from aiad.agent.checkpointer import thread_id
-from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
+from aiad.agent.stream import FAIR_SHARE_CODE, Graph, run_events, sse_frames, turn_sources
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
@@ -98,6 +98,31 @@ async def _with_proposals(
             except Exception as error:  # noqa: BLE001  # the stream must still end with done
                 logger.error("reading the pending proposal failed: %s", type(error).__name__)
         yield event
+
+
+class _Refused(Exception):
+    """The fair-share limiter refused the first provider call of a turn."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("fair share exceeded")
+        self.retry_after = retry_after
+
+
+async def _chain[T](first: T, rest: AsyncIterator[T]) -> AsyncIterator[T]:
+    yield first
+    async for item in rest:
+        yield item
+
+
+def _too_many_requests(path: str, retry_after: int) -> Response:
+    response = problem(
+        429,
+        "Too many requests",
+        "The AI assistant is busy with other requests. Try again after the Retry-After time.",
+        path,
+    )
+    response.headers["Retry-After"] = str(retry_after)
+    return response
 
 
 def _json(row: Any) -> dict[str, Any]:
@@ -253,7 +278,9 @@ async def post_message(
     except BaseException:
         await lock.aclose()
         raise
-    timeout = request.app.state.settings.ai_answer_timeout_seconds
+    settings = request.app.state.settings
+    timeout = settings.ai_answer_timeout_seconds
+    gate = settings.ai_provider_tpm_limit is not None
 
     async def stream() -> AsyncIterator[str]:
         try:
@@ -262,17 +289,31 @@ async def post_message(
                 events = run_events(
                     turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
                 )
-                async for chunk in sse_frames(
-                    _with_proposals(turn.graph, thread, session_id, events)
-                ):
+                gated = _with_proposals(turn.graph, thread, session_id, events)
+                if gate:
+                    # A refusal of the first provider call is the first event: no byte of the
+                    # stream was sent yet, so the route can still answer a plain 429.
+                    first = await anext(gated)
+                    if first.get("code") == FAIR_SHARE_CODE:
+                        raise _Refused(first["retryAfter"])
+                    gated = _chain(first, gated)
+                async for chunk in sse_frames(gated):
                     yield chunk
         finally:
             # Shielded: a client disconnect cancels this task, and the lock must still go.
             await asyncio.shield(lock.aclose())
 
+    body_frames = stream()
+    if gate:
+        # Wait for the first frame: the limiter decides on the first provider call before it.
+        try:
+            first_frame = await anext(body_frames)
+        except _Refused as refused:
+            return _too_many_requests(path, refused.retry_after)
+        body_frames = _chain(first_frame, body_frames)
     # The task closes the lock when the response never starts (the generator never runs).
     return StreamingResponse(
-        stream(),
+        body_frames,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         background=BackgroundTask(lock.aclose),

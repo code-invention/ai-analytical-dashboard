@@ -20,7 +20,9 @@ from agent.test_resume import Scripted
 from agent.test_stream import get_metric
 from aiad.agent import stream as agent_stream
 from aiad.agent.checkpointer import thread_id
+from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.graph import build_graph
+from aiad.agent.provider_gate import ProviderGate
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.api.chat import Turn, TurnFactory
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER
@@ -51,6 +53,7 @@ async def chat_as(
     roles: tuple[str, ...] = ("management",),
     csrf: bool = True,
     answer_timeout: int = 30,
+    tpm_limit: int | None = None,
 ) -> AsyncIterator[httpx.AsyncClient]:
     engine = create_async_engine(role_url(url, "aiad_app", "AIAD_APP_DB_PASSWORD"))
 
@@ -62,6 +65,7 @@ async def chat_as(
         session_secret=SecretStr(_SECRET),
         entra_redirect_uri="http://test/api/auth/callback",
         ai_answer_timeout_seconds=answer_timeout,
+        ai_provider_tpm_limit=tpm_limit,
     )
     app = create_app(settings, engine=engine, session_lookup=lookup)
     app.state.chat_turns = factory
@@ -476,3 +480,77 @@ async def test_req035_the_lock_is_released_when_the_response_never_starts(
         free = await _is_free(http, sid)
 
     assert free
+
+
+def limited_turns(limiter: FairShareLimiter, *script: AIMessage) -> TurnFactory:
+    @asynccontextmanager
+    async def factory(context: Any) -> AsyncIterator[Turn]:
+        gate = ProviderGate(limiter, context.tenant_id)
+        yield Turn(build_graph(model(*script), [get_metric], InMemorySaver(), before_provider=gate))
+
+    return factory
+
+
+async def _ask(http: httpx.AsyncClient, text_: str = "Hi") -> httpx.Response:
+    sid = await _create(http)
+    return await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": text_})
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_tenant_over_its_share_gets_429_with_retry_after_and_the_other_is_served(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(6000, clock=lambda: 0.0)
+    factory = limited_turns(limiter, AIMessage("Hello."))
+    async with (
+        chat_as(db, OWNER, factory, tpm_limit=6000) as mine,
+        chat_as(db, STRANGER, factory, tenant="ew-tec", tpm_limit=6000) as other,
+    ):
+        assert (await _ask(mine)).status_code == 200
+        assert (await _ask(mine)).status_code == 200
+        assert (await _ask(other)).status_code == 200  # a second tenant is now active
+        refused = await _ask(mine)
+    assert refused.status_code == 429
+    assert refused.headers["content-type"] == "application/problem+json"
+    assert refused.headers["retry-after"] == "60"
+    assert refused.json()["status"] == 429
+    assert "detail" in refused.json()
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_a_refusal_after_the_stream_started_ends_the_turn_with_an_error_event(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    limiter.acquire("ew-tec", 1010)  # a second tenant is active
+    factory = limited_turns(limiter, call("revenue"), AIMessage("Revenue is 42."))
+    async with chat_as(db, OWNER, factory, tpm_limit=4000) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    events = parse(response.text)
+    errors = [data for name, data in events if name == "error"]
+    assert errors[0]["code"] == "fair_share_exceeded"
+    assert errors[0]["retryAfter"] == 60
+    assert events[-1][0] == "done"
+    assert not any(name == "token" for name, _ in events)
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_an_oversized_estimate_is_capped_and_the_response_is_not_a_500(
+    db: str,  # noqa: F811
+) -> None:
+    limiter = FairShareLimiter(500, clock=lambda: 0.0)
+    factory = limited_turns(limiter, AIMessage("Hello."))
+    async with chat_as(db, OWNER, factory, tpm_limit=500) as http:
+        response = await _ask(http)
+    assert response.status_code == 200
+    assert ("token", {"event": "token", "text": "Hello."}) in parse(response.text)
+
+
+@pytest.mark.req("REQ-081")
+async def test_req081_without_a_limit_the_stream_starts_at_once_and_nothing_is_refused(
+    db: str,  # noqa: F811
+) -> None:
+    async with chat_as(db, OWNER, turns(InMemorySaver(), AIMessage("Hello."))) as http:
+        responses = [await _ask(http) for _ in range(3)]
+    assert [r.status_code for r in responses] == [200, 200, 200]
