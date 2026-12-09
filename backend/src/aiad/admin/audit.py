@@ -41,6 +41,7 @@ Action = Literal[
     "connector.resumed",
     "connector.access_removed",
     "onboarding.completed",
+    "settings.risk_thresholds_changed",
 ]
 
 _INSERT = text(
@@ -57,8 +58,12 @@ async def record_admin_change(
     source: str,
     *,
     removal_confirmed: bool = False,
+    detail: str | None = None,
 ) -> None:
-    """Insert one `admin_change` row; `source` is the API source name."""
+    """Insert one `admin_change` row; `source` is the API source name.
+
+    `detail` replaces the source summary for a change that is not about a connector.
+    """
     await session.execute(
         _INSERT,
         {
@@ -66,8 +71,9 @@ async def record_admin_change(
             "user_id": context.user_id,
             "request_id": safe_request_id(get_request_id()),
             "action": action,
-            "summary": f"source={source}"
-            + (" removal_confirmed=true" if removal_confirmed else ""),
+            "summary": detail
+            if detail is not None
+            else f"source={source}" + (" removal_confirmed=true" if removal_confirmed else ""),
         },
     )
 
