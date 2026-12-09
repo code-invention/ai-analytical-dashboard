@@ -1,0 +1,42 @@
+---
+key: AIAD-458
+type: bug
+title: "restore.sh fails on the current schema: pg_restore cannot set the owner
+  of the curated views"
+status: backlog
+parent: AIAD-73
+labels:
+  - devops
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 3256
+---
+Environment: AIAD-444 dry run on a real `pgvector/pgvector:pg16` database with synthetic data, 2026-12-09; `deploy/restore.sh` as on `development` (AIAD-215). The same failure applies to every environment, Production included.
+
+## Steps to reproduce
+1. Make a backup of a database at the current migration head with `deploy/backup.sh` (or `pg_dump -Fc` as `aiad_owner`).
+2. Run `deploy/restore.sh <YYYYMMDD>` (or `bash deploy/tests/dry-restore.sh` from AIAD-444).
+
+## Expected / Actual
+Expected: the restore ends with the JSON line, and the restored database has the same tables, row counts, owners, grants and row-level security policies as the source (REQ-061, REQ-074).
+Actual: `pg_restore --exit-on-error` stops with `ERROR: permission denied for schema curated` at `ALTER VIEW curated.v_billable_ratio OWNER TO aiad_curated_owner;`. The curated views belong to `aiad_curated_owner` (migration 0014 and later, added after AIAD-215). `ALTER ... OWNER TO` needs CREATE on the schema for the new owner, and `pg_restore` restores that grant after the objects. So a restore of the current schema fails.
+
+An experiment with `--no-owner` made the dry run pass (48 tables, equal row counts). It is not committed and it is not the fix: views that belong to the restoring role (`aiad_owner`, BYPASSRLS) can bypass row-level security (`docs/architecture.md` 3.2 and 3.3).
+
+Severity: critical (the monthly restore test and a real restore fail; REQ-074)
+
+Linked story: AIAD-73, requirements: REQ-061, REQ-074, REQ-066
+
+Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (backup and restore of the database, infrastructure; tenant isolation of the restored data) · Estimate: M · Sprint: 3 (rank 3256, after AIAD-444) · Branch: `fix/AIAD-458-restore-curated-owner`
+
+## Areas likely touched
+- `deploy/restore.sh`
+- `deploy/tests/dry-restore.sh` (new in AIAD-444), `deploy/tests/test_backup_restore.py`
+- `docs/runbook/backup-restore.md`
+
+## Dependencies
+- AIAD-444
+
+## Log
+- 2026-12-09 (planner): created from the AIAD-444 dry run (Orchestrator, 2026-12-09); it takes over "Done when" item 1 of AIAD-444
