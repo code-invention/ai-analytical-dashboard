@@ -38,8 +38,14 @@ Risk: risk:medium (CI only; `.github/workflows/ci.yml` is an always-check path, 
 
 Source: main-session observation during sprint 2 batch 4 (finding 11); related to AIAD-286.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-430.md` · ≈40 lines · ≈0.5M tokens. `.github/` is an always-check path, not a Tech Lead merge path: the Tech Lead pushes the branch (no Workflows permission for the agent token), and the PR merges on the `code-host` checklist. Risk and estimate checked: no change.
+
+## Areas likely touched
+- `.github/workflows/ci.yml`, job `e2e-stack`, step "Install browser OS dependencies" (lines 280-289) only.
+
 ## Dependencies
 - None.
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

@@ -1,8 +1,9 @@
-import { Building2, Database, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
+import { Building2, Database, FileX, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 import { mappingStrings } from '@/features/mapping/strings';
+import { excludedStrings } from '@/features/excluded-pages/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
 export interface NavItem {
@@ -52,6 +53,13 @@ export const navItems: NavItem[] = [
     to: '/admin/data-sources',
     icon: Database,
     isActive: prefix('/admin/data-sources'),
+    visible: (user) => !!user?.roles.includes('admin'),
+  },
+  {
+    label: excludedStrings.title,
+    to: '/admin/excluded-pages',
+    icon: FileX,
+    isActive: prefix('/admin/excluded-pages'),
     visible: (user) => !!user?.roles.includes('admin'),
   },
 ];

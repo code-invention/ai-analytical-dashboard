@@ -49,9 +49,17 @@ Risk: risk:low (frontend only, existing endpoints) · Estimate: M · Sprint: 3 (
 
 Source: PR #304 review, round 2 findings 2, 3, 4, 5 and 6; PR #305 review, round 2 finding 4, round 4 finding 3 and round 5 findings 1 and 3; PR #297 review, round 1 findings 2 and 3. Finding 1 of PR #304 round 2 is the question AIAD-426.
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-422.md` · ≈220 lines · ≈1.0M tokens. The Clients empty-state link (AIAD-426) stays out of scope. Risk, requirements and estimate checked: no change.
+
+## Areas likely touched
+- `frontend/src/features/data-sources/DataSources.tsx`, `ReviewClients.tsx`, `StandardDashboardsNotice.tsx`, `strings.ts`.
+- `frontend/src/features/data-sources/data-sources.test.tsx`, `review-clients.test.tsx`.
+- `docs/design/screens/aiad-410/README.md`.
+
 ## Dependencies
 - AIAD-374 (PR #315 changes `DataSources.tsx`)
 - AIAD-419 (the toast mount moves to the shell)
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)

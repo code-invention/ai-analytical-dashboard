@@ -3,7 +3,7 @@ key: AIAD-200
 type: task
 title: Receive verified Jira and HubSpot webhooks with replay protection and
   fetch the current record (Could)
-status: backlog
+status: ready
 parent: AIAD-26
 labels:
   - backend
@@ -19,7 +19,7 @@ Brief: [docs/tasks/AIAD-200.md](../../tasks/AIAD-200.md) · Requirements: REQ-01
 
 ## Areas likely touched
 - `backend/src/aiad/api/webhooks.py`, `backend/src/aiad/sync/webhook_verify.py`
-- `backend/migrations/versions/0026_webhook_delivery.py` (`app.webhook_delivery`: tenant, source, delivery ID, received_at; unique)
+- `backend/migrations/versions/<NNNN>_webhook_delivery.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message; `app.webhook_delivery`: tenant, source, delivery ID, received_at; unique)
 - `backend/tests/api/test_webhooks.py`
 - `deploy/README.md` (Staging `vhost.d` per-path allow, architecture §14 item 22)
 
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-200.md](../../tasks/AIAD-200.md) · Requirements: REQ-01
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

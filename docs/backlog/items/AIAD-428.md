@@ -3,7 +3,7 @@ key: AIAD-428
 type: task
 title: Update fast-uri to 3.1.9 in scripts/package-lock.json (Dependabot alerts
   2 to 5; the Tech Lead merges)
-status: backlog
+status: ready
 parent: AIAD-76
 labels:
   - devops
@@ -23,6 +23,8 @@ Requirements: none (supply-chain hygiene; no critical CVE) · Risk: risk:low (lo
 
 Source: Dependabot alerts 2, 3, 4 and 5 (main-session finding 10).
 
+Planning (2026-12-09): brief `docs/tasks/AIAD-428.md` · ≈10 lines · ≈0.3M tokens. Risk and estimate checked: no change.
+
 ## Areas likely touched
 - `scripts/package-lock.json` only: `npm update fast-uri --prefix scripts`.
 
@@ -37,3 +39,5 @@ Source: Dependabot alerts 2, 3, 4 and 5 (main-session finding 10).
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

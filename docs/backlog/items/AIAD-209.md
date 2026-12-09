@@ -2,7 +2,7 @@
 key: AIAD-209
 type: task
 title: Email IT Operations on failed sync runs, at most once per connector per hour
-status: backlog
+status: ready
 parent: AIAD-75
 labels:
   - backend
@@ -18,7 +18,7 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 
 ## Areas likely touched
 - `backend/src/aiad/sync/alerts.py`
-- `backend/migrations/versions/0028_alert_log.py`
+- `backend/migrations/versions/<NNNN>_alert_log.py` (new; `<NNNN>` is the next free revision; `/sprint` gives the number in the delegation message)
 - `backend/tests/sync/test_alerts.py`
 
 ## Acceptance checks
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
+- 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)

@@ -33,5 +33,5 @@ A `connectors/claude` module implements the contract for usage and cost at the g
 - [ ] Every new table has `tenant_id`, RLS enabled and forced, and policies per role; the tenant isolation suite (AIAD-120) covers it (REQ-066).
 - [ ] Tests: Integration tests with synthetic fixtures; names contain REQ-044. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-044")`, or `REQ-044` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/claude`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-189 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-206.md](../../tasks/AIAD-206.md) · Requirements: REQ-05
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)

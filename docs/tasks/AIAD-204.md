@@ -1,7 +1,7 @@
 # AIAD-204: Add the audit log review API with OQ-05 content rules
 
 **Story:** AIAD-68 · **Requirement IDs:** REQ-056, REQ-055 · **Labels:** backend · **Estimate:** S · **Sprint:** 3
-**Risk:** risk:high — Access to audit content about personal data. The PR merges only after the Tech Lead approves it on the code host.
+**Risk:** risk:high — Access to audit content about personal data. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-160, AIAD-125
 **Branch:** `feat/AIAD-204-audit-review-api` off `development`
 **ADRs:** ADR-004 (`project/decisions/adr-004-authentication-and-authorization.md`)
@@ -31,5 +31,5 @@
 - [ ] Given an Admin without Management, when an entry is opened, then question and SQL text are absent.
 - [ ] Tests: Integration tests; names contain REQ-056. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-056")`, or `REQ-056` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/admin/test_audit_review.py`
-- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; Tech Lead approval on the code host (risk:high).
+- [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-204 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
