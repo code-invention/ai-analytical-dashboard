@@ -39,4 +39,4 @@ Decision before start (Tech Lead, added 2026-12-09): does the export request car
 - 2026-12-09 (planner): decision before start added to the brief: the export request carries the table filter and sort, or not (REQ-025 criterion 2); Tech Lead decides, Orchestrator recommends yes (PR #327 review round 2)
 - 2026-12-09 (orchestrator): Decision before start: option (a), the export request carries tableFilter and sort (Orchestrator recommendation, taken under the Tech Lead's standing instruction of 2026-12-09)
 - 2026-12-09 (backend-engineer): ready -> in_progress
-- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): in_progress -> in_review (PR #342)

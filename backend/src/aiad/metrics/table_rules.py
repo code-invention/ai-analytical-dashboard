@@ -1,17 +1,30 @@
 """Text filter and sort of a result table, shared by the CSV export and server-side paging.
 
-The rules match the browser table (`DataTable.tsx`): the filter is a case-insensitive
-"contains" over the text of every cell as JavaScript `String(value)` shows it, and a null
-cell never matches. Rows come in JSON form (`jsonable_encoder`), as the browser receives them.
+This module is the contract of the table on screen and of the exported file (REQ-025).
+`DataTable.tsx` follows these rules (AIAD-436); the server owns them.
+
+Filter: case-insensitive "contains" over the text of every cell. A null cell never matches.
+Sort, one column, stable:
+- Null cells come last in both directions.
+- Numbers sort by value and come before text and booleans.
+- Text sorts in natural order, case-insensitive: runs of digits compare as numbers
+  ("x2" before "x10"), as TanStack `alphanumeric` does.
+- A boolean sorts as the text "false" or "true". A column of mixed types stays in one total
+  order: numbers, then text and booleans.
+Rows come in JSON form (`jsonable_encoder`), as the browser receives them.
 """
 
+import re
 from typing import Any, Literal
 
 Row = list[Any]
 
 
 def js_text(value: Any) -> str:
-    """The text that JavaScript `String(value)` gives for a JSON value."""
+    """JavaScript `String(value)` for text, booleans, integers and ordinary decimals.
+
+    Exponent forms of very small or large floats can differ; no metric gives them.
+    """
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, float) and value.is_integer():
@@ -26,10 +39,15 @@ def filter_rows(rows: list[Row], needle: str) -> list[Row]:
     return [r for r in rows if any(c is not None and wanted in js_text(c).lower() for c in r)]
 
 
-def _key(value: Any) -> tuple[int, float, str]:
+def _natural(text: str) -> list[str | int]:
+    # Even positions are text, odd positions are digit runs, so two keys compare per position.
+    return [int(c) if n % 2 else c for n, c in enumerate(re.split(r"(\d+)", text.lower()))]
+
+
+def _key(value: Any) -> tuple[int, float, list[str | int]]:
     if isinstance(value, bool) or not isinstance(value, int | float):
-        return (1, 0.0, js_text(value).lower())
-    return (0, float(value), "")
+        return (1, 0.0, _natural(js_text(value)))
+    return (0, float(value), [])
 
 
 def sort_rows(rows: list[Row], index: int, direction: Literal["asc", "desc"]) -> list[Row]:

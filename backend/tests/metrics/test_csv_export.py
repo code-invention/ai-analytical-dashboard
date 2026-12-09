@@ -8,7 +8,7 @@ import pytest
 from aiad.metrics.csv_export import escape_cell, to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from db.conftest import migrated_url, owner_url  # noqa: F401
-from metrics.test_curated_hours import CLIENT
+from metrics.test_curated_hours import CLIENT, B
 from metrics.test_query_api import http_client, query_db  # noqa: F401
 
 CRLF = chr(13) + chr(10)
@@ -45,11 +45,39 @@ def test_req025_filter_is_case_insensitive_and_matches_the_browser_text() -> Non
     assert filter_rows(_ROWS, "") == _ROWS
 
 
+_NATURAL: list[list[Any]] = [
+    ["x10"],
+    ["X2"],
+    ["10ab"],
+    ["1a2b"],
+    ["b"],
+    [None],
+    ["A"],
+    [True],
+    [3.5],
+    [-1],
+]
+
+
 @pytest.mark.req("REQ-025")
-def test_req025_sort_is_numeric_with_nulls_last_in_both_directions() -> None:
+def test_req025_sort_is_natural_for_text_and_numeric_for_numbers() -> None:
+    asc = [r[0] for r in sort_rows(_NATURAL, 0, "asc")]
+    # Numbers first, then text without case; true reads as the text "true"; null last
+    assert asc == [-1, 3.5, "1a2b", "10ab", "A", "b", True, "X2", "x10", None]
+    desc = [r[0] for r in sort_rows(_NATURAL, 0, "desc")]
+    assert desc == ["x10", "X2", True, "b", "A", "10ab", "1a2b", 3.5, -1, None]
+
+
+@pytest.mark.req("REQ-025")
+def test_req025_sort_orders_a_decimal_column_by_value_with_nulls_last() -> None:
     assert [r[1] for r in sort_rows(_ROWS, 1, "asc")] == [1.5, 10.0, 15.0, None]
     assert [r[1] for r in sort_rows(_ROWS, 1, "desc")] == [15.0, 10.0, 1.5, None]
     assert [r[0] for r in sort_rows(_ROWS, 0, "asc")] == ["Acme", "acme Two", "Beta", "Zed"]
+
+
+@pytest.mark.req("REQ-025")
+def test_req025_filter_matches_a_boolean_as_javascript_text() -> None:
+    assert filter_rows([[True], [False]], "TRU") == [[True]]
 
 
 @pytest.fixture
@@ -77,12 +105,18 @@ async def test_req025_export_applies_table_filter_and_sort(client: httpx.AsyncCl
     ]
     asc, desc = [(await client.post("/api/query/export", json=b)).text for b in booked]
     filtered = await client.post("/api/query/export", json={**by_person, "tableFilter": "zzz"})
+    both = {**by_person, "tableFilter": "0000-0000", "sort": booked[1]["sort"]}
+    one = {**both, "tableFilter": B[-12:].upper()}
+    all_rows = (await client.post("/api/query/export", json=both)).text
+    only_b = (await client.post("/api/query/export", json=one)).text
 
     def booked_hours(csv_text: str) -> list[str]:
         return [line.split(",")[1] for line in csv_text.split(CRLF)[1:-1]]
 
     assert booked_hours(asc) == ["6", "24"]
     assert booked_hours(desc) == ["24", "6"]
+    assert booked_hours(all_rows) == ["24", "6"]  # the filter keeps both, the sort orders them
+    assert [line.split(",")[:2] for line in only_b.split(CRLF)[1:-1]] == [[B, "6"]]
     assert filtered.text == asc.split(CRLF)[0] + CRLF  # header only
 
 

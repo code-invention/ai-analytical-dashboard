@@ -347,7 +347,7 @@ paths:
                   additionalProperties: false
                   required: [column]
                   properties:
-                    column: { type: string, description: Name of a result column }
+                    column: { type: string, minLength: 1, maxLength: 64, description: Name of a result column }
                     direction: { type: string, enum: [asc, desc], default: asc }
               required: [query]
       description: >
