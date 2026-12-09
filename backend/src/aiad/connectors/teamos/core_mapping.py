@@ -20,9 +20,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.teamos.connector import SOURCE
-from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.connectors.teamos.mapping import ALLOWLISTS, SECTION_FIELDS
 from aiad.model.core import Client, Document, Project
 from aiad.model.raw import Record
+from aiad.safe_text import clean_section
 from aiad.safe_url import safe_url
 from aiad.sync.contract import RawRecord
 from aiad.sync.outbox import Action, Event, publish
@@ -163,13 +164,17 @@ async def map_teamos(
             "client_id": _first(p.get("client_ids"), clients),
             "start_date": _date(p.get("start_date")),
             "links": _links(p.get("links")),
+            **{f: clean_section(p.get(f)) for f in SECTION_FIELDS},
         }
         for i, p in items["project"].items()
         if (name := _text(p, "name"))
     ]
     counts.skipped += len(items["project"]) - len(project_rows)
     await _upsert(
-        session, Project, project_rows, ["name", "status", "client_id", "start_date", "links"]
+        session,
+        Project,
+        project_rows,
+        ["name", "status", "client_id", "start_date", "links", *SECTION_FIELDS],
     )
 
     # A document of a client or project page links to that page's own row.

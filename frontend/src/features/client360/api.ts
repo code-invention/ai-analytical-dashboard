@@ -50,6 +50,9 @@ export interface Client360 {
       // Older mocks and responses may lack both; the UI treats them as null and empty.
       startDate?: string | null;
       links?: Partial<Record<ProjectLinkKey, string>>;
+      overview?: string | null;
+      successCriteria?: string | null;
+      businessValue?: string | null;
     }[];
   }>;
 }
