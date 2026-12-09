@@ -3,7 +3,7 @@ key: AIAD-425
 type: task
 title: "TeamOS page sections: read the nested lines of list items, prove that a
   reconcile keeps the sections, and show the list indent"
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2922
+pr: "373"
 ---
 ## Goal
 The overview, success criteria and business value of a TeamOS project (AIAD-398) show the nested lines of a list item, as the page shows them. A database-level test proves that a reconcile run keeps the stored sections. The UI shows the two-space indent of a list continuation line.
@@ -52,3 +53,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-425.md` · ≈330 lines · ≈1.3M
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): Artifact read of design.url and design.design_system_url not completed (the tool serves no content for these type-based links: https://claude.ai/artifact/K34L6AoAmeGeGj2UJEPXwc and https://claude.ai/artifact/7kAm8MGCYCuF18kU8MLb2U). Used board 08 A and docs/design/client360-projects.md. The style change is one class: whitespace-pre-wrap in place of whitespace-pre-line; no new style.
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): PR #373
