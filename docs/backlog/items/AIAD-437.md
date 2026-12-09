@@ -42,3 +42,4 @@ Requirements: REQ-025, REQ-066 (REQ-024 only if decision 2 changes the widget sp
 - 2026-12-09 (orchestrator): PR #327 review (APPROVE on 9d33b0a3), finding 6, open: the brief (docs/tasks/AIAD-437.md line 4) names REQ-053 for the RLS rules. RLS is REQ-066; REQ-053 is the role guard. Fix the brief in the next planning PR.
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (orchestrator): promote moved this task to ready (AIAD-192 is done). The hold of docs/plan.md stays: /sprint does not pick it until the Tech Lead's decisions on paging, the row limit and grouping are in this log.
+- 2026-12-09 (planner): Brief line 4 fixed (PR #327 review, finding 6): RLS is REQ-066, the role guard is REQ-053.
