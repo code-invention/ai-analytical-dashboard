@@ -2,7 +2,7 @@
 key: AIAD-194
 type: task
 title: Add the drill-down API that returns the records behind a widget value
-status: in_progress
+status: in_review
 parent: AIAD-40
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3040
+pr: "370"
 ---
 ## Goal
 `POST /api/query/drilldown` takes a spec, the selected value and the filters, and returns the underlying records (time entries, issues, deals) from allowlisted curated detail views, with client IDs for the Client 360 link.
@@ -33,3 +34,5 @@ Brief: [docs/tasks/AIAD-194.md](../../tasks/AIAD-194.md) · Requirements: REQ-02
 - 2026-12-09 (planner): brief approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (orchestrator): in_progress -> in_review
+- 2026-12-09 (orchestrator): PR #370
