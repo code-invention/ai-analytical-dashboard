@@ -3,7 +3,7 @@ key: AIAD-434
 type: task
 title: Remove the deprecated PUT /api/admin/connectors/{source}/credentials and
   move its tests to the connect API
-status: in_review
+status: done
 parent: AIAD-360
 labels:
   - backend
@@ -49,3 +49,4 @@ Requirements: REQ-002, REQ-070, REQ-089 · Risk: risk:high (it removes a credent
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09 (backend-engineer): PR #364
+- 2026-12-09 (orchestrator): in_review -> done
