@@ -702,7 +702,8 @@ paths:
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
         The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
         Fair share (REQ-081): when `AI_PROVIDER_TPM_LIMIT` is set and the tenant is over its share of the provider budget,
-        the first provider call is refused with HTTP 429, a `Retry-After` header (whole seconds, minimum 1) and the problem body.
+        the first provider call of the turn is refused with HTTP 429, a `Retry-After` header (whole seconds, minimum 1) and the problem body.
+        The 429 means exactly that: the first provider call was refused. The response headers go out as soon as that call is granted, not at the first token.
         A refusal on a later provider call of the same turn ends the stream with an `error` event
         that carries `code` `fair_share_exceeded` and `retryAfter` (seconds). The request is not retried or queued.
         HTTP 409 when a resume of a decided proposal or an earlier answer still runs on this chat (REQ-035).

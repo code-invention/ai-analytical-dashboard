@@ -195,3 +195,5 @@ async def sse_frames(
             yield frame(event)
     finally:
         task.cancel()
+        # Wait until the turn generators are closed in their own task.
+        await asyncio.wait({task})
