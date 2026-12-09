@@ -15,7 +15,7 @@ rank: 3320
 ## Goal
 `docs/runbook/` covers deploy per environment, rollback by previous SHA, migrations, backup and monthly restore test (with RTO timing), alerts and their response, uptime report, secret rotation at handover, and tenant onboarding.
 
-Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-065, REQ-074, REQ-061, REQ-063, REQ-085 · Sprint: 3 · Branch: `docs/AIAD-222-operations-runbook`
+Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-065, REQ-074, REQ-061, REQ-063, REQ-085, REQ-079 · Sprint: 3 · Branch: `docs/AIAD-222-operations-runbook`
 
 ## Areas likely touched
 - `docs/runbook/README.md`, `deploy.md`, `backup-restore.md`, `alerts.md`, `onboarding.md`
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): Brief: the EU-region check command for the backup bucket in docs/runbook/backup-restore.md is added to the scope (PR #329 review, finding 1).
+- 2026-12-09 (planner): REQ-079 added to the brief header and the item, because the Done when cites it for the EU-region check (PR #345 review, finding 4).

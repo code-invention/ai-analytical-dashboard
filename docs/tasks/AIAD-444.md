@@ -21,7 +21,7 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
   4. Run `deploy/backup.sh` against the source stack. Check that every object in the bucket is `age`-encrypted (header `age-encryption.org/v1`) and that no plain dump is in the work directory.
   5. Stop the source stack, run `deploy/restore.sh <today>`, and compare the table list and the row count per table of `app`, `core` and `raw` with the source counts saved in step 2. Print the JSON line of the restore.
   6. Remove every container, volume and network that the script made.
-- CI: in `.github/workflows/ci.yml` (line 59, step "Lint deploy scripts (shellcheck)"), change the command to `shellcheck deploy/*.sh deploy/tests/*.sh`. If CI fails on the info note SC2016 at `restore.sh` lines 40-41, add `# shellcheck disable=SC2016` above those lines with a reason (the single quotes are on purpose). This is a workflow path: commit it locally; the Tech Lead pushes the branch (ADR-014).
+- CI: in `.github/workflows/ci.yml` (line 59, step "Lint deploy scripts (shellcheck)"), change the command to `shellcheck deploy/*.sh deploy/db-init/*.sh deploy/tests/*.sh`. If CI fails on the info note SC2016 at `restore.sh` lines 40-41, add `# shellcheck disable=SC2016` above those lines with a reason (the single quotes are on purpose). If shellcheck reports a finding in `deploy/db-init/01-roles.sh`, fix it without a change of behaviour, or disable that one rule with a reason. `.github/` is an always-check path, not a Tech Lead merge path. The agent token has no Workflows permission: commit the change locally, and the Tech Lead pushes the branch (ADR-014).
 - Running the dry run in CI is out of scope (see below). The evidence is a local run.
 - Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill; the AIAD-215 brief (`docs/tasks/AIAD-215.md`). Requirement text: `docs/requirements.md`, `### REQ-061`, `### REQ-074`, `### REQ-063`.
 
@@ -31,7 +31,7 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
 - Run it on a machine with Docker. Do not run it on the Dev VM: `restore.sh` refuses while Dev runs, and the Dev stack must keep running.
 - No new runtime dependency; test images only, with permissive licences (no GPL-3.0, AGPL-3.0 or SSPL).
 - One PR into `development`, Conventional Commits (`test(deploy): …`), under 400 changed lines.
-- The `.github/workflows/ci.yml` change is the only Tech Lead merge path in this PR. Touch no other.
+- The `.github/workflows/ci.yml` change and `deploy/tests/dry-restore.sh` are always-check paths (list in the `code-host` skill). Touch no Tech Lead merge path.
 
 ## Out of scope
 - A CI job that runs the dry restore (a later devops task if the Tech Lead wants it).
@@ -41,8 +41,8 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
 ## Done when
 - [ ] Given a synthetic database on `pgvector/pgvector:pg16`, when `deploy/tests/dry-restore.sh` runs, then the restore has the same tables and row counts as the source, and every uploaded object is encrypted (REQ-061, REQ-074). Paste the output summary and the restore JSON line in the PR body.
 - [ ] Given a backup with a broken upload target, when the dry run runs, then `backup.sh` exits non-zero and the script reports it (REQ-063).
-- [ ] The CI shellcheck step checks every `deploy/*.sh` and `deploy/tests/*.sh` file and passes.
+- [ ] The CI shellcheck step checks every `deploy/*.sh`, `deploy/db-init/*.sh` and `deploy/tests/*.sh` file and passes.
 - [ ] `docs/runbook/backup-restore.md` names the dry run in one short section (how to run it, what it proves).
 - [ ] End-to-end check: `bash deploy/tests/dry-restore.sh`
-- [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014). The Tech Lead pushes the branch.
+- [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014). The Tech Lead pushes the branch (workflow file, ADR-014).
 - [ ] Item AIAD-444 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
