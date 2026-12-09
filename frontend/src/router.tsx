@@ -13,6 +13,7 @@ import { clientRoute } from './routes/clients/$id';
 import { mappingClientsRoute } from './routes/admin/mapping/clients';
 import { dataSourcesRoute } from './routes/admin/data-sources';
 import { reviewClientsRoute } from './routes/admin/review-clients';
+import { excludedPagesRoute } from './routes/admin/excluded-pages';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -29,6 +30,7 @@ export function makeRouter(history?: RouterHistory) {
       mappingClientsRoute,
       dataSourcesRoute,
       reviewClientsRoute,
+      excludedPagesRoute,
       noAccessRoute,
     ]),
     history,
