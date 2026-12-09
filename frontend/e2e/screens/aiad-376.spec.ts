@@ -83,6 +83,9 @@ async function mockApi(page: Page, clients: unknown[] = []) {
   await page.route("**/api/auth/csrf", (r) =>
     r.fulfill({ json: { token: "x" } }),
   );
+  await page.route("**/api/admin/prebuilt-dashboards", (r) =>
+    r.fulfill({ json: { state: "none" } }),
+  );
   await page.route("**/api/admin/connectors", (r) =>
     r.fulfill({ json: overview }),
   );
