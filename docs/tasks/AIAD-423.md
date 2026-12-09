@@ -22,17 +22,18 @@
 ## Constraints
 - Design source of truth: `design.url` and `design.design_system_url` in `project/project.yaml`; read them with the Artifact tool. Boards: `docs/design/boards/05-components.png` to `05-components-3.png` (dialog, stepper, forms), `docs/design/boards/06-interaction-states.png`. Use the semantic tokens only. If the Artifact read fails, stop and comment on the item with the failed link. Never guess a style.
 - Accessibility: WCAG 2.1 AA (REQ-076), WCAG 2.2 criteria 2.4.11 and 2.5.8 (OQ-55 a). Minimum width 1280 px (ADR-015). axe in Chromium (AIAD-416).
-- Do not change the secret field of `ConnectDialog.tsx` (line 290) or its test (about line 115). See "Out of scope" and AIAD-435.
+- Do not change the secret field of `ConnectDialog.tsx` (line 290): it keeps `autoComplete="new-password"` (decision AIAD-435, option (a), 2026-12-09). Change only its test (about line 115): see "Done when".
 - All copy in the `strings.ts` files of `frontend/src/features/data-sources/`, English, ASD-STE100. No new dependency.
 - Synthetic data only (ADR-008). The repository is public: no real tenant name, client name, ID or secret in the code, the tests, this PR or a log.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 - Do not change a Tech Lead merge path (the list in the `code-host` skill). This task needs no change in `.github/workflows/`: a change there ends with a local commit that the Tech Lead pushes (ADR-014).
 
 ## Out of scope
-- **The `autocomplete` value of the secret field.** The brief of AIAD-373 asks for `off`; the code has `new-password`. Which value to use is a Tech Lead decision, tracked in the external item AIAD-435 (open question of 2026-12-09). This task does not change it. If the Tech Lead wants a change, the Orchestrator files it as a separate risk:high task.
+- **A change of the `autocomplete` value of the secret field.** The brief of AIAD-373 asks for `off`; the code has `new-password`. Decision AIAD-435 (2026-12-09, option (a)): the field keeps `new-password`. This task makes the test exact and records the reason (see "Done when"); it does not change the field. If the Tech Lead reopens AIAD-435 and wants `off`, the Orchestrator files that as a separate risk:high task.
 - Any backend change.
 
 ## Done when
+- [ ] AIAD-435 follow-up: the test in `frontend/src/features/data-sources/connect-dialog.test.tsx` (about line 115) asserts `autocomplete="new-password"` only, not `off|new-password`. `docs/tasks/AIAD-373.md` (line 15) names `new-password` and the reason: no browser fills a stored password into the field, and browsers respect this value best for "do not autofill" (AIAD-435).
 - [ ] Given a TeamOS source with a saved projects database that the list holds, when the Admin selects "Continue setup", then that database is selected (REQ-091).
 - [ ] Given an import that is scheduled, running or done, when the window request fails, then step 4 shows "Finish", and "Finish" closes the dialog as finished (REQ-092).
 - [ ] Given a server 422 in step 1, then the focus is on the first field with an error (REQ-089, REQ-076).
