@@ -4,6 +4,7 @@ import { ApiError, apiJson } from '@/api/client';
 import { useConnectors } from './api';
 import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
+import { manageStrings as m } from './manage-strings';
 import { Footer, RemovalWarning, useGuard, useRefocus, useSave, type StepProps } from './StepParts';
 import type { JiraProject } from './sync';
 import { dataSourcesStrings as s } from './strings';
@@ -22,6 +23,7 @@ export function JiraChoice(props: StepProps) {
   const [changed, setChanged] = useState<Set<string>>();
   const [empty, setEmpty] = useState(false);
   const [removal, setRemoval] = useState(false);
+  const [removed, setRemoved] = useState<Set<string>>(new Set());
   const { saving, error, save } = useSave(props);
   useRefocus(removal, root, headingRef);
   useGuard(guardRef, saving, removal && !saving ? () => setRemoval(false) : undefined);
@@ -31,12 +33,12 @@ export function JiraChoice(props: StepProps) {
   // The saved keys come from the connector. The list marks only the projects that it returns.
   const savedFilter = useConnectors(tenantId).data?.find((c) => c.source === 'jira')?.filters?.projects;
   const saved = new Set([...(Array.isArray(savedFilter) ? (savedFilter as string[]) : []), ...projects.filter((p) => p.selected).map((p) => p.key)]);
-  // Rule: the Admin can drop only what the list shows. A saved key that the list does not return (archived, unreadable)
-  // stays in the PUT, so no data goes without a choice. The Manage panel can offer to drop it later.
+  // A saved key that the list does not return (archived, unreadable) stays in the PUT unless the Admin removes it (REQ-091).
   const listed = new Set(projects.map((p) => p.key));
-  const kept = [...saved].filter((key) => !listed.has(key));
-  // A listed project that was saved and now is not selected: its data goes at the next reconciliation.
-  const dropped = projects.filter((p) => saved.has(p.key) && !picked.has(p.key)).map((p) => p.name);
+  const unlisted = [...saved].filter((key) => !listed.has(key)).sort();
+  const kept = unlisted.filter((key) => !removed.has(key));
+  // A saved project that is not selected now, or an unlisted one that the Admin removes: its data goes at the next reconciliation.
+  const dropped = [...projects.filter((p) => saved.has(p.key) && !picked.has(p.key)).map((p) => p.name), ...unlisted.filter((key) => removed.has(key))];
   // Sorted: the server compares lists in order, and the same set in another order would queue a needless reconcile.
   const commit = () => void save({ projects: [...picked, ...kept].sort() });
   const next = () => {
@@ -99,6 +101,24 @@ export function JiraChoice(props: StepProps) {
             </div>
           ))}
         </div>
+        {!!unlisted.length && (
+          <fieldset className="space-y-1" aria-describedby="jira-kept-help">
+            <legend className="text-label text-text-primary">{m.keptHeading}</legend>
+            <p id="jira-kept-help" className="text-caption text-text-secondary">
+              {m.keptHelp}
+            </p>
+            {unlisted.map((key) => (
+              <label key={key} className="flex min-h-6 items-center gap-2 text-body">
+                <input
+                  type="checkbox"
+                  checked={removed.has(key)}
+                  onChange={() => setRemoved((all) => new Set(all.has(key) ? [...all].filter((k) => k !== key) : [...all, key]))}
+                />
+                {m.removeProject(key)}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {empty && (
           <p id="jira-empty" role="alert" className="text-caption text-error-fg">
             {t.selectOne}

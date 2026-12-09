@@ -3,7 +3,7 @@ key: AIAD-383
 type: task
 title: Count a confirmed Jira deselect in "Change what to sync" as the reconcile
   guard confirmation (deselected projects only)
-status: backlog
+status: ready
 parent: AIAD-21
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-383.md](../../tasks/AIAD-383.md) · Requirements: REQ-00
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
