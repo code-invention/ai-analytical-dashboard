@@ -374,10 +374,10 @@ def make_reconcile_handler(
 ) -> Handler:
     """The `sync.reconcile` handler; it runs its own transactions, not the job session."""
 
-    async def handle(session: AsyncSession, job: Job) -> None:
+    async def handle(_: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
         # A job queued before a pause ends here, before any source request (REQ-095).
-        if await source_paused(session, source):
+        if await run_job(engine, job.tenant_id, lambda s: source_paused(s, source)):
             return
         try:
             await run_reconcile(

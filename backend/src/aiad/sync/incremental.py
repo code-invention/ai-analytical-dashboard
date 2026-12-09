@@ -123,10 +123,10 @@ def make_incremental_handler(engine: AsyncEngine, open_connector: OpenConnector)
     """The `sync.incremental` handler; like the backfill it commits per page, so the job
     session the worker passes is not used."""
 
-    async def handle(session: AsyncSession, job: Job) -> None:
+    async def handle(_: AsyncSession, job: Job) -> None:
         source = str(job.payload["source"])
         # A job queued before a pause ends here, before any source request (REQ-095).
-        if await source_paused(session, source):
+        if await run_job(engine, job.tenant_id, lambda s: source_paused(s, source)):
             return
         await run_incremental(engine, job.tenant_id, source, open_connector)
 
