@@ -53,9 +53,22 @@ const posted = (fetchMock: ReturnType<typeof fakeApi>) =>
 it('[REQ-057] parsePageId reads a URL, a dashed ID and a plain ID, and refuses anything else', () => {
   expect(parsePageId(ID)).toBe(ID);
   expect(parsePageId(` ${DASHED.toUpperCase()} `)).toBe(ID);
-  expect(parsePageId(`https://www.notion.so/team/Handbook-Page-${ID}?v=1#top`)).toBe(ID);
-  expect(parsePageId('https://www.notion.so/team/Handbook')).toBeNull();
+  expect(parsePageId(`https://www.notion.so/demo-workspace/Handbook-Page-${ID}?v=1#top`)).toBe(ID);
+  expect(parsePageId('https://www.notion.so/demo-workspace/Handbook')).toBeNull();
   expect(parsePageId('')).toBeNull();
+});
+
+it('[REQ-057] a peek URL gives the page in p, not the database in the path', () => {
+  const base = `https://www.notion.so/demo-workspace/${OTHER}?v=${OTHER}`;
+  expect(parsePageId(`${base}&p=${ID}&pm=s`)).toBe(ID);
+  expect(parsePageId(`${base}&p=${DASHED}&pm=s`)).toBe(ID);
+  expect(parsePageId(`${base}&p=not-an-id&pm=s`)).toBeNull();
+  expect(parsePageId(`${base}&p=&pm=s`)).toBeNull();
+});
+
+it('[REQ-057] an ID with 33 hex characters is refused, not cut to its last 32', () => {
+  expect(parsePageId(`0${ID}`)).toBeNull();
+  expect(parsePageId(`https://www.notion.so/demo-workspace/Handbook-0${ID}`)).toBeNull();
 });
 
 it('[REQ-057] the list shows the page, the count and the reconciliation note, and has no axe violation', async () => {
@@ -89,7 +102,7 @@ it('[REQ-057] a value without a page ID shows an error and sends nothing', async
   expect(posted(fetchMock)).toEqual([]);
 });
 
-it('[REQ-057] a page that is already listed is reported, and a failed add shows an error', async () => {
+it('[REQ-057] a page that is already listed is reported', async () => {
   fakeApi({ post: () => Response.json({ pageId: OTHER }, { status: 200 }) });
   renderPage();
   await userEvent.type(await screen.findByLabelText('Page URL or ID'), OTHER);
@@ -136,4 +149,15 @@ it('[REQ-057] a non-Admin sees the Admin-only page and no request goes to the li
   renderPage();
   expect(await screen.findByText('Only Admins can open this page.')).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([p]) => p === '/api/admin/teamos/excluded-pages')).toBe(false);
+});
+
+it('[REQ-057] a remove that answers 404 shows no error and refreshes the list', async () => {
+  const fetchMock = fakeApi({ del: () => new Response(null, { status: 404 }) });
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: `Remove page ${OTHER} from the list` }));
+  expect(await screen.findByText('Page removed from the list. TeamOS imports it again at the next sync.')).toBeInTheDocument();
+  expect(screen.queryByText('Could not remove the page. Try again.')).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.filter(([p, i]) => p === '/api/admin/teamos/excluded-pages' && i?.method === 'GET').length).toBe(2),
+  );
 });

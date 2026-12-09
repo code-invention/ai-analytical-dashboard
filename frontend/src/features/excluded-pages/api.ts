@@ -13,11 +13,22 @@ export const excludedKey = (tenantId: string) => ['admin', 'excluded-pages', ten
 export const useExcludedPages = (tenantId: string) =>
   useQuery({ queryKey: excludedKey(tenantId), queryFn: () => apiJson<ExcludedPage[]>(BASE), retry: false });
 
-// Takes a Notion page URL or ID; null when it holds no 32-character page ID at its end.
+const PLAIN_ID = '[0-9a-f]{32}';
+const DASHED_ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const WHOLE_ID = new RegExp(`^(?:${PLAIN_ID}|${DASHED_ID})$`, 'i');
+// A title slug ("Some-Title-<id>") ends with the ID after a dash; the boundary refuses a longer hex run.
+const SLUG_ID = new RegExp(`(?:^|-)(${PLAIN_ID}|${DASHED_ID})$`, 'i');
+
+// Takes a Notion page URL or ID; null when it holds no valid page ID.
+// A peek URL (`.../<databaseId>?v=<viewId>&p=<pageId>`) names the page in `p`, not in the path.
 export function parsePageId(input: string): string | null {
-  const path = input.trim().split(/[?#]/)[0].replace(/\/+$/, '').replace(/-/g, '');
-  const match = /[0-9a-f]{32}$/i.exec(path);
-  return match ? match[0].toLowerCase() : null;
+  const [beforeHash] = input.trim().split('#');
+  const [path, query = ''] = beforeHash.split('?');
+  const peek = new URLSearchParams(query).get('p');
+  if (peek !== null) return WHOLE_ID.test(peek) ? peek.replace(/-/g, '').toLowerCase() : null;
+  const segment = path.replace(/\/+$/, '').split('/').pop() ?? '';
+  const match = SLUG_ID.exec(segment);
+  return match ? match[1].replace(/-/g, '').toLowerCase() : null;
 }
 
 export function useExcludePage(tenantId: string) {
