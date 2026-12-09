@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiJson } from '@/api/client';
 import type { QueryResult } from '@/widgets/types';
 import type { DashboardWidget } from './api';
@@ -37,6 +37,8 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
   return useQuery({
     queryKey: ['dashboards', dashboardId, 'data', widgets.map((w) => [w.id, w.spec.query]), filters],
     enabled: widgets.length > 0,
+    // Keep the last result while a changed filter loads, so a table keeps its own filter, grouping and page state (REQ-025).
+    placeholderData: keepPreviousData,
     retry: false,
     queryFn: async () => {
       const globalFilters = {

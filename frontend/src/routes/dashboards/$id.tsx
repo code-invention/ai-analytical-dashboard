@@ -96,6 +96,7 @@ export function DashboardView({ id }: { id: string }) {
                 status={status}
                 onRetry={() => void data.refetch()}
                 notConnected={result?.notConnected}
+                // The Export CSV button shows when `globalFilters` is passed here: it goes live after AIAD-193.
               />
             </>
           );

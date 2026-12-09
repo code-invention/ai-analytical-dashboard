@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useState } from 'react';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { widgetStrings as s } from '@/strings';
 import { BasicTable } from './BasicTable';
+import { DataTable } from './DataTable';
 import { KpiTile } from './KpiTile';
 import { EmptyWidget, ErrorWidget, LoadingWidget } from './WidgetStates';
 import type { QueryResult } from './types';
@@ -17,6 +18,7 @@ export function WidgetRenderer({
   status = 'ready',
   onRetry,
   notConnected = false,
+  globalFilters,
 }: {
   spec: WidgetSpec;
   data: QueryResult;
@@ -25,6 +27,8 @@ export function WidgetRenderer({
   status?: 'ready' | 'loading' | 'error';
   onRetry?: () => void;
   notConnected?: boolean;
+  // Set by hosts that own global filters: shows "Export CSV" on table widgets (REQ-025).
+  globalFilters?: unknown;
 }) {
   const titleId = useId();
   const [asTable, setAsTable] = useState(false);
@@ -62,7 +66,13 @@ export function WidgetRenderer({
       {status === 'error' && <ErrorWidget onRetry={onRetry} />}
       {ready && empty && <EmptyWidget notConnected={notConnected} />}
       {ready && !empty && spec.type === 'kpi' && <KpiTile data={data} target={spec.query.target} />}
-      {ready && !empty && spec.type === 'table' && <BasicTable data={data} caption={spec.title} />}
+      {ready && !empty && spec.type === 'table' && (
+        <DataTable
+          data={data}
+          caption={spec.title}
+          exportRequest={globalFilters ? { query: spec.query, globalFilters } : undefined}
+        />
+      )}
       {ready &&
         !empty &&
         chartType &&
