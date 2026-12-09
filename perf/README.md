@@ -15,7 +15,7 @@ that run exists yet. Do not treat any threshold as met before you record the run
 | `locustfile.py` | 50-user profile and the contention scenario |
 | `checks.py` | Pass and fail rules (pure functions, unit tested in `test_checks.py`) |
 | `provider_stub.py` | OpenAI-compatible stub: fixed answer, no cost |
-| `requirements.txt` | Locust (MIT) and pytest. Not part of the runtime image |
+| `requirements.txt` | Locust (MIT) and pytest, both pinned. Not part of the runtime image |
 | `../frontend/e2e/perf-timing.spec.ts` | Playwright: navigation start to all widgets rendered |
 
 ## 1. Prepare the stack
@@ -50,8 +50,10 @@ locust -f perf/locustfile.py --headless -u 50 -r 5 -t 15m --host $TARGET --csv p
 ```
 
 `-u 50` gives 40 dashboard users (weight 4) and 10 chat users (weight 1). Each dashboard load is
-reported as one request named `REQ-071 load <dashboard>`: list, detail and batch query for the
-Management Overview and Capacity and Delivery; client list and page data for Client 360.
+reported as one request named `REQ-071 load <dashboard>`. The timer starts after the dashboard list
+call. It covers the data requests of one dashboard: the detail call and the batch query for the
+Management Overview and Capacity and Delivery; the client list and the page data for Client 360.
+These lines are synthetic (method `LOAD`). The error rate of REQ-073 does not count them.
 
 | Rule | Pass | Fail |
 | --- | --- | --- |
@@ -69,7 +71,11 @@ not from the stub. The stub only keeps the chat load free of cost.
 PERF_SCENARIO=contention locust -f perf/locustfile.py --headless -u 30 -r 10 -t 5m --host $TARGET --csv perf/out
 ```
 
+Run it as one Locust process. Do not use `--processes` or workers: the grant counters live in one
+process, so a split run shows an empty share and the verdict is FAIL.
+
 All users send chat messages at full speed. The sessions file must hold sessions of all 3 tenants.
+A tenant that has users but gets no grant counts in n and fails the share rule.
 The script counts the provider grants per tenant: a 200 on a chat message means the first provider call was
 granted, a 429 means it was refused. The verdict file `perf/out-contention-verdict.json` lists grants, refusals
 and shares.
@@ -102,5 +108,6 @@ The QA report (`docs/qa-report.md`) takes the result from there. Do not commit s
 
 ## Dependency note
 
-Locust (MIT) and pytest are only in `perf/requirements.txt`. The backend image and its `uv.lock` do not contain them.
+Locust (MIT) and pytest are only in `perf/requirements.txt`, pinned to exact versions.
+The transitive dependencies are not pinned. They are outside the SBOM and the audit until the CI follow-up item is done. The backend image and its `uv.lock` do not contain them.
 Run the unit tests of the rules with `pytest perf` (inside the perf virtual environment).

@@ -31,6 +31,7 @@ from checks import (
     fair_share_verdict,
     p95_verdict,
     parse_sessions,
+    request_totals,
     retry_after_seconds,
 )
 
@@ -46,6 +47,8 @@ _next_session = itertools.count()
 # provider call of the turn was granted; a 429 means it was refused (REQ-081).
 grants: Counter[str] = Counter()
 refusals: Counter[str] = Counter()
+# Tenant labels of every started user: a tenant with no grant and no refusal still counts in n.
+active_tenants: set[str] = set()
 
 
 def _load_sessions() -> list[tuple[str, str]]:
@@ -65,6 +68,7 @@ class _AiadUser(HttpUser):
         if not _sessions:
             _sessions.extend(_load_sessions())
         self.tenant, cookie = _sessions[next(_next_session) % len(_sessions)]
+        active_tenants.add(self.tenant)
         # Secure `__Host-` cookies go in a manual header, so the jar must stay empty.
         self.client.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
         parts = urlsplit(self.host)
@@ -206,7 +210,9 @@ def check_results(environment: Environment, **_kwargs: object) -> None:
     }
     report: dict[str, object] = {"scenario": SCENARIO}
     if SCENARIO == "contention":
-        shares, share_failures = fair_share_verdict(dict(grants))
+        shares, share_failures = fair_share_verdict(
+            dict(grants), active_tenants | set(grants) | set(refusals)
+        )
         failures += share_failures
         report |= {
             "grants": dict(grants),
@@ -217,11 +223,15 @@ def check_results(environment: Environment, **_kwargs: object) -> None:
     else:
         failures += p95_verdict(p95)
         report["p95_ms"] = p95
-    total = stats.total
-    failures += error_rate_verdict(total.num_failures, total.num_requests)
+    # The synthetic LOAD entries repeat real requests, so only the other entries count.
+    num_failures, num_requests = request_totals(
+        (method, entry.num_requests, entry.num_failures)
+        for (_name, method), entry in stats.entries.items()
+    )
+    failures += error_rate_verdict(num_failures, num_requests)
     report |= {
-        "requests": total.num_requests,
-        "failures": total.num_failures,
+        "requests": num_requests,
+        "failures": num_failures,
         "error_rate_limit": ERROR_RATE_LIMIT,
         "verdict_failures": failures,
     }
