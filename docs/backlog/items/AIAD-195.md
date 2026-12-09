@@ -2,7 +2,7 @@
 key: AIAD-195
 type: task
 title: Add the drill-down panel and client links to Client 360
-status: in_review
+status: done
 parent: AIAD-40
 labels:
   - frontend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-195.md](../../tasks/AIAD-195.md) · Requirements: REQ-02
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-09 (orchestrator): Risk raised to risk:high by the reviewer: the panel shows person-linked time entries (personal data). Size: The brief says to split above 400 lines. Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): one PR; size and reason are named in the PR body.
 - 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): design basis. The board PNG files in the repository were compared with the panel: docs/design/boards/06-interaction-states.png (loading, empty, error), docs/design/boards/05-components.png and 05-components-3.png (dialog, card, table, empty and error states). The panel reuses the EmptyState, ErrorState, Skeleton, table and token classes of these boards. No board shows a side panel; it is built from these patterns. Known gap of REQ-028: none open for KPI with a dimension (the tile shows the first row, so the panel drills on that row's dimension value).
+- 2026-12-09 (orchestrator): in_review -> done
