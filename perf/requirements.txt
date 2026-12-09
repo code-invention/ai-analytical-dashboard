@@ -1,0 +1,3 @@
+# Load-test tools. Not part of the runtime image. Locust is MIT.
+locust==2.48.0
+pytest>=8
