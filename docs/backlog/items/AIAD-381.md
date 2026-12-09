@@ -2,7 +2,7 @@
 key: AIAD-381
 type: task
 title: "Add the Manage API: pause, resume and remove access, with audit"
-status: backlog
+status: in_progress
 parent: AIAD-360
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-381.md](../../tasks/AIAD-381.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-07 (planner): created
+- 2026-12-09: backlog -> in_progress
