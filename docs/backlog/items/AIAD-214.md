@@ -3,7 +3,7 @@ key: AIAD-214
 type: task
 title: Write the manual deploy-prod.yml with the actor guard (ADR-010, Gate 2
   decisions 1 and 2)
-status: backlog
+status: ready
 parent: AIAD-76
 labels:
   - devops
@@ -44,3 +44,5 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-11-11: Production sends the digests from the promote-staging run artifact; no separate Production package (ADR-014, PR #8 review round 3)
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-11: Open from the last PR #10 review (14:44 UTC): an expired or in-progress deploy record fails the Production deploy; the SHA Staging runs = head_sha of the newest successful deploy record on main (text fixed).
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: write the workflow now. The Production setup by IT Operations stays on the external item AIAD-216; the first Production run follows there.
+- 2026-12-09 (orchestrator): backlog -> ready

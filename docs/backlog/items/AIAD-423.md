@@ -3,7 +3,7 @@ key: AIAD-423
 type: bug
 title: "Connect dialog: TeamOS preselection, Finish after a failed window
   request and the test gaps"
-status: backlog
+status: ready
 parent: AIAD-366
 labels:
   - frontend
@@ -56,3 +56,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-423.md` · ≈110 lines · ≈0.5M
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (planner): the secret field autocomplete question is now tracked in the external item AIAD-435; token price 0.6M -> 0.5M (S, risk:medium rate)
+- 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
+- 2026-12-09 (orchestrator): backlog -> ready

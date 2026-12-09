@@ -3,7 +3,7 @@ key: AIAD-426
 type: task
 title: "External: Tech Lead decides the link target of the Admin empty state on
   the Clients page (REQ-030)"
-status: backlog
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -41,3 +41,5 @@ Source: PR #304 review, round 2 finding 1 and its `Tech Lead check:` line.
 
 ## Log
 - 2026-12-09 (planner): created
+- 2026-12-09 (orchestrator): Decision 2026-12-09: option (a), accept the current link to the Data sources page; no code change. Taken by the Orchestrator with its recommendation, under the Tech Lead's standing instruction of 2026-12-09 (decide without waiting). The Tech Lead can reopen this item.
+- 2026-12-09 (orchestrator): backlog -> done

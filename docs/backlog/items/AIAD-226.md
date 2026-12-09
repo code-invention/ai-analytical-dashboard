@@ -8,7 +8,6 @@ parent: AIAD-35
 labels:
   - backend
   - risk:high
-  - sprint-3
 estimate: S
 rank: 3360
 ---
@@ -34,3 +33,4 @@ Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-02
 - 2026-11-10 (planner): created
 - 2026-12-01 (planner): added dependency AIAD-276 (follow-up from the AIAD-270 reviews)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: Code Invention does not use Jira, and the need of the other tenants is not known yet. The item leaves sprint 3 (label removed) and stays in the backlog (Could).
