@@ -3,7 +3,7 @@ key: AIAD-443
 type: bug
 title: Share the standard dashboards at a tenant switch too, and delete only own
   rows in the share test teardown
-status: in_review
+status: done
 parent: AIAD-359
 labels:
   - backend
@@ -48,3 +48,4 @@ Brief: [docs/tasks/AIAD-443.md](../../tasks/AIAD-443.md) · Risk: risk:high (ten
 - 2026-12-09 (planner): backlog -> ready by hand: a bug with a brief and no open dependency; promote moves only tasks.
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
