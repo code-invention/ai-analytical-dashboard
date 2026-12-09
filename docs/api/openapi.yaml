@@ -336,12 +336,31 @@ paths:
               properties:
                 query: { $ref: "#/components/schemas/WidgetQuery" }
                 globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
+                tableFilter:
+                  type: string
+                  maxLength: 200
+                  description: >
+                    Case-insensitive "contains" over the cell text, as the browser table shows it
+                    (1.5, and 10 for 10.0). A null cell never matches.
+                sort:
+                  type: object
+                  additionalProperties: false
+                  required: [column]
+                  properties:
+                    column: { type: string, minLength: 1, maxLength: 64, description: Name of a result column }
+                    direction: { type: string, enum: [asc, desc], default: asc }
+              required: [query]
+      description: >
+        The file holds all rows of the query that match the filters, not one page. Grouping does not
+        change it. Text cells that start with = + - @ tab or CR get a leading apostrophe.
       responses:
         "200":
           description: CSV file
           content:
             text/csv:
               schema: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 
   /api/dashboards:
     get:
