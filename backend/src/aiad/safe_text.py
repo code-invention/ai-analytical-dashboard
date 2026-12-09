@@ -9,12 +9,13 @@ ELLIPSIS = "…"
 MAX_CELL_LENGTH = 200
 MAX_TEAM_ROWS = 100
 TEAM_FIELDS = ("role", "name", "responsibilities")
+_JOINERS = "‌‍"
 _DROPPED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 
 
 def _kept_joiner(text: str, i: int) -> bool:
     """A ZWJ or ZWNJ stays only between two non-space characters (emoji and some scripts)."""
-    if text[i] not in "‌‍" or i == 0 or i + 1 >= len(text):
+    if text[i] not in _JOINERS or i == 0 or i + 1 >= len(text):
         return False
     return not text[i - 1].isspace() and not text[i + 1].isspace()
 
@@ -32,11 +33,11 @@ def clean_section(value: Any, limit: int = MAX_SECTION_LENGTH) -> str | None:
     if not isinstance(value, str):
         return None
     text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    # Filter first, then decide each joiner on the filtered text, so a second pass changes nothing.
     text = "".join(
-        c
-        for i, c in enumerate(text)
-        if c == "\n" or unicodedata.category(c) not in _DROPPED or _kept_joiner(text, i)
+        c for c in text if c == "\n" or unicodedata.category(c) not in _DROPPED or c in _JOINERS
     )
+    text = "".join(c for i, c in enumerate(text) if c not in _JOINERS or _kept_joiner(text, i))
     lines = [
         ("  " if line.startswith("  ") and line.strip() else "") + line.strip()
         for line in text.split("\n")

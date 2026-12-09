@@ -309,11 +309,27 @@ async def test_req009_reconcile_reads_no_blocks_and_no_table_rows(
 @pytest.mark.req("REQ-077")
 @pytest.mark.parametrize(
     "value",
-    ["alex @ example.com", "alex@ example.com", "alex\uff20example.com", "alex\ufe6bexample.com"],
+    [
+        "alex @ example.com",
+        "alex@ example.com",
+        "alex\uff20example.com",
+        "alex\ufe6bexample.com",
+        "alex@@example.com",
+        "alex @@ example.com",
+        "ask alex@@example.com",
+        "@example.com",
+        "alex@",
+    ],
 )
 def test_req077_email_forms_with_spaces_and_other_at_signs_are_dropped(value: str) -> None:
     assert clean_cell(value) is None
     assert clean_cell(f"Ask {value} please") is None
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_a_cell_with_an_at_sign_is_dropped_and_the_other_cells_stay() -> None:
+    table = mapping.team_table([HEADER, _row("Lead", "alex@@example.com", "Delivery", "")], True)
+    assert table == [{"role": "Lead", "name": None, "responsibilities": "Delivery"}]
 
 
 def _mention(text: str, kind: str = "user") -> dict[str, Any]:

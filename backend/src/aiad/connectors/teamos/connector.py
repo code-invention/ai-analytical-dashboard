@@ -295,7 +295,7 @@ class TeamOsConnector:
                 header = isinstance(body, Mapping) and body.get("has_column_header") is True
                 if table_id is None or not header:
                     return None
-                # The API keeps the header and MAX_TEAM_ROWS rows: one more row proves the cut.
+                # The header row and MAX_TEAM_ROWS rows; the API keeps no more.
                 rows, _ = await self._read_blocks(
                     table_id, lenient=True, max_blocks=MAX_TEAM_ROWS + 1
                 )

@@ -43,6 +43,13 @@ def test_req077_the_function_is_idempotent() -> None:
     assert clean_section(once) == once
 
 
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("value", ["a\u200d\x07", "a\u200c\x07b\u200d\x00 c"])
+def test_req077_idempotent_when_a_dropped_character_hides_a_joiner_neighbour(value: str) -> None:
+    once = clean_section(value)
+    assert clean_section(once) == once
+
+
 @pytest.mark.req("REQ-005")
 def test_req005_one_very_long_word_keeps_most_of_the_text() -> None:
     out = clean_section("short " + "z" * 3000)
