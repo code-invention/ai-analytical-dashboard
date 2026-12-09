@@ -1,0 +1,48 @@
+---
+key: AIAD-423
+type: bug
+title: "Connect dialog: secret field autocomplete, TeamOS preselection, Finish
+  after a failed window request and the test gaps"
+status: backlog
+parent: AIAD-366
+labels:
+  - frontend
+  - risk:high
+  - sprint-3
+estimate: M
+rank: 2920
+---
+Environment: dev; `development` at 1f74a57 (AIAD-373 merged in PR #308); AIAD-374 at PR #315 head 4c7432f
+
+## Steps to reproduce
+1. Open the connect dialog for MOCO in Chrome. Paste an API key and select "Next".
+2. TeamOS: connect TeamOS, choose a database, close the dialog before step 4. Then select "Continue setup".
+3. Step 4: let `GET /api/admin/connectors/first-import-window` fail while the first import is already scheduled.
+
+## Expected / Actual
+1. Expected: the secret field has `autocomplete="off"`, as `docs/tasks/AIAD-373.md` line 15 says, or the change has a recorded reason. Actual: `frontend/src/features/data-sources/ConnectDialog.tsx` (about line 258) sets `autoComplete="new-password"`. Chrome's password manager then offers to save or to suggest a password. The test at `connect-dialog.test.tsx` (about line 115) accepts `off|new-password`, so it does not check the brief. Note: Chrome can offer to save a password field also with `off`.
+2. Expected: the saved TeamOS database is selected. Actual: `TeamosChoice.tsx` (PR #315, about line 24) starts `picked` as `undefined`, so the Admin must pick the database again. No data is at risk.
+3. Expected: "Finish" shows when the import is already scheduled, running or done, because "Finish" does not need the window. Actual: `FirstImportStep.tsx` (PR #315, about line 107) shows "Close" whenever the window query fails. The step then never counts as finished (`onClose(false)`).
+4. Test gaps: the server-422 test (`connect-dialog.test.tsx`, about lines 173-189) does not assert the focus on the first error field. `sync-import.test.tsx` has no row for a PUT 404 or a sync 422; both fall to the default message.
+5. Nit: `frontend/src/components/ui/card.tsx` (about line 38) spreads `headingProps` before the fixed `className`, so a `className` in `headingProps` is lost without a warning. Type it as `Omit<React.ComponentProps<'h2'>, 'className'>`.
+
+Fix direction:
+- Secret field: use `autoComplete="off"` and tighten the test to `off`. If the team keeps `new-password`, record the reason in the brief and in the PR body.
+- Start `picked` from the saved `projectsDatabaseId` when the list holds it.
+- Show "Finish" whenever the import is queued, whatever the state of the window query.
+- Add the 422 focus assertion and the two test rows.
+- Change the `headingProps` type.
+
+Severity: minor
+
+Linked story: AIAD-366, requirements: REQ-089, REQ-091, REQ-092, REQ-002, REQ-076
+
+Risk: risk:high (the credential entry UI, REQ-002 and REQ-089; the code reviews of PR #308 rate it risk:high) · Estimate: M · Sprint: 3 (main session 2026-12-09, under the Tech Lead's standing authority; the Tech Lead can move it)
+
+Source: PR #308 review, round 4 findings 1, 2 and 4, and round 3 finding 3; PR #315 review, round 4 findings 1, 2 and 3.
+
+## Dependencies
+- AIAD-374
+
+## Log
+- 2026-12-09 (planner): created

@@ -35,6 +35,7 @@
 - [ ] Given "Replace access" with a failing key, then the old access stays and the message shows (REQ-095).
 - [ ] Given "Pause sync", then the card says "Sync paused" and stays "Connected" (REQ-095).
 - [ ] Given "Remove access", then the warning says that the data stays and the card shows "Not connected" after the confirmation (REQ-095).
+- [ ] Given "Change what to sync" for Jira and a saved project that the Jira list no longer returns (archived or not readable), then the step names that project and lets the Admin remove it, behind the `RemovalWarning` confirmation; without that choice the save keeps it (REQ-091). Today `JiraChoice.tsx` (AIAD-374) always keeps such keys in the PUT, so the Admin cannot remove them. Added 2026-12-09 from the main-session review of PR #315.
 - [ ] Given a stopped reconcile, then Manage shows the counts per entity type and "Confirm the cleanup"; after the confirmation the confirm API is called once with the run ID (REQ-095, REQ-009).
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, each next to the matching crop of board 10 (template C), board 05 or board 06, with a short list of the differences and why. No waiver: a difference without a reason is a review finding.
 - [ ] The new route or dialog is in the axe-core suite of AIAD-187 (axe in Chromium; end-to-end tests in Chromium and Firefox) and has 0 serious or critical violations; a keyboard-only walk through every new control passes (REQ-076).
