@@ -3,7 +3,7 @@ key: AIAD-436
 type: task
 title: "Switch on Export CSV on dashboard table widgets: pass the global filters
   and test the download"
-status: in_progress
+status: in_review
 parent: AIAD-37
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3035
+pr: "361"
 ---
 ## Goal
 A Management user selects "Export CSV" on a table widget of a dashboard, and the browser saves a CSV file with the rows and columns of the widget and the current global filters (REQ-025, acceptance criterion 2), plus the table's own filter and sort (AIAD-193 decision: option (a)).
@@ -41,3 +42,5 @@ Requirements: REQ-025 (acceptance criterion 2), REQ-076 · Risk: risk:low (front
 - 2026-12-09 (orchestrator): Decision (PR #342 review round 1): the server owns one rule set for sort and filter, in backend/src/aiad/metrics/table_rules.py. REQUIRED here: the export request sends tableFilter and sort; DataTable.tsx sorts every column with one custom sort function (natural text, case-insensitive; numbers by value; null last in both directions); a frontend test uses the same example rows and expected order as the backend test. The Export CSV button stays hidden until this task.
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09 (frontend-engineer): PR #361
