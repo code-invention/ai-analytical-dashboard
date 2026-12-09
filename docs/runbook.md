@@ -144,7 +144,7 @@ Run the command once per environment after each deploy of a new tenant, and afte
 | `--set synthetic` (default) | The cases in `EVAL_CASES_DIR` (`*.yaml`), on the `eval` tenant. Needs the worker database password and `AI_PROVIDER`. |
 | `--set management` | The cases of each live tenant in `app.eval_case`. Without `--tenant` it needs the owner and worker database passwords. With `--tenant` it needs the worker and app passwords only. |
 | `--cases N` | Run the first N cases. `0` runs all of them (default). |
-| `--tenant T` | With `--set management`: only this tenant. It needs no owner password. |
+| `--tenant T` | With `--set management`: only this tenant. It needs no owner password. A tenant without cases (a typo, or a tenant that is not live) exits 1 with a message that holds the key only. |
 
 Exit codes:
 - `0`: the score is 90% or higher and no injection case failed.

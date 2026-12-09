@@ -274,6 +274,10 @@ async def _eval(set_name: SetName, limit: int | None, only_tenant: str | None) -
                 if set_name == "synthetic"
                 else await load_management(engine("worker"), tenant, limit)
             )
+            if not cases and only_tenant is not None:
+                # A named tenant is a typo or not live: fail, do not skip.
+                sys.stderr.write(f"no evaluation cases for tenant {tenant}\n")
+                return 1
             if not cases:
                 # No case set (AIAD-173) or a tenant without cases: skip loudly and write no
                 # run row. A bad case file raises ValueError and still fails the command.

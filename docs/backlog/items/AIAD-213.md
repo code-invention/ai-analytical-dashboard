@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-213.md](../../tasks/AIAD-213.md) · Requirements: REQ-08
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
 - 2026-12-09: PR #369
+- 2026-12-09 (orchestrator): Orchestrator decisions under the Tech Lead standing instruction of 2026-12-09 (PR #369): (1) no owner database password in the api or worker service; the live tenant keys are listed through the migrate service and the management evaluation runs per tenant in api; (2) the import replaces the cases of a tenant; (3) a named tenant without cases is an error (exit 1); (4) one PR of about 760 lines is accepted. For the Tech Lead in the sprint review.

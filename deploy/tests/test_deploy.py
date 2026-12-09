@@ -46,7 +46,7 @@ case "$*" in
   *"aiad data-status --help"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1 ;;
   *"aiad data-status"*) [[ "${STUB_DATA_CLI:-0}" == 1 ]] || exit 1; echo "${STUB_DATA_OUT-$DATA_OUT}" ;;
   *"aiad tenants live-keys"*) printf '%b' "${STUB_KEYS-t1\\n}" ;;
-  *"aiad eval --set management"*) echo "${STUB_EVAL_OUT_MANAGEMENT-management score 0.95 (10 cases)}" ;;
+  *"aiad eval --set management"*) cat >/dev/null; echo "${STUB_EVAL_OUT_MANAGEMENT-management score 0.95 (10 cases)}" ;;
   *"aiad eval"*) echo "${STUB_EVAL_OUT-synthetic score 0.90 (10 cases)}" ;;
 esac
 exit 0

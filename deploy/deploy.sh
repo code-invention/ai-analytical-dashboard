@@ -83,22 +83,24 @@ run_eval() {
 # has no owner password and runs the turns (app and worker roles, AI provider settings).
 TENANT_KEY_RE='^[A-Za-z0-9._-]{1,64}$'
 run_management_eval() {
-  local keys key rc=0
-  keys=$(docker compose run --rm -T migrate aiad tenants live-keys) || { echo "deploy: cannot list the live tenants" >&2; return 1; }
+  local keys key rc=0 tenant_keys=()
+  keys=$(docker compose run --rm -T migrate aiad tenants live-keys </dev/null) || { echo "deploy: cannot list the live tenants" >&2; return 1; }
   keys=${keys//$'\r'/}
   [[ -n "$keys" ]] || { echo "deploy: no live tenant to evaluate" >&2; return 1; }
   while IFS= read -r key; do
     [[ "$key" =~ $TENANT_KEY_RE ]] || { echo "deploy: unexpected tenant key line" >&2; return 1; }
   done <<<"$keys"
-  while IFS= read -r key; do
+  mapfile -t tenant_keys <<<"$keys"
+  for key in "${tenant_keys[@]}"; do
+    [[ -n "$key" ]] || continue
     eval_exec --set management --tenant "$key" || rc=1
-  done <<<"$keys"
+  done
   return "$rc"
 }
 
 eval_exec() { # aiad eval arguments
   local out
-  out=$(docker compose exec -T api aiad eval "$@") || { printf '%s
+  out=$(docker compose exec -T api aiad eval "$@" </dev/null) || { printf '%s
 ' "$out" >&2; return 1; }
   printf '%s
 ' "$out" >&2

@@ -360,13 +360,15 @@ def test_req080_a_named_tenant_runs_without_the_owner_role(
 
 
 @pytest.mark.req("REQ-080")
-def test_req080_a_named_tenant_without_cases_warns(
+def test_req080_a_named_tenant_without_cases_exits_1_with_the_key_only(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     harness = Harness(monkeypatch, tenants=[], without_cases=["ew-tec"])
-    assert cli.main(["eval", "--set", "management", "--tenant", "ew-tec"]) == 0
+    assert cli.main(["eval", "--set", "management", "--tenant", "ew-tec"]) == 1
     assert harness.evaluated == []
-    assert "eval skipped (tenant ew-tec)" in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.err == "no evaluation cases for tenant ew-tec\n"
+    assert captured.out == ""
 
 
 @pytest.mark.req("REQ-080")
