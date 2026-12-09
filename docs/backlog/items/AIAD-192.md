@@ -2,7 +2,7 @@
 key: AIAD-192
 type: task
 title: Add sort, filter, group and paging to table widgets with TanStack Table
-status: backlog
+status: in_progress
 parent: AIAD-37
 labels:
   - frontend
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-192.md](../../tasks/AIAD-192.md) · Requirements: REQ-02
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-09: backlog -> in_progress
