@@ -133,6 +133,7 @@ test('[REQ-026] a view-only dashboard shows no move or resize control', async ({
   await mockDashboard(page, false);
   await page.goto('/dashboards/d1');
   await expect(page.getByRole('heading', { level: 2, name: 'Hours billed' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('button')).toHaveCount(0);
+  // Only the drill-down value buttons (AIAD-195) may be in the grid; no layout control.
+  await expect(page.getByRole('region', { name: 'Dashboard widgets' }).getByRole('button', { name: /^(?!.*show records)/i })).toHaveCount(0);
   await expect(page.locator('.react-resizable-handle').first()).toBeHidden();
 });
