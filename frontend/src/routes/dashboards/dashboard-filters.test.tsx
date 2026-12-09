@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, configure, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -31,6 +31,10 @@ const result = (widgetId: string, filterNotes: string[]) => ({
   rows: [[7]],
   filterNotes,
 });
+
+// A re-query after a click waits for the network stub and a re-render; on a busy machine that passes the 1 s default (1244 ms seen).
+// Only this file waits longer.
+configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => setCsrfToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
