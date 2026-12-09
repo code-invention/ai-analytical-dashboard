@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from aiad.agent.fair_share import FairShareExceeded, FairShareLimiter
@@ -168,3 +170,31 @@ def test_req_081_retry_after_counts_the_other_tenant_leaving_the_window() -> Non
     assert err.value.retry_after == pytest.approx(5)
     clock.now += err.value.retry_after
     limiter.acquire("a", 20)
+
+
+@pytest.mark.req("REQ-081")
+def test_req_081_a_grant_leaves_the_window_at_exactly_the_window_length() -> None:
+    clock = FakeClock()
+    limiter = FairShareLimiter(100, clock=clock)
+    limiter.acquire("a", 100)
+    clock.now += 59.9
+    assert not _try(limiter, "a", 10)
+    clock.now += 0.1  # exactly 60.0 s after the grant: the `<=` edge in _expire
+    assert _try(limiter, "a", 100)
+
+
+@pytest.mark.req("REQ-081")
+def test_req_081_refusal_cost_does_not_grow_with_the_number_of_grants() -> None:
+    clock = FakeClock()
+    limiter = FairShareLimiter(5000, clock=clock)
+    tenants = [f"t{i}" for i in range(10)]
+    for i in range(5000):
+        clock.now += 0.001
+        limiter.acquire(tenants[i % 10], 1)
+    # Bound is loose on purpose: the old per-candidate rebuild needed over a minute for this
+    # load, the single sweep needs well under a second.
+    start = time.perf_counter()
+    for _ in range(200):
+        with pytest.raises(FairShareExceeded):
+            limiter.acquire("t0", 1)
+    assert time.perf_counter() - start < 2.0

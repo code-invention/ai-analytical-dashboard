@@ -18,8 +18,11 @@ its new share, so it cannot take the freed capacity.
 The limiter has no lock: call it from the event loop only, not from threads.
 """
 
+import heapq
+import math
 from collections import deque
 from collections.abc import Callable
+from itertools import groupby
 from time import monotonic
 
 WINDOW_SECONDS = 60.0
@@ -29,7 +32,7 @@ class FairShareExceeded(Exception):
     """The tenant is over its share while the provider budget is contended (HTTP 429)."""
 
     def __init__(self, tenant: str, retry_after: float) -> None:
-        super().__init__(f"tenant over its fair share; retry in {retry_after:.0f}s")
+        super().__init__(f"tenant over its fair share; retry in {math.ceil(retry_after)}s")
         self.tenant = tenant
         self.retry_after = retry_after
 
@@ -45,11 +48,20 @@ class FairShareLimiter:
         self._window = window
         self._grants: deque[tuple[float, str, int]] = deque()
         self._last_request: dict[str, float] = {}
+        # Running sums, so a call does not re-sum the grants.
+        self._by_tenant: dict[str, int] = {}
+        self._total = 0
 
     def _expire(self, now: float) -> None:
         horizon = now - self._window
         while self._grants and self._grants[0][0] <= horizon:
-            self._grants.popleft()
+            _, name, tokens = self._grants.popleft()
+            self._total -= tokens
+            left = self._by_tenant[name] - tokens
+            if left:
+                self._by_tenant[name] = left
+            else:
+                del self._by_tenant[name]
         for tenant in [t for t, seen in self._last_request.items() if seen <= horizon]:
             del self._last_request[tenant]
 
@@ -66,30 +78,43 @@ class FairShareLimiter:
         self._expire(now)
         self._last_request[tenant] = now
         share = self._limit / len(self._last_request)
-        mine = sum(t for _, name, t in self._grants if name == tenant)
-        total = sum(t for _, _, t in self._grants)
-        if mine + tokens > share or total + tokens > self._limit:
+        mine = self._by_tenant.get(tenant, 0)
+        if mine + tokens > share or self._total + tokens > self._limit:
             raise FairShareExceeded(tenant, self._retry_after(tenant, tokens, now))
         self._grants.append((now, tenant, tokens))
+        self._by_tenant[tenant] = mine + tokens
+        self._total += tokens
 
     def _retry_after(self, tenant: str, tokens: int, now: float) -> float:
-        """Lower bound: earliest time both rules hold if no new request arrives.
+        """Lower bound in seconds: earliest time both rules hold if no new request arrives.
 
-        Replays the two events that help the tenant, in time order: a grant leaves the window,
-        and the last request of another tenant leaves the window (n drops, the share rises).
-        The requesting tenant stays active.
+        It can be below 1 s and is never negative. The caller rounds the HTTP `Retry-After`
+        header up to whole seconds (AIAD-449).
+
+        One sweep over the two events that help the tenant, in time order: a grant leaves the
+        window, and the last request of another tenant leaves the window (n drops, the share
+        rises). The requesting tenant stays active. Cost O((G + T) log (G + T)).
         """
-        grants = list(self._grants)
-        others = {t: seen for t, seen in self._last_request.items() if t != tenant}
-        times = sorted(
-            {at + self._window for at, _, _ in grants} | {s + self._window for s in others.values()}
+        window = self._window
+        # Each event: (leave time, tenant, tokens); tokens is 0 for a last-request event.
+        grant_events = ((at + window, name, t) for at, name, t in self._grants)
+        other_events = sorted(
+            (seen + window, name, 0) for name, seen in self._last_request.items() if name != tenant
         )
-        for when in times:
-            horizon = when - self._window
-            kept = [g for g in grants if g[0] > horizon]
-            n = 1 + sum(1 for seen in others.values() if seen > horizon)
-            mine = sum(t for _, name, t in kept if name == tenant)
-            total = sum(t for _, _, t in kept)
+        mine = self._by_tenant.get(tenant, 0)
+        total = self._total
+        n = 1 + len(other_events)
+        events = heapq.merge(grant_events, other_events, key=lambda e: e[0])
+        for when, group in groupby(events, key=lambda e: e[0]):
+            for _, name, tok in group:
+                if tok:
+                    total -= tok
+                    if name == tenant:
+                        mine -= tok
+                else:
+                    n -= 1
             if mine + tokens <= self._limit / n and total + tokens <= self._limit:
-                return max(when - now, 1.0)
-        return self._window
+                return float(max(when - now, 0.0))
+        raise AssertionError(
+            "unreachable: with all events applied mine=0, total=0, n=1"
+        )  # pragma: no cover

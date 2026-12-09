@@ -29,6 +29,7 @@ A `FairShareLimiter` in the `api` process guards each provider call of a chat tu
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
 
 - The limiter has no lock: `acquire` runs only on the event loop (an `async` route; no sync route, no `run_in_threadpool`).
+- `FairShareExceeded.retry_after` is a lower bound in seconds and can be below 1: round the `Retry-After` header up to whole seconds, minimum 1.
 - `acquire` raises `ValueError` for `tokens > limit`. The wiring maps an oversized estimate to a defined response, not a 500: it caps the estimate at the limit (the provider budget is the hard bound) and logs a warning without content. Document this in the PR.
 
 ## Out of scope
