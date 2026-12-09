@@ -247,7 +247,7 @@ function ProjectMappingScreen() {
             {s.linkNoProject}
           </p>
         )}
-        <DataTable caption={s.unlinkedCaption} heads={[m.columnSource, m.columnRecord, m.columnActions]}>
+        <DataTable caption={s.unlinkedCaption} heads={[s.columnSource, m.columnRecord, m.columnActions]}>
           {unlinked.data?.map((record) => (
             <tr key={`${record.source}-${record.sourceId}`} className="border-t border-border-default">
               <td className="px-4 py-3">
