@@ -199,6 +199,7 @@ it('[REQ-057] Remove asks first, and Cancel sends no request and returns the foc
   const button = await rowButton();
   await userEvent.click(button);
   const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus();
   expect(within(dialog).getByText(`Page ${OTHER} comes off the list. AIAD imports the page again, with everything under it, at the next sync.`)).toBeInTheDocument();
   expect(deletes(fetchMock)).toHaveLength(0);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

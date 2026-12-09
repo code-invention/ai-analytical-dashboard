@@ -24,7 +24,7 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions
+from aiad.metrics import definitions, drilldown
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
@@ -175,3 +175,35 @@ async def export_csv(
         "Cache-Control": "no-store",
     }
     return Response(to_csv(names, rows), media_type="text/csv", headers=headers)
+
+
+class DrilldownBody(_Strict):
+    query: WidgetQuery
+    selected: UUID | None = None
+    globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
+
+
+@router.post("/drilldown", response_model=None)
+async def drill_down(
+    body: DrilldownBody, request: Request, context: ManagementContext, session: TenantSession
+) -> Response:
+    """The records behind a widget value: the dimension value selected, with the widget filters."""
+    g = body.globalFilters
+    filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
+    selected = str(body.selected) if body.selected else None
+    try:
+        drill = drilldown.build(body.query, context.tenant_id, filters, selected)
+    except CompileError as error:
+        return problem(422, "Drill-down not allowed", str(error), request.url.path)
+    rows = [list(r) for r in (await session.execute(text(drill.sql), drill.params)).all()]
+    limit = int(drill.params["limit"]) - 1
+    return JSONResponse(
+        {
+            "columns": drill.columns,
+            "rows": jsonable_encoder(rows[:limit]),
+            "truncated": len(rows) > limit,
+            "rowLimit": limit,
+            "filterNotes": drill.notes,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
