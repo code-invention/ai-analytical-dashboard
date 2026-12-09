@@ -2,11 +2,14 @@
 """AIAD registry clients and projects the Admin creates and maintains, synthetic data (REQ-017)."""
 
 import asyncio
+import threading
+import time
 
 import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.sql.elements import TextClause
 
 from admin.test_links import (  # noqa: F401
     CLIENT,
@@ -528,7 +531,6 @@ def test_req017_a_delete_that_starts_while_a_link_is_in_flight_waits_for_its_com
 ) -> None:
     _registry(migrated_url, "client", CLIENT, "Northwind Traders")
     _company(migrated_url, "h1", "Northwind Traders GmbH")
-    # A delete already past its source_ref delete can still leave an orphan row (AIAD-417).
     link, delete = _app_conn(migrated_url), _app_conn(migrated_url)
     try:
         assert link.execute(_LINK_SQL, {"i": CLIENT}).scalar_one() == 0
@@ -552,3 +554,194 @@ def test_req017_a_delete_that_starts_while_a_link_is_in_flight_waits_for_its_com
         link.close()
         delete.close()
     assert _sql(migrated_url, "SELECT count(*) FROM core.source_ref") == [(0,)]
+
+
+_DELETE_SQL = text("SELECT core.admin_delete_registry_record('client', CAST(:i AS uuid))")
+_DECIDE_SQL = text("SELECT core.admin_decide_link_suggestion(CAST(:i AS uuid), true)")
+_CREATE_SQL = text(
+    "SELECT out_code FROM core.admin_create_registry_record('client', NULL, 'hubspot', 'h1', NULL)"
+)
+
+
+def _suggest_pending(url: str, entity_id: str) -> str:
+    return str(
+        _sql(
+            url,
+            "INSERT INTO core.link_suggestion (tenant_id, entity_type, entity_id, source,"
+            " source_id, confidence, reason, status)"
+            " VALUES (:t, 'client', :e, 'hubspot', 'h1', 0.5, 'r', 'pending') RETURNING id::text",
+            t=A,
+            e=entity_id,
+        )[0][0]
+    )
+
+
+def _no_timeout(conn: Connection) -> Connection:
+    conn.execute(text("SET lock_timeout = 0"))
+    conn.commit()
+    return conn
+
+
+def _start(
+    conn: Connection, sql: TextClause, **params: str
+) -> tuple[threading.Thread, list[object]]:
+    """Run one call on its own thread; the result (or the error) lands in the list."""
+    out: list[object] = []
+
+    def run() -> None:
+        try:
+            out.append(conn.execute(sql, params).scalar_one())
+            conn.commit()
+        except Exception as error:  # noqa: BLE001 - the test reads the error
+            out.append(error)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread, out
+
+
+def _waits(thread: threading.Thread) -> bool:
+    thread.join(timeout=0.7)
+    return thread.is_alive()
+
+
+def _finish(thread: threading.Thread) -> None:
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+
+
+def test_req017_an_accept_and_a_link_of_one_record_end_with_one_link(
+    migrated_url: str, clean_rows: None
+) -> None:
+    _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+    _registry(migrated_url, "client", OTHER_CLIENT, "Other")
+    _company(migrated_url, "h1", "Northwind Traders GmbH")
+    suggestion = _suggest_pending(migrated_url, OTHER_CLIENT)
+    accept, link = _app_conn(migrated_url), _no_timeout(_app_conn(migrated_url))
+    try:
+        assert accept.execute(_DECIDE_SQL, {"i": suggestion}).scalar_one() == 0
+        thread, out = _start(link, _LINK_SQL, i=CLIENT)
+        assert _waits(thread)
+        accept.commit()
+        _finish(thread)
+    finally:
+        accept.close()
+        link.close()
+    assert out == [-2]
+    assert _sql(migrated_url, "SELECT entity_id::text FROM core.source_ref") == [(OTHER_CLIENT,)]
+
+
+def test_req017_a_create_from_a_source_record_and_a_link_end_with_one_link(
+    migrated_url: str, clean_rows: None
+) -> None:
+    _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+    _company(migrated_url, "h1", "Northwind Traders GmbH")
+    create, link = _app_conn(migrated_url), _no_timeout(_app_conn(migrated_url))
+    try:
+        assert create.execute(_CREATE_SQL).scalar_one() == 0
+        thread, out = _start(link, _LINK_SQL, i=CLIENT)
+        assert _waits(thread)
+        create.commit()
+        _finish(thread)
+    finally:
+        create.close()
+        link.close()
+    assert out == [-2]
+    assert _sql(migrated_url, "SELECT count(*) FROM core.source_ref") == [(1,)]
+
+
+def test_req017_an_accept_of_a_record_that_is_linked_already_returns_minus_3(
+    migrated_url: str, clean_rows: None
+) -> None:
+    _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+    _registry(migrated_url, "client", OTHER_CLIENT, "Other")
+    _company(migrated_url, "h1", "Northwind Traders GmbH")
+    conn = _app_conn(migrated_url)
+    try:
+        assert conn.execute(_LINK_SQL, {"i": CLIENT}).scalar_one() == 0
+        conn.commit()
+    finally:
+        conn.close()
+    # The link settled the suggestion; a fresh pending one for the same record is not accepted.
+    fresh = _suggest_pending(migrated_url, OTHER_CLIENT)
+    conn = _app_conn(migrated_url)
+    try:
+        assert conn.execute(_DECIDE_SQL, {"i": fresh}).scalar_one() == -3
+    finally:
+        conn.close()
+    assert _sql(migrated_url, "SELECT status FROM core.link_suggestion WHERE id = :i", i=fresh) == [
+        ("pending",)
+    ]
+
+
+def test_req017_a_delete_that_waits_for_a_link_removes_the_new_link_too(
+    migrated_url: str, clean_rows: None
+) -> None:
+    _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+    _company(migrated_url, "h1", "Northwind Traders GmbH")
+    link, delete = _app_conn(migrated_url), _no_timeout(_app_conn(migrated_url))
+    try:
+        assert link.execute(_LINK_SQL, {"i": CLIENT}).scalar_one() == 0
+        thread, out = _start(delete, _DELETE_SQL, i=CLIENT)
+        assert _waits(thread)
+        link.commit()
+        _finish(thread)
+    finally:
+        link.close()
+        delete.close()
+    assert out == [0]
+    assert _sql(
+        migrated_url, "SELECT count(*) FROM core.source_ref WHERE entity_id = :i", i=CLIENT
+    ) == [(0,)]
+
+
+def test_req017_a_link_and_a_delete_with_a_pending_suggestion_never_deadlock(
+    migrated_url: str, clean_rows: None
+) -> None:
+    engine = create_engine(migrated_url)
+    for _ in range(5):
+        _registry(migrated_url, "client", CLIENT, "Northwind Traders")
+        _registry(migrated_url, "client", OTHER_CLIENT, "Other")
+        _company(migrated_url, "h1", "Northwind Traders GmbH")
+        suggestion = _suggest_pending(migrated_url, CLIENT)
+        # The holder keeps the suggestion row busy, so the delete is queued before the link.
+        holder = engine.connect()
+        delete, link = _no_timeout(_app_conn(migrated_url)), _no_timeout(_app_conn(migrated_url))
+        try:
+            holder.execute(
+                text("UPDATE core.link_suggestion SET reason = 'x' WHERE id = CAST(:i AS uuid)"),
+                {"i": suggestion},
+            )
+            deleter, deleted = _start(delete, _DELETE_SQL, i=CLIENT)
+            time.sleep(0.4)
+            linker, linked = _start(link, _LINK_SQL, i=CLIENT)
+            time.sleep(0.4)
+            holder.commit()
+            _finish(deleter)
+            _finish(linker)
+        finally:
+            holder.close()
+            delete.close()
+            link.close()
+        assert deleted == [0]
+        assert linked == [-1]
+        for table in ("link_suggestion", "source_ref", "company", "client"):
+            _sql(migrated_url, f"DELETE FROM core.{table} WHERE tenant_id = :t", t=A)  # noqa: S608
+    engine.dispose()
+
+
+def test_req017_the_three_functions_keep_their_grants_and_definer_settings(
+    migrated_url: str,
+) -> None:
+    rows = _sql(
+        migrated_url,
+        "SELECT p.oid::regprocedure::text, has_function_privilege('aiad_app', p.oid, 'EXECUTE'),"
+        " has_function_privilege('public', p.oid, 'EXECUTE'), p.prosecdef, p.proconfig::text"
+        " FROM pg_proc p WHERE p.pronamespace = 'core'::regnamespace AND p.proname IN"
+        " ('admin_decide_link_suggestion', 'admin_create_registry_record',"
+        " 'admin_delete_registry_record') ORDER BY 1",
+    )
+    assert len(rows) == 3
+    for _, app, public, definer, config in rows:
+        assert (app, public, definer) == (True, False, True)
+        assert "search_path=pg_catalog, pg_temp" in config

@@ -7,7 +7,7 @@
 **Planned:** 2026-12-09 (planner, PR #327 review round 2): scope split out of AIAD-192 by the Orchestrator, because the export API does not exist until AIAD-193.
 
 ## Goal
-A Management user selects "Export CSV" on a table widget of a dashboard, and the browser saves a CSV file. The file holds the rows and columns of the widget with the current global filters of the dashboard (REQ-025, acceptance criterion 2), and with the table's own filter and sort if the AIAD-193 decision adds them to the export API.
+A Management user selects "Export CSV" on a table widget of a dashboard, and the browser saves a CSV file. The file holds the rows and columns of the widget with the current global filters of the dashboard (REQ-025, acceptance criterion 2), and with the table's own filter and sort (AIAD-193 decision: option (a), the export API takes them).
 
 ## Context
 - State after AIAD-192 (PR #326; read the merged code, the line numbers can move):
@@ -22,7 +22,8 @@ A Management user selects "Export CSV" on a table widget of a dashboard, and the
     - Append the link to `document.body` before `click()` and remove it after; Firefox does not start a download from a link outside the document in all versions.
     - Revoke the object URL later than 0 ms (for example after 1 second), so that the browser has read the file. The Firefox e2e run proves it.
     - The file name comes from the widget title. Replace each character that is not a letter, a digit, a space, `-` or `_` with `-`, and use `export` when the result is empty.
-  - The request body: send exactly what `docs/api/openapi.yaml` defines for `POST /api/query/export` after AIAD-193. If the AIAD-193 decision adds the table's text filter and sort to that body (see "Decision before start" in `docs/tasks/AIAD-193.md`), `DataTable` adds its current filter (`filter` state) and sort (`table.state.sorting`) to the request.
+  - The request body: send exactly what `docs/api/openapi.yaml` defines for `POST /api/query/export`. REQUIRED: `DataTable` adds its current filter (`filter` state, as `tableFilter`) and sort (`table.state.sorting`, as `sort` with `column` and `direction`) to the request.
+  - REQUIRED: one custom sort function sorts every column of `DataTable` and follows the rule set of `backend/src/aiad/metrics/table_rules.py` (the source of the rules; read its docstring): numbers by value, text in natural order and case-insensitive, null last in both directions, a boolean as the text "false" or "true". A frontend test uses the same example rows and expected order as `backend/tests/metrics/test_csv_export.py`, so that the screen and the file have one order (Orchestrator decision, PR #342 review round 1).
   - Tests:
     - `frontend/src/widgets/WidgetRenderer.test.tsx`: a table widget with `globalFilters` shows "Export CSV"; without `globalFilters` (the chat) it does not.
     - `frontend/src/widgets/DataTable.test.tsx`: the request body has the query, the global filters (and the table filter and sort, if the contract has them); a failed export shows the error alert; the file name rule.
@@ -47,7 +48,8 @@ A Management user selects "Export CSV" on a table widget of a dashboard, and the
 - [ ] Given a dashboard with a table widget and a client filter, when I select "Export CSV", then the browser saves `<title>.csv`, and the request holds the widget query and the same global filters as the dashboard query (REQ-025). Playwright, Chromium and Firefox.
 - [ ] Given a table in the chat (no `globalFilters`), then no "Export CSV" button shows.
 - [ ] Given a failed export (HTTP 500), then the table shows the error text and the button works again.
-- [ ] Given the export API takes the table filter and sort (AIAD-193 decision), then the request holds them (a `DataTable` test). Otherwise the PR body says "not in the contract".
+- [ ] REQUIRED: given a table filter and a sort, then the export request holds `tableFilter` and `sort` (a `DataTable` test).
+- [ ] REQUIRED: `DataTable` sorts every column with one custom sort function that follows `backend/src/aiad/metrics/table_rules.py` (natural text, numbers, null last in both directions); a Vitest test uses the same example rows and expected order as the backend test (REQ-025).
 - [ ] axe finds 0 serious or critical issues on the dashboard page (REQ-076).
 - [ ] Tests carry `REQ-025` in the Vitest and Playwright titles, so `node scripts/trace.mjs` links them; coverage >= 80% on changed lines.
 - [ ] End-to-end check: `cd frontend && npx playwright test e2e/screens/aiad-436.spec.ts` (or the file you used).
