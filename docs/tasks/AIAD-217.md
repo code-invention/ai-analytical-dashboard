@@ -23,6 +23,8 @@ A Locust (MIT) profile runs 50 users for 15 minutes (40 dashboard, 10 chat) agai
 - Synthetic data only in code, tests, fixtures and prompts (ADR-008, REQ-078). No real record, no secret, no `.env` value in the repository, logs or this PR.
 - One PR into `development`, Conventional Commits, under 400 changed lines; split and tell the Orchestrator if it grows.
 - Stack per ADR-001; no new runtime dependency outside the stack without a note in the PR; no GPL-3.0/AGPL-3.0/SSPL licences.
+- Decision 2026-12-09 (Orchestrator under the standing instruction of the Tech Lead, docs/plan.md): this task delivers the scripts, their documentation and a SHORT smoke run. It does not deliver the 15-minute run with 50 users against the Production stack. Agents never touch Production, no Staging stack exists yet, and a local 50-user run proves nothing. The full run is a go-live step for people (follow-up item, to be filed by the planner: "Run the AIAD-217 load test on the Production-like stack and record the result").
+- How each "Done when" line is met: p95 < 2 s and error rate < 1% (REQ-071, REQ-073): scripts and thresholds now, measured result by the full run before go-live. 1/3 fair share (REQ-081): contention scenario and pass rule now, measured result by the full run before go-live. Tests, end-to-end command and lint: now (see the PR body). No threshold is claimed as met before it is measured.
 
 ## Out of scope
 - Anything not named in the Goal; note it as a comment on the item instead.

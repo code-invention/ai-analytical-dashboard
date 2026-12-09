@@ -3,7 +3,7 @@ key: AIAD-217
 type: task
 title: Write the Locust load test and Playwright timing for dashboards, chat and
   fair share
-status: ready
+status: in_progress
 parent: AIAD-83
 labels:
   - qa
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-217.md](../../tasks/AIAD-217.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-09: backlog -> ready (dependencies done)
+- 2026-12-09 (qa-engineer): ready -> in_progress
+- 2026-12-09 (qa-engineer): Decision 2026-12-09 (Orchestrator under the standing instruction of the Tech Lead, docs/plan.md): AIAD-217 delivers the scripts, their documentation and a short smoke run. The 15-minute run with 50 users on the Production-like stack is a go-live step for people, because agents never touch Production and no Staging stack exists. Planner: please file a follow-up item 'Run the AIAD-217 load test on the Production-like stack and record the result (REQ-071, REQ-072, REQ-073, REQ-081)'. No threshold is claimed as met before it is measured. The perf scale of seed-synthetic already exists.
