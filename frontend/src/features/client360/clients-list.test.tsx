@@ -1,4 +1,4 @@
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
@@ -6,7 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const clients = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 1}`, name: `Client ${i + 1} GmbH` }));
 
@@ -79,13 +82,27 @@ it('[REQ-030] paginates 25 per page', async () => {
 });
 
 it('[REQ-030] the search pause does not send the user back to page 1 when the text did not change', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  stub(() => Response.json(clients(30)));
+  renderAt('/clients');
+  await screen.findByText('30 clients');
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  // Run past the 250 ms search pause: its timer must not reset the page.
+  await act(async () => {
+    vi.advanceTimersByTime(300);
+  });
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+});
+
+it('[REQ-030] a new search returns the list to page 1', async () => {
   stub(() => Response.json(clients(30)));
   renderAt('/clients');
   await screen.findByText('30 clients');
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-  // Wait past the 250 ms search pause: its timer must not reset the page.
-  await new Promise((resolve) => setTimeout(resolve, 400));
   expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search clients' }), 'Client');
+  expect(await screen.findByText('1–25 of 30')).toBeInTheDocument();
 });
 
 it('[REQ-030] shows the empty state with no clients and a no-match state for a search', async () => {

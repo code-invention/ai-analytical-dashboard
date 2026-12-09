@@ -1,8 +1,8 @@
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
 
@@ -57,6 +57,16 @@ function open(query: () => Promise<Response>) {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the dashboard route loads its modules, which takes seconds on a busy machine. One warm-up
+// render here gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  setCsrfToken('test-token');
+  open(async () => Response.json({ results: [result('w1', []), result('w2', [])] }));
+  await screen.findAllByText('7', {}, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-027] only the widget that cannot apply a filter shows the note', async () => {
   open(async () =>

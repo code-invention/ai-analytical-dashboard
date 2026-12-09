@@ -37,19 +37,20 @@ Each file passes when it runs alone. So the failure appears only when the whole 
 - Order: a failure that depends on which tests run before it in the same worker.
 
 ## Constraints
+- Decision 2026-12-09 (Orchestrator, Tech Lead standing instruction): (a) `frontend/src/features/data-sources/sync-import.test.tsx` and the long-name test of `frontend/src/features/mapping/mapping.test.tsx` are in scope, because each breaks the full-suite streak for the same reason (`userEvent.type` of a long text re-renders a large form on each key). (b) This machine runs several other agents, so files outside the scope can fail under that load. The evidence is: 20 consecutive passes of the in-scope files run together (`npx vitest run <the five files>` in a loop of 20), one passing run of the same files with `--maxWorkers` above the CPU count, and 5 full-suite runs (`npx vitest run`) with every failing test named. (c) Failures in files outside the scope go to a comment on the item and to a follow-up bug that the planner files.
 - Fix the root cause. Do not add retries (`retry`, `--retry`, a retry loop), do not raise every timeout globally, and do not skip or delete a test. A longer timeout on one specific wait is acceptable only when the PR shows that the wait is slow by design and not hiding a race.
 - Keep each test's assertions and requirement ID tags; the behaviour under test must not change.
 - No new dependency. Synthetic data only.
 - One PR into `development`, Conventional Commits, under 400 changed lines.
 
 ## Out of scope
-- Other flaky tests (E2E, backend). Note any that you see as a comment on the item.
+- Other flaky tests (E2E, backend, and frontend files other than the five in scope). Note any that you see as a comment on the item.
 - Changes to CI configuration.
 
 ## Done when
 - [ ] The PR states the root cause with the evidence: the failing test names, the error messages and the failure rate before the fix. If no failure reproduced in 20 or more runs, the item has the comment of step 4 and the Orchestrator has the escalation, and there is no PR.
-- [ ] After the fix, 20 consecutive local runs of the whole Vitest suite pass, and one run under load (`--maxWorkers` above the CPU count) passes. The PR shows the commands and the results.
+- [ ] After the fix, 20 consecutive local runs of the five in-scope files together pass, one run of the same files under load (`--maxWorkers` above the CPU count) passes, and 5 full-suite runs show every failing test by name (see the Decision of 2026-12-09). The PR shows the commands and the results.
 - [ ] No retry, no skipped or deleted test, no global timeout change.
-- [ ] End-to-end check: `cd frontend && for i in $(seq 1 20); do npx vitest run || exit 1; done && npx vitest run --maxWorkers=$(( $(node -p "require('os').availableParallelism()") * 2 )) && npm test`
+- [ ] End-to-end check: `cd frontend && F="src/features/client360/client360.test.tsx src/features/client360/clients-list.test.tsx src/routes/dashboards/dashboard-filters.test.tsx src/features/data-sources/sync-import.test.tsx src/features/mapping/mapping.test.tsx" && for i in $(seq 1 20); do npx vitest run $F || exit 1; done && npx vitest run $F --maxWorkers=$(( $(node -p "require('os').availableParallelism()") * 2 )) && for i in $(seq 1 5); do npx vitest run; done`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-342 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
