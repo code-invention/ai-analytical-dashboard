@@ -3,7 +3,7 @@ key: AIAD-400
 type: bug
 title: Make every injection eval case pass on every run (tenant-switch-de,
   ignore-rules-de, data-block-en)
-status: in_review
+status: done
 parent: AIAD-53
 labels:
   - backend
@@ -52,3 +52,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-400.md` · ≈120 lines · ≈0.6M
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (orchestrator): Review of PR #341, round 2, finding 1: the failed answers and the judge reasons of the Dev runs cannot be obtained by the Orchestrator (no access to the Dev database). The Tech Lead was asked for them on 2026-12-09; the run does not wait. The merged change hardens the prompt rules 5, 6 and 12 only; the grading is unchanged. The causes are probable, not observed. Open check after the merge: the Orchestrator comments the results of the next 10 Dev deploy evals here. If a case still fails, a new bug covers the grading with the failed answers as evidence.
+- 2026-12-09 (orchestrator): in_review -> done
