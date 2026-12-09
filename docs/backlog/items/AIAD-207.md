@@ -30,4 +30,4 @@ Brief: [docs/tasks/AIAD-207.md](../../tasks/AIAD-207.md) · Requirements: REQ-08
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
-- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09 (backend-engineer): in_progress -> in_review (PR #347)
