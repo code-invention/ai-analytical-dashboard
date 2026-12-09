@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
@@ -107,6 +107,39 @@ describe('Dialog', () => {
     );
     act(() => heading?.focus());
     expect(screen.getByRole('heading', { name: 'Step heading' })).toHaveFocus();
+  });
+
+  it('[REQ-076] a dialog opens with the focus on the heading, not on the close button', async () => {
+    render(<DialogHarness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByRole('heading', { name: 'Connect source' })).toHaveFocus();
+  });
+
+  it('[REQ-076] initialFocus moves the first focus to the control of the caller', async () => {
+    function WithField() {
+      const field = useRef<HTMLInputElement>(null);
+      return (
+        <Dialog open title="Rename" onRequestClose={() => {}} initialFocus={field}>
+          <input ref={field} aria-label="Name" />
+        </Dialog>
+      );
+    }
+    render(<WithField />);
+    expect(await screen.findByLabelText('Name')).toHaveFocus();
+  });
+
+  it('[REQ-076] the heading keeps the base focus ring and the body scrolls between a fixed header and footer', () => {
+    render(
+      <Dialog open title="Connect source" onRequestClose={() => {}} footer={<button>Next</button>}>
+        <p>Body text</p>
+      </Dialog>,
+    );
+    const heading = screen.getByRole('heading', { name: 'Connect source' });
+    expect(heading.className).not.toContain('outline');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+    expect(screen.getByText('Body text').parentElement?.className).toContain('overflow-y-auto');
+    expect(screen.getByRole('button', { name: 'Next' }).parentElement?.className).toContain('shrink-0');
   });
 
   it('[REQ-076] an open dialog has no axe violations', async () => {

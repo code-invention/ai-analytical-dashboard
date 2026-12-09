@@ -34,7 +34,7 @@ export function ExpandableText({
       <div
         id={id}
         ref={ref}
-        className={`whitespace-pre-line break-words text-body text-text-primary ${open ? "" : "line-clamp-4"}`}
+        className={`whitespace-pre-wrap break-words text-body text-text-primary ${open ? "" : "line-clamp-4"}`}
       >
         {text}
       </div>
