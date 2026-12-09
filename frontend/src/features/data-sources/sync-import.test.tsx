@@ -341,7 +341,7 @@ it('[REQ-091] [REQ-076] deselecting a saved Jira project shows the removal warni
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
-  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'] } }]);
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'], confirmRemoval: true } }]);
 });
 
 it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and shows no control for areas', async () => {
@@ -657,7 +657,7 @@ it('[REQ-091] a saved Jira project that the list does not return stays in the sa
   expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB', 'ZZZ'] } }]);
 });
 
-it('[REQ-091] deselecting a listed saved Jira project warns about it only; the unlisted saved key stays in the save', async () => {
+it('[REQ-091] [REQ-009] deselecting a listed saved Jira project warns about it only; the unlisted saved key stays in the save', async () => {
   const { writes } = setup([card('jira', { filters: { projects: ['ZZZ', 'AAA', 'BBB'] } })], {
     [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key !== 'TAL' }))),
     [PUT_JIRA]: ok({ reconcileQueued: true }),
@@ -670,7 +670,7 @@ it('[REQ-091] deselecting a listed saved Jira project warns about it only; the u
   expect(writes()).toEqual([]);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
   await within(dialog).findByText('The first import starts now.');
-  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB', 'ZZZ'] } }]);
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB', 'ZZZ'], confirmRemoval: true } }]);
 });
 
 it('[REQ-091] the Jira save is sorted: the same set in another click order sends the same list', async () => {

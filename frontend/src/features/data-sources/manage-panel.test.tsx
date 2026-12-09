@@ -261,7 +261,7 @@ it('[REQ-091] a saved Jira project that the list no longer returns stays in the 
   expect(api.calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ enabled: true, projects: ['AAA', 'OLD'] });
 });
 
-it('[REQ-091] the Admin removes an unlisted Jira project behind the removal warning', async () => {
+it('[REQ-091] [REQ-095] [REQ-009] the Admin removes an unlisted Jira project behind the removal warning and the PUT carries confirmRemoval', async () => {
   const api = jiraStep(['AAA', 'OLD']);
   const group = await screen.findByRole('group', { name: 'Saved projects that AIAD cannot list' });
   expect(group).toHaveAccessibleDescription(/archived or not readable/);
@@ -270,7 +270,7 @@ it('[REQ-091] the Admin removes an unlisted Jira project behind the removal warn
   expect(await screen.findByText(/AIAD removes the stored data of OLD/)).toBeInTheDocument();
   expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(false);
   await userEvent.click(screen.getByRole('button', { name: 'Save and remove' }));
-  await waitFor(() => expect(api.calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ enabled: true, projects: ['AAA'] }));
+  await waitFor(() => expect(api.calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ enabled: true, projects: ['AAA'], confirmRemoval: true }));
 });
 
 it('[REQ-058] a Connected source with a failed run shows the message of that run as the last error', async () => {
