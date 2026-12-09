@@ -1,0 +1,66 @@
+import { useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
+import { ApiError } from '@/api/client';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { prebuiltKey, usePrebuiltDashboards, useRetryPrebuiltDashboards } from './prebuilt-dashboards';
+import { dataSourcesStrings } from './strings';
+
+const s = dataSourcesStrings.standardDashboards;
+
+export function StandardDashboardsNotice({ tenantId }: { tenantId: string }) {
+  const state = usePrebuiltDashboards(tenantId);
+  const retry = useRetryPrebuiltDashboards(tenantId);
+  const client = useQueryClient();
+  // The button disappears when the state changes: focus moves to this container so keyboard users keep their place.
+  const container = useRef<HTMLDivElement>(null);
+  if (!state.data) return null;
+
+  const current = state.data.state;
+  // An unknown state falls through to the waiting text without polling. This is fine: the OpenAPI enum and the backend Literal agree.
+  const liveText = current === 'failed' ? '' : current === 'created' ? s.created : s.waiting;
+  // A 409 means a job was already open, not that this retry failed.
+  const retryFailed = retry.isError && !(retry.error instanceof ApiError && retry.error.status === 409);
+
+  const onRetry = () => {
+    if (retry.isPending) return;
+    retry.mutate(undefined, {
+      onSuccess: () => container.current?.focus(),
+      // The state is refetched by now: the button is gone unless the state is still failed.
+      onError: () => {
+        if (client.getQueryData<{ state: string }>(prebuiltKey(tenantId))?.state !== 'failed') container.current?.focus();
+      },
+    });
+  };
+
+  const notice =
+    current === 'created' ? (
+      <Alert role="group" status="success" icon={<CircleCheck className="size-4" />} title={s.created} />
+    ) : current === 'failed' ? (
+      <Alert
+        status="error"
+        icon={<CircleAlert className="size-4" />}
+        title={s.failed}
+        action={
+          <Button size="sm" variant="secondary" aria-disabled={retry.isPending} onClick={onRetry}>
+            {s.retry}
+          </Button>
+        }
+      >
+        {retryFailed && s.retryFailed}
+      </Alert>
+    ) : (
+      <Alert role="group" status="info" icon={<Info className="size-4" />} title={s.waiting} />
+    );
+
+  return (
+    <div ref={container} tabIndex={-1} className="mb-4">
+      {/* One live region that stays mounted: a change of its text is announced. The failed Alert has its own alert role. */}
+      <div role="status" data-testid="standard-dashboards-live" className="sr-only">
+        {liveText}
+      </div>
+      {notice}
+    </div>
+  );
+}

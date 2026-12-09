@@ -86,6 +86,15 @@ it('[REQ-030] shows the empty state with no clients and a no-match state for a s
   expect(await screen.findByRole('heading', { name: 'No client matches your search' })).toBeInTheDocument();
 });
 
+it('[REQ-030] the empty state link shows in the Admin empty state only, not for a search with no match', async () => {
+  stub(() => Response.json([]), ['admin']);
+  renderAt('/clients');
+  expect(await screen.findByRole('link', { name: 'Open Data sources' })).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search clients' }), 'zzz');
+  await screen.findByRole('heading', { name: 'No client matches your search' });
+  expect(screen.queryByRole('link', { name: 'Open Data sources' })).not.toBeInTheDocument();
+});
+
 it('[REQ-076] shows an error state with a retry button', async () => {
   let fail = true;
   stub(() => (fail ? new Response(null, { status: 500 }) : Response.json(clients(1))));
@@ -122,12 +131,12 @@ it('[REQ-030] keeps the page in range when a refetch shrinks the list while the 
   expect(screen.getAllByRole('row')).toHaveLength(4);
 });
 
-it('[REQ-030] the empty state tells an Admin to create clients from a data source, with no link and no TeamOS sync', async () => {
+it('[REQ-030] the empty state tells an Admin to create clients from a data source, with a link to Data sources and no TeamOS sync', async () => {
   stub(() => Response.json([]), ['admin']);
   renderAt('/clients');
   const body = await screen.findByText('No clients exist yet. You create clients from a data source.');
   expect(body).toBeInTheDocument();
-  expect(body.closest('div')?.querySelector('a')).toBeNull();
+  expect(body.closest('div')?.querySelector('a')).toHaveAttribute('href', '/admin/data-sources');
   expect(screen.queryByText(/TeamOS|sync/i)).toBeNull();
 });
 
