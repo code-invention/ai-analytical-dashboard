@@ -21,6 +21,7 @@ from sqlalchemy import text
 from starlette.background import BackgroundTask
 
 from aiad.agent.checkpointer import thread_id
+from aiad.agent.provider_gate import FIRST_CALL
 from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.auth.guards import ManagementContext
@@ -98,6 +99,81 @@ async def _with_proposals(
             except Exception as error:  # noqa: BLE001  # the stream must still end with done
                 logger.error("reading the pending proposal failed: %s", type(error).__name__)
         yield event
+
+
+_END = object()
+
+
+async def _start_pump(frames: AsyncIterator[str], lock: AsyncExitStack) -> AsyncIterator[str] | int:
+    """Run the whole turn in one task (the answer timeout binds to it) and wait for the limiter.
+
+    Returns the `Retry-After` seconds when the first provider call is refused; the turn task is
+    then closed and the lock released. Otherwise returns the body that reads the frames: the
+    response may start as soon as the first provider call is granted (REQ-081).
+    """
+    signal: asyncio.Future[int | None] = asyncio.get_running_loop().create_future()
+    queue: asyncio.Queue[object] = asyncio.Queue(maxsize=32)
+    sent = False
+    failure: list[Exception] = []
+
+    def resolve() -> None:
+        if not signal.done():
+            signal.set_result(None)
+
+    async def pump() -> None:
+        nonlocal sent
+        FIRST_CALL.set(signal)
+        try:
+            async for chunk in frames:
+                sent = True
+                await queue.put(chunk)
+                resolve()
+            await queue.put(_END)
+        except Exception as error:  # noqa: BLE001  # the body re-raises it, as the direct path does
+            failure.append(error)
+            await queue.put(_END)
+        finally:
+            resolve()
+
+    async def stop() -> None:
+        task.cancel()
+        await asyncio.wait({task})
+        # Shielded: a client disconnect cancels this task, and the lock must still go.
+        await asyncio.shield(lock.aclose())
+
+    task = asyncio.create_task(pump())
+    try:
+        refused = await signal
+        if refused is not None:
+            await stop()
+            return refused
+        if failure and not sent:
+            raise failure[0]
+    except BaseException:
+        await stop()
+        raise
+
+    async def body() -> AsyncIterator[str]:
+        try:
+            while (item := await queue.get()) is not _END:
+                yield str(item)
+            if failure:
+                raise failure[0]
+        finally:
+            await stop()
+
+    return body()
+
+
+def _too_many_requests(path: str, retry_after: int) -> Response:
+    response = problem(
+        429,
+        "Too many requests",
+        "The AI assistant is busy with other requests. Try again after the Retry-After time.",
+        path,
+    )
+    response.headers["Retry-After"] = str(retry_after)
+    return response
 
 
 def _json(row: Any) -> dict[str, Any]:
@@ -253,26 +329,36 @@ async def post_message(
     except BaseException:
         await lock.aclose()
         raise
-    timeout = request.app.state.settings.ai_answer_timeout_seconds
+    settings = request.app.state.settings
+    timeout = settings.ai_answer_timeout_seconds
+    gate = settings.ai_provider_tpm_limit is not None
+
+    async def turn_frames() -> AsyncIterator[str]:
+        opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
+        async with opened as turn:
+            events = run_events(
+                turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
+            )
+            async for chunk in sse_frames(_with_proposals(turn.graph, thread, session_id, events)):
+                yield chunk
 
     async def stream() -> AsyncIterator[str]:
         try:
-            opened = factory(context, dashboard_id=proposing) if proposing else factory(context)
-            async with opened as turn:
-                events = run_events(
-                    turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
-                )
-                async for chunk in sse_frames(
-                    _with_proposals(turn.graph, thread, session_id, events)
-                ):
-                    yield chunk
+            async for chunk in turn_frames():
+                yield chunk
         finally:
             # Shielded: a client disconnect cancels this task, and the lock must still go.
             await asyncio.shield(lock.aclose())
 
+    body_frames = stream()
+    if gate:
+        pumped = await _start_pump(turn_frames(), lock)
+        if isinstance(pumped, int):
+            return _too_many_requests(path, pumped)
+        body_frames = pumped
     # The task closes the lock when the response never starts (the generator never runs).
     return StreamingResponse(
-        stream(),
+        body_frames,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         background=BackgroundTask(lock.aclose),

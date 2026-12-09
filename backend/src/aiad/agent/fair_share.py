@@ -52,6 +52,10 @@ class FairShareLimiter:
         self._by_tenant: dict[str, int] = {}
         self._total = 0
 
+    @property
+    def limit(self) -> int:
+        return self._limit
+
     def _expire(self, now: float) -> None:
         horizon = now - self._window
         while self._grants and self._grants[0][0] <= horizon:
