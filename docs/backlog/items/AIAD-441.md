@@ -3,7 +3,7 @@ key: AIAD-441
 type: bug
 title: "Make the E2E grid drag test sturdy: read the resize handle only after
   the grid item stops moving"
-status: in_progress
+status: in_review
 parent: AIAD-38
 labels:
   - frontend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 2906.8
+pr: "359"
 ---
 Environment: CI, job `frontend`, step "End-to-end tests (Chromium and Firefox)"; `development` at 36cb95a5 and 43fe21bc (push CI), and the PR #329 head 8a85edd2. Each run passed on a rerun with the same code.
 
@@ -45,3 +46,4 @@ Replaces AIAD-328 (deleted in the planning PR of 2026-12-09): the same test and 
 - 2026-12-09 (planner): backlog -> ready
 - 2026-12-09 (planner): backlog -> ready by hand: a bug with a brief and no open dependency; promote moves only tasks.
 - 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
