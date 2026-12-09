@@ -318,7 +318,8 @@ it.each([
 });
 
 const openDialog = async (button: string) => {
-  await userEvent.click(await screen.findByRole('button', { name: button }));
+  // The first table render of a test waits for two loads and a router render: on a busy machine that passes the 1 s default (1413 ms in loop 8).
+  await userEvent.click(await screen.findByRole('button', { name: button }, { timeout: 5000 }));
   return screen.findByRole('dialog');
 };
 
@@ -352,7 +353,9 @@ it('[REQ-017] [REQ-076] an empty or long name shows a field error, keeps the dia
   expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(field).toHaveAccessibleDescription('Enter a name.');
   expect(field).toHaveFocus();
-  await userEvent.type(field, 'x'.repeat(201));
+  // One paste re-renders the form once; typing 201 characters re-renders it on every key and is slow on a busy machine.
+  await userEvent.click(field);
+  await userEvent.paste('x'.repeat(201));
   await userEvent.keyboard('{Enter}');
   expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
   expect(calls).toEqual([]);
