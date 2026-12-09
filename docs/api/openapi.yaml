@@ -1703,21 +1703,32 @@ paths:
     get:
       tags: [admin-audit]
       summary: Search the audit log of the tenant (REQ-055, REQ-056)
-      description: Admins without the Management role get metadata only (OQ-05).
+      description: >-
+        Newest first, keyset paging. Roles Admin or Management. The tenant comes from the session.
+        Without the Management role, content is always null (OQ-05); with it, content holds the
+        stored question, SQL, result summary or admin-change detail. A from or to without a time
+        zone is a 422, and so is a bad cursor.
       parameters:
         - { name: userId, in: query, schema: { type: string } }
         - { name: tool, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
-          description: Audit entries
+          description: One page of audit entries
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/AuditEvent" }
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEvent" }
+                  nextCursor: { type: [string, "null"] }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { description: A filter, the limit or the cursor is not valid }
 
   /api/admin/onboarding-checklist:
     get:
@@ -2335,7 +2346,7 @@ components:
         id: { type: string, format: uuid }
         at: { type: string, format: date-time }
         userId: { type: string }
-        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection] }
+        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection, admin_change] }
         tool: { type: [string, "null"] }
         tokensIn: { type: integer }
         tokensOut: { type: integer }
