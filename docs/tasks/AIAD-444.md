@@ -21,7 +21,7 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
   4. Run `deploy/backup.sh` against the source stack. Check that every object in the bucket is `age`-encrypted (header `age-encryption.org/v1`) and that no plain dump is in the work directory.
   5. Stop the source stack, run `deploy/restore.sh <today>`, and compare the table list and the row count per table of `app`, `core` and `raw` with the source counts saved in step 2. Print the JSON line of the restore.
   6. Remove every container, volume and network that the script made.
-- CI: in `.github/workflows/ci.yml` (line 59, step "Lint deploy scripts (shellcheck)"), change the command to `shellcheck deploy/*.sh deploy/db-init/*.sh deploy/tests/*.sh`. If CI fails on the info note SC2016 at `restore.sh` lines 40-41, add `# shellcheck disable=SC2016` above those lines with a reason (the single quotes are on purpose). If shellcheck reports a finding in `deploy/db-init/01-roles.sh`, fix it without a change of behaviour, or disable that one rule with a reason. `.github/` is an always-check path, not a Tech Lead merge path. The agent token has no Workflows permission: commit the change locally, and the main session pushes the branch.
+- CI: in `.github/workflows/ci.yml` (line 59, step "Lint deploy scripts (shellcheck)"), change the command to `shellcheck deploy/*.sh deploy/db-init/*.sh deploy/tests/*.sh`. If CI fails on the info note SC2016 at `restore.sh` lines 40-41, add `# shellcheck disable=SC2016` above those lines with a reason (the single quotes are on purpose). If shellcheck reports a finding in `deploy/db-init/01-roles.sh`, fix it without a change of behaviour, or disable that one rule with a reason. `.github/` is an always-check path, not a Tech Lead merge path. The agent token has no Workflows permission: commit the change locally, and the Tech Lead pushes the branch (ADR-014).
 - Running the dry run in CI is out of scope (see below). The evidence is a local run.
 - Read first: `CLAUDE.md`, `project/project.yaml`; the `engineering-standards` skill; the AIAD-215 brief (`docs/tasks/AIAD-215.md`). Requirement text: `docs/requirements.md`, `### REQ-061`, `### REQ-074`, `### REQ-063`.
 
@@ -44,5 +44,5 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
 - [ ] The CI shellcheck step checks every `deploy/*.sh`, `deploy/db-init/*.sh` and `deploy/tests/*.sh` file and passes.
 - [ ] `docs/runbook/backup-restore.md` names the dry run in one short section (how to run it, what it proves).
 - [ ] End-to-end check: `bash deploy/tests/dry-restore.sh`
-- [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014). The main session pushes the branch (workflow file).
+- [ ] Lint and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014). The Tech Lead pushes the branch (workflow file, ADR-014).
 - [ ] Item AIAD-444 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
