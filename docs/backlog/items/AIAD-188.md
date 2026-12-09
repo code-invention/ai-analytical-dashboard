@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-188.md](../../tasks/AIAD-188.md) · Requirements: REQ-04
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-01 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (orchestrator): Tech Lead 2026-12-09: the Claude and GitHub connectors are not needed now (no-go for now). AIAD-189 and AIAD-190 leave sprint 3 and stay in the backlog. This item stays open until the Tech Lead decides go or a change request defers REQ-044 and REQ-045.

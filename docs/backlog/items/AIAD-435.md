@@ -3,7 +3,7 @@ key: AIAD-435
 type: task
 title: "External: Tech Lead decides the autocomplete value of the secret field
   in the connect dialog (off or new-password)"
-status: backlog
+status: done
 parent: AIAD-366
 labels:
   - frontend
@@ -40,3 +40,5 @@ Requirements: REQ-002, REQ-089 · Risk: risk:low (a decision; a code change afte
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): item body written; linked from AIAD-423; no brief (external decision)
+- 2026-12-09 (orchestrator): Decision 2026-12-09: option (a), keep new-password. Taken by the Orchestrator with its recommendation, under the Tech Lead's standing instruction of 2026-12-09 (decide without waiting). AIAD-423 makes the test assert new-password only and records the reason in docs/tasks/AIAD-373.md. The Tech Lead can reopen this item.
+- 2026-12-09 (orchestrator): backlog -> done

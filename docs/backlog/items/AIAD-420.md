@@ -3,7 +3,7 @@ key: AIAD-420
 type: bug
 title: "Client mapping: keep the focus and show the right message after a failed
   Create client"
-status: backlog
+status: ready
 parent: AIAD-29
 labels:
   - frontend
@@ -52,3 +52,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-420.md` · ≈170 lines · ≈1.0M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
+- 2026-12-09 (orchestrator): backlog -> ready
