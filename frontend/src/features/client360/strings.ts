@@ -78,6 +78,7 @@ export const clientListStrings = {
   paginationLabel: 'Clients pagination',
   emptyTitle: 'No clients yet',
   emptyBodyAdmin: 'No clients exist yet. You create clients from a data source.',
+  emptyLinkAdmin: 'Open Data sources',
   emptyBody: 'No clients exist yet. An Admin creates the clients from the data sources.',
   noMatchTitle: 'No client matches your search',
   noMatchBody: 'Check the spelling or search for a shorter name.',
