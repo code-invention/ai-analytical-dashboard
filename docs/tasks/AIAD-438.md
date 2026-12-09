@@ -9,6 +9,9 @@
 ## Decisions before start
 This task follows the decisions of AIAD-437 ("Decisions before start", points 1 to 4: what "large" means, where the parameters live, grouping in server mode, timing). Read them in the log of item AIAD-437 before you start. This brief assumes the recommended options; if the log says otherwise, stop and ask the Orchestrator.
 
+## Rules of sort and filter
+The server mode reuses the rule set of `backend/src/aiad/metrics/table_rules.py` (AIAD-193, shared function, PR #342): the browser sort of AIAD-436 and the server sort give one order.
+
 ## Goal
 A table widget with a large result sorts, filters and pages through the query API. The user sees the same controls as for a small table, the global filters stay, and the browser never holds the full large result.
 
