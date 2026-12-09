@@ -49,6 +49,8 @@ export const mappingStrings = {
   created: (name: string) => `Client ${name} is created and linked.`,
   alreadyLinked: 'Another Admin linked this record already. The lists are up to date now.',
   nameTaken: 'A client has this name already. The lists are up to date now.',
+  recordGone: 'This record does not exist anymore. The lists are up to date now.',
+  recordRejected: 'AIAD cannot create a client from this record.',
   linkToClient: 'Link to a client',
   linkLabel: (record: string) => `Link to a client for ${record}`,
   linkNoClient: 'Create a client first. Then you can link a record to it.',

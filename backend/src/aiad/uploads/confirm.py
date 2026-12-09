@@ -171,8 +171,12 @@ async def _load(
     )
     if claimed.first() is None:
         raise _Conflict
-    kept = [(c.index, c.name, c.type) for c in sorted(body.columns, key=lambda c: c.index)]
-    keep = [(i, n, t) for i, n, t in kept if n is not None and t is not None]
+    # A dropped column never contributes a name, a type or a value, whatever else it carries.
+    keep = [
+        (c.index, c.name, c.type)
+        for c in sorted(body.columns, key=lambda c: c.index)
+        if not c.drop and c.name is not None and c.type is not None
+    ]
     name = f"{row.file_name.rsplit('.', 1)[0][:80]} ({str(row.id)[:8]})"
     columns = [{"name": n, "type": t} for _, n, t in keep]
     stored = json.dumps({"columns": columns})
@@ -217,7 +221,7 @@ async def confirm_mapping(
     try:
         async with tenant_session(request.app.state.engine, context) as session:
             total = await _load(session, context, row, body, path, dataset_id)
-    except _Conflict:
+    except (_Conflict, FileNotFoundError):  # the claim rolled back with the transaction
         return _gone(instance)
     except DBAPIError as error:
         if getattr(error.orig, "sqlstate", None) != _NOT_FOUND:

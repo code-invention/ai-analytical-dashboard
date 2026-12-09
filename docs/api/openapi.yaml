@@ -910,8 +910,15 @@ paths:
       summary: Confirm the mapping; loads the rows and deletes the original (REQ-047, REQ-077)
       description: >
         One entry per source column. The rows load in one transaction without the dropped
-        columns, then the original file is deleted. A second confirm answers 409. A cell that does not fit its type loads as null. An integer
-        loads exactly; a number loads as a decimal value. A text with `_` is not a number. A
+        columns, then the original file is deleted. A second confirm answers 409. A cell that
+        does not fit its type loads as null. An integer
+        stays exact inside the signed 64-bit range (outside it the cell is null); a number is
+        stored as a double-precision value (about 15 significant digits). A text such as `1,000`, `1.000` or `12.345.678` is
+        ambiguous (a thousands separator or a decimal mark) and loads as null; a plain `1,5` is a
+        decimal comma. A dropped column (`drop: true`) is never stored, whatever name or type it
+        carries. A cell of more than 64
+        characters is not a number. A date must match the whole text (`yyyy-mm-dd` or
+        `dd.mm.yyyy`, with an optional time); other text is null. A text with `_` is not a number. A
         decimal comma (`3,5`) counts as 3.5 when the text has a comma and no dot; a text with
         both separators (`1.000,5`) loads as null.
         With `replaceDatasetId` the confirm replaces all rows and the mapping of that dataset in the

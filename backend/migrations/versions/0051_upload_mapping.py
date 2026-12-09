@@ -31,6 +31,13 @@ _REQUIRE = """
     RAISE EXCEPTION 'role management required' USING ERRCODE = '42501';
   END IF;"""
 
+# The confirm claims the upload (status loaded, dataset_id set) in the same transaction first.
+_CLAIMED = """  IF NOT EXISTS (SELECT 1 FROM app.upload
+                 WHERE tenant_id = v_tenant AND dataset_id = p_id
+                 AND status = 'loaded' AND file_deleted_at IS NULL) THEN
+    RAISE EXCEPTION 'dataset is not the dataset of a claimed upload' USING ERRCODE = '42501';
+  END IF;"""
+
 _CREATE = f"""
 CREATE FUNCTION core.create_upload_dataset(p_id uuid, p_name text, p_mapping jsonb)
 RETURNS void
@@ -39,6 +46,7 @@ AS $$
 DECLARE
   v_tenant text := NULLIF(current_setting('app.tenant_id', true), '');
 BEGIN{_REQUIRE}
+{_CLAIMED}
   INSERT INTO core.dataset (id, tenant_id, name, mapping)
     VALUES (p_id, v_tenant, p_name, p_mapping);
 END
@@ -59,9 +67,10 @@ BEGIN{_REQUIRE}
                 WHERE jsonb_typeof(e) IS DISTINCT FROM 'object') THEN
     RAISE EXCEPTION 'rows must be a JSON array of objects' USING ERRCODE = '22023';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM app.upload
-                 WHERE tenant_id = v_tenant AND dataset_id = p_dataset) THEN
-    RAISE EXCEPTION 'dataset is not the dataset of an upload' USING ERRCODE = '42501';
+{_CLAIMED.replace("p_id", "p_dataset")}
+  IF EXISTS (SELECT 1 FROM core.dataset_row
+             WHERE tenant_id = v_tenant AND dataset_id = p_dataset AND row_number > p_start) THEN
+    RAISE EXCEPTION 'rows after p_start exist already' USING ERRCODE = '23505';
   END IF;
   INSERT INTO core.dataset_row (tenant_id, dataset_id, row_number, data)
     SELECT v_tenant, p_dataset, p_start + t.n::integer, t.e
