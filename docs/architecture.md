@@ -483,6 +483,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Upload column mapping (the column names the user chose; a dropped column keeps only its position; a header can name a person) | Management user | `app.upload` (`mapping`), `core.dataset` (`mapping`) | Management of the tenant | Row kept as a record; the dataset follows the rows |
 | App user: Entra object ID, name, email, roles | Entra ID | `app.user_account` | Admin and Management of the tenant (audit filter; name as metric approver) | While the user has an AIAD group + 12 months |
 | Dashboard title (free text, may name a person or client) | Management user | `app.dashboard` (`title`) | Owner and the Management users it is shared with, view only (REQ-033) | Until the owner deletes the dashboard; removed with the owner account |
+| Failed-sync alert record (tenant, source, error class, time and send status; the class name only, never message text) | AIAD | `app.alert_log` (one row per tenant and source; the mail to IT Operations holds the same three values) | nobody but the worker (system); IT Operations through the alert mail | Row kept as the last alert of the connector; replaced by the next alert |
 | Session record (hashed ID, user, active tenant, timestamps) | AIAD | `app.web_session` | nobody (system) | Deleted at expiry |
 | OAuth `state` (hash of the state, hashed session ID, tenant, time) | AIAD | `app.oauth_state` | nobody (system) | Deleted at use; with its session (logout, tenant switch, session deletion; foreign key with ON DELETE CASCADE); after 10 minutes by the daily retention job (`app.purge_oauth_state()`) or at the next start in the tenant, whichever comes first (ADR-009 Amendment 2026-12-07, item 6) |
 | Notion user who approves the OAuth access (`owner` in the token response: name, avatar, possibly email) | Notion | Not stored: the callback drops it in memory and never logs it | nobody | Not stored |
@@ -505,7 +506,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 - **Logs:** structured JSON to stdout (structlog), one correlation ID per request (`X-Request-ID` from `web`, passed to jobs and audit entries), no PII and no secrets (redaction filter). Docker json-file driver with rotation.
 - **Health (REQ-062):** `GET /health` through `web` → `api`: 200 if the API answers and `SELECT 1` on `db` succeeds within 2 s; otherwise 503. The body is `{"status":"ok"}` only, with no versions or data.
 - **Business telemetry in the database (no extra tool in v1):** `app.sync_run` (sync overview, freshness report, REQ-058, REQ-075), `app.audit_event` (AI usage, latency, cost, REQ-059), `app.eval_run` (quality trend, REQ-080). Langfuse stays optional after v1.
-- **Alerts (REQ-063, OQ-27):** email to IT Operations through an EU mail service. Disk ≥ 80% and container restarts: IT Ops host monitoring (Docker events). Failed sync runs and failed backups: the worker or the backup script sends the alert, at most one per connector per hour, with tenant, source and error class (no record content). Uptime check on each `/health` (Dev and Staging from the office network).
+- **Alerts (REQ-063, OQ-27):** email to IT Operations through an EU mail service. Disk ≥ 80% and container restarts: IT Ops host monitoring (Docker events). Failed sync runs and failed backups: the worker or the backup script sends the alert, at most one per connector per hour (the row of `app.alert_log`, claimed in one atomic upsert), with tenant, source and error class (no record content). A failed send marks the row `failed`, so the next failure retries; a send never fails the run. Uptime check on each `/health` (Dev and Staging from the office network).
 
 ## 11. Deployment topology and CI/CD
 
@@ -600,7 +601,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `BACKFILL_QUIET_HOURS` | | `08:00-18:00` (OQ-14) |
 | `SOURCE_QUOTA_SHARE` | | 0.5 (OQ-14) |
 | `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 each; at least 1 (the app refuses 0 or less at start). The daily job (03:30 `SCHEDULER_TIMEZONE`) calls `app.purge_audit(days)` and `app.purge_chat_sessions(days)`. Chat age is the last activity (`updated_at`). |
-| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27) |
+| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27). Alerts stay off while `SMTP_HOST`, `ALERT_EMAIL_TO` or `ALERT_EMAIL_FROM` is empty. `SMTP_PORT` blank: 587 with `SMTP_USER`, else 25; 465 uses TLS; a login always uses STARTTLS. |
 | `SMTP_PASSWORD` | S | |
 | `EVAL_SMOKE_CASES` | | 10 in Dev, 0 (= full) elsewhere |
 

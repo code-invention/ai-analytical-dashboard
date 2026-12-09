@@ -28,7 +28,13 @@ def source(migrated_url: str) -> Iterator[str]:  # noqa: F811
     yield name
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
-        for table in ("raw.record", "app.sync_run", "app.sync_cursor", "app.connector"):
+        for table in (
+            "raw.record",
+            "app.sync_run",
+            "app.sync_cursor",
+            "app.alert_log",
+            "app.connector",
+        ):
             conn.execute(text(f"DELETE FROM {table} WHERE source = :s"), {"s": name})  # noqa: S608
     engine.dispose()
 
