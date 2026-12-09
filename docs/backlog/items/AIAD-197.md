@@ -38,3 +38,4 @@ Brief: [docs/tasks/AIAD-197.md](../../tasks/AIAD-197.md) · Requirements: REQ-04
 - 2026-11-11 (orchestrator): risk:medium -> risk:high; masking, confirm/save, dropped-column and file-deletion checks added (AIAD-230, PR #6 review finding 1)
 - 2026-12-09: backlog -> ready (dependencies done)
 - 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (orchestrator): Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md): (1) the task gets migration 0051, which the brief did not name; (2) one PR above the 400-line target; (3) the mapping proposal checks the AI cost cap before the model call; when the cap is reached it returns the default mapping with a note.
