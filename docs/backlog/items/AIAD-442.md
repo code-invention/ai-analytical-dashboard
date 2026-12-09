@@ -4,7 +4,7 @@ type: bug
 title: "Manage panel: clear an old error in the confirm steps, Escape cancels
   only the confirm step, keep Close in view and off while busy, refresh the run
   list"
-status: in_review
+status: done
 parent: AIAD-360
 labels:
   - frontend
@@ -55,3 +55,4 @@ Brief: [docs/tasks/AIAD-442.md](../../tasks/AIAD-442.md) · Risk: risk:high (UI 
 - 2026-12-09 (planner): Risk raised to risk:high in the item and the brief: the confirm steps remove credentials and confirm a data deletion, and REQ-095 is risk:high; the brief now uses the WCAG wording of AIAD-382 (PR #345 review, findings 1 and 7).
 - 2026-12-09 (frontend-engineer): Design artifact: list of design.url worked (board files are .dc.html), but the board text is not readable as images here. Built from the board PNG files in docs/design/boards and the existing components; no new style (Orchestrator decision, standing instruction 2026-12-09, docs/plan.md).
 - 2026-12-09 (frontend-engineer): ready -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
