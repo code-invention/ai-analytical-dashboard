@@ -122,3 +122,31 @@ export const projectStrings = {
   linkInvalid: 'AIAD cannot link this source project. Choose a project and try again.',
   linkRecordGone: 'This source project does not exist anymore. The lists are up to date now.',
 };
+
+export const peopleStrings = {
+  title: 'Map people',
+  meta: 'AIAD links people across Entra ID, MOCO and Jira by email. Set the identities of a person by hand when the match fails.',
+  listTitle: 'Unmatched people',
+  caption: 'People with an identity in fewer than two sources',
+  empty: 'No unmatched people',
+  emptyBody: 'Every person has identities in at least two sources.',
+  loadFailedTitle: 'Could not load the unmatched people.',
+  columnName: 'Name',
+  columnEmail: 'Email',
+  columnSources: 'Linked sources',
+  noSources: 'None',
+  setIdentities: 'Set identities',
+  setLabel: (name: string) => `Set identities for ${name}`,
+  dialogIntro: (name: string) =>
+    `Enter the ID of ${name} in each source. Leave a field empty to skip that source. A save replaces the earlier manual links of this person. Enter every ID again, also for a source that is already linked.`,
+  currentSources: (sources: string) => `Sources linked now: ${sources}.`,
+  noEmail: 'No email',
+  idLabel: (source: string) => `${source} ID`,
+  idRequired: 'Enter at least one ID.',
+  idTooLong: 'Use at most 200 characters.',
+  save: 'Save identities',
+  cancel: 'Cancel',
+  saved: (name: string) => `The identities of ${name} are saved.`,
+  gone: 'This person does not exist anymore. The list is up to date now.',
+  unknown: 'AIAD does not know one of these IDs yet. Check the IDs. Try again after the next sync.',
+};
