@@ -2,7 +2,7 @@
 key: AIAD-456
 type: bug
 title: Make the full Vitest suite stable under load
-status: in_progress
+status: in_review
 parent: AIAD-358
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3410
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/410
 ---
 Environment: local `npx vitest run` in `frontend/` on a loaded Windows host (other agents run test suites at the same time); `development` after PR #356 (AIAD-342, merge 7025f4fe). CI does not show these failures.
 
@@ -51,3 +52,4 @@ Source: PR #356 (AIAD-342) body, its review and its `Tech Lead check:` line; PR 
 - 2026-12-10 (planner): retitled (was "Flaky local Vitest files outside the AIAD-342 scope ..."), label `sprint-3`, rank 3410, brief written, scope widened to the 17 tests in 11 files of the PR #356 evidence (planner round 3, 2026-12-10)
 - 2026-12-10 (planner): backlog -> ready
 - 2026-12-10: ready -> in_progress
+- 2026-12-10: in_progress -> in_review
