@@ -2,7 +2,7 @@
 key: AIAD-438
 type: task
 title: "Table widgets: use the server-side sort, filter and paging for large results"
-status: ready
+status: in_progress
 parent: AIAD-37
 labels:
   - frontend
@@ -41,3 +41,5 @@ Note (2026-12-09, orchestrator): the server mode reuses the sort and filter rule
 - 2026-12-09 (orchestrator): Note: the server mode reuses the sort and filter rules of backend/src/aiad/metrics/table_rules.py (AIAD-193, PR #342).
 - 2026-12-09: backlog -> ready (dependencies done)
 - 2026-12-09 (planner): From the PR #376 review (finding 3, info): without paging parameters the API returns at most 1,000 rows with truncated: true and totalRows; until this task lands, useDashboardQuery ignores both, so rows after the first 1,000 are dropped without notice. This task also shows that state. The CSV export does not use the server order yet (PR #376 decision).
+- 2026-12-10 (frontend-engineer): ready -> in_progress
+- 2026-12-10 (frontend-engineer): Design compared (Tech Lead rule 2026-12-10): Artifact 920e08f9 files project/States.dc.html (disabled input: bg-subtle, text-disabled, border-subtle, not-allowed; loading shows aria-busy), project/Dashboards.dc.html (table widget: header, row height, mono numbers, pager), project/Components.dc.html (read; saved locally, table and pager already match the existing components). Server mode uses the same controls as browser mode; only the disabled Group by select follows the States disabled input.
