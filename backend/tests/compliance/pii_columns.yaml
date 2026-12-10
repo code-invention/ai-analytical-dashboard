@@ -72,6 +72,7 @@ reviewed_not_personal:
   - core.deal.name
   - core.project.name
   - core.sprint.name
+  - curated.v_project_risk.project_name
   - core.task.name
   - core.team.name
   - curated.v_client_360_deal.deal_name
