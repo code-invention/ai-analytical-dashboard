@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-199.md](../../tasks/AIAD-199.md) · Requirements: REQ-04
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-09: backlog -> ready (dependencies done)
+- 2026-12-10 (planner): Tech Lead decision 2026-12-10 (in person): REQ-077. When a user keeps an upload column that is flagged as never-store, the screen shows a warning. AIAD does not refuse the mapping and the screen does not block Confirm (backend: PR #380, `warnings` in the confirm response).

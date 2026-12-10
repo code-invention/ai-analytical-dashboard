@@ -15,6 +15,7 @@ from sqlalchemy import func, insert, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.model.sync import SyncRun
+from aiad.sync.oauth_tokens import OAuthClientRejected
 from aiad.sync.raw_writer import WriteCounts
 from aiad.tenancy.worker import run_job
 
@@ -27,6 +28,8 @@ _REJECTED_STATUSES = (401, 403)
 
 def error_class(exc: BaseException) -> str:
     """The class name to store for a failed run: no status text, URL or header (REQ-077)."""
+    if isinstance(exc, OAuthClientRejected):
+        return ACCESS_REJECTED_ERROR
     seen: BaseException | None = exc
     for _ in range(5):
         if seen is None:
