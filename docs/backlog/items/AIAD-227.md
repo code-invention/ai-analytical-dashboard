@@ -2,7 +2,7 @@
 key: AIAD-227
 type: task
 title: "Flag projects at risk: v_project_risk and the thresholds API (Jira rules)"
-status: in_review
+status: done
 parent: AIAD-44
 labels:
   - backend
@@ -38,3 +38,5 @@ Brief: [docs/tasks/AIAD-227.md](../../tasks/AIAD-227.md) · Requirements: REQ-03
 - 2026-12-09 (backend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): (1) Migration 0057 adds app.risk_threshold (one row per tenant, percent values 1 to 100, Management reads and writes through RLS) and curated.v_project_risk. (2) Overdue issue: open (not resolved) and its sprint ended before today (Berlin time); base is all open issues of the project; flag when the share is above the threshold; no open issue means no flag. (3) Sprint completion: resolved / all issues of the last closed sprint (latest end date); flag below the threshold; no closed or an empty closed sprint means no flag. (4) A tenant without a row uses 20 and 70. (5) Both routes are Management only, as the clients routes; the view is tenant and Management scoped through core RLS. (6) PUT needs both values, 1 to 100 with two decimals, extra fields give 422, and writes one admin_change audit entry with old and new numbers. (7) The deferred budget burn and margin rules give no field and no flag; the API description says so. (8) The margin-target endpoint and the budget threshold fields leave the OpenAPI spec. (9) Projects are not filtered by status (sources use different status values); a later task can do it. (10) No ORM model for the new table, as for app.ai_cap.
 - 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (orchestrator): Close (#411): review 2 APPROVE on 6abf9db9. Follow-ups for the planner: sprint_done joins on sprint_id only, so a sprint shared by two projects counts the other project's issues (add i.project_id = c.project_id + test); completion counts issues by current sprint (TL check: accept or sprint-history follow-up); boundary tests 20%/70%; closed-sprint tie and NULL end_date tests; view test for non-Management roles; first-save lock in PUT.
+- 2026-12-10 (orchestrator): in_review -> done
