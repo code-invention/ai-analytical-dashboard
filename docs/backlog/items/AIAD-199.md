@@ -2,7 +2,7 @@
 key: AIAD-199
 type: task
 title: Build the upload and mapping confirmation screens and the dataset widget source
-status: in_progress
+status: in_review
 parent: AIAD-58
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3090
+pr: "399"
 ---
 ## Goal
 Management users upload a file, review and edit the proposed column names and types, drop columns, see never-store warnings, confirm, and pick the dataset as a widget source.
@@ -35,3 +36,4 @@ Brief: [docs/tasks/AIAD-199.md](../../tasks/AIAD-199.md) · Requirements: REQ-04
 - 2026-12-09: backlog -> ready (dependencies done)
 - 2026-12-10 (frontend-engineer): ready -> in_progress
 - 2026-12-10 (frontend-engineer): Design source (Tech Lead decision 2026-12-10): design Artifact 920e08f9 (Code Invention UI Design System). Compared: project/Admin.dc.html (D, Document management: dashed upload zone, file list, progress bar, status pill), project/Components.dc.html (forms and validation: label, aria-invalid, error text with symbol; table; badge), project/States.dc.html (loading, empty, error, dashed empty zone), project/Dashboards.dc.html (widget editor), project/AIApp.dc.html, project/ds/code-invention/tokens.json. Built with the existing semantic tokens and components. Gaps: the Artifact shows no per-column mapping table with inline name and type fields, no never-store warning on a table row, and no widget source choice; I use the form pattern, the table pattern and the warning badge/alert pattern. The proposal API returns no sample rows, so none are shown.
+- 2026-12-10 (frontend-engineer): in_progress -> in_review
