@@ -297,6 +297,35 @@ async def test_req096_a_valid_callback_stores_the_tokens_encrypted_and_redirects
     assert _stored(migrated_url, "SELECT 1 FROM app.oauth_state") == []
 
 
+def _set_status(url: str, status: str) -> None:
+    owner = create_engine(url)
+    with owner.begin() as conn:
+        conn.execute(
+            text("UPDATE app.tenant SET status = :s WHERE tenant_id = :t"), {"s": status, "t": A}
+        )
+    owner.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
+@pytest.mark.req("REQ-096")
+async def test_req085_a_callback_of_an_incomplete_tenant_redirects_as_failed_and_uses_the_state(
+    app_engine: AsyncEngine, migrated_url: str, web_session: None
+) -> None:
+    notion = FakeNotion()
+    app = _app(app_engine, notion)
+    state = await _start(app)
+    _set_status(migrated_url, "onboarding")
+    try:
+        response = await _callback(app, code=CODE, state=state)
+    finally:
+        _set_status(migrated_url, "live")
+    _assert_failed(response)
+    assert notion.requests == []
+    assert _nothing_saved(migrated_url)
+    assert _stored(migrated_url, "SELECT 1 FROM app.oauth_state") == []
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-096")
 async def test_req096_a_used_state_is_refused_and_saves_nothing_more(
