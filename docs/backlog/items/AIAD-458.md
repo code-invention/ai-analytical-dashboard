@@ -3,7 +3,7 @@ key: AIAD-458
 type: bug
 title: "restore.sh fails on the current schema: pg_restore cannot set the owner
   of the curated views"
-status: in_progress
+status: in_review
 parent: AIAD-73
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3256
+pr: "395"
 ---
 Environment: AIAD-444 dry run on a real `pgvector/pgvector:pg16` database with synthetic data, 2026-12-09; `deploy/restore.sh` as on `development` (AIAD-215). The same failure applies to every environment, Production included.
 
@@ -49,3 +50,4 @@ Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (bac
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-10 (devops-engineer): ready -> in_progress
 - 2026-12-10 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): option 1, two pg_restore runs as aiad_owner (schemas and schema grants first, the rest second). Reason: it keeps every owner, grant, default privilege and policy from the dump, so the curated views stay with aiad_curated_owner and row-level security holds. It needs no superuser credential. Option 2 adds a superuser secret to the restore step. Option 3 and --no-owner alone give the restoring role (BYPASSRLS) the views.
+- 2026-12-10 (devops-engineer): in_progress -> in_review
