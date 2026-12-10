@@ -438,6 +438,7 @@ class Dataset(Base):
     name: Mapped[str] = mapped_column(Text)
     mapping: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))
+    uploaded_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))
 
 
 class DatasetRow(Base):
