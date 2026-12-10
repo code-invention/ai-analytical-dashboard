@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: development at 54766afb (design check AIAD-471, Artifact version 1796395924-4837).
+Environment: dev; commit 54766afb (design check AIAD-471, Artifact version 1796395924-4837).
 
 ## Steps to reproduce
 1. Open a connected data source, choose Manage, then start "Remove the data" (and the Jira deselect removal confirm in the connect flow).
@@ -21,7 +21,7 @@ Actual: `ConfirmPanel` in `frontend/src/features/data-sources/StepParts.tsx` alw
 
 Severity: minor
 
-Linked story: AIAD-360, requirement: REQ-076
+Linked story: AIAD-360, requirements: REQ-095, REQ-076
 
 ## Log
 - 2026-12-10 (frontend-engineer): created

@@ -2,7 +2,7 @@
 key: AIAD-471
 type: task
 title: Check the sprint-3 screens against the design Artifact and file the differences
-status: in_review
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-471.md](../../tasks/AIAD-471.md) · Requirements: REQ-07
 - 2026-12-10: Artifact gaps found by the check (no bug): a records drill-down panel (AIAD-195), the nested connector lines with indent (AIAD-425), the updating cue on a widget that keeps its old result (AIAD-440) and row grouping in a table (AIAD-192). Details in docs/design/artifact-check-sprint-3.md. Artifact version 1796395924-4837.
 - 2026-12-10 (frontend-engineer): ready -> in_progress
 - 2026-12-10 (frontend-engineer): in_progress -> in_review
+- 2026-12-10 (orchestrator): Bot review APPROVE on 985e8cf2 (PR #403, review 2). Review findings 2 and 3 (bug items AIAD-476/477/478: linked requirement and Environment line format) fixed in the close commit. Not fixed (docs nit, for the next planner round): docs/design/artifact-check-sprint-3.md point 3 says the card title fix matches the Artifact, but the Artifact title is 15 px / 600 and text-heading-3 is 17 px / 600 (nearest token; token-scale gap on the Artifact). Orchestrator decision: the main session finished fix round 1 after the Tech Lead stopped the agent (local commits checked with 7 test files, tsc and eslint).
+- 2026-12-10 (orchestrator): in_review -> done

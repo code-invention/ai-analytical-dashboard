@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: development at 54766afb (design check AIAD-471, Artifact version 1796395924-4837).
+Environment: dev; commit 54766afb (design check AIAD-471, Artifact version 1796395924-4837).
 
 ## Steps to reproduce
 1. Open the client mapping screen and the review clients step of the connect flow.
@@ -22,7 +22,7 @@ The same two differences are fixed in the other sprint-3 screens in the AIAD-471
 
 Severity: minor
 
-Linked story: AIAD-29, requirement: REQ-076
+Linked story: AIAD-29, requirements: REQ-017, REQ-076
 
 ## Log
 - 2026-12-10 (frontend-engineer): created

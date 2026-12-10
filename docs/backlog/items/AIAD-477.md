@@ -8,7 +8,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: development at 54766afb (design check AIAD-471, Artifact version 1796395924-4837). Evidence: `docs/design/screens/aiad-206/audit-1280.png`.
+Environment: dev; commit 54766afb (design check AIAD-471, Artifact version 1796395924-4837). Evidence: `docs/design/screens/aiad-206/audit-1280.png`.
 
 ## Steps to reproduce
 1. Sign in as an Admin with synthetic data and open the audit log at 1280 px width.
@@ -20,7 +20,7 @@ Actual: the Time column is clipped on the left edge in the 1280 px screenshot ("
 
 Severity: minor
 
-Linked story: AIAD-68, requirement: REQ-076
+Linked story: AIAD-68, requirements: REQ-056, REQ-076
 
 ## Log
 - 2026-12-10 (frontend-engineer): created
