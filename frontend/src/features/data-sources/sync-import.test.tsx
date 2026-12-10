@@ -8,6 +8,9 @@ import { makeRouter } from '@/router';
 import type { Connector, SourceId } from './api';
 import { ConnectDialog } from './ConnectDialog';
 import type { StartStep } from './sync';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/data-sources');
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {
