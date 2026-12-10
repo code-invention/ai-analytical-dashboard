@@ -4,7 +4,7 @@ type: bug
 title: "Data sources and Review clients: show Review clients only after a
   finished import, drop stale selections, announce texts once and close the test
   gaps"
-status: in_review
+status: done
 parent: AIAD-358
 labels:
   - frontend
@@ -67,3 +67,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-422.md` · ≈220 lines · ≈1.0M
 - 2026-12-10 (frontend-engineer): backlog -> in_progress
 - 2026-12-10 (frontend-engineer): Decisions: (1) Review link and query use firstImport.state succeeded OR lastSuccessAt != null, as the brief says. (2) Review rows: groups keep the order of their first record (the API order), members sort by name inside a group; a plain sort by group key would reorder groups by an opaque key. (3) aria-hidden only on the success and waiting Alerts; the Create now Alert holds a button and stays exposed, so its sentence still shows in the live region and the title. (4) The new review-link tests and the sync 409/500 test sit in review-clients.test.tsx, which already has the review API mock; poll and strings tests sit in data-sources.test.tsx. (5) The E2E spec comment about AIAD-422 now states the new rule; no E2E logic changed.
 - 2026-12-10 (frontend-engineer): in_progress -> in_review
+- 2026-12-10 (orchestrator): Bot review APPROVE on 58f65e5a (PR #406, review 2). Orchestrator fix of a CI failure: e2e/screens/aiad-376.spec.ts looked for the result in a status role, which this task removes on purpose (one announcement via the shell toast); the spec now reads the Notifications toast group. Engineer decisions are in the comment above (group order, Create now alert not aria-hidden, test placement).
+- 2026-12-10 (orchestrator): in_review -> done
