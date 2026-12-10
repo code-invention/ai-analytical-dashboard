@@ -51,6 +51,7 @@ personal:
   raw.record.payload: "`raw.record`"
 reviewed_not_personal:
   - app.ai_cap.monthly_cost_cap_usd
+  - app.alert_log.error_class
   - app.audit_event.cost_usd
   - app.audit_event.tool_name
   - app.connector_credential.ciphertext

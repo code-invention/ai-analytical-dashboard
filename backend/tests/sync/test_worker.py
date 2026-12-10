@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 import structlog.testing
+from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -346,6 +347,12 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
         sync_poll_interval_minutes=60,
         audit_retention_days=365,
         chat_retention_days=200,
+        smtp_host="",  # mail off (AIAD-209): the worker starts without alert settings
+        smtp_port=None,
+        smtp_user="",
+        smtp_password=SecretStr(""),
+        alert_email_to="",
+        alert_email_from="",
         database_pool_size=1,
         database_url=lambda: "postgresql+psycopg://app@invalid/db",
     )

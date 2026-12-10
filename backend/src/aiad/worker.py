@@ -25,6 +25,7 @@ from aiad.metrics.refresh import handle_refresh
 from aiad.model.link_suggestions import KIND as LINK_SUGGEST
 from aiad.model.link_suggestions import make_link_handler
 from aiad.model.people_matching import handle_people_match
+from aiad.sync.alerts import alert_config, configure_alerts
 from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
@@ -89,6 +90,7 @@ def build_registry(
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    configure_alerts(alert_config(settings))
     engine = create_worker_engine(settings)
     # Role aiad_app, only for the agent resume handler (ADR-003, Amendment 2026-12-04).
     app_engine = create_async_engine(
