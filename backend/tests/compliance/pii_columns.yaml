@@ -53,6 +53,7 @@ reviewed_not_personal:
   - app.audit_event.cost_usd
   - app.audit_event.tool_name
   - app.connector_credential.ciphertext
+  - app.webhook_secret.ciphertext
   - app.eval_run.cost_usd
   - app.eval_run.set_name
   - app.job.last_error
