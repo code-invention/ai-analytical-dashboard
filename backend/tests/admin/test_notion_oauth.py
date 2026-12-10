@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from admin.test_credentials import KEY, A, _client, _stored
+from aiad.admin import notion_oauth
 from aiad.admin.access_messages import run_failure
 from aiad.auth.session import SessionInfo, hash_session_id
 from aiad.config import Settings
@@ -238,6 +239,29 @@ async def test_req096_a_second_start_replaces_the_older_state_of_the_session(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-096")
+@pytest.mark.req("REQ-070")
+async def test_req096_a_database_failure_at_the_save_redirects_to_step_1_and_stores_nothing(
+    app_engine: AsyncEngine, migrated_url: str, web_session: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken_save(session: Any, *args: Any, **kwargs: Any) -> None:
+        await session.execute(text("SELECT 1 / 0"))  # a real database error inside the save
+
+    monkeypatch.setattr(notion_oauth, "save_credentials", broken_save)
+    app = _app(app_engine, FakeNotion())
+    state = await _start(app)
+    with structlog.testing.capture_logs() as logs:
+        response = await _callback(app, code=CODE, state=state)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/admin/data-sources?connect=teamos&step=1&oauth=failed"
+    assert _nothing_saved(migrated_url)
+    everything = response.text + repr(response.headers) + repr(logs)
+    for secret in (CODE, state, ACCESS, REFRESH, CLIENT_PW):
+        assert secret not in everything
+    assert [e["result"] for e in logs if e.get("event") == "oauth_callback"] == ["not_saved"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-096")
 @pytest.mark.req("REQ-002")
 @pytest.mark.req("REQ-068")
 async def test_req096_a_valid_callback_stores_the_tokens_encrypted_and_redirects_to_step_2(
@@ -437,7 +461,7 @@ async def test_req096_a_failed_refresh_ends_the_access_and_the_overview_says_so(
     stored = error_class(raised.value)
     assert stored == "SourceAccessEnded"
     failure_class, message = run_failure("teamos", stored)
-    assert failure_class == "sync_failed"
+    assert failure_class == "access_ended"
     assert message == "The Notion access ended. Connect TeamOS again."
     assert _current(migrated_url)["refresh_token"] == REFRESH  # the stored tokens stay
 

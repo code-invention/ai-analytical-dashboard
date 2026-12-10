@@ -14,6 +14,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.admin.audit import record_admin_change
@@ -131,7 +132,8 @@ async def oauth_callback(
     try:
         key = parse_key(key_value)
         await _store(app_state.engine, key, context, token_values(tokens))
-    except (CredentialError, ValueError):
+    except (CredentialError, ValueError, SQLAlchemyError):
+        # A database failure shows the same fixed failure as a refused code; nothing is stored.
         log.info("oauth_callback", source=SOURCE, result="not_saved")
         return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
     log.info("oauth_callback", source=SOURCE, result="saved")

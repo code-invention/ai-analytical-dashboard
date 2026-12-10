@@ -2445,7 +2445,7 @@ components:
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
         durationMs: { type: [integer, "null"] }
-        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, cleanup_stopped or sync_failed." }
+        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, access_ended (the Notion access ended and cannot be refreshed; ADR-009 item 5), cleanup_stopped or sync_failed. The card status stays sync_failed for each of them." }
         message: { type: [string, "null"], description: "A fixed sentence; never an error text." }
     SyncRun:
       allOf:
