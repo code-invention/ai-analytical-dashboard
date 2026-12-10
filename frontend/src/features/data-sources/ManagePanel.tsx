@@ -14,7 +14,7 @@ import { dataSourcesStrings as s } from './strings';
 import { syncStrings } from './sync-strings';
 
 const loading = syncStrings.loading;
-// Table header cell: the Artifact table pattern (mono overline, 38px).
+// Table header cell: the Artifact table pattern (mono overline token, muted text).
 const TH = 'h-9.5 px-3 text-left font-mono text-overline uppercase text-text-muted';
 
 const berlin = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
