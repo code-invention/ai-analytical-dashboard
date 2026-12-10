@@ -17,20 +17,27 @@ _PURGE_CHAT = text("SELECT app.purge_chat_sessions(:days)")
 _PURGE_OAUTH_STATE = text("SELECT app.purge_oauth_state()")
 
 
-async def _call(engine: AsyncEngine, name: str, statement: object, params: dict[str, int]) -> int:
-    """Run one purge in its own transaction; a failure is logged and the next purge still runs."""
+async def _call(
+    engine: AsyncEngine, name: str, statement: object, params: dict[str, int]
+) -> int | None:
+    """Run one purge in its own transaction; a failure is logged and gives None."""
     try:
         async with engine.begin() as conn:
             deleted = (await conn.execute(statement, params)).scalar_one()  # type: ignore[call-overload]
     except Exception as error:
         logger.error("retention_failed", step=name, error_type=type(error).__name__)
-        return 0
+        return None
     logger.info("retention_done", step=name, deleted=deleted)
     return int(deleted)
 
 
-async def run_retention(engine: AsyncEngine, audit_days: int, chat_days: int) -> dict[str, int]:
-    """Delete audit entries, chat sessions (with checkpoints) and OAuth states past their limit."""
+async def run_retention(
+    engine: AsyncEngine, audit_days: int, chat_days: int
+) -> dict[str, int | None]:
+    """Delete audit entries, chat sessions (with checkpoints) and OAuth states past their limit.
+
+    The count of a step that failed is None, not 0.
+    """
     if audit_days < 1 or chat_days < 1:
         raise ValueError("retention days must be at least 1")
     return {

@@ -168,7 +168,7 @@ describe('metrics screen', () => {
     stubApi(['management'], { approveStatus: 409 });
     await openUtilization();
     await userEvent.click(screen.getByRole('button', { name: 'Approve version' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('changed in the meantime');
+    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('changed in the meantime');
   });
 
   it('[REQ-020] hides Approve from the author of the draft', async () => {
@@ -209,7 +209,7 @@ describe('metrics screen', () => {
         <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your role does not allow this action.');
+    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Your role does not allow this action.');
   });
 
   it('[REQ-020] shows the load-failed message when the list answers 500', async () => {
@@ -219,7 +219,7 @@ describe('metrics screen', () => {
         <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/metrics'] }))} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the metrics.');
+    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the metrics.');
   });
 
   it('[REQ-076] has no axe violations', async () => {

@@ -169,11 +169,11 @@ it('[REQ-088] a failed call shows the error state, and "Try again" loads the car
     path === '/api/admin/connectors' && fail ? new Response(null, { status: 500 }) : original(path),
   );
   renderPage();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the data sources.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the data sources.');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'MOCO' })).toBeInTheDocument());
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('main')).queryByRole('alert')).not.toBeInTheDocument();
 });
 
 it('[REQ-088] skeleton cards show while the overview loads', async () => {
@@ -238,7 +238,7 @@ it.each([
 it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
   const fetchMock = prebuiltApi('failed');
   const { container } = renderPage();
-  const alert = await screen.findByRole('alert');
+  const alert = await within(await screen.findByRole('main')).findByRole('alert');
   expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
   expect((await axe(container)).violations).toEqual([]);
   await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
@@ -380,6 +380,42 @@ it('[REQ-094] a pending state refetches every 15 seconds until the job ends', as
   }
 });
 
+it('[REQ-094] after "created" the poll stops: 15 more seconds give no new request', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const api = prebuiltApi('pending');
+    renderPage();
+    await expectLive(waiting);
+    api.setState('created');
+    await vi.advanceTimersByTimeAsync(15000);
+    await expectLive(ready);
+    const gets = () => api.mock.calls.filter(([path]) => path === '/api/admin/prebuilt-dashboards').length;
+    const before = gets();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(gets()).toBe(before);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['pending', 'created'])(
+  '[REQ-094] [REQ-076] the state "%s" has its sentence once in the accessibility tree',
+  async (state) => {
+    prebuiltApi(state, 202, undefined, notImported);
+    renderPage();
+    const text = state === 'created' ? ready : waiting;
+    await expectLive(text);
+    const exposed = within(noticeBox()).getAllByText(text, { ignore: '[aria-hidden="true"], [aria-hidden="true"] *' });
+    expect(exposed).toHaveLength(1);
+    expect(exposed[0]).toBe(screen.getByTestId('standard-dashboards-live'));
+  },
+);
+
+it('[REQ-088] an entity key from Object.prototype shows its own name, not "undefined"', () => {
+  render(<SourceCard connector={connector({ counts: { constructor: 1 } })} />);
+  expect(screen.getByText('1 constructor')).toBeInTheDocument();
+});
+
 it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
   fakeApi();
   renderPage();
@@ -422,6 +458,6 @@ it('[REQ-094] a failed "Create now" call says so and keeps the button', async ()
   renderPage();
   const button = await screen.findByRole('button', { name: 'Create now' });
   await userEvent.click(button);
-  expect(await screen.findByRole('alert')).toHaveTextContent('AIAD could not start a new try. Try again later.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('AIAD could not start a new try. Try again later.');
   expect(button).toHaveFocus();
 });

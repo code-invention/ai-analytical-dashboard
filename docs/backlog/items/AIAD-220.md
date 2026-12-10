@@ -2,7 +2,7 @@
 key: AIAD-220
 type: task
 title: Run the manual keyboard and 200% zoom check on every page before Gate 4
-status: backlog
+status: ready
 parent: AIAD-88
 labels:
   - qa
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-220.md](../../tasks/AIAD-220.md) · Requirements: REQ-07
 ## Log
 - 2026-11-10 (planner): created
 - 2026-11-12 (orchestrator): From the PR #18 review: record the WCAG 1.4.10 Reflow exception (ADR-015) in the checklist, so the Gate 4 pack lists it.
+- 2026-12-10 (orchestrator): backlog -> ready (dependencies done)

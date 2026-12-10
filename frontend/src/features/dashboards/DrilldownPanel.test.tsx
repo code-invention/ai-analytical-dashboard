@@ -360,3 +360,12 @@ it('[REQ-028] a KPI with a null dimension value is not drillable', async () => {
   await screen.findByText('42');
   expect(screen.queryByRole('button', { name: /Show records/ })).not.toBeInTheDocument();
 });
+
+it('[REQ-076] the records table header follows the Artifact table style', async () => {
+  const user = userEvent.setup();
+  renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
+  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  const panel = await screen.findByRole('dialog');
+  await within(panel).findByText('7.5');
+  expect(within(panel).getByRole('columnheader', { name: 'hours' })).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+});

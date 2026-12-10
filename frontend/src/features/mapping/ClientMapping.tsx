@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import {
   ApiError,
   ConflictError,
@@ -26,13 +26,8 @@ const SECTION_H2 = 'mb-3 text-heading-2 text-text-primary';
 const CARD = 'overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-sm';
 const LIVE = 'mb-4 flex items-center gap-2 rounded-md border px-4 py-2 text-body';
 
-// The toast region lives here, not in the app shell: only this screen shows toasts so far.
 export function ClientMapping() {
-  return (
-    <ToastProvider>
-      <ClientMappingScreen />
-    </ToastProvider>
-  );
+  return <ClientMappingScreen />;
 }
 
 function ClientMappingScreen() {
@@ -422,7 +417,7 @@ function ClientMappingScreen() {
           </div>
         )}
       </section>
-      {linking && clients.isSuccess && (
+      {linking && clients.data && (
         <LinkDialog
           record={linking}
           clients={clients.data}

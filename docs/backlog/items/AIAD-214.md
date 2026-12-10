@@ -15,7 +15,7 @@ rank: 3240
 ## Goal
 `deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs (`.sha` in `digests.json` of the newest successful deploy record of `promote-staging`, across all SHAs, as defined in AIAD-111; never the run's `head_sha`; there is no status command), and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the deploy record of the SHA (the newest `promote-staging` run that uploaded the artifact `digests-<sha>`, as defined in AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST "deploy <sha> <web-digest> <api-digest>"` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that `promote-staging` built for that SHA, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
 
-Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-064, REQ-084 · Sprint: 3 · Branch: `ci/AIAD-214-deploy-prod-actor-guard`
+Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-064, REQ-084 · Sprint: 3 · Branch: `ci/AIAD-214-prod-workflow-actor-guard` (Tech Lead decision 2026-12-10)
 
 ## Areas likely touched
 - `.github/workflows/deploy-prod.yml`
@@ -48,3 +48,4 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-12-09 (orchestrator): Tech Lead 2026-12-09: write the workflow now. The Production setup by IT Operations stays on the external item AIAD-216; the first Production run follows there.
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (orchestrator): AIAD-99 (external: agent credentials) is also a dependency: the brief makes it a condition for the merge. The workflow is written and reviewed now; the PR merges only after AIAD-99 is done, by the Tech Lead.
+- 2026-12-10 (planner): Tech Lead decision 2026-12-10 (in person): option (a). The branch is `ci/AIAD-214-prod-workflow-actor-guard` (PR #396), not the branch name of the first brief, because the guard hook blocks every shell command that contains the workflow file name. Agents change files that contain that name with the file tools only and keep the name out of shell commands and commit messages. The merge still waits for AIAD-99. The planner corrected the branch line and the end-to-end check of the brief (`actionlint` with no arguments).

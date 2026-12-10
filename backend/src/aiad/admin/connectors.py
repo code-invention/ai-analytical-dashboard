@@ -52,6 +52,7 @@ from aiad.sync.factories import (
     load_excluded_pages,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.sync.oauth_tokens import oauth_configured
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -88,19 +89,24 @@ def _filters(source: str, config: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("")
-async def list_connectors(context: AdminContext, session: TenantSession) -> list[dict[str, Any]]:
+async def list_connectors(
+    request: Request, context: AdminContext, session: TenantSession
+) -> list[dict[str, Any]]:
     tenant = context.tenant_id
     rows = (
         await session.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == tenant))
     ).scalars()
     by_source = {row.source: row for row in rows}
-    with_secret = set(
+    access_kind = dict(
         (
             await session.execute(
-                select(ConnectorCredential.source).where(ConnectorCredential.tenant_id == tenant)
+                select(ConnectorCredential.source, ConnectorCredential.kind).where(
+                    ConnectorCredential.tenant_id == tenant
+                )
             )
-        ).scalars()
+        ).all()
     )
+    oauth_available = oauth_configured(request.app.state.settings)
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
@@ -108,7 +114,9 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
         {
             "source": INTERNAL_TO_API.get(source, source),
             "enabled": by_source[source].enabled if source in by_source else False,
-            "hasCredentials": source in with_secret,
+            "hasCredentials": source in access_kind,
+            "accessKind": access_kind.get(source),
+            "oauthAvailable": source == "notion" and oauth_available,
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
             "paused": paused.get(source, False),
             **overview[source],
