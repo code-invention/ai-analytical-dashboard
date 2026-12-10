@@ -12,7 +12,7 @@ labels:
 Environment: development at 54766afb (design check AIAD-471, Artifact version 1796395924-4837).
 
 ## Steps to reproduce
-1. Open the client mapping screen  and the review clients step of the connect flow.
+1. Open the client mapping screen and the review clients step of the connect flow.
 2. Compare the table header and the error banner with `project/Admin.dc.html` and `project/States.dc.html`.
 
 ## Expected / Actual

@@ -8,7 +8,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: development at 54766afb (design check AIAD-471). Evidence: `docs/design/screens/aiad-206/audit-1280.png`.
+Environment: development at 54766afb (design check AIAD-471, Artifact version 1796395924-4837). Evidence: `docs/design/screens/aiad-206/audit-1280.png`.
 
 ## Steps to reproduce
 1. Sign in as an Admin with synthetic data and open the audit log at 1280 px width.

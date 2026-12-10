@@ -143,7 +143,7 @@ export function AuditLog({ tenantId, canSeeContent }: { tenantId: string; canSee
                       <td className="px-4 py-3">
                         <StatusBadge status={e.status} />
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-2 text-right">
                         <Button variant="secondary" size="sm" aria-label={s.openLabel(e.step, formatDateTime(e.at))} onClick={() => setOpenId(e.id)}>
                           {s.open}
                         </Button>

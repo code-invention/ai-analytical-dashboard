@@ -133,7 +133,7 @@ function Screen({ tenantId }: { tenantId: string }) {
                 <tr key={p.pageId} className="border-t border-border-default">
                   <td className="px-4 py-3 font-mono text-text-primary">{p.pageId}</td>
                   <td className="px-4 py-3 text-text-secondary">{dateFormat.format(new Date(p.addedAt))}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-2 text-right">
                     <Button
                       variant="secondary"
                       size="sm"

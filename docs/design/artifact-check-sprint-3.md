@@ -8,8 +8,8 @@ Date: 2026-12-10. Requirement: REQ-076. Base: `development` at 54766afb.
 - Method: the merged code of each screen and the existing screenshots in `docs/design/screens/<key>/`. No new screenshot was needed. All data is synthetic.
 - Result: the screens use only semantic tokens. The shared components (`Alert`, `Badge`, `Button`, `Dialog`, `EmptyState`, `ErrorState`) match the Artifact: radius, padding, colours and the focus ring.
 - Differences found:
-  1. Table header cells: the screens use 12 px, weight 500, `text-text-secondary`, 36 px high. The Artifact table uses the mono 11 px overline style, muted text, 38 px high. Fixed in this PR (not in `ClientMapping.tsx` and `ReviewClients.tsx`: see AIAD-476).
-  2. Admin audit and usage table rows are 36 px high. The Artifact row is 44 px. Fixed in this PR.
+  1. Table header cells: the admin and mapping screens used 12 px, weight 500, `text-text-secondary`, 36 px high; the widget and drill-down tables used 44 px (`h-11`) with `text-text-muted`. The Artifact table uses the mono 11 px overline style, muted text, 38 px high. Fixed in this PR (not in `ClientMapping.tsx` and `ReviewClients.tsx`: see AIAD-476).
+  2. The text cells of the AI usage table and of the audit log table were 36 px high (`py-2`). The Artifact row is 44 px. Fixed in this PR with `py-3` on the text cells. The action cells keep `py-2`: they hold a small button, and `py-3` would make the row 52 px. The audit log rows with the action cell were already 44 px.
   3. The widget card title used `text-lg` (a raw size). The Artifact card title is the card heading style. Fixed in this PR (`text-heading-3`, as `CardHeader` does).
   4. The Manage panel runs table had no table style. Fixed in this PR.
   5. Error banners on the people and project mapping screens were `rounded-md px-4 py-2`. The Artifact error pattern is `rounded-lg p-4`, icon at the top. Fixed in this PR (`ClientMapping.tsx`: AIAD-476).
