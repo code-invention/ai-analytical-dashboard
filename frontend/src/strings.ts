@@ -64,7 +64,7 @@ export const tableStrings = {
   filter: 'Filter rows',
   groupBy: 'Group by',
   noGroup: 'No grouping',
-  groupOff: 'Grouping is not available for a table with more than 1,000 rows.',
+  groupOff: 'Grouping is not available for a table with more than 1,000 rows.',
   exportCsv: 'Export CSV',
   exportFailed: 'The export failed. Try again.',
   noMatch: 'No rows match the filter.',
