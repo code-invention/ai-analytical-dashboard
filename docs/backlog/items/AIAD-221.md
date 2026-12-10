@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-221.md](../../tasks/AIAD-221.md) · Requirements: REQ-06
 - 2026-12-10: ready -> in_progress
 - 2026-12-10 (orchestrator): in_progress -> in_review
 - 2026-12-10 (orchestrator): Orchestrator decisions: one PR at ~580 lines (handover pack, no split); 28 pre-existing OpenAPI struct errors and the duplicate key fixed in scope (Done-when: redocly lint passes). Merges after #408 (211) and 227; development is merged in and the docs rechecked before the close.
+- 2026-12-10 (orchestrator): Tech Lead decision 2026-12-10 (PR #409 review finding 7, REQ-079): merge the docs and close AIAD-221 when the review passes; the REQ-079 Done-when gap moves to the external item AIAD-479 (IT Ops endpoints + Tech Lead decision on GitHub, ghcr.io, Entra ID) before Gate 4.
