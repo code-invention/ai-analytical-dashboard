@@ -2,7 +2,7 @@
 key: AIAD-211
 type: task
 title: Add the tenant onboarding checklist that blocks real connections until complete
-status: in_review
+status: done
 parent: AIAD-97
 labels:
   - backend
@@ -48,3 +48,5 @@ Brief: [docs/tasks/AIAD-211.md](../../tasks/AIAD-211.md) · Requirements: REQ-08
 - 2026-12-10 (orchestrator): in_progress -> in_review
 - 2026-12-10 (orchestrator): Branch merged with development (predecessors 197-209 squash-merged; development side taken, AIAD-211 commits reapplied). Migration 0056 on head 0055. Size ~940 lines kept whole (Orchestrator decision, PR #408).
 - 2026-12-10 (orchestrator): Amends Orchestrator decision 5: the 0056 backfill sets a tenant live only when it has a connector_credential row (stored access) or is already live. A bare connector row does not count: it holds no access, and REQ-051 says tenants hold no real data before onboarding. A backfilled tenant is live with complete:false until its Admin fills the four items, and connect works for it. Brief and code now agree.
+- 2026-12-10 (orchestrator): Close (#408): review 4 APPROVE on 5ec5b6c6. Follow-ups for the planner: completed_at is committed when complete_onboarding() returns false, so a tenant can stay onboarding (retry completion while not live); architecture.md aiad_app row should name EXECUTE app.complete_onboarding(); reviewClients href (AIAD-212 maps keys to routes); first-save lock when no row; NUL chars in contact fields give 500; upload route not guarded (REQ-051).
+- 2026-12-10 (orchestrator): in_review -> done
