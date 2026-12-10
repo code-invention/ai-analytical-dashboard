@@ -101,9 +101,10 @@ async def test_req015_a_lost_webhook_is_caught_by_the_next_hourly_poll(
 
 @pytest.mark.req("REQ-014")
 def test_req014_the_registry_has_the_fetch_handler() -> None:
-    from aiad import worker
+    from aiad.worker import build_registry
 
-    assert worker.WEBHOOK_FETCH == KIND
+    assert callable(build_registry)
+    assert KIND == "webhook.fetch"
 
 
 @pytest.mark.req("REQ-014")

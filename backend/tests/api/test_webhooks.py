@@ -74,11 +74,13 @@ class Env:
     def path(self, source: str, key: str | None = None) -> str:
         return f"/api/webhooks/{source}/{key or self.tenant_key}"
 
-    def jira(self, payload: Any, *, secret: str | None = None, **overrides: str) -> dict[str, Any]:
+    def jira(
+        self, payload: Any, *, secret: str | None = None, overrides: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         body = json.dumps(payload, separators=(",", ":")).encode()
         mac = hmac.new((secret or self.secret).encode(), body, hashlib.sha256).hexdigest()
         headers = {"X-Hub-Signature": f"sha256={mac}", "Content-Type": "application/json"}
-        return {"content": body, "headers": {**headers, **overrides}}
+        return {"content": body, "headers": {**headers, **(overrides or {})}}
 
     def hubspot(
         self, payload: Any, *, sent: datetime | None = None, secret: str | None = None
@@ -196,7 +198,7 @@ def _bad_requests(env: Env) -> dict[str, tuple[str, dict[str, Any]]]:
         ),
         "malformed header": (
             env.path("jira"),
-            env.jira(JIRA_EVENT, **{"X-Hub-Signature": "sha256=é".encode("latin-1")}),
+            env.jira(JIRA_EVENT, overrides={"X-Hub-Signature": "sha256=é".encode("latin-1")}),
         ),
         "unknown tenant key": (env.path("jira", unknown_key), good),
         "malformed tenant key": (env.path("jira", "tenant"), good),
@@ -381,4 +383,4 @@ def test_req014_webhooks_need_a_credentials_key_and_an_https_public_url() -> Non
     key = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
     with pytest.raises(ValueError, match="https://"):
         Settings(**base, credentials_encryption_key=key, aiad_public_url="http://x.test")  # type: ignore[arg-type]
-    assert Settings(aiad_env="dev", webhooks_enabled="").webhooks_enabled is False  # type: ignore[arg-type]
+    assert Settings(aiad_env="dev", webhooks_enabled="").webhooks_enabled is False

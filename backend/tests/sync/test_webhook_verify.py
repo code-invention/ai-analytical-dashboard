@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -28,7 +29,7 @@ def test_req014_the_signature_depends_on_every_part_of_the_hubspot_message() -> 
         wv.HUBSPOT_TIMESTAMP: "1700",
         wv.HUBSPOT_SIGNATURE: wv.hubspot_signature(KEY, "POST", "https://x.test/p", b"{}", "1700"),
     }
-    call = dict(method="POST", uri="https://x.test/p", body=b"{}", headers=headers)
+    call: dict[str, Any] = dict(method="POST", uri="https://x.test/p", body=b"{}", headers=headers)
     assert wv.signature_matches("hubspot", KEY, **call)
     for change in ({"method": "GET"}, {"uri": "https://x.test/q"}, {"body": b"[]"}):
         assert not wv.signature_matches("hubspot", KEY, **{**call, **change})
@@ -40,7 +41,7 @@ def test_req014_the_signature_depends_on_every_part_of_the_hubspot_message() -> 
 @pytest.mark.req("REQ-014")
 def test_req014_jira_uses_the_sha256_prefix_over_the_raw_body() -> None:
     sig = "sha256=" + hmac.new(KEY, b'{"a": 1}', hashlib.sha256).hexdigest()
-    call = dict(method="POST", uri="", headers={wv.JIRA_SIGNATURE: sig})
+    call: dict[str, Any] = dict(method="POST", uri="", headers={wv.JIRA_SIGNATURE: sig})
 
     assert wv.signature_matches("jira", KEY, body=b'{"a": 1}', **call)
     assert not wv.signature_matches("jira", KEY, body=b'{"a":1}', **call)
