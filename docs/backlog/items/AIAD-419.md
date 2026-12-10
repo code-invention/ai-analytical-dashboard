@@ -2,7 +2,7 @@
 key: AIAD-419
 type: task
 title: Mount one ToastProvider in the app shell instead of one per screen
-status: in_progress
+status: in_review
 parent: AIAD-88
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2916
+pr: "402"
 ---
 ## Goal
 One `ToastProvider` in the app shell serves every screen. A toast stays visible after a route change. No screen mounts its own provider.
@@ -43,3 +44,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-419.md` · ≈200 lines · ≈1.0M
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-10 (frontend-engineer): ready -> in_progress
+- 2026-12-10 (frontend-engineer): Design check: compared the toast with the design Artifact files project/Components.dc.html (Notifications and toasts card) and project/ds/code-invention/tokens.json. Matches: dark inverse background, white text, 8px radius, 20px round status icon (success green, error red), role=status and role=alert. Differences, not restyled here: the code gap between icon and text is 12px (design 10px); the code toast has a close button that the design card does not show (kept for keyboard users); the design cards use no region name, this task adds the names Notifications and Alerts. The brief listed 2 local providers; the code held 6 (ClientMapping, ReviewClients, PeopleMapping, ProjectMapping, ExcludedPages, AiCaps). All 6 are removed.
+- 2026-12-10 (frontend-engineer): in_progress -> in_review
