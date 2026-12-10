@@ -32,7 +32,8 @@ async function fill(type = 'kpi') {
       <AddWidgetDialog dashboardId="d1" onClose={onClose} />
     </QueryClientProvider>,
   );
-  await userEvent.type(screen.getByLabelText('Widget title'), 'Hours');
+  await userEvent.click(screen.getByLabelText('Widget title'));
+  await userEvent.paste('Hours');
   await userEvent.selectOptions(screen.getByLabelText('Widget type'), type);
   await userEvent.selectOptions(await screen.findByLabelText('Metric'), 'hours');
   return { onClose, view };
@@ -43,7 +44,8 @@ const save = () => userEvent.click(screen.getByRole('button', { name: 'Add widge
 it('[REQ-034] saves the comparison period and the target of a KPI widget', async () => {
   const { onClose, view } = await fill();
   await userEvent.selectOptions(screen.getByLabelText('Comparison period'), 'previous_period');
-  await userEvent.type(screen.getByLabelText('Target'), '120.5');
+  await userEvent.click(screen.getByLabelText('Target'));
+  await userEvent.paste('120.5');
   expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   await save();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -54,7 +56,8 @@ it('[REQ-034] saves the comparison period and the target of a KPI widget', async
 
 it('[REQ-034] a target of 0 is kept and an empty target is left out', async () => {
   await fill();
-  await userEvent.type(screen.getByLabelText('Target'), '0');
+  await userEvent.click(screen.getByLabelText('Target'));
+  await userEvent.paste('0');
   await save();
   await waitFor(() => expect(posted).toHaveLength(1));
   expect(posted[0]).toMatchObject({ query: { metric: 'hours', target: 0 } });
@@ -63,7 +66,8 @@ it('[REQ-034] a target of 0 is kept and an empty target is left out', async () =
 
 it('[REQ-034] a target that is not a number shows an error and saves nothing', async () => {
   await fill();
-  await userEvent.type(screen.getByLabelText('Target'), 'abc');
+  await userEvent.click(screen.getByLabelText('Target'));
+  await userEvent.paste('abc');
   await save();
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a number');
   expect(screen.getByLabelText('Target')).toHaveAttribute('aria-invalid', 'true');
