@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
@@ -153,8 +153,10 @@ describe('DataTable', () => {
   it('[REQ-025] adds the link to the page for the click and removes it, and keeps the URL for one second', async () => {
     // No shouldAdvanceTime: real time that passes on a busy machine must not run the 1 s revoke timer early.
     vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
     apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
-    URL.createObjectURL = vi.fn(() => 'blob:x');
+    // Own URL: the 1 s revoke timer of an earlier test can still fire on a busy machine and call the same mock.
+    URL.createObjectURL = vi.fn(() => 'blob:one-second');
     URL.revokeObjectURL = vi.fn();
     let attached = false;
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -167,10 +169,9 @@ describe('DataTable', () => {
     expect(attached).toBe(true);
     expect(document.querySelector('a[download]')).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(900));
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:one-second');
     await act(() => vi.advanceTimersByTimeAsync(200));
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
-    vi.useRealTimers();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:one-second');
     click.mockRestore();
   });
 
