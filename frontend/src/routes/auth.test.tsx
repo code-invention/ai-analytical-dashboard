@@ -154,7 +154,7 @@ describe('tenant switch and sign out', () => {
     );
     renderApp();
     await userEvent.setup().selectOptions(await screen.findByRole('combobox', { name: 'Tenant' }), 'Tenant Two');
-    expect(await screen.findByText('Could not switch the tenant.')).toHaveAttribute('role', 'alert');
+    expect(await within(screen.getByRole('banner')).findByRole('alert')).toHaveTextContent('Could not switch the tenant.');
     expect(screen.getByRole('combobox', { name: 'Tenant' })).toHaveValue('t1');
   });
 
