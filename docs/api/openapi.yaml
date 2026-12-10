@@ -668,7 +668,9 @@ paths:
         issues / all open issues of the project; the rule fires when the share is above the
         threshold. Rule `sprint_completion`: resolved issues / all issues of the last closed
         sprint of the project (latest end date); the rule fires when the value is below the
-        threshold. A project without an open issue, without a closed sprint or with an empty
+        threshold. Known limitation: an issue counts for its current sprint, so a carried-over
+        unfinished issue leaves the closed sprint and a late resolution still counts; the
+        completion value can be too high. A project without an open issue, without a closed sprint or with an empty
         closed sprint is not flagged by that rule. A tenant without stored thresholds uses 20%
         and 70%. The budget burn rules and the margin rule are deferred (MOCO scope, REQ-019);
         they give no flag and no field. The rule text is a fixed English sentence.

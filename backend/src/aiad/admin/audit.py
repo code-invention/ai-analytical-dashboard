@@ -6,7 +6,8 @@ Without the Management role an entry holds metadata only; the stored text (quest
 result summary, admin-change detail) is for Management of the same tenant.
 
 The row goes through the request session, so it commits or rolls back with the change.
-It holds the action and the source name only: never a secret, a URL or a record value.
+It holds the action and the source name, plus an optional numeric detail (for example the old
+and new risk thresholds): never a secret, a URL or a record value.
 """
 
 import base64
