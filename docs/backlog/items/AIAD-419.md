@@ -2,7 +2,7 @@
 key: AIAD-419
 type: task
 title: Mount one ToastProvider in the app shell instead of one per screen
-status: in_review
+status: done
 parent: AIAD-88
 labels:
   - frontend
@@ -47,3 +47,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-419.md` · ≈200 lines · ≈1.0M
 - 2026-12-10 (frontend-engineer): Design check: compared the toast with the design Artifact files project/Components.dc.html (Notifications and toasts card) and project/ds/code-invention/tokens.json. Matches: dark inverse background, white text, 8px radius, 20px round status icon (success green, error red), role=status and role=alert. Differences, not restyled here: the code gap between icon and text is 12px (design 10px); the code toast has a close button that the design card does not show (kept for keyboard users); the design cards use no region name, this task adds the names Notifications and Alerts. The brief listed 2 local providers; the code held 6 (ClientMapping, ReviewClients, PeopleMapping, ProjectMapping, ExcludedPages, AiCaps). All 6 are removed.
 - 2026-12-10 (frontend-engineer): in_progress -> in_review
 - 2026-12-10 (frontend-engineer): Decision reversed after review (PR #402): the two toast containers are always mounted with role=group and aria-live (polite for status toasts, assertive for error toasts). A single toast has no role=alert or role=status, so it is announced once. The brief requires always-mounted live regions (WCAG 4.1.3). The round 1 CI fix stays: no empty role=alert container. E2E specs now find toasts in the Notifications group.
+- 2026-12-10 (orchestrator): Bot review APPROVE on d56840ec (PR #402, review 3). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) six local ToastProviders removed (the brief named two); (2) the toast containers are always-mounted role=group live regions (aria-live polite for Notifications, assertive for Alerts) and a single toast has no role, so each toast is announced once (reversed after review round 2). Design Artifact differences not restyled: gap 12px in code vs 10px in the design; the close button is not in the design card. PR body corrected to the final design (review finding 1).
+- 2026-12-10 (orchestrator): in_review -> done
