@@ -91,7 +91,7 @@ test('[REQ-017] [REQ-076] the link dialog at 200% zoom, with a field error and a
   await shot(page, 'aiad-405', 'dialog-error');
   await page.getByLabel('AIAD client', { exact: true }).selectOption({ label: 'Fabrikam Demo GmbH' });
   await page.getByRole('button', { name: 'Link', exact: true }).click();
-  const toast = page.getByRole('status').filter({ hasText: 'Tailspin Demo is linked to Fabrikam Demo GmbH.' });
+  const toast = page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Tailspin Demo is linked to Fabrikam Demo GmbH.' });
   await expect(toast).toBeVisible();
   await shot(page, 'aiad-405', 'toast');
   await context.close();

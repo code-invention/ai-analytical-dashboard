@@ -242,3 +242,14 @@ it('[REQ-076] the loading region announces the loading text once', async () => {
   const region = busy.closest('[role="status"]') as HTMLElement;
   expect(region.textContent?.match(/Loading/g)).toHaveLength(1);
 });
+
+it('[REQ-076] the table header, the text cells and the action cell follow the Artifact table', async () => {
+  fakeApi();
+  renderPage();
+  const cell = (await screen.findByText(OTHER)).closest('td');
+  expect(cell).toHaveClass('py-3');
+  // The small button keeps the row at 44 px: the action cell stays py-2.
+  expect((await rowButton()).closest('td')).toHaveClass('py-2');
+  const header = screen.getByRole('columnheader', { name: 'Page ID' });
+  expect(header).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'uppercase', 'text-text-muted');
+});

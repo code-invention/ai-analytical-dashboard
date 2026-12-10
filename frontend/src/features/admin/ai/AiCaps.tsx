@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { CapsRejected, useCaps, useSaveCaps, type CapsStatus } from './api';
 import { formatTokens, formatUsd } from './format';
 import { capsStrings as s } from './strings';
@@ -121,9 +121,5 @@ function Screen({ tenantId }: { tenantId: string }) {
 }
 
 export function AiCaps({ tenantId }: { tenantId: string }) {
-  return (
-    <ToastProvider>
-      <Screen tenantId={tenantId} />
-    </ToastProvider>
-  );
+  return <Screen tenantId={tenantId} />;
 }

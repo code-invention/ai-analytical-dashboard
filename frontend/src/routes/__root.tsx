@@ -4,27 +4,30 @@ import { hasNoAccess, useMe } from '@/api/me';
 import { AppSidebar } from '@/components/shell/AppSidebar';
 import { TopBar } from '@/components/shell/TopBar';
 import { NoAccessPage } from '@/components/NoAccessPage';
+import { ToastProvider } from '@/components/ui/toast';
 import { strings } from '@/strings';
 
 function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
   const user = me.data && !hasNoAccess(me.data) ? me.data : null;
   return (
-    <div className="flex min-h-screen">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-bg-surface focus:p-2"
-      >
-        {strings.skipToContent}
-      </a>
-      <AppSidebar user={user} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar user={user} />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-360 p-8">
-          {children}
-        </main>
+    <ToastProvider>
+      <div className="flex min-h-screen">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-bg-surface focus:p-2"
+        >
+          {strings.skipToContent}
+        </a>
+        <AppSidebar user={user} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar user={user} />
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-360 p-8">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }
 

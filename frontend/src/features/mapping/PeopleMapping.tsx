@@ -7,12 +7,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { ApiError } from './api';
 import { useSetIdentities, useUnmatchedPeople, type Identity, type UnmatchedPerson } from './people-api';
 import { mappingStrings as m, peopleStrings as s } from './strings';
 
-const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
+const TH = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
 // The source keys of the API with their display names.
 const SOURCES = [
   { key: 'entra', name: 'Entra ID' },
@@ -22,11 +22,7 @@ const SOURCES = [
 const sourceName = (key: string) => SOURCES.find((x) => x.key === key)?.name ?? m.source(key);
 
 export function PeopleMapping() {
-  return (
-    <ToastProvider>
-      <PeopleMappingScreen />
-    </ToastProvider>
-  );
+  return <PeopleMappingScreen />;
 }
 
 function PeopleMappingScreen() {
@@ -48,7 +44,7 @@ function PeopleMappingScreen() {
       <PageHeader title={s.title} meta={s.meta} />
       <div role="alert">
         {error && (
-          <p className="mb-4 flex items-center gap-2 rounded-md border border-error-border bg-error-bg px-4 py-2 text-body text-error-fg">
+          <p className="mb-4 flex items-start gap-3 rounded-lg border border-error-border bg-error-bg p-4 text-body text-error-fg">
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
             {error}
           </p>

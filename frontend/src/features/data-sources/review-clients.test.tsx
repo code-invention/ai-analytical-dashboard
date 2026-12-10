@@ -1,14 +1,18 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeRouter } from "@/router";
+import { SUCCESS_TOAST_MS } from "@/components/ui/toast";
 import { SourceCard } from "./SourceCard";
 import type { Connector } from "./api";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const base = {
   paused: false,
@@ -221,6 +225,25 @@ it("[REQ-093] the main action sends the selection and shows the API counts as to
   const summary = "AIAD created 2 clients. 1 record did not change.";
   const status = await screen.findAllByText(summary);
   expect(status).toHaveLength(2);
+});
+
+it("[REQ-076] the toast of the shell stays after the Admin goes back to Data sources, then times out", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  fakeApi();
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  const summary = "AIAD created 2 clients. 1 record did not change.";
+  expect(await screen.findAllByText(summary)).toHaveLength(2);
+  await userEvent.click(screen.getByRole("link", { name: "Back to Data sources" }));
+  expect(await screen.findByRole("heading", { name: "Data sources", level: 1 })).toBeInTheDocument();
+  const toast = within(screen.getByRole("group", { name: "Notifications" }));
+  expect(toast.getByText(summary)).toBeInTheDocument();
+  expect(screen.getAllByRole("group", { name: "Notifications" })).toHaveLength(1);
+  expect(screen.getAllByRole("group", { name: "Alerts" })).toHaveLength(1);
+  act(() => vi.advanceTimersByTime(SUCCESS_TOAST_MS + 100));
+  expect(toast.queryByText(summary)).not.toBeInTheDocument();
 });
 
 it("[REQ-093] the main action is off with no selection, and a failed call shows an error toast", async () => {

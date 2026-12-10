@@ -97,7 +97,7 @@ it('[REQ-083] [REQ-013] a Management user sees greeting, start cards, freshness 
   expect(await screen.findByRole('link', { name: 'Board 0' })).toHaveAttribute('href', '/dashboards/d0');
   expect(screen.queryByRole('link', { name: 'Board 5' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View all conversations' })).toHaveAttribute('href', '/chat');
-  expect(screen.getByRole('status')).toHaveTextContent('System status');
+  expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent('System status');
   expect((await axe(container)).violations).toEqual([]);
 });
 
