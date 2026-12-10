@@ -38,6 +38,13 @@ def clean_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
         )
         conn.execute(text("DELETE FROM app.connector_credential"))
         conn.execute(text("DELETE FROM app.sync_run WHERE tenant_id = 'ew-tec'"))
+        # The unlinked TeamOS record of the reviewClients test (test_onboarding.py).
+        conn.execute(
+            text(
+                "DELETE FROM core.client"
+                " WHERE tenant_id = 'ew-tec' AND source = 'notion' AND source_id = 't-1'"
+            )
+        )
         conn.execute(text("DELETE FROM app.excluded_page"))
         conn.execute(text("DELETE FROM app.job WHERE kind LIKE 'sync.%'"))
         conn.execute(
