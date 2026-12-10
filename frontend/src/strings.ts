@@ -57,6 +57,17 @@ export const widgetStrings = {
   aboveTarget: 'Above target',
   belowTarget: 'Below target',
   atTarget: 'On target',
+  gapAbove: (gap: string) => `${gap} above target`,
+  gapBelow: (gap: string) => `${gap} below target`,
+  noComparison: 'No data for the comparison period',
+  compareNeedsRange: 'Set a date range to compare',
+  compareNotSupported: 'This metric has no comparison period',
+  noChange: 'No change',
+  vsPeriod: (period: string) => `vs ${period}`,
+  comparePeriods: {
+    previous_period: 'previous period',
+    previous_year: 'same period last year',
+  } as Record<string, string>,
   chartLabel: (type: string, title: string) => `${type === 'line' ? 'Line' : 'Bar'} chart: ${title}`,
 };
 
@@ -157,6 +168,15 @@ export const dashboardStrings = {
   noMetrics: 'No approved metric is available yet.',
   metricsFailed: 'Could not load the metrics.',
   addFailed: 'Could not add the widget. Try again.',
+  compareLabel: 'Comparison period',
+  compareNone: 'No comparison',
+  compareOptions: {
+    previous_period: 'Previous period',
+    previous_year: 'Same period last year',
+  },
+  compareHint: 'The comparison needs a date range: set the date filter on the dashboard.',
+  targetLabel: 'Target',
+  targetInvalid: 'Enter a number, for example 120 or 0.8.',
   share: 'Share',
   shareTitle: 'Share this dashboard',
   shareBody: 'Management users of your tenant can open it view-only.',
