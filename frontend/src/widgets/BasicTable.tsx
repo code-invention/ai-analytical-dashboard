@@ -17,7 +17,7 @@ export function BasicTable({ data, caption }: { data: QueryResult; caption: stri
               <th
                 key={i}
                 scope="col"
-                className={`h-11 px-4 font-mono text-caption font-medium uppercase text-text-muted ${numericColumns[i] ? 'text-right' : ''}`}
+                className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${numericColumns[i] ? 'text-right' : ''}`}
               >
                 {c}
               </th>

@@ -35,6 +35,11 @@ beforeEach(() => {
 });
 
 describe('DataTable', () => {
+  it('[REQ-076] the header cells follow the Artifact table style', () => {
+    render(<DataTable data={data} caption="Hours" />);
+    expect(screen.getByRole('columnheader', { name: /Team/ })).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'uppercase', 'text-text-muted');
+  });
+
   it('[REQ-025] pages the rows and moves with the page buttons', async () => {
     render(<DataTable data={data} caption="Hours" />);
     expect(bodyRows()).toHaveLength(10);
