@@ -8,4 +8,6 @@ export interface QueryResult {
   compareRows?: Cell[][] | null;
   // True when the API could not build the comparison: the widget has no date range (REQ-034).
   compareNeedsRange?: boolean;
+  // True when the metric has no time axis, so it cannot be compared (REQ-034).
+  compareNotSupported?: boolean;
 }

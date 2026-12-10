@@ -301,3 +301,23 @@ async def test_req034_drilldown_and_export_of_a_compare_kpi_work(
 
     assert drill.status_code == 200
     assert export.status_code == 200
+
+
+@pytest.mark.req("REQ-034")
+async def test_req034_snapshot_kpi_with_compare_does_not_fail_the_batch(
+    client: httpx.AsyncClient,
+) -> None:
+    body = {
+        "items": [
+            {"widgetId": "s", "query": {"metric": "pipeline", "compare_to": "previous_period"}},
+            {"widgetId": "p", "query": {"metric": "hours"}},
+        ]
+    }
+
+    response = await client.post("/api/query", json=body)
+
+    assert response.status_code == 200
+    snapshot, plain = response.json()["results"]
+    assert snapshot["compareRows"] is None
+    assert "compare_not_supported" in snapshot["filterNotes"]
+    assert plain["rows"]

@@ -14,7 +14,10 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
-      if (path === '/api/metrics') return Response.json([{ key: 'hours', definition_status: 'approved' }]);
+      if (path === '/api/metrics') return Response.json([
+        { key: 'hours', definition_status: 'approved', supportsCompare: true },
+        { key: 'pipeline', definition_status: 'approved', supportsCompare: false },
+      ]);
       posted.push(JSON.parse(init.body as string));
       return Response.json({ id: 'w1', spec: posted[0] }, { status: 201 });
     }),
@@ -71,4 +74,15 @@ it('[REQ-034] the settings are for KPI widgets only', async () => {
   await fill('line');
   expect(screen.queryByLabelText('Comparison period')).toBeNull();
   expect(screen.queryByLabelText('Target')).toBeNull();
+});
+
+it('[REQ-034] a snapshot metric has no comparison field and saves no compare_to', async () => {
+  await fill();
+  await userEvent.selectOptions(screen.getByLabelText('Comparison period'), 'previous_period');
+  await userEvent.selectOptions(screen.getByLabelText('Metric'), 'pipeline');
+  expect(screen.queryByLabelText('Comparison period')).toBeNull();
+  expect(screen.getByLabelText('Target')).toBeInTheDocument();
+  await save();
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect((posted[0] as { query: object }).query).not.toHaveProperty('compare_to');
 });

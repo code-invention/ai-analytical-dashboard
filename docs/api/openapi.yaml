@@ -2140,6 +2140,7 @@ components:
         approvedAt: { type: [string, "null"], format: date-time }
         latestVersion: { type: [integer, "null"] }
         pendingDraft: { type: boolean, description: "A newer draft waits for approval" }
+        supportsCompare: { type: boolean, description: "In the metric list only: the metric has a time axis, so a KPI widget can set a comparison period (REQ-034)" }
     MetricDefinition:
       allOf:
         - { $ref: "#/components/schemas/MetricSummary" }
@@ -2253,9 +2254,11 @@ components:
             without compare_to (REQ-034). The comparison period is previous_period,
             previous_year or a fixed YYYY-MM[/YYYY-MM]; the relative values shift the time_range,
             or the global date filter, which then does not apply to the comparison. A query with
-            a dimension, or a metric without a time axis, returns 422. It is also null when a
+            a dimension returns 422. It is also null when a
             relative compare_to has no period (no time_range and no complete date filter, or no
-            overlap between them); filterNotes then holds compare_needs_date_range.
+            overlap between them); filterNotes then holds compare_needs_date_range. A snapshot metric (pipeline,
+            delivery_health) has no time axis: its compare_to is dropped, compareRows is null and
+            filterNotes holds compare_not_supported.
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }

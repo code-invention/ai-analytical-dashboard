@@ -61,6 +61,7 @@ export const widgetStrings = {
   gapBelow: (gap: string) => `${gap} below target`,
   noComparison: 'No data for the comparison period',
   compareNeedsRange: 'Set a date range to compare',
+  compareNotSupported: 'This metric has no comparison period',
   noChange: 'No change',
   vsPeriod: (period: string) => `vs ${period}`,
   comparePeriods: {

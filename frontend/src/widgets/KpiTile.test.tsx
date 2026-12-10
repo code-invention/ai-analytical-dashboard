@@ -106,3 +106,8 @@ it('[REQ-034] says to set a date range when the API could not build the comparis
   expect(line(/Set a date range to compare/)).toBeInTheDocument();
   expect(screen.queryByText(/No data for the comparison period/)).toBeNull();
 });
+
+it('[REQ-034] says the metric has no comparison period when the API drops the comparison', () => {
+  render(<KpiTile data={{ ...result(10, null), compareNotSupported: true }} compareTo="previous_period" />);
+  expect(line(/This metric has no comparison period/)).toBeInTheDocument();
+});

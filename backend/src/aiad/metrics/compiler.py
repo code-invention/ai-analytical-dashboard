@@ -6,7 +6,7 @@ parameters, never inside the statement text (OWASP A03).
 
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -173,8 +173,8 @@ def _compile_compare(
 def _compile_snapshot(
     query: WidgetQuery, metric: Metric, tenant_id: str, g: GlobalFilters
 ) -> Compiled:
-    if query.filters or query.time_range or query.compare_to:
-        raise CompileError(f"metric {query.metric} takes no filter, time_range or compare_to")
+    if query.filters or query.time_range:
+        raise CompileError(f"metric {query.metric} takes no filter or time_range")
     if len(query.dimensions) > 1 or (
         query.dimensions and query.dimensions[0] != metric.snapshot_dimension
     ):
@@ -214,7 +214,13 @@ def compile_query(
     if g.date_from and g.date_to and g.date_from > g.date_to:
         raise CompileError("dateFrom is after dateTo")
     if metric.snapshot:
-        return _compile_snapshot(query, metric, tenant_id, g)
+        # A snapshot has no time axis: the comparison is dropped with a note, never an error,
+        # so one widget cannot fail the whole batch (REQ-034).
+        if query.compare_to is None:
+            return _compile_snapshot(query, metric, tenant_id, g)
+        plain = query.model_copy(update={"compare_to": None})
+        snapshot = _compile_snapshot(plain, metric, tenant_id, g)
+        return replace(snapshot, notes=[*snapshot.notes, "compare_not_supported"])
     if len(query.dimensions) > 1:
         raise CompileError("one dimension per query")
     dimension = query.dimensions[0] if query.dimensions else None

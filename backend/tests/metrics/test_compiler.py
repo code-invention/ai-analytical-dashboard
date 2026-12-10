@@ -211,3 +211,11 @@ def test_req034_compare_is_not_built_unless_asked_and_a_dimension_is_still_rejec
     assert compile_query(_q(**fields), T).compare is None
     with pytest.raises(CompileError):
         compile_query(_q(dimensions=["person"], **fields), T)
+
+
+@pytest.mark.req("REQ-034")
+def test_req034_snapshot_metric_drops_compare_to_with_a_note_instead_of_an_error() -> None:
+    query = WidgetQuery.model_validate({"metric": "pipeline", "compare_to": "previous_period"})
+    compiled = compile_query(query, T, with_compare=True)
+    assert compiled.compare is None
+    assert "compare_not_supported" in compiled.notes

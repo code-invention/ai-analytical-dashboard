@@ -20,6 +20,8 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
   const [targetInvalid, setTargetInvalid] = useState(false);
   // Only approved metrics can feed a widget.
   const approved = (metrics.data ?? []).filter((m) => m.definition_status === 'approved');
+  // A snapshot metric has no time axis, so it cannot take a comparison period.
+  const supportsCompare = approved.find((m) => m.key === metric)?.supportsCompare === true;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -31,7 +33,7 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
     }
     const query = {
       metric,
-      ...(kpi && compareTo && { compare_to: compareTo }),
+      ...(kpi && supportsCompare && compareTo && { compare_to: compareTo }),
       ...(kpi && targetValue !== null && { target: targetValue }),
     };
     add.mutate({ spec_version: 1, type, title: title.trim(), query, layout: { w: 4, h: 3 } }, { onSuccess: onClose });
@@ -67,6 +69,8 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
         </label>
         {type === 'kpi' && (
           <>
+            {supportsCompare && (
+            <>
             <label className="block">
               {s.compareLabel}
               <select
@@ -86,6 +90,8 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
             <p id="compare-hint" className="text-caption text-text-muted">
               {s.compareHint}
             </p>
+            </>
+            )}
             <label className="block">
               {s.targetLabel}
               <input

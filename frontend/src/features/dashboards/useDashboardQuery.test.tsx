@@ -25,7 +25,7 @@ it('[REQ-034] carries compareRows and the needs-date-range note to the widget re
             columns: [{ name: 'hours' }],
             rows: [[10]],
             compareRows: null,
-            filterNotes: ['compare_needs_date_range'],
+            filterNotes: ['compare_needs_date_range', 'compare_not_supported'],
           },
         ],
       }),
@@ -36,5 +36,5 @@ it('[REQ-034] carries compareRows and the needs-date-range note to the widget re
   );
   const { result } = renderHook(() => useDashboardQuery('d1', [widget], NO_FILTERS), { wrapper });
   await waitFor(() => expect(result.current.data).toBeDefined());
-  expect(result.current.data?.w1).toMatchObject({ compareRows: null, compareNeedsRange: true, notApplicable: [] });
+  expect(result.current.data?.w1).toMatchObject({ compareRows: null, compareNeedsRange: true, compareNotSupported: true, notApplicable: [] });
 });
