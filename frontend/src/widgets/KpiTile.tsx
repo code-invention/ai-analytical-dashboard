@@ -85,7 +85,7 @@ export function KpiTile({
         {status && <Badge status={status.tone}>{status.word}</Badge>}
       </div>
       <p className="text-caption text-text-muted">
-        {compareTo && `${change ? s.vsPeriod(period) : s.noComparison} · `}
+        {compareTo && `${change ? s.vsPeriod(period) : data.compareNeedsRange ? s.compareNeedsRange : s.noComparison} · `}
         {data.columns[valueIndex]}
         {target != null && ` · ${s.target}: ${format.format(target)}`}
       </p>

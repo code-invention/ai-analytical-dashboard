@@ -67,6 +67,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
           columns: r.columns.map((c) => c.name),
           rows: r.rows,
           compareRows: r.compareRows,
+          compareNeedsRange: r.filterNotes.includes('compare_needs_date_range'),
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
           notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };

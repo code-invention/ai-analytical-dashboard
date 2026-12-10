@@ -100,3 +100,9 @@ it('[REQ-034] a change that rounds to 0 in both forms reads "No change"', () => 
   render(<KpiTile data={result(1000.001, [[1000]])} compareTo="previous_period" />);
   expect(line('No change')).toBeInTheDocument();
 });
+
+it('[REQ-034] says to set a date range when the API could not build the comparison', () => {
+  render(<KpiTile data={{ ...result(10, null), compareNeedsRange: true }} compareTo="previous_period" />);
+  expect(line(/Set a date range to compare/)).toBeInTheDocument();
+  expect(screen.queryByText(/No data for the comparison period/)).toBeNull();
+});

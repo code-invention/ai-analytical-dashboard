@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMetrics } from '@/features/metrics/api';
 import type { WidgetSpec } from '@/generated/widget-spec';
@@ -101,19 +102,7 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
             </label>
             {targetInvalid && (
               <p id="target-error" role="alert" className="flex items-center gap-1.5 text-caption text-error-fg">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 8v5M12 16h.01" />
-                </svg>
+                <CircleAlert className="size-3.5" aria-hidden="true" />
                 {s.targetInvalid}
               </p>
             )}

@@ -6,4 +6,6 @@ export interface QueryResult {
   rows: Cell[][];
   // The same columns over the comparison period; set when the KPI query has compare_to (REQ-034).
   compareRows?: Cell[][] | null;
+  // True when the API could not build the comparison: the widget has no date range (REQ-034).
+  compareNeedsRange?: boolean;
 }
