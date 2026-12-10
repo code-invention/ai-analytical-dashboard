@@ -133,7 +133,9 @@ class SourceClient:
             raise ForbiddenMethodError(f"{method} {path} is not allowed on source clients")
         if not path.startswith("/") or path.startswith("//"):
             raise ValueError("path must be relative to the base URL and start with one '/'")
-        for _ in range(MAX_RETRIES + 1):
+        attempts = 0
+        # The refresh after a 401 is no retry: it does not use one of the 429 attempts.
+        while attempts <= MAX_RETRIES:
             await self._budget.acquire()
             response = await self._http.request(method, path, **kwargs)
             self._observe(response)
@@ -154,6 +156,7 @@ class SourceClient:
             await self._report()
             await self._budget.pause(delay)
             await self._report()
+            attempts += 1
         raise RateLimitedError(f"{self.source} still answers 429 after {MAX_RETRIES} retries")
 
     def _observe(self, response: httpx.Response) -> None:
