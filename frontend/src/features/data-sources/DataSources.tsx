@@ -28,7 +28,11 @@ function ConnectedCard({
   onManage: (source: SourceId) => void;
 }) {
   const { source } = connector;
-  const reviewable = isReviewSource(source) && connector.status !== 'not_connected';
+  // Review only after a finished import (REQ-093).
+  const reviewable =
+    isReviewSource(source) &&
+    connector.status !== 'not_connected' &&
+    (connector.firstImport.state === 'succeeded' || connector.lastSuccessAt != null);
   const review = useClientReview(tenantId, isReviewSource(source) ? source : 'teamos', reviewable);
   const retry = useRetryImport(tenantId);
   return (
