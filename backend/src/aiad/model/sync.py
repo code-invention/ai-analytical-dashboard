@@ -76,3 +76,4 @@ class ConnectorCredential(Base):
     source: Mapped[str] = mapped_column(Text, primary_key=True)
     ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     updated_at: Mapped[datetime] = mapped_column(TZ, server_default=text("now()"))
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'api_key'"))
