@@ -168,7 +168,7 @@ test("[REQ-093] [REQ-076] the review page has no serious axe violation and works
   await page.keyboard.press("Enter");
   await expect(
     page
-      .getByRole("status")
+      .getByRole("group", { name: "Notifications" })
       .filter({ hasText: "AIAD created 2 clients. 1 record did not change." })
       .first(),
   ).toBeVisible();

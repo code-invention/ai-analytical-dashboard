@@ -161,8 +161,10 @@ it('[REQ-093] "Try again" on the page posts a backfill sync', async () => {
   );
 });
 
+const finished = { state: "succeeded", runAfter: null } as const;
+
 it('[REQ-093] the card offers "Review clients (n)" and it opens the review route', async () => {
-  fakeApi();
+  fakeApi({ connectors: [connector({ firstImport: finished })] });
   renderAt("/admin/data-sources");
   const link = await screen.findByRole("link", {
     name: "Review clients (4) from TeamOS",
@@ -236,11 +238,17 @@ it("[REQ-076] the toast of the shell stays after the Admin goes back to Data sou
   );
   const summary = "AIAD created 2 clients. 1 record did not change.";
   expect(await screen.findAllByText(summary)).toHaveLength(2);
-  await userEvent.click(screen.getByRole("link", { name: "Back to Data sources" }));
-  expect(await screen.findByRole("heading", { name: "Data sources", level: 1 })).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to Data sources" }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Data sources", level: 1 }),
+  ).toBeInTheDocument();
   const toast = within(screen.getByRole("group", { name: "Notifications" }));
   expect(toast.getByText(summary)).toBeInTheDocument();
-  expect(screen.getAllByRole("group", { name: "Notifications" })).toHaveLength(1);
+  expect(screen.getAllByRole("group", { name: "Notifications" })).toHaveLength(
+    1,
+  );
   expect(screen.getAllByRole("group", { name: "Alerts" })).toHaveLength(1);
   act(() => vi.advanceTimersByTime(SUCCESS_TOAST_MS + 100));
   expect(toast.queryByText(summary)).not.toBeInTheDocument();
@@ -399,4 +407,133 @@ it("[REQ-093] a management user sees the Admin-only message and the review API i
   expect(
     fetchMock.mock.calls.some(([p]) => String(p).includes("/clients/review")),
   ).toBe(false);
+});
+
+it("[REQ-093] a connected source with no finished import shows no review link and the page makes no review call", async () => {
+  const fetchMock = fakeApi();
+  renderAt("/admin/data-sources");
+  await screen.findByRole("heading", { name: "TeamOS" });
+  expect(screen.queryByText(/Review clients/)).not.toBeInTheDocument();
+  expect(
+    fetchMock.mock.calls.some(([path]) =>
+      String(path).startsWith("/api/admin/registry/clients/review"),
+    ),
+  ).toBe(false);
+});
+
+it("[REQ-093] a source with a last success shows the review link", async () => {
+  fakeApi({
+    connectors: [connector({ lastSuccessAt: "2026-12-08T13:05:00Z" })],
+  });
+  renderAt("/admin/data-sources");
+  expect(
+    await screen.findByRole("link", { name: "Review clients (4) from TeamOS" }),
+  ).toBeInTheDocument();
+});
+
+it.each([409, 500])(
+  "[REQ-093] a failed sync POST that answers %s shows the retry error on the card",
+  async (status) => {
+    const fetchMock = fakeApi({
+      connectors: [
+        connector({
+          firstImport: { state: "failed", runAfter: null },
+          lastRun: { status: "failed", message: "Stopped." },
+        }),
+      ],
+    });
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) =>
+      path === "/api/admin/connectors/teamos/sync"
+        ? new Response(null, { status })
+        : original(path, init),
+    );
+    renderAt("/admin/data-sources");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try again" }),
+    );
+    expect(
+      await screen.findByText(
+        "Could not start the import. Try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+  },
+);
+
+it("[REQ-093] a refetch that removes a selected record drops it from the count and the POST", async () => {
+  let list = records;
+  const fetchMock = fakeApi({ review: () => Response.json({ records: list }) });
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Select Demo KG" }),
+  );
+  expect(screen.getByText("3 selected")).toBeInTheDocument();
+  list = records.filter((r) => r.sourceId !== "c1");
+  Object.defineProperty(document, "visibilityState", {
+    value: "visible",
+    configurable: true,
+  });
+  window.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("checkbox", { name: "Select Demo KG" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText("2 selected")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+  expect(bodyOf(posts(fetchMock)[0]!).sourceIds).toEqual(["a1", "b1"]);
+});
+
+it("[REQ-093] look-alike records of one group stand together even when their names sort apart", async () => {
+  const apart = [
+    {
+      sourceId: "x1",
+      name: "Alpha GmbH",
+      group: "g1",
+      selected: false,
+      hint: null,
+    },
+    {
+      sourceId: "y1",
+      name: "Beta AG",
+      group: "g2",
+      selected: false,
+      hint: null,
+    },
+    {
+      sourceId: "x2",
+      name: "Zeta GmbH",
+      group: "g1",
+      selected: false,
+      hint: null,
+    },
+  ];
+  fakeApi({ review: () => Response.json({ records: apart }) });
+  renderAt(PAGE);
+  await screen.findByRole("checkbox", { name: "Select Alpha GmbH" });
+  const names = screen
+    .getAllByRole("checkbox")
+    .map((c) => c.getAttribute("aria-label"));
+  expect(names).toEqual([
+    "Select Alpha GmbH",
+    "Select Zeta GmbH",
+    "Select Beta AG",
+  ]);
+});
+
+it("[REQ-076] the result text is a live announcement once (the toast) and the summary is plain text", async () => {
+  fakeApi();
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  const summary = "AIAD created 2 clients. 1 record did not change.";
+  const matches = await screen.findAllByText(summary);
+  expect(matches).toHaveLength(2);
+  const plain = matches.find((m) => !m.closest("[aria-live]"))!;
+  expect(plain.closest('[role="status"], [role="alert"]')).toBeNull();
+  expect(matches.filter((m) => m.closest("[aria-live]"))).toHaveLength(1);
 });

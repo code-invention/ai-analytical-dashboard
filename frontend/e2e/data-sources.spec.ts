@@ -202,7 +202,7 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await axe();
 
   // REQ-093: review the TeamOS clients.
-  // AIAD-422 will change when the "Review clients" link shows (today: whenever the source is connected and has records).
+  // The link shows only after a finished import (AIAD-422).
   await tabTo(page, 'Review clients (4) from TeamOS', 'link');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Review clients' })).toBeVisible();
