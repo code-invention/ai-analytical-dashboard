@@ -97,7 +97,7 @@ jobs:
           arts=$(gh api "$api/artifacts?name=digests-$SHA&per_page=100")
           rows=""
           for id in $(jq -r '[.artifacts[].workflow_run.id] | unique | .[]' <<< "$arts"); do
-            row=$(gh api "$api/runs/$id" --jq "$keep | [.run_number, .status, .conclusion, .id] | @tsv")
+            row=$(gh api "$api/runs/$id" --jq "$keep | [.run_number, .status, (.conclusion // \"none\"), .id] | @tsv")
             [ -n "$row" ] && rows+="$row"$'\n'
           done
           newest=$(printf '%s' "$rows" | sort -rn | head -n1)
@@ -118,10 +118,15 @@ jobs:
           # 2. Staging runs the newest successful record across all SHAs: it must be this SHA.
           runs=$(gh api "$api/workflows/promote-staging.yml/runs?branch=development&status=success&per_page=100")
           ids=$(jq -r "[.workflow_runs[] | $keep] | sort_by(-.run_number) | .[].id" <<< "$runs")
+          # Fail closed: every API call here is a top-level command, so a failed call ends the job (set -e).
+          # Only a run without an unexpired digests artifact (a skipped promotion) is passed over.
           latest=""
           for id in $ids; do
-            if latest=$(fetch "$id"); then break; fi
-            latest=""
+            aid=$(gh api "$api/runs/$id/artifacts" --jq '[.artifacts[] | select((.name | startswith("digests-")) and (.expired | not))] | first | .id // empty')
+            [ -n "$aid" ] || continue
+            gh api "$api/artifacts/$aid/zip" > "$RUNNER_TEMP/latest.zip"
+            latest=$(unzip -p "$RUNNER_TEMP/latest.zip" digests.json)
+            break
           done
           if [ -z "$latest" ] || [ "$(jq -r .sha <<< "$latest")" != "$SHA" ]; then
             echo "::error::$SHA is not the SHA that Staging runs (the newest successful deploy record)."
@@ -137,10 +142,12 @@ jobs:
     name: deploy
     needs: guard
     runs-on: ubuntu-latest
-    # The production environment's required reviewer (Tech Lead) approves before its secrets are available.
+    # No required reviewer is enforced on this environment (ADR-010): the orges-ci actor guard is the control.
+    # Its secrets are used only after the checks below. Re-run "all jobs", not only this job (deploy/README.md).
     environment: production
     timeout-minutes: 45
-    permissions: {}
+    permissions:
+      contents: read
     steps:
       # First step again: a job can run alone after a re-run, and the secrets are used only after it.
       - name: Actor and ref
@@ -152,6 +159,17 @@ jobs:
           set -euo pipefail
           if [ "$ACTOR" != "$ACTOR_ALLOWED" ] || [ "$TRIGGERING_ACTOR" != "$ACTOR_ALLOWED" ] || [ "$REF" != refs/heads/main ]; then
             echo "::error::Actor or ref not allowed."
+            exit 1
+          fi
+      # Read-only check again, so a re-run of this job alone cannot deploy after Gate 4 changed.
+      - name: Gate 4 approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
+          if ! grep -Eq '^status:[[:space:]]*approved' <<< "$gate"; then
+            echo "::error::project/decisions/gate-4.md is missing or not approved."
             exit 1
           fi
       # The forced command accepts only "deploy <sha> <web digest> <api digest>" (AIAD-216, ADR-014) and prints one JSON line.
@@ -171,18 +189,13 @@ jobs:
           rc=0
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
             -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
-            -o StrictHostKeyChecking=yes "deploy-prod@$AIAD_PROD_HOST" "deploy $SHA $WEB_DIGEST $API_DIGEST" > summary.json || rc=$?
-          cat summary.json
+            -o StrictHostKeyChecking=yes "deploy-prod@$AIAD_PROD_HOST" "deploy $SHA $WEB_DIGEST $API_DIGEST" > summary.json 2> /dev/null || rc=$?
+          # The repository is public: print a whitelist of keys only, and never the ssh stderr.
           if ! jq -e . summary.json > /dev/null 2>&1; then
             echo "::error::The deploy command (exit $rc) returned no JSON summary."
             exit 1
           fi
-          {
-            echo '### Production deploy'
-            echo '```json'
-            jq . summary.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          jq '{env, sha, pull, migrate, up, health, images, status}' summary.json | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" != ok ]; then
             echo "::error::Production deploy failed (exit $rc)."
             exit 1

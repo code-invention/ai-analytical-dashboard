@@ -125,7 +125,8 @@ eval_exec() { # aiad eval arguments
 [[ $status == ok ]] && step up docker compose up -d
 [[ $status == ok ]] && step health health_check
 [[ $status == ok ]] && { collect_images || { echo "deploy: image digests not found" >&2; status=failed; }; }
-[[ $status == ok ]] && step eval run_eval
+# Production runs no evaluation: it has no cases yet, and AIAD-216 decides whether it gets any.
+[[ $status == ok && $env_name != prod ]] && step eval run_eval
 
 # Data status (AIAD-315): counts, states and error classes only. Both blocks are best effort and
 # never change the deploy status; a failure gives null and a warning on stderr.
@@ -157,7 +158,8 @@ collect_worker() {
     "$state" "$health" "$code" "$restarts")
 }
 
-if [[ $up != skipped ]]; then
+# Production never collects them: tenant data must not reach the public workflow log (REQ-064).
+if [[ $up != skipped && $env_name != prod ]]; then
   # The owner role is only in the one-off migrate service (same image). An older image has no `data-status`; skip then.
   if docker compose run --rm -T migrate aiad data-status --help >/dev/null 2>&1; then
     collect_data || echo "deploy: data status unavailable" >&2

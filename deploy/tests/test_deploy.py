@@ -480,6 +480,17 @@ def test_req_064_prod_deploy_runs_all_steps_and_reports_ok(env):
 
 
 @pytest.mark.req("REQ-064")
+def test_req_064_prod_collects_no_tenant_data_worker_status_or_eval(env):
+    production(env)
+    proc, calls = run(env, PROD_COMMAND, STUB_USER="deploy-prod", STUB_DATA_CLI="1")
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 0, proc.stderr
+    assert out["data"] is None and out["worker"] is None and out["eval"] == "skipped"
+    assert not any("aiad" in c or "--format json" in c for c in calls)
+    assert "t1" not in proc.stdout
+
+
+@pytest.mark.req("REQ-064")
 def test_req_064_prod_without_the_override_file_exits_2_without_docker(env):
     production(env, with_override=False)
     proc, calls = run(env, PROD_COMMAND, STUB_USER="deploy-prod")
