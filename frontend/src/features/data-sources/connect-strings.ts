@@ -78,7 +78,6 @@ export const connectStrings = {
   notionStoppedTitle: 'You stopped the Notion connection.',
   notionFailedTitle: 'The Notion connection did not work.',
   notionNothingSaved: 'AIAD saved nothing. Connect with Notion again, or use an API key.',
-  notionPassed: 'Notion access stored. The access test passed.',
   testing: 'Testing the access…',
   passed: 'The access works. AIAD stored it.',
   canRead: (names: string[]) => `AIAD can read: ${names.join(', ')}.`,

@@ -23,6 +23,9 @@ async function mock(page: Page, oauthAvailable: boolean, stored = false) {
   await page.route('**/api/me', (r) => r.fulfill({ json: me }));
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
+  await page.route('**/api/admin/connectors/teamos/test', (r) =>
+    r.fulfill({ json: { ok: true, failureClass: null, entity: null, message: 'ok', readable: ['projects'] } }),
+  );
   await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
   await page.route('**/api/admin/connectors', (r) =>
     r.fulfill({ json: [card('moco'), card('teamos', oauthAvailable, stored), card('jira'), card('hubspot')] }),
@@ -87,11 +90,11 @@ for (const [label, viewport] of sizes) {
       await shot(page, 'stopped', label);
     });
 
-    test(`[REQ-096] the return with step=2 opens the test step at ${label}`, async ({ page, browserName }) => {
+    test(`[REQ-096] the return with step=2 runs the access test at ${label}`, async ({ page, browserName }) => {
       await mock(page, true, true);
       await page.goto('/admin/data-sources?connect=teamos&step=2');
       const dialog = page.getByRole('dialog');
-      await expect(dialog.getByText('Notion access stored. The access test passed.')).toBeVisible();
+      await expect(dialog.getByText('The access works. AIAD stored it.')).toBeVisible();
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, 'step2', label);

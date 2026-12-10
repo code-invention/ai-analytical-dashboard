@@ -13,6 +13,7 @@ import {
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
+  type ConnectOutcome,
   type FieldErrors,
   type FieldName,
   type FormValues,
@@ -23,6 +24,7 @@ import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
 import type { StartStep } from './sync';
 import { SyncStep } from './SyncStep';
+import { testAccess } from './manage';
 
 // How the browser came back from Notion; the page reads it from the URL and clears it (REQ-096).
 export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
@@ -48,7 +50,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'passed' : 'access'));
+  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'testing' : 'access'));
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -121,11 +123,15 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     else setConfirming(true);
   };
 
+  // After a Notion return the access is stored already: the test reads it, and no value is sent.
+  const stored = useRef(returned === 'connected');
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');
     setUnavailable(false);
-    const outcome = await connectSource(source, values);
+    const outcome: ConnectOutcome = stored.current
+      ? await testAccess(source).then((o): ConnectOutcome => (o.ok ? { kind: 'result', result: o.data } : { kind: 'failed' }))
+      : await connectSource(source, values);
     if (outcome.kind === 'result' && outcome.result.ok) {
       void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
     }
@@ -149,6 +155,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     } else setPhase('failed');
   };
 
+  useEffect(() => {
+    if (returned === 'connected') void Promise.resolve().then(test);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from Notion
+  }, []);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const keys = validate(source, values);
@@ -171,6 +182,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
 
   const back = () => {
     run.current++;
+    stored.current = false;
     setPhase('access');
   };
 
@@ -270,9 +282,9 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
                 {t.testing}
               </p>
             )}
-            {phase === 'passed' && (result || returned === 'connected') && (
-              <Alert status="success" title={result ? t.passed : t.notionPassed} icon={<CircleCheck className="size-4" />}>
-                {result && result.readable.length > 0 && t.canRead(result.readable)}
+            {phase === 'passed' && result && (
+              <Alert status="success" title={t.passed} icon={<CircleCheck className="size-4" />}>
+                {result.readable.length > 0 && t.canRead(result.readable)}
               </Alert>
             )}
             {inSteps && (
@@ -320,7 +332,7 @@ function NotionChoice({ available, returned, keyShown, onUseKey }: { available: 
         </p>
       </div>
       {available && !keyShown && (
-        <Button variant="secondary" aria-expanded={false} onClick={onUseKey}>
+        <Button variant="secondary" onClick={onUseKey}>
           {t.useKey}
         </Button>
       )}
