@@ -2,7 +2,7 @@
 key: AIAD-209
 type: task
 title: Email IT Operations on failed sync runs, at most once per connector per hour
-status: in_progress
+status: in_review
 parent: AIAD-75
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3190
+pr: "407"
 ---
 ## Goal
 The worker sends an email through the EU mail service (`SMTP_*`, `ALERT_EMAIL_*`) when a sync run fails, with tenant, source and error class and no record content, and records it in `app.alert_log`.
@@ -38,3 +39,5 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 - 2026-12-10 (planner): Tech Lead decision 2026-12-10 (in person): the mail setup is on hold ("not important for now"). The code merges with mail off: the worker sends no email while SMTP_HOST, ALERT_EMAIL_TO or ALERT_EMAIL_FROM is empty. The choice of the mail server and the alert addresses is a separate external item without a sprint label (planner round 3 of 2026-12-10).
 - 2026-12-10 (backend-engineer): Decision: the worker tests that build settings with SimpleNamespace (test_worker.py, test_job_request_id.py) now carry the six mail fields (empty). Reason: alert_config reads typed Settings; a strict read fails fast on a missing field, and the stubs should mirror the real Settings. The code was not made lenient with getattr.
 - 2026-12-10 (backend-engineer): Decision (Tech Lead 2026-12-10, mail setup on hold): the code merges with mail OFF. While SMTP_HOST, ALERT_EMAIL_TO or ALERT_EMAIL_FROM is empty, alert_config returns None, notify_failed_sync sends nothing, writes no alert_log row, logs alert_email_not_configured once and never raises. Tests: test_req063_without_alert_settings_nothing_is_sent_and_it_logs_once and test_req063_empty_mail_settings_turn_alerts_off (default and blank Settings).
+- 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (orchestrator): Orchestrator: PR #407 opened by the main session after AIAD-208 (PR #404) merged. The branch merged the final AIAD-208 head (dd2e69a5) before development (squash conflicts in config.py, test_worker.py and architecture.md resolved with this branch's side, a superset of the merged 208 tree). Migration 0055, down_revision 0054. Mail stays off at merge (Tech Lead 2026-12-10).
