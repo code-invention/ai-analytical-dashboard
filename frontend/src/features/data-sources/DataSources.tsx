@@ -1,11 +1,12 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
-import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
-import { ConnectDialog } from './ConnectDialog';
+import { useQueryClient } from '@tanstack/react-query';
+import { connectorsKey, isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
+import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
@@ -50,7 +51,11 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
+  const [returned, setReturned] = useState<Returned>();
   const restore = useRef<SourceId | null>(null);
+  const search = useSearch({ strict: false }) as { connect?: string; step?: number; oauth?: string };
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
   const importDone = cards.some((c) => c.firstImport.state === 'succeeded' || c.lastSuccessAt != null);
@@ -63,6 +68,22 @@ export function DataSources({ tenantId }: { tenantId: string }) {
     document.getElementById(`source-${restore.current}-heading`)?.focus();
     restore.current = null;
   }, [connecting]);
+
+  // The return from Notion opens the dialog once the cards are there; then the values leave the URL,
+  // so a reload shows nothing again (REQ-096).
+  const [handled, setHandled] = useState(false);
+  const fromNotion = connectors.isSuccess && search.connect === 'teamos';
+  if (fromNotion && !handled) {
+    setHandled(true);
+    setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 ? 'connected' : undefined);
+    setStartAt(undefined);
+    setConnecting('teamos');
+  }
+  useEffect(() => {
+    if (!fromNotion || !handled) return;
+    if (search.step === 2 && !search.oauth) void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
+    void navigate({ to: '/admin/data-sources', search: {}, replace: true });
+  }, [fromNotion, handled, search.step, search.oauth, navigate, queryClient, tenantId]);
 
   return (
     <>
@@ -141,8 +162,11 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           source={connecting}
           tenantId={tenantId}
           startAt={startAt}
+          returned={returned}
+          oauthAvailable={connecting === 'teamos' && cards.find((c) => c.source === 'teamos')?.oauthAvailable === true}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
+            setReturned(undefined);
             setConnecting(null);
           }}
         />

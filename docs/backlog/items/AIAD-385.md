@@ -2,7 +2,7 @@
 key: AIAD-385
 type: task
 title: Add "Connect with Notion" to step 1 of the connect dialog
-status: ready
+status: in_progress
 parent: AIAD-361
 labels:
   - frontend
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-385.md](../../tasks/AIAD-385.md) · Requirements: REQ-09
 - 2026-12-07 (planner): created
 - 2026-12-10 (backend-engineer): Note from AIAD-384 (PR 387, fix round 2): a failed run whose Notion access ended now has lastRun.failureClass access_ended with the fixed message 'The Notion access ended. Connect TeamOS again.'; the card status stays sync_failed. The frontend has no table that maps lastRun.failureClass to a text (it shows lastRun.message), so nothing changed there; the connectors overview also returns accessKind and oauthAvailable.
 - 2026-12-10: backlog -> ready (dependencies done)
+- 2026-12-10 (frontend-engineer): ready -> in_progress
+- 2026-12-10 (frontend-engineer): Compared with the design Artifact (slug 920e08f9...): project/Admin.dc.html (template C: no connector dialog there, buttons and settings patterns used), project/States.dc.html (button disabled and focus states), project/Components.dc.html and project/ds/code-invention/tokens.json not needed beyond the existing Button, Alert and Dialog components, which already use the semantic tokens. No new pattern was invented.

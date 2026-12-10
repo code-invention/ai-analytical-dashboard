@@ -12,6 +12,8 @@ export interface Connector {
   status: ConnectorStatus;
   // The saved selection per source (Jira projects, the TeamOS projects database).
   filters?: Record<string, unknown>;
+  // True only for TeamOS, when the server has the Notion sign-in settings (ADR-009).
+  oauthAvailable?: boolean;
   paused: boolean;
   lastSuccessAt: string | null;
   lastRun: { status: string; message: string | null } | null;
