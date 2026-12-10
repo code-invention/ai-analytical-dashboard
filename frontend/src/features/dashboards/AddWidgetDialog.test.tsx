@@ -1,12 +1,27 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { AddWidgetDialog } from './AddWidgetDialog';
 
 let posted: unknown[];
+
+// The first render of the dialog and the first axe check take seconds on a busy machine and fell into the first
+// test, which has a 5 s limit. One warm-up gives that cost its own hook budget.
+beforeAll(async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+  const view = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AddWidgetDialog dashboardId="d1" onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText('Widget title', {}, { timeout: 50_000 });
+  await axe(view.container, { rules: { region: { enabled: false } } });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 beforeEach(() => {
   setCsrfToken('test-token');
