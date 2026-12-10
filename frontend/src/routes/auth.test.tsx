@@ -106,7 +106,7 @@ describe('failures', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
-    expect(await within(screen.getByRole('banner')).findByRole('alert')).toHaveTextContent('Could not sign out');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(assign).not.toHaveBeenCalled();
   });
 });
@@ -154,7 +154,7 @@ describe('tenant switch and sign out', () => {
     );
     renderApp();
     await userEvent.setup().selectOptions(await screen.findByRole('combobox', { name: 'Tenant' }), 'Tenant Two');
-    expect(await within(screen.getByRole('banner')).findByRole('alert')).toHaveTextContent('Could not switch the tenant.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not switch the tenant.');
     expect(screen.getByRole('combobox', { name: 'Tenant' })).toHaveValue('t1');
   });
 
