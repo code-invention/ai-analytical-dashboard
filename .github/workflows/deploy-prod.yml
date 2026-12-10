@@ -1,61 +1,199 @@
 name: deploy-prod
 
-# Production only: manual trigger by a human, Gate 4 approved, and the `production`
-# environment's required reviewer (Tech Lead) approves the run in GitHub.
+# Production only (ADR-010, ADR-014). Manual trigger, one SHA input, no push trigger.
+# The guard is the first step of every job and runs before any secret is used. No step runs a script,
+# a local action or a Dockerfile from the deployed SHA; the forced command on the VM does the work.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Commit SHA on main to release (the image tag built by promote-staging)"
+      sha:
+        description: "Commit SHA on main that Staging runs (40 hex)"
         required: true
+        type: string
 
-permissions:
-  contents: read
-  packages: read
+permissions: {}
 
 concurrency:
   group: deploy-prod
   cancel-in-progress: false
 
+env:
+  ACTOR_ALLOWED: orges-ci
+
+# Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
 jobs:
-  checks:
+  guard:
+    name: guard
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.record.outputs.sha }}
+      web_digest: ${{ steps.record.outputs.web_digest }}
+      api_digest: ${{ steps.record.outputs.api_digest }}
     steps:
-      - name: Must run from main
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::deploy-prod must be started from main (got ${{ github.ref }})."
-          exit 1
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Gate 4 approved
-        run: |
-          gate=project/decisions/gate-4.md
-          if ! grep -Eq '^status:[[:space:]]*approved' "$gate" 2>/dev/null; then
-            echo "::error::$gate is missing or not approved. Run /gate 4 approve first."
-            exit 1
-          fi
-      - name: Version is on main
+      # First step. A re-run keeps github.actor, so the triggering actor is checked as well.
+      - name: Actor, ref and SHA format
         env:
-          VERSION: ${{ inputs.version }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF: ${{ github.ref }}
+          SHA: ${{ inputs.sha }}
         run: |
-          if ! git merge-base --is-ancestor "$VERSION" origin/main; then
-            echo "::error::$VERSION is not a commit on main."
+          set -euo pipefail
+          if [ "$ACTOR" != "$ACTOR_ALLOWED" ] || [ "$TRIGGERING_ACTOR" != "$ACTOR_ALLOWED" ]; then
+            echo "::error::Only $ACTOR_ALLOWED may start and re-run this workflow."
             exit 1
           fi
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Start this workflow from main (got $REF)."
+            exit 1
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The input must be a full 40-hex commit SHA."
+            exit 1
+          fi
+      # Gate 4 and the SHA are read through the API: nothing from the deployed SHA is checked out.
+      - name: Gate 4 approved and SHA on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
+          if ! grep -Eq '^status:[[:space:]]*approved' <<< "$gate"; then
+            echo "::error::project/decisions/gate-4.md is missing or not approved."
+            exit 1
+          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$SHA" --jq .status)
+          if [ "$state" != identical ] && [ "$state" != behind ]; then
+            echo "::error::$SHA is not a commit on main (compare status: $state)."
+            exit 1
+          fi
+      # Deploy record (AIAD-111): the newest promote-staging run, by run_number, that uploaded digests-<sha>.
+      # It must be completed, successful and not expired, and the SHA must be the one Staging runs now.
+      - id: record
+        name: Deploy record of the SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          # A deploy record is a run of the file on development started by a schedule or a dispatch.
+          keep='select((.path | startswith(".github/workflows/promote-staging.yml"))
+            and .head_branch == "development" and (.event == "schedule" or .event == "workflow_dispatch"))'
+          # run id -> digests.json of its unexpired digests-* artifact; fails when there is none.
+          fetch() {
+            local aid
+            aid=$(gh api "$api/runs/$1/artifacts" --jq '[.artifacts[] | select((.name | startswith("digests-")) and (.expired | not))] | first | .id // empty')
+            [ -n "$aid" ] || return 1
+            gh api "$api/artifacts/$aid/zip" > "$RUNNER_TEMP/record.zip"
+            unzip -p "$RUNNER_TEMP/record.zip" digests.json
+          }
+          # 1. The newest record of this SHA. A record in progress, failed or expired fails the run.
+          arts=$(gh api "$api/artifacts?name=digests-$SHA&per_page=100")
+          rows=""
+          for id in $(jq -r '[.artifacts[].workflow_run.id] | unique | .[]' <<< "$arts"); do
+            row=$(gh api "$api/runs/$id" --jq "$keep | [.run_number, .status, .conclusion, .id] | @tsv")
+            [ -n "$row" ] && rows+="$row"$'\n'
+          done
+          newest=$(printf '%s' "$rows" | sort -rn | head -n1)
+          if [ -z "$newest" ]; then
+            echo "::error::No deploy record for $SHA."
+            exit 1
+          fi
+          IFS=$'\t' read -r _ status conclusion run_id <<< "$newest"
+          if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+            echo "::error::The newest deploy record of $SHA (run $run_id) is $status/$conclusion, not a success."
+            exit 1
+          fi
+          digests=$(fetch "$run_id") || { echo "::error::The deploy record (run $run_id) has no usable digests artifact (expired or missing)."; exit 1; }
+          if ! jq -e --arg sha "$SHA" '.sha == $sha and (.images.web | test("^sha256:[0-9a-f]{64}$")) and (.images.api | test("^sha256:[0-9a-f]{64}$"))' <<< "$digests" > /dev/null; then
+            echo "::error::digests.json of run $run_id does not match $SHA or holds a malformed digest."
+            exit 1
+          fi
+          # 2. Staging runs the newest successful record across all SHAs: it must be this SHA.
+          runs=$(gh api "$api/workflows/promote-staging.yml/runs?branch=development&status=success&per_page=100")
+          ids=$(jq -r "[.workflow_runs[] | $keep] | sort_by(-.run_number) | .[].id" <<< "$runs")
+          latest=""
+          for id in $ids; do
+            if latest=$(fetch "$id"); then break; fi
+            latest=""
+          done
+          if [ -z "$latest" ] || [ "$(jq -r .sha <<< "$latest")" != "$SHA" ]; then
+            echo "::error::$SHA is not the SHA that Staging runs (the newest successful deploy record)."
+            exit 1
+          fi
+          {
+            echo "sha=$SHA"
+            echo "web_digest=$(jq -r .images.web <<< "$digests")"
+            echo "api_digest=$(jq -r .images.api <<< "$digests")"
+          } >> "$GITHUB_OUTPUT"
 
   deploy:
-    needs: checks
+    name: deploy
+    needs: guard
     runs-on: ubuntu-latest
+    # The production environment's required reviewer (Tech Lead) approves before its secrets are available.
     environment: production
+    timeout-minutes: 45
+    permissions: {}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.version }}
-      # TODO(devops-engineer): add the deploy for environments.production.host
-      # (client Azure/AWS/dedicated, IaC in infra/), then a health check against its URL.
-      - name: Deploy (not configured)
+      # First step again: a job can run alone after a re-run, and the secrets are used only after it.
+      - name: Actor and ref
+        env:
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF: ${{ github.ref }}
         run: |
-          echo "::error::Production deploy is not configured for this project yet."
-          exit 1
+          set -euo pipefail
+          if [ "$ACTOR" != "$ACTOR_ALLOWED" ] || [ "$TRIGGERING_ACTOR" != "$ACTOR_ALLOWED" ] || [ "$REF" != refs/heads/main ]; then
+            echo "::error::Actor or ref not allowed."
+            exit 1
+          fi
+      # The forced command accepts only "deploy <sha> <web digest> <api digest>" (AIAD-216, ADR-014) and prints one JSON line.
+      - name: Deploy over SSH
+        env:
+          SHA: ${{ needs.guard.outputs.sha }}
+          WEB_DIGEST: ${{ needs.guard.outputs.web_digest }}
+          API_DIGEST: ${{ needs.guard.outputs.api_digest }}
+          AIAD_PROD_HOST: ${{ secrets.AIAD_PROD_HOST }}
+          AIAD_PROD_KNOWN_HOSTS: ${{ secrets.AIAD_PROD_KNOWN_HOSTS }}
+          AIAD_DEPLOY_KEY_PROD: ${{ secrets.AIAD_DEPLOY_KEY_PROD }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AIAD_PROD_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$AIAD_DEPLOY_KEY_PROD" > ~/.ssh/deploy_key
+          rc=0
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
+            -o StrictHostKeyChecking=yes "deploy-prod@$AIAD_PROD_HOST" "deploy $SHA $WEB_DIGEST $API_DIGEST" > summary.json || rc=$?
+          cat summary.json
+          if ! jq -e . summary.json > /dev/null 2>&1; then
+            echo "::error::The deploy command (exit $rc) returned no JSON summary."
+            exit 1
+          fi
+          {
+            echo '### Production deploy'
+            echo '```json'
+            jq . summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -ne 0 ] || [ "$(jq -r .status summary.json)" != ok ]; then
+            echo "::error::Production deploy failed (exit $rc)."
+            exit 1
+          fi
+          # ADR-014: the running digests must be the digests that Staging ran.
+          if [ "$(jq -r .images.web summary.json)" != "$WEB_DIGEST" ] || [ "$(jq -r .images.api summary.json)" != "$API_DIGEST" ]; then
+            echo "::error::A running digest differs from the digest of the deploy record."
+            exit 1
+          fi
+      # Inline health check of the public URL; no repository script runs here.
+      - name: Health check
+        env:
+          AIAD_PROD_URL: ${{ secrets.AIAD_PROD_URL }}
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 20 "$AIAD_PROD_URL/health"

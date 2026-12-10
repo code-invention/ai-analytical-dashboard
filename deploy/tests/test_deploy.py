@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -412,3 +413,84 @@ def test_req_080_one_failing_tenant_does_not_stop_the_others(env):
     )
     assert proc.returncode == 1
     assert management_call("t2") in calls
+
+
+# Production (AIAD-214, ADR-014): the forced command takes the image digests and never a tag.
+PROD_COMMAND = f"deploy {SHA} {DIGEST_WEB} {DIGEST_API}"
+PROD_OVERRIDE = Path(__file__).resolve().parents[1] / "compose.prod.yaml"
+
+
+def production(env, with_override=True):
+    _, stack, _ = env
+    prod_stack = stack.parent / "aiad-prod"
+    prod_stack.mkdir()
+    if with_override:
+        (prod_stack / "compose.prod.yaml").write_text("services: {}\n")
+
+
+@pytest.mark.req("REQ-064")
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"deploy {SHA}",
+        f"deploy {SHA} {DIGEST_WEB}",
+        f"deploy {SHA} {DIGEST_WEB} {DIGEST_API} extra",
+        f"deploy {SHA} {DIGEST_WEB} sha256:{'b' * 63}",
+        f"deploy {SHA} {DIGEST_WEB} sha256:{'B' * 64}",
+        f"deploy {SHA} {DIGEST_WEB} sha256:{'g' * 64}",
+        f"deploy {SHA} {DIGEST_WEB} {'b' * 64}",
+        f"deploy {SHA} {DIGEST_WEB} latest",
+        f"deploy {SHA} {DIGEST_WEB} {DIGEST_API}\nid",
+        f"deploy {SHA[:10]} {DIGEST_WEB} {DIGEST_API}",
+    ],
+)
+def test_req_064_prod_rejects_any_other_form_without_docker(env, command):
+    production(env)
+    proc, calls = run(env, command, STUB_USER="deploy-prod")
+    assert proc.returncode == 2
+    assert calls == []
+
+
+@pytest.mark.req("REQ-064")
+def test_req_064_prod_pulls_the_digests_and_no_image_uses_a_tag(env):
+    production(env)
+    _, stack, _ = env
+    write_stub(
+        stack.parent.parent / "bin" / "docker",
+        '#!/usr/bin/env bash\necho "$*|$AIAD_WEB_DIGEST|$AIAD_API_DIGEST|$COMPOSE_FILE" >> "$STUB_LOG"\n',
+    )
+    proc, calls = run(env, PROD_COMMAND, STUB_USER="deploy-prod")
+    pull = f"compose pull|{DIGEST_WEB}|{DIGEST_API}|compose.yaml:compose.prod.yaml"
+    assert pull in calls
+    assert f"compose up -d|{DIGEST_WEB}|{DIGEST_API}|compose.yaml:compose.prod.yaml" in calls
+    images = [x for x in PROD_OVERRIDE.read_text().splitlines() if x.strip().startswith("image:")]
+    assert len(images) == 2
+    assert all(re.search(r"/(web|api)@\$\{AIAD_(WEB|API)_DIGEST:\?", line) for line in images)
+
+
+@pytest.mark.req("REQ-064")
+def test_req_064_prod_deploy_runs_all_steps_and_reports_ok(env):
+    production(env)
+    proc, calls = run(env, PROD_COMMAND, STUB_USER="deploy-prod")
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["env"] == "prod" and out["sha"] == SHA and out["status"] == "ok"
+    order = ["compose pull", "compose run --rm migrate", "compose up -d"]
+    assert [c for c in calls if c in order] == order
+
+
+@pytest.mark.req("REQ-064")
+def test_req_064_prod_without_the_override_file_exits_2_without_docker(env):
+    production(env, with_override=False)
+    proc, calls = run(env, PROD_COMMAND, STUB_USER="deploy-prod")
+    assert proc.returncode == 2
+    assert calls == []
+
+
+@pytest.mark.req("REQ-064")
+@pytest.mark.parametrize("user", ["deploy-dev", "deploy-staging"])
+def test_req_064_dev_and_staging_reject_the_digest_form_without_docker(env, user):
+    production(env)
+    proc, calls = run(env, PROD_COMMAND, STUB_USER=user)
+    assert proc.returncode == 2
+    assert calls == []

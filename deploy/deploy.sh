@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# SSH forced command for one environment. Accepts only: deploy <40-hex SHA>.
+# SSH forced command for one environment. Accepts only: deploy <40-hex SHA>
+# (Production: deploy <40-hex SHA> <web digest> <api digest>).
 # Install root-owned in /usr/local/bin (see deploy/README.md). Stdout is one JSON line; logs go to stderr.
 set -euo pipefail
 
@@ -13,15 +14,27 @@ die() { echo "deploy: $*" >&2; exit 2; }
 [[ $HEALTH_TRIES =~ ^[0-9]+$ && $HEALTH_DELAY =~ ^[0-9]+$ ]] || die "invalid health settings"
 
 # Validate everything before the first docker command.
-[[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ([0-9a-f]{40})$ ]] || die "accepted input: deploy <40-hex SHA>"
-sha="${BASH_REMATCH[1]}"
 case "$(id -un)" in
   deploy-dev) env_name=dev ;;
   deploy-staging) env_name=staging ;;
+  deploy-prod) env_name=prod ;;
   *) die "unsupported user" ;;
 esac
+# Production takes the image digests of the Staging deploy record and never a tag (ADR-014, AIAD-214).
+SHA_RE='[0-9a-f]{40}'
+DIGEST_RE='sha256:[0-9a-f]{64}'
+if [[ $env_name == prod ]]; then
+  [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ($SHA_RE)\ ($DIGEST_RE)\ ($DIGEST_RE)$ ]] \
+    || die "accepted input: deploy <40-hex SHA> <web digest> <api digest>"
+  export AIAD_WEB_DIGEST="${BASH_REMATCH[2]}" AIAD_API_DIGEST="${BASH_REMATCH[3]}"
+  export COMPOSE_FILE=compose.yaml:compose.prod.yaml
+else
+  [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ($SHA_RE)$ ]] || die "accepted input: deploy <40-hex SHA>"
+fi
+sha="${BASH_REMATCH[1]}"
 stack_dir="$STACKS_ROOT/aiad-$env_name"
 [[ -d "$stack_dir" ]] || die "stack directory missing"
+[[ $env_name != prod || -f "$stack_dir/compose.prod.yaml" ]] || die "compose override missing"
 cd "$stack_dir"
 export IMAGE_TAG="$sha"
 
