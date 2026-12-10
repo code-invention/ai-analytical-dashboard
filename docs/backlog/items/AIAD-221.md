@@ -3,7 +3,7 @@ key: AIAD-221
 type: task
 title: "Write the technical documentation: architecture update, data model,
   connectors and index"
-status: in_progress
+status: in_review
 parent: AIAD-77
 labels:
   - docs
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3310
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/409
 ---
 ## Goal
 The handover pack has current technical docs: `docs/architecture.md` matches the built system (including the PII inventory), plus data model, connector and index pages and the list of every hosting, backup and AI endpoint with its region.
@@ -32,3 +33,5 @@ Brief: [docs/tasks/AIAD-221.md](../../tasks/AIAD-221.md) · Requirements: REQ-06
 - 2026-11-10 (planner): created
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-10: ready -> in_progress
+- 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (orchestrator): Orchestrator decisions: one PR at ~580 lines (handover pack, no split); 28 pre-existing OpenAPI struct errors and the duplicate key fixed in scope (Done-when: redocly lint passes). Merges after #408 (211) and 227; development is merged in and the docs rechecked before the close.
