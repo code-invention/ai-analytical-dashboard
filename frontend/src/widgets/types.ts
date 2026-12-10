@@ -10,4 +10,6 @@ export interface QueryResult {
   compareNeedsRange?: boolean;
   // True when the metric has no time axis, so it cannot be compared (REQ-034).
   compareNotSupported?: boolean;
+  // Rows that match, all pages: set when the result holds only a part of them (REQ-025).
+  totalRows?: number;
 }

@@ -64,8 +64,14 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     };
   }, []);
 
+  const focusFirstError = (found: FieldErrors) => {
+    const field = fields.find((f) => found[f]);
+    if (field) formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+  };
+
   // The focus goes to the heading of each new step (REQ-076). The first focus is the first field.
   const first = useRef(true);
+  const serverErrors = useRef<FieldErrors | null>(null);
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -73,7 +79,14 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
       (formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
+    // A server 422 returns to step 1: the first field with an error gets the focus, not the heading.
+    if (phase === 'access' && serverErrors.current) {
+      focusFirstError(serverErrors.current);
+      serverErrors.current = null;
+      return;
+    }
     headingRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on a step change only
   }, [phase]);
 
   // "Keep editing" removes the button that had the focus: the focus goes to the first field, or to the step heading when the form is not shown.
@@ -98,11 +111,6 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     else setConfirming(true);
   };
 
-  const focusFirstError = (found: FieldErrors) => {
-    const field = fields.find((f) => found[f]);
-    if (field) formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
-  };
-
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');
@@ -115,8 +123,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     if (outcome.kind === 'invalid') {
       setErrors(outcome.errors);
       setPhase('access');
-      // The form is back in the DOM after this render.
-      setTimeout(() => focusFirstError(outcome.errors), 0);
+      serverErrors.current = outcome.errors;
       return;
     }
     if (outcome.kind === 'failed') {

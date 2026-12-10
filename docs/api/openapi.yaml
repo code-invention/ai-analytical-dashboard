@@ -1107,6 +1107,38 @@ paths:
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/oauth/start:
+    get:
+      tags: [admin-connectors]
+      summary: Start the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Makes a single-use `state` (10 minutes, bound to the session and the tenant) and redirects
+        to Notion. Asks for read content only. The redirect URI comes from the environment
+        setting, never from the request. The browser never receives a token.
+      responses:
+        "302": { description: Redirect to the Notion authorize page }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.") }
+  /api/admin/connectors/teamos/oauth/callback:
+    get:
+      tags: [admin-connectors]
+      summary: Finish the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Notion sends the browser here. A missing, wrong, used, expired or foreign `state` saves
+        nothing, calls no Notion endpoint and redirects to step 1 with `oauth=failed` (ADR-009
+        item 6; no problem body). With a valid `state` the API exchanges the code on the server,
+        stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
+        or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
+        (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
+        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        and `Cache-Control: no-store`. No redirect holds a value from Notion.
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
@@ -2393,11 +2425,16 @@ components:
               warning: { type: string }
     Connector:
       type: object
-      required: [source, enabled, hasCredentials, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]
+      required: [source, enabled, hasCredentials, accessKind, oauthAvailable, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]
       properties:
         source: { $ref: "#/components/schemas/SourceName" }
         enabled: { type: boolean }
         hasCredentials: { type: boolean }
+        accessKind:
+          type: [string, "null"]
+          enum: [api_key, oauth, null]
+          description: "How the stored access was made; null when no access is stored. Never a secret value."
+        oauthAvailable: { type: boolean, description: "True only for TeamOS, and only when the three NOTION_OAUTH settings are set (ADR-009 item 1)." }
         filters: { type: object, additionalProperties: true }
         paused: { type: boolean }
         status: { type: string, enum: [not_connected, sync_failed, connected] }
@@ -2422,7 +2459,7 @@ components:
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
         durationMs: { type: [integer, "null"] }
-        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, cleanup_stopped or sync_failed." }
+        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, access_ended (the Notion access ended and cannot be refreshed; ADR-009 item 5), cleanup_stopped or sync_failed. The card status stays sync_failed for each of them." }
         message: { type: [string, "null"], description: "A fixed sentence; never an error text." }
     SyncRun:
       allOf:
