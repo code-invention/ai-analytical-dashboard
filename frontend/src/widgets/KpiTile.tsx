@@ -16,14 +16,18 @@ const percent = new Intl.NumberFormat('en-US', {
 });
 
 // Change against the comparison period (REQ-034). The arrow is decoration: the text carries the meaning.
-// No metric has a known "good" direction, so the style stays neutral. A zero base gives no percentage.
-function changeLine(value: number, previous: Cell | undefined, compareTo: string) {
-  const period = s.comparePeriods[compareTo] ?? compareTo;
-  if (typeof previous !== 'number') return { arrow: null, text: s.noComparison };
+// No metric has a known "good" direction, so the style stays neutral. A zero base, or a change that
+// rounds to 0%, shows the absolute change instead of a percentage.
+function changeOf(value: number, previous: Cell | undefined) {
+  if (typeof previous !== 'number') return null;
   const delta = value - previous;
-  if (delta === 0) return { arrow: '→', text: s.noChange(period) };
-  const amount = previous === 0 ? signed.format(delta) : `${percent.format((delta / Math.abs(previous)) * 100)}%`;
-  return { arrow: delta > 0 ? '↑' : '↓', text: s.change(amount, period) };
+  const absolute = signed.format(delta);
+  const none = { arrow: '→', text: s.noChange };
+  if (delta === 0) return none;
+  const percentText = previous === 0 ? null : percent.format((delta / Math.abs(previous)) * 100);
+  const text = percentText && Number.parseFloat(percentText) !== 0 ? `${percentText}%` : absolute;
+  if (Number.parseFloat(text) === 0) return none;
+  return { arrow: delta > 0 ? '↑' : '↓', text };
 }
 
 // Status is a badge with a word, never colour alone (REQ-076).
@@ -55,7 +59,8 @@ export function KpiTile({
               tone: 'warning',
             } as const)
           : ({ word: s.atTarget, tone: 'neutral' } as const);
-  const change = compareTo ? changeLine(value, data.compareRows?.[0]?.[valueIndex], compareTo) : null;
+  const change = compareTo ? changeOf(value, data.compareRows?.[0]?.[valueIndex]) : null;
+  const period = compareTo ? (s.comparePeriods[compareTo] ?? compareTo) : '';
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-2">
@@ -71,15 +76,16 @@ export function KpiTile({
         ) : (
           <p className="text-heading-1 tabular-nums">{format.format(value)}</p>
         )}
+        {change && (
+          <span className="font-mono text-caption text-text-secondary">
+            <span aria-hidden="true">{change.arrow} </span>
+            {change.text}
+          </span>
+        )}
         {status && <Badge status={status.tone}>{status.word}</Badge>}
       </div>
-      {change && (
-        <p className="text-caption text-text-secondary">
-          {change.arrow && <span aria-hidden="true">{change.arrow} </span>}
-          {change.text}
-        </p>
-      )}
       <p className="text-caption text-text-muted">
+        {compareTo && `${change ? s.vsPeriod(period) : s.noComparison} · `}
         {data.columns[valueIndex]}
         {target != null && ` · ${s.target}: ${format.format(target)}`}
       </p>

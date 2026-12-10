@@ -6,7 +6,7 @@ import { dashboardStrings as s, metricLabel } from '@/strings';
 import { useAddWidget } from './api';
 import { Dialog } from './Dialog';
 
-const field = 'mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3';
+const field = 'mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 aria-[invalid=true]:border-error-border';
 
 export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string; onClose: () => void }) {
   const metrics = useMetrics();
@@ -100,7 +100,20 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
               />
             </label>
             {targetInvalid && (
-              <p id="target-error" role="alert" className="text-error-fg">
+              <p id="target-error" role="alert" className="flex items-center gap-1.5 text-caption text-error-fg">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 8v5M12 16h.01" />
+                </svg>
                 {s.targetInvalid}
               </p>
             )}

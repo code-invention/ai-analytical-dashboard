@@ -105,7 +105,9 @@ async def run_queries(
     compiled: list[Compiled] = []
     for n, item in enumerate(batch.items):
         try:
-            compiled.append(compile_query(item.query, context.tenant_id, filters))
+            compiled.append(
+                compile_query(item.query, context.tenant_id, filters, with_compare=True)
+            )
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
         sort = item.table.sort if item.table else None

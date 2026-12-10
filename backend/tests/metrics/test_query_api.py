@@ -267,3 +267,37 @@ async def test_req034_kpi_with_compare_to_returns_the_comparison_period_rows(
     assert result["compareRows"] == [[20.0, 16.0]]  # January
     assert plain.json()["results"][0]["compareRows"] is None
     assert grouped.status_code == 422
+
+
+@pytest.mark.req("REQ-034")
+async def test_req034_relative_compare_without_a_period_gives_null_rows_next_to_a_plain_widget(
+    client: httpx.AsyncClient,
+) -> None:
+    body = {
+        "items": [
+            {"widgetId": "k", "query": {"metric": "hours", "compare_to": "previous_period"}},
+            {"widgetId": "p", "query": {"metric": "hours"}},
+        ]
+    }
+
+    response = await client.post("/api/query", json=body)
+
+    assert response.status_code == 200
+    kpi, plain = response.json()["results"]
+    assert kpi["compareRows"] is None
+    assert "compare_needs_date_range" in kpi["filterNotes"]
+    assert kpi["rows"] == plain["rows"]
+    assert plain["compareRows"] is None
+
+
+@pytest.mark.req("REQ-034")
+async def test_req034_drilldown_and_export_of_a_compare_kpi_work(
+    client: httpx.AsyncClient,
+) -> None:
+    query = {"metric": "hours", "time_range": "2026-02", "compare_to": "previous_period"}
+
+    drill = await client.post("/api/query/drilldown", json={"query": query})
+    export = await client.post("/api/query/export", json={"query": query})
+
+    assert drill.status_code == 200
+    assert export.status_code == 200

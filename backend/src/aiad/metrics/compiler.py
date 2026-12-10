@@ -133,31 +133,39 @@ def _month_label(index: int) -> str:
     return f"{index // 12:04d}-{index % 12 + 1:02d}"
 
 
-def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str:
-    """The `time_range` of the comparison period: a fixed range, or the current one shifted."""
+def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str | None:
+    """The `time_range` of the comparison period, or None when the current period is open."""
     assert query.compare_to is not None  # noqa: S101
+    if query.dimensions:
+        raise CompileError("compare_to takes a query without dimension")
     if _PERIOD.match(query.compare_to):
         return query.compare_to
     if query.compare_to not in ("previous_period", "previous_year"):
         raise CompileError("compare_to must be previous_period, previous_year or YYYY-MM[/YYYY-MM]")
+    # The current period is the overlap, in months, of the time range and the date filter.
+    starts: list[date] = []
+    ends: list[date] = []
     if query.time_range is not None and (cur := _PERIOD.match(query.time_range)):
-        start = _month(*cur.group(1, 2))
-        end = _month(*cur.group(3, 4)) if cur.group(3) else start
-    elif g.date_from and g.date_to:
-        start, end = g.date_from.replace(day=1), g.date_to.replace(day=1)
-    else:
-        raise CompileError("compare_to needs a time_range or a date filter")
+        starts.append(_month(*cur.group(1, 2)))
+        ends.append(_month(*cur.group(3, 4)) if cur.group(3) else starts[0])
+    elif not (g.date_from and g.date_to):
+        return None
+    if g.date_from:
+        starts.append(g.date_from.replace(day=1))
+    if g.date_to:
+        ends.append(g.date_to.replace(day=1))
+    start, end = max(starts), min(ends)
+    if start > end:
+        return None
     first, last = start.year * 12 + start.month - 1, end.year * 12 + end.month - 1
     shift = 12 if query.compare_to == "previous_year" else last - first + 1
     return f"{_month_label(first - shift)}/{_month_label(last - shift)}"
 
 
-def _compile_compare(query: WidgetQuery, tenant_id: str, g: GlobalFilters) -> Compiled:
-    if query.dimensions:
-        raise CompileError("compare_to takes a query without dimension")
-    shifted = query.model_copy(
-        update={"time_range": _compare_time_range(query, g), "compare_to": None}
-    )
+def _compile_compare(
+    query: WidgetQuery, tenant_id: str, g: GlobalFilters, time_range: str
+) -> Compiled:
+    shifted = query.model_copy(update={"time_range": time_range, "compare_to": None})
     # The date filter is the current period, so only the client filter carries over.
     return compile_query(shifted, tenant_id, GlobalFilters(client_ids=g.client_ids))
 
@@ -190,7 +198,10 @@ def _compile_snapshot(
 
 
 def compile_query(
-    query: WidgetQuery, tenant_id: str, global_filters: GlobalFilters | None = None
+    query: WidgetQuery,
+    tenant_id: str,
+    global_filters: GlobalFilters | None = None,
+    with_compare: bool = False,
 ) -> Compiled:
     g = global_filters or GlobalFilters()
     if query.metric is None:
@@ -209,7 +220,7 @@ def compile_query(
     dimension = query.dimensions[0] if query.dimensions else None
     if dimension is not None and dimension not in DIMENSIONS:
         raise CompileError(f"unknown dimension {dimension}")
-    compare = _compile_compare(query, tenant_id, g) if query.compare_to is not None else None
+    compare_range = _compare_time_range(query, g) if query.compare_to is not None else None
 
     # A widget's own filters are never dropped: they must match the grouping dimension, or
     # (without grouping) name the one dimension whose rows are summed.
@@ -261,4 +272,10 @@ def compile_query(
         tail = " GROUP BY dimension_id ORDER BY dimension_id"
         columns.insert(0, {"name": dimension, "type": "uuid"})
     sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
+    compare = None
+    if with_compare and query.compare_to is not None:
+        if compare_range is None:
+            notes.append("compare_needs_date_range")
+        else:
+            compare = _compile_compare(query, tenant_id, g, compare_range)
     return Compiled(query.metric, sql, params, columns, notes, compare)

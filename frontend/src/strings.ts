@@ -60,8 +60,8 @@ export const widgetStrings = {
   gapAbove: (gap: string) => `${gap} above target`,
   gapBelow: (gap: string) => `${gap} below target`,
   noComparison: 'No data for the comparison period',
-  noChange: (period: string) => `No change vs ${period}`,
-  change: (amount: string, period: string) => `${amount} vs ${period}`,
+  noChange: 'No change',
+  vsPeriod: (period: string) => `vs ${period}`,
   comparePeriods: {
     previous_period: 'previous period',
     previous_year: 'same period last year',
