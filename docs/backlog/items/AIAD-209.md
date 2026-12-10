@@ -2,7 +2,7 @@
 key: AIAD-209
 type: task
 title: Email IT Operations on failed sync runs, at most once per connector per hour
-status: in_review
+status: done
 parent: AIAD-75
 labels:
   - backend
@@ -44,3 +44,5 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 - 2026-12-10 (backend-engineer): Fix round 1 decision: port 465 uses SMTP_SSL and never calls STARTTLS; the plain path uses STARTTLS whenever offered and fails the send (no clear-text login) when a user is set and STARTTLS is missing.
 - 2026-12-10 (backend-engineer): Fix round 1 decision: the whole send is bounded by asyncio.wait_for (SEND_DEADLINE_SECONDS = 30; the 15 s stays per socket operation). A timeout marks the row failed so the next failure retries. A cancel during the send marks the row failed (shielded) and then propagates: cancellation is honoured, the run row is already closed with the job's own error before the alert starts, so no row stays pending for an hour.
 - 2026-12-10 (backend-engineer): Fix round 1 decision: AlertConfig.password is field(repr=False) (REQ-070), tested. Mail stays OFF at merge: no deploy file change.
+- 2026-12-10 (orchestrator): Bot review APPROVE on e7f255c4 (PR #407, review 2). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) all findings of review 1 fixed (SMTP 465 without STARTTLS, STARTTLS required with a login, 30 s send deadline, password not in repr, cancel test, runbook entry); (2) merged with the four low findings of review 2 open, because mail ships OFF (Tech Lead 2026-12-10). Follow-ups for the planner, before IT Operations switch the mail on: (a) a database error in the shielded mark during a cancel swallows the CancelledError (alerts.py:136-139); (b) a timed-out send can still deliver after the 30 s deadline (the thread keeps running), so two mails in one hour are possible, and docs/architecture.md:604 'the whole send stops after 30 s' is not true; (c) 0055 comment 'no other role reads it': aiad_curated_owner has SELECT by default privileges (RLS hides the rows); add it to the REVOKE; (d) test that a claim or mark database error still ends the run with its own error. Tech Lead check lines: migration 0055 (app.alert_log, forced RLS, aiad_worker only); about 650 lines accepted; with mail on, STARTTLS uses full certificate checks, so a relay with a self-signed certificate fails every send.
+- 2026-12-10 (orchestrator): in_review -> done
