@@ -3,7 +3,7 @@ key: AIAD-214
 type: task
 title: Write the manual deploy-prod.yml with the actor guard (ADR-010, Gate 2
   decisions 1 and 2)
-status: ready
+status: in_review
 parent: AIAD-76
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3240
+pr: "396"
 ---
 ## Goal
 `deploy-prod.yml` runs only on `workflow_dispatch` with a SHA; the job continues only if `github.actor == 'orges-ci'` and `github.triggering_actor == 'orges-ci'` (ADR-010 OQ-30 A; a re-run keeps the original `github.actor`), the ref is `main`, the SHA is on `main` and is the SHA Staging runs (`.sha` in `digests.json` of the newest successful deploy record of `promote-staging`, across all SHAs, as defined in AIAD-111; never the run's `head_sha`; there is no status command), and `project/decisions/gate-4.md` has `status: approved`; then it reads `digests.json` from the deploy record of the SHA (the newest `promote-staging` run that uploaded the artifact `digests-<sha>`, as defined in AIAD-111), runs `ssh deploy-prod@$AIAD_PROD_HOST "deploy <sha> <web-digest> <api-digest>"` with `AIAD_DEPLOY_KEY_PROD` and `AIAD_PROD_KNOWN_HOSTS`, and checks the public URL with an inline health check in the workflow YAML (for example `curl -fsS --retry 5 <prod URL>/health`). Production runs the images that `promote-staging` built for that SHA, by digest, never by tag (ADR-014 residual risk "Registry overwrite").
@@ -48,3 +49,8 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-12-09 (orchestrator): Tech Lead 2026-12-09: write the workflow now. The Production setup by IT Operations stays on the external item AIAD-216; the first Production run follows there.
 - 2026-12-09 (orchestrator): backlog -> ready
 - 2026-12-09 (orchestrator): AIAD-99 (external: agent credentials) is also a dependency: the brief makes it a condition for the merge. The workflow is written and reviewed now; the PR merges only after AIAD-99 is done, by the Tech Lead.
+- 2026-12-10 (devops-engineer): ready -> in_progress
+- 2026-12-10 (devops-engineer): Decisions: (1) Branch ci/AIAD-214-prod-workflow-actor-guard, not the brief name: Tech Lead decision 2026-12-10 (option a), the guard hook blocks every command with the workflow name. (2) Input is named sha. (3) Two jobs, guard (no secrets, actions:read) and deploy (production environment); each starts with an actor and ref check. (4) Gate 4, SHA-on-main and the deploy record are read through the API, no checkout of the deployed SHA. (5) The record is the newest promote-staging run by run_number that uploaded digests-<sha>; it must be completed and successful with an unexpired artifact; the SHA must also equal the .sha of the newest successful record across all SHAs. (6) deploy.sh Production form takes three words, exports AIAD_WEB_DIGEST, AIAD_API_DIGEST and COMPOSE_FILE; the stack folder needs compose.prod.yaml (IT Operations, AIAD-216; documented in deploy/README.md). (7) The workflow reads the secret AIAD_PROD_URL for the health check (new secret name, to add with the other Production secrets). (8) CI: actionlint also lints the Production workflow; a compose config check proves no tag in the override. Out of scope, for the Tech Lead: the runbook section on the Production deploy (docs/runbook.md) and the three secret names.
+- 2026-12-10 (orchestrator): Tech Lead decision 2026-12-10 (in person): option (a): the branch name differs from the brief (ci/AIAD-214-prod-workflow-actor-guard), because the guard hook blocks every command that contains the workflow name; files with the name are edited with the file tools only. Merge gate stays: AIAD-99 must be done before this PR merges (brief). New secret name for the health check URL: AIAD_PROD_URL (Tech Lead adds it to the Production secrets).
+- 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (devops-engineer): Review fix round 1: the Production user now skips the evaluation and the data and worker blocks in deploy.sh (the eval step came from my change: Production has no eval cases; AIAD-216 decides whether it gets any). The workflow prints a whitelist of summary keys and drops ssh stderr. The Staging-record check fails closed. Gate 4 is checked again in the deploy job.

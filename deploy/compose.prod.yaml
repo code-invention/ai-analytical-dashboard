@@ -1,0 +1,15 @@
+# Production override (AIAD-214, ADR-014): images by digest, never by tag.
+# The deploy script sets AIAD_WEB_DIGEST and AIAD_API_DIGEST (sha256:<64 hex>) from the Staging deploy record.
+# api, worker and migrate share one image, so two variables are enough.
+x-api-digest: &api-digest
+  image: ghcr.io/code-invention/ai-analytical-dashboard/api@${AIAD_API_DIGEST:?AIAD_API_DIGEST is set by the deploy script}
+
+services:
+  web:
+    image: ghcr.io/code-invention/ai-analytical-dashboard/web@${AIAD_WEB_DIGEST:?AIAD_WEB_DIGEST is set by the deploy script}
+  api:
+    <<: *api-digest
+  worker:
+    <<: *api-digest
+  migrate:
+    <<: *api-digest

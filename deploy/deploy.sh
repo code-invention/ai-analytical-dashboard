@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# SSH forced command for one environment. Accepts only: deploy <40-hex SHA>.
+# SSH forced command for one environment. Accepts only: deploy <40-hex SHA>
+# (Production: deploy <40-hex SHA> <web digest> <api digest>).
 # Install root-owned in /usr/local/bin (see deploy/README.md). Stdout is one JSON line; logs go to stderr.
 set -euo pipefail
 
@@ -13,15 +14,27 @@ die() { echo "deploy: $*" >&2; exit 2; }
 [[ $HEALTH_TRIES =~ ^[0-9]+$ && $HEALTH_DELAY =~ ^[0-9]+$ ]] || die "invalid health settings"
 
 # Validate everything before the first docker command.
-[[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ([0-9a-f]{40})$ ]] || die "accepted input: deploy <40-hex SHA>"
-sha="${BASH_REMATCH[1]}"
 case "$(id -un)" in
   deploy-dev) env_name=dev ;;
   deploy-staging) env_name=staging ;;
+  deploy-prod) env_name=prod ;;
   *) die "unsupported user" ;;
 esac
+# Production takes the image digests of the Staging deploy record and never a tag (ADR-014, AIAD-214).
+SHA_RE='[0-9a-f]{40}'
+DIGEST_RE='sha256:[0-9a-f]{64}'
+if [[ $env_name == prod ]]; then
+  [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ($SHA_RE)\ ($DIGEST_RE)\ ($DIGEST_RE)$ ]] \
+    || die "accepted input: deploy <40-hex SHA> <web digest> <api digest>"
+  export AIAD_WEB_DIGEST="${BASH_REMATCH[2]}" AIAD_API_DIGEST="${BASH_REMATCH[3]}"
+  export COMPOSE_FILE=compose.yaml:compose.prod.yaml
+else
+  [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ($SHA_RE)$ ]] || die "accepted input: deploy <40-hex SHA>"
+fi
+sha="${BASH_REMATCH[1]}"
 stack_dir="$STACKS_ROOT/aiad-$env_name"
 [[ -d "$stack_dir" ]] || die "stack directory missing"
+[[ $env_name != prod || -f "$stack_dir/compose.prod.yaml" ]] || die "compose override missing"
 cd "$stack_dir"
 export IMAGE_TAG="$sha"
 
@@ -112,7 +125,8 @@ eval_exec() { # aiad eval arguments
 [[ $status == ok ]] && step up docker compose up -d
 [[ $status == ok ]] && step health health_check
 [[ $status == ok ]] && { collect_images || { echo "deploy: image digests not found" >&2; status=failed; }; }
-[[ $status == ok ]] && step eval run_eval
+# Production runs no evaluation: it has no cases yet, and AIAD-216 decides whether it gets any.
+[[ $status == ok && $env_name != prod ]] && step eval run_eval
 
 # Data status (AIAD-315): counts, states and error classes only. Both blocks are best effort and
 # never change the deploy status; a failure gives null and a warning on stderr.
@@ -144,7 +158,8 @@ collect_worker() {
     "$state" "$health" "$code" "$restarts")
 }
 
-if [[ $up != skipped ]]; then
+# Production never collects them: tenant data must not reach the public workflow log (REQ-064).
+if [[ $up != skipped && $env_name != prod ]]; then
   # The owner role is only in the one-off migrate service (same image). An older image has no `data-status`; skip then.
   if docker compose run --rm -T migrate aiad data-status --help >/dev/null 2>&1; then
     collect_data || echo "deploy: data status unavailable" >&2
