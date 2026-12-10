@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ApiError, useDatasets } from './api';
+import { useDatasets } from './api';
 import { uploadStrings as s } from './strings';
 
 export type WidgetSource = 'metric' | 'dataset';
@@ -21,8 +21,6 @@ export function DatasetSource({
   children: ReactNode;
 }) {
   const datasets = useDatasets(source === 'dataset');
-  // An API without the dataset list answers 404: the same hint as an empty list, not a crash.
-  const notFound = datasets.error instanceof ApiError && datasets.error.status === 404;
   return (
     <>
       <fieldset className="flex gap-6">
@@ -49,8 +47,8 @@ export function DatasetSource({
             </select>
           </label>
           {datasets.isPending && <p role="status">{s.datasetsLoading}</p>}
-          {datasets.isError && !notFound && <p role="alert">{s.datasetsFailed}</p>}
-          {((datasets.isSuccess && datasets.data.length === 0) || notFound) && <p>{s.noDatasets}</p>}
+          {datasets.isError && <p role="alert">{s.datasetsFailed}</p>}
+          {datasets.isSuccess && datasets.data.length === 0 && <p>{s.noDatasets}</p>}
         </>
       )}
     </>

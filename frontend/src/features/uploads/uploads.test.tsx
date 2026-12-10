@@ -230,6 +230,8 @@ it('[REQ-047] a 404 on the proposal shows a message with a way back', async () =
   await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('This upload was not found')).toBeInTheDocument();
+  // [REQ-076] the focus is on the heading of the step, as in the 409 case.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Check the columns' })).toHaveFocus());
   expect(ctx.uploads()).toBe(1);
 });
 

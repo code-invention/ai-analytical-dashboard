@@ -68,11 +68,11 @@ it('[REQ-049] an empty dataset list shows a hint and a failed list shows an erro
   expect(await screen.findByText(/No datasets yet/)).toBeInTheDocument();
 });
 
-it('[REQ-049] an API without the dataset list (404) shows the No datasets yet hint, not an error', async () => {
+it('[REQ-049] a 404 on the dataset list is an error, not an empty list', async () => {
   setup('missing');
   await userEvent.click(screen.getByLabelText('Uploaded dataset'));
-  expect(await screen.findByText(/No datasets yet/)).toBeInTheDocument();
-  expect(screen.queryByText('Could not load the datasets.')).not.toBeInTheDocument();
+  expect(await screen.findByText('Could not load the datasets.')).toBeInTheDocument();
+  expect(screen.queryByText(/No datasets yet/)).not.toBeInTheDocument();
 });
 
 it('[REQ-049] a failed dataset list shows an error', async () => {
