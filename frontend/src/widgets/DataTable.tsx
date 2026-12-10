@@ -374,7 +374,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                       key={h.id}
                       scope="col"
                       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                      className={`h-11 px-4 font-mono text-caption font-medium uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
+                      className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
                     >
                       <button
                         type="button"

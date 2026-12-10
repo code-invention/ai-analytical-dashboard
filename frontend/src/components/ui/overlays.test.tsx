@@ -181,7 +181,23 @@ function ToastButtons() {
 }
 
 describe('Toast', () => {
-  it('[REQ-076] an error toast has role alert and stays until closed', () => {
+  it('[REQ-076] the two toast groups stay mounted, one each, with a name and no live role', () => {
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const notifications = screen.getByRole('group', { name: 'Notifications' });
+    const alerts = screen.getByRole('group', { name: 'Alerts' });
+    expect(notifications).toBeEmptyDOMElement();
+    expect(alerts).toBeEmptyDOMElement();
+    expect(notifications).toHaveAttribute('aria-live', 'polite');
+    expect(alerts).toHaveAttribute('aria-live', 'assertive');
+  });
+
+  it('[REQ-076] an error toast is in the assertive group and stays until closed', () => {
     vi.useFakeTimers();
     render(
       <ToastProvider>
@@ -189,15 +205,17 @@ describe('Toast', () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByText('fail'));
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    const alerts = screen.getByRole('group', { name: 'Alerts' });
+    expect(alerts).toHaveTextContent('Failed');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed');
+    expect(alerts).toHaveTextContent('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
     expect(screen.queryByText('Failed')).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(alerts).toBeEmptyDOMElement();
   });
 
-  it('[REQ-076] a success toast has role status and hides after 8 s', () => {
+  it('[REQ-076] a success toast is in the polite group and hides after 8 s', () => {
     vi.useFakeTimers();
     render(
       <ToastProvider>
@@ -205,12 +223,14 @@ describe('Toast', () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByText('ok'));
-    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    const notifications = screen.getByRole('group', { name: 'Notifications' });
+    expect(notifications).toHaveTextContent('Saved');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(7_900));
     expect(screen.getByText('Saved')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(200));
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(notifications).toBeEmptyDOMElement();
   });
 
   it('[REQ-076] hover and focus pause the success timer, leaving resumes it', () => {
