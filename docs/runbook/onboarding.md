@@ -32,16 +32,16 @@ The four data steps show progress only. They never cause a 409.
 1. Map the Entra groups of the tenant with the `aiad_owner` CLI. Use the Admin and the Management group.
 2. The Admin opens `GET /api/admin/onboarding-checklist` and reads the open items.
 3. The Admin saves the contact, the planned sources and the review flag with `PUT /api/admin/onboarding-checklist`. The body names only the fields to change.
-4. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data.
+4. Completion happens on a save. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data. If the delivery team maps the Entra groups last, the tenant stays `onboarding` until the Admin saves once more (`PUT {}`).
 5. The Admin connects the sources on the Data sources page and starts the first import.
 6. The Admin reviews the clients and checks the standard dashboards. The data steps change to `done` by themselves.
 
 ## Rules
 
-- The checklist never re-opens. After completion, a save that would clear the contact, the sources or the review flag answers 422. A live tenant keeps its connections.
+- The checklist never re-opens. After completion, a save that turns a done item into an open one answers 422. A save that clears nothing always works. A live tenant keeps its connections.
 - A change of the contact after completion is allowed. The status stays `live`.
 - Only an Admin of the tenant reads and writes the checklist. Other roles get 403. A tenant never sees the checklist of another tenant.
-- Tenants that had a connector row when migration 0056 ran are `live` and complete. Check them with the same GET.
+- Tenants that had stored access (a `connector_credential` row) when migration 0056 ran, and tenants that were already `live`, are `live`. Their items may be open, and `complete` is `false` until the Admin fills them in. Check them with the same GET.
 
 ## Checks
 

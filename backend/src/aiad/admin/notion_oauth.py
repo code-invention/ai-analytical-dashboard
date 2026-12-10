@@ -97,8 +97,6 @@ async def oauth_callback(
     settings: Settings = app_state.settings
     if not oauth_configured(settings):
         return problem(404, "Not found", NOT_AVAILABLE, request.url.path)
-    if (blocked := await ensure_onboarded(request, context)) is not None:
-        return blocked
     key_value = settings.credentials_encryption_key.get_secret_value()
     if not key_value:
         return problem(
@@ -121,6 +119,10 @@ async def oauth_callback(
     if consumed is None:
         log.info("oauth_callback", source=SOURCE, result="bad_state")
         # ADR-009 item 6: save nothing, back to step 1 with the same fixed failure as the others.
+        return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
+    # The browser navigates here, so an incomplete checklist redirects like the other failures.
+    if await ensure_onboarded(request, context) is not None:
+        log.info("oauth_callback", source=SOURCE, result="not_onboarded")
         return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
     if error or not code:
         result = "stopped" if error == "access_denied" else "failed"

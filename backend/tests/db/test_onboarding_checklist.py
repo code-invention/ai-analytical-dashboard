@@ -86,7 +86,21 @@ def test_req085_the_complete_function_needs_the_admin_role_and_a_complete_row(
     _as(owner_conn, "aiad_app", "ew-tec")
     # The row is not complete: the status stays.
     assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
-    owner_conn.execute(text("UPDATE app.onboarding_checklist SET completed_at = now()"))
+    owner_conn.execute(text("RESET ROLE"))
+    owner_conn.execute(
+        text(
+            "UPDATE app.onboarding_checklist SET completed_at = now(),"
+            " contact_email = 'a@example.test', planned_sources = '{moco}',"
+            " excluded_pages_reviewed = true"
+        )
+    )
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.tenant_group_map VALUES"
+            " ('ew-tec', 'synthetic-g1', 'admin'), ('ew-tec', 'synthetic-g2', 'management')"
+        )
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
     assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is True
     owner_conn.execute(text("RESET ROLE"))
     status = owner_conn.execute(text("SELECT status FROM app.tenant WHERE tenant_id = 'ew-tec'"))
@@ -95,6 +109,56 @@ def test_req085_the_complete_function_needs_the_admin_role_and_a_complete_row(
         text("SELECT status FROM app.tenant WHERE tenant_id = 'futurebrains'")
     )
     assert other.scalar_one() == "onboarding"
+
+
+@pytest.mark.req("REQ-085")
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "contact_name = ''",
+        "contact_email = ''",
+        "planned_sources = '{}'",
+        "excluded_pages_reviewed = false",
+    ],
+)
+def test_req085_the_complete_function_checks_the_items_in_sql(
+    owner_conn: Connection, gap: str
+) -> None:
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.onboarding_checklist (tenant_id, contact_name, contact_email,"
+            " planned_sources, excluded_pages_reviewed, completed_at)"
+            " VALUES ('ew-tec', 'Synthetic', 'a@example.test', '{moco}', true, now())"
+        )
+    )
+    owner_conn.execute(text(f"UPDATE app.onboarding_checklist SET {gap}"))  # noqa: S608
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.tenant_group_map VALUES"
+            " ('ew-tec', 'synthetic-g1', 'admin'), ('ew-tec', 'synthetic-g2', 'management')"
+        )
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
+    assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
+    owner_conn.execute(text("RESET ROLE"))
+    status = owner_conn.execute(text("SELECT status FROM app.tenant WHERE tenant_id = 'ew-tec'"))
+    assert status.scalar_one() == "onboarding"
+
+
+@pytest.mark.req("REQ-085")
+def test_req085_the_complete_function_needs_both_group_roles(owner_conn: Connection) -> None:
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.onboarding_checklist (tenant_id, contact_name, contact_email,"
+            " planned_sources, excluded_pages_reviewed, completed_at)"
+            " VALUES ('ew-tec', 'Synthetic', 'a@example.test', '{moco}', true, now())"
+        )
+    )
+    owner_conn.execute(
+        text("INSERT INTO app.tenant_group_map VALUES ('ew-tec', 'synthetic-g1', 'admin')")
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
+    assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
 
 
 @pytest.mark.req("REQ-085")
@@ -107,10 +171,10 @@ def test_req085_the_complete_function_refuses_a_non_admin(owner_conn: Connection
 
 
 @pytest.mark.req("REQ-085")
-def test_req085_the_upgrade_marks_a_tenant_with_a_connector_row_complete_and_live(
-    owner_url: str,
+def test_req085_the_upgrade_makes_a_tenant_with_stored_access_live_and_no_other(
+    owner_url: str, migrated_url: str
 ) -> None:
-    """Downgrade to 0055, add a connector row for one tenant, upgrade: only that tenant is live."""
+    """Downgrade to 0055, then give one tenant a credential and another a bare connector row."""
     config = alembic_config(owner_url)
     command.downgrade(config, "0055")
     engine = create_engine(owner_url)
@@ -118,7 +182,15 @@ def test_req085_the_upgrade_marks_a_tenant_with_a_connector_row_complete_and_liv
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO app.connector (tenant_id, source) VALUES ('futurebrains', 'moco')"
+                    "INSERT INTO app.connector (tenant_id, source) VALUES"
+                    " ('futurebrains', 'moco'), ('ew-tec', 'moco')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO app.connector_credential"
+                    " (tenant_id, source, ciphertext)"
+                    " VALUES ('futurebrains', 'moco', decode(repeat('00', 40), 'hex'))"
                 )
             )
         command.upgrade(config, "head")
@@ -129,18 +201,35 @@ def test_req085_the_upgrade_marks_a_tenant_with_a_connector_row_complete_and_liv
                     " FROM app.tenant t LEFT JOIN app.onboarding_checklist c USING (tenant_id)"
                 )
             ).all()
+        # The backfilled tenant reads its own row as its Admin: complete, items empty.
+        with create_engine(migrated_url).connect() as admin_conn:
+            _as(admin_conn, "aiad_app", "futurebrains")
+            own = admin_conn.execute(
+                text("SELECT contact_name, planned_sources FROM app.onboarding_checklist")
+            ).all()
+            admin_conn.rollback()
     finally:
         with engine.begin() as conn:
+            conn.execute(text("DELETE FROM app.connector_credential"))
             conn.execute(
-                text("DELETE FROM app.onboarding_checklist WHERE tenant_id = 'futurebrains'")
+                text(
+                    "DELETE FROM app.onboarding_checklist"
+                    " WHERE tenant_id IN ('futurebrains', 'ew-tec')"
+                )
             )
-            conn.execute(text("DELETE FROM app.connector WHERE tenant_id = 'futurebrains'"))
             conn.execute(
-                text("UPDATE app.tenant SET status = 'onboarding' WHERE tenant_id = 'futurebrains'")
+                text("DELETE FROM app.connector WHERE tenant_id IN ('futurebrains', 'ew-tec')")
+            )
+            conn.execute(
+                text(
+                    "UPDATE app.tenant SET status = 'onboarding'"
+                    " WHERE tenant_id IN ('futurebrains', 'ew-tec')"
+                )
             )
         engine.dispose()
         command.upgrade(config, "head")
     state = {r.tenant_id: (r.status, r.complete) for r in rows}
-    assert state["futurebrains"] == ("live", True)  # had a connector row
-    assert state["ew-tec"] == ("onboarding", False)  # none: the checklist blocks it
-    assert state["code-invention"] == ("live", True)
+    assert state["futurebrains"] == ("live", True)  # has stored access
+    assert state["ew-tec"] == ("onboarding", False)  # a bare connector row is not access
+    assert state["code-invention"] == ("live", True)  # was already live
+    assert [tuple(r) for r in own] == [("", [])]
