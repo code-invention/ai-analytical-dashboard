@@ -25,7 +25,7 @@ const entityNames: Record<string, [string, string]> = {
 };
 const pluralRules = new Intl.PluralRules('en-US');
 const entityName = (entity: string, n: number) => {
-  const names = entityNames[entity];
+  const names = Object.hasOwn(entityNames, entity) ? entityNames[entity] : undefined;
   if (!names) return entity.replace(/_/g, ' ');
   return pluralRules.select(n) === 'one' ? names[0] : names[1];
 };

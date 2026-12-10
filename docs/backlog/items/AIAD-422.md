@@ -4,7 +4,7 @@ type: bug
 title: "Data sources and Review clients: show Review clients only after a
   finished import, drop stale selections, announce texts once and close the test
   gaps"
-status: backlog
+status: in_progress
 parent: AIAD-358
 labels:
   - frontend
@@ -63,3 +63,4 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-422.md` · ≈220 lines · ≈1.0M
 ## Log
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
+- 2026-12-10 (frontend-engineer): backlog -> in_progress

@@ -380,6 +380,42 @@ it('[REQ-094] a pending state refetches every 15 seconds until the job ends', as
   }
 });
 
+it('[REQ-094] after "created" the poll stops: 15 more seconds give no new request', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const api = prebuiltApi('pending');
+    renderPage();
+    await expectLive(waiting);
+    api.setState('created');
+    await vi.advanceTimersByTimeAsync(15000);
+    await expectLive(ready);
+    const gets = () => api.mock.calls.filter(([path]) => path === '/api/admin/prebuilt-dashboards').length;
+    const before = gets();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(gets()).toBe(before);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['pending', 'created'])(
+  '[REQ-094] [REQ-076] the state "%s" has its sentence once in the accessibility tree',
+  async (state) => {
+    prebuiltApi(state, 202, undefined, notImported);
+    renderPage();
+    const text = state === 'created' ? ready : waiting;
+    await expectLive(text);
+    const exposed = within(noticeBox()).getAllByText(text, { ignore: '[aria-hidden="true"], [aria-hidden="true"] *' });
+    expect(exposed).toHaveLength(1);
+    expect(exposed[0]).toBe(screen.getByTestId('standard-dashboards-live'));
+  },
+);
+
+it('[REQ-088] an entity key from Object.prototype shows its own name, not "undefined"', () => {
+  render(<SourceCard connector={connector({ counts: { constructor: 1 } })} />);
+  expect(screen.getByText('1 constructor')).toBeInTheDocument();
+});
+
 it('[REQ-017] the Data sources header links to the client mapping screen', async () => {
   fakeApi();
   renderPage();
