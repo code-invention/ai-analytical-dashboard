@@ -3,7 +3,7 @@ key: AIAD-423
 type: bug
 title: "Connect dialog: TeamOS preselection, Finish after a failed window
   request and the test gaps"
-status: in_review
+status: done
 parent: AIAD-366
 labels:
   - frontend
@@ -64,3 +64,5 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-423.md` · ≈110 lines · ≈0.5M
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): no board was compared, because no new pattern or style is added (existing components, no UI change besides the shown selection and button). Choices: the saved TeamOS database is derived from the connector filters (no effect, no StepProps change); a queued import wins over a failed window request for the Finish button; new messages for PUT config 404 and sync 422 in sync-strings.ts; docs/tasks/AIAD-373.md names new-password. Stacked on PR 356.
 - 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (orchestrator): Bot review APPROVE on 48a44682 (PR #393). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) the branch was built on the branch of AIAD-342 and the PR opened after PR #356 merged; (2) the focus bug that the new test found (after a server 422 in step 1 the heading took the focus, not the first error field) is fixed in this task, in the focus code of ConnectDialog.tsx only; (3) no design board was compared, because the change adds no new pattern or style.
+- 2026-12-10 (orchestrator): in_review -> done
