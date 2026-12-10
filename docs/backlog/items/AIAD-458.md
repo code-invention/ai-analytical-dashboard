@@ -3,7 +3,7 @@ key: AIAD-458
 type: bug
 title: "restore.sh fails on the current schema: pg_restore cannot set the owner
   of the curated views"
-status: in_review
+status: done
 parent: AIAD-73
 labels:
   - devops
@@ -51,3 +51,5 @@ Brief: [docs/tasks/AIAD-458.md](../../tasks/AIAD-458.md) · Risk: risk:high (bac
 - 2026-12-10 (devops-engineer): ready -> in_progress
 - 2026-12-10 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): option 1, two pg_restore runs as aiad_owner (schemas and schema grants first, the rest second). Reason: it keeps every owner, grant, default privilege and policy from the dump, so the curated views stay with aiad_curated_owner and row-level security holds. It needs no superuser credential. Option 2 adds a superuser secret to the restore step. Option 3 and --no-owner alone give the restoring role (BYPASSRLS) the views.
 - 2026-12-10 (devops-engineer): in_progress -> in_review
+- 2026-12-10 (orchestrator): Bot review APPROVE on 3f8ab87d (PR #395). Orchestrator decision under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: fix option 1 (two pg_restore runs as aiad_owner: schema entries and their ACLs first, then the rest; owners, grants, default privileges and policies come from the dump; no superuser secret). The dry restore stays a manual check, not in CI. Tech Lead check lines: deploy/restore.sh, deploy/tests/dry-restore.sh and deploy/tests/test_backup_restore.py are always-check paths.
+- 2026-12-10 (orchestrator): in_review -> done
