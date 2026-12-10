@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     ai_provider_tpm_limit: int | None = Field(None, gt=0)
     upload_dir: str = "/var/lib/aiad/uploads"  # volume path; one folder per tenant (REQ-046)
     upload_max_bytes: int = Field(20 * 1024 * 1024, gt=0)
+    # Daily retention job (REQ-082, REQ-040): a limit of zero or less would delete everything.
+    audit_retention_days: int = Field(365, ge=1)
+    chat_retention_days: int = Field(365, ge=1)
 
     @field_validator("ai_provider_tpm_limit", mode="before")
     @classmethod

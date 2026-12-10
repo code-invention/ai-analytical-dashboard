@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from aiad.agent.resume import KIND as AGENT_RESUME
 from aiad.agent.resume import make_resume_handler
 from aiad.ai_provider import build_provider
+from aiad.audit.retention import RETENTION_JOB, run_retention
 from aiad.config import Settings, get_settings
 from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
 from aiad.dashboards.seed_job import handle_seed
@@ -109,6 +110,16 @@ async def main() -> None:
         args=(engine,),
         id=UPLOAD_CLEANUP,
         coalesce=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        run_retention,
+        CronTrigger(hour=3, minute=30, timezone=TIMEZONE),
+        args=(engine, settings.audit_retention_days, settings.chat_retention_days),
+        id=RETENTION_JOB,
+        coalesce=True,
+        # A restart or a busy loop at 03:30 must not skip the day: entries would pass 365 days.
+        misfire_grace_time=3600,
         max_instances=1,
     )
     scheduler.start()
