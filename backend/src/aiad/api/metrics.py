@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from aiad.auth.guards import AdminContext, ManagementContext, require_admin_or_management
 from aiad.auth.session import problem
 from aiad.metrics import definitions
+from aiad.metrics.compiler import METRICS
 from aiad.tenancy.context import TenantContext
 from aiad.tenancy.deps import TenantSession
 
@@ -32,13 +33,25 @@ def _unknown(path: str) -> Response:
     return problem(404, "Not found", "The metric does not exist.", path)
 
 
+def _supports_compare(key: str) -> bool:
+    """A comparison period needs a metric with a time axis; a snapshot metric has none."""
+    metric = METRICS.get(key)
+    return metric is not None and not metric.snapshot
+
+
 @router.get("")
 async def list_metrics(context: ReaderContext, session: TenantSession) -> list[dict[str, object]]:
     versions = await definitions.list_versions(session, context.tenant_id, None)
     by_key: dict[str, list[definitions.Version]] = {}
     for version in versions:
         by_key.setdefault(version.key, []).append(version)
-    return [definitions.summarize(key, by_key.get(key, [])) for key in definitions.METRIC_KEYS]
+    return [
+        {
+            **definitions.summarize(key, by_key.get(key, [])),
+            "supportsCompare": _supports_compare(key),
+        }
+        for key in definitions.METRIC_KEYS
+    ]
 
 
 @router.get("/{key}", response_model=None)
