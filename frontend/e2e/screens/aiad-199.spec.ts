@@ -1,5 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
-import { checkAxe } from '../support/screens';
+import { checkAxe as axe } from '../support/screens';
+
+// Axe crashes the Firefox page (AIAD-295): axe scans in Chromium only, as in the other specs.
+const checkAxe = async (page: Page) => {
+  if (page.context().browser()?.browserType().name() !== 'firefox') await axe(page);
+};
 
 // Synthetic data only (ADR-008): the API is mocked.
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };

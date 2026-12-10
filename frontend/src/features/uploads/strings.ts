@@ -20,6 +20,7 @@ export const uploadStrings = {
   proposalFailedTitle: 'Could not load the proposed mapping',
   proposalFailedBody: 'Try again, or go back and upload the file again.',
   retry: 'Retry',
+  unreadableTitle: 'The file could not be read',
   backToUpload: 'Back to the upload step',
   goneTitle: 'This upload is not open any more',
   goneBody: 'The file was mapped already, or it is gone. Upload the file again to start over.',
@@ -51,7 +52,6 @@ export const uploadStrings = {
   doneUse: 'Choose the dataset as the source when you add a widget to a dashboard.',
   doneFileKept: 'The original file could not be deleted yet. The system retries the cleanup.',
   keptWarnings: 'You kept columns with a never-store warning:',
-  columnNumber: (n: number) => `column ${n}`,
   uploadAnother: 'Upload another file',
   toDashboards: 'Go to dashboards',
   types: { text: 'Text', integer: 'Integer', number: 'Number', date: 'Date', boolean: 'Yes or no' },
@@ -63,6 +63,6 @@ export const uploadStrings = {
   datasetPlaceholder: 'Select a dataset',
   datasetOption: (name: string, rows: number) => `${name} (${rows} rows)`,
   datasetsFailed: 'Could not load the datasets.',
-  noDatasets: 'No dataset yet. Upload a file on the Upload data page first.',
+  noDatasets: 'No datasets yet. Upload a file on the Upload data page first.',
   datasetsLoading: 'Loading the datasets',
 };

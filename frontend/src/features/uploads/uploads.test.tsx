@@ -164,6 +164,8 @@ it('[REQ-047] [REQ-077] a kept column with a warning can be saved and the done s
   const ctx = await toMapping();
   await userEvent.click(screen.getByRole('button', { name: 'Confirm mapping' }));
   expect(await screen.findByText(/You kept columns with a never-store warning/)).toBeInTheDocument();
+  // The kept column is named by its name.
+  expect(screen.getByText('customer_email')).toBeInTheDocument();
   expect(ctx.confirms[0].columns[1]).toMatchObject({ index: 1, name: 'customer_email', drop: false });
 });
 
@@ -217,6 +219,8 @@ it('[REQ-047] a 409 on confirm shows a message with a way back to the upload ste
   await toMapping({ confirm: [{ status: 409, body: {} }] });
   await userEvent.click(screen.getByRole('button', { name: 'Confirm mapping' }));
   expect(await screen.findByText('This upload is not open any more')).toBeInTheDocument();
+  // [REQ-076] the focus is on the heading of the step, not on the body.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Check the columns' })).toHaveFocus());
   await userEvent.click(screen.getByRole('button', { name: 'Back to the upload step' }));
   expect(await screen.findByLabelText('CSV or XLSX file')).toBeInTheDocument();
 });
@@ -229,12 +233,23 @@ it('[REQ-047] a 404 on the proposal shows a message with a way back', async () =
   expect(ctx.uploads()).toBe(1);
 });
 
-it('[REQ-047] a failed proposal shows an error with Retry', async () => {
+it('[REQ-047] a failed proposal (5xx) shows Retry and a way back to the upload step', async () => {
   setup({ proposal: { status: 500, body: {} } });
   await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('Could not load the proposed mapping')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Back to the upload step' }));
+  expect(await screen.findByLabelText('CSV or XLSX file')).toBeInTheDocument();
+});
+
+it('[REQ-047] an unreadable file (422 on the proposal) shows the server detail and only the way back, no Retry', async () => {
+  setup({ proposal: { status: 422, body: { detail: 'The file has no header row.' } } });
+  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
+  expect(await screen.findByText('The file has no header row.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Back to the upload step' })).toBeInTheDocument();
 });
 
 it('[REQ-047] a default proposal shows its note', async () => {

@@ -8,14 +8,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 const metric = { key: 'utilization', definition_status: 'approved', version: 1 };
 
-function setup(datasets: unknown[] | 'fail') {
+function setup(datasets: unknown[] | 'fail' | 'missing') {
   const posts: Record<string, unknown>[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
       if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
       if (path === '/api/metrics') return Response.json([metric]);
-      if (path === '/api/datasets') return datasets === 'fail' ? new Response(null, { status: 500 }) : Response.json(datasets);
+      if (path === '/api/datasets') return datasets === 'fail' ? new Response(null, { status: 500 }) : datasets === 'missing' ? new Response(null, { status: 404 }) : Response.json(datasets);
       if (path.endsWith('/widgets')) {
         posts.push(JSON.parse(String(init?.body)));
         return Response.json({ id: 'w1' }, { status: 201 });
@@ -53,7 +53,14 @@ it('[REQ-049] the metric source still saves query.metric', async () => {
 it('[REQ-049] an empty dataset list shows a hint and a failed list shows an error', async () => {
   setup([]);
   await userEvent.click(screen.getByLabelText('Uploaded dataset'));
-  expect(await screen.findByText(/No dataset yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/No datasets yet/)).toBeInTheDocument();
+});
+
+it('[REQ-049] an API without the dataset list (404) shows the No datasets yet hint, not an error', async () => {
+  setup('missing');
+  await userEvent.click(screen.getByLabelText('Uploaded dataset'));
+  expect(await screen.findByText(/No datasets yet/)).toBeInTheDocument();
+  expect(screen.queryByText('Could not load the datasets.')).not.toBeInTheDocument();
 });
 
 it('[REQ-049] a failed dataset list shows an error', async () => {

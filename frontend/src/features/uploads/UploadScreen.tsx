@@ -9,7 +9,7 @@ import { MappingStep } from './MappingStep';
 import { uploadStrings as s } from './strings';
 import { UploadStep } from './UploadStep';
 
-type Phase = { step: 1 } | { step: 2; uploadId: string } | { step: 3; result: MappingConfirmed };
+type Phase = { step: 1 } | { step: 2; uploadId: string } | { step: 3; result: MappingConfirmed; names: Map<number, string> };
 
 export function UploadScreen() {
   const [phase, setPhase] = useState<Phase>({ step: 1 });
@@ -36,7 +36,7 @@ export function UploadScreen() {
           uploadId={phase.uploadId}
           headingRef={heading}
           onBack={() => setPhase({ step: 1 })}
-          onDone={(result) => setPhase({ step: 3, result })}
+          onDone={(result, rows) => setPhase({ step: 3, result, names: new Map(rows.map((r) => [r.index, r.name])) })}
         />
       )}
       {phase.step === 3 && (
@@ -52,7 +52,7 @@ export function UploadScreen() {
               <ul className="list-disc pl-5">
                 {phase.result.warnings.map((w) => (
                   <li key={w.index}>
-                    {s.columnNumber(w.index + 1)}: {w.warning}
+                    <strong>{phase.names.get(w.index) ?? w.index}</strong>: {w.warning}
                   </li>
                 ))}
               </ul>

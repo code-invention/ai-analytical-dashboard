@@ -37,7 +37,7 @@ export function MappingStep({
   uploadId: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onBack: () => void;
-  onDone: (result: MappingConfirmed) => void;
+  onDone: (result: MappingConfirmed, rows: Row[]) => void;
 }) {
   const proposal = useProposal(uploadId);
   const confirm = useConfirmMapping(uploadId);
@@ -55,6 +55,13 @@ export function MappingStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problems]);
 
+  // A 404 or 409 removes the focused button: the focus goes to the heading of the step.
+  const failedStatus = (proposal.error ?? confirm.error) instanceof UploadError ? ((proposal.error ?? confirm.error) as UploadError).status : 0;
+  const isGone = failedStatus === 404 || failedStatus === 409;
+  useEffect(() => {
+    if (isGone) headingRef.current?.focus();
+  }, [isGone, headingRef]);
+
   function change(index: number, patch: Partial<Row>) {
     setEdited(rows.map((r) => (r.index === index ? { ...r, ...patch } : r)));
   }
@@ -67,7 +74,7 @@ export function MappingStep({
     }
     setProblems(null);
     confirm.mutate(toConfirmBody(rows), {
-      onSuccess: onDone,
+      onSuccess: (result) => onDone(result, rows),
       onError: (error) => {
         if (error instanceof UploadError && error.status === 422) setProblems(problemsFromError(error));
         else setProblems(null);
@@ -77,6 +84,8 @@ export function MappingStep({
 
   const failure = proposal.error ?? confirm.error;
   const gone = failure instanceof UploadError && (failure.status === 404 || failure.status === 409) ? failure : null;
+  // A 422 (unreadable file) fails again on a retry: only the way back helps.
+  const unreadable = proposal.error instanceof UploadError && proposal.error.status === 422;
   const general = problems?.general ?? (confirm.isError && !gone && !problems ? s.confirmFailed : null);
 
   return (
@@ -92,12 +101,21 @@ export function MappingStep({
         </div>
       )}
       {!gone && proposal.isError && (
-        <ErrorState
-          title={s.proposalFailedTitle}
-          description={s.proposalFailedBody}
-          retryLabel={s.retry}
-          onRetry={() => void proposal.refetch()}
-        />
+        <div className="space-y-3">
+          {unreadable ? (
+            <ErrorState title={s.unreadableTitle} description={(proposal.error as UploadError).detail ?? s.uploadRejected} />
+          ) : (
+            <ErrorState
+              title={s.proposalFailedTitle}
+              description={s.proposalFailedBody}
+              retryLabel={s.retry}
+              onRetry={() => void proposal.refetch()}
+            />
+          )}
+          <Button variant="secondary" onClick={onBack}>
+            {s.backToUpload}
+          </Button>
+        </div>
       )}
       {!gone && proposal.isSuccess && (
         <div className="space-y-4">
