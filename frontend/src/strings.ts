@@ -68,6 +68,8 @@ export const tableStrings = {
   exportCsv: 'Export CSV',
   exportFailed: 'The export failed. Try again.',
   noMatch: 'No rows match the filter.',
+  pageFailed: 'Could not load this page of the table',
+  pageFailedHint: 'The request failed. Try again.',
   previous: 'Previous page',
   next: 'Next page',
   page: (n: number, total: number) => `Page ${n} of ${total}`,

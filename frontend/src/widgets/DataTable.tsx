@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   aggregationFns,
   createExpandedRowModel,
@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import { apiFetch } from '@/api/client';
 import { tableStrings as s } from '@/strings';
 import { ClientLink, type Drill } from './DrillValues';
@@ -105,6 +106,8 @@ interface ServerState {
   filter: string;
   onFilter: (text: string) => void;
   updating: boolean;
+  // Set when the page request failed: the table shows an alert, not rows of another page.
+  error?: { retry: () => Promise<{ isError: boolean }> };
 }
 
 interface TableProps {
@@ -146,10 +149,14 @@ function ServerTable({
   const [pageState, setPageState] = useState({ key: filtersKey, index: 0 });
   const pageIndex = pageState.key === filtersKey ? pageState.index : 0;
   const setPageIndex = (index: number) => setPageState({ key: filtersKey, index });
-  // The filter text waits for the last key press, then goes back to page 1.
+  // The filter text waits for the last key press. Only a real change of the text goes back to page 1.
+  const sentRef = useRef('');
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSentFilter(filter);
+      const next = filter.trim();
+      if (next === sentRef.current) return;
+      sentRef.current = next;
+      setSentFilter(next);
       setPageState({ key: filtersKey, index: 0 });
     }, FILTER_DELAY_MS);
     return () => clearTimeout(timer);
@@ -165,10 +172,10 @@ function ServerTable({
       column: data.columns[Number(sort.id)],
       direction: sort.desc ? 'desc' : 'asc',
     },
-    filter: sentFilter.trim() ? sentFilter : '',
+    filter: sentFilter,
   });
-  // Until the first page arrives, the first rows of the batch result stand in.
-  const rows = page.data?.rows ?? data.rows.slice(0, PAGE_SIZE);
+  // Until the first page arrives, the first rows of the batch result stand in. After an error they do not.
+  const rows = page.isError ? [] : (page.data?.rows ?? data.rows.slice(0, PAGE_SIZE));
   return (
     <TableBody
       {...props}
@@ -186,6 +193,7 @@ function ServerTable({
         filter,
         onFilter: setFilter,
         updating: page.isFetching,
+        error: page.isError ? { retry: page.refetch } : undefined,
       }}
     />
   );
@@ -196,6 +204,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
   const filter = server ? server.filter : localFilter;
   const setFilter = server ? server.onFilter : setLocalFilter;
   const groupOffId = useId();
+  const regionRef = useRef<HTMLDivElement>(null);
   const [groupBy, setGroupBy] = useState('');
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'failed'>('idle');
   // A column is numeric when every filled cell is a number: it aligns right in the mono font.
@@ -274,7 +283,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
       await downloadCsv(
         {
           ...exportRequest,
-          ...(filter && { tableFilter: filter }),
+          ...(filter.trim() && { tableFilter: filter.trim() }),
           ...(sort && {
             sort: {
               column: data.columns[Number(sort.id)],
@@ -291,7 +300,12 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
   };
 
   return (
-    <div className="flex flex-col gap-3" aria-busy={server?.updating || undefined}>
+    <div
+      ref={regionRef}
+      tabIndex={server ? -1 : undefined}
+      className={server ? 'flex flex-col gap-3 focus:outline-none' : 'flex flex-col gap-3'}
+      aria-busy={server?.updating || undefined}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
@@ -335,91 +349,104 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
           </p>
         )}
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border-default">
-        <table className="w-full text-left text-body">
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr className="bg-bg-subtle">
-              {table.getHeaderGroups()[0]?.headers.map((h) => {
-                const i = Number(h.column.id);
-                const sorted = h.column.getIsSorted();
-                return (
-                  <th
-                    key={h.id}
-                    scope="col"
-                    aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                    className={`h-11 px-4 font-mono text-caption font-medium uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={h.column.getToggleSortingHandler()}
-                      className="inline-flex items-center gap-1 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+      {server?.error ? (
+        <ErrorState
+          title={s.pageFailed}
+          description={s.pageFailedHint}
+          onRetry={() =>
+            void server.error?.retry().then((r) => {
+              // The alert goes away on success: keep the focus inside the table.
+              if (!r.isError) regionRef.current?.focus();
+            })
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border-default">
+          <table className="w-full text-left text-body">
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr className="bg-bg-subtle">
+                {table.getHeaderGroups()[0]?.headers.map((h) => {
+                  const i = Number(h.column.id);
+                  const sorted = h.column.getIsSorted();
+                  return (
+                    <th
+                      key={h.id}
+                      scope="col"
+                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                      className={`h-11 px-4 font-mono text-caption font-medium uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
                     >
-                      {data.columns[i]}
-                      {sorted === 'asc' && <ArrowUp aria-hidden size={14} />}
-                      {sorted === 'desc' && <ArrowDown aria-hidden size={14} />}
-                    </button>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={data.columns.length} className="h-11 px-4 text-text-muted">
-                  {s.noMatch}
-                </td>
-              </tr>
-            )}
-            {rows.map((row) => {
-              const grouped = row.getIsGrouped();
-              const value = grouped ? String(row.getGroupingValue(row.groupingColumnId ?? '') ?? '') : '';
-              return (
-                <tr key={row.id} className="h-11 border-t border-border-subtle hover:bg-bg-subtle">
-                  {grouped ? (
-                    <td colSpan={data.columns.length} className="px-4 font-medium">
                       <button
                         type="button"
-                        aria-expanded={row.getIsExpanded()}
-                        onClick={row.getToggleExpandedHandler()}
-                        className="inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                        onClick={h.column.getToggleSortingHandler()}
+                        className="inline-flex items-center gap-1 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
                       >
-                        {row.getIsExpanded() ? (
-                          <ChevronDown aria-hidden size={16} />
-                        ) : (
-                          <ChevronRight aria-hidden size={16} />
-                        )}
-                        {s.group(value, row.subRows.length)}
+                        {data.columns[i]}
+                        {sorted === 'asc' && <ArrowUp aria-hidden size={14} />}
+                        {sorted === 'desc' && <ArrowDown aria-hidden size={14} />}
                       </button>
-                    </td>
-                  ) : (
-                    row.original.map((cell, j) => (
-                      <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
-                        {drill && j === 0 && cell != null && cell !== '' ? (
-                          <span className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              aria-label={ds.showRecords(String(cell))}
-                              onClick={() => drill.onSelect(String(cell))}
-                              className="underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
-                            >
-                              {cell}
-                            </button>
-                            {drill.clientDimension && <ClientLink id={String(cell)} label={String(cell)} />}
-                          </span>
-                        ) : (
-                          (cell ?? '')
-                        )}
-                      </td>
-                    ))
-                  )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={data.columns.length} className="h-11 px-4 text-text-muted">
+                    {s.noMatch}
+                  </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              )}
+              {rows.map((row) => {
+                const grouped = row.getIsGrouped();
+                const value = grouped ? String(row.getGroupingValue(row.groupingColumnId ?? '') ?? '') : '';
+                return (
+                  <tr key={row.id} className="h-11 border-t border-border-subtle hover:bg-bg-subtle">
+                    {grouped ? (
+                      <td colSpan={data.columns.length} className="px-4 font-medium">
+                        <button
+                          type="button"
+                          aria-expanded={row.getIsExpanded()}
+                          onClick={row.getToggleExpandedHandler()}
+                          className="inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                        >
+                          {row.getIsExpanded() ? (
+                            <ChevronDown aria-hidden size={16} />
+                          ) : (
+                            <ChevronRight aria-hidden size={16} />
+                          )}
+                          {s.group(value, row.subRows.length)}
+                        </button>
+                      </td>
+                    ) : (
+                      row.original.map((cell, j) => (
+                        <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
+                          {drill && j === 0 && cell != null && cell !== '' ? (
+                            <span className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label={ds.showRecords(String(cell))}
+                                onClick={() => drill.onSelect(String(cell))}
+                                className="underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                              >
+                                {cell}
+                              </button>
+                              {drill.clientDimension && <ClientLink id={String(cell)} label={String(cell)} />}
+                            </span>
+                          ) : (
+                            (cell ?? '')
+                          )}
+                        </td>
+                      ))
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
       {total > PAGE_SIZE && (
         <nav aria-label={caption} className="flex items-center justify-between text-caption text-text-secondary">
           <span aria-live="polite">{s.page(pageIndex + 1, pages)}</span>

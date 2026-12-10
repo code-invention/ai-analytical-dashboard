@@ -264,7 +264,7 @@ describe('DataTable server mode', () => {
   it('[REQ-025] asks the API for page 2 and shows the rows of the API', async () => {
     apiJson.mockResolvedValue(pageOf('Server'));
     renderLarge();
-    expect(await screen.findByText('Page 1 of 150')).toBeInTheDocument();
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('Page 2 of 150')).toBeInTheDocument();
     await waitFor(() => expect(lastTable()).toEqual({ page: 2, pageSize: 10 }));
@@ -277,7 +277,8 @@ describe('DataTable server mode', () => {
   it('[REQ-025] sorts on the server with the column name and goes back to page 1', async () => {
     apiJson.mockResolvedValue(pageOf('Server'));
     renderLarge();
-    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await screen.findByText('Page 2 of 150');
     await userEvent.click(within(screen.getByRole('columnheader', { name: /Hours/ })).getByRole('button'));
     await waitFor(() =>
@@ -289,7 +290,7 @@ describe('DataTable server mode', () => {
   it('[REQ-025] sends the filter text once, after 300 ms without a key press', async () => {
     apiJson.mockResolvedValue(pageOf('Server'));
     renderLarge();
-    await screen.findByText('Page 1 of 150');
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
     const before = apiJson.mock.calls.length;
     await userEvent.type(screen.getByRole('searchbox', { name: 'Filter rows' }), 'abc');
     await waitFor(() => expect(lastTable()).toEqual({ page: 1, pageSize: 10, filter: 'abc' }), { timeout: 3000 });
@@ -299,11 +300,12 @@ describe('DataTable server mode', () => {
   it('[REQ-025] goes back to page 1 and sends the new global filters', async () => {
     apiJson.mockResolvedValue(pageOf('Server'));
     const { rerender } = renderLarge();
-    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await screen.findByText('Page 2 of 150');
     rerender({ dateFrom: '2026-02-01' });
-    expect(await screen.findByText('Page 1 of 150')).toBeInTheDocument();
     await waitFor(() => expect(lastTable().page).toBe(1));
+    expect(screen.getByText('Page 1 of 150')).toBeInTheDocument();
     expect(JSON.parse(apiJson.mock.calls.at(-1)![1].body).globalFilters).toEqual({ dateFrom: '2026-02-01' });
   });
 
@@ -313,7 +315,8 @@ describe('DataTable server mode', () => {
     const group = screen.getByRole('combobox', { name: 'Group by' });
     expect(group).toBeDisabled();
     expect(group).toHaveAccessibleDescription(/not available for a table with more than 1,000 rows/);
-    const next = await screen.findByRole('button', { name: 'Next page' });
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    const next = screen.getByRole('button', { name: 'Next page' });
     next.focus();
     await userEvent.keyboard('{Enter}');
     await screen.findByText('Page 2 of 150');
@@ -324,6 +327,54 @@ describe('DataTable server mode', () => {
     await waitFor(() => expect(lastTable().sort).toBeDefined());
     expect(sortButton).toHaveFocus();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('[REQ-025] shows an alert with Retry after a failed page request, never the rows of another page', async () => {
+    apiJson.mockResolvedValueOnce(pageOf('Server'));
+    renderLarge();
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    apiJson.mockRejectedValueOnce(new Error('boom'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this page of the table');
+    expect(screen.queryByText('Server 0')).toBeNull();
+    apiJson.mockResolvedValueOnce(pageOf('Again'));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(firstCells()[0]).toBe('Again 0'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('table').closest('[tabindex="-1"]')).toHaveFocus());
+  });
+
+  it('[REQ-025] does not show the stand-in rows after a failed first page', async () => {
+    apiJson.mockRejectedValue(new Error('boom'));
+    renderLarge();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Row 0')).toBeNull();
+  });
+
+  it('[REQ-025] stays on the page after the filter debounce when the text did not change, and a global filter change resets it', async () => {
+    apiJson.mockResolvedValue(pageOf('Server'));
+    const { rerender } = renderLarge();
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('Page 2 of 150');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.getByText('Page 2 of 150')).toBeInTheDocument();
+    rerender({ dateFrom: '2026-02-01' });
+    await waitFor(() => expect(screen.getByText('Page 1 of 150')).toBeInTheDocument());
+  });
+
+  it('[REQ-025] sends the trimmed filter to the page request and to the CSV export', async () => {
+    apiJson.mockResolvedValue(pageOf('Server'));
+    apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['x']) });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderLarge();
+    await waitFor(() => expect(firstCells()[0]).toBe('Server 0'));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter rows' }), '  abc  ');
+    await waitFor(() => expect(lastTable().filter).toBe('abc'), { timeout: 3000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    expect(JSON.parse(apiFetch.mock.calls[0][1].body).tableFilter).toBe('abc');
   });
 
   it('[REQ-025] keeps the browser mode and sends no request for a small result', async () => {
