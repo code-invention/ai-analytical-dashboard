@@ -14,6 +14,8 @@ import { dataSourcesStrings as s } from './strings';
 import { syncStrings } from './sync-strings';
 
 const loading = syncStrings.loading;
+// Table header cell: the Artifact table pattern (mono overline, 38px).
+const TH = 'h-9.5 px-3 text-left font-mono text-overline uppercase text-text-muted';
 
 const berlin = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' });
 const time = (iso: string) => berlin.format(new Date(iso));
@@ -212,20 +214,20 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
                 <table className="w-full text-left text-body">
                   <caption className="sr-only">{m.runsCaption(name)}</caption>
                   <thead>
-                    <tr className="text-label text-text-secondary">
-                      <th scope="col">{m.colKind}</th>
-                      <th scope="col">{m.colStatus}</th>
-                      <th scope="col">{m.colStarted}</th>
-                      <th scope="col">{m.colWritten}</th>
+                    <tr className="bg-bg-subtle">
+                      <th scope="col" className={TH}>{m.colKind}</th>
+                      <th scope="col" className={TH}>{m.colStatus}</th>
+                      <th scope="col" className={TH}>{m.colStarted}</th>
+                      <th scope="col" className={TH}>{m.colWritten}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {runs.data.map((r) => (
-                      <tr key={r.id}>
-                        <td>{m.kind(r.kind)}</td>
-                        <td>{m.runStatus[r.status]}</td>
-                        <td>{time(r.startedAt)}</td>
-                        <td>{r.recordsWritten.toLocaleString('en-US')}</td>
+                      <tr key={r.id} className="border-t border-border-subtle">
+                        <td className="h-11 px-3">{m.kind(r.kind)}</td>
+                        <td className="h-11 px-3">{m.runStatus[r.status]}</td>
+                        <td className="h-11 px-3">{time(r.startedAt)}</td>
+                        <td className="h-11 px-3">{r.recordsWritten.toLocaleString('en-US')}</td>
                       </tr>
                     ))}
                   </tbody>

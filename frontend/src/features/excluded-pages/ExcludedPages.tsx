@@ -119,11 +119,11 @@ function Screen({ tenantId }: { tenantId: string }) {
             <thead>
               <tr className="bg-bg-subtle">
                 {[s.columnPage, s.columnAdded].map((c) => (
-                  <th key={c} scope="col" className="px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary">
+                  <th key={c} scope="col" className="h-9.5 px-4 font-mono text-overline uppercase text-text-muted">
                     {c}
                   </th>
                 ))}
-                <th scope="col" className="px-4 py-2 text-right font-mono text-caption font-medium uppercase text-text-secondary">
+                <th scope="col" className="h-9.5 px-4 text-right font-mono text-overline uppercase text-text-muted">
                   {s.columnActions}
                 </th>
               </tr>
@@ -133,7 +133,7 @@ function Screen({ tenantId }: { tenantId: string }) {
                 <tr key={p.pageId} className="border-t border-border-default">
                   <td className="px-4 py-3 font-mono text-text-primary">{p.pageId}</td>
                   <td className="px-4 py-3 text-text-secondary">{dateFormat.format(new Date(p.addedAt))}</td>
-                  <td className="px-4 py-2 text-right">
+                  <td className="px-4 py-3 text-right">
                     <Button
                       variant="secondary"
                       size="sm"

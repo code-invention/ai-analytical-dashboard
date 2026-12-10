@@ -66,7 +66,7 @@ export function WidgetRenderer({
         {hideTitle ? (
           <span />
         ) : (
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-heading-3 text-text-primary">
             {spec.title}
           </h2>
         )}

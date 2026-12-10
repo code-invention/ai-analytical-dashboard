@@ -2,7 +2,7 @@
 key: AIAD-471
 type: task
 title: Check the sprint-3 screens against the design Artifact and file the differences
-status: ready
+status: in_progress
 parent: AIAD-88
 labels:
   - frontend
@@ -33,3 +33,5 @@ Brief: [docs/tasks/AIAD-471.md](../../tasks/AIAD-471.md) · Requirements: REQ-07
 ## Log
 - 2026-12-10 (planner): created
 - 2026-12-10 (planner): backlog -> ready
+- 2026-12-10: Artifact gaps found by the check (no bug): a records drill-down panel (AIAD-195), the nested connector lines with indent (AIAD-425), the updating cue on a widget that keeps its old result (AIAD-440) and row grouping in a table (AIAD-192). Details in docs/design/artifact-check-sprint-3.md. Artifact version 1796395924-4837.
+- 2026-12-10 (frontend-engineer): ready -> in_progress

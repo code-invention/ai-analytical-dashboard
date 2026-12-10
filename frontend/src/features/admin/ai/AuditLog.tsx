@@ -11,7 +11,7 @@ import { formatDateTime, formatTokens, formatUsd } from './format';
 import { auditStrings as s } from './strings';
 
 const field = 'h-9 w-full min-w-0 rounded-md border border-border-default bg-bg-surface px-3 text-body text-text-primary';
-const th = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
+const th = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
 
 // Status is a word plus a dot, never colour alone.
 function StatusBadge({ status }: { status: string }) {
@@ -136,14 +136,14 @@ export function AuditLog({ tenantId, canSeeContent }: { tenantId: string; canSee
                 <tbody>
                   {entries.map((e) => (
                     <tr key={e.id} aria-selected={e.id === openId} className={`border-t border-border-default ${e.id === openId ? 'bg-bg-brand-subtle' : ''}`}>
-                      <td className="whitespace-nowrap px-4 py-2 text-text-secondary">{formatDateTime(e.at)}</td>
-                      <td className="max-w-40 truncate px-4 py-2 font-mono text-text-primary">{e.userId}</td>
-                      <td className="px-4 py-2 text-text-primary">{e.step}</td>
-                      <td className="px-4 py-2 font-mono text-text-secondary">{e.tool ?? s.noTool}</td>
-                      <td className="px-4 py-2">
+                      <td className="whitespace-nowrap px-4 py-3 text-text-secondary">{formatDateTime(e.at)}</td>
+                      <td className="max-w-40 truncate px-4 py-3 font-mono text-text-primary">{e.userId}</td>
+                      <td className="px-4 py-3 text-text-primary">{e.step}</td>
+                      <td className="px-4 py-3 font-mono text-text-secondary">{e.tool ?? s.noTool}</td>
+                      <td className="px-4 py-3">
                         <StatusBadge status={e.status} />
                       </td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-4 py-3 text-right">
                         <Button variant="secondary" size="sm" aria-label={s.openLabel(e.step, formatDateTime(e.at))} onClick={() => setOpenId(e.id)}>
                           {s.open}
                         </Button>
