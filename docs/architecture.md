@@ -601,7 +601,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `BACKFILL_QUIET_HOURS` | | `08:00-18:00` (OQ-14) |
 | `SOURCE_QUOTA_SHARE` | | 0.5 (OQ-14) |
 | `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 each; at least 1 (the app refuses 0 or less at start). The daily job (03:30 `SCHEDULER_TIMEZONE`) calls `app.purge_audit(days)` and `app.purge_chat_sessions(days)`. Chat age is the last activity (`updated_at`). |
-| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27). Alerts stay off while `SMTP_HOST`, `ALERT_EMAIL_TO` or `ALERT_EMAIL_FROM` is empty. `SMTP_PORT` blank: 587 with `SMTP_USER`, else 25; 465 uses TLS; a login always uses STARTTLS. |
+| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27). Alerts stay off while `SMTP_HOST`, `ALERT_EMAIL_TO` or `ALERT_EMAIL_FROM` is empty. `SMTP_PORT` blank: 587 with `SMTP_USER`, else 25; Port 465 uses implicit TLS (no STARTTLS). On any other port the worker uses STARTTLS whenever the server offers it, and a login needs it (the send fails instead of logging in over clear text). The whole send stops after 30 s. |
 | `SMTP_PASSWORD` | S | |
 | `EVAL_SMOKE_CASES` | | 10 in Dev, 0 (= full) elsewhere |
 
