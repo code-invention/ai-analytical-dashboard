@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
-          if ! grep -Eq '^status:[[:space:]]*approved' <<< "$gate"; then
+          if ! grep -Eq '^status:[[:space:]]*approved[[:space:]]*$' <<< "$gate"; then
             echo "::error::project/decisions/gate-4.md is missing or not approved."
             exit 1
           fi
@@ -85,6 +85,12 @@ jobs:
           # A deploy record is a run of the file on development started by a schedule or a dispatch.
           keep='select((.path | startswith(".github/workflows/promote-staging.yml"))
             and .head_branch == "development" and (.event == "schedule" or .event == "workflow_dispatch"))'
+          # Fails closed: an API error leaves the status empty, which is not identical or behind.
+          on_dev() {
+            local s
+            s=$(gh api "repos/$GITHUB_REPOSITORY/compare/development...$1" --jq .status) || return 1
+            [ "$s" = identical ] || [ "$s" = behind ]
+          }
           # run id -> digests.json of its unexpired digests-* artifact; fails when there is none.
           fetch() {
             local aid
@@ -97,7 +103,7 @@ jobs:
           arts=$(gh api "$api/artifacts?name=digests-$SHA&per_page=100")
           rows=""
           for id in $(jq -r '[.artifacts[].workflow_run.id] | unique | .[]' <<< "$arts"); do
-            row=$(gh api "$api/runs/$id" --jq "$keep | [.run_number, .status, (.conclusion // \"none\"), .id] | @tsv")
+            row=$(gh api "$api/runs/$id" --jq "$keep | [.run_number, .status, (.conclusion // \"none\"), .id, .head_sha] | @tsv")
             [ -n "$row" ] && rows+="$row"$'\n'
           done
           newest=$(printf '%s' "$rows" | sort -rn | head -n1)
@@ -105,7 +111,9 @@ jobs:
             echo "::error::No deploy record for $SHA."
             exit 1
           fi
-          IFS=$'\t' read -r _ status conclusion run_id <<< "$newest"
+          IFS=$'\t' read -r _ status conclusion run_id head <<< "$newest"
+          # A tag named development has the same head_branch: the head commit must also be on development.
+          on_dev "$head" || { echo "::error::The deploy record (run $run_id) is not built from a commit on development."; exit 1; }
           if [ "$status" != completed ] || [ "$conclusion" != success ]; then
             echo "::error::The newest deploy record of $SHA (run $run_id) is $status/$conclusion, not a success."
             exit 1
@@ -117,17 +125,19 @@ jobs:
           fi
           # 2. Staging runs the newest successful record across all SHAs: it must be this SHA.
           runs=$(gh api "$api/workflows/promote-staging.yml/runs?branch=development&status=success&per_page=100")
-          ids=$(jq -r "[.workflow_runs[] | $keep] | sort_by(-.run_number) | .[].id" <<< "$runs")
+          ids=$(jq -r "[.workflow_runs[] | $keep] | sort_by(-.run_number) | .[] | [.id, .head_sha] | @tsv" <<< "$runs")
           # Fail closed: every API call here is a top-level command, so a failed call ends the job (set -e).
           # Only a run without an unexpired digests artifact (a skipped promotion) is passed over.
           latest=""
-          for id in $ids; do
+          while IFS=$'\t' read -r id head; do
+            [ -n "$id" ] || continue
             aid=$(gh api "$api/runs/$id/artifacts" --jq '[.artifacts[] | select((.name | startswith("digests-")) and (.expired | not))] | first | .id // empty')
             [ -n "$aid" ] || continue
             gh api "$api/artifacts/$aid/zip" > "$RUNNER_TEMP/latest.zip"
             latest=$(unzip -p "$RUNNER_TEMP/latest.zip" digests.json)
+            on_dev "$head" || { echo "::error::The newest record (run $id) is not built from a commit on development."; exit 1; }
             break
-          done
+          done <<< "$ids"
           if [ -z "$latest" ] || [ "$(jq -r .sha <<< "$latest")" != "$SHA" ]; then
             echo "::error::$SHA is not the SHA that Staging runs (the newest successful deploy record)."
             exit 1
@@ -168,8 +178,30 @@ jobs:
         run: |
           set -euo pipefail
           gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
-          if ! grep -Eq '^status:[[:space:]]*approved' <<< "$gate"; then
+          if ! grep -Eq '^status:[[:space:]]*approved[[:space:]]*$' <<< "$gate"; then
             echo "::error::project/decisions/gate-4.md is missing or not approved."
+            exit 1
+          fi
+      # A re-run of this job alone must not deploy a SHA that Staging no longer runs, or whose artifact expired.
+      - name: Staging still runs this SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.guard.outputs.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          runs=$(gh api "$api/workflows/promote-staging.yml/runs?branch=development&status=success&per_page=100")
+          ids=$(jq -r '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")] | sort_by(-.run_number) | .[].id' <<< "$runs")
+          latest=""
+          for id in $ids; do
+            aid=$(gh api "$api/runs/$id/artifacts" --jq '[.artifacts[] | select((.name | startswith("digests-")) and (.expired | not))] | first | .id // empty')
+            [ -n "$aid" ] || continue
+            gh api "$api/artifacts/$aid/zip" > "$RUNNER_TEMP/latest.zip"
+            latest=$(unzip -p "$RUNNER_TEMP/latest.zip" digests.json)
+            break
+          done
+          if [ -z "$latest" ] || [ "$(jq -r .sha <<< "$latest")" != "$SHA" ]; then
+            echo "::error::Staging no longer runs $SHA, or its record expired. Re-run all jobs."
             exit 1
           fi
       # The forced command accepts only "deploy <sha> <web digest> <api digest>" (AIAD-216, ADR-014) and prints one JSON line.
