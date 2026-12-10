@@ -40,6 +40,7 @@ Action = Literal[
     "connector.paused",
     "connector.resumed",
     "connector.access_removed",
+    "onboarding.completed",
 ]
 
 _INSERT = text(
