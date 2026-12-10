@@ -26,31 +26,35 @@ To check a step, sign in to AIAD and find the screen in the menu.
 
 Your role decides which screens you see.
 
-| Role | Who | Extra screens |
-| --- | --- | --- |
-| Management | Management users | Clients, Upload data, approval of metric versions, records in drill-down |
-| Admin | Admins | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens |
+| Role | What you can open |
+| --- | --- |
+| Management | Dashboards, Management Overview, Capacity and Delivery, Chat (Ask AI), Clients, Upload data, approval of metric versions, records in drill-down |
+| Admin | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens, Data freshness, adding a metric draft |
 
 One user can have both roles.
-Your menu shows only the items for your roles.
+Your menu shows the items for your roles.
 
 ### 1.3 Menu
 
-| Menu item | Who sees it |
-| --- | --- |
-| Home | All users |
-| Management Overview | All users |
-| Capacity and Delivery | All users |
-| Dashboards | All users |
-| Metrics | All users |
-| Chat | All users |
-| Clients | Management users |
-| Upload data | Management users |
-| Data sources | Admins |
-| Excluded pages | Admins |
-| Audit log | Admins |
-| AI usage | Admins |
-| AI caps | Admins |
+| Menu item | Who sees it in the menu | Who can open its data |
+| --- | --- | --- |
+| Home | All users | All users |
+| Management Overview | All users | Management users |
+| Capacity and Delivery | All users | Management users |
+| Dashboards | All users | Management users |
+| Metrics | All users | Admins and Management users (approval: Management users) |
+| Chat | All users | Management users |
+| Clients | Management users | Management users |
+| Upload data | Management users | Management users |
+| Data sources | Admins | Admins |
+| Excluded pages | Admins | Admins |
+| Audit log | Admins | Admins |
+| AI usage | Admins | Admins |
+| AI caps | Admins | Admins |
+
+An Admin who does not have the Management role sees the menu items Management Overview, Capacity and Delivery, Dashboards and Chat.
+These pages do not load their data for that user.
+Ask IT Operations to check your roles if you need these pages.
 
 If you open a page that your role does not allow, the page shows a message.
 Ask an Admin for access.
@@ -66,11 +70,10 @@ Then sign in again.
 
 The **Home** page shows **Welcome to AIAD**, or **Welcome, <first name>**.
 
-The page has three start cards:
+The page shows start cards for your role:
 
-- **Management Overview**
-- **Dashboards**
-- **Ask AI**
+- **Dashboards** and **Ask AI**: all users.
+- **Management Overview**: Management users only.
 
 Management users also see:
 
@@ -148,8 +151,11 @@ A widget has one of four types:
 Some widgets show a status instead of data:
 
 - **No data yet**: the widget has no data for the selected filters.
-- **The source is not connected yet.**: the source of the widget is not connected.
+  If the source of the widget is not connected, the text also says **The source is not connected yet.**
 - **Could not load this widget**: the query failed. Try again later.
+
+Jira and HubSpot widgets appear only after that source is connected.
+Until then, the dashboard does not show these widgets.
 
 A KPI can show a target.
 The KPI then shows **Above target**, **Below target** or **On target**.
@@ -222,7 +228,8 @@ If you choose **Approved metric**:
 
 If you choose **Uploaded dataset**:
 
-- **Dataset**: choose a dataset that you uploaded (see 7).
+- **Dataset**: choose a dataset that a Management user of your tenant uploaded (see 7).
+  The list shows the datasets of the whole tenant, not only the ones you uploaded.
 
 Select **Add widget** to save the widget.
 The widget appears on the dashboard.
@@ -243,7 +250,11 @@ They see the dashboard as **View only**.
 
 Only Management users of your tenant can receive a shared dashboard.
 If an ID is wrong, the dialog shows **Could not share. Check that every ID belongs to another Management user of your tenant.**
-If you do not know a user ID, ask an Admin.
+
+AIAD does not show a list of user IDs.
+An Admin can find a user ID in the **User** column of the Audit log (see 9.6).
+That column shows bare user IDs.
+Only users with an audit entry appear there: an AI question, a tool call or an admin change.
 
 ### 3.10 Ask AI about a dashboard
 
@@ -343,12 +354,21 @@ Ask an Admin to check the link.
 Select **Chat** in the menu.
 The page title is **Ask AIAD**.
 
-1. Type your question in **Your question**.
-2. Select **Send question**.
+1. Type your question in the box at the bottom of the page.
+2. Select the arrow button with the label **Send message**.
+
+Press Enter to send the question.
+Press Shift+Enter to start a new line.
 
 You can also select a suggested question.
+It appears in the box. Send it the same way.
 
-While the AI works, the page shows **Working: <step>**.
+Before the first step, the answer shows **Waiting for the answer**.
+While the AI works, the answer shows a list of steps:
+
+- A finished step has a check mark.
+- The current step has a spinning icon.
+
 An answer shows the label **AI-generated**.
 
 The answer can show a table or a chart.
@@ -403,10 +423,9 @@ The page has three steps: **Upload**, **Check columns** and **Done**.
 
 ### 7.1 Upload a file
 
-1. Select **Choose a file**.
-2. Select a file of type CSV or XLSX.
-   The file can be up to 20 MB.
-3. Select **Upload file**.
+1. Under the heading **Choose a file**, select a file in **CSV or XLSX file**.
+   The file must be a CSV or XLSX file. It can be up to 20 MB.
+2. Select **Upload file**.
 
 If the file is too large or has the wrong type, the page shows an error.
 Choose another file.
@@ -608,6 +627,7 @@ TeamOS imports the page again at the next sync.
 
 The page **Audit log** lists the AI questions, the tool calls and the admin changes of your tenant.
 The newest entries come first.
+The **User** column shows the bare user ID of the user who made each entry.
 
 Use these filters:
 
