@@ -169,7 +169,7 @@ it('[REQ-088] a failed call shows the error state, and "Try again" loads the car
     path === '/api/admin/connectors' && fail ? new Response(null, { status: 500 }) : original(path),
   );
   renderPage();
-  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the data sources.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the data sources.');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'MOCO' })).toBeInTheDocument());
@@ -238,7 +238,7 @@ it.each([
 it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
   const fetchMock = prebuiltApi('failed');
   const { container } = renderPage();
-  const alert = await within(screen.getByRole('main')).findByRole('alert');
+  const alert = await within(await screen.findByRole('main')).findByRole('alert');
   expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
   expect((await axe(container)).violations).toEqual([]);
   await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
@@ -422,6 +422,6 @@ it('[REQ-094] a failed "Create now" call says so and keeps the button', async ()
   renderPage();
   const button = await screen.findByRole('button', { name: 'Create now' });
   await userEvent.click(button);
-  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('AIAD could not start a new try. Try again later.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('AIAD could not start a new try. Try again later.');
   expect(button).toHaveFocus();
 });
