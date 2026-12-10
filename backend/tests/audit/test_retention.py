@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from structlog.testing import capture_logs
 
 from aiad.audit.retention import run_retention
 from aiad.config import Settings
@@ -144,7 +145,7 @@ async def test_req082_only_entries_older_than_the_limit_are_deleted_in_every_ten
         _audit(owner, tenant, 366)
         _audit(owner, tenant, 364)
     result = await run_retention(worker, 365, 365)
-    assert result["audit"] >= 2
+    assert (result["audit"] or 0) >= 2
     # Deleted by age only: neither tenant keeps its 366-day entry, both keep the 364-day one.
     assert _audit_ages(owner) == [(T1, 364), (T2, 364)]
 
@@ -277,7 +278,7 @@ async def test_req082_the_job_also_purges_old_oauth_states(
                 {"n": n, "t": T1, "a": age},
             )
     result = await run_retention(worker, 365, 365)
-    assert result["oauth_state"] >= 1
+    assert (result["oauth_state"] or 0) >= 1
     with owner.connect() as conn:
         left = conn.execute(
             text("SELECT count(*) FROM app.oauth_state WHERE tenant_id = :t"), {"t": T1}
@@ -293,6 +294,66 @@ async def test_req082_a_failing_step_is_logged_and_the_others_still_run(
 
     monkeypatch.setattr(module, "_PURGE_AUDIT", text("SELECT app.no_such_function(:days)"))
     thread = _session(owner, T1, 400)
-    result = await run_retention(worker, 365, 365)
-    assert result["audit"] == 0
+    with capture_logs() as logs:
+        result = await run_retention(worker, 365, 365)
+    assert result["audit"] is None  # failed, not "nothing deleted"
+    assert result["chat"] == 1
     assert _thread_rows(owner, thread) == 0  # the chat step still ran
+    failed = [entry for entry in logs if entry["event"] == "retention_failed"]
+    # Only the step and the error class: no SQL, no values (REQ-077)
+    assert [{k: v for k, v in e.items() if k != "log_level"} for e in failed] == [
+        {"event": "retention_failed", "step": "audit", "error_type": "ProgrammingError"}
+    ]
+
+
+@pytest.mark.req("REQ-040")
+async def test_req040_a_session_held_by_a_request_is_not_deleted(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    held = _session(owner, T1, 400)
+    idle = _session(owner, T2, 400)
+    held_id = held.rsplit(":", 1)[1]
+    # An open request holds the row lock and has touched the session, not yet committed.
+    with owner.connect() as request:
+        request.execute(
+            text("UPDATE app.chat_session SET updated_at = now() WHERE id = :i"), {"i": held_id}
+        )
+        locked = request.execute(
+            text("SELECT count(*) FROM pg_locks WHERE locktype = 'transactionid' AND granted")
+        ).scalar_one()
+        assert locked >= 1
+        result = await run_retention(worker, 365, 365)
+        assert result["chat"] == 1  # only the idle session
+        request.commit()
+    assert _thread_rows(owner, held) == 3  # its checkpoints stay
+    assert _thread_rows(owner, idle) == 0
+    with owner.connect() as conn:
+        left = conn.execute(
+            text("SELECT count(*) FROM app.chat_session WHERE id = :i"), {"i": held_id}
+        ).scalar_one()
+    assert left == 1
+
+
+@pytest.mark.req("REQ-082")
+@pytest.mark.req("REQ-040")
+def test_req082_the_purge_functions_are_definer_with_a_pinned_search_path(
+    owner: Engine,
+) -> None:
+    with owner.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT p.proname, p.prosecdef, p.proconfig::text, pg_get_userbyid(p.proowner),"
+                " has_function_privilege('public', p.oid, 'EXECUTE'),"
+                " has_function_privilege('aiad_app', p.oid, 'EXECUTE'),"
+                " has_function_privilege('aiad_worker', p.oid, 'EXECUTE')"
+                " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                " WHERE n.nspname = 'app'"
+                " AND p.proname IN ('purge_audit', 'purge_chat_sessions') ORDER BY 1"
+            )
+        ).all()
+    assert [r[0] for r in rows] == ["purge_audit", "purge_chat_sessions"]
+    for _, definer, config, owner_name, public, app, worker in rows:
+        assert definer
+        assert "search_path=pg_catalog, pg_temp" in config
+        assert owner_name == "aiad_owner"
+        assert (public, app, worker) == (False, False, True)

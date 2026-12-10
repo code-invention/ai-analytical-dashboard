@@ -116,14 +116,14 @@ test('[REQ-076] [REQ-017] a keyboard-only walk confirms, creates and links, with
   await expect(page.getByRole('button', { name: 'Reject link of Portal Build to Portal Demo' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Portal Build is linked to Portal Demo.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Portal Build is linked to Portal Demo.' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Link suggestions' })).toBeFocused();
 
   // Create with Enter.
   await page.getByRole('button', { name: 'Create project from Intranet Demo' }).focus();
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('status').filter({ hasText: 'Project Intranet Demo is created and linked.' }),
+    page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Project Intranet Demo is created and linked.' }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Unlinked source projects' })).toBeFocused();
 
@@ -140,7 +140,7 @@ test('[REQ-076] [REQ-017] a keyboard-only walk confirms, creates and links, with
   await tabTo(page, dialog.getByRole('button', { name: 'Cancel' }));
   await tabTo(page, dialog.getByRole('button', { name: 'Link', exact: true }));
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Mobile Demo is linked to Portal Demo.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Mobile Demo is linked to Portal Demo.' })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 2, name: 'Unlinked source projects' })).toBeFocused();
 

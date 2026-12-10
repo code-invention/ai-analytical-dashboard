@@ -26,6 +26,8 @@ interface ApiResult {
   widgetId: string;
   columns: { name: string }[];
   rows: QueryResult['rows'];
+  compareRows?: QueryResult['compareRows'];
+  totalRows?: number;
   filterNotes: string[];
   freshness?: { status: string }[];
 }
@@ -65,6 +67,10 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
         byWidget[r.widgetId] = {
           columns: r.columns.map((c) => c.name),
           rows: r.rows,
+          compareRows: r.compareRows,
+          compareNeedsRange: r.filterNotes.includes('compare_needs_date_range'),
+          compareNotSupported: r.filterNotes.includes('compare_not_supported'),
+          totalRows: r.totalRows,
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
           notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };
