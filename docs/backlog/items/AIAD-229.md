@@ -2,7 +2,7 @@
 key: AIAD-229
 type: task
 title: Show comparison period change and target gap on KPI widgets
-status: in_progress
+status: in_review
 parent: AIAD-46
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3390
+pr: "394"
 ---
 ## Goal
 KPI widgets with `compare_to` and `target` show the change against the comparison period and the gap to the target with arrows and text, not color alone; the widget editor sets both; the compiler returns the comparison value.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-229.md](../../tasks/AIAD-229.md) · Requirements: REQ-03
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-10 (frontend-engineer): Design: compared against docs/design/boards/08-dashboard-templates-a-e.png (template A stat card: value, delta, sub line) and 05-components*.png (badge, form fields and validation); built from existing ui components and semantic tokens. No Artifact tool call (sprint 3 decision). The change line is neutral (arrow and text) because no metric has a known good direction.
+- 2026-12-10 (frontend-engineer): in_progress -> in_review
