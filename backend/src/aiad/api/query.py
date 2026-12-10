@@ -120,7 +120,10 @@ async def run_queries(
             )
         try:
             columns = None if found is None else found.columns
-            compiled.append(compile_query(item.query, context.tenant_id, filters, columns))
+            query = item.query
+            if found is not None:  # the database ID: the canonical form that CAST accepts
+                query = query.model_copy(update={"dataset": found.id})
+            compiled.append(compile_query(query, context.tenant_id, filters, columns))
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
         sort = item.table.sort if item.table else None
@@ -156,6 +159,7 @@ async def run_queries(
     if _matches(if_none_match, etag):
         return Response(status_code=304, headers=headers)
 
+    by_id = {d.id: d for d in datasets.values() if d is not None}
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
         names = [col["name"] for col in c.columns]
@@ -174,7 +178,7 @@ async def run_queries(
                 needle=t.filter,
             )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
-        if c.dataset is not None and (found := datasets[c.dataset]) is not None:
+        if c.dataset is not None and (found := by_id.get(c.dataset)) is not None:
             results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
             continue
         summary = summaries[c.metric]

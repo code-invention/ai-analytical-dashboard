@@ -2212,7 +2212,7 @@ components:
       additionalProperties: false
       properties:
         metric: { type: [string, "null"], pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
-        dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F-]{36}$", description: Dataset UUID }
+        dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", description: Dataset UUID }
         dimensions:
           type: array
           maxItems: 8

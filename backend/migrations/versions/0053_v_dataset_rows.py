@@ -71,6 +71,8 @@ _SIGNATURE = "core.replace_dataset(uuid, jsonb)"
 
 def upgrade() -> None:
     op.execute("ALTER TABLE core.dataset ADD COLUMN uploaded_at timestamptz NOT NULL DEFAULT now()")
+    # A dataset of 0051 was uploaded when it was created.
+    op.execute("UPDATE core.dataset SET uploaded_at = created_at")
     op.execute(_REPLACE)
     op.execute(f"REVOKE ALL ON FUNCTION {_SIGNATURE} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {_SIGNATURE} TO aiad_app")

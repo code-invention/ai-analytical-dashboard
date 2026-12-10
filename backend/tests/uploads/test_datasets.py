@@ -14,6 +14,8 @@ from aiad.agent.data_blocks import data_block
 from aiad.agent.stream import turn_sources
 from aiad.agent.tools.query_dataset import build_query_dataset_tool
 from aiad.tenancy.context import TenantContext, tenant_session
+from aiad.uploads import mapping as m
+from aiad.uploads.mapping import UnreadableFileError
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 from uploads.test_mapping import CSV, KEEP, _confirm, _query, _upload
@@ -272,7 +274,7 @@ async def test_req049_a_foreign_or_malformed_dataset_id_gives_422_and_never_a_50
     async with client_as(db, tmp_path, tenant=OTHER) as other:
         foreign = await _first(other)
     async with client_as(db, tmp_path) as http:
-        for wanted in (foreign, "-" * 36):
+        for wanted in (foreign, "-" * 36, "0123456789abcdef0123456789abcdef----"):
             body = {"items": [{"widgetId": "w", "query": {"dataset": wanted}}]}
             response = await http.post("/api/query", json=body)
             assert response.status_code == 422
@@ -320,3 +322,38 @@ async def test_req049_the_sources_event_shows_dataset_name_and_upload_date(
     entry = sources["freshness"][0]
     assert entry["source"] == result["dataset"]
     assert entry["lastSuccessAt"] == result["freshness"][0]["lastSuccessAt"]
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_an_upper_case_dataset_id_reads_the_same_dataset(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        result = await _widget(http, dataset.upper())
+    assert len(result["rows"]) == 2
+
+
+@pytest.mark.req("REQ-048")
+async def test_req048_a_replace_whose_load_fails_keeps_the_old_rows_mapping_and_upload_date(
+    db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sql = "SELECT mapping, uploaded_at FROM core.dataset"
+
+    def failing_rows(*_: Any) -> Any:  # the file breaks after the sample, in the load
+        raise UnreadableFileError("The file could not be read as a table.")
+
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        before = _query(db, sql)
+        second = await _upload(http, NEW_CSV, "hours.csv")
+        monkeypatch.setattr(m, "iter_rows", failing_rows)
+        body = {**_confirm(KEEP), "replaceDatasetId": dataset}
+        response = await http.put(f"/api/uploads/{second}/mapping", json=body)
+        monkeypatch.undo()
+        after = await _widget(http, dataset)
+    assert response.status_code == 422
+    assert [tuple(r) for r in _query(db, sql)] == [tuple(r) for r in before]
+    assert after["rows"] == [["Alpha Test", 3.5], ["Beta Test", 4.0]]
+    state = _query(db, "SELECT status FROM app.upload WHERE id = CAST(:i AS uuid)", i=second)
+    assert [r[0] for r in state] == ["received"]
