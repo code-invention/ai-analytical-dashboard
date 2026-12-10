@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
     credentials_encryption_key: SecretStr = SecretStr("")  # 32 bytes, standard base64
+    # Notion OAuth (REQ-096, ADR-009 amendment). One empty value turns the OAuth path off.
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: SecretStr = SecretStr("")
+    notion_oauth_redirect_uri: str = ""
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
@@ -56,6 +60,15 @@ class Settings(BaseSettings):
     ai_max_tool_calls: int = Field(8, gt=0)
     ai_sql_timeout_ms: int = Field(10000, gt=0)
     ai_sql_row_cap: int = Field(5000, gt=0)
+    # Provider tokens per minute; the fair-share limiter is off when it is not set (REQ-081).
+    ai_provider_tpm_limit: int | None = Field(None, gt=0)
+    upload_dir: str = "/var/lib/aiad/uploads"  # volume path; one folder per tenant (REQ-046)
+    upload_max_bytes: int = Field(20 * 1024 * 1024, gt=0)
+
+    @field_validator("ai_provider_tpm_limit", mode="before")
+    @classmethod
+    def _blank_tpm_limit_is_off(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def _reject_placeholder_secrets(self) -> "Settings":

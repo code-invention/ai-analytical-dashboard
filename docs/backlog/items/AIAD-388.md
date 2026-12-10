@@ -2,11 +2,11 @@
 key: AIAD-388
 type: task
 title: "Build the people mapping screen: unmatched people and the manual override"
-status: ready
+status: done
 parent: AIAD-30
 labels:
   - frontend
-  - risk:low
+  - risk:high
   - sprint-3
 estimate: M
 rank: 2907
@@ -14,7 +14,7 @@ rank: 2907
 ## Goal
 An Admin sees the unmatched people and sets their identities by hand.
 
-Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-018, REQ-076 · Risk: risk:low · Estimate: M · Sprint: 3 (rank 2907) · Branch: `feat/AIAD-388-people-mapping-screen` · Approx. lines: 330 · Tokens: ≈1.2M
+Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-018, REQ-076 · Risk: risk:high · Estimate: M · Sprint: 3 (rank 2907) · Branch: `feat/AIAD-388-people-mapping-screen` · Approx. lines: 330 · Tokens: ≈1.2M
 
 ## Areas likely touched
 - `frontend/src/routes/admin/mapping/people.tsx` (new), `frontend/src/router.tsx`, `frontend/src/components/shell/nav.ts`
@@ -33,3 +33,9 @@ Brief: [docs/tasks/AIAD-388.md](../../tasks/AIAD-388.md) · Requirements: REQ-01
 - 2026-12-07 (planner): created
 - 2026-12-09 (planner): Areas likely touched and the brief file list added from the code on development (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-09 (frontend-engineer): in_progress -> in_review
+- 2026-12-09 (frontend-engineer): PR https://github.com/code-invention/ai-analytical-dashboard/pull/343
+- 2026-12-09: The reviewer raised the risk from risk:low to risk:high in PR #343 (PII on the screen; the override moves person records).
+- 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): One PR of about 620 lines accepted; the reviewer raised the risk to risk:high (personal data on the screen). Orchestrator decision under the Tech Lead standing instruction of 2026-12-09 (PR #343).

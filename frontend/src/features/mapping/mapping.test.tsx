@@ -1,10 +1,14 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+
+// A dialog test chains many waits (open, close, focus). Each wait gets 5 s instead of 1 s on a busy machine; a
+// wait that never becomes true still fails, so this hides no race. It does not change any test timeout.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -131,6 +135,16 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the mapping route loads its modules, which takes seconds on a busy machine. One warm-up
+// render gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  fakeApi();
+  renderPage();
+  await screen.findByRole('table', { name: 'Suggested links between source records and AIAD clients' }, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-017] [REQ-076] lists client suggestions with source, reason and confidence, and no project suggestion', async () => {
   fakeApi();
@@ -273,26 +287,73 @@ it('[REQ-076] after a create the focus moves to the next Create client button, t
   await waitFor(() => expect(heading).toHaveFocus());
 });
 
+const unlinkedSection = () =>
+  screen.getByRole('heading', { level: 2, name: 'Unlinked source records' }).closest('section')!;
+
 it.each([
   ['Already linked', 'Another Admin linked this record already'],
   ['Name taken', 'A client has this name already'],
-])('[REQ-017] a 409 "%s" on create reloads both tables and explains it', async (title, text) => {
+])('[REQ-017] a 409 "%s" on create reloads both tables and explains it in the unlinked section', async (title, text) => {
   const { fetchMock } = fakeApi(['admin'], 204, { status: 409, title });
   const loads = () => fetchMock.mock.calls.filter(([p]) => String(p).includes('/registry/clients')).length;
   renderPage();
   await userEvent.click(await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' }));
-  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(new RegExp(text));
   // Two loads at the start, one POST, two reloads.
   await waitFor(() => expect(loads()).toBe(5));
 });
 
-it('[REQ-017] a 500 on create keeps the row and says the change failed', async () => {
-  fakeApi(['admin'], 204, { status: 500 });
-  renderPage();
-  const button = await screen.findByRole('button', { name: 'Create client from Adventure Demo Ltd' });
-  await userEvent.click(button);
-  expect(await screen.findByText(/The change failed/)).toBeInTheDocument();
-  await waitFor(() => expect(button).toHaveFocus());
+describe('failed Create client', () => {
+  const create = 'Create client from Adventure Demo Ltd';
+
+  it('[REQ-017] [REQ-076] "Name taken" keeps the focus on the Create client button and shows the message in the unlinked section', async () => {
+    fakeApi(['admin'], 204, { status: 409, title: 'Name taken' });
+    renderPage();
+    const button = await screen.findByRole('button', { name: create });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent('A client has this name already');
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-076] a 404 says the record is gone and moves the focus to the next row', async () => {
+    fakeApi(['admin'], 204, { status: 404, title: 'Error' });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(
+      'This record does not exist anymore.',
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create client from Tailspin Demo' })).toHaveFocus());
+  });
+
+  it('[REQ-076] a 422 keeps the focus on the button and shows the 422 text', async () => {
+    fakeApi(['admin'], 204, { status: 422, title: 'Error' });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent(
+      'AIAD cannot create a client from this record.',
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-017] [REQ-076] a 500 keeps the row, the focus and says the change failed in the unlinked section', async () => {
+    fakeApi(['admin'], 204, { status: 500 });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: create }));
+    expect(await within(unlinkedSection()).findByRole('alert')).toHaveTextContent('The change failed. Try again.');
+    await waitFor(() => expect(screen.getByRole('button', { name: create })).toHaveFocus());
+  });
+
+  it('[REQ-017] a confirmed suggestion loads the clients table again', async () => {
+    const { fetchMock } = fakeApi();
+    const loads = () =>
+      fetchMock.mock.calls.filter(([p, i]) => p === '/api/admin/registry/clients' && i?.method === 'GET').length;
+    renderPage();
+    await screen.findByRole('table', { name: 'AIAD clients with their linked source records' });
+    const before = loads();
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Contoso Ltd to Contoso Demo' }));
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+  });
 });
 
 it.each([
@@ -321,6 +382,19 @@ const openDialog = async (button: string) => {
   await userEvent.click(await screen.findByRole('button', { name: button }));
   return screen.findByRole('dialog');
 };
+
+it('[REQ-076] the rename dialog opens with the focus on the name field, the delete and link dialogs on the heading', async () => {
+  fakeApi();
+  renderPage();
+  const rename = await openDialog('Rename Contoso Demo');
+  expect(within(rename).getByLabelText('Client name')).toHaveFocus();
+  await userEvent.click(within(rename).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+  const remove = await openDialog('Delete Contoso Demo');
+  expect(within(remove).getByRole('heading', { level: 2 })).toHaveFocus();
+  await userEvent.click(within(remove).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+  const link = await openDialog('Link to a client for Tailspin Demo');
+  expect(within(link).getByRole('heading', { level: 2 })).toHaveFocus();
+});
 
 it('[REQ-017] renaming a client updates the table, closes the dialog and shows a toast', async () => {
   const { calls } = fakeApi();
@@ -352,7 +426,9 @@ it('[REQ-017] [REQ-076] an empty or long name shows a field error, keeps the dia
   expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(field).toHaveAccessibleDescription('Enter a name.');
   expect(field).toHaveFocus();
-  await userEvent.type(field, 'x'.repeat(201));
+  // One paste re-renders the form once; typing 201 characters re-renders it on every key and is slow on a busy machine.
+  await userEvent.click(field);
+  await userEvent.paste('x'.repeat(201));
   await userEvent.keyboard('{Enter}');
   expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
   expect(calls).toEqual([]);
@@ -369,12 +445,55 @@ it('[REQ-017] [REQ-076] a 409 "Name taken" on rename shows a field error, keeps 
   await waitFor(() => expect(within(dialog).getByLabelText('Client name')).toHaveFocus());
 });
 
-it('[REQ-017] a 500 on rename shows an inline error and keeps the dialog open', async () => {
-  fakeApi(['admin'], 204, { status: 201 }, { rename: 500 });
+it.each([[500], [403]])(
+  '[REQ-017] [REQ-076] a %i on rename shows an alert of the dialog and no field error',
+  async (status) => {
+    fakeApi(['admin'], 204, { status: 201 }, { rename: status });
+    renderPage();
+    const dialog = await openDialog('Rename Contoso Demo');
+    const field = within(dialog).getByLabelText('Client name');
+    const save = within(dialog).getByRole('button', { name: 'Save name' });
+    await userEvent.click(save);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The change failed. Try again.');
+    await waitFor(() => expect(save).toHaveFocus());
+    expect(dialog).toBeVisible();
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(field).not.toHaveAttribute('aria-describedby');
+    expect(field).not.toHaveClass('border-error');
+  },
+);
+
+it('[REQ-017] [REQ-076] a 422 on rename shows a field error, keeps the dialog open and focuses the field', async () => {
+  fakeApi(['admin'], 204, { status: 201 }, { rename: 422 });
   renderPage();
   const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  await userEvent.type(field, ' 2');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
-  expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Enter a name.')).toBeInTheDocument();
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(field).toHaveClass('border-error');
+  await waitFor(() => expect(field).toHaveFocus());
+});
+
+it('[REQ-017] the name length counts code points: 200 with an emoji is sent, 201 is refused', async () => {
+  const { calls } = fakeApi();
+  renderPage();
+  const dialog = await openDialog('Rename Contoso Demo');
+  const field = within(dialog).getByLabelText('Client name');
+  // 199 letters and one emoji: 200 code points, 201 UTF-16 code units.
+  const fits = 'x'.repeat(199) + '\u{1F600}';
+  await userEvent.clear(field);
+  await userEvent.click(field);
+  await userEvent.paste(fits + 'y');
+  await userEvent.keyboard('{Enter}');
+  expect(await within(dialog).findByText('Use at most 200 characters.')).toBeInTheDocument();
+  expect(calls).toEqual([]);
+  await userEvent.clear(field);
+  await userEvent.click(field);
+  await userEvent.paste(fits);
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(calls).toEqual([`PATCH /api/admin/registry/clients/c1 ${JSON.stringify({ name: fits })}`]));
 });
 
 it('[REQ-017] [REQ-076] Cancel and Escape close the rename dialog, change nothing and return the focus to Rename', async () => {
@@ -390,6 +509,7 @@ it('[REQ-017] [REQ-076] Cancel and Escape close the rename dialog, change nothin
   await openDialog('Rename Contoso Demo');
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(trigger).toHaveFocus());
   expect(calls).toEqual([]);
 });
 
@@ -436,15 +556,18 @@ it.each([
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(loads()).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'AIAD clients' })).toHaveFocus());
   },
 );
 
-it('[REQ-017] a 500 on delete shows an inline error and keeps the dialog open', async () => {
+it('[REQ-017] [REQ-076] a 500 on delete shows an inline error, keeps the dialog open and puts the focus on Delete', async () => {
   fakeApi(['admin'], 204, { status: 201 }, { remove: 500 });
   renderPage();
   const dialog = await openDialog('Delete Contoso Demo');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+  await userEvent.click(confirm);
   expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
+  await waitFor(() => expect(confirm).toHaveFocus());
 });
 
 it('[REQ-076] the rename and delete dialogs have no axe violation', async () => {
@@ -607,6 +730,32 @@ it.each([
   await chooseClient(dialog, 'Contoso Demo');
   expect(await within(dialog).findByText(new RegExp(text))).toBeInTheDocument();
   await waitFor(() => expect(loads()).toBe(requests));
+  // A 422 moves the focus to the field, any other error to the Link button.
+  const submit = within(dialog).getByRole('button', { name: 'Link' });
+  await waitFor(() => expect(status === 422 ? within(dialog).getByLabelText('AIAD client') : submit).toHaveFocus());
+  // Only a 422 is an error of the field.
+  const select = within(dialog).getByLabelText('AIAD client');
+  if (status === 422) expect(select).toHaveAttribute('aria-invalid', 'true');
+  else expect(select).not.toHaveAttribute('aria-invalid');
+});
+
+it('[REQ-017] [REQ-076] the link dialog stays open and shows the error when the POST and the reload both fail', async () => {
+  const api = fakeApi(['admin'], 204, { status: 201 }, { link: 500 });
+  const base = api.fetchMock.getMockImplementation()!;
+  let posted = false;
+  api.fetchMock.mockImplementation(async (p: string, i?: RequestInit) => {
+    if (i?.method === 'POST' && p.endsWith('/links')) posted = true;
+    // The reload that follows the failed POST fails too.
+    if (posted && p === '/api/admin/registry/clients' && i?.method === 'GET') return new Response(null, { status: 500 });
+    return base(p, i);
+  });
+  renderPage();
+  const dialog = await openDialog('Link to a client for Adventure Demo Ltd');
+  await chooseClient(dialog, 'Contoso Demo');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('The change failed. Try again.');
+  expect(await screen.findByText('Could not load the AIAD clients.')).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(within(dialog).getByLabelText('AIAD client')).not.toHaveAttribute('aria-invalid');
 });
 
 it('[REQ-017] [REQ-076] without an AIAD client the Link to a client buttons are disabled and a hint says to create one', async () => {

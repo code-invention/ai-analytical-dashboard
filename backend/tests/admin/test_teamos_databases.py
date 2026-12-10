@@ -128,7 +128,6 @@ def serve(monkeypatch: pytest.MonkeyPatch, error: Exception | None = None) -> Ca
 
 
 @pytest.mark.req("REQ-091")
-@pytest.mark.req("REQ-091")
 @pytest.mark.req("REQ-090")
 @pytest.mark.parametrize(
     ("status", "failure"),
@@ -144,10 +143,11 @@ async def test_req091_notion_status_on_the_database_read_sets_the_failure_class(
     assert response.status_code == 422
     assert response.json()["failureClass"] == failure
     assert response.json()["message"] == LINK_FAILURES[failure]
-    assert "401" not in response.json()["message"]
+    assert str(status) not in response.json()["message"]
 
 
 @pytest.mark.req("REQ-057")
+@pytest.mark.req("REQ-091")
 async def test_req091_list_is_sorted_with_parents_and_holds_nothing_of_excluded_databases(
     notion: Notion, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

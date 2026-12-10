@@ -12,9 +12,12 @@ import { clientsRoute } from './routes/clients/index';
 import { clientRoute } from './routes/clients/$id';
 import { mappingClientsRoute } from './routes/admin/mapping/clients';
 import { mappingProjectsRoute } from './routes/admin/mapping/projects';
+import { mappingPeopleRoute } from './routes/admin/mapping/people';
 import { dataSourcesRoute } from './routes/admin/data-sources';
 import { reviewClientsRoute } from './routes/admin/review-clients';
 import { excludedPagesRoute } from './routes/admin/excluded-pages';
+import { auditRoute } from './routes/admin/audit';
+import { aiUsageRoute, aiCapsRoute } from './routes/admin/ai-usage';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -30,9 +33,13 @@ export function makeRouter(history?: RouterHistory) {
       clientRoute,
       mappingClientsRoute,
       mappingProjectsRoute,
+      mappingPeopleRoute,
       dataSourcesRoute,
       reviewClientsRoute,
       excludedPagesRoute,
+      auditRoute,
+      aiUsageRoute,
+      aiCapsRoute,
       noAccessRoute,
     ]),
     history,

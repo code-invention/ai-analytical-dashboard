@@ -1,11 +1,11 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
-import { ConnectDialog } from './ConnectDialog';
+import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
@@ -50,9 +50,13 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
+  const [returned, setReturned] = useState<Returned>();
   const restore = useRef<SourceId | null>(null);
+  const search = useSearch({ strict: false }) as { connect?: string; step?: number; oauth?: string };
+  const navigate = useNavigate();
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
+  const importDone = cards.some((c) => c.firstImport.state === 'succeeded' || c.lastSuccessAt != null);
   const managed = cards.find((c) => c.source === managing);
 
   // After a pass the card turns "Connected" and its button goes away, so the opener is gone.
@@ -62,6 +66,25 @@ export function DataSources({ tenantId }: { tenantId: string }) {
     document.getElementById(`source-${restore.current}-heading`)?.focus();
     restore.current = null;
   }, [connecting]);
+
+  // The return from Notion opens the dialog once the cards are there; then the values leave the URL,
+  // so a reload shows nothing again (REQ-096).
+  const [handled, setHandled] = useState(false);
+  // Wait for fresh cards: a cached list may not show the access that the callback stored.
+  const fromNotion = connectors.isSuccess && !connectors.isFetching && search.connect === 'teamos';
+  if (fromNotion && !handled) {
+    // A crafted link with step=2 shows success only when the server says the access is stored from Notion.
+    const teamos = cards.find((c) => c.source === 'teamos');
+    const confirmed = teamos?.accessKind === 'oauth' && teamos.status !== 'not_connected';
+    setHandled(true);
+    setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 && confirmed ? 'connected' : undefined);
+    setStartAt(undefined);
+    setConnecting('teamos');
+  }
+  useEffect(() => {
+    if (!fromNotion || !handled) return;
+    void navigate({ to: '/admin/data-sources', search: {}, replace: true });
+  }, [fromNotion, handled, navigate]);
 
   return (
     <>
@@ -75,11 +98,14 @@ export function DataSources({ tenantId }: { tenantId: string }) {
             </Button>
             <Button asChild variant="secondary">
               <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+              <Link to="/admin/mapping/people">{s.mapPeople}</Link>
             </Button>
           </div>
         }
       />
-      <StandardDashboardsNotice tenantId={tenantId} />
+      <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (
@@ -137,8 +163,11 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           source={connecting}
           tenantId={tenantId}
           startAt={startAt}
+          returned={returned}
+          oauthAvailable={connecting === 'teamos' && cards.find((c) => c.source === 'teamos')?.oauthAvailable === true}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
+            setReturned(undefined);
             setConnecting(null);
           }}
         />

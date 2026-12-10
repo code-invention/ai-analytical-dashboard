@@ -36,8 +36,27 @@ start=$SECONDS
 s3 cp --only-show-errors "$target/aiad-$stamp-db.dump.age" "$workdir/db.age"
 s3 cp --only-show-errors "$target/aiad-$stamp-uploads.tar.age" "$workdir/uploads.age"
 dc up -d --wait db >&2
+# Two pg_restore runs as aiad_owner, no superuser and no --no-owner (AIAD-458). pg_restore applies the ACL entries
+# after all other entries, so one run sets "ALTER VIEW curated.* OWNER TO aiad_curated_owner" before the schema grant
+# that gives that role CREATE on the schema, and it fails. Run 1 restores the schemas and their ACL entries. Run 2
+# restores the rest. Every object keeps its owner, grant, default privilege and policy from the dump. The plain dump
+# stays in /tmp of the temporary db container, which `down -v` deletes. The password stays in the container environment.
+# The single quotes are on purpose: the variables expand inside the db container, not here.
+# shellcheck disable=SC2016
 age -d -i "$BACKUP_IDENTITY_FILE" "$workdir/db.age" |
-  dc exec -T db sh -c 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" pg_restore -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" --exit-on-error --no-comments'
+  dc exec -T db sh -ec '
+    export PGPASSWORD="$AIAD_OWNER_DB_PASSWORD"
+    umask 077
+    cat >/tmp/db.dump
+    pg_restore -l /tmp/db.dump >/tmp/all.list
+    awk '"'"'$4 == "SCHEMA" || ($4 == "ACL" && $5 == "-" && $6 == "SCHEMA")'"'"' /tmp/all.list >/tmp/schemas.list
+    grep -vxFf /tmp/schemas.list /tmp/all.list >/tmp/rest.list || true
+    [ -s /tmp/schemas.list ] && [ -s /tmp/rest.list ]
+    for list in schemas rest; do
+      pg_restore -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" --exit-on-error --no-comments -L "/tmp/$list.list" /tmp/db.dump
+    done
+    rm -f /tmp/db.dump'
+# shellcheck disable=SC2016
 tables=$(dc exec -T db sh -c 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" psql -At -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" \
   -c "select count(*) from information_schema.tables where table_schema in ('"'"'app'"'"','"'"'core'"'"')"')
 files=$(age -d -i "$BACKUP_IDENTITY_FILE" "$workdir/uploads.age" | tar -tf - | awk '$0 != "./" {n++} END {print n + 0}')

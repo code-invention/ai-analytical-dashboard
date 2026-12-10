@@ -3,10 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// The full suite runs many workers: give async queries room (the chart loads lazily and is slow under load).
+// The first chart import loads ECharts (hundreds of modules). Under a busy machine it takes many seconds,
+// so it gets its own budget here and the test waits then only for the render.
+beforeAll(() => import('@/widgets/EChart'), 60_000);
+// Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -112,12 +115,12 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   );
 }
 
+// Slow by design: the chart wait below takes up to 12 s on a busy machine and axe then scans the full page,
+// so only this test has a 20 s limit (the last argument). It is not a retry: every wait still has to pass.
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
-  expect(
-    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 })).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
   expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
   expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
@@ -380,4 +383,14 @@ test('[REQ-030] a project without startDate and links still renders', async () =
   expect(within(projects).getByRole('heading', { level: 3, name: 'Mobile App' })).toBeInTheDocument();
   expect(within(projects).queryByText(/^Started /)).not.toBeInTheDocument();
   expect(within(projects).queryByRole('list')).not.toBeInTheDocument();
+});
+
+test('[REQ-030] [REQ-076] a nested list line keeps its two-space indent and wraps instead of collapsing', async () => {
+  const nested = { projectId: 'p8', name: 'Portal', status: null, url: null, lastEditedAt: null, successCriteria: '- parent\n  - child' };
+  open({ ...full, teamos: { status: 'ok', projects: [nested] } });
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  const text = within(projects).getByText('- parent', { exact: false, normalizer: (s) => s });
+  expect(text.textContent).toBe('- parent\n  - child');
+  expect(text).toHaveClass('whitespace-pre-wrap');
+  expect(text).not.toHaveClass('whitespace-pre-line');
 });

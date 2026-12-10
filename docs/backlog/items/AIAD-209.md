@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-209.md](../../tasks/AIAD-209.md) · Requirements: REQ-06
 - 2026-11-10 (orchestrator): risk:medium -> risk:high (PR #6 review round 1: data migration, personal data or production config)
 - 2026-12-09 (planner): fixed migration number replaced with the next free revision; approval wording updated to the code-host merge checklist (ADR-014 as amended) (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-10 (planner): Tech Lead decision 2026-12-10 (in person): the mail setup is on hold ("not important for now"). The code merges with mail off: the worker sends no email while SMTP_HOST, ALERT_EMAIL_TO or ALERT_EMAIL_FROM is empty. The choice of the mail server and the alert addresses is a separate external item without a sprint label (planner round 3 of 2026-12-10).

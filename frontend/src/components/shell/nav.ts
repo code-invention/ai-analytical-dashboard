@@ -1,9 +1,10 @@
-import { Building2, Database, FileX, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
-import { mappingStrings, projectStrings } from '@/features/mapping/strings';
+import { mappingStrings, peopleStrings, projectStrings } from '@/features/mapping/strings';
 import { excludedStrings } from '@/features/excluded-pages/strings';
+import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
 export interface NavItem {
@@ -62,6 +63,27 @@ export const navItems: NavItem[] = [
     isActive: prefix('/admin/excluded-pages'),
     visible: (user) => !!user?.roles.includes('admin'),
   },
+  {
+    label: auditStrings.title,
+    to: '/admin/audit',
+    icon: ScrollText,
+    isActive: prefix('/admin/audit'),
+    visible: (user) => !!user?.roles.includes('admin'),
+  },
+  {
+    label: usageStrings.title,
+    to: '/admin/ai-usage',
+    icon: BarChart3,
+    isActive: prefix('/admin/ai-usage'),
+    visible: (user) => !!user?.roles.includes('admin'),
+  },
+  {
+    label: capsStrings.title,
+    to: '/admin/ai-caps',
+    icon: Gauge,
+    isActive: prefix('/admin/ai-caps'),
+    visible: (user) => !!user?.roles.includes('admin'),
+  },
 ];
 
 export interface Crumb {
@@ -84,6 +106,7 @@ export function crumbsFor(pathname: string): Crumb[] {
   if (pathname.startsWith('/clients/')) return [home, { label: strings.navClients, to: '/clients' }, { label: strings.crumbClient }];
   if (pathname === '/admin/mapping/clients') return [home, { label: mappingStrings.title }];
   if (pathname === '/admin/mapping/projects') return [home, { label: projectStrings.title }];
+  if (pathname === '/admin/mapping/people') return [home, { label: peopleStrings.title }];
   if (pathname === '/no-access') return [home, { label: strings.noAccessTitle }];
   const item = navItems.find((i) => i.isActive(pathname));
   return item ? [home, { label: item.label }] : [home];

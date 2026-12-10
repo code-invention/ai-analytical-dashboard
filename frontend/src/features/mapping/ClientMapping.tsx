@@ -45,6 +45,7 @@ function ClientMappingScreen() {
   const busy = decide.isPending || create.isPending;
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [createError, setCreateError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const [dialog, setDialog] = useState<{
     kind: 'rename' | 'delete';
@@ -82,26 +83,42 @@ function ClientMappingScreen() {
     if (message) toast.success(message);
   };
 
-  const createFrom = (record: UnlinkedRecord, next: UnlinkedRecord | undefined) =>
+  const createFrom = (record: UnlinkedRecord, next: UnlinkedRecord | undefined) => {
+    // Clear first: the same message twice is announced again.
+    setCreateError('');
     create.mutate(record, {
       onSuccess: () => {
         focusAfter.current = next ? `create-${next.source}-${next.sourceId}` : 'unlinked-heading';
         setError('');
+        setCreateError('');
         setNotice('');
         toast.success(s.created(record.name));
       },
       onError: (err) => {
-        // The reload drops the row after a 409, so the focus goes to the next row. Else the row stays.
-        const conflict = err instanceof ConflictError;
-        focusAfter.current = conflict
+        // The row is gone after "already linked" or a 404: the focus goes to the next row. Else the row stays.
+        const status = err instanceof ApiError ? err.status : 0;
+        const linked = err instanceof ConflictError && err.reason === 'linked';
+        const rowGone = linked || status === 404;
+        focusAfter.current = rowGone
           ? next
             ? `create-${next.source}-${next.sourceId}`
             : 'unlinked-heading'
           : `create-${record.source}-${record.sourceId}`;
         setNotice('');
-        setError(conflict ? (err.reason === 'name' ? s.nameTaken : s.alreadyLinked) : s.failed);
+        setCreateError(
+          err instanceof ConflictError
+            ? err.reason === 'name'
+              ? s.nameTaken
+              : s.alreadyLinked
+            : status === 404
+              ? s.recordGone
+              : status === 422
+                ? s.recordRejected
+                : s.failed,
+        );
       },
     });
+  };
 
   // The linked or missing record has no row after the reload: the focus goes to the table heading.
   const linkDone = (message: string) => {
@@ -321,6 +338,15 @@ function ClientMappingScreen() {
         <h2 id="unlinked-heading" tabIndex={-1} className={SECTION_H2}>
           {s.unlinkedTitle}
         </h2>
+        {/* Stays mounted, so a screen reader announces a failed create next to the table (WCAG 4.1.3). */}
+        <div role="alert">
+          {createError && (
+            <p className={`${LIVE} border-error-border bg-error-bg text-error-fg`}>
+              <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+              {createError}
+            </p>
+          )}
+        </div>
         {unlinked.isPending && (
           <div role="status">
             <SkeletonText lines={3} />
@@ -396,7 +422,7 @@ function ClientMappingScreen() {
           </div>
         )}
       </section>
-      {linking && clients.isSuccess && (
+      {linking && clients.data && (
         <LinkDialog
           record={linking}
           clients={clients.data}

@@ -11,6 +11,7 @@ lookup from the API process and pass the label on.
 
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -24,11 +25,12 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions
+from aiad.metrics import definitions, drilldown, table_page
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
+from aiad.uploads.datasets import Dataset, get_dataset
 
 router = APIRouter(prefix="/api/query", tags=["query"])
 
@@ -46,13 +48,31 @@ _AGGREGATES = text(
 )
 
 
+_NO_DATASET = "A dataset query cannot be exported or drilled down."
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class SortBody(_Strict):
+    column: str = Field(min_length=1, max_length=64)
+    direction: Literal["asc", "desc"] = "asc"
+
+
+class TablePage(_Strict):
+    """One page of a table result, sorted and filtered on the server (AIAD-437)."""
+
+    page: int = Field(ge=1, le=table_page.MAX_PAGE)
+    pageSize: int = Field(ge=10, le=100)  # noqa: N815
+    sort: SortBody | None = None
+    filter: str = Field(default="", max_length=200)
 
 
 class QueryItem(_Strict):
     widgetId: str = Field(min_length=1, max_length=64)  # noqa: N815
     query: WidgetQuery
+    table: TablePage | None = None
 
 
 class GlobalFiltersBody(_Strict):
@@ -88,11 +108,37 @@ async def run_queries(
     g = batch.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     compiled: list[Compiled] = []
+    datasets: dict[str, Dataset | None] = {}
     for n, item in enumerate(batch.items):
+        wanted = item.query.dataset
+        if wanted is not None and wanted not in datasets:
+            datasets[wanted] = await get_dataset(session, context.tenant_id, wanted)
+        found = datasets.get(wanted) if wanted is not None else None
+        if wanted is not None and found is None:
+            return problem(
+                422, "Query not allowed", f"items[{n}]: unknown dataset", request.url.path
+            )
         try:
-            compiled.append(compile_query(item.query, context.tenant_id, filters))
+            columns = None if found is None else found.columns
+            query = item.query
+            if found is not None:  # the database ID: the canonical form that CAST accepts
+                query = query.model_copy(update={"dataset": found.id})
+            compiled.append(
+                compile_query(
+                    query,
+                    context.tenant_id,
+                    filters,
+                    with_compare=True,
+                    dataset_columns=columns,
+                )
+            )
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
+        sort = item.table.sort if item.table else None
+        if sort is not None and sort.column not in [col["name"] for col in compiled[n].columns]:
+            return problem(
+                422, "Sort not allowed", f"items[{n}]: unknown sort column.", request.url.path
+            )
 
     tenant = {"tenant_id": context.tenant_id}
     syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
@@ -100,11 +146,19 @@ async def run_queries(
     versions = await definitions.list_versions(session, context.tenant_id, None)
     summaries: dict[str, dict[str, object]] = {}
     for c in compiled:
+        if c.dataset is not None:
+            continue
         key = METRICS[c.metric].definition_key
         by_key = [v for v in versions if v.key == key]
         summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
     state = {
-        "sync": {s: syncs.get(s) for c in compiled for s in METRICS[c.metric].sources},
+        "sync": {
+            s: syncs.get(s)
+            for c in compiled
+            if c.dataset is None
+            for s in METRICS[c.metric].sources
+        },
+        "datasets": {k: v.uploaded_at for k, v in datasets.items() if v is not None},
         "aggregates": [refresh.last_done, refresh.open_jobs],
         "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
     }
@@ -113,15 +167,41 @@ async def run_queries(
     if _matches(if_none_match, etag):
         return Response(status_code=304, headers=headers)
 
+    by_id = {d.id: d for d in datasets.values() if d is not None}
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
-        rows = (await session.execute(text(c.sql), c.params)).all()
+        names = [col["name"] for col in c.columns]
+        t = item.table
+        if t is None:
+            paged = table_page.build(c.sql, c.params, names)
+        else:
+            order = (t.sort.column, t.sort.direction) if t.sort else None
+            paged = table_page.build(
+                c.sql,
+                c.params,
+                names,
+                page=t.page,
+                page_size=t.pageSize,
+                sort=order,
+                needle=t.filter,
+            )
+        total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
+        if c.dataset is not None and (found := by_id.get(c.dataset)) is not None:
+            results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
+            continue
         summary = summaries[c.metric]
+        compare_rows = None
+        if c.compare is not None:
+            compared = await session.execute(text(c.compare.sql), c.compare.params)
+            compare_rows = jsonable_encoder([list(r) for r in compared.all()])
         results.append(
             {
                 "widgetId": item.widgetId,
                 "columns": c.columns,
-                "rows": jsonable_encoder([list(r) for r in rows]),
+                "rows": jsonable_encoder(rows),
+                "totalRows": total,
+                "compareRows": compare_rows,
+                "truncated": t is None and total > len(rows),
                 "freshness": [
                     {
                         "source": s,
@@ -138,9 +218,27 @@ async def run_queries(
     return JSONResponse({"results": results}, headers=headers)
 
 
-class SortBody(_Strict):
-    column: str = Field(min_length=1, max_length=64)
-    direction: Literal["asc", "desc"] = "asc"
+def _dataset_result(
+    widget_id: str, c: Compiled, rows: Sequence[Any], total: int, unpaged: bool, dataset: Dataset
+) -> dict[str, Any]:
+    """The upload date is the freshness of a dataset (REQ-049); it has no metric definition."""
+    return {
+        "widgetId": widget_id,
+        "columns": c.columns,
+        "rows": jsonable_encoder(rows),
+        "totalRows": total,
+        "truncated": unpaged and total > len(rows),
+        "freshness": [
+            {
+                "source": dataset.name,
+                "lastSuccessAt": dataset.uploaded_at.isoformat(),
+                "status": "ok",
+            }
+        ],
+        "metricVersion": None,
+        "draftDefinition": False,
+        "filterNotes": c.notes,
+    }
 
 
 class ExportBody(_Strict):
@@ -155,6 +253,8 @@ async def export_csv(
     body: ExportBody, request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     """All rows of the widget query with the global and table filters, in the table's order."""
+    if body.query.dataset is not None:
+        return problem(422, "Export not allowed", _NO_DATASET, request.url.path)
     g = body.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     try:
@@ -175,3 +275,37 @@ async def export_csv(
         "Cache-Control": "no-store",
     }
     return Response(to_csv(names, rows), media_type="text/csv", headers=headers)
+
+
+class DrilldownBody(_Strict):
+    query: WidgetQuery
+    selected: UUID | None = None
+    globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
+
+
+@router.post("/drilldown", response_model=None)
+async def drill_down(
+    body: DrilldownBody, request: Request, context: ManagementContext, session: TenantSession
+) -> Response:
+    """The records behind a widget value: the dimension value selected, with the widget filters."""
+    if body.query.dataset is not None:
+        return problem(422, "Drill-down not allowed", _NO_DATASET, request.url.path)
+    g = body.globalFilters
+    filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
+    selected = str(body.selected) if body.selected else None
+    try:
+        drill = drilldown.build(body.query, context.tenant_id, filters, selected)
+    except CompileError as error:
+        return problem(422, "Drill-down not allowed", str(error), request.url.path)
+    rows = [list(r) for r in (await session.execute(text(drill.sql), drill.params)).all()]
+    limit = int(drill.params["limit"]) - 1
+    return JSONResponse(
+        {
+            "columns": drill.columns,
+            "rows": jsonable_encoder(rows[:limit]),
+            "truncated": len(rows) > limit,
+            "rowLimit": limit,
+            "filterNotes": drill.notes,
+        },
+        headers={"Cache-Control": "no-store"},
+    )

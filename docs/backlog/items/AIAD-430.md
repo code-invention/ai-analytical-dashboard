@@ -3,7 +3,7 @@ key: AIAD-430
 type: bug
 title: "CI: the e2e-stack job sometimes hangs in the apt step of the browser OS
   dependencies"
-status: ready
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 2927
+pr: "357"
 ---
 Environment: GitHub Actions, CI workflow `.github/workflows/ci.yml`, job `e2e-stack`; seen on several sprint-2 PRs up to 2026-12-09
 
@@ -51,3 +52,8 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-430.md` · ≈40 lines · ≈0.5M 
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
+- 2026-12-09 (devops-engineer): ready -> in_progress
+- 2026-12-09 (orchestrator): in_progress -> in_review
+- 2026-12-09 (orchestrator): PR #357
+- 2026-12-09 (orchestrator): in_review -> done
+- 2026-12-09 (orchestrator): The step uses sudo timeout -k 10 240 env ... in place of timeout 240 sudo ..., because a user process cannot signal the root sudo process. Orchestrator decision under the Tech Lead standing instruction of 2026-12-09 (Orchestrator correction before the push, PR #357).

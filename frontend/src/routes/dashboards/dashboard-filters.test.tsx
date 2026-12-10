@@ -1,8 +1,8 @@
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
 
@@ -57,6 +57,16 @@ function open(query: () => Promise<Response>) {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the dashboard route loads its modules, which takes seconds on a busy machine. One warm-up
+// render here gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  setCsrfToken('test-token');
+  open(async () => Response.json({ results: [result('w1', []), result('w2', [])] }));
+  await screen.findAllByText('7', {}, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-027] only the widget that cannot apply a filter shows the note', async () => {
   open(async () =>
@@ -126,4 +136,38 @@ it('[REQ-024] Retry after a failed batch sends the query again and shows the dat
   await userEvent.click((await screen.findAllByRole('button', { name: 'Retry' }))[0]!);
   expect(await screen.findAllByText('7')).toHaveLength(2);
   expect(query).toHaveBeenCalledTimes(2);
+});
+
+it('[REQ-076] a filter change keeps the old value, shows the updating cue and aria-busy until the new result arrives', async () => {
+  let release: (r: Response) => void = () => {};
+  const query = vi
+    .fn<() => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ results: [result('w1', []), result('w2', [])] }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => (release = resolve)));
+  open(query);
+  await screen.findAllByText('7');
+  expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '90 days' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  expect(await screen.findAllByText('Updating…')).toHaveLength(2);
+  const card = screen.getByRole('article', { name: 'Hours billed' });
+  expect(card.querySelector('section')).toHaveAttribute('aria-busy', 'true');
+  expect(card).toHaveTextContent('7');
+  release(Response.json({ results: [result('w1', []), result('w2', [])] }));
+  await waitFor(() => expect(screen.queryByText('Updating…')).not.toBeInTheDocument());
+  expect(card.querySelector('section')).not.toHaveAttribute('aria-busy');
+});
+
+it('[REQ-076] a failed refetch shows the error state and no updating cue', async () => {
+  const query = vi
+    .fn<() => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ results: [result('w1', []), result('w2', [])] }))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }));
+  open(query);
+  await screen.findAllByText('7');
+  await userEvent.click(screen.getByRole('button', { name: '90 days' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  expect(await screen.findAllByText('Could not load this widget')).toHaveLength(2);
+  expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+  expect(document.querySelector('section[aria-busy="true"]')).toBeNull();
 });

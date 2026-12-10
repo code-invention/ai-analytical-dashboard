@@ -26,11 +26,20 @@ interface ApiResult {
   widgetId: string;
   columns: { name: string }[];
   rows: QueryResult['rows'];
+  compareRows?: QueryResult['compareRows'];
+  totalRows?: number;
   filterNotes: string[];
   freshness?: { status: string }[];
 }
 
 const PREFIX = 'filter_not_applicable:';
+
+// The same body goes to the data query and to the CSV export (REQ-025).
+export const toGlobalFilters = (filters: DashboardFilters) => ({
+  ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+  ...(filters.dateTo && { dateTo: filters.dateTo }),
+  ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
+});
 
 // One batched POST for all widgets; empty filter fields are left out of the body.
 export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[], filters: DashboardFilters) {
@@ -41,11 +50,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async () => {
-      const globalFilters = {
-        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
-        ...(filters.dateTo && { dateTo: filters.dateTo }),
-        ...(filters.clientIds.length > 0 && { clientIds: filters.clientIds }),
-      };
+      const globalFilters = toGlobalFilters(filters);
       const { results } = await apiJson<{ results: ApiResult[] }>('/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -62,6 +67,10 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
         byWidget[r.widgetId] = {
           columns: r.columns.map((c) => c.name),
           rows: r.rows,
+          compareRows: r.compareRows,
+          compareNeedsRange: r.filterNotes.includes('compare_needs_date_range'),
+          compareNotSupported: r.filterNotes.includes('compare_not_supported'),
+          totalRows: r.totalRows,
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
           notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };

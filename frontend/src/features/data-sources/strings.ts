@@ -35,6 +35,7 @@ export const dataSourcesStrings = {
   meta: 'Connect your tools and check that each source syncs.',
   mapClients: 'Map clients',
   mapProjects: 'Map projects',
+  mapPeople: 'Map people',
   sourceName: (source: SourceId) => sourceNames[source],
   statusNotConnected: 'Not connected',
   statusConnected: 'Connected',
@@ -57,6 +58,8 @@ export const dataSourcesStrings = {
   retry: 'Try again',
   standardDashboards: {
     waiting: 'AIAD creates the standard dashboards after the first import.',
+    missing: 'The standard dashboards are not on the Dashboards page.',
+    createNow: 'Create now',
     created: 'The standard dashboards are ready: Management Overview, Capacity and Delivery.',
     failed: 'AIAD could not create the standard dashboards.',
     retryFailed: 'AIAD could not start a new try. Try again later.',

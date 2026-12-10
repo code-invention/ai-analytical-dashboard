@@ -265,6 +265,25 @@ paths:
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
+        A query with `dataset` returns the mapped columns of that dataset. The file order is not
+        kept: the paging rules below apply, with the true totalRows, and truncated is true above
+        1,000 rows. It takes no dimension, filter or time_range, and an unknown or malformed
+        dataset ID returns 422.
+        Its freshness entry holds the dataset name as source and the upload date (REQ-049).
+
+        Paging (REQ-025, REQ-066). A result of more than 1,000 rows is large. An item without
+        table returns at most the first 1,000 rows, with totalRows (the true count) and
+        truncated true. An item with table returns one page of pageSize rows, filtered and
+        sorted on the server, and totalRows counts the rows that match the filter, also for a
+        page past the end (then rows is empty). A sort column that is not a result column
+        returns 422 and runs no query, as does a page above 1000. The sort uses the database
+        order of the column: numbers as numbers, text by the database collation, null cells
+        last in both directions. Every result column after the sort column breaks ties, so
+        the order is total and no page repeats or skips a row. This order can differ from the
+        natural order of the browser table and of the CSV export. The filter is a
+        case-insensitive "contains" on the database text of every column (a number can read
+        1.5000, not 1.5); "%", "_" and a backslash match themselves; an empty or blank filter
+        is no filter. The ETag covers page, sort and filter.
       parameters:
         - { $ref: "#/components/parameters/Csrf" }
         - { name: If-None-Match, in: header, schema: { type: string } }
@@ -284,6 +303,21 @@ paths:
                     properties:
                       widgetId: { type: string }
                       query: { $ref: "#/components/schemas/WidgetQuery" }
+                      table:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          page: { type: integer, minimum: 1, maximum: 1000 }
+                          pageSize: { type: integer, minimum: 10, maximum: 100 }
+                          sort:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                              column: { type: string, minLength: 1, maxLength: 64 }
+                              direction: { type: string, enum: [asc, desc], default: asc }
+                            required: [column]
+                          filter: { type: string, maxLength: 200, default: "" }
+                        required: [page, pageSize]
                 globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
               required: [items]
       responses:
@@ -305,6 +339,17 @@ paths:
     post:
       tags: [query]
       summary: Records behind a widget value (REQ-028)
+      description: >
+        A query with `dataset` returns 422: a dataset query cannot be drilled down.
+        Management only. The query goes through the same checks as POST /api/query. For a query
+        with a dimension, selected is the value of that dimension (a UUID); without a dimension,
+        selected must be absent. The records come from allowlisted curated views, with the
+        widget filters and global filters of the query, so they sum to the KPI value. Metrics
+        hours and billable_ratio return time entries (hours, billable); delivery_health returns
+        the open issues of the selected project (is_bug, is_overdue); pipeline returns the deals.
+        Every record carries client_id for the Client 360 link. The person key (person_id) comes
+        with time entries only for the dimensions person and team. At most rowLimit records come
+        back; truncated is true when there are more. A spec outside the allowlist returns 422.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -314,18 +359,40 @@ paths:
               type: object
               properties:
                 query: { $ref: "#/components/schemas/WidgetQuery" }
-                selection: { type: object, additionalProperties: true }
-                page: { type: integer, minimum: 1 }
+                selected: { type: string, format: uuid }
+                globalFilters: { $ref: "#/components/schemas/GlobalFilters" }
+              required: [query]
       responses:
         "200":
           description: Records
+          headers:
+            Cache-Control: { schema: { type: string } }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/QueryResult" }
+              schema:
+                type: object
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        type: { type: string }
+                  rows:
+                    type: array
+                    items: { type: array, items: {} }
+                  truncated: { type: boolean }
+                  rowLimit: { type: integer }
+                  filterNotes: { type: array, items: { type: string } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/query/export:
     post:
       tags: [query]
       summary: CSV export of a table widget with formula escaping (REQ-025)
+      description: >
+        A query with `dataset` returns 422: a dataset query cannot be exported.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -701,6 +768,11 @@ paths:
         Event types: `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done`.
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
         The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
+        Fair share (REQ-081): when `AI_PROVIDER_TPM_LIMIT` is set and the tenant is over its share of the provider budget,
+        the first provider call of the turn is refused with HTTP 429, a `Retry-After` header (whole seconds, minimum 1) and the problem body.
+        The 429 means exactly that: the first provider call was refused. The response headers go out as soon as that call is granted, not at the first token.
+        A refusal on a later provider call of the same turn ends the stream with an `error` event
+        that carries `code` `fair_share_exceeded` and `retryAfter` (seconds). The request is not retried or queued.
         HTTP 409 when a resume of a decided proposal or an earlier answer still runs on this chat (REQ-035).
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
@@ -731,7 +803,15 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429":
+          description: AI cap reached (REQ-060) or fair share exceeded (REQ-081)
+          headers:
+            Retry-After:
+              description: Seconds to wait; set only for a fair-share refusal.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
   /api/approvals:
@@ -802,32 +882,66 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Upload" }
+        "403": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/uploads/{uploadId}/mapping-proposal:
     parameters: [{ $ref: "#/components/parameters/UploadId" }]
     get:
       tags: [uploads]
-      summary: AI-proposed column mapping with never-store warnings (REQ-047)
+      summary: AI-proposed column mapping with never-store warnings (REQ-047, REQ-077)
+      description: >
+        The small model sees the header and 20 sample rows inside data blocks; values of
+        never-store columns are masked first. A bad or missing model answer gives the default
+        mapping (`source` is `default`). When the monthly AI cap of the tenant is reached, the
+        route makes no model call and gives the default mapping with a `note` about the limit
+        (status 200, not 429: the user can map the columns by hand). After the confirm, the
+        response holds the saved mapping.
       responses:
         "200":
-          description: Proposal
+          description: Proposal, or the saved mapping when `status` is `loaded`
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ColumnMapping" }
+              schema: { $ref: "#/components/schemas/MappingProposal" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/uploads/{uploadId}/mapping:
     parameters: [{ $ref: "#/components/parameters/UploadId" }]
     put:
       tags: [uploads]
-      summary: Confirm the mapping; loads or replaces the dataset (REQ-047, REQ-048)
+      summary: Confirm the mapping; loads the rows and deletes the original (REQ-047, REQ-077)
+      description: >
+        One entry per source column. The rows load in one transaction without the dropped
+        columns, then the original file is deleted. A second confirm answers 409. A cell that
+        does not fit its type loads as null. An integer
+        stays exact inside the signed 64-bit range (outside it the cell is null); a number is
+        stored as a double-precision value (about 15 significant digits). A text such as `1,000`, `1.000` or `12.345.678` is
+        ambiguous (a thousands separator or a decimal mark) and loads as null; a plain `1,5` is a
+        decimal comma. A dropped column (`drop: true`) is never stored, whatever name or type it
+        carries. A cell of more than 64
+        characters is not a number. A date must match the whole text (`yyyy-mm-dd` or
+        `dd.mm.yyyy`, with an optional time); other text is null. A text with `_` is not a number. A
+        decimal comma (`3,5`) counts as 3.5 when the text has a comma and no dot; a text with
+        both separators (`1.000,5`) loads as null.
+        With `replaceDatasetId` the confirm replaces all rows and the mapping of that dataset in the
+        same transaction (REQ-048); an unknown dataset, or one of another tenant, answers 404 and
+        changes nothing.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ColumnMapping" }
+            schema: { $ref: "#/components/schemas/ConfirmMapping" }
       responses:
-        "200": { description: Dataset loaded }
+        "200":
+          description: Dataset loaded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MappingConfirmed" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/datasets:
     get:
@@ -845,8 +959,15 @@ paths:
                   properties:
                     id: { type: string, format: uuid }
                     name: { type: string }
-                    uploadedAt: { type: string, format: date-time }
+                    uploadedAt: { type: string, format: date-time, description: Date of the last upload that filled the dataset }
                     rowCount: { type: integer }
+                    columns:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          type: { $ref: "#/components/schemas/ColumnType" }
 
   /api/admin/connectors:
     get:
@@ -883,14 +1004,15 @@ paths:
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
+                confirmRemoval: { type: boolean, default: false, description: "Jira only: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
-                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the credentials endpoint
+                does not belong to the source, and for paused (use pause and resume), areas or baseUrl (the connect call
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
-          description: Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)
+          description: "Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)"
           content:
             application/json:
               schema:
@@ -901,36 +1023,6 @@ paths:
         "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
-    put:
-      tags: [admin-connectors]
-      deprecated: true
-      summary: Save read-only credentials without a test; use POST /connect (REQ-002)
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                baseUrl:
-                  type: string
-                  format: uri
-                  description: >-
-                    Per-account host for MOCO and Jira. The server checks it (SSRF, OWASP A10):
-                    HTTPS only; the host must match the domain allow-list of the source
-                    (MOCO *.mocoapp.com, Jira *.atlassian.net); no IP literals; no private,
-                    loopback or link-local ranges; no port other than 443. Otherwise the
-                    server returns 422. TeamOS (Notion) and HubSpot use fixed API hosts,
-                    so the server ignores baseUrl for them.
-                secret: { type: string, writeOnly: true }
-                account: { type: string, description: "Jira: the account email, used with the API token in secret. MOCO and TeamOS ignore it." }
-              required: [secret]
-      responses:
-        "204": { description: Saved; the secret is stored AES-256-GCM encrypted and never returned }
-        "404": { description: Unknown source }
-        "422": { description: Base URL missing or outside the allow-list, or the body is invalid }
-        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
     delete:
       tags: [admin-connectors]
       summary: Remove the stored access of a source and pause it (REQ-095)
@@ -1032,6 +1124,38 @@ paths:
               schema: { $ref: "#/components/schemas/AccessTestResult" }
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
+  /api/admin/connectors/teamos/oauth/start:
+    get:
+      tags: [admin-connectors]
+      summary: Start the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Makes a single-use `state` (10 minutes, bound to the session and the tenant) and redirects
+        to Notion. Asks for read content only. The redirect URI comes from the environment
+        setting, never from the request. The browser never receives a token.
+      responses:
+        "302": { description: Redirect to the Notion authorize page }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.") }
+  /api/admin/connectors/teamos/oauth/callback:
+    get:
+      tags: [admin-connectors]
+      summary: Finish the Notion sign-in for TeamOS (REQ-096)
+      description: >
+        Notion sends the browser here. A missing, wrong, used, expired or foreign `state` saves
+        nothing, calls no Notion endpoint and redirects to step 1 with `oauth=failed` (ADR-009
+        item 6; no problem body). With a valid `state` the API exchanges the code on the server,
+        stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
+        or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
+        (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
+        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        and `Cache-Control: no-store`. No redirect holds a value from Notion.
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
+        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1702,21 +1826,32 @@ paths:
     get:
       tags: [admin-audit]
       summary: Search the audit log of the tenant (REQ-055, REQ-056)
-      description: Admins without the Management role get metadata only (OQ-05).
+      description: >-
+        Newest first, keyset paging. Roles Admin or Management. The tenant comes from the session.
+        Without the Management role, content is always null (OQ-05); with it, content holds the
+        stored question, SQL, result summary or admin-change detail. A from or to without a time
+        zone is a 422, and so is a bad cursor.
       parameters:
         - { name: userId, in: query, schema: { type: string } }
         - { name: tool, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
-          description: Audit entries
+          description: One page of audit entries
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/AuditEvent" }
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEvent" }
+                  nextCursor: { type: [string, "null"] }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { description: A filter, the limit or the cursor is not valid }
 
   /api/admin/onboarding-checklist:
     get:
@@ -2003,7 +2138,7 @@ components:
                       team:
                         type: [array, "null"]
                         maxItems: 100
-                        description: "Rows of the Team table of the project page (Code Invention staff and client staff); null when the page has no Team table with a header row. Never the contact email; the cell check is a best-effort second control (the contact column is never read), and a cell that holds an email address is dropped (REQ-077). May name people"
+                        description: "Rows of the Team table of the project page (Code Invention staff and client staff); null when the page has no Team table with a header row. Never the contact email; the cell check is a best-effort second control (the contact column is never read), and a cell that holds an at sign anywhere is dropped (REQ-077). May name people"
                         items:
                           type: object
                           properties:
@@ -2055,6 +2190,7 @@ components:
         approvedAt: { type: [string, "null"], format: date-time }
         latestVersion: { type: [integer, "null"] }
         pendingDraft: { type: boolean, description: "A newer draft waits for approval" }
+        supportsCompare: { type: boolean, description: "In the metric list only: the metric has a time axis, so a KPI widget can set a comparison period (REQ-034)" }
     MetricDefinition:
       allOf:
         - { $ref: "#/components/schemas/MetricSummary" }
@@ -2077,7 +2213,7 @@ components:
       additionalProperties: false
       properties:
         metric: { type: [string, "null"], pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
-        dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F-]{36}$", description: Dataset UUID }
+        dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", description: Dataset UUID }
         dimensions:
           type: array
           maxItems: 8
@@ -2158,6 +2294,21 @@ components:
               name: { type: string }
               type: { type: string }
         rows: { type: array, items: { type: array, items: {} } }
+        totalRows: { type: integer, description: Rows that match the filter, all pages }
+        truncated: { type: boolean, description: True when rows holds only the first 1,000 }
+        compareRows:
+          type: [array, "null"]
+          items: { type: array, items: {} }
+          description: >
+            The same columns over the comparison period of a KPI query (compare_to), or null
+            without compare_to (REQ-034). The comparison period is previous_period,
+            previous_year or a fixed YYYY-MM[/YYYY-MM]; the relative values shift the time_range,
+            or the global date filter, which then does not apply to the comparison. A query with
+            a dimension returns 422. It is also null when a
+            relative compare_to has no period (no time_range and no complete date filter, or no
+            overlap between them); filterNotes then holds compare_needs_date_range. A snapshot metric (pipeline,
+            delivery_health) has no time axis: its compare_to is dropped, compareRows is null and
+            filterNotes holds compare_not_supported.
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }
@@ -2211,6 +2362,8 @@ components:
       properties:
         event: { type: string, enum: [status, token, widget, proposal, sources, error, done] }
         text: { type: string }
+        code: { type: string, const: fair_share_exceeded, description: "On an `error` event: the fair-share limiter refused a provider call (REQ-081)." }
+        retryAfter: { type: integer, minimum: 1, description: "On that `error` event: seconds to wait." }
         widget: { $ref: "#/components/schemas/WidgetSpec" }
         proposal: { $ref: "#/components/schemas/WidgetProposal" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
@@ -2233,28 +2386,74 @@ components:
         fileName: { type: string }
         sizeBytes: { type: integer }
         status: { type: string, enum: [received, mapping_proposed, loaded, rejected] }
-    ColumnMapping:
+    ColumnType:
+      type: string
+      enum: [text, integer, number, date, boolean]
+    MappingProposal:
       type: object
+      required: [uploadId, status, columns]
       properties:
-        datasetName: { type: string }
-        sheet: { type: string }
+        uploadId: { type: string, format: uuid }
+        status: { type: string, enum: [received, loaded] }
+        source: { type: string, enum: [model, default] }
+        note: { type: [string, "null"], description: Set when the default mapping replaces the AI proposal }
         columns:
           type: array
           items:
             type: object
             properties:
-              sourceColumn: { type: string }
-              name: { type: string }
-              type: { type: string, enum: [string, integer, number, date, boolean] }
-              drop: { type: boolean }
+              index: { type: integer }
+              header: { type: string }
+              name: { type: string, pattern: "^[a-z][a-z0-9_]{0,62}$" }
+              type: { $ref: "#/components/schemas/ColumnType" }
+              drop: { type: boolean, description: Only in the saved mapping }
+              neverStore: { type: boolean }
               warning: { type: [string, "null"], description: Never-store name pattern match }
+    ConfirmMapping:
+      type: object
+      required: [columns]
+      properties:
+        replaceDatasetId: { type: [string, "null"], format: uuid, description: "Dataset to replace on a re-upload (REQ-048). Without it the confirm creates a dataset." }
+        columns:
+          type: array
+          items:
+            type: object
+            required: [index]
+            properties:
+              index: { type: integer, minimum: 0 }
+              name: { type: string, pattern: "^[a-z][a-z0-9_]{0,62}$" }
+              type: { $ref: "#/components/schemas/ColumnType" }
+              drop: { type: boolean, default: false }
+    MappingConfirmed:
+      type: object
+      required: [uploadId, status, datasetId, rows, fileDeleted, columns, warnings]
+      properties:
+        uploadId: { type: string, format: uuid }
+        status: { type: string, enum: [loaded] }
+        datasetId: { type: string, format: uuid }
+        rows: { type: integer }
+        fileDeleted: { type: boolean, description: False when the delete failed; the cleanup retries }
+        columns: { type: array, items: { type: object, additionalProperties: true } }
+        warnings:
+          type: array
+          description: Kept columns whose header matches a never-store pattern
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              warning: { type: string }
     Connector:
       type: object
-      required: [source, enabled, hasCredentials, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]
+      required: [source, enabled, hasCredentials, accessKind, oauthAvailable, filters, paused, status, lastSuccessAt, lastRun, counts, firstImport]
       properties:
         source: { $ref: "#/components/schemas/SourceName" }
         enabled: { type: boolean }
         hasCredentials: { type: boolean }
+        accessKind:
+          type: [string, "null"]
+          enum: [api_key, oauth, null]
+          description: "How the stored access was made; null when no access is stored. Never a secret value."
+        oauthAvailable: { type: boolean, description: "True only for TeamOS, and only when the three NOTION_OAUTH settings are set (ADR-009 item 1)." }
         filters: { type: object, additionalProperties: true }
         paused: { type: boolean }
         status: { type: string, enum: [not_connected, sync_failed, connected] }
@@ -2279,7 +2478,7 @@ components:
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
         durationMs: { type: [integer, "null"] }
-        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, cleanup_stopped or sync_failed." }
+        failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, access_ended (the Notion access ended and cannot be refreshed; ADR-009 item 5), cleanup_stopped or sync_failed. The card status stays sync_failed for each of them." }
         message: { type: [string, "null"], description: "A fixed sentence; never an error text." }
     SyncRun:
       allOf:
@@ -2334,7 +2533,7 @@ components:
         id: { type: string, format: uuid }
         at: { type: string, format: date-time }
         userId: { type: string }
-        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection] }
+        step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection, admin_change] }
         tool: { type: [string, "null"] }
         tokensIn: { type: integer }
         tokensOut: { type: integer }

@@ -146,7 +146,9 @@ it('[REQ-091] a list cut at 500 databases says so and the search still works', a
   const { dialog } = await resume('TeamOS');
   await within(dialog).findAllByRole('radio');
   expect(within(dialog).getByText(/first 500 databases/)).toBeInTheDocument();
-  await userEvent.type(within(dialog).getByRole('searchbox'), 'database 519');
+  // One paste renders the 520 options once; typing it key by key renders them 11 times and passes 20 s on a busy machine.
+  await userEvent.click(within(dialog).getByRole('searchbox'));
+  await userEvent.paste('database 519');
   expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
 }, 20000);
 
@@ -256,6 +258,7 @@ it.each([
 
 it.each([
   [403, 'Only an Admin can do this.'],
+  [404, /cannot find this source/],
   [422, 'AIAD cannot save this selection. Choose again.'],
   [500, 'AIAD could not save the selection. Try again in a moment.'],
 ])('[REQ-091] a save that answers %s shows a plain message and stays on step 3', async (status, text) => {
@@ -265,6 +268,25 @@ it.each([
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
   expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
+});
+
+it('[REQ-091] "Continue setup" shows the saved projects database as selected and saves it without a removal warning', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: 'id-1' } })],
+    { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: false }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('radio', { name: /Database 2/ })).toBeChecked();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1' } }]);
+});
+
+it('[REQ-091] a saved database that the list does not hold is not selected', async () => {
+  setup([card('teamos', { filters: { projectsDatabaseId: OLD } })], { [LIST]: databases(3) }, { source: 'teamos', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  for (const radio of await within(dialog).findAllByRole('radio')) expect(radio).not.toBeChecked();
 });
 
 it('[REQ-091] [REQ-076] a changed TeamOS database asks first; "Keep editing" returns the focus to the first field; the save follows the confirmation', async () => {
@@ -341,7 +363,7 @@ it('[REQ-091] [REQ-076] deselecting a saved Jira project shows the removal warni
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
-  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'] } }]);
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB'], confirmRemoval: true } }]);
 });
 
 it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and shows no control for areas', async () => {
@@ -415,6 +437,7 @@ it.each([
 it.each([
   [409, /cannot start the import/],
   [403, 'Only an Admin can do this.'],
+  [422, /cannot start the import for this source/],
   [500, 'AIAD could not start the import. Try again in a moment.'],
 ])('[REQ-092] "Finish" that answers %s shows a plain message and keeps the dialog open', async (status, text) => {
   setup([card('hubspot')], { [WINDOW]: outside, [SYNC('hubspot')]: ok({}, status) });
@@ -657,7 +680,7 @@ it('[REQ-091] a saved Jira project that the list does not return stays in the sa
   expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB', 'ZZZ'] } }]);
 });
 
-it('[REQ-091] deselecting a listed saved Jira project warns about it only; the unlisted saved key stays in the save', async () => {
+it('[REQ-091] [REQ-009] deselecting a listed saved Jira project warns about it only; the unlisted saved key stays in the save', async () => {
   const { writes } = setup([card('jira', { filters: { projects: ['ZZZ', 'AAA', 'BBB'] } })], {
     [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key !== 'TAL' }))),
     [PUT_JIRA]: ok({ reconcileQueued: true }),
@@ -670,7 +693,7 @@ it('[REQ-091] deselecting a listed saved Jira project warns about it only; the u
   expect(writes()).toEqual([]);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
   await within(dialog).findByText('The first import starts now.');
-  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB', 'ZZZ'] } }]);
+  expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['BBB', 'ZZZ'], confirmRemoval: true } }]);
 });
 
 it('[REQ-091] the Jira save is sorted: the same set in another click order sends the same list', async () => {
@@ -685,6 +708,33 @@ it('[REQ-091] the Jira save is sorted: the same set in another click order sends
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText('The first import starts now.');
   expect(writes()).toEqual([{ key: PUT_JIRA, body: { enabled: true, projects: ['AAA', 'BBB'] } }]);
+});
+
+it.each([
+  ['scheduled', { state: 'scheduled', runAfter: '2026-12-08T17:00:00Z' }],
+  ['running', { state: 'running', runAfter: null }],
+  ['succeeded', { state: 'succeeded', runAfter: null }],
+])('[REQ-092] a %s import with a failed window request shows "Finish", not "Close", and "Finish" closes the dialog as finished', async (_name, firstImport) => {
+  const { writes, onClose } = setup(
+    [card('hubspot', { firstImport } as Partial<Connector>)],
+    { [WINDOW]: ok({}, 500) },
+    { source: 'hubspot', startAt: 'import' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('AIAD could not read the import time. Try again in a moment.')).toBeInTheDocument();
+  // Only the close button of the dialog header is left; the footer "Close" is gone.
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
+  expect(onClose).toHaveBeenCalledWith(true);
+  expect(writes()).toEqual([]);
+});
+
+it('[REQ-092] a failed window request with no import queued shows "Close"', async () => {
+  setup([card('hubspot')], { [WINDOW]: ok({}, 500) }, { source: 'hubspot', startAt: 'import' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(/could not read the import time/)).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Finish' })).not.toBeInTheDocument();
+  expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
 });
 
 it('[REQ-092] inside business hours a scheduled import offers no "Start now"; a failed one does', async () => {

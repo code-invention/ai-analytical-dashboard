@@ -8,14 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.admin.ai_caps import router as ai_caps_router
 from aiad.admin.ai_usage import router as ai_usage_router
+from aiad.admin.audit import router as audit_router
 from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
+from aiad.admin.notion_oauth import router as notion_oauth_router
 from aiad.admin.people import router as people_router
 from aiad.admin.prebuilt_dashboards import router as prebuilt_dashboards_router
 from aiad.admin.registry import router as registry_router
 from aiad.admin.sync_overview import router as sync_runs_router
 from aiad.agent.compose import build_turn_factory
+from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.guard import CapGuard, CapReachedError
 from aiad.api.approvals import router as approvals_router
 from aiad.api.chat import TurnFactory
@@ -38,6 +41,7 @@ from aiad.health import create_probe_engine
 from aiad.health import router as health_router
 from aiad.logging import RequestIdMiddleware, configure_logging
 from aiad.sync.factories import FACTORIES, ConnectorFactory
+from aiad.uploads.routes import router as uploads_router
 
 
 def create_app(
@@ -68,7 +72,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        turns = chat_turns or build_turn_factory(settings, engine, cap_guard=app.state.cap_guard)
+        limit = settings.ai_provider_tpm_limit
+        turns = chat_turns or build_turn_factory(
+            settings,
+            engine,
+            cap_guard=app.state.cap_guard,
+            fair_share=FairShareLimiter(limit) if limit else None,
+        )
         if turns is not None:  # unset: the chat API answers 503
             app.state.chat_turns = turns
         yield
@@ -99,17 +109,20 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(me_router, dependencies=[Depends(require_session)])
     app.include_router(connectors_router, dependencies=[Depends(require_admin)])
+    app.include_router(notion_oauth_router, dependencies=[Depends(require_admin)])
     app.include_router(sync_runs_router, dependencies=[Depends(require_admin)])
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
     app.include_router(ai_caps_router, dependencies=[Depends(require_admin)])
     app.include_router(ai_usage_router, dependencies=[Depends(require_admin)])
+    app.include_router(audit_router)
     app.include_router(links_router, dependencies=[Depends(require_admin)])
     app.include_router(registry_router, dependencies=[Depends(require_admin)])
     app.include_router(prebuilt_dashboards_router, dependencies=[Depends(require_admin)])
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
     app.include_router(clients_router, dependencies=[Depends(require_management)])
+    app.include_router(uploads_router, dependencies=[Depends(require_management)])
     app.include_router(dashboards_router)  # per-route Management guard
     app.include_router(chat_router)  # per-route Management guard
     app.include_router(approvals_router)  # per-route Management guard

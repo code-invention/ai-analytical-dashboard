@@ -18,9 +18,13 @@ personal:
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
+  app.upload.file_name: "`app.upload`"
+  app.upload.mapping: "`app.upload` (`mapping`"
   app.user_account.display_name: "`app.user_account`"
   app.user_account.email: "`app.user_account`"
   app.user_account.roles: "`app.user_account`"
+  core.dataset.mapping: "`core.dataset` (`name`"
+  core.dataset.name: "`core.dataset` (`name`"
   core.dataset_row.data: "`core.dataset_row`"
   core.document.title: "`core.document`"
   core.document_chunk.content: "`core.document_chunk`"
@@ -37,6 +41,10 @@ personal:
   core.person.role: "`core.person`"
   core.person_identity.email: "`core.person_identity`"
   curated.v_client_360_hours.person_name: "`core.person`"
+  curated.v_dataset_rows.data: "`core.dataset_row`"
+  curated.v_dataset.name: "`core.dataset` (`mapping`"
+  curated.v_dataset.mapping: "`core.dataset` (`mapping`"
+  curated.v_dataset_rows.dataset_name: "`core.dataset` (`mapping`"
   curated.v_knowledge_chunk.content: "`core.document_chunk`"
   curated.v_knowledge_chunk.embedding: "`core.document_chunk`"
   curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
@@ -54,16 +62,17 @@ reviewed_not_personal:
   - app.sync_run.error
   - app.tenant.display_name
   - app.tenant_group_map.role
+  - app.upload.storage_name
   - app.widget.created_by
   - core.client.name
   - core.company.name
-  - core.dataset.name
   - core.deal.name
   - core.project.name
   - core.sprint.name
   - core.task.name
   - core.team.name
   - curated.v_client_360_deal.deal_name
+  - curated.v_drill_deal.deal_name
   - curated.v_client_360_delivery.project_name
   - curated.v_client_360_link.link_name
   - curated.v_client_360_teamos.project_name

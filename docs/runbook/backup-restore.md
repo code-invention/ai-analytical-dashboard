@@ -52,11 +52,33 @@ BACKUP_IDENTITY_FILE=/path/to/age-identity.txt ./restore.sh 20261208
 
 1. The script downloads and decrypts the backup of that date.
 2. It starts a temporary Compose project `aiad-restore` with its own database volume and a memory limit (`RESTORE_MEMORY`, default `1536m`).
-3. It restores the dump (`pg_restore --no-comments`, because `COMMENT ON EXTENSION` needs a superuser), counts the restored tables, and lists the uploads archive. It fails when no table or no upload file is found.
+3. It restores the dump as `aiad_owner` with two `pg_restore` runs, counts the restored tables, and lists the uploads archive. It fails when no table or no upload file is found.
+   - Run 1 restores the schemas and their grants. Run 2 restores everything else.
+   - Two runs are needed because `pg_restore` applies grants last. The curated views belong to `aiad_curated_owner`. The owner change of a view needs the CREATE grant of that role on schema `curated`. In one run, the owner change comes before the grant and fails.
+   - Every object keeps its owner, grant, default privilege and row-level security policy from the dump. Do not use `--no-owner`: a curated view that `aiad_owner` owns bypasses row-level security (BYPASSRLS) and shows the rows of all tenants.
+   - The restore needs no superuser and no new credential. `aiad_owner` uses its password inside the `db` container. The password is not on a command line.
+   - `--no-comments` stays, because `COMMENT ON EXTENSION` needs a superuser.
+   - The plain dump exists only in `/tmp` of the temporary `db` container. The script deletes it with the project.
 4. It prints one JSON line with `backup`, `tables`, `uploadFiles` and `durationSeconds`. Record that line, the bucket region and the backup age (`backupAgeHours`) in the monthly restore record.
 5. It always deletes the project and its volumes at the end.
 
 The restore passes REQ-074 when the backup is at most 24 hours old and `durationSeconds` is inside one business day.
+
+## Dry run on a test machine (AIAD-444)
+
+Run `bash deploy/tests/dry-restore.sh` on a Linux machine or WSL2 with Docker, the compose plugin, `age` and the AWS CLI. Never run it on the Dev or Production VM.
+
+1. It starts a source stack (`aiad-dry-src`) on `pgvector/pgvector:pg16` with synthetic data, one uploaded file, and an S3 stub (`motoserver/moto`). It uses a throwaway `age` key pair.
+2. It runs `backup.sh`, and it checks that both objects start with the `age-encryption.org/v1` header and that no plain dump stays on disk.
+3. It runs `backup.sh` again with a missing bucket. It passes only when the script exits non-zero, names the step `upload`, and sends the alert mail (REQ-063).
+4. It seeds two synthetic tenants, `dryrun` (tenant A) and `dryrunb` (tenant B).
+5. It runs `restore.sh` and compares the table list and the row count of every table in `app`, `core` and `raw` with the source (REQ-061, REQ-074). It prints the restore JSON line.
+6. It compares owners, grants, default privileges and row-level security policies of the schemas `agent`, `app`, `core`, `curated` and `raw` between the source and the restored database. Any difference fails the script.
+7. It probes the tenant isolation on the restored database (REQ-066). As `aiad_app` with the settings of tenant A and the Management role, `curated.v_billable_ratio` must return rows of tenant A and no row of tenant B.
+8. It runs a negative control in a rolled-back transaction: the view then belongs to `aiad_owner`, and the same query must return rows of tenant B. If it does not, the probe cannot fail, and the script fails.
+9. It removes all containers, volumes and networks that it made, also after a failure.
+
+Without a local `age` or `aws`, run the script inside a `docker:cli` container with the Docker socket mounted. Mount the repository at the same path that the Docker daemon sees, and install `bash`, `coreutils`, `age` and `aws-cli` with `apk add`. Set `IMAGE_TAG` to a built api image tag, `DRY_S3_BIND=0.0.0.0` and `DRY_S3_HOST=host.docker.internal`.
 
 ## Common failures
 

@@ -16,8 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.agent.chat_model import ProviderChatModel
 from aiad.agent.checkpointer import open_checkpointer
+from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.graph import build_graph
 from aiad.agent.guard import CapGuard
+from aiad.agent.provider_gate import ProviderGate
 from aiad.agent.tools.get_metric import build_get_metric_tool
 from aiad.agent.tools.live_lookup import (
     ConnectorLiveSource,
@@ -25,6 +27,7 @@ from aiad.agent.tools.live_lookup import (
     build_moco_hubspot_tools,
 )
 from aiad.agent.tools.propose_widget import make_propose_widget
+from aiad.agent.tools.query_dataset import build_query_dataset_tool
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
@@ -53,10 +56,12 @@ def build_turn_factory(
     provider: ModelProvider | None = None,
     checkpointer_factory: CheckpointerFactory | None = None,
     open_connector: Callable[[TenantContext], OpenConnector] | None = None,
+    fair_share: FairShareLimiter | None = None,
 ) -> TurnFactory | None:
     """Return the factory of one turn, or None when AI_PROVIDER is not set (the API answers 503).
 
     A bad AI config raises here, so the API start fails and not the first question.
+    `fair_share` is the limiter of the api process; the worker passes none (REQ-081).
     """
     if settings.ai_provider is None:
         return None
@@ -92,6 +97,7 @@ def build_turn_factory(
                 timeout_ms=settings.ai_sql_timeout_ms,
                 row_cap=settings.ai_sql_row_cap,
             ),
+            build_query_dataset_tool(open_session, context.tenant_id),
             build_search_knowledge_tool(open_session, embed),
             build_resolve_entity_tool(open_session),
         ]
@@ -150,6 +156,9 @@ def build_turn_factory(
                 max_tool_calls=settings.ai_max_tool_calls,
                 guard_check=cap_guard.guard_check(context),
                 before_model=check_cap if cap_each_model_call else None,
+                before_provider=(
+                    ProviderGate(fair_share, str(context.tenant_id)) if fair_share else None
+                ),
             )
             audit = AuditCallback(
                 AuditWriter(engine), prices.cost_usd, context.tenant_id, context.user_id

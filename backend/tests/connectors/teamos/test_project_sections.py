@@ -9,7 +9,11 @@ import respx
 import structlog.testing
 
 from aiad.connectors.teamos import mapping
-from aiad.connectors.teamos.connector import POST_ALLOWLIST, TeamOsConnector
+from aiad.connectors.teamos.connector import (
+    MAX_LIVE_BLOCK_PAGES,
+    POST_ALLOWLIST,
+    TeamOsConnector,
+)
 from aiad.safe_text import MAX_SECTION_LENGTH
 from aiad.sync.budget import RequestBudget
 from aiad.sync.http import SourceClient
@@ -90,6 +94,7 @@ async def test_req005_sections_are_cut_at_2000_and_lists_are_lines(
     conn, _ = _build(router, [page(1, in_db(PROJECTS_DB), PROJECT_PROPS)], blocks)
     fields = _project(await collect(conn))
     assert len(fields["overview"]) <= MAX_SECTION_LENGTH and fields["overview"].endswith("…")
+    assert fields["overview"].removesuffix("…").endswith("alpha")  # cut at a whole word
     assert fields["success_criteria"] == "- first\n- second\n- third"
     assert fields["business_value"] == "One reason."
     assert "ignored" not in json.dumps(fields)
@@ -236,3 +241,134 @@ async def test_req005_a_401_or_server_error_on_a_block_read_fails_the_run(
     conn, _ = _status_router(router, status)
     with pytest.raises(httpx.HTTPStatusError):
         await collect(conn)
+
+
+def _item(
+    block_id: str, text: str, kind: str = "bulleted_list_item", kids: bool = False
+) -> dict[str, Any]:
+    return {"id": block_id, "has_children": kids, **_para(text, kind)}
+
+
+def _nested_router(
+    router: respx.MockRouter,  # noqa: F811
+    top: list[dict[str, Any]],
+    nested: dict[str, Any],
+    pages: list[dict[str, Any]] | None = None,
+) -> tuple[TeamOsConnector, list[str]]:
+    """Top-level blocks for the page; `nested` maps a block ID to a status or a block list."""
+    calls: list[str] = []
+    nested_ids = {mapping.source_id(k): v for k, v in nested.items()}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/search":
+            found = pages or [page(1, in_db(PROJECTS_DB), PROJECT_PROPS)]
+            return httpx.Response(200, json={"results": found, "has_more": False})
+        if path.endswith("/children"):
+            calls.append(path)
+            owner = mapping.source_id(path.split("/")[3])
+            answer = nested_ids.get(owner, top)
+            if isinstance(answer, int):
+                return httpx.Response(answer, json={})
+            return httpx.Response(200, json={"results": answer, "has_more": False})
+        if path.startswith("/v1/databases/"):
+            return httpx.Response(200, json={"parent": {"type": "workspace", "workspace": True}})
+        return httpx.Response(404)
+
+    router.route().mock(side_effect=respond)
+    client = SourceClient(
+        "notion",
+        BASE,
+        RequestBudget(limit=10_000, window_seconds=60),
+        post_allowlist=POST_ALLOWLIST,
+    )
+
+    async def load() -> list[str]:
+        return [HR]
+
+    return TeamOsConnector(client, load, projects_database_id=PROJECTS_DB), calls
+
+
+def bid(n: int) -> str:
+    return f"dddddddd-0000-0000-0000-{n:012d}"
+
+
+_NESTED_TOP = [
+    _heading("Success Criteria"),
+    _item(bid(1), "parent", kids=True),
+    _item(bid(2), "plain"),
+    _heading("Team"),
+    _item(bid(3), "outside", kids=True),
+]
+
+
+@pytest.mark.req("REQ-005")
+@pytest.mark.req("REQ-030")
+async def test_req005_nested_items_are_indented_lines_and_outside_items_are_not_read(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    kids = [
+        _item(bid(11), "one"),
+        _item(bid(12), "two", "to_do"),
+        _para("note\nmore"),
+        _heading("x"),
+    ]
+    conn, calls = _nested_router(router, _NESTED_TOP, {bid(1): kids})
+    fields = _project(await collect(conn))
+    assert fields["success_criteria"] == "- parent\n  - one\n  - two\n  note\n  more\n- plain"
+    assert len(calls) == 2 and not any(bid(3) in c for c in calls)  # page read + one nested read
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("status", [403, 404])
+async def test_req077_a_denied_nested_read_keeps_the_top_lines_and_logs_the_page_id_only(
+    router: respx.MockRouter,  # noqa: F811
+    status: int,
+) -> None:
+    top = [
+        _heading("Success Criteria"),
+        _item(bid(1), "a", kids=True),
+        _item(bid(2), "b", kids=True),
+    ]
+    conn, calls = _nested_router(router, top, {bid(1): status, bid(2): status})
+    with structlog.testing.capture_logs() as logs:
+        fields = _project(await collect(conn))
+    assert fields["success_criteria"] == "- a\n- b"
+    warnings = [log for log in logs if log["event"] == "teamos_block_read_denied"]
+    assert len(warnings) == 1 and set(warnings[0]) == {"event", "log_level", "page_id"}
+    assert len(calls) == 2  # the page, then one denied read; none after the denial
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_a_server_error_on_a_nested_read_fails_the_run(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    top = [_heading("Success Criteria"), _item(bid(1), "a", kids=True)]
+    conn, _ = _nested_router(router, top, {bid(1): 500})
+    with pytest.raises(httpx.HTTPStatusError):
+        await collect(conn)
+
+
+@pytest.mark.req("REQ-011")
+async def test_req011_nested_reads_stay_within_the_block_read_budget_of_the_page(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    top = [_heading("Project Overview")] + [
+        _item(bid(i), f"item {i}", kids=True) for i in range(20)
+    ]
+    nested = {bid(i): [_item(bid(100 + i), f"kid {i}")] for i in range(20)}
+    conn, calls = _nested_router(router, top, nested)
+    fields = _project(await collect(conn))
+    assert len(calls) == MAX_LIVE_BLOCK_PAGES  # one top read and four nested reads
+    assert fields["overview"].count("  - kid") == MAX_LIVE_BLOCK_PAGES - 1
+    assert fields["overview"].count("- item") == 20
+
+
+@pytest.mark.req("REQ-057")
+async def test_req057_an_excluded_page_has_no_nested_read(
+    router: respx.MockRouter,  # noqa: F811
+) -> None:
+    excluded = page(2, in_db(PROJECTS_DB), PROJECT_PROPS)
+    excluded["id"] = HR
+    conn, calls = _nested_router(router, _NESTED_TOP, {}, [excluded])
+    assert await collect(conn) == [] and calls == []

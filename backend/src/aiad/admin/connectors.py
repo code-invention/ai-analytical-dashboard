@@ -51,6 +51,7 @@ from aiad.sync.factories import (
     load_excluded_pages,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.sync.oauth_tokens import oauth_configured
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -63,14 +64,6 @@ PAUSED_DETAIL = "The source is paused. Resume the sync first."
 
 
 router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
-
-
-class CredentialsBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    baseUrl: str | None = Field(None, max_length=2048)  # noqa: N815
-    secret: SecretStr = Field(min_length=1, max_length=4096)
-    account: str | None = Field(None, max_length=256)
 
 
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
@@ -95,19 +88,24 @@ def _filters(source: str, config: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("")
-async def list_connectors(context: AdminContext, session: TenantSession) -> list[dict[str, Any]]:
+async def list_connectors(
+    request: Request, context: AdminContext, session: TenantSession
+) -> list[dict[str, Any]]:
     tenant = context.tenant_id
     rows = (
         await session.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == tenant))
     ).scalars()
     by_source = {row.source: row for row in rows}
-    with_secret = set(
+    access_kind = dict(
         (
             await session.execute(
-                select(ConnectorCredential.source).where(ConnectorCredential.tenant_id == tenant)
+                select(ConnectorCredential.source, ConnectorCredential.kind).where(
+                    ConnectorCredential.tenant_id == tenant
+                )
             )
-        ).scalars()
+        ).all()
     )
+    oauth_available = oauth_configured(request.app.state.settings)
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
@@ -115,63 +113,15 @@ async def list_connectors(context: AdminContext, session: TenantSession) -> list
         {
             "source": INTERNAL_TO_API.get(source, source),
             "enabled": by_source[source].enabled if source in by_source else False,
-            "hasCredentials": source in with_secret,
+            "hasCredentials": source in access_kind,
+            "accessKind": access_kind.get(source),
+            "oauthAvailable": source == "notion" and oauth_available,
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
             "paused": paused.get(source, False),
             **overview[source],
         }
         for source in SOURCE_HOSTS
     ]
-
-
-@router.put("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
-async def put_credentials(
-    source: str,
-    body: CredentialsBody,
-    request: Request,
-    context: AdminContext,
-    session: TenantSession,
-) -> Response:
-    source = _known_source(source)
-    path = request.url.path
-    key = _key(request.app.state.settings)
-    if key is None:
-        return problem(503, "Not configured", NOT_CONFIGURED, path)
-    if fixed_base_url(source) is None:
-        try:
-            base_url = validate_base_url(source, body.baseUrl or "")
-        except InvalidBaseUrlError:
-            return problem(422, "Invalid base URL", "The base URL is not allowed here.", path)
-        # The URL is not a secret: it lives in the connector config, in plain text.
-        stmt = insert(ConnectorRow).values(
-            tenant_id=context.tenant_id, source=source, config={"baseUrl": base_url}
-        )
-        merged = ConnectorRow.config.op("||")(stmt.excluded.config)
-        await session.execute(
-            stmt.on_conflict_do_update(
-                index_elements=["tenant_id", "source"],
-                set_={"config": merged, "updated_at": func.now()},
-            )
-        )
-    values = {"secret": body.secret.get_secret_value()}
-    if body.account:
-        values["account"] = body.account
-    had_access = (
-        await session.execute(
-            select(ConnectorCredential.source).where(
-                ConnectorCredential.tenant_id == context.tenant_id,
-                ConnectorCredential.source == source,
-            )
-        )
-    ).first()
-    await save_credentials(session, key, context.tenant_id, source, values)
-    await record_admin_change(
-        session,
-        context,
-        "connector.access_replaced" if had_access else "connector.access_saved",
-        INTERNAL_TO_API.get(source, source),
-    )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def _connector_setup(
@@ -596,11 +546,13 @@ class ConfigBody(BaseModel):
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
+    # The Admin confirmed the removal warning of "Change what to sync" (AIAD-383).
+    confirmRemoval: bool = False  # noqa: N815
 
 
 def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
     """The config keys to merge, or the 422 detail."""
-    keys = body.model_fields_set - {"enabled"}
+    keys = body.model_fields_set - {"enabled", "confirmRemoval"}
     if not keys <= CONFIG_KEYS.get(source, frozenset()):
         return "A key does not belong to this source."
     values = body.model_dump(include=keys)
@@ -664,9 +616,19 @@ async def put_config(
             set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
         )
     )
+    # Only a confirmed removal of Jira projects lets the reconcile skip the guard for them.
+    deselected = (
+        sorted(set(stored.get("projects") or []) - set(new.get("projects") or []))
+        if source == "jira" and body.confirmRemoval and "projects" in new
+        else []
+    )
     if changed:
         await record_admin_change(
-            session, context, "connector.selection_changed", INTERNAL_TO_API.get(source, source)
+            session,
+            context,
+            "connector.selection_changed",
+            INTERNAL_TO_API.get(source, source),
+            removal_confirmed=bool(deselected),
         )
     if enabled != (row.enabled if row else False):
         await record_admin_change(
@@ -689,7 +651,10 @@ async def put_config(
             tenant,
             kind,
             lane,
-            payload={"source": source},
+            payload={
+                "source": source,
+                **({"deselectedProjects": deselected} if deselected else {}),
+            },
             dedupe_key=f"reconcile:{source}",
         )
     return JSONResponse({"reconcileQueued": queued})

@@ -57,6 +57,14 @@ describe('WidgetRenderer', () => {
     },
   );
 
+  it('[REQ-025] shows "Export CSV" on a table widget only when the host passes global filters', () => {
+    const rows = { columns: ['A'], rows: [['x']] };
+    const { rerender } = render(<WidgetRenderer spec={spec('table')} data={rows} globalFilters={{}} />);
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    rerender(<WidgetRenderer spec={spec('table')} data={rows} />);
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+  });
+
   it('[REQ-024] shows a KPI value with a text target status', () => {
     render(
       <WidgetRenderer
@@ -65,12 +73,12 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByText('1,234.5')).toBeInTheDocument();
-    expect(screen.getByText('Above target')).toBeInTheDocument();
+    expect(screen.getByText('1,034.5 above target')).toBeInTheDocument();
     expect(screen.getByText(/Target: 200/)).toBeInTheDocument();
   });
 
   it.each([
-    [50, 'Below target'],
+    [50, '50 below target'],
     [100, 'On target'],
   ])('[REQ-076] states the target status as text for value %i', (value, text) => {
     render(
@@ -123,7 +131,7 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByText('1,234.5')).toBeInTheDocument();
-    expect(screen.getByText('Above target').className).toContain('bg-success-bg');
+    expect(screen.getByText('34.5 above target').className).toContain('bg-success-bg');
     expect(screen.getByText(/Hours · Target: 1,200/)).toBeInTheDocument();
   });
 
@@ -265,5 +273,27 @@ describe('WidgetRenderer', () => {
     const { container } = render(<WidgetRenderer spec={spec(type, { ...baseQuery, target: 100 })} data={data} />);
     if (isChart(type)) await screen.findByRole('img');
     expect((await axe(container, noRegionRule)).violations).toEqual([]);
+  });
+});
+
+describe('WidgetRenderer updating cue', () => {
+  it('[REQ-076] updating keeps the result, shows the cue and sets aria-busy', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} updating />);
+    const section = screen.getByRole('region', { name: 'Sample metric' });
+    expect(section).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Updating…')).toBeInTheDocument();
+    expect(screen.getByText('Feb')).toBeInTheDocument();
+  });
+
+  it('[REQ-076] without updating there is no cue and no aria-busy', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} />);
+    expect(screen.getByRole('region', { name: 'Sample metric' })).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+  });
+
+  it('[REQ-076] an error state shows no cue even if updating is set', () => {
+    render(<WidgetRenderer spec={spec('table')} data={data} status="error" updating />);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sample metric' })).not.toHaveAttribute('aria-busy');
   });
 });

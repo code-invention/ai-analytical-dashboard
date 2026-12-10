@@ -3,7 +3,7 @@ key: AIAD-347
 type: bug
 title: Audit input summaries hold the raw LangChain repr for questions and are
   empty for model calls after a tool call
-status: ready
+status: done
 parent: AIAD-67
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 4040
+pr: "358"
 ---
 Environment: dev; Dev eval runs of 2026-12-07, synthetic tenant `eval`, `app.audit_event`.
 
@@ -39,3 +40,7 @@ Brief: [docs/tasks/AIAD-347.md](../../tasks/AIAD-347.md). Risk: risk:high (audit
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: AIAD-347 goes into sprint 3. Label sprint-3 added.
 - 2026-12-09 (orchestrator): Moved to ready by hand: no open dependency, and promote handles only the type task.
 - 2026-12-09 (orchestrator): backlog -> ready
+- 2026-12-09 (backend-engineer): ready -> in_progress
+- 2026-12-09 (backend-engineer): in_progress -> in_review
+- 2026-12-09: PR #358
+- 2026-12-09 (orchestrator): in_review -> done

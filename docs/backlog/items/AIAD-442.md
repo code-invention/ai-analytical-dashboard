@@ -4,14 +4,15 @@ type: bug
 title: "Manage panel: clear an old error in the confirm steps, Escape cancels
   only the confirm step, keep Close in view and off while busy, refresh the run
   list"
-status: ready
+status: done
 parent: AIAD-360
 labels:
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: M
 rank: 2908.6
+pr: "381"
 ---
 Environment: dev; `development` at 0f056c97 (AIAD-382 merged in PR #331)
 
@@ -36,7 +37,7 @@ Linked story: AIAD-360, requirements: REQ-095, REQ-076
 
 Source: PR #331 review (APPROVE on a64e1282), findings 1 to 7. Finding 8 (the risk text of the AIAD-382 brief) is fixed in the planning PR of 2026-12-09.
 
-Brief: [docs/tasks/AIAD-442.md](../../tasks/AIAD-442.md) · Risk: risk:medium (UI of the credential removal and the cleanup confirmation; no change to the API calls or the credential handling) · Estimate: M (≈220 lines, ≈1.0M tokens) · Sprint: 3 (rank 2908.6)
+Brief: [docs/tasks/AIAD-442.md](../../tasks/AIAD-442.md) · Risk: risk:high (UI of the credential removal and the cleanup confirmation, the confirm steps of a credential removal and a data deletion; REQ-095 is risk:high; PR #345 review, finding 1) · Estimate: M (≈220 lines, ≈1.0M tokens) · Sprint: 3 (rank 2908.6)
 
 ## Areas likely touched
 - `frontend/src/features/data-sources/ManagePanel.tsx`, `manage-strings.ts`
@@ -51,3 +52,7 @@ Brief: [docs/tasks/AIAD-442.md](../../tasks/AIAD-442.md) · Risk: risk:medium (U
 - 2026-12-09 (planner): created from the PR #331 review
 - 2026-12-09 (planner): backlog -> ready
 - 2026-12-09 (planner): backlog -> ready by hand: a bug with a brief and no open dependency; promote moves only tasks.
+- 2026-12-09 (planner): Risk raised to risk:high in the item and the brief: the confirm steps remove credentials and confirm a data deletion, and REQ-095 is risk:high; the brief now uses the WCAG wording of AIAD-382 (PR #345 review, findings 1 and 7).
+- 2026-12-09 (frontend-engineer): Design artifact: list of design.url worked (board files are .dc.html), but the board text is not readable as images here. Built from the board PNG files in docs/design/boards and the existing components; no new style (Orchestrator decision, standing instruction 2026-12-09, docs/plan.md).
+- 2026-12-09 (frontend-engineer): ready -> in_review
+- 2026-12-09 (orchestrator): in_review -> done
