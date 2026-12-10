@@ -162,6 +162,7 @@ The KPI then shows **Above target**, **Below target** or **On target**.
 
 A KPI can also show a change against an earlier period.
 Choose the period in **Comparison period** when you add the widget (see 3.8).
+The field shows only for metrics that have a time axis.
 A comparison needs a date range in the filters.
 
 For a chart, select **Show as table** to see the same values as a table.
@@ -174,7 +175,7 @@ Select one of these:
 - A KPI number.
 - A cell in a table.
 - A value in a chart.
-- A **Show records for <value>** button. Use the Tab key to reach it.
+- A value button. Use the Tab key to reach it. The buttons appear below the widget when the keyboard focus reaches them. Each button shows the value only.
 
 A panel opens with the heading **Records: <widget title>**.
 The panel shows the records that match the value and the filters.
@@ -223,7 +224,7 @@ If you choose **Approved metric**:
 - **Metric**: choose one approved metric.
   If no metric is approved, the dialog shows **No approved metric is available yet.**
   Ask a Management user to approve a metric version (see 4).
-- **Comparison period** (KPI only): choose **No comparison**, **Previous period** or **Same period last year**.
+- **Comparison period** (KPI only, and only for a metric with a time axis): choose **No comparison**, **Previous period** or **Same period last year**.
 - **Target** (KPI only): enter a number, for example 120 or 0.8.
 
 If you choose **Uploaded dataset**:
@@ -280,7 +281,7 @@ Select a metric to see its details:
 - **Status**
 - **Approved by**
 - **Approval date**
-- **Version history**
+- **Version history** (only when the metric has more than one version)
 
 ### 4.1 Approve a metric version (Management users)
 
@@ -483,7 +484,8 @@ The card also shows the time of the last sync, or **Not synced yet**.
 Each card has one button:
 
 - **Connect**: the source is not connected yet.
-- **Manage**: the source is connected.
+- **Continue setup**: the source is connected, but its first import did not start yet. The connect dialog opens at the first open step, with your saved choices.
+- **Manage**: the source is connected and imported.
 
 If a source has client records to review, the card shows **Review clients (<n>)**.
 
@@ -527,10 +529,12 @@ AIAD keeps no value until the test passes.
 
 Select **Next**.
 
-**Step 4: First import.** Select **Start now** to start the first import now.
-Select **Finish** to end the setup.
-The import starts after business hours unless you select **Start now**.
+**Step 4: First import.** Outside business hours, the first import starts at once. Select **Finish** to end the setup.
+Inside business hours, the import waits until business hours end.
+The step then also shows **Start now**.
 Select **Start now** only when the source can take the extra load.
+A confirmation opens. Select **Start import now** to start the import, or **Cancel** to keep the wait.
+Select **Finish** to end the setup.
 
 ### 8.3 Manage a source
 
