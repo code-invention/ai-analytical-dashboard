@@ -2,7 +2,7 @@
 key: AIAD-208
 type: task
 title: Add daily retention jobs for the audit log and chat sessions (12 months)
-status: in_review
+status: done
 parent: AIAD-94
 labels:
   - backend
@@ -40,3 +40,5 @@ Brief: [docs/tasks/AIAD-208.md](../../tasks/AIAD-208.md) · Requirements: REQ-08
 - 2026-12-10 (orchestrator): Orchestrator: PR #404 opened by the main session (Tech Lead signal 2026-12-10: new batch after the open PRs merged). The branch merged the final AIAD-198 head (82c23af7) before development, as the migration-chain rule says; docs/architecture.md aiad_worker row keeps the purge functions of this task. Migration 0054, down_revision 0053.
 - 2026-12-10 (backend-engineer): Fix round 1 (PR #404): this PR also wires the daily app.purge_oauth_state() call (AIAD-384 left it open). That is outside the brief; recorded here as the brief asks. docs/architecture.md no longer lists it under Not built yet.
 - 2026-12-10 (backend-engineer): Decisions: misfire_grace_time=3600 (not None): a run up to 1 hour late still deletes the same day; a later run is skipped, the next day catches up. A failed retention step returns None (was 0) and logs retention_failed with step and error_type only. Chat purge locks candidates FOR UPDATE SKIP LOCKED, one cutoff, age re-checked in the DELETE. PR size (~450 lines, about 300 tests) accepted by the Orchestrator.
+- 2026-12-10 (orchestrator): Bot review APPROVE on 6dcd4dca (PR #404, review 2). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) all six findings of review 1 fixed before the merge although review 1 was APPROVE, because the job deletes data; (2) misfire_grace_time 3600 s; (3) a failed purge step returns None and logs retention_failed with step and error_type only; (4) the PR also wires the daily app.purge_oauth_state() call; (5) about 450+ lines (about 300 tests) accepted. Tech Lead check line: migration 0054 adds two SECURITY DEFINER functions that delete across all tenants; only aiad_worker can call them; a deletion cannot be undone.
+- 2026-12-10 (orchestrator): in_review -> done
