@@ -10,9 +10,10 @@ The checklist has four configuration items. While one is open, the tenant status
 - `PUT /api/admin/connectors/{source}` with `enabled: true`
 - `POST /api/admin/connectors/{source}/resume`
 - `GET /api/admin/connectors/teamos/oauth/start`
-- `GET /api/admin/connectors/teamos/oauth/callback`
 
 The 409 body lists the open items by key. It holds no personal data.
+
+The Notion sign-in callback (`GET /api/admin/connectors/teamos/oauth/callback`) is also guarded. It is a browser redirect, so it does not answer 409: it saves nothing and redirects to step 1 of the dialog with `oauth=failed`.
 
 These actions stay open while the checklist is incomplete: read routes, pause, and remove access.
 

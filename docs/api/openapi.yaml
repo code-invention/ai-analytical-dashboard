@@ -1171,7 +1171,9 @@ paths:
         stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
         or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
         (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
-        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        with `oauth=stopped` or `oauth=failed`. While the onboarding checklist of the tenant is
+        incomplete (REQ-085), it consumes the `state`, saves nothing and redirects to step 1 with
+        `oauth=failed`. The response has `Referrer-Policy: no-referrer`
         and `Cache-Control: no-store`. No redirect holds a value from Notion.
       parameters:
         - { name: state, in: query, schema: { type: string } }
@@ -1180,7 +1182,6 @@ paths:
       responses:
         "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
         "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
-        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
