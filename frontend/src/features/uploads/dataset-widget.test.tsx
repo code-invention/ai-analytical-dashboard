@@ -41,6 +41,18 @@ it('[REQ-049] a mapped dataset is selectable and the saved spec holds query.data
   expect(posts[0].query).toEqual({ dataset: '22222222-2222-4222-8222-222222222222' });
 });
 
+it('[REQ-049] [REQ-034] a KPI target typed for a metric is not sent and not checked once the dataset source is chosen', async () => {
+  const posts = setup([{ id: '22222222-2222-4222-8222-222222222222', name: 'orders (1a2b3c4d)', uploadedAt: '2026-12-01T10:00:00Z', rowCount: 42 }]);
+  await userEvent.type(screen.getByLabelText('Widget title'), 'Orders');
+  await userEvent.type(await screen.findByLabelText('Target'), 'abc');
+  await userEvent.click(screen.getByLabelText('Uploaded dataset'));
+  expect(screen.queryByLabelText('Target')).toBeNull();
+  await userEvent.selectOptions(await screen.findByLabelText('Dataset'), '22222222-2222-4222-8222-222222222222');
+  await userEvent.click(screen.getByRole('button', { name: 'Add widget' }));
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].query).toEqual({ dataset: '22222222-2222-4222-8222-222222222222' });
+});
+
 it('[REQ-049] the metric source still saves query.metric', async () => {
   const posts = setup([]);
   await userEvent.type(screen.getByLabelText('Widget title'), 'Use');

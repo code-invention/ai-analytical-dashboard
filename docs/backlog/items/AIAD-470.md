@@ -34,3 +34,4 @@ People add the three names `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET
 
 ## Log
 - 2026-12-09 (backend-engineer): created
+- 2026-12-10 (planner): Planner round 3 (2026-12-10): the check that the ingress proxy does not log the query string of the OAuth callback path stays on this item (step 5 of "Every step for the person"); no separate item. Add it as an acceptance check: given the VM of each environment, when IT Operations reads the ingress access log after a Notion sign-in, then the log line of `/api/admin/connectors/teamos/oauth/callback` holds no `code` and no `state` value (REQ-096, review of PR 387).

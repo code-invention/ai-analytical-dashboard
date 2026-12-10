@@ -14,6 +14,7 @@ const EChart = lazy(() => import('./EChart'));
 // `hideTitle`: the host already shows the title as the widget heading (dashboard grid).
 export function WidgetRenderer({
   spec,
+  widgetId,
   data,
   hideTitle = false,
   status = 'ready',
@@ -24,6 +25,8 @@ export function WidgetRenderer({
   updating = false,
 }: {
   spec: WidgetSpec;
+  // With the global filters: lets a large table ask the API for one page (REQ-025).
+  widgetId?: string;
   data: QueryResult;
   hideTitle?: boolean;
   // The host owns the query: it passes the state and the retry (re-runs the query).
@@ -94,6 +97,7 @@ export function WidgetRenderer({
         <KpiTile
           data={data}
           target={spec.query.target}
+          compareTo={spec.query.compare_to}
           onDrill={kpiDrill && kpiSelected !== undefined ? () => kpiDrill.onSelect(kpiSelected) : undefined}
         />
       )}
@@ -102,6 +106,7 @@ export function WidgetRenderer({
           data={data}
           caption={spec.title}
           drill={valueDrill}
+          widgetId={widgetId}
           exportRequest={globalFilters ? { query: spec.query, globalFilters } : undefined}
         />
       )}
