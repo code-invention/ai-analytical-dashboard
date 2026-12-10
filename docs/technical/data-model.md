@@ -90,7 +90,7 @@ Functions that write `core` on behalf of an Admin are in section 7.
 | `app.upload` | Upload record: file name, column mapping, storage name. | 0049 | Yes (`file_name`, `mapping`) |
 | `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes). | 0052 | Yes (hashed session ID; see section 9) |
 | `app.alert_log` | Last alert per tenant and source (error class only). | 0055 | No |
-| `app.onboarding_checklist` | Onboarding items per tenant (contact, sources, review). | 0056 (AIAD-211) | To check when 0056 merges (the contact item may name a person) |
+| `app.onboarding_checklist` | Onboarding items per tenant (contact, sources, review). | 0056 (AIAD-211) | Yes (`contact_name`, `contact_email`) |
 | `app.risk_threshold` | Overdue and sprint-completion thresholds per tenant. | 0057 (AIAD-227) | No |
 
 ## 5. Tables in `agent`
@@ -199,5 +199,5 @@ The grants per role are in `docs/architecture.md`, section 3.3.
 
 ## 10. Components that use the pending objects
 
-- **AIAD-211 (migration 0056):** `ensure_onboarded` in `backend/src/aiad/admin/onboarding.py` is the one guard. Each route that stores a credential or enables a connector calls it. It answers 409 while the tenant is not `live`. The endpoints are `GET` and `PUT /api/admin/onboarding-checklist`. Reads and writes use `app.onboarding_checklist`. Setting `live` uses `app.complete_onboarding()`.
+- **AIAD-211 (migration 0056):** `ensure_onboarded` in `backend/src/aiad/admin/onboarding.py` is the one guard. Each route that stores a credential or enables a connector calls it. It answers 409 while the tenant is not `live`. The Notion sign-in callback is a browser redirect: it saves nothing and redirects to step 1 with `oauth=failed`. The endpoints are `GET` and `PUT /api/admin/onboarding-checklist`. Reads and writes use `app.onboarding_checklist`. Setting `live` uses `app.complete_onboarding()`.
 - **AIAD-227 (migration 0057):** `backend/src/aiad/api/risk.py` serves `GET /api/projects/at-risk`, which reads `curated.v_project_risk`. It serves `GET` and `PUT /api/settings/risk-thresholds`, which read and write `app.risk_threshold`. Management only. The margin and budget rules are not in the view.

@@ -15,6 +15,8 @@ personal:
   app.eval_case.question: "`app.eval_case`"
   app.eval_case.rubric: "`app.eval_case`"
   app.eval_run.answer_text: "`app.eval_run`"
+  app.onboarding_checklist.contact_email: "`app.onboarding_checklist`"
+  app.onboarding_checklist.contact_name: "`app.onboarding_checklist`"
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
@@ -70,6 +72,7 @@ reviewed_not_personal:
   - core.deal.name
   - core.project.name
   - core.sprint.name
+  - curated.v_project_risk.project_name
   - core.task.name
   - core.team.name
   - curated.v_client_360_deal.deal_name

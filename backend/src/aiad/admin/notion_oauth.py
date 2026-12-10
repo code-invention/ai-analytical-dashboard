@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.admin.audit import record_admin_change
+from aiad.admin.onboarding import ensure_onboarded
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import SESSION_COOKIE, hash_session_id, problem
 from aiad.config import Settings
@@ -73,6 +74,8 @@ async def oauth_start(request: Request, context: AdminContext) -> Response:
     settings: Settings = request.app.state.settings
     if not oauth_configured(settings):
         return problem(404, "Not found", NOT_AVAILABLE, request.url.path)
+    if (blocked := await ensure_onboarded(request, context)) is not None:
+        return blocked
     session_hash = hash_session_id(request.cookies.get(SESSION_COOKIE, ""))
     state = secrets.token_urlsafe(32)
     async with tenant_session(request.app.state.engine, context) as session:
@@ -116,6 +119,10 @@ async def oauth_callback(
     if consumed is None:
         log.info("oauth_callback", source=SOURCE, result="bad_state")
         # ADR-009 item 6: save nothing, back to step 1 with the same fixed failure as the others.
+        return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
+    # The browser navigates here, so an incomplete checklist redirects like the other failures.
+    if await ensure_onboarded(request, context) is not None:
+        log.info("oauth_callback", source=SOURCE, result="not_onboarded")
         return _safe_redirect(f"{DIALOG}&step=1&oauth=failed", 303)
     if error or not code:
         result = "stopped" if error == "access_denied" else "failed"

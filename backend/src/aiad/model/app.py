@@ -81,3 +81,16 @@ class WebSession(Base):
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(TZ)
+
+
+class OnboardingChecklist(Base):
+    __tablename__ = "onboarding_checklist"
+    __table_args__ = {"schema": "app"}
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("app.tenant.tenant_id"), primary_key=True)
+    contact_name: Mapped[str] = mapped_column(Text, server_default="")
+    contact_email: Mapped[str] = mapped_column(Text, server_default="")
+    planned_sources: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    excluded_pages_reviewed: Mapped[bool] = mapped_column(server_default=text("false"))
+    completed_at: Mapped[datetime | None] = mapped_column(TZ)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())

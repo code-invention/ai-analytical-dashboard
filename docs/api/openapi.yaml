@@ -34,9 +34,9 @@ tags:
   - name: uploads
   - name: admin-connectors
   - name: admin-mapping
+  - name: admin-onboarding
   - name: admin-ai
   - name: admin-audit
-  - name: admin-onboarding
   - name: webhooks
 
 paths:
@@ -660,33 +660,65 @@ paths:
   /api/projects/at-risk:
     get:
       tags: [clients]
-      summary: Projects flagged at risk with the triggered rules (REQ-032)
+      summary: Projects flagged at risk with the triggered rules (REQ-032; Management)
+      description: >
+        Jira rules only. Rule `overdue_issues`: an open issue (not resolved) is overdue when
+        its sprint has ended (end date before today, Berlin time); the share is overdue open
+        issues / all open issues of the project; the rule fires when the share is above the
+        threshold. Rule `sprint_completion`: resolved issues / all issues of the last closed
+        sprint of the project (latest end date); the rule fires when the value is below the
+        threshold. Known limitation: an issue counts for its current sprint, so a carried-over
+        unfinished issue leaves the closed sprint and a late resolution still counts; the
+        completion value can be too high. A project without an open issue, without a closed sprint or with an empty
+        closed sprint is not flagged by that rule. A tenant without stored thresholds uses 20%
+        and 70%. The budget burn rules and the margin rule are deferred (MOCO scope, REQ-019);
+        they give no flag and no field. The rule text is a fixed English sentence.
       responses:
         "200":
-          description: Projects at risk
+          description: Flagged projects of the tenant, by name; an empty list when none
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    projectId: { type: string, format: uuid }
-                    name: { type: string }
-                    rules: { type: array, items: { type: string } }
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      required: [projectId, projectName, rules]
+                      properties:
+                        projectId: { type: string, format: uuid }
+                        projectName: { type: string }
+                        rules:
+                          type: array
+                          items:
+                            type: object
+                            required: [rule, text, measuredPercent, thresholdPercent]
+                            properties:
+                              rule: { type: string, enum: [overdue_issues, sprint_completion] }
+                              text: { type: string }
+                              measuredPercent: { type: number }
+                              thresholdPercent: { type: number }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/settings/risk-thresholds:
     get:
       tags: [clients]
-      summary: Risk thresholds of the tenant
+      summary: Risk thresholds of the tenant (Management)
+      description: The defaults (20 and 70) show while the tenant has stored no value.
       responses:
         "200":
-          description: Thresholds
+          description: Thresholds in percent
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RiskThresholds" }
+        "403": { $ref: "#/components/responses/Problem" }
     put:
       tags: [clients]
       summary: Change risk thresholds (Management)
+      description: >
+        Both values are required, from 1 to 100 with at most two decimals; other fields give
+        422. The change writes one `admin_change` audit entry with the old and new values.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -694,22 +726,13 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/RiskThresholds" }
       responses:
-        "200": { description: Saved }
-  /api/projects/{projectId}/margin-target:
-    parameters: [{ name: projectId, in: path, required: true, schema: { type: string, format: uuid } }]
-    put:
-      tags: [clients]
-      summary: Set a project's margin target (Management). Not built on development; the margin rules are deferred.
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties: { marginTargetPercent: { type: [number, "null"] } }
-      responses:
-        "200": { description: Saved }
+        "200":
+          description: The stored values
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RiskThresholds" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 
   /api/chat/sessions:
     get:
@@ -1019,6 +1042,7 @@ paths:
                 properties:
                   reconcileQueued: { type: boolean }
         "404": { description: Unknown source }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "422": { description: 'A key is invalid for this source, or a project key is TAL or malformed' }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1058,7 +1082,7 @@ paths:
       responses:
         "204": { description: Resumed (also when it was not paused) }
         "404": { description: Unknown source }
-        "409": { description: The source has no stored access }
+        "409": { description: "The source has no stored access, or the onboarding checklist has open items (openItems)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/OnboardingProblem" } } } }
   /api/admin/connectors/{source}/connect:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
@@ -1104,6 +1128,7 @@ paths:
                       properties:
                         field: { type: string, enum: [baseUrl, secret, account] }
                         message: { type: string }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/test:
@@ -1135,6 +1160,7 @@ paths:
       responses:
         "302": { description: Redirect to the Notion authorize page }
         "404": { description: 'One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.")' }
+        "409": { $ref: "#/components/responses/OnboardingIncomplete" }
   /api/admin/connectors/teamos/oauth/callback:
     get:
       tags: [admin-connectors]
@@ -1146,7 +1172,9 @@ paths:
         stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
         or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
         (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
-        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
+        with `oauth=stopped` or `oauth=failed`. While the onboarding checklist of the tenant is
+        incomplete (REQ-085), it consumes the `state`, saves nothing and redirects to step 1 with
+        `oauth=failed`. The response has `Referrer-Policy: no-referrer`
         and `Cache-Control: no-store`. No redirect holds a value from Notion.
       parameters:
         - { name: state, in: query, schema: { type: string } }
@@ -1371,6 +1399,57 @@ paths:
                 items: { $ref: "#/components/schemas/SyncRun" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/admin/onboarding-checklist:
+    get:
+      tags: [admin-onboarding]
+      summary: The onboarding checklist of the tenant (REQ-085)
+      description: >
+        Four configuration items (contact, sources, entraGroups, excludedPages) block real
+        connections while one is open. Four data steps (connectSources, firstImport,
+        reviewClients, standardDashboards) show progress and block nothing; an open data step
+        has an href to the Data sources page. The entraGroups item is done when the tenant has
+        a group for the Admin role and one for the Management role. The field complete is true
+        when the four configuration items are done. A tenant that migration 0056 set live has
+        status live and may show open items until the Admin fills them in.
+      responses:
+        "200":
+          description: The checklist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [admin-onboarding]
+      summary: Save the checklist items; completing it sets the tenant live (REQ-085)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      description: >
+        Keys the body does not name stay unchanged. When the four configuration items are done,
+        the same transaction sets the tenant status to live and writes the audit row
+        onboarding.completed. The checklist never re-opens: a body that turns an item that is done
+        into an open one answers 422. A body that clears nothing is always allowed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                contactName: { type: string, maxLength: 200 }
+                contactEmail: { type: string, maxLength: 254 }
+                plannedSources:
+                  type: array
+                  maxItems: 6
+                  items: { $ref: "#/components/schemas/SourceName" }
+                excludedPagesReviewed: { type: boolean }
+      responses:
+        "200":
+          description: The checklist after the save
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
+        "403": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/admin/prebuilt-dashboards:
     get:
@@ -1851,28 +1930,6 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "422": { description: 'A filter, the limit or the cursor is not valid' }
 
-  /api/admin/onboarding-checklist:
-    get:
-      tags: [admin-onboarding]
-      summary: Onboarding checklist of the active tenant (REQ-085)
-      responses:
-        "200":
-          description: Checklist
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
-    put:
-      tags: [admin-onboarding]
-      summary: Update checklist items
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OnboardingChecklist" }
-      responses:
-        "200": { description: Saved }
-
   /api/webhooks/{source}/{tenantKey}:
     parameters:
       - name: source
@@ -1969,7 +2026,42 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    OnboardingIncomplete:
+      description: A configuration item of the onboarding checklist is open (REQ-085). openItems names the keys only.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/OnboardingProblem" }
   schemas:
+    OnboardingProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            openItems:
+              type: array
+              items: { type: string, enum: [contact, sources, entraGroups, excludedPages] }
+    OnboardingChecklist:
+      type: object
+      required: [status, complete, contactName, contactEmail, plannedSources, excludedPagesReviewed, items]
+      properties:
+        status: { type: string, enum: [onboarding, live] }
+        complete: { type: boolean }
+        contactName: { type: string }
+        contactEmail: { type: string }
+        plannedSources:
+          type: array
+          items: { $ref: "#/components/schemas/SourceName" }
+        excludedPagesReviewed: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, kind, state, href]
+            properties:
+              key: { type: string, enum: [contact, sources, entraGroups, excludedPages, connectSources, firstImport, reviewClients, standardDashboards] }
+              kind: { type: string, enum: [config, data] }
+              state: { type: string, enum: [done, open] }
+              href: { type: [string, "null"], description: "The Data sources page for an open data step; null otherwise." }
     AccessTestResult:
       type: object
       required: [ok, failureClass, entity, message, readable]
@@ -2313,11 +2405,11 @@ components:
         filterNotes: { type: array, items: { type: string } }
     RiskThresholds:
       type: object
+      additionalProperties: false
+      required: [overdueSharePercent, sprintCompletionPercent]
       properties:
-        budgetBurnPercent: { type: number, default: 90 }
-        burnAheadOfTimePoints: { type: number, default: 15 }
-        overdueIssuesPercent: { type: number, default: 20 }
-        sprintCompletionPercent: { type: number, default: 70 }
+        overdueSharePercent: { type: number, minimum: 1, maximum: 100, multipleOf: 0.01, default: 20, description: Flag when more than this share of the open issues is overdue }
+        sprintCompletionPercent: { type: number, minimum: 1, maximum: 100, multipleOf: 0.01, default: 70, description: Flag when the last closed sprint completed less than this share }
     ChatSession:
       type: object
       properties:
@@ -2541,12 +2633,3 @@ components:
         content:
           type: [string, "null"]
           description: Question, SQL or result summary; null for Admins without Management (OQ-05)
-    OnboardingChecklist:
-      type: object
-      properties:
-        contactNamed: { type: boolean }
-        sourcesListed: { type: array, items: { $ref: "#/components/schemas/SourceName" } }
-        entraGroupsMapped: { type: boolean }
-        excludedPagesSet: { type: boolean }
-        aiCapsSet: { type: boolean }
-        complete: { type: boolean, readOnly: true }

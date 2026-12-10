@@ -13,6 +13,7 @@ from aiad.admin.connectors import router as connectors_router
 from aiad.admin.excluded_pages import router as excluded_pages_router
 from aiad.admin.links import router as links_router
 from aiad.admin.notion_oauth import router as notion_oauth_router
+from aiad.admin.onboarding import router as onboarding_router
 from aiad.admin.people import router as people_router
 from aiad.admin.prebuilt_dashboards import router as prebuilt_dashboards_router
 from aiad.admin.registry import router as registry_router
@@ -29,6 +30,7 @@ from aiad.api.freshness import router as freshness_router
 from aiad.api.me import router as me_router
 from aiad.api.metrics import router as metrics_router
 from aiad.api.query import router as query_router
+from aiad.api.risk import router as risk_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
@@ -110,6 +112,7 @@ def create_app(
     app.include_router(me_router, dependencies=[Depends(require_session)])
     app.include_router(connectors_router, dependencies=[Depends(require_admin)])
     app.include_router(notion_oauth_router, dependencies=[Depends(require_admin)])
+    app.include_router(onboarding_router, dependencies=[Depends(require_admin)])
     app.include_router(sync_runs_router, dependencies=[Depends(require_admin)])
     app.include_router(excluded_pages_router, dependencies=[Depends(require_admin)])
     app.include_router(people_router, dependencies=[Depends(require_admin)])
@@ -122,6 +125,7 @@ def create_app(
     app.include_router(widgets_router, dependencies=[Depends(require_management)])
     app.include_router(query_router, dependencies=[Depends(require_management)])
     app.include_router(clients_router, dependencies=[Depends(require_management)])
+    app.include_router(risk_router, dependencies=[Depends(require_management)])
     app.include_router(uploads_router, dependencies=[Depends(require_management)])
     app.include_router(dashboards_router)  # per-route Management guard
     app.include_router(chat_router)  # per-route Management guard
