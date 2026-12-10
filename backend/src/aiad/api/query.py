@@ -123,7 +123,15 @@ async def run_queries(
             query = item.query
             if found is not None:  # the database ID: the canonical form that CAST accepts
                 query = query.model_copy(update={"dataset": found.id})
-            compiled.append(compile_query(query, context.tenant_id, filters, columns))
+            compiled.append(
+                compile_query(
+                    query,
+                    context.tenant_id,
+                    filters,
+                    with_compare=True,
+                    dataset_columns=columns,
+                )
+            )
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
         sort = item.table.sort if item.table else None
@@ -182,12 +190,17 @@ async def run_queries(
             results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
             continue
         summary = summaries[c.metric]
+        compare_rows = None
+        if c.compare is not None:
+            compared = await session.execute(text(c.compare.sql), c.compare.params)
+            compare_rows = jsonable_encoder([list(r) for r in compared.all()])
         results.append(
             {
                 "widgetId": item.widgetId,
                 "columns": c.columns,
                 "rows": jsonable_encoder(rows),
                 "totalRows": total,
+                "compareRows": compare_rows,
                 "truncated": t is None and total > len(rows),
                 "freshness": [
                     {

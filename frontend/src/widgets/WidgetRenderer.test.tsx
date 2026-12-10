@@ -73,12 +73,12 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByText('1,234.5')).toBeInTheDocument();
-    expect(screen.getByText('Above target')).toBeInTheDocument();
+    expect(screen.getByText('1,034.5 above target')).toBeInTheDocument();
     expect(screen.getByText(/Target: 200/)).toBeInTheDocument();
   });
 
   it.each([
-    [50, 'Below target'],
+    [50, '50 below target'],
     [100, 'On target'],
   ])('[REQ-076] states the target status as text for value %i', (value, text) => {
     render(
@@ -131,7 +131,7 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByText('1,234.5')).toBeInTheDocument();
-    expect(screen.getByText('Above target').className).toContain('bg-success-bg');
+    expect(screen.getByText('34.5 above target').className).toContain('bg-success-bg');
     expect(screen.getByText(/Hours · Target: 1,200/)).toBeInTheDocument();
   });
 

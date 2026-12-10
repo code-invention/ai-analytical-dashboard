@@ -7,7 +7,7 @@ parameters, never inside the statement text (OWASP A03).
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -109,6 +109,8 @@ class Compiled:
     params: dict[str, Any]
     columns: list[dict[str, str]]
     notes: list[str] = field(default_factory=list)
+    # The same metric over the comparison period of a KPI query (REQ-034).
+    compare: "Compiled | None" = None
     dataset: str | None = None  # the dataset id of a dataset query; `metric` is empty then
 
 
@@ -129,11 +131,52 @@ def _month(year: str, month: str) -> date:
         raise CompileError("time_range holds an invalid month") from None
 
 
+def _month_label(index: int) -> str:
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str | None:
+    """The `time_range` of the comparison period, or None when the current period is open."""
+    assert query.compare_to is not None  # noqa: S101
+    if query.dimensions:
+        raise CompileError("compare_to takes a query without dimension")
+    if _PERIOD.match(query.compare_to):
+        return query.compare_to
+    if query.compare_to not in ("previous_period", "previous_year"):
+        raise CompileError("compare_to must be previous_period, previous_year or YYYY-MM[/YYYY-MM]")
+    # The current period is the overlap, in months, of the time range and the date filter.
+    starts: list[date] = []
+    ends: list[date] = []
+    if query.time_range is not None and (cur := _PERIOD.match(query.time_range)):
+        starts.append(_month(*cur.group(1, 2)))
+        ends.append(_month(*cur.group(3, 4)) if cur.group(3) else starts[0])
+    elif not (g.date_from and g.date_to):
+        return None
+    if g.date_from:
+        starts.append(g.date_from.replace(day=1))
+    if g.date_to:
+        ends.append(g.date_to.replace(day=1))
+    start, end = max(starts), min(ends)
+    if start > end:
+        return None
+    first, last = start.year * 12 + start.month - 1, end.year * 12 + end.month - 1
+    shift = 12 if query.compare_to == "previous_year" else last - first + 1
+    return f"{_month_label(first - shift)}/{_month_label(last - shift)}"
+
+
+def _compile_compare(
+    query: WidgetQuery, tenant_id: str, g: GlobalFilters, time_range: str
+) -> Compiled:
+    shifted = query.model_copy(update={"time_range": time_range, "compare_to": None})
+    # The date filter is the current period, so only the client filter carries over.
+    return compile_query(shifted, tenant_id, GlobalFilters(client_ids=g.client_ids))
+
+
 def _compile_snapshot(
     query: WidgetQuery, metric: Metric, tenant_id: str, g: GlobalFilters
 ) -> Compiled:
-    if query.filters or query.time_range or query.compare_to:
-        raise CompileError(f"metric {query.metric} takes no filter, time_range or compare_to")
+    if query.filters or query.time_range:
+        raise CompileError(f"metric {query.metric} takes no filter or time_range")
     if len(query.dimensions) > 1 or (
         query.dimensions and query.dimensions[0] != metric.snapshot_dimension
     ):
@@ -190,6 +233,7 @@ def compile_query(
     query: WidgetQuery,
     tenant_id: str,
     global_filters: GlobalFilters | None = None,
+    with_compare: bool = False,
     dataset_columns: Sequence[dict[str, str]] | None = None,
 ) -> Compiled:
     """`dataset_columns` is the mapping of the dataset of a dataset query, read by the caller."""
@@ -204,14 +248,19 @@ def compile_query(
     if g.date_from and g.date_to and g.date_from > g.date_to:
         raise CompileError("dateFrom is after dateTo")
     if metric.snapshot:
-        return _compile_snapshot(query, metric, tenant_id, g)
+        # A snapshot has no time axis: the comparison is dropped with a note, never an error,
+        # so one widget cannot fail the whole batch (REQ-034).
+        if query.compare_to is None:
+            return _compile_snapshot(query, metric, tenant_id, g)
+        plain = query.model_copy(update={"compare_to": None})
+        snapshot = _compile_snapshot(plain, metric, tenant_id, g)
+        return replace(snapshot, notes=[*snapshot.notes, "compare_not_supported"])
     if len(query.dimensions) > 1:
         raise CompileError("one dimension per query")
     dimension = query.dimensions[0] if query.dimensions else None
     if dimension is not None and dimension not in DIMENSIONS:
         raise CompileError(f"unknown dimension {dimension}")
-    if query.compare_to is not None:
-        raise CompileError("compare_to is not supported yet")
+    compare_range = _compare_time_range(query, g) if query.compare_to is not None else None
 
     # A widget's own filters are never dropped: they must match the grouping dimension, or
     # (without grouping) name the one dimension whose rows are summed.
@@ -263,4 +312,10 @@ def compile_query(
         tail = " GROUP BY dimension_id ORDER BY dimension_id"
         columns.insert(0, {"name": dimension, "type": "uuid"})
     sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
-    return Compiled(query.metric, sql, params, columns, notes)
+    compare = None
+    if with_compare and query.compare_to is not None:
+        if compare_range is None:
+            notes.append("compare_needs_date_range")
+        else:
+            compare = _compile_compare(query, tenant_id, g, compare_range)
+    return Compiled(query.metric, sql, params, columns, notes, compare)

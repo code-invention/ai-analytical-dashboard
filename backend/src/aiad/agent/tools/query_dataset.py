@@ -55,7 +55,9 @@ async def query_dataset(
         names = ", ".join(d.name for d in datasets) or "none"
         return {"error": f"Unknown dataset. Known datasets: {names}"}
     shown = max(1, min(limit, MAX_ROWS))
-    compiled = compile_query(WidgetQuery(dataset=found.id), tenant_id, None, found.columns)
+    compiled = compile_query(
+        WidgetQuery(dataset=found.id), tenant_id, dataset_columns=found.columns
+    )
     sql = f"{compiled.sql} ORDER BY row_number LIMIT :limit"
     params = {**compiled.params, "limit": shown}
     # The savepoint undoes the role switch if the query fails and the caller keeps the session.
