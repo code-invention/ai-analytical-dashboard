@@ -192,6 +192,14 @@ async def test_req063_without_alert_settings_nothing_is_sent_and_it_logs_once(
 
 
 @pytest.mark.req("REQ-063")
+def test_req063_empty_mail_settings_turn_alerts_off() -> None:
+    # Tech Lead decision 2026-12-10: the code ships with mail off.
+    assert alert_config(Settings(aiad_env="dev")) is None
+    blank = {"smtp_host": "", "smtp_port": "", "alert_email_to": "", "alert_email_from": ""}
+    assert alert_config(Settings(aiad_env="dev", **blank)) is None
+
+
+@pytest.mark.req("REQ-063")
 def test_req063_alert_config_needs_host_and_both_addresses() -> None:
     base: dict[str, Any] = {"aiad_env": "dev", "smtp_host": "mail.example.test", "smtp_port": ""}
     assert alert_config(Settings(**base)) is None
