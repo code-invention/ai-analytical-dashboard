@@ -37,6 +37,7 @@ def clean_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
             {"a": "ew-tec", "b": "futurebrains"},
         )
         conn.execute(text("DELETE FROM app.connector_credential"))
+        conn.execute(text("DELETE FROM app.sync_run WHERE tenant_id = 'ew-tec'"))
         conn.execute(text("DELETE FROM app.excluded_page"))
         conn.execute(text("DELETE FROM app.job WHERE kind LIKE 'sync.%'"))
         conn.execute(

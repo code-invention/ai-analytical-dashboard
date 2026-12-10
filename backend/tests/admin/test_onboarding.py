@@ -222,6 +222,70 @@ async def test_req085_a_completed_checklist_does_not_reopen_and_a_live_tenant_ke
     assert len(_stored(migrated_url, AUDIT)) == 1  # one completion only
 
 
+def _backfill_like(migrated_url: str) -> None:
+    """The state migration 0056 leaves: live, a completed row, every item open."""
+    _owner(migrated_url, "UPDATE app.tenant SET status = 'live' WHERE tenant_id = 'ew-tec'")
+    _owner(
+        migrated_url,
+        "INSERT INTO app.onboarding_checklist (tenant_id, completed_at) VALUES ('ew-tec', now())",
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
+async def test_req085_a_backfilled_tenant_saves_one_field_at_a_time_and_never_clears_a_done_item(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _backfill_like(migrated_url)
+    async with _client(_app(app_engine, B)) as client:
+        before = (await client.get(URL)).json()
+        assert before["status"] == "live"
+        assert before["complete"] is False  # live, but its items are open
+        assert set(_items(before, "config").values()) == {"open"}
+        partial = await client.put(URL, json={"contactName": "Synthetic Contact"})
+        assert partial.status_code == 200
+        assert (await client.put(URL, json={"excludedPagesReviewed": False})).status_code == 200
+        await client.put(URL, json={"excludedPagesReviewed": True})
+        refused = await client.put(URL, json={"excludedPagesReviewed": False})
+        kept = (await client.get(URL)).json()
+    assert refused.status_code == 422
+    assert kept["status"] == "live"
+    assert kept["excludedPagesReviewed"] is True
+    assert kept["contactName"] == "Synthetic Contact"
+    assert _stored(migrated_url, AUDIT) == []  # completion was not this save
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
+async def test_req085_no_completion_audit_row_when_the_tenant_is_already_live(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _map_groups(migrated_url)
+    _owner(migrated_url, "UPDATE app.tenant SET status = 'live' WHERE tenant_id = 'ew-tec'")
+    async with _client(_app(app_engine, B)) as client:
+        done = await client.put(URL, json=FULL)
+    assert done.status_code == 200
+    assert done.json()["complete"] is True
+    assert _stored(migrated_url, AUDIT) == []  # complete_onboarding() changed nothing
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
+async def test_req085_a_finished_sync_run_makes_the_import_and_client_steps_done(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _owner(
+        migrated_url,
+        "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
+        " VALUES ('ew-tec', 'moco', 'backfill', now(), 'success')",
+    )
+    async with _client(_app(app_engine, B)) as client:
+        data = _items((await client.get(URL)).json(), "data")
+    assert data["firstImport"] == "done"
+    assert data["reviewClients"] == "done"  # nothing is unlinked
+    assert data["standardDashboards"] == "open"
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-085")
 @pytest.mark.parametrize(

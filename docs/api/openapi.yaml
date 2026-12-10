@@ -37,7 +37,6 @@ tags:
   - name: admin-onboarding
   - name: admin-ai
   - name: admin-audit
-  - name: admin-onboarding
   - name: webhooks
 
 paths:
@@ -1387,7 +1386,9 @@ paths:
         connections while one is open. Four data steps (connectSources, firstImport,
         reviewClients, standardDashboards) show progress and block nothing; an open data step
         has an href to the Data sources page. The entraGroups item is done when the tenant has
-        a group for the Admin role and one for the Management role.
+        a group for the Admin role and one for the Management role. The field complete is true
+        when the four configuration items are done. A tenant that migration 0056 set live has
+        status live and may show open items until the Admin fills them in.
       responses:
         "200":
           description: The checklist
@@ -1402,8 +1403,8 @@ paths:
       description: >
         Keys the body does not name stay unchanged. When the four configuration items are done,
         the same transaction sets the tenant status to live and writes the audit row
-        onboarding.completed. A completed checklist never re-opens: a body that would clear an
-        item answers 422.
+        onboarding.completed. The checklist never re-opens: a body that turns an item that is done
+        into an open one answers 422. A body that clears nothing is always allowed.
       requestBody:
         required: true
         content:
@@ -1906,28 +1907,6 @@ paths:
                   nextCursor: { type: [string, "null"] }
         "403": { $ref: "#/components/responses/Problem" }
         "422": { description: A filter, the limit or the cursor is not valid }
-
-  /api/admin/onboarding-checklist:
-    get:
-      tags: [admin-onboarding]
-      summary: Onboarding checklist of the active tenant (REQ-085)
-      responses:
-        "200":
-          description: Checklist
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OnboardingChecklist" }
-    put:
-      tags: [admin-onboarding]
-      summary: Update checklist items
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OnboardingChecklist" }
-      responses:
-        "200": { description: Saved }
 
   /api/webhooks/{source}/{tenantKey}:
     parameters:
@@ -2632,12 +2611,3 @@ components:
         content:
           type: [string, "null"]
           description: Question, SQL or result summary; null for Admins without Management (OQ-05)
-    OnboardingChecklist:
-      type: object
-      properties:
-        contactNamed: { type: boolean }
-        sourcesListed: { type: array, items: { $ref: "#/components/schemas/SourceName" } }
-        entraGroupsMapped: { type: boolean }
-        excludedPagesSet: { type: boolean }
-        aiCapsSet: { type: boolean }
-        complete: { type: boolean, readOnly: true }
