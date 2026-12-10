@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import {
   ApiError,
   ConflictError,
@@ -93,11 +93,7 @@ function Section({
 const SourceTag = ({ source }: { source: string }) => <Badge kind="tag">{m.source(source)}</Badge>;
 
 export function ProjectMapping() {
-  return (
-    <ToastProvider>
-      <ProjectMappingScreen />
-    </ToastProvider>
-  );
+  return <ProjectMappingScreen />;
 }
 
 function ProjectMappingScreen() {
