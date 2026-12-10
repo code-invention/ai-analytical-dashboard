@@ -11,6 +11,7 @@ lookup from the API process and pass the label on.
 
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -29,6 +30,7 @@ from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
 from aiad.tenancy.deps import TenantSession
+from aiad.uploads.datasets import Dataset, get_dataset
 
 router = APIRouter(prefix="/api/query", tags=["query"])
 
@@ -44,6 +46,9 @@ _AGGREGATES = text(
     " count(*) FILTER (WHERE status IN ('queued', 'running')) AS open_jobs"
     " FROM app.job WHERE tenant_id = :tenant_id AND kind = 'aggregate.refresh'"
 )
+
+
+_NO_DATASET = "A dataset query cannot be exported or drilled down."
 
 
 class _Strict(BaseModel):
@@ -103,10 +108,29 @@ async def run_queries(
     g = batch.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     compiled: list[Compiled] = []
+    datasets: dict[str, Dataset | None] = {}
     for n, item in enumerate(batch.items):
+        wanted = item.query.dataset
+        if wanted is not None and wanted not in datasets:
+            datasets[wanted] = await get_dataset(session, context.tenant_id, wanted)
+        found = datasets.get(wanted) if wanted is not None else None
+        if wanted is not None and found is None:
+            return problem(
+                422, "Query not allowed", f"items[{n}]: unknown dataset", request.url.path
+            )
         try:
+            columns = None if found is None else found.columns
+            query = item.query
+            if found is not None:  # the database ID: the canonical form that CAST accepts
+                query = query.model_copy(update={"dataset": found.id})
             compiled.append(
-                compile_query(item.query, context.tenant_id, filters, with_compare=True)
+                compile_query(
+                    query,
+                    context.tenant_id,
+                    filters,
+                    with_compare=True,
+                    dataset_columns=columns,
+                )
             )
         except CompileError as error:
             return problem(422, "Query not allowed", f"items[{n}]: {error}", request.url.path)
@@ -122,11 +146,19 @@ async def run_queries(
     versions = await definitions.list_versions(session, context.tenant_id, None)
     summaries: dict[str, dict[str, object]] = {}
     for c in compiled:
+        if c.dataset is not None:
+            continue
         key = METRICS[c.metric].definition_key
         by_key = [v for v in versions if v.key == key]
         summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
     state = {
-        "sync": {s: syncs.get(s) for c in compiled for s in METRICS[c.metric].sources},
+        "sync": {
+            s: syncs.get(s)
+            for c in compiled
+            if c.dataset is None
+            for s in METRICS[c.metric].sources
+        },
+        "datasets": {k: v.uploaded_at for k, v in datasets.items() if v is not None},
         "aggregates": [refresh.last_done, refresh.open_jobs],
         "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
     }
@@ -135,6 +167,7 @@ async def run_queries(
     if _matches(if_none_match, etag):
         return Response(status_code=304, headers=headers)
 
+    by_id = {d.id: d for d in datasets.values() if d is not None}
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
         names = [col["name"] for col in c.columns]
@@ -153,6 +186,9 @@ async def run_queries(
                 needle=t.filter,
             )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
+        if c.dataset is not None and (found := by_id.get(c.dataset)) is not None:
+            results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
+            continue
         summary = summaries[c.metric]
         compare_rows = None
         if c.compare is not None:
@@ -182,6 +218,29 @@ async def run_queries(
     return JSONResponse({"results": results}, headers=headers)
 
 
+def _dataset_result(
+    widget_id: str, c: Compiled, rows: Sequence[Any], total: int, unpaged: bool, dataset: Dataset
+) -> dict[str, Any]:
+    """The upload date is the freshness of a dataset (REQ-049); it has no metric definition."""
+    return {
+        "widgetId": widget_id,
+        "columns": c.columns,
+        "rows": jsonable_encoder(rows),
+        "totalRows": total,
+        "truncated": unpaged and total > len(rows),
+        "freshness": [
+            {
+                "source": dataset.name,
+                "lastSuccessAt": dataset.uploaded_at.isoformat(),
+                "status": "ok",
+            }
+        ],
+        "metricVersion": None,
+        "draftDefinition": False,
+        "filterNotes": c.notes,
+    }
+
+
 class ExportBody(_Strict):
     query: WidgetQuery
     globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
@@ -194,6 +253,8 @@ async def export_csv(
     body: ExportBody, request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     """All rows of the widget query with the global and table filters, in the table's order."""
+    if body.query.dataset is not None:
+        return problem(422, "Export not allowed", _NO_DATASET, request.url.path)
     g = body.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     try:
@@ -227,6 +288,8 @@ async def drill_down(
     body: DrilldownBody, request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     """The records behind a widget value: the dimension value selected, with the widget filters."""
+    if body.query.dataset is not None:
+        return problem(422, "Drill-down not allowed", _NO_DATASET, request.url.path)
     g = body.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     selected = str(body.selected) if body.selected else None

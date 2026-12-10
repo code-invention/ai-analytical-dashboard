@@ -23,7 +23,7 @@ import {
 } from './api';
 import { mappingStrings as m, projectStrings as s } from './strings';
 
-const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
+const TH = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
 const H2 = 'mb-3 text-heading-2 text-text-primary';
 const FIELD = 'block h-9 w-full rounded-md border bg-bg-surface px-3 text-body';
 
@@ -137,7 +137,7 @@ function ProjectMappingScreen() {
       <PageHeader title={s.title} meta={s.meta} />
       <div role="alert">
         {error && (
-          <p className="mb-4 flex items-center gap-2 rounded-md border border-error-border bg-error-bg px-4 py-2 text-body text-error-fg">
+          <p className="mb-4 flex items-start gap-3 rounded-lg border border-error-border bg-error-bg p-4 text-body text-error-fg">
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
             {error}
           </p>
