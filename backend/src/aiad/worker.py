@@ -118,6 +118,8 @@ async def main() -> None:
         args=(engine, settings.audit_retention_days, settings.chat_retention_days),
         id=RETENTION_JOB,
         coalesce=True,
+        # A restart or a busy loop at 03:30 must not skip the day: entries would pass 365 days.
+        misfire_grace_time=3600,
         max_instances=1,
     )
     scheduler.start()

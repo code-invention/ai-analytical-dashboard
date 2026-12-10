@@ -381,6 +381,8 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
     assert retention["args"][1:] == (365, 200)
     assert "hour='3'" in str(retention["trigger"])
     assert "minute='30'" in str(retention["trigger"])
+    assert str(retention["trigger"].timezone) == "Europe/Berlin"
+    assert retention["misfire_grace_time"] == 3600
 
 
 @pytest.mark.req("REQ-012")
