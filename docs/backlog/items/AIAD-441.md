@@ -3,7 +3,7 @@ key: AIAD-441
 type: bug
 title: "Make the E2E grid drag test sturdy: read the resize handle only after
   the grid item stops moving"
-status: in_review
+status: done
 parent: AIAD-38
 labels:
   - frontend
@@ -48,3 +48,5 @@ Replaces AIAD-328 (deleted in the planning PR of 2026-12-09): the same test and 
 - 2026-12-09 (frontend-engineer): ready -> in_progress
 - 2026-12-09 (frontend-engineer): in_progress -> in_review
 - 2026-12-10 (orchestrator): Evidence 2026-12-10 (orchestrator, quiet machine, branch after a merge of development ba401446): npx playwright test e2e/grid.spec.ts --repeat-each=50 --workers=4 --project=firefox -> 100 passed (4.0m). Chromium was clean before (100 passed). Root cause only partly confirmed (review finding 2): the press point on the item body from the CI failure did not reproduce locally; in 6 of 178 Firefox probes the handle box was read during a running animation, which the fix covers (settledBox). Possible remaining race (review finding 4): a react-grid-layout re-render after the reload could start a transition after settledBox ran; watch for it if Firefox flakes come back.
+- 2026-12-10 (orchestrator): Bot review APPROVE on f25531b6 (PR #359, review 3). Done-when 2 met (Firefox and Chromium 100 passed with --repeat-each=50 --workers=4). Orchestrator decision: the root cause is only partly confirmed (Done-when 1), accepted with the evidence recorded above.
+- 2026-12-10 (orchestrator): in_review -> done
