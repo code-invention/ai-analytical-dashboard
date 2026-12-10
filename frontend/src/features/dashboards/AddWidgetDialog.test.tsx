@@ -1,94 +1,74 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { axe } from "jest-axe";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setCsrfToken } from "@/api/client";
-import { AddWidgetDialog } from "./AddWidgetDialog";
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { axe } from 'jest-axe';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setCsrfToken } from '@/api/client';
+import { AddWidgetDialog } from './AddWidgetDialog';
 
 let posted: unknown[];
 
 beforeEach(() => {
-  setCsrfToken("test-token");
+  setCsrfToken('test-token');
   posted = [];
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
-      if (path === "/api/metrics")
-        return Response.json([{ key: "hours", definition_status: "approved" }]);
+      if (path === '/api/metrics') return Response.json([{ key: 'hours', definition_status: 'approved' }]);
       posted.push(JSON.parse(init.body as string));
-      return Response.json({ id: "w1", spec: posted[0] }, { status: 201 });
+      return Response.json({ id: 'w1', spec: posted[0] }, { status: 201 });
     }),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function fill(type = "kpi") {
+async function fill(type = 'kpi') {
   const onClose = vi.fn();
   const view = render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
       <AddWidgetDialog dashboardId="d1" onClose={onClose} />
     </QueryClientProvider>,
   );
-  await userEvent.type(screen.getByLabelText("Widget title"), "Hours");
-  await userEvent.selectOptions(screen.getByLabelText("Widget type"), type);
-  await userEvent.selectOptions(
-    await screen.findByLabelText("Metric"),
-    "hours",
-  );
+  await userEvent.type(screen.getByLabelText('Widget title'), 'Hours');
+  await userEvent.selectOptions(screen.getByLabelText('Widget type'), type);
+  await userEvent.selectOptions(await screen.findByLabelText('Metric'), 'hours');
   return { onClose, view };
 }
 
-const save = () =>
-  userEvent.click(screen.getByRole("button", { name: "Add widget" }));
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Add widget' }));
 
-it("[REQ-034] saves the comparison period and the target of a KPI widget", async () => {
+it('[REQ-034] saves the comparison period and the target of a KPI widget', async () => {
   const { onClose, view } = await fill();
-  await userEvent.selectOptions(
-    screen.getByLabelText("Comparison period"),
-    "previous_period",
-  );
-  await userEvent.type(screen.getByLabelText("Target"), "120.5");
-  expect(
-    (await axe(view.container, { rules: { region: { enabled: false } } }))
-      .violations,
-  ).toEqual([]);
+  await userEvent.selectOptions(screen.getByLabelText('Comparison period'), 'previous_period');
+  await userEvent.type(screen.getByLabelText('Target'), '120.5');
+  expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   await save();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(posted[0]).toMatchObject({
-    query: { metric: "hours", compare_to: "previous_period", target: 120.5 },
+    query: { metric: 'hours', compare_to: 'previous_period', target: 120.5 },
   });
 });
 
-it("[REQ-034] a target of 0 is kept and an empty target is left out", async () => {
+it('[REQ-034] a target of 0 is kept and an empty target is left out', async () => {
   await fill();
-  await userEvent.type(screen.getByLabelText("Target"), "0");
+  await userEvent.type(screen.getByLabelText('Target'), '0');
   await save();
   await waitFor(() => expect(posted).toHaveLength(1));
-  expect(posted[0]).toMatchObject({ query: { metric: "hours", target: 0 } });
-  expect((posted[0] as { query: object }).query).not.toHaveProperty(
-    "compare_to",
-  );
+  expect(posted[0]).toMatchObject({ query: { metric: 'hours', target: 0 } });
+  expect((posted[0] as { query: object }).query).not.toHaveProperty('compare_to');
 });
 
-it("[REQ-034] a target that is not a number shows an error and saves nothing", async () => {
+it('[REQ-034] a target that is not a number shows an error and saves nothing', async () => {
   await fill();
-  await userEvent.type(screen.getByLabelText("Target"), "abc");
+  await userEvent.type(screen.getByLabelText('Target'), 'abc');
   await save();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Enter a number");
-  expect(screen.getByLabelText("Target")).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a number');
+  expect(screen.getByLabelText('Target')).toHaveAttribute('aria-invalid', 'true');
   expect(posted).toHaveLength(0);
 });
 
-it("[REQ-034] the settings are for KPI widgets only", async () => {
-  await fill("line");
-  expect(screen.queryByLabelText("Comparison period")).toBeNull();
-  expect(screen.queryByLabelText("Target")).toBeNull();
+it('[REQ-034] the settings are for KPI widgets only', async () => {
+  await fill('line');
+  expect(screen.queryByLabelText('Comparison period')).toBeNull();
+  expect(screen.queryByLabelText('Target')).toBeNull();
 });

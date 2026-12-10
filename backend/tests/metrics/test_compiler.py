@@ -130,7 +130,10 @@ def _compare(**fields: object):
     [
         ({"time_range": "2026-03", "compare_to": "previous_period"}, ("2026-02", "2026-02")),
         ({"time_range": "2026-01", "compare_to": "previous_period"}, ("2025-12", "2025-12")),
-        ({"time_range": "2026-02/2026-04", "compare_to": "previous_period"}, ("2025-11", "2026-01")),
+        (
+            {"time_range": "2026-02/2026-04", "compare_to": "previous_period"},
+            ("2025-11", "2026-01"),
+        ),
         ({"time_range": "2026-03", "compare_to": "previous_year"}, ("2025-03", "2025-03")),
         ({"time_range": "2026-03", "compare_to": "2025-07/2025-08"}, ("2025-07", "2025-08")),
     ],

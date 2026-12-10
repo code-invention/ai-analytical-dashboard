@@ -134,7 +134,7 @@ def _month_label(index: int) -> str:
 
 
 def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str:
-    """The `time_range` of the comparison period: a fixed month range, or the current one shifted."""
+    """The `time_range` of the comparison period: a fixed range, or the current one shifted."""
     assert query.compare_to is not None  # noqa: S101
     if _PERIOD.match(query.compare_to):
         return query.compare_to
