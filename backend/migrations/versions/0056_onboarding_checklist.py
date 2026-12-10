@@ -6,7 +6,8 @@ planned sources and the review of the excluded-pages list. The Entra group item 
 `completed_at` is set once and never cleared: a live tenant is not locked out by a later edit.
 
 aiad_app cannot write `app.tenant`. `app.complete_onboarding()` runs as its owner, takes the
-tenant from the session only, and sets `live` only when the checklist row is complete.
+tenant from the session only, and sets `live` only when the row has `completed_at` and the four
+items hold in SQL (contact, planned sources, excluded-pages review, admin and management groups).
 
 Live tenant rule: a tenant that has stored access (a `connector_credential` row), or is already
 `live`, gets a completed row and the status `live`, so it keeps its connections. A bare
@@ -60,7 +61,14 @@ BEGIN
   UPDATE app.tenant SET status = 'live'
    WHERE tenant_id = t AND status = 'onboarding'
      AND EXISTS (SELECT 1 FROM app.onboarding_checklist c
-                 WHERE c.tenant_id = t AND c.completed_at IS NOT NULL);
+                 WHERE c.tenant_id = t AND c.completed_at IS NOT NULL
+                   AND c.contact_name <> '' AND c.contact_email <> ''
+                   AND cardinality(c.planned_sources) > 0
+                   AND c.excluded_pages_reviewed)
+     AND EXISTS (SELECT 1 FROM app.tenant_group_map m
+                 WHERE m.tenant_id = t AND m.role = 'admin')
+     AND EXISTS (SELECT 1 FROM app.tenant_group_map m
+                 WHERE m.tenant_id = t AND m.role = 'management');
   GET DIAGNOSTICS changed = ROW_COUNT;
   RETURN changed > 0;
 END

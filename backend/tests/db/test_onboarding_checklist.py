@@ -86,7 +86,21 @@ def test_req085_the_complete_function_needs_the_admin_role_and_a_complete_row(
     _as(owner_conn, "aiad_app", "ew-tec")
     # The row is not complete: the status stays.
     assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
-    owner_conn.execute(text("UPDATE app.onboarding_checklist SET completed_at = now()"))
+    owner_conn.execute(text("RESET ROLE"))
+    owner_conn.execute(
+        text(
+            "UPDATE app.onboarding_checklist SET completed_at = now(),"
+            " contact_email = 'a@example.test', planned_sources = '{moco}',"
+            " excluded_pages_reviewed = true"
+        )
+    )
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.tenant_group_map VALUES"
+            " ('ew-tec', 'synthetic-g1', 'admin'), ('ew-tec', 'synthetic-g2', 'management')"
+        )
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
     assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is True
     owner_conn.execute(text("RESET ROLE"))
     status = owner_conn.execute(text("SELECT status FROM app.tenant WHERE tenant_id = 'ew-tec'"))
@@ -95,6 +109,56 @@ def test_req085_the_complete_function_needs_the_admin_role_and_a_complete_row(
         text("SELECT status FROM app.tenant WHERE tenant_id = 'futurebrains'")
     )
     assert other.scalar_one() == "onboarding"
+
+
+@pytest.mark.req("REQ-085")
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "contact_name = ''",
+        "contact_email = ''",
+        "planned_sources = '{}'",
+        "excluded_pages_reviewed = false",
+    ],
+)
+def test_req085_the_complete_function_checks_the_items_in_sql(
+    owner_conn: Connection, gap: str
+) -> None:
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.onboarding_checklist (tenant_id, contact_name, contact_email,"
+            " planned_sources, excluded_pages_reviewed, completed_at)"
+            " VALUES ('ew-tec', 'Synthetic', 'a@example.test', '{moco}', true, now())"
+        )
+    )
+    owner_conn.execute(text(f"UPDATE app.onboarding_checklist SET {gap}"))  # noqa: S608
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.tenant_group_map VALUES"
+            " ('ew-tec', 'synthetic-g1', 'admin'), ('ew-tec', 'synthetic-g2', 'management')"
+        )
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
+    assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
+    owner_conn.execute(text("RESET ROLE"))
+    status = owner_conn.execute(text("SELECT status FROM app.tenant WHERE tenant_id = 'ew-tec'"))
+    assert status.scalar_one() == "onboarding"
+
+
+@pytest.mark.req("REQ-085")
+def test_req085_the_complete_function_needs_both_group_roles(owner_conn: Connection) -> None:
+    owner_conn.execute(
+        text(
+            "INSERT INTO app.onboarding_checklist (tenant_id, contact_name, contact_email,"
+            " planned_sources, excluded_pages_reviewed, completed_at)"
+            " VALUES ('ew-tec', 'Synthetic', 'a@example.test', '{moco}', true, now())"
+        )
+    )
+    owner_conn.execute(
+        text("INSERT INTO app.tenant_group_map VALUES ('ew-tec', 'synthetic-g1', 'admin')")
+    )
+    _as(owner_conn, "aiad_app", "ew-tec")
+    assert owner_conn.execute(text("SELECT app.complete_onboarding()")).scalar_one() is False
 
 
 @pytest.mark.req("REQ-085")

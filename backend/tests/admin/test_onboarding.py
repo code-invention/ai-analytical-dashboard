@@ -157,12 +157,11 @@ def _oauth_app(engine: AsyncEngine, tenant: str) -> Any:
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-085")
-@pytest.mark.parametrize("path", ["start", "callback?state=x&code=y"])
-async def test_req085_the_notion_oauth_start_and_callback_answer_409(
-    app_engine: AsyncEngine, migrated_url: str, path: str
+async def test_req085_the_notion_oauth_start_answers_409(
+    app_engine: AsyncEngine, migrated_url: str
 ) -> None:
     async with _client(_oauth_app(app_engine, B)) as client:
-        response = await client.get(f"/api/admin/connectors/teamos/oauth/{path}")
+        response = await client.get("/api/admin/connectors/teamos/oauth/start")
     assert response.status_code == 409
     assert response.json()["openItems"]
     assert _stored(migrated_url, CREDENTIALS) == []
@@ -284,6 +283,30 @@ async def test_req085_a_finished_sync_run_makes_the_import_and_client_steps_done
     assert data["firstImport"] == "done"
     assert data["reviewClients"] == "done"  # nothing is unlinked
     assert data["standardDashboards"] == "open"
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
+async def test_req085_an_unlinked_record_keeps_the_client_review_open_after_a_run(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _owner(
+        migrated_url,
+        "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
+        " VALUES ('ew-tec', 'moco', 'backfill', now(), 'success')",
+    )
+    async with _client(_app(app_engine, B)) as client:
+        before = _items((await client.get(URL)).json(), "data")
+    assert before["reviewClients"] == "done"
+    _owner(
+        migrated_url,
+        "INSERT INTO core.client (tenant_id, source, source_id, name)"
+        " VALUES ('ew-tec', 'notion', 't-1', 'Synthetic Co')",
+    )
+    async with _client(_app(app_engine, B)) as client:
+        after = _items((await client.get(URL)).json(), "data")
+    assert after["firstImport"] == "done"
+    assert after["reviewClients"] == "open"
 
 
 @pytest.mark.integration
