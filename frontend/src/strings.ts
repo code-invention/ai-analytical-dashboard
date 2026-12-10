@@ -37,6 +37,8 @@ export const strings = {
   freshnessLoadFailed: 'Could not load the sync status.',
   dialogClose: 'Close',
   toastClose: 'Close message',
+  toastRegionStatus: 'Notifications',
+  toastRegionAlert: 'Alerts',
   stepperLabel: 'Progress',
   stepDone: 'done',
   stepOf: (n: number, total: number, name: string) => `Step ${n} of ${total}: ${name}`,

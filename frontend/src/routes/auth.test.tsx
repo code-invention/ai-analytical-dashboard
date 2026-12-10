@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
@@ -79,7 +79,7 @@ describe('failures', () => {
   it('[REQ-050] shows an alert when /api/me fails with a server error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(503)));
     renderApp();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your account');
+    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load your account');
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -106,7 +106,7 @@ describe('failures', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
+    expect(await within(screen.getByRole('banner')).findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(assign).not.toHaveBeenCalled();
   });
 });
@@ -154,7 +154,7 @@ describe('tenant switch and sign out', () => {
     );
     renderApp();
     await userEvent.setup().selectOptions(await screen.findByRole('combobox', { name: 'Tenant' }), 'Tenant Two');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not switch the tenant.');
+    expect(await screen.findByText('Could not switch the tenant.')).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('combobox', { name: 'Tenant' })).toHaveValue('t1');
   });
 

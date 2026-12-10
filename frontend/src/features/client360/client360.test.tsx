@@ -175,12 +175,12 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
 
 it('[REQ-030] an unknown client shows a clear message', async () => {
   open({ title: 'Not found' }, 404);
-  expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
+  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
 it('[REQ-030] a server error shows the load failure message', async () => {
   open({}, 500);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
+  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('Could not load this client');
 });
 
 it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
@@ -229,7 +229,7 @@ it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', a
   let release: (r: Response) => void = () => {};
   const pending = new Promise<Response>((r) => (release = r));
   open(full, 200, () => pending);
-  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(await within(screen.getByRole('main')).findByRole('status')).toBeInTheDocument();
   expect(screen.queryByText(/Jira|HubSpot|Open deals/)).not.toBeInTheDocument();
   release(Response.json(jiraOn));
   expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
@@ -249,7 +249,7 @@ it('[REQ-030] Retry shows loading while the client is fetched again', async () =
   let calls = 0;
   open(() => (++calls === 1 ? Response.json({}, { status: 500 }) : new Promise<Response>((r) => (release = r))));
   await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(await within(screen.getByRole('main')).findByRole('status')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   release(Response.json(full));
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
@@ -298,7 +298,7 @@ it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async (
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {
   open({}, 422);
-  expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
+  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
 it('[REQ-030] a linked TeamOS client without projects shows the empty-state text', async () => {

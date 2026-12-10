@@ -120,7 +120,7 @@ it('[REQ-033] a failed list load shows the error state and Retry loads the list 
           },
         ]);
   open('/dashboards');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the dashboards');
+  expect(await within(screen.getByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the dashboards');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('link', { name: 'Mine' })).toBeInTheDocument();

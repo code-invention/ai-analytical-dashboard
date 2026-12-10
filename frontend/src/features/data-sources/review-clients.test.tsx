@@ -223,6 +223,22 @@ it("[REQ-093] the main action sends the selection and shows the API counts as to
   expect(status).toHaveLength(2);
 });
 
+it("[REQ-076] the toast of the shell stays after the Admin goes back to Data sources", async () => {
+  fakeApi();
+  renderAt(PAGE);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+  );
+  const summary = "AIAD created 2 clients. 1 record did not change.";
+  expect(await screen.findAllByText(summary)).toHaveLength(2);
+  await userEvent.click(screen.getByRole("link", { name: "Back to Data sources" }));
+  expect(await screen.findByRole("heading", { name: "Data sources", level: 1 })).toBeInTheDocument();
+  const toast = within(screen.getByRole("status", { name: "Notifications" }));
+  expect(toast.getByText(summary)).toBeInTheDocument();
+  expect(screen.getAllByRole("status", { name: "Notifications" })).toHaveLength(1);
+  expect(screen.getAllByRole("alert", { name: "Alerts" })).toHaveLength(1);
+});
+
 it("[REQ-093] the main action is off with no selection, and a failed call shows an error toast", async () => {
   fakeApi({ post: () => new Response(null, { status: 500 }) });
   renderAt(PAGE);

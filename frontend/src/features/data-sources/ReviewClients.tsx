@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { CreateClientsError, useClientReview, useCreateClients, type ReviewSource } from './api';
 import { dataSourcesStrings, reviewStrings as s } from './strings';
 
@@ -150,11 +150,6 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
   );
 }
 
-// The root layout has no ToastProvider: its empty alert region would break every role="alert" test (follow-up).
 export function ReviewClients({ tenantId, source }: { tenantId: string; source: ReviewSource }) {
-  return (
-    <ToastProvider>
-      <Review tenantId={tenantId} source={source} />
-    </ToastProvider>
-  );
+  return <Review tenantId={tenantId} source={source} />;
 }

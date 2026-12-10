@@ -24,7 +24,7 @@ export function useToast(): ToastApi {
   return api;
 }
 
-// Not for use inside a modal dialog: the region is not in the top layer, so the dialog covers it. Show errors inline there.
+// Mounted once, in the app shell. Not for use inside a modal dialog: the region is not in the top layer, so the dialog covers it. Show errors inline there.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
@@ -56,14 +56,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div ref={regionRef} className="fixed bottom-4 right-4 z-50 flex w-[24rem] flex-col gap-2">
         {/* Live regions stay mounted, so a screen reader announces the toasts added to them (WCAG 4.1.3). */}
-        <div role="status" className="flex flex-col gap-2">
+        <div role="status" aria-label={strings.toastRegionStatus} className="flex flex-col gap-2">
           {toasts
             .filter((t) => t.kind === 'success')
             .map((t) => (
               <Toast key={t.id} toast={t} onClose={remove} />
             ))}
         </div>
-        <div role="alert" className="flex flex-col gap-2">
+        <div role="alert" aria-label={strings.toastRegionAlert} className="flex flex-col gap-2">
           {toasts
             .filter((t) => t.kind === 'error')
             .map((t) => (

@@ -181,6 +181,18 @@ function ToastButtons() {
 }
 
 describe('Toast', () => {
+  it('[REQ-076] the two live regions stay mounted, one each, with a name', () => {
+    render(
+      <ToastProvider>
+        <ToastButtons />
+      </ToastProvider>,
+    );
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('status', { name: 'Notifications' })).toBeEmptyDOMElement();
+    expect(screen.getByRole('alert', { name: 'Alerts' })).toBeEmptyDOMElement();
+  });
+
   it('[REQ-076] an error toast has role alert and stays until closed', () => {
     vi.useFakeTimers();
     render(
