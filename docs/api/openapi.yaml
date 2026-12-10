@@ -1944,8 +1944,13 @@ paths:
       summary: Verified source webhook; queues a fetch job (REQ-014, Could)
       description: >-
         No session. The server checks the signature header of the source instead.
-        Jira sends X-Hub-Signature. HubSpot sends X-HubSpot-Signature-v3 and
-        X-HubSpot-Request-Timestamp.
+        Jira sends X-Hub-Signature (`sha256=<hex>`, HMAC-SHA256 of the raw body; the signed body
+        field `timestamp` is the request time). HubSpot sends X-HubSpot-Signature-v3 and
+        X-HubSpot-Request-Timestamp (v3: method + public URI + body + timestamp).
+        `tenantKey` is an opaque random value, not the tenant ID. A request older than 5 minutes
+        or more than 1 minute in the future is refused. The route exists only when
+        WEBHOOKS_ENABLED is true; in Dev it answers 404 like any unknown path. Only the record
+        type and ID of the payload are used; the worker fetches the current record.
       security: []
       parameters:
         - name: X-Hub-Signature
@@ -1969,8 +1974,21 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses:
-        "202": { description: Job queued }
-        "401": { description: Missing or wrong signature; no job created }
+        "200":
+          description: >-
+            Verified. A job is queued, or none when the delivery was seen before (replay store,
+            24 hours) or the payload holds no usable record ID.
+        "401":
+          description: >-
+            Any verification failure (wrong or missing signature, unknown tenant key or source,
+            no secret stored, bad timestamp). The same fixed body for all; no job is created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { error: { type: string, enum: [unauthorized] } }
+        "404": { description: Webhooks are off (WEBHOOKS_ENABLED=false, for example in Dev) }
+        "413": { description: Body larger than WEBHOOK_MAX_BODY_BYTES; nothing is verified or stored }
 
 components:
   securitySchemes:

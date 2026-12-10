@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 import sys
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -34,7 +35,9 @@ from aiad.eval.grading import grade
 from aiad.eval.import_cases import CaseFileError, parse_cases, replace_cases
 from aiad.eval.runner import SetName, SqlResultStore, evaluate, turn_agent
 from aiad.ops.data_status import data_status
+from aiad.sync.credentials import parse_key, seal
 from aiad.sync.freshness_report import format_report, freshness_report, week_start
+from aiad.sync.webhook_verify import sealing_source
 from aiad.synthetic.generator import (
     DEFAULT_SEED,
     EVAL_TENANT,
@@ -88,6 +91,55 @@ async def _tenant_groups_set(tenant: str, role: str, group_id: str) -> int:
     finally:
         await engine.dispose()
     sys.stdout.write(f"{tenant} {role} {group_id}: {'added' if created else 'already set'}\n")
+    return 0
+
+
+WEBHOOK_SOURCES = ("jira", "hubspot")
+MIN_WEBHOOK_SECRET = 16
+_WEBHOOK_PATH = "/api/webhooks/{source}/{key}"
+
+
+async def set_webhook_secret(
+    engine: AsyncEngine, key: bytes, tenant: str, source: str, secret: str
+) -> str | None:
+    """Seal and store the secret (a new one replaces the old); the tenant's webhook key, or None
+    for an unknown tenant. Only the owner role can write the table (migration 0058)."""
+    blob = seal(key, tenant, sealing_source(source), {"secret": secret})
+    async with engine.begin() as conn:
+        webhook_key = (
+            await conn.execute(
+                text("SELECT webhook_key FROM app.tenant WHERE tenant_id = :t"), {"t": tenant}
+            )
+        ).scalar_one_or_none()
+        if webhook_key is None:
+            return None
+        await conn.execute(
+            text(
+                "INSERT INTO app.webhook_secret (tenant_id, source, ciphertext)"
+                " VALUES (:t, :s, :c) ON CONFLICT (tenant_id, source)"
+                " DO UPDATE SET ciphertext = excluded.ciphertext, updated_at = now()"
+            ),
+            {"t": tenant, "s": source, "c": blob},
+        )
+    return str(webhook_key)
+
+
+async def _webhook_secret_set(tenant: str, source: str, secret: str) -> int:
+    settings = get_settings()
+    raw = settings.credentials_encryption_key.get_secret_value()
+    if not raw:
+        sys.stderr.write("CREDENTIALS_ENCRYPTION_KEY is not set\n")
+        return 1
+    engine = create_async_engine(settings.owner_database_url())
+    try:
+        webhook_key = await set_webhook_secret(engine, parse_key(raw), tenant, source, secret)
+    finally:
+        await engine.dispose()
+    if webhook_key is None:
+        sys.stderr.write(f"unknown tenant: {tenant}\n")
+        return 1
+    path = _WEBHOOK_PATH.format(source=source, key=webhook_key)
+    sys.stdout.write(f"secret stored for {tenant} {source}; webhook path: {path}\n")
     return 0
 
 
@@ -391,6 +443,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     set_group.add_argument("tenant")
     set_group.add_argument("role", choices=ROLES)
     set_group.add_argument("group_object_id")
+    webhook = commands.add_parser(
+        "webhook-secret", help="set the signing secret of a tenant's Jira or HubSpot webhook"
+    )
+    webhook_commands = webhook.add_subparsers(dest="action", required=True)
+    webhook_set = webhook_commands.add_parser(
+        "set", help="read the secret from stdin (one line) or make a new one with --generate"
+    )
+    webhook_set.add_argument("tenant")
+    webhook_set.add_argument("source", choices=WEBHOOK_SOURCES)
+    webhook_set.add_argument("--generate", action="store_true", help="make a random secret")
     excluded = commands.add_parser("excluded-pages", help="manage the TeamOS excluded pages")
     excluded_commands = excluded.add_subparsers(dest="action", required=True)
     import_pages = excluded_commands.add_parser(
@@ -468,6 +530,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.action == "set" and changes is None:
             return 1
         return asyncio.run(_moco_areas(args.tenant, changes))
+    if args.command == "webhook-secret":
+        if not args.tenant.strip():
+            parser.error("tenant must not be empty")
+        # Never an argument: a command line ends up in the shell history and the process list.
+        secret = secrets.token_urlsafe(32) if args.generate else sys.stdin.readline().strip()
+        if len(secret) < MIN_WEBHOOK_SECRET:
+            parser.error(f"the secret needs at least {MIN_WEBHOOK_SECRET} characters")
+        if args.generate:
+            sys.stdout.write(f"secret (shown once): {secret}\n")
+        return asyncio.run(_webhook_secret_set(args.tenant, args.source, secret))
     if args.command == "tenant-groups" and not args.group_object_id.strip():
         parser.error("group_object_id must not be empty")
     if args.command == "excluded-pages":

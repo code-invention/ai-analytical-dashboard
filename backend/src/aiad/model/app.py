@@ -33,6 +33,10 @@ class Tenant(Base):
     status: Mapped[str] = mapped_column(Text)  # onboarding | live
     is_eval: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    # Opaque path segment of the webhook URL (AIAD-200); not a secret.
+    webhook_key: Mapped[str] = mapped_column(
+        Text, server_default=text("replace(gen_random_uuid()::text, '-', '')")
+    )
 
 
 class TenantGroupMap(Base):

@@ -32,6 +32,8 @@ LOGIN_COOKIE = "__Host-aiad_login"
 NO_ACCESS_COOKIE = "__Host-aiad_noaccess"
 LOGIN_FLOW_SECONDS = 600
 PUBLIC_PATHS = frozenset({"/api/auth/login", "/api/auth/callback"})
+# The webhook route has no session: it verifies a signature instead (AIAD-200, REQ-014).
+PUBLIC_PREFIXES = ("/api/webhooks/",)
 
 
 @dataclass(frozen=True)
@@ -212,7 +214,7 @@ class SessionGuardMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
-        if not path.startswith("/api/") or path in PUBLIC_PATHS:
+        if not path.startswith("/api/") or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
             return await call_next(request)
         cookie = request.cookies.get(SESSION_COOKIE)
         info = await self._lookup(hash_session_id(cookie)) if cookie else None

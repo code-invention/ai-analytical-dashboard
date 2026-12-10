@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # Daily retention job (REQ-082, REQ-040): a limit of zero or less would delete everything.
     audit_retention_days: int = Field(365, ge=1)
     chat_retention_days: int = Field(365, ge=1)
+    # Verified webhooks (REQ-014): off by default, and always off in Dev. The public URL is the
+    # one HubSpot signs, so it comes from here and never from the Host header.
+    webhooks_enabled: bool = False
+    aiad_public_url: str = ""
+    webhook_max_body_bytes: int = Field(256 * 1024, gt=0)
     # Failed-sync alert email (REQ-063, OQ-27). Off while SMTP_HOST, ALERT_EMAIL_TO or
     # ALERT_EMAIL_FROM is empty. A blank SMTP_PORT means the default port of the mode.
     smtp_host: str = ""
@@ -75,6 +80,11 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     alert_email_to: str = ""
     alert_email_from: str = ""
+
+    @field_validator("webhooks_enabled", mode="before")
+    @classmethod
+    def _blank_flag_is_off(cls, value: object) -> object:
+        return False if isinstance(value, str) and not value.strip() else value
 
     @field_validator("ai_provider_tpm_limit", "smtp_port", mode="before")
     @classmethod
@@ -126,6 +136,16 @@ class Settings(BaseSettings):
         value = self.credentials_encryption_key.get_secret_value()
         if value:
             parse_key(value)  # refuse to start on a bad key; the message holds no key bytes
+        return self
+
+    @model_validator(mode="after")
+    def _require_webhook_settings(self) -> "Settings":
+        if not self.webhooks_enabled:
+            return self
+        if not self.credentials_encryption_key.get_secret_value():
+            raise ValueError("CREDENTIALS_ENCRYPTION_KEY must be set when WEBHOOKS_ENABLED is true")
+        if not self.aiad_public_url.startswith("https://"):
+            raise ValueError("AIAD_PUBLIC_URL must start with https:// when WEBHOOKS_ENABLED")
         return self
 
     def _url(self, role: str, password: SecretStr) -> URL:

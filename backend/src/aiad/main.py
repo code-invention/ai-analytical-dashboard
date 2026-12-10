@@ -31,6 +31,7 @@ from aiad.api.me import router as me_router
 from aiad.api.metrics import router as metrics_router
 from aiad.api.query import router as query_router
 from aiad.api.risk import router as risk_router
+from aiad.api.webhooks import router as webhooks_router
 from aiad.api.widgets import problem_details_handler
 from aiad.api.widgets import router as widgets_router
 from aiad.auth.csrf import origin_of
@@ -42,6 +43,7 @@ from aiad.config import Settings, get_settings
 from aiad.health import create_probe_engine
 from aiad.health import router as health_router
 from aiad.logging import RequestIdMiddleware, configure_logging
+from aiad.sync.credentials import parse_key
 from aiad.sync.factories import FACTORIES, ConnectorFactory
 from aiad.uploads.routes import router as uploads_router
 
@@ -91,6 +93,10 @@ def create_app(
     app.state.engine = engine
     app.state.probe_engine = probe_engine
     app.state.session_secret = secret
+    if settings.webhooks_enabled:
+        # Dev keeps the flag off, so the path stays an ordinary 404 (REQ-014).
+        app.state.webhook_key = parse_key(settings.credentials_encryption_key.get_secret_value())
+        app.include_router(webhooks_router)
     app.state.settings = settings
     app.state.connector_factories = dict(
         FACTORIES if connector_factories is None else connector_factories

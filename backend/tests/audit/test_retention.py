@@ -296,3 +296,30 @@ async def test_req082_a_failing_step_is_logged_and_the_others_still_run(
     result = await run_retention(worker, 365, 365)
     assert result["audit"] == 0
     assert _thread_rows(owner, thread) == 0  # the chat step still ran
+
+
+@pytest.mark.req("REQ-014")
+async def test_req014_the_job_also_purges_webhook_deliveries_older_than_24_hours(
+    owner: Engine, worker: AsyncEngine
+) -> None:
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.webhook_delivery (tenant_id, source, delivery_id, received_at)"
+                " VALUES (:t, 'jira', 'old', now() - interval '25 hours'),"
+                " (:t, 'jira', 'new', now() - interval '1 hour')"
+            ),
+            {"t": T1},
+        )
+    result = await run_retention(worker, 365, 365)
+    assert result["webhook_delivery"] >= 1
+    with owner.begin() as conn:
+        left = (
+            conn.execute(
+                text("SELECT delivery_id FROM app.webhook_delivery WHERE tenant_id = :t"), {"t": T1}
+            )
+            .scalars()
+            .all()
+        )
+        conn.execute(text("DELETE FROM app.webhook_delivery WHERE tenant_id = :t"), {"t": T1})
+    assert left == ["new"]

@@ -16,6 +16,16 @@ Each environment is its own Compose project with its own database, volumes, netw
 
 `IMAGE_TAG` is a 40-hex commit SHA set by the deploy script. The file fails when it is unset. The value in `.env.example` is a placeholder.
 
+## Webhooks (Staging and Production only, REQ-014)
+
+Dev keeps `WEBHOOKS_ENABLED=false`: the path answers 404. To switch webhooks on for Staging:
+
+1. Set `WEBHOOKS_ENABLED=true` and `AIAD_PUBLIC_URL` (the public https URL, which HubSpot signs; the `Host` header is never used). `CREDENTIALS_ENCRYPTION_KEY` must be set.
+2. Staging is otherwise office and VPN only (architecture section 14 item 22). Add a per-path allow for `/api/webhooks/` in the `vhost.d` file of the Staging host, so that only this path is public. The proxy file lives on the VM, not in this repository. Example for nginx-proxy: in `vhost.d/<host>_location` put a `location /api/webhooks/ { allow all; proxy_pass ...; }` block next to the existing network `allow`/`deny` lines. Do not widen any other path. The API checks the signature, so a call without a valid one gets 401.
+3. Set the secret of each tenant and source with the owner CLI. The secret is read from stdin and is never an argument: `printf '%s
+' "$SECRET" | docker compose run --rm -T -e CREDENTIALS_ENCRYPTION_KEY migrate aiad webhook-secret set <tenant> jira`, or `aiad webhook-secret set <tenant> jira --generate` to make a new one (shown once). The `migrate` container holds the owner role but not the encryption key, so `-e CREDENTIALS_ENCRYPTION_KEY` passes it from the shell of IT Operations for this one run (set it from the `.env` value without printing it). The command prints the path `/api/webhooks/<source>/<tenantKey>`. Enter that URL and the secret in Jira or HubSpot. HubSpot uses the client secret of the app as the signing secret.
+4. Replay entries live 24 hours; the daily retention job purges them.
+
 ## Checks
 
 ```
