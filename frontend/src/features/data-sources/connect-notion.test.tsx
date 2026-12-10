@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import type { Connector } from './api';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/data-sources');
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -63,6 +66,16 @@ function setup(oauthAvailable: boolean, url = '/admin/data-sources', stored = fa
   );
   return { history, tests };
 }
+
+// The first test renders the cards, opens the first dialog and runs axe on it. One warm-up pass gives that cost its
+// own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  setup(true);
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }, { timeout: 50_000 }));
+  await axe(await screen.findByRole('dialog', {}, { timeout: 50_000 }));
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-096] [REQ-089] with Notion sign-in on, "Connect with Notion" comes first and links to the API start', async () => {
   setup(true);

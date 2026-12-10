@@ -102,7 +102,8 @@ const renderHarness = () =>
 async function pickClients(...names: string[]) {
   const box = screen.getByRole('combobox', { name: 'Clients' });
   for (const name of names) {
-    await userEvent.type(box, name);
+    await userEvent.click(box);
+    await userEvent.paste(name);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await userEvent.clear(box);
   }
@@ -116,8 +117,10 @@ it('[REQ-027] sends one batched query for all widgets with the date range and tw
   expect(lastBody().globalFilters).toEqual({});
 
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
-  await userEvent.type(screen.getByLabelText('From'), '2026-10-01');
-  await userEvent.type(screen.getByLabelText('To'), '2026-10-31');
+  await userEvent.click(screen.getByLabelText('From'));
+  await userEvent.paste('2026-10-01');
+  await userEvent.click(screen.getByLabelText('To'));
+  await userEvent.paste('2026-10-31');
   await pickClients('Synthetic Client A', 'Synthetic Client B');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
@@ -142,8 +145,10 @@ it('[REQ-027] rejects a reversed range without a request', async () => {
   renderHarness();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
-  await userEvent.type(screen.getByLabelText('From'), '2026-10-31');
-  await userEvent.type(screen.getByLabelText('To'), '2026-10-01');
+  await userEvent.click(screen.getByLabelText('From'));
+  await userEvent.paste('2026-10-31');
+  await userEvent.click(screen.getByLabelText('To'));
+  await userEvent.paste('2026-10-01');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   expect(screen.getByRole('alert')).toHaveTextContent('start date must not be after');
   expect(screen.getByLabelText('From')).toBeInvalid();
@@ -234,7 +239,8 @@ it('[REQ-076] works with the keyboard only: search, arrows, pick, Escape, remove
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(lastBody().globalFilters.clientIds).toEqual([CLIENT_B]);
-});
+  // Slow by design: about 40 key presses and 12 awaited steps; 0.8 s alone, over 5 s on a busy machine.
+}, 20_000);
 
 it('[REQ-076] shows an alert when the client list fails and the date filters still work', async () => {
   clientsFetch.mockResolvedValue({

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
@@ -151,7 +151,8 @@ describe('DataTable', () => {
   });
 
   it('[REQ-025] adds the link to the page for the click and removes it, and keeps the URL for one second', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // No shouldAdvanceTime: real time that passes on a busy machine must not run the 1 s revoke timer early.
+    vi.useFakeTimers();
     apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
@@ -160,13 +161,14 @@ describe('DataTable', () => {
       attached = document.body.contains(this);
     });
     render(<DataTable data={grouped} caption="Hours" exportRequest={{ query: {}, globalFilters: {} }} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
-    await vi.waitFor(() => expect(click).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(click).toHaveBeenCalled();
     expect(attached).toBe(true);
     expect(document.querySelector('a[download]')).toBeNull();
-    vi.advanceTimersByTime(900);
+    await act(() => vi.advanceTimersByTimeAsync(900));
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(200);
+    await act(() => vi.advanceTimersByTimeAsync(200));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
     vi.useRealTimers();
     click.mockRestore();

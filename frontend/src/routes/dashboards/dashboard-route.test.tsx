@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/dashboards');
 
 afterEach(() => vi.unstubAllGlobals());
 

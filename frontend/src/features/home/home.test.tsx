@@ -5,6 +5,9 @@ import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { relativeTime } from './HomePage';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp();
 
 afterEach(() => vi.unstubAllGlobals());
 

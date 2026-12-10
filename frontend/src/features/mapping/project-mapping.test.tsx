@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/mapping/projects');
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {

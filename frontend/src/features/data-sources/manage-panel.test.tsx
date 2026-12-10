@@ -7,6 +7,9 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import type { Connector } from './api';
 import { ConnectDialog } from './ConnectDialog';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/data-sources');
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {

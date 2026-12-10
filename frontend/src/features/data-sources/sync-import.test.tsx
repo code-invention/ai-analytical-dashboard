@@ -127,10 +127,12 @@ it('[REQ-091] [REQ-076] 12 databases: the search filters by title, a live region
   expect(within(dialog).getByRole('radio', { name: /Database 2 in Team space/ })).toBeInTheDocument();
   expect(dialog.textContent).not.toMatch(/id-\d/);
   expect(within(dialog).getByRole('status')).toHaveTextContent('12 databases');
-  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Search by title' }), 'database 12');
+  await userEvent.click(within(dialog).getByRole('searchbox', { name: 'Search by title' }));
+  await userEvent.paste('database 12');
   expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
   expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 12 databases');
-  await userEvent.type(within(dialog).getByRole('searchbox'), 'zzz');
+  await userEvent.click(within(dialog).getByRole('searchbox'));
+  await userEvent.paste('zzz');
   expect(within(dialog).getByRole('status')).toHaveTextContent('No database has this title.');
 });
 
@@ -198,7 +200,8 @@ it('[REQ-091] a pasted link that opens a page shows the API message and saves no
   });
   const { dialog } = await resume('TeamOS');
   await within(dialog).findAllByRole('radio');
-  await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/page');
+  await userEvent.click(within(dialog).getByLabelText('Or paste a Notion link'));
+  await userEvent.paste('https://example.test/page');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(message)).toBeInTheDocument();
   expect(within(dialog).getByLabelText('Or paste a Notion link')).toHaveAttribute('aria-invalid', 'true');
@@ -251,7 +254,8 @@ it.each([
   setup([card('teamos')], { [LIST]: databases(2), [LINK]: ok({}, status) });
   const { dialog } = await resume('TeamOS');
   await within(dialog).findAllByRole('radio');
-  await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/x');
+  await userEvent.click(within(dialog).getByLabelText('Or paste a Notion link'));
+  await userEvent.paste('https://example.test/x');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
 });
@@ -632,7 +636,8 @@ it('[REQ-091] a source that is not connected but keeps a saved database shows th
   const opener = await screen.findByRole('button', { name: 'Connect TeamOS' });
   await userEvent.click(opener);
   const dialog = await screen.findByRole('dialog');
-  await userEvent.type(within(dialog).getByLabelText('Integration secret'), 'abc');
+  await userEvent.click(within(dialog).getByLabelText('Integration secret'));
+  await userEvent.paste('abc');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText('The access works. AIAD stored it.');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));

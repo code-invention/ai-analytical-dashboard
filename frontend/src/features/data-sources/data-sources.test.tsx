@@ -7,6 +7,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { SourceCard } from './SourceCard';
 import type { Connector } from './api';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/data-sources');
 
 afterEach(() => vi.unstubAllGlobals());
 

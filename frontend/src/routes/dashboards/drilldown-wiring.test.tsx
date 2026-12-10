@@ -5,6 +5,9 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/dashboards');
 
 const dashboard = {
   id: 'd1',

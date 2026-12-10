@@ -6,6 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { parsePageId } from '@/features/excluded-pages/api';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/excluded-pages');
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -100,7 +103,8 @@ it('[REQ-057] the list shows the page, the count and the reconciliation note, an
 it('[REQ-057] a page added by URL is posted as its ID and appears in the list', async () => {
   const fetchMock = fakeApi();
   renderPage();
-  await userEvent.type(await screen.findByLabelText('Page URL or ID'), `https://www.notion.so/team/Page-${DASHED}`);
+  await userEvent.click(await screen.findByLabelText('Page URL or ID'));
+  await userEvent.paste(`https://www.notion.so/team/Page-${DASHED}`);
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(await screen.findByText(ID)).toBeInTheDocument();
   expect(posted(fetchMock)).toEqual([{ pageId: ID }]);
@@ -111,7 +115,8 @@ it('[REQ-057] a page added by URL is posted as its ID and appears in the list', 
 it('[REQ-057] a value without a page ID shows an error and sends nothing', async () => {
   const fetchMock = fakeApi();
   renderPage();
-  await userEvent.type(await screen.findByLabelText('Page URL or ID'), 'not a page');
+  await userEvent.click(await screen.findByLabelText('Page URL or ID'));
+  await userEvent.paste('not a page');
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(screen.getByText(/not a Notion page URL or ID/)).toBeInTheDocument();
   expect(screen.getByLabelText('Page URL or ID')).toHaveAttribute('aria-invalid', 'true');
@@ -121,7 +126,8 @@ it('[REQ-057] a value without a page ID shows an error and sends nothing', async
 it('[REQ-057] a page that is already listed is reported', async () => {
   fakeApi({ post: () => Response.json({ pageId: OTHER }, { status: 200 }) });
   renderPage();
-  await userEvent.type(await screen.findByLabelText('Page URL or ID'), OTHER);
+  await userEvent.click(await screen.findByLabelText('Page URL or ID'));
+  await userEvent.paste(OTHER);
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(await screen.findByText('This page is already on the list.')).toBeInTheDocument();
 });
@@ -129,7 +135,8 @@ it('[REQ-057] a page that is already listed is reported', async () => {
 it('[REQ-057] a failed add shows an error message', async () => {
   fakeApi({ post: () => new Response(null, { status: 500 }) });
   renderPage();
-  await userEvent.type(await screen.findByLabelText('Page URL or ID'), ID);
+  await userEvent.click(await screen.findByLabelText('Page URL or ID'));
+  await userEvent.paste(ID);
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(await screen.findByText('Could not exclude the page. Try again.')).toBeInTheDocument();
 });
@@ -185,10 +192,12 @@ it('[REQ-057] the invalid-input hint goes away when the Admin edits the value', 
   fakeApi();
   renderPage();
   const field = await screen.findByLabelText('Page URL or ID');
-  await userEvent.type(field, 'nope');
+  await userEvent.click(field);
+  await userEvent.paste('nope');
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(field).toHaveAttribute('aria-invalid', 'true');
-  await userEvent.type(field, 'x');
+  await userEvent.click(field);
+  await userEvent.paste('x');
   expect(field).toHaveAttribute('aria-invalid', 'false');
   expect(screen.queryByText(/not a Notion page URL or ID/)).not.toBeInTheDocument();
 });
