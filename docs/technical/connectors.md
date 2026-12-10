@@ -72,7 +72,7 @@ The config of each source is in `app.connector.config`. The keys are top-level (
 
 | Source | Keys |
 | --- | --- |
-| All | `enabled`, `paused` (set by the pause and resume endpoints) |
+| All | `paused` (set by the pause and resume endpoints). `enabled` is not a key. It is the `enabled` column of `app.connector`. |
 | MOCO | `baseUrl`; `areas` (CLI only) |
 | Jira | `baseUrl`; `projects` (list of project keys, never TAL); `sprintField` (default `customfield_10020`) |
 | TeamOS | `projectsDatabaseId` (required for a sync); `clientsDatabaseId` (optional); `clientProperty` (default `Client`) |

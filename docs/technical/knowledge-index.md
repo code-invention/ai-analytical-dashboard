@@ -20,8 +20,8 @@ The knowledge index holds text chunks of TeamOS pages. The AI agent searches it 
 
 1. A TeamOS page changes. The sync writes a `document` event to `app.outbox_event`.
 2. The outbox dispatcher routes the event to the `index.update` job (high lane, see `connectors.md`).
-3. The job checks that the source is not paused. A paused source makes no request (REQ-095).
-4. The job reads the page from `core.document`. It splits the text into chunks.
+3. The job checks that the source is not paused. A paused source makes no request to read the page (REQ-095). A deleted or excluded page still loses its chunks.
+4. The job reads the page text live through the TeamOS connector (`live_lookup`). AIAD does not store a copy of the text. The job takes the tags (document ID, client, project, edit date) from `core.document`. It splits the text into chunks.
 5. The job embeds the chunks in batches of 64 with `AI_EMBEDDING_MODEL`.
 6. The job replaces the chunks of the page in one transaction. A failed embedding keeps the old chunks.
 
@@ -82,4 +82,6 @@ The agent tool `search_knowledge` calls `search()`. The answer shows the source 
 - Page text may name client contacts. The index holds that text (`architecture.md`, section 9, TeamOS rows).
 - The embedding input goes to the OpenAI EU endpoint. The calls use `store=false` (ADR-005).
 - The log line `teamos_page_indexed` holds the tenant ID, the chunk count and a truncation flag. It holds no page text.
-- Excluded pages and deleted pages leave the index with the nightly reconcile (REQ-009, REQ-057).
+- A deleted page or an excluded page loses its chunks at once. The `index.update` job deletes them on a `deleted` event, or when the page is excluded at the time the job runs.
+- Adding an excluded page queues a reconcile job at once (`backend/src/aiad/admin/excluded_pages.py`). The reconcile removes the data already stored for the page.
+- The nightly reconcile is the backstop (REQ-009, REQ-057).

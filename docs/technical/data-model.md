@@ -3,7 +3,9 @@
 This page lists every schema, table, view and function of AIAD. It describes the database after migration 0057.
 
 - **Source of truth:** `backend/migrations/versions/` (0001 to 0057) and `backend/src/aiad/model/`.
-- **Personal data:** the column list is in `backend/tests/compliance/pii_columns.yaml`. The PII inventory is in `docs/architecture.md`, section 9.
+- **Inventory of record:** `docs/architecture.md`, section 9, is the PII inventory of record. The "Personal data" column in each table follows it.
+- **Source IDs:** a source ID counts as personal data only when it links to a person.
+- **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
 - **Pending merges:** migration 0056 (AIAD-211) and migration 0057 (AIAD-227) add two tables and one view. They are marked in the tables below.
 
@@ -29,24 +31,24 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 
 | Table | Holds | Filled by (development) | Personal data |
 | --- | --- | --- | --- |
-| `core.client` | Clients. Registry rows have `source = 'aiad'`. | Registry API; MOCO clients (off by default); TeamOS | No (name reviewed) |
+| `core.client` | Clients. Registry rows have `source = 'aiad'`. | Registry API; MOCO clients (off by default); TeamOS | Yes (`name` may name a person, for example a sole trader) |
 | `core.project` | Projects, TeamOS text sections and team. | Registry API; MOCO projects (off); Jira; TeamOS | Yes (`overview`, `success_criteria`, `business_value`, `team`) |
 | `core.task` | Tasks. Time entries store ID and name only. | MOCO projects (off); MOCO time entries | No (name reviewed) |
 | `core.person` | People. | MOCO users; people matching | Yes (`name`, `email`, `role`) |
 | `core.person_identity` | Source IDs and email of each person. | MOCO users; Jira; manual override | Yes (`email`) |
 | `core.team` | Teams. | MOCO users | No (name reviewed) |
-| `core.team_member` | Team membership links. | MOCO users | No |
-| `core.employment_contract` | Target hours per person. | MOCO employments (off by default) | No |
-| `core.absence` | Absence dates. Only "absent" is stored. | MOCO absences | No |
-| `core.time_entry` | Date, hours, billable flag, person, project and task IDs. | MOCO time entries | No |
+| `core.team_member` | Team membership links. | MOCO users | Yes (linked to a person via `person_id`) |
+| `core.employment_contract` | Target hours per person. | MOCO employments (off by default) | Yes (linked to a person via `person_id`) |
+| `core.absence` | Absence dates. Only "absent" is stored. | MOCO absences | Yes (linked to a person via `person_id`) |
+| `core.time_entry` | Date, hours, billable flag, person, project and task IDs. | MOCO time entries | Yes (linked to a person via `person_id`) |
 | `core.budget` | Project budget. | MOCO projects (off) | No |
 | `core.invoice` | Invoices. | MOCO invoices (off; parked) | No |
 | `core.planned_billing` | Planned billing per month. | MOCO planned billing (off) | No |
 | `core.internal_cost_rate` | Internal cost per hour. Management only. | MOCO cost rates (off) | Yes (`hourly_cost`) |
 | `core.company` | Companies (HubSpot). | Not written on development (see note) | No (name reviewed) |
-| `core.deal` | Deals and owner link (HubSpot). | Not written on development (see note) | No (name reviewed) |
+| `core.deal` | Deals and owner link (HubSpot). | Not written on development (see note) | Yes (linked to a person via `owner_id`) |
 | `core.sprint` | Jira sprints. | Jira | No (name reviewed) |
-| `core.issue` | Jira issues. | Jira | No |
+| `core.issue` | Jira issues. | Jira | Yes (linked to a person via `assignee_id`) |
 | `core.issue_status_change` | Status history of each issue. | Jira | No |
 | `core.document` | TeamOS page metadata. | TeamOS | Yes (`title`) |
 | `core.document_chunk` | Text chunks, embedding (`vector(1536)`), full-text `tsvector`. | Knowledge index | Yes (`content`, `embedding`, `tsv`) |
@@ -61,35 +63,35 @@ Functions that write `core` on behalf of an Admin are in section 7.
 
 ## 4. Tables in `app`
 
-| Table | Holds | Migration |
-| --- | --- | --- |
-| `app.tenant` | Tenants and their status (`onboarding` or `live`). | 0002 |
-| `app.tenant_group_map` | Entra group object ID to tenant and role. | 0002 |
-| `app.user_account` | App users: Entra object ID, name, email, roles. | 0002 |
-| `app.web_session` | Hashed session IDs, user, active tenant, timestamps. | 0002 |
-| `app.connector` | Source configuration (`config` JSONB, which holds the enabled and paused flags). | 0008 |
-| `app.sync_cursor` | Backfill checkpoint per source and entity. | 0008 |
-| `app.sync_run` | Run log: kind, status, times, counts, error class. | 0008 |
-| `app.source_budget` | Request budget per tenant and source. | 0009 |
-| `app.job` | Job queue (lanes `high` and `low`, dedupe key, run-after time). | 0010 |
-| `app.connector_credential` | Encrypted source access (`kind` `api_key` or `oauth`). | 0011 |
-| `app.outbox_event` | Events written with each data change, read by the dispatcher. | 0012 |
-| `app.excluded_page` | TeamOS pages that the sync skips. | 0013 |
-| `app.metric_definition` | Metric versions with status and approver. | 0016 |
-| `app.audit_event` | One row per AI step, admin change and similar action. | 0025 |
-| `app.dashboard` | Dashboards (title, owner). | 0026 |
-| `app.dashboard_share` | Dashboard shares with Management users. | 0026 |
-| `app.widget` | Widget specs (JSONB) on a dashboard. | 0026 |
-| `app.chat_session` | Chat sessions and titles. | 0028 |
-| `app.ai_cap` | Monthly AI cost cap per tenant. | 0029 |
-| `app.eval_case` | Evaluation questions, expected values and rubrics. | 0034 |
-| `app.eval_run` | Evaluation results (pass or fail, latency, tokens, cost). | 0034 |
-| `app.widget_proposal` | AI widget proposals with spec hash and status. | 0035 |
-| `app.upload` | Upload record: file name, column mapping, storage name. | 0049 |
-| `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes). | 0052 |
-| `app.alert_log` | Last alert per tenant and source (error class only). | 0055 |
-| `app.onboarding_checklist` | Onboarding items per tenant (contact, sources, review). | 0056 (AIAD-211) |
-| `app.risk_threshold` | Overdue and sprint-completion thresholds per tenant. | 0057 (AIAD-227) |
+| Table | Holds | Migration | Personal data |
+| --- | --- | --- | --- |
+| `app.tenant` | Tenants and their status (`onboarding` or `live`). | 0002 | No (name reviewed) |
+| `app.tenant_group_map` | Entra group object ID to tenant and role. | 0002 | No |
+| `app.user_account` | App users: Entra object ID, name, email, roles. | 0002 | Yes (name, email, Entra object ID) |
+| `app.web_session` | Hashed session IDs, user, active tenant, timestamps. | 0002 | Yes (`user_id`, linked to a user) |
+| `app.connector` | Source configuration. `enabled` is a column. The `config` JSONB holds `paused` and the source keys. | 0008 | No |
+| `app.sync_cursor` | Backfill checkpoint per source and entity. | 0008 | No |
+| `app.sync_run` | Run log: kind, status, times, counts, error class. | 0008 | No (error text reviewed) |
+| `app.source_budget` | Request budget per tenant and source. | 0009 | No |
+| `app.job` | Job queue (lanes `high` and `low`, dedupe key, run-after time). | 0010 | No (payload reviewed) |
+| `app.connector_credential` | Encrypted source access (`kind` `api_key` or `oauth`). | 0011 | No (encrypted secret) |
+| `app.outbox_event` | Events written with each data change, read by the dispatcher. | 0012 | No (IDs and event type only) |
+| `app.excluded_page` | TeamOS pages that the sync skips. | 0013 | Yes (`title`, may name a person) |
+| `app.metric_definition` | Metric versions with status and approver. | 0016 | Yes (approver and creator names) |
+| `app.audit_event` | One row per AI step, admin change and similar action. | 0025 | Yes (user, input summary with question text) |
+| `app.dashboard` | Dashboards (title, owner). | 0026 | Yes (`title`, may name a person; owner linked to a user) |
+| `app.dashboard_share` | Dashboard shares with Management users. | 0026 | Yes (`user_id`, linked to a user) |
+| `app.widget` | Widget specs (JSONB) on a dashboard. | 0026 | No (`created_by` reviewed) |
+| `app.chat_session` | Chat sessions and titles. | 0028 | Yes (`title`) |
+| `app.ai_cap` | Monthly AI cost cap per tenant. | 0029 | No |
+| `app.eval_case` | Evaluation questions, expected values and rubrics. | 0034 | Yes (question, expected value, rubric) |
+| `app.eval_run` | Evaluation results (pass or fail, latency, tokens, cost). | 0034 | Yes (`answer_text`, not stored for the management set) |
+| `app.widget_proposal` | AI widget proposals with spec hash and status. | 0035 | Yes (`user_id`, linked to a user) |
+| `app.upload` | Upload record: file name, column mapping, storage name. | 0049 | Yes (`file_name`, `mapping`) |
+| `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes). | 0052 | Yes (hashed session ID; see section 9) |
+| `app.alert_log` | Last alert per tenant and source (error class only). | 0055 | No |
+| `app.onboarding_checklist` | Onboarding items per tenant (contact, sources, review). | 0056 (AIAD-211) | To check when 0056 merges (the contact item may name a person) |
+| `app.risk_threshold` | Overdue and sprint-completion thresholds per tenant. | 0057 (AIAD-227) | No |
 
 ## 5. Tables in `agent`
 
