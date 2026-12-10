@@ -392,6 +392,8 @@ paths:
       tags: [query]
       summary: CSV export of a table widget with formula escaping (REQ-025)
       description: >
+        The file holds all rows of the query that match the filters, not one page. Grouping does not
+        change it. Text cells that start with = + - @ tab or CR get a leading apostrophe.
         A query with `dataset` returns 422: a dataset query cannot be exported.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
@@ -417,9 +419,6 @@ paths:
                     column: { type: string, minLength: 1, maxLength: 64, description: Name of a result column }
                     direction: { type: string, enum: [asc, desc], default: asc }
               required: [query]
-      description: >
-        The file holds all rows of the query that match the filters, not one page. Grouping does not
-        change it. Text cells that start with = + - @ tab or CR get a leading apostrophe.
       responses:
         "200":
           description: CSV file
@@ -700,7 +699,7 @@ paths:
     parameters: [{ name: projectId, in: path, required: true, schema: { type: string, format: uuid } }]
     put:
       tags: [clients]
-      summary: Set a project's margin target (Management)
+      summary: Set a project's margin target (Management). Not built on development; the margin rules are deferred.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -1020,7 +1019,7 @@ paths:
                 properties:
                   reconcileQueued: { type: boolean }
         "404": { description: Unknown source }
-        "422": { description: A key is invalid for this source, or a project key is TAL or malformed }
+        "422": { description: 'A key is invalid for this source, or a project key is TAL or malformed' }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     delete:
@@ -1135,7 +1134,7 @@ paths:
         setting, never from the request. The browser never receives a token.
       responses:
         "302": { description: Redirect to the Notion authorize page }
-        "404": { description: One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.") }
+        "404": { description: 'One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.")' }
   /api/admin/connectors/teamos/oauth/callback:
     get:
       tags: [admin-connectors]
@@ -1154,7 +1153,7 @@ paths:
         - { name: code, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
-        "303": { description: Redirect to the dialog (step 2 on success, step 1 otherwise) }
+        "303": { description: 'Redirect to the dialog (step 2 on success, step 1 otherwise)' }
         "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
@@ -1188,7 +1187,7 @@ paths:
                 type: object
                 properties:
                   queued: { type: boolean }
-        "409": { description: No credentials saved, the source is paused (resume it first), or startNow on a running backfill or a source with a successful backfill }
+        "409": { description: 'No credentials saved, the source is paused (resume it first), or startNow on a running backfill or a source with a successful backfill' }
         "422": { description: startNow with a kind other than backfill }
   /api/admin/connectors/first-import-window:
     get:
@@ -1234,7 +1233,7 @@ paths:
                         stored: { type: integer }
                         toDelete: { type: integer }
         "403": { description: The caller is not an Admin }
-        "404": { description: Unknown source, no reconcile run, or the newest run did not stop }
+        "404": { description: 'Unknown source, no reconcile run, or the newest run did not stop' }
   /api/admin/connectors/{source}/reconcile/confirm:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     post:
@@ -1264,8 +1263,8 @@ paths:
                 properties:
                   queued: { type: boolean }
         "403": { description: The caller is not an Admin }
-        "404": { description: Unknown source, or no such reconcile run in this tenant and source }
-        "409": { description: The run is not the newest stopped reconcile, a reconcile is already queued, no credentials are saved, or the source is paused }
+        "404": { description: 'Unknown source, or no such reconcile run in this tenant and source' }
+        "409": { description: 'The run is not the newest stopped reconcile, a reconcile is already queued, no credentials are saved, or the source is paused' }
         "422": { description: The body is not valid }
   /api/admin/connectors/jira/projects:
     get:
@@ -1285,9 +1284,9 @@ paths:
                     name: { type: string }
                     selected: { type: boolean }
                     selectable: { type: boolean }
-        "409": { description: No credentials saved for Jira, or the stored Jira config is invalid }
+        "409": { description: 'No credentials saved for Jira, or the stored Jira config is invalid' }
         "502": { description: The project list could not be read }
-        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/teamos/databases:
     get:
       tags: [admin-connectors]
@@ -1314,7 +1313,7 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { description: No credentials saved for TeamOS }
         "502": { description: The list could not be read }
-        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/teamos/resolve-link:
     post:
       tags: [admin-connectors]
@@ -1354,7 +1353,7 @@ paths:
                   failureClass: { type: string, enum: [not_notion_link, not_a_database, not_readable, access_rejected, excluded_page] }
                   message: { type: string }
         "502": { description: The database could not be read }
-        "503": { description: Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/sync-runs:
     get:
       tags: [admin-connectors]
@@ -1588,8 +1587,7 @@ paths:
                         group: { type: string }
                         selected: { type: boolean }
                         hint:
-                          nullable: true
-                          type: object
+                          type: [object, "null"]
                           properties:
                             kind: { type: string, enum: [lookalike, existing_client] }
                             name: { type: string, description: The selected record of the group (lookalike) }
@@ -1650,7 +1648,7 @@ paths:
       responses:
         "204": { description: Changed }
         "403": { $ref: "#/components/responses/Problem" }
-        "404": { description: Unknown, of another tenant, or not an AIAD record }
+        "404": { description: 'Unknown, of another tenant, or not an AIAD record' }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
@@ -1661,7 +1659,7 @@ paths:
       responses:
         "204": { description: Deleted }
         "403": { $ref: "#/components/responses/Problem" }
-        "404": { description: Unknown, of another tenant, or not an AIAD record }
+        "404": { description: 'Unknown, of another tenant, or not an AIAD record' }
   /api/admin/registry/{entityType}/{recordId}/links:
     parameters:
       - { $ref: "#/components/parameters/RegistryType" }
@@ -1711,7 +1709,7 @@ paths:
                   properties:
                     id: { type: string, format: uuid }
                     name: { type: string }
-                    email: { type: string, nullable: true }
+                    email: { type: [string, "null"] }
                     sources: { type: array, items: { type: string }, description: Sources of the person's identities }
   /api/admin/people/{personId}/identities:
     parameters: [{ name: personId, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -1787,10 +1785,10 @@ paths:
                     properties:
                       tokens: { type: integer }
                       costUsd: { type: number }
-                      monthlyTokenCap: { type: integer, nullable: true }
-                      monthlyCostCapUsd: { type: number, nullable: true }
-                      shareOfTokenCap: { type: number, nullable: true }
-                      shareOfCostCap: { type: number, nullable: true }
+                      monthlyTokenCap: { type: [integer, "null"] }
+                      monthlyCostCapUsd: { type: [number, "null"] }
+                      shareOfTokenCap: { type: [number, "null"] }
+                      shareOfCostCap: { type: [number, "null"] }
         "403": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/admin/ai-caps:
@@ -1851,7 +1849,7 @@ paths:
                     items: { $ref: "#/components/schemas/AuditEvent" }
                   nextCursor: { type: [string, "null"] }
         "403": { $ref: "#/components/responses/Problem" }
-        "422": { description: A filter, the limit or the cursor is not valid }
+        "422": { description: 'A filter, the limit or the cursor is not valid' }
 
   /api/admin/onboarding-checklist:
     get:
@@ -1884,7 +1882,7 @@ paths:
       - { name: tenantKey, in: path, required: true, schema: { type: string } }
     post:
       tags: [webhooks]
-      summary: Verified source webhook; queues a fetch job (REQ-014, Could)
+      summary: Verified source webhook; queues a fetch job (REQ-014, Could). Not built on development.
       description: >-
         No session. The server checks the signature header of the source instead.
         Jira sends X-Hub-Signature. HubSpot sends X-HubSpot-Signature-v3 and
@@ -2294,8 +2292,8 @@ components:
               name: { type: string }
               type: { type: string }
         rows: { type: array, items: { type: array, items: {} } }
-        totalRows: { type: integer, description: Rows that match the filter, all pages }
-        truncated: { type: boolean, description: True when rows holds only the first 1,000 }
+        totalRows: { type: integer, description: 'Rows that match the filter, all pages' }
+        truncated: { type: boolean, description: 'True when rows holds only the first 1,000' }
         compareRows:
           type: [array, "null"]
           items: { type: array, items: {} }
