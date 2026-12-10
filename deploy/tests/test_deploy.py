@@ -490,6 +490,29 @@ def test_req_064_prod_collects_no_tenant_data_worker_status_or_eval(env):
     assert "t1" not in proc.stdout
 
 
+GATE_RE = r"^status:[[:space:]]*approved[[:space:]]*(#.*)?$"
+PROD_WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / ("deploy-" + "prod.yml")
+
+
+@pytest.mark.req("REQ-064")
+def test_req_064_gate_regex_is_the_one_in_the_workflow_and_matches_the_gate_file_format():
+    text = PROD_WORKFLOW.read_text()
+    assert text.count(f"'{GATE_RE}'") == 2
+    gate3 = (Path(__file__).resolve().parents[2] / "project" / "decisions" / "gate-3.md").read_text()
+    line = next(x for x in gate3.splitlines() if x.startswith("status:"))
+
+    def accepts(candidate):
+        return subprocess.run(
+            ["grep", "-Eq", GATE_RE], input=candidate, text=True, check=False
+        ).returncode == 0
+
+    assert accepts("status: approved       # pending | approved | rejected")
+    assert accepts("status: approved")
+    assert accepts(line) == ("approved" in line.split("#")[0])
+    for bad in ["status: approved-pending", "status: approvedX", "status: pending # approved", "status: rejected"]:
+        assert not accepts(bad), bad
+
+
 @pytest.mark.req("REQ-064")
 def test_req_064_prod_without_the_override_file_exits_2_without_docker(env):
     production(env, with_override=False)
