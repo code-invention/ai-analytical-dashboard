@@ -142,7 +142,7 @@ async function renderAt(path: string, roles = ["management"]) {
 }
 
 describe("sidebar", () => {
-  it("[REQ-083] lists the seven pages for Management and marks only the current one", async () => {
+  it("[REQ-083] lists the eight pages for Management and marks only the current one", async () => {
     await renderAt("/metrics");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -153,6 +153,7 @@ describe("sidebar", () => {
       "Metrics",
       "Chat",
       "Clients",
+      "Upload data",
     ]);
     const current = within(nav).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
     expect(current.map((l) => l.textContent)).toEqual(["Metrics"]);
