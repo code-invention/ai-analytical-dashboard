@@ -2,7 +2,7 @@
 key: AIAD-438
 type: task
 title: "Table widgets: use the server-side sort, filter and paging for large results"
-status: in_review
+status: done
 parent: AIAD-37
 labels:
   - frontend
@@ -46,3 +46,5 @@ Note (2026-12-09, orchestrator): the server mode reuses the sort and filter rule
 - 2026-12-10 (frontend-engineer): Design compared (Tech Lead rule 2026-12-10): Artifact 920e08f9 files project/States.dc.html (disabled input: bg-subtle, text-disabled, border-subtle, not-allowed; loading shows aria-busy), project/Dashboards.dc.html (table widget: header, row height, mono numbers, pager), project/Components.dc.html (read; saved locally, table and pager already match the existing components). Server mode uses the same controls as browser mode; only the disabled Group by select follows the States disabled input.
 - 2026-12-10 (frontend-engineer): in_progress -> in_review
 - 2026-12-10 (frontend-engineer): Design files compared (Artifact 920e08f9-fe34-4451-9daf-0bf1f21bceb7): project/States.dc.html (disabled input, error alert, loading), project/Dashboards.dc.html (table widget), project/Components.dc.html (table 38px header, 44px rows, numbered pager). Difference kept on purpose: the widget table has 44px header rows and a Previous/Next pager from AIAD-192; the pager and row sizes are out of scope for AIAD-438. Error state uses the existing ErrorState component (matches the States error alert).
+- 2026-12-10 (orchestrator): Bot review APPROVE on 59bb27b1 (PR #397, review 2). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) the decisions of AIAD-437 (large = more than 1,000 rows; table parameters in the request item; no grouping in server mode); (2) one PR of about 626 changed lines (about 260 are re-indentation inside the error branch). After the Tech Lead decision of 2026-12-10 the design was checked against the design Artifact (States, Dashboards, Components). Tech Lead check line: in server mode the screen order and filter matching can differ from the CSV export (AIAD-436 follow-up).
+- 2026-12-10 (orchestrator): in_review -> done
