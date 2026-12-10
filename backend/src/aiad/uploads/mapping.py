@@ -17,6 +17,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Literal
+from uuid import UUID
 
 import structlog
 from openpyxl import load_workbook
@@ -266,6 +267,8 @@ class ConfirmColumn(BaseModel):
 class ConfirmBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     columns: list[ConfirmColumn] = Field(min_length=1, max_length=MAX_COLUMNS)
+    # An existing dataset to replace (REQ-048); without it the confirm creates a new dataset.
+    replaceDatasetId: UUID | None = None  # noqa: N815
 
 
 def check_confirm(body: ConfirmBody, width: int) -> str | None:
@@ -317,21 +320,30 @@ def _convert(value: Any, kind: ColumnType) -> Any:
             return value.date().isoformat()
         if isinstance(value, date):
             return value.isoformat()
-        text = str(value).strip()
-        for pattern in ("%Y-%m-%d", "%d.%m.%Y"):
-            try:
-                return datetime.strptime(text[:10], pattern).date().isoformat()
-            except ValueError:
-                continue
-        return None
+        match = _DATE.fullmatch(str(value).strip())
+        if match is None:
+            return None
+        pattern = "%Y-%m-%d" if match["iso"] else "%d.%m.%Y"
+        return datetime.strptime(match["iso"] or match["de"], pattern).date().isoformat()
     return _number(value, kind)
+
+
+_TIME = r"(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?"
+_DATE = re.compile(
+    rf"(?:(?P<iso>[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})|(?P<de>[0-9]{{2}}\.[0-9]{{2}}\.[0-9]{{4}})){_TIME}"
+)
+_THOUSANDS = re.compile(r"[+-]?[0-9]{1,3}(?:[,.][0-9]{3})+")
+MAX_NUMBER_CHARS = 64  # checked before any conversion: a long digit string is never a number
+INT64 = 2**63
 
 
 def _decimal(value: Any) -> Decimal | None:
     """A finite Decimal, or None. `_` is refused; `3,5` counts as 3.5 when there is no dot."""
     text = repr(value) if isinstance(value, float) else str(value).strip()
-    if "_" in text or ("," in text and "." in text):
+    if len(text) > MAX_NUMBER_CHARS or "_" in text or ("," in text and "." in text):
         return None
+    if isinstance(value, str) and _THOUSANDS.fullmatch(text):
+        return None  # 1,000 and 1.000 are ambiguous: a thousands separator or a decimal mark
     try:
         number = Decimal(text.replace(",", "."))
     except InvalidOperation:
@@ -340,19 +352,27 @@ def _decimal(value: Any) -> Decimal | None:
 
 
 def _number(value: Any, kind: ColumnType) -> int | float | None:
+    """An integer stays exact inside the signed 64-bit range; a number is a double."""
     if kind == "integer":
-        if not isinstance(value, float) and "_" not in str(value):
+        if not isinstance(value, float) and len(str(value)) <= MAX_NUMBER_CHARS:
             try:
-                return int(str(value).strip())  # exact, no float round trip
+                if "_" not in str(value):
+                    return _int64(int(str(value).strip()))  # exact, no float round trip
             except ValueError:
                 pass
         number = _decimal(value)
-        return int(number) if number is not None and number == number.to_integral_value() else None
+        if number is None or number.adjusted() > 18 or number != number.to_integral_value():
+            return None
+        return _int64(int(number))
     number = _decimal(value)
-    if number is None:
+    if number is None or number.adjusted() > 308:  # cannot be a finite double
         return None
     result = float(number)
     return result if abs(result) != float("inf") else None
+
+
+def _int64(number: int) -> int | None:
+    return number if -INT64 <= number < INT64 else None
 
 
 def iter_rows(

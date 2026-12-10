@@ -101,6 +101,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # OAuth ciphertext without `kind` would look like an API key; remove it before the column goes.
+    op.execute("DELETE FROM app.connector_credential WHERE kind = 'oauth'")
     op.execute(f"DROP FUNCTION IF EXISTS {_PURGE}")
     op.execute(f"DROP FUNCTION IF EXISTS {_STORE}")
     op.execute(f"DROP TABLE IF EXISTS {_STATE}")

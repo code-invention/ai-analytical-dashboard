@@ -43,3 +43,21 @@ export const listStrings = {
   loadFailedBody: 'Check your connection and try again.',
   count: (n: number) => `${n} ${n === 1 ? 'dashboard' : 'dashboards'}`,
 };
+
+// Drill-down panel copy (REQ-028).
+export const drillStrings = {
+  title: (widget: string) => `Records: ${widget}`,
+  close: 'Close records panel',
+  loading: 'Loading the records',
+  emptyTitle: 'No records',
+  emptyDescription: 'No records match this value and the filters.',
+  errorTitle: 'Could not load the records',
+  errorDescription: 'The query failed. Try again.',
+  forbidden: 'Only Management users can open the records.',
+  notPossible: 'Drill-down is not possible for this widget.',
+  truncated: (limit: number) => `Showing the first ${limit} records. Narrow the filters to see the rest.`,
+  clientLink: 'Open Client 360',
+  showRecords: (label: string) => `Show records for ${label}`,
+  valuesLabel: 'Show the records of a value',
+  openClient: (label: string) => `Open Client 360 for ${label}`,
+};

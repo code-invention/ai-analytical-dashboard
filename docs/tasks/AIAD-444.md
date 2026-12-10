@@ -28,6 +28,7 @@ One command runs a dry backup and restore against a real `pgvector/pgvector:pg16
 ## Constraints
 - Synthetic data only (ADR-008, REQ-078). The repository is public: no real host, bucket, key, tenant, client or person name, no ID and no secret in the script, the docs, this PR or a log.
 - No change to the behaviour of `backup.sh` or `restore.sh`. If the dry run finds a defect, write it in the PR body and tell the Orchestrator; a fix is a separate bug.
+- Decision 2026-12-09 (Orchestrator under the standing instruction of the Tech Lead, `docs/plan.md`; not a decision that the Tech Lead took in person): the dry run found a defect. `restore.sh` cannot restore the current schema, because `pg_restore` cannot set the owner of the curated views. The fix is the separate bug AIAD-458. This task merges with the dry run that fails at step 5 on record. "Done when" item 1 (the restore has the same tables and row counts) and the end-to-end check move to AIAD-458, whose acceptance check is a passing `bash deploy/tests/dry-restore.sh`. All other "Done when" items stay with this task.
 - Run it on a machine with Docker. Do not run it on the Dev VM: `restore.sh` refuses while Dev runs, and the Dev stack must keep running.
 - No new runtime dependency; test images only, with permissive licences (no GPL-3.0, AGPL-3.0 or SSPL).
 - One PR into `development`, Conventional Commits (`test(deploy): …`), under 400 changed lines.
