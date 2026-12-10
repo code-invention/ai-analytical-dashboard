@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { parsePageId, useExcludedPages, useExcludePage, useRemovePage } from './api';
 import { excludedStrings as s } from './strings';
 
@@ -178,9 +178,5 @@ function Screen({ tenantId }: { tenantId: string }) {
 }
 
 export function ExcludedPages({ tenantId }: { tenantId: string }) {
-  return (
-    <ToastProvider>
-      <Screen tenantId={tenantId} />
-    </ToastProvider>
-  );
+  return <Screen tenantId={tenantId} />;
 }

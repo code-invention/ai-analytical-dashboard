@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { ApiError } from './api';
 import { useSetIdentities, useUnmatchedPeople, type Identity, type UnmatchedPerson } from './people-api';
 import { mappingStrings as m, peopleStrings as s } from './strings';
@@ -22,11 +22,7 @@ const SOURCES = [
 const sourceName = (key: string) => SOURCES.find((x) => x.key === key)?.name ?? m.source(key);
 
 export function PeopleMapping() {
-  return (
-    <ToastProvider>
-      <PeopleMappingScreen />
-    </ToastProvider>
-  );
+  return <PeopleMappingScreen />;
 }
 
 function PeopleMappingScreen() {
