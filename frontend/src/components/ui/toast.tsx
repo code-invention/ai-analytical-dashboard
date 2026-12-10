@@ -55,15 +55,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div ref={regionRef} className="fixed bottom-4 right-4 z-50 flex w-[24rem] flex-col gap-2">
-        {/* Live regions stay mounted, so a screen reader announces the toasts added to them (WCAG 4.1.3). */}
-        <div role="status" aria-label={strings.toastRegionStatus} className="flex flex-col gap-2">
+        {/* The groups stay mounted and empty. Only a shown toast has role status or alert (WCAG 4.1.3), so a page alert stays unique. */}
+        <div role="group" aria-label={strings.toastRegionStatus} className="flex flex-col gap-2">
           {toasts
             .filter((t) => t.kind === 'success')
             .map((t) => (
               <Toast key={t.id} toast={t} onClose={remove} />
             ))}
         </div>
-        <div role="alert" aria-label={strings.toastRegionAlert} className="flex flex-col gap-2">
+        <div role="group" aria-label={strings.toastRegionAlert} className="flex flex-col gap-2">
           {toasts
             .filter((t) => t.kind === 'error')
             .map((t) => (
@@ -108,6 +108,7 @@ function Toast({ toast, onClose }: { toast: ToastItem; onClose: (id: number) => 
 
   return (
     <div
+      role={kind === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => set(hovered, true)}
       onMouseLeave={() => set(hovered, false)}
       onFocus={() => set(focused, true)}

@@ -181,16 +181,16 @@ function ToastButtons() {
 }
 
 describe('Toast', () => {
-  it('[REQ-076] the two live regions stay mounted, one each, with a name', () => {
+  it('[REQ-076] the two toast groups stay mounted, one each, with a name and no live role', () => {
     render(
       <ToastProvider>
         <ToastButtons />
       </ToastProvider>,
     );
-    expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByRole('status', { name: 'Notifications' })).toBeEmptyDOMElement();
-    expect(screen.getByRole('alert', { name: 'Alerts' })).toBeEmptyDOMElement();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Notifications' })).toBeEmptyDOMElement();
+    expect(screen.getByRole('group', { name: 'Alerts' })).toBeEmptyDOMElement();
   });
 
   it('[REQ-076] an error toast has role alert and stays until closed', () => {
@@ -206,7 +206,8 @@ describe('Toast', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
     expect(screen.queryByText('Failed')).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Alerts' })).toBeInTheDocument();
   });
 
   it('[REQ-076] a success toast has role status and hides after 8 s', () => {
@@ -222,7 +223,8 @@ describe('Toast', () => {
     expect(screen.getByText('Saved')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(200));
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Notifications' })).toBeInTheDocument();
   });
 
   it('[REQ-076] hover and focus pause the success timer, leaving resumes it', () => {

@@ -233,10 +233,10 @@ it("[REQ-076] the toast of the shell stays after the Admin goes back to Data sou
   expect(await screen.findAllByText(summary)).toHaveLength(2);
   await userEvent.click(screen.getByRole("link", { name: "Back to Data sources" }));
   expect(await screen.findByRole("heading", { name: "Data sources", level: 1 })).toBeInTheDocument();
-  const toast = within(screen.getByRole("status", { name: "Notifications" }));
+  const toast = within(screen.getByRole("group", { name: "Notifications" }));
   expect(toast.getByText(summary)).toBeInTheDocument();
-  expect(screen.getAllByRole("status", { name: "Notifications" })).toHaveLength(1);
-  expect(screen.getAllByRole("alert", { name: "Alerts" })).toHaveLength(1);
+  expect(screen.getAllByRole("group", { name: "Notifications" })).toHaveLength(1);
+  expect(screen.getAllByRole("group", { name: "Alerts" })).toHaveLength(1);
 });
 
 it("[REQ-093] the main action is off with no selection, and a failed call shows an error toast", async () => {
