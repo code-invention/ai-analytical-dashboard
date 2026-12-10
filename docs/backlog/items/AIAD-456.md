@@ -1,40 +1,52 @@
 ---
 key: AIAD-456
 type: bug
-title: Flaky local Vitest files outside the AIAD-342 scope (data sources,
-  metrics, excluded pages, personal dashboards, WidgetRenderer)
-status: backlog
+title: Make the full Vitest suite stable under load
+status: ready
 parent: AIAD-358
 labels:
   - frontend
   - risk:low
+  - sprint-3
 estimate: M
+rank: 3410
 ---
-Environment: local `npm test --prefix frontend` on a loaded Windows host (other agents run test suites at the same time); `development` after PR #368. CI does not show these failures.
+Environment: local `npx vitest run` in `frontend/` on a loaded Windows host (other agents run test suites at the same time); `development` after PR #356 (AIAD-342, merge 7025f4fe). CI does not show these failures.
+
+Brief: [docs/tasks/AIAD-456.md](../../tasks/AIAD-456.md) · Sprint: 3 (planner round 3, 2026-12-10) · Branch: `fix/AIAD-456-vitest-suite-under-load`
 
 ## Steps to reproduce
-1. Run the full Vitest suite while other test suites run on the machine.
-2. Run `npx vitest run src/features/data-sources/review-clients.test.tsx` alone on the same loaded machine.
+1. Start another heavy process on the machine (for example a second full Vitest run).
+2. In `frontend/`, run `for i in $(seq 1 10); do npx vitest run; done`.
+3. Count the failed tests per run.
 
 ## Expected / Actual
-Expected: each test passes under load with the default limits (no global timeout change; the AIAD-342 brief forbids it).
-Actual:
-- Full runs before the AIAD-342 fix failed in `connect-dialog.test.tsx`, `review-clients.test.tsx`, `manage-panel.test.tsx` (all in `frontend/src/features/data-sources/`), `frontend/src/features/metrics/metrics.test.tsx`, `frontend/src/routes/admin/excluded-pages.test.tsx`, `frontend/src/features/dashboards/personal-dashboards.test.tsx` and `frontend/src/widgets/WidgetRenderer.test.tsx`, with "Unable to find ..." after 1 s or "Test timed out in 5000ms" (PR #356 body and review finding 1).
-- `review-clients.test.tsx`, test "[REQ-093] a selection of more than 500 records goes in batches of 500 or fewer and the summary adds them up", times out at 5000 ms also when the file runs alone (PR #368 evidence).
+Expected: every full-suite run passes under load with the default limits (no global timeout change, no retry, no skipped test).
+Actual: after PR #356, 17 tests in 11 files outside its scope failed in at least one of 10 full-suite runs (5 runs on 82951f4d, 5 runs on eb3ac9c9; PR #356 body and the AIAD-342 log). Each run had 1 to 6 failed tests of about 660. The errors are `Unable to find role=... / text ...` (a wait ended before the element was there) or `Test timed out in 5000ms`.
+- `review-clients.test.tsx` "[REQ-093] a selection of more than 500 records goes in batches of 500 or fewer and the summary adds them up": 9 of 10 runs. It also times out when the file runs alone (PR #368 evidence).
+- `drilldown-wiring.test.tsx` "[REQ-028] a KPI selection on the dashboard opens the panel and sends the current global filters": 3 of 5 runs.
+- The other 15 tests and their counts are in the brief.
+- Earlier runs (before PR #356) also failed in `manage-panel.test.tsx` and `WidgetRenderer.test.tsx`.
 
-Suggested fix: find the cause per file, as AIAD-342 does for its files (for example a cold first render, or `userEvent.type` of a long text where `userEvent.paste` renders once). Give only a wait that is slow by design its own limit, with evidence. No retry, no skipped test, no global timeout change.
+Severity: minor (local developer runs only; CI is green). It slows every agent: the verification hook runs the full suite.
 
-Severity: minor (local developer runs only; CI is green)
+Linked story: AIAD-358, requirements: REQ-093, REQ-089, REQ-087, REQ-088, REQ-028, REQ-033, REQ-056, REQ-057, REQ-020, REQ-018, REQ-017, REQ-031, REQ-076
 
-Linked story: AIAD-358, requirements: REQ-093, REQ-089, REQ-095, REQ-020, REQ-057, REQ-033, REQ-024, REQ-076
-
-Source: PR #356 (AIAD-342) body and review finding 1; PR #368 (AIAD-418) evidence. The Orchestrator moved these files out of the AIAD-342 scope (decision of 2026-12-09). Not planned in a sprint (no brief; the Tech Lead plans it).
+Source: PR #356 (AIAD-342) body, its review and its `Tech Lead check:` line; PR #368 (AIAD-418) evidence. Created 2026-12-09 without a sprint; planned into sprint 3 on 2026-12-10 as the follow-up bug of AIAD-342 (one item, no duplicate).
 
 ## Areas likely touched
-- The seven test files above
+- The test files named in the brief (in `frontend/src/features/` and `frontend/src/routes/`)
+- Shared test helpers only if the root cause is shared (for example `frontend/src/test-setup.ts`)
+
+## Acceptance checks
+- Given the fix, when the full suite runs 20 times in a row with `--maxWorkers` at twice the CPU count, then every run passes.
+- Given the PR, when the reviewer reads it, then it names the root cause per file, with the failing test names and the failure rate before the fix.
+- Given the PR, when the reviewer reads the diff, then it has no retry, no skipped test and no global timeout change; a wait that is slow by design has its own limit with a comment that gives the reason.
 
 ## Dependencies
 - AIAD-342
 
 ## Log
 - 2026-12-09 (planner): created from PR #356 and PR #368
+- 2026-12-10 (planner): retitled (was "Flaky local Vitest files outside the AIAD-342 scope ..."), label `sprint-3`, rank 3410, brief written, scope widened to the 17 tests in 11 files of the PR #356 evidence (planner round 3, 2026-12-10)
+- 2026-12-10 (planner): backlog -> ready
