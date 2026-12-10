@@ -32,7 +32,9 @@ def _q(**fields: object) -> WidgetQuery:
         {"time_range": "2026-05/2026-03"},
         {"dimensions": ["person"], "filters": {"client": CLIENT}},
         {"filters": {"client": CLIENT, "person": CLIENT}},
-        {"compare_to": "2026-01"},
+        {"compare_to": "last_week"},
+        {"compare_to": "previous_period"},
+        {"compare_to": "2026-01", "dimensions": ["person"]},
         {"metric": None, "dataset": str(uuid.UUID(int=1))},
     ],
 )
@@ -114,3 +116,56 @@ def test_req024_widget_filter_without_a_dimension_is_applied_and_global_client_i
     assert compiled.params["dimension"] == "person"
     assert compiled.params["ids0"] == [person]
     assert compiled.notes == ["filter_not_applicable:client"]
+
+
+def _compare(**fields: object):
+    compiled = compile_query(_q(**fields), T, GlobalFilters(client_ids=(uuid.UUID(CLIENT),)))
+    assert compiled.compare is not None
+    return compiled, compiled.compare
+
+
+@pytest.mark.req("REQ-034")
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"time_range": "2026-03", "compare_to": "previous_period"}, ("2026-02", "2026-02")),
+        ({"time_range": "2026-01", "compare_to": "previous_period"}, ("2025-12", "2025-12")),
+        ({"time_range": "2026-02/2026-04", "compare_to": "previous_period"}, ("2025-11", "2026-01")),
+        ({"time_range": "2026-03", "compare_to": "previous_year"}, ("2025-03", "2025-03")),
+        ({"time_range": "2026-03", "compare_to": "2025-07/2025-08"}, ("2025-07", "2025-08")),
+    ],
+)
+def test_req034_compare_to_compiles_the_comparison_period(
+    fields: dict[str, object], expected: tuple[str, str]
+) -> None:
+    _, compare = _compare(**fields)
+    assert (compare.params["range_from"], compare.params["range_to"]) == tuple(
+        date(int(x[:4]), int(x[5:]), 1) for x in expected
+    )
+
+
+@pytest.mark.req("REQ-034")
+def test_req034_compare_uses_bound_parameters_and_keeps_tenant_and_client_filter() -> None:
+    main, compare = _compare(time_range="2026-03", compare_to="previous_period")
+    assert compare.params["tenant_id"] == T
+    assert compare.params["ids0"] == [CLIENT]
+    assert "2026" not in compare.sql and T not in compare.sql
+    assert compare.compare is None
+    assert main.params["range_from"] == date(2026, 3, 1)
+
+
+@pytest.mark.req("REQ-034")
+def test_req034_compare_follows_the_global_date_filter_and_drops_it_for_the_comparison() -> None:
+    g = GlobalFilters(date(2026, 4, 10), date(2026, 5, 20))
+    compare = compile_query(_q(compare_to="previous_period"), T, g).compare
+    assert compare is not None
+    assert (compare.params["range_from"], compare.params["range_to"]) == (
+        date(2026, 2, 1),
+        date(2026, 3, 1),
+    )
+    assert "date_from" not in compare.params
+
+
+@pytest.mark.req("REQ-034")
+def test_req034_query_without_compare_to_has_no_comparison() -> None:
+    assert compile_query(_q(time_range="2026-03"), T).compare is None

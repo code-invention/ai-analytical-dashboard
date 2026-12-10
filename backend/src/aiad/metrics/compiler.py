@@ -108,6 +108,8 @@ class Compiled:
     params: dict[str, Any]
     columns: list[dict[str, str]]
     notes: list[str] = field(default_factory=list)
+    # The same metric over the comparison period of a KPI query (REQ-034).
+    compare: "Compiled | None" = None
 
 
 def _ids(name: str, value: Any) -> list[str]:
@@ -125,6 +127,39 @@ def _month(year: str, month: str) -> date:
         return date(int(year), int(month), 1)
     except ValueError:
         raise CompileError("time_range holds an invalid month") from None
+
+
+def _month_label(index: int) -> str:
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str:
+    """The `time_range` of the comparison period: a fixed month range, or the current one shifted."""
+    assert query.compare_to is not None  # noqa: S101
+    if _PERIOD.match(query.compare_to):
+        return query.compare_to
+    if query.compare_to not in ("previous_period", "previous_year"):
+        raise CompileError("compare_to must be previous_period, previous_year or YYYY-MM[/YYYY-MM]")
+    if query.time_range is not None and (cur := _PERIOD.match(query.time_range)):
+        start = _month(*cur.group(1, 2))
+        end = _month(*cur.group(3, 4)) if cur.group(3) else start
+    elif g.date_from and g.date_to:
+        start, end = g.date_from.replace(day=1), g.date_to.replace(day=1)
+    else:
+        raise CompileError("compare_to needs a time_range or a date filter")
+    first, last = start.year * 12 + start.month - 1, end.year * 12 + end.month - 1
+    shift = 12 if query.compare_to == "previous_year" else last - first + 1
+    return f"{_month_label(first - shift)}/{_month_label(last - shift)}"
+
+
+def _compile_compare(query: WidgetQuery, tenant_id: str, g: GlobalFilters) -> Compiled:
+    if query.dimensions:
+        raise CompileError("compare_to takes a query without dimension")
+    shifted = query.model_copy(
+        update={"time_range": _compare_time_range(query, g), "compare_to": None}
+    )
+    # The date filter is the current period, so only the client filter carries over.
+    return compile_query(shifted, tenant_id, GlobalFilters(client_ids=g.client_ids))
 
 
 def _compile_snapshot(
@@ -174,8 +209,7 @@ def compile_query(
     dimension = query.dimensions[0] if query.dimensions else None
     if dimension is not None and dimension not in DIMENSIONS:
         raise CompileError(f"unknown dimension {dimension}")
-    if query.compare_to is not None:
-        raise CompileError("compare_to is not supported yet")
+    compare = _compile_compare(query, tenant_id, g) if query.compare_to is not None else None
 
     # A widget's own filters are never dropped: they must match the grouping dimension, or
     # (without grouping) name the one dimension whose rows are summed.
@@ -227,4 +261,4 @@ def compile_query(
         tail = " GROUP BY dimension_id ORDER BY dimension_id"
         columns.insert(0, {"name": dimension, "type": "uuid"})
     sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
-    return Compiled(query.metric, sql, params, columns, notes)
+    return Compiled(query.metric, sql, params, columns, notes, compare)

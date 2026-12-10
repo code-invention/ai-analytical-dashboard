@@ -94,6 +94,7 @@ export function WidgetRenderer({
         <KpiTile
           data={data}
           target={spec.query.target}
+          compareTo={spec.query.compare_to}
           onDrill={kpiDrill && kpiSelected !== undefined ? () => kpiDrill.onSelect(kpiSelected) : undefined}
         />
       )}

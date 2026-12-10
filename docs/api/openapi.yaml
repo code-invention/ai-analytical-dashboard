@@ -2245,6 +2245,15 @@ components:
         rows: { type: array, items: { type: array, items: {} } }
         totalRows: { type: integer, description: Rows that match the filter, all pages }
         truncated: { type: boolean, description: True when rows holds only the first 1,000 }
+        compareRows:
+          type: [array, "null"]
+          items: { type: array, items: {} }
+          description: >
+            The same columns over the comparison period of a KPI query (compare_to), or null
+            without compare_to (REQ-034). The comparison period is previous_period,
+            previous_year or a fixed YYYY-MM[/YYYY-MM]; the relative values shift the time_range,
+            or the global date filter, which then does not apply to the comparison. A query with
+            a dimension, or a metric without a time axis, returns 422.
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         metricVersion: { type: [integer, "null"] }
         draftDefinition: { type: boolean }

@@ -152,12 +152,17 @@ async def run_queries(
             )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
         summary = summaries[c.metric]
+        compare_rows = None
+        if c.compare is not None:
+            compared = await session.execute(text(c.compare.sql), c.compare.params)
+            compare_rows = jsonable_encoder([list(r) for r in compared.all()])
         results.append(
             {
                 "widgetId": item.widgetId,
                 "columns": c.columns,
                 "rows": jsonable_encoder(rows),
                 "totalRows": total,
+                "compareRows": compare_rows,
                 "truncated": t is None and total > len(rows),
                 "freshness": [
                     {

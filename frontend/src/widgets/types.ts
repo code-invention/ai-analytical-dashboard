@@ -4,4 +4,6 @@ export type Cell = string | number | null;
 export interface QueryResult {
   columns: string[];
   rows: Cell[][];
+  // The same columns over the comparison period; set when the KPI query has compare_to (REQ-034).
+  compareRows?: Cell[][] | null;
 }

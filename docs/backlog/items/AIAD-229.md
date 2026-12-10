@@ -2,7 +2,7 @@
 key: AIAD-229
 type: task
 title: Show comparison period change and target gap on KPI widgets
-status: ready
+status: in_progress
 parent: AIAD-46
 labels:
   - frontend
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-229.md](../../tasks/AIAD-229.md) · Requirements: REQ-03
 - 2026-11-10 (planner): created
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-09 (frontend-engineer): ready -> in_progress
+- 2026-12-10 (frontend-engineer): Design: compared against docs/design/boards/08-dashboard-templates-a-e.png (template A stat card: value, delta, sub line) and 05-components*.png (badge, form fields and validation); built from existing ui components and semantic tokens. No Artifact tool call (sprint 3 decision). The change line is neutral (arrow and text) because no metric has a known good direction.
