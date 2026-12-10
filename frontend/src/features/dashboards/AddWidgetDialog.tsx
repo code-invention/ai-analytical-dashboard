@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useMetrics } from '@/features/metrics/api';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { dashboardStrings as s, metricLabel } from '@/strings';
+import { DatasetSource, type WidgetSource } from '@/features/uploads/DatasetSource';
 import { useAddWidget } from './api';
 import { Dialog } from './Dialog';
 
@@ -14,12 +15,14 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
   const [title, setTitle] = useState('');
   const [type, setType] = useState<WidgetSpec['type']>('kpi');
   const [metric, setMetric] = useState('');
+  const [source, setSource] = useState<WidgetSource>('metric');
+  const [dataset, setDataset] = useState('');
   // Only approved metrics can feed a widget.
   const approved = (metrics.data ?? []).filter((m) => m.definition_status === 'approved');
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    add.mutate({ spec_version: 1, type, title: title.trim(), query: { metric }, layout: { w: 4, h: 3 } }, { onSuccess: onClose });
+    add.mutate({ spec_version: 1, type, title: title.trim(), query: source === 'dataset' ? { dataset } : { metric }, layout: { w: 4, h: 3 } }, { onSuccess: onClose });
   }
 
   return (
@@ -39,19 +42,21 @@ export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string;
             ))}
           </select>
         </label>
-        <label className="block">
-          {s.metricLabel}
-          <select required value={metric} onChange={(e) => setMetric(e.target.value)} className={field}>
-            <option value="">{s.metricPlaceholder}</option>
-            {approved.map((m) => (
-              <option key={m.key} value={m.key}>
-                {metricLabel(m.key)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {metrics.isError && <p role="alert">{s.metricsFailed}</p>}
-        {metrics.isSuccess && approved.length === 0 && <p>{s.noMetrics}</p>}
+        <DatasetSource source={source} onSource={setSource} dataset={dataset} onDataset={setDataset}>
+          <label className="block">
+            {s.metricLabel}
+            <select required value={metric} onChange={(e) => setMetric(e.target.value)} className={field}>
+              <option value="">{s.metricPlaceholder}</option>
+              {approved.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {metricLabel(m.key)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {metrics.isError && <p role="alert">{s.metricsFailed}</p>}
+          {metrics.isSuccess && approved.length === 0 && <p>{s.noMetrics}</p>}
+        </DatasetSource>
         {add.isError && (
           <p role="alert" className="text-error-fg">
             {s.addFailed}

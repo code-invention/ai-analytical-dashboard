@@ -15,6 +15,7 @@ const ROUTES = [
   { pattern: '/', path: '/', h1: 'Welcome, Ada' },
   { pattern: '/metrics', path: '/metrics', h1: 'Metrics' },
   { pattern: '/chat', path: '/chat', h1: 'Ask AIAD' },
+  { pattern: '/uploads', path: '/uploads', h1: 'Upload data' },
   { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
   { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
   { pattern: '/dashboards/capacity', path: '/dashboards/capacity', h1: 'Capacity and Delivery' },
