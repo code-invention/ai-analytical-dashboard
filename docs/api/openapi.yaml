@@ -265,9 +265,10 @@ paths:
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
-        A query with `dataset` returns the mapped columns of that dataset and at most 1000 rows in
-        file order; the paging rules below apply to it, and totalRows is at most 1000.
-        It takes no dimension, filter or time_range; an unknown dataset returns 422.
+        A query with `dataset` returns the mapped columns of that dataset. The file order is not
+        kept: the paging rules below apply, with the true totalRows, and truncated is true above
+        1,000 rows. It takes no dimension, filter or time_range, and an unknown or malformed
+        dataset ID returns 422.
         Its freshness entry holds the dataset name as source and the upload date (REQ-049).
 
         Paging (REQ-025, REQ-066). A result of more than 1,000 rows is large. An item without
@@ -339,6 +340,7 @@ paths:
       tags: [query]
       summary: Records behind a widget value (REQ-028)
       description: >
+        A query with `dataset` returns 422: a dataset query cannot be drilled down.
         Management only. The query goes through the same checks as POST /api/query. For a query
         with a dimension, selected is the value of that dimension (a UUID); without a dimension,
         selected must be absent. The records come from allowlisted curated views, with the
@@ -389,6 +391,8 @@ paths:
     post:
       tags: [query]
       summary: CSV export of a table widget with formula escaping (REQ-025)
+      description: >
+        A query with `dataset` returns 422: a dataset query cannot be exported.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true

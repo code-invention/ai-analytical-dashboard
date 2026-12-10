@@ -8,6 +8,7 @@ confirm swaps the rows in one transaction (`core.replace_dataset`).
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -58,6 +59,10 @@ async def list_datasets(session: AsyncSession, tenant_id: str) -> list[Dataset]:
 
 
 async def get_dataset(session: AsyncSession, tenant_id: str, dataset_id: str) -> Dataset | None:
+    try:
+        dataset_id = str(UUID(dataset_id))
+    except ValueError:  # the spec pattern lets some non-UUID text through
+        return None
     row = (await session.execute(_ONE, {"tenant_id": tenant_id, "id": dataset_id})).first()
     return None if row is None else _dataset(row)
 

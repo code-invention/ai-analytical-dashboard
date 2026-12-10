@@ -21,7 +21,14 @@ down_revision = "0052"
 branch_labels = None
 depends_on = None
 
-_REPLACE = """
+# The confirm claims the upload (status loaded, dataset_id set) in the same transaction first.
+_CLAIMED = """  IF NOT EXISTS (SELECT 1 FROM app.upload
+                 WHERE tenant_id = v_tenant AND dataset_id = p_dataset
+                 AND status = 'loaded' AND file_deleted_at IS NULL) THEN
+    RAISE EXCEPTION 'dataset is not the dataset of a claimed upload' USING ERRCODE = '42501';
+  END IF;"""
+
+_REPLACE = f"""
 CREATE FUNCTION core.replace_dataset(p_dataset uuid, p_mapping jsonb)
 RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
@@ -34,6 +41,7 @@ BEGIN
   THEN
     RAISE EXCEPTION 'role management required' USING ERRCODE = '42501';
   END IF;
+{_CLAIMED}
   -- The UPDATE locks the dataset, so two replacements of one dataset run one after the other.
   UPDATE core.dataset SET mapping = p_mapping, uploaded_at = now()
     WHERE id = p_dataset AND tenant_id = v_tenant;
@@ -43,7 +51,7 @@ BEGIN
   DELETE FROM core.dataset_row WHERE dataset_id = p_dataset AND tenant_id = v_tenant;
 END
 $$;
-"""
+"""  # noqa: S608
 
 _VIEWS = {
     "v_dataset_rows": """

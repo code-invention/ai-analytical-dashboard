@@ -56,11 +56,12 @@ async def query_dataset(
         return {"error": f"Unknown dataset. Known datasets: {names}"}
     shown = max(1, min(limit, MAX_ROWS))
     compiled = compile_query(WidgetQuery(dataset=found.id), tenant_id, None, found.columns)
+    sql = f"{compiled.sql} ORDER BY row_number LIMIT :limit"
     params = {**compiled.params, "limit": shown}
     # The savepoint undoes the role switch if the query fails and the caller keeps the session.
     async with session.begin_nested():
         await session.execute(text("SET LOCAL ROLE aiad_ai"))
-        rows = (await session.execute(text(compiled.sql), params)).all()
+        rows = (await session.execute(text(sql), params)).all()
         await session.execute(text("RESET ROLE"))
     uploaded = found.uploaded_at.isoformat()
     return {

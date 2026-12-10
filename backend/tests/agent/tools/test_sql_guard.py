@@ -96,3 +96,19 @@ def test_req037_guard_rejects_oversized_and_deeply_nested_input() -> None:
     for sql in (nested, "SELECT 1 -- " + "x" * MAX_SQL_LENGTH):
         with pytest.raises(SqlRejectedError):
             check_sql(sql)
+
+
+@pytest.mark.req("REQ-049")
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT data FROM curated.v_dataset_rows",
+        "SELECT data FROM v_dataset_rows",
+        'SELECT data FROM curated."V_Dataset_Rows" r',
+        "SELECT name, mapping FROM curated.v_dataset",
+        "WITH x AS (SELECT * FROM curated.v_dataset_rows) SELECT * FROM x",
+    ],
+)
+def test_req049_uploaded_rows_reach_the_model_only_through_query_dataset(sql: str) -> None:
+    with pytest.raises(SqlRejectedError, match="query_dataset"):
+        check_sql(sql)

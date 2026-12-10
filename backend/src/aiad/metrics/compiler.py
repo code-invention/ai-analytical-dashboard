@@ -156,26 +156,19 @@ def _compile_snapshot(
     return Compiled(str(query.metric), sql, {"tenant_id": tenant_id}, columns, notes)
 
 
-# A dataset widget shows at most this many rows (REQ-049).
-DATASET_ROW_LIMIT = 1000
-
-
 def _compile_dataset(
     query: WidgetQuery,
     tenant_id: str,
     g: GlobalFilters,
     columns: Sequence[dict[str, str]] | None,
 ) -> Compiled:
-    """The rows of one dataset in the order of the file. Column names are bind parameters."""
+    """All rows of one dataset. Column names are bind parameters. The caller pages the result
+    (`table_page`) or adds its own `ORDER BY row_number LIMIT` (the agent tool)."""
     if query.dimensions or query.filters or query.time_range or query.compare_to:
         raise CompileError("a dataset query takes no dimension, filter, time_range or compare_to")
     if columns is None:
-        raise CompileError("unknown dataset")
-    params: dict[str, Any] = {
-        "tenant_id": tenant_id,
-        "dataset": query.dataset,
-        "limit": DATASET_ROW_LIMIT,
-    }
+        raise CompileError("the dataset columns are missing")
+    params: dict[str, Any] = {"tenant_id": tenant_id, "dataset": query.dataset}
     select = []
     for n, column in enumerate(columns):
         params[f"k{n}"] = column["name"]
@@ -188,7 +181,6 @@ def _compile_dataset(
     sql = (
         f"SELECT {', '.join(select)} FROM curated.v_dataset_rows"  # noqa: S608
         " WHERE tenant_id = :tenant_id AND dataset_id = CAST(:dataset AS uuid)"
-        " ORDER BY row_number LIMIT :limit"
     )
     shown = [{"name": c["name"], "type": c["type"]} for c in columns]
     return Compiled("", sql, params, shown, notes, dataset=query.dataset)

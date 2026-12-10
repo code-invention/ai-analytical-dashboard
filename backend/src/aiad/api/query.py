@@ -48,6 +48,9 @@ _AGGREGATES = text(
 )
 
 
+_NO_DATASET = "A dataset query cannot be exported or drilled down."
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -111,6 +114,10 @@ async def run_queries(
         if wanted is not None and wanted not in datasets:
             datasets[wanted] = await get_dataset(session, context.tenant_id, wanted)
         found = datasets.get(wanted) if wanted is not None else None
+        if wanted is not None and found is None:
+            return problem(
+                422, "Query not allowed", f"items[{n}]: unknown dataset", request.url.path
+            )
         try:
             columns = None if found is None else found.columns
             compiled.append(compile_query(item.query, context.tenant_id, filters, columns))
@@ -229,6 +236,8 @@ async def export_csv(
     body: ExportBody, request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     """All rows of the widget query with the global and table filters, in the table's order."""
+    if body.query.dataset is not None:
+        return problem(422, "Export not allowed", _NO_DATASET, request.url.path)
     g = body.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     try:
@@ -262,6 +271,8 @@ async def drill_down(
     body: DrilldownBody, request: Request, context: ManagementContext, session: TenantSession
 ) -> Response:
     """The records behind a widget value: the dimension value selected, with the widget filters."""
+    if body.query.dataset is not None:
+        return problem(422, "Drill-down not allowed", _NO_DATASET, request.url.path)
     g = body.globalFilters
     filters = GlobalFilters(g.dateFrom, g.dateTo, tuple(g.clientIds))
     selected = str(body.selected) if body.selected else None

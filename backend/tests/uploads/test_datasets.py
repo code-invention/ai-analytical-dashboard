@@ -5,10 +5,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langchain_core.messages import AIMessage, ToolMessage
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from aiad.agent.data_blocks import data_block
+from aiad.agent.stream import turn_sources
 from aiad.agent.tools.query_dataset import build_query_dataset_tool
 from aiad.tenancy.context import TenantContext, tenant_session
 from db.conftest import migrated_url, owner_url  # noqa: F401
@@ -191,3 +194,129 @@ async def test_req048_a_replace_with_fewer_rows_leaves_no_old_row(db: str, tmp_p
     assert result["rows"] == [["Gamma Test", 7.0]]
     numbers = _query(db, "SELECT row_number FROM core.dataset_row")
     assert [r[0] for r in numbers] == [1]
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_a_dataset_above_1000_rows_reports_the_true_count_and_pages(
+    db: str, tmp_path: Path
+) -> None:
+    big = b"Name,IBAN,Geburtsdatum,Salary,Hours\n" + b"".join(
+        f"Row {n:04d} Test,X,1900-01-01,F,{n}\n".encode() for n in range(1, 1206)
+    )
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http, big)
+        whole = await _widget(http, dataset)
+        body = {
+            "items": [
+                {
+                    "widgetId": "w",
+                    "query": {"dataset": dataset},
+                    "table": {"page": 2, "pageSize": 100},
+                }
+            ]
+        }
+        paged = (await http.post("/api/query", json=body)).json()["results"][0]
+    assert (whole["totalRows"], len(whole["rows"]), whole["truncated"]) == (1205, 1000, True)
+    assert (paged["totalRows"], len(paged["rows"]), paged["truncated"]) == (1205, 100, False)
+
+
+@pytest.mark.req("REQ-049")
+@pytest.mark.parametrize(
+    "extra",
+    [{"dimensions": ["person"]}, {"filters": {"client": "x"}}, {"time_range": "2026-01"}],
+)
+async def test_req049_a_dataset_query_takes_no_dimension_filter_or_time_range(
+    db: str, tmp_path: Path, extra: dict[str, Any]
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        body = {"items": [{"widgetId": "w", "query": {"dataset": dataset, **extra}}]}
+        response = await http.post("/api/query", json=body)
+    assert response.status_code == 422
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_export_and_drill_down_refuse_a_dataset_query_with_a_clear_message(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        for path in ("/api/query/export", "/api/query/drilldown"):
+            response = await http.post(path, json={"query": {"dataset": dataset}})
+            assert response.status_code == 422
+            assert "dataset query cannot be" in response.json()["detail"]
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_global_filters_are_listed_in_the_filter_notes_of_a_dataset(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+        body = {
+            "items": [{"widgetId": "w", "query": {"dataset": dataset}}],
+            "globalFilters": {
+                "dateFrom": "2026-01-01",
+                "clientIds": ["00000000-0000-0000-0000-0000000000aa"],
+            },
+        }
+        result = (await http.post("/api/query", json=body)).json()["results"][0]
+    assert result["filterNotes"] == ["filter_not_applicable:date", "filter_not_applicable:client"]
+    assert len(result["rows"]) == 2
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_a_foreign_or_malformed_dataset_id_gives_422_and_never_a_500(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path, tenant=OTHER) as other:
+        foreign = await _first(other)
+    async with client_as(db, tmp_path) as http:
+        for wanted in (foreign, "-" * 36):
+            body = {"items": [{"widgetId": "w", "query": {"dataset": wanted}}]}
+            response = await http.post("/api/query", json=body)
+            assert response.status_code == 422
+        assert (await http.get("/api/datasets")).json() == []
+
+
+@pytest.mark.req("REQ-048")
+async def test_req048_the_replace_function_refuses_a_dataset_without_a_claimed_upload(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    try:
+        with pytest.raises(DBAPIError, match="claimed upload"):
+            async with tenant_session(engine, TenantContext(T, USER, ("management",))) as session:
+                await session.execute(
+                    text("SELECT core.replace_dataset(CAST(:d AS uuid), '{}'::jsonb)"),
+                    {"d": dataset},
+                )
+    finally:
+        await engine.dispose()
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 2
+
+
+@pytest.mark.req("REQ-049")
+async def test_req049_the_sources_event_shows_dataset_name_and_upload_date(
+    db: str, tmp_path: Path
+) -> None:
+    async with client_as(db, tmp_path) as http:
+        dataset = await _first(http)
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    context = TenantContext(T, USER, ("management",))
+    tool = build_query_dataset_tool(lambda: tenant_session(engine, context), T)
+    result = await tool.ainvoke({"dataset": dataset})
+    await engine.dispose()
+    messages = [
+        AIMessage("", tool_calls=[{"name": "query_dataset", "args": {}, "id": "q1"}]),
+        ToolMessage(
+            data_block("query_dataset", "q1", result), tool_call_id="q1", name="query_dataset"
+        ),
+    ]
+    sources = turn_sources(messages)
+    assert sources is not None
+    entry = sources["freshness"][0]
+    assert entry["source"] == result["dataset"]
+    assert entry["lastSuccessAt"] == result["freshness"][0]["lastSuccessAt"]
