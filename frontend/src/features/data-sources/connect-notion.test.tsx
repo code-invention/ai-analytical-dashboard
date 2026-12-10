@@ -18,10 +18,11 @@ beforeAll(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const card = (source: string, oauthAvailable = false) =>
+const card = (source: string, oauthAvailable = false, stored = false) =>
   ({
     source,
-    status: 'not_connected',
+    status: stored ? 'connected' : 'not_connected',
+    accessKind: stored ? 'oauth' : null,
     oauthAvailable,
     paused: false,
     lastSuccessAt: null,
@@ -30,7 +31,7 @@ const card = (source: string, oauthAvailable = false) =>
     firstImport: { state: 'none', runAfter: null },
   }) as Connector;
 
-function setup(oauthAvailable: boolean, url = '/admin/data-sources') {
+function setup(oauthAvailable: boolean, url = '/admin/data-sources', stored = false) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string) => {
@@ -41,7 +42,7 @@ function setup(oauthAvailable: boolean, url = '/admin/data-sources') {
       if (path === '/api/freshness') return Response.json([]);
       if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
       if (path === '/api/admin/connectors')
-        return Response.json([card('moco'), card('teamos', oauthAvailable), card('jira'), card('hubspot')]);
+        return Response.json([card('moco'), card('teamos', oauthAvailable, stored), card('jira'), card('hubspot')]);
       return new Response(null, { status: 404 });
     }),
   );
@@ -101,7 +102,7 @@ it.each([
 });
 
 it('[REQ-096] the return with step=2 opens the test step and clears the URL', async () => {
-  const { history } = setup(true, '/admin/data-sources?connect=teamos&step=2');
+  const { history } = setup(true, '/admin/data-sources?connect=teamos&step=2', true);
   const dialog = await screen.findByRole('dialog');
   expect(await within(dialog).findByText('Notion access stored. The access test passed.')).toBeInTheDocument();
   expect(within(dialog).getByText('Step 2 of 4: Test')).toBeInTheDocument();
@@ -113,4 +114,26 @@ it('[REQ-096] an unknown query value opens nothing', async () => {
   setup(true, '/admin/data-sources?connect=other&oauth=evil');
   await screen.findByRole('button', { name: 'Connect TeamOS' });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('[REQ-096] [REQ-076] the footer shows no stray text and "Next" only after "Use an API key instead"', async () => {
+  setup(true);
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).not.toMatch(/keyShown|&&/);
+  expect(within(dialog).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Use an API key instead' }));
+  const next = within(dialog).getByRole('button', { name: 'Next' });
+  expect(next).toHaveAttribute('form', 'connect-form');
+  expect(document.getElementById('connect-form')).not.toBeNull();
+  await userEvent.click(next);
+  expect(await within(dialog).findByText('Enter the integration secret.')).toBeInTheDocument();
+});
+
+it('[REQ-096] a crafted step=2 link without stored Notion access shows no success text', async () => {
+  const { history } = setup(true, '/admin/data-sources?connect=teamos&step=2', false);
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).queryByText(/access stored|access works/i)).not.toBeInTheDocument();
+  expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+  await waitFor(() => expect(history.location.search).toBe(''));
 });

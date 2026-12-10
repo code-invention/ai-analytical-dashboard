@@ -196,11 +196,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
         <Button key="cancel" variant="secondary" onClick={() => requestClose()}>
           {t.cancel}
         </Button>
-        keyShown && (
+        {keyShown && (
           <Button key="next" type="submit" form="connect-form">
             {t.next}
           </Button>
-        )
+        )}
       </>
     );
   } else if (phase === 'failed') {

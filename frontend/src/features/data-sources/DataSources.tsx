@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { connectorsKey, isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
+import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
 import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
@@ -55,7 +54,6 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const restore = useRef<SourceId | null>(null);
   const search = useSearch({ strict: false }) as { connect?: string; step?: number; oauth?: string };
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
   const importDone = cards.some((c) => c.firstImport.state === 'succeeded' || c.lastSuccessAt != null);
@@ -72,18 +70,21 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   // The return from Notion opens the dialog once the cards are there; then the values leave the URL,
   // so a reload shows nothing again (REQ-096).
   const [handled, setHandled] = useState(false);
-  const fromNotion = connectors.isSuccess && search.connect === 'teamos';
+  // Wait for fresh cards: a cached list may not show the access that the callback stored.
+  const fromNotion = connectors.isSuccess && !connectors.isFetching && search.connect === 'teamos';
   if (fromNotion && !handled) {
+    // A crafted link with step=2 shows success only when the server says the access is stored from Notion.
+    const teamos = cards.find((c) => c.source === 'teamos');
+    const confirmed = teamos?.accessKind === 'oauth' && teamos.status !== 'not_connected';
     setHandled(true);
-    setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 ? 'connected' : undefined);
+    setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 && confirmed ? 'connected' : undefined);
     setStartAt(undefined);
     setConnecting('teamos');
   }
   useEffect(() => {
     if (!fromNotion || !handled) return;
-    if (search.step === 2 && !search.oauth) void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
     void navigate({ to: '/admin/data-sources', search: {}, replace: true });
-  }, [fromNotion, handled, search.step, search.oauth, navigate, queryClient, tenantId]);
+  }, [fromNotion, handled, navigate]);
 
   return (
     <>

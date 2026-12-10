@@ -4,28 +4,28 @@ import { checkAxe } from '../support/screens';
 // Synthetic data only (ADR-008): the API is mocked.
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['admin'] };
 const me = { userId: 'u1', name: 'Ada Lovelace', email: 'ada@example.test', roles: ['admin'], activeTenant: tenant, tenants: [tenant] };
-const card = (source: string, oauthAvailable = false) => ({
+const card = (source: string, oauthAvailable = false, stored = false) => ({
   source,
   enabled: false,
   hasCredentials: false,
-  accessKind: null,
+  accessKind: stored ? 'oauth' : null,
   oauthAvailable,
   filters: {},
   paused: false,
-  status: 'not_connected',
+  status: stored ? 'connected' : 'not_connected',
   lastSuccessAt: null,
   lastRun: null,
   counts: {},
   firstImport: { state: 'none', runAfter: null, endedAt: null, counts: {} },
 });
 
-async function mock(page: Page, oauthAvailable: boolean) {
+async function mock(page: Page, oauthAvailable: boolean, stored = false) {
   await page.route('**/api/me', (r) => r.fulfill({ json: me }));
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
   await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
   await page.route('**/api/admin/connectors', (r) =>
-    r.fulfill({ json: [card('moco'), card('teamos', oauthAvailable), card('jira'), card('hubspot')] }),
+    r.fulfill({ json: [card('moco'), card('teamos', oauthAvailable, stored), card('jira'), card('hubspot')] }),
   );
 }
 
@@ -51,6 +51,8 @@ for (const [label, viewport] of sizes) {
       const link = dialog.getByRole('link', { name: 'Connect with Notion' });
       await expect(link).toHaveAttribute('href', '/api/admin/connectors/teamos/oauth/start');
       await expect(dialog.getByRole('textbox', { name: 'Integration secret' })).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Next' })).toHaveCount(0);
+      await expect(dialog).not.toContainText('keyShown');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, 'step1-notion', label);
       const useKey = dialog.getByRole('button', { name: 'Use an API key instead' });
@@ -86,7 +88,7 @@ for (const [label, viewport] of sizes) {
     });
 
     test(`[REQ-096] the return with step=2 opens the test step at ${label}`, async ({ page, browserName }) => {
-      await mock(page, true);
+      await mock(page, true, true);
       await page.goto('/admin/data-sources?connect=teamos&step=2');
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('Notion access stored. The access test passed.')).toBeVisible();
