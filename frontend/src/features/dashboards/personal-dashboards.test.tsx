@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
@@ -6,8 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
-import { warmUpApp } from '@/test-warmup';
+import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
 
+configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/dashboards');
 
 const me = {

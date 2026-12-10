@@ -6,9 +6,6 @@ import { axe } from "jest-axe";
 import { makeRouter } from "@/router";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Button } from "@/components/ui/button";
-import { warmUpApp } from "@/test-warmup";
-
-warmUpApp('/');
 
 async function renderApp() {
   const router = makeRouter(createMemoryHistory({ initialEntries: ["/"] }));

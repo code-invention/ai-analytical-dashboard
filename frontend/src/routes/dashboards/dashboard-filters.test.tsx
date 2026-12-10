@@ -1,12 +1,13 @@
 import userEvent from '@testing-library/user-event';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { configure, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
-import { warmUpApp } from '@/test-warmup';
+import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
 
+configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/dashboards');
 
 const widget = (id: string, title: string, x: number) => ({

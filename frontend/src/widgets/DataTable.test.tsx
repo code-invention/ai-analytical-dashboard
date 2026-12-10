@@ -147,6 +147,8 @@ describe('DataTable', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Team' }));
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     expect(body().sort).toEqual({ column: 'Team', direction: 'asc' });
+    // Each export starts a 1 s revoke timer. Wait for both, so no timer fires inside a later test.
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2), { timeout: 3000 });
     click.mockRestore();
   });
 
@@ -155,13 +157,13 @@ describe('DataTable', () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());
     apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
-    // Own URL: the 1 s revoke timer of an earlier test can still fire on a busy machine and call the same mock.
-    URL.createObjectURL = vi.fn(() => 'blob:one-second');
+    URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
     let attached = false;
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       attached = document.body.contains(this);
     });
+    onTestFinished(() => click.mockRestore());
     render(<DataTable data={grouped} caption="Hours" exportRequest={{ query: {}, globalFilters: {} }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await act(() => vi.advanceTimersByTimeAsync(0));
@@ -169,10 +171,9 @@ describe('DataTable', () => {
     expect(attached).toBe(true);
     expect(document.querySelector('a[download]')).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(900));
-    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:one-second');
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(200));
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:one-second');
-    click.mockRestore();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
   });
 
   it('[REQ-025] builds a safe file name from the widget title', () => {
@@ -383,6 +384,8 @@ describe('DataTable server mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     expect(JSON.parse(apiFetch.mock.calls[0][1].body).tableFilter).toBe('abc');
+    // Wait for the 1 s revoke timer of the export, so it does not fire inside a later test.
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
   it('[REQ-025] keeps the browser mode and sends no request for a small result', async () => {

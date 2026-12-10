@@ -1,19 +1,19 @@
-import { cleanup, configure, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import { beforeAll, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
+// Wait budget for a file where the PR shows waits of 1 to 2 s on a busy machine (0.1 s alone). A file opts in with
+// configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS }). A wait that never becomes true still fails, so no race is hidden.
+export const BUSY_HOST_WAIT_MS = 5000;
+
 // The first render in a test file builds the router, the shell, the route and the jsdom style cache, and runs the
 // first axe check. That takes seconds on a busy machine and would fall into the first test, which waits only 1 s.
 // One warm-up render of the route gives that cost its own hook budget, so each test waits only for its own data.
 // A file whose first test needs data passes its own stub and a ready wait, so the warm-up renders the real list.
 export function warmUpApp(path = '/', stub?: () => void, ready?: () => Promise<unknown>) {
-  // On a busy machine one wait for a rendered route takes 1 to 2 s (0.1 s alone), so the 1 s default fails. Each wait
-  // of the file gets 5 s; a wait that never becomes true still fails, so this hides no race. It is per file, set here,
-  // and changes no test timeout and no global setting.
-  configure({ asyncUtilTimeout: 5000 });
   beforeAll(async () => {
     const tenant = { id: 't', name: 'T', roles: ['admin'] };
     if (stub) stub();

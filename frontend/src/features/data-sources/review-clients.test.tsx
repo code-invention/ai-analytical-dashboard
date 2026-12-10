@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import userEvent from "@testing-library/user-event";
@@ -8,8 +8,9 @@ import { makeRouter } from "@/router";
 import { SUCCESS_TOAST_MS } from "@/components/ui/toast";
 import { SourceCard } from "./SourceCard";
 import type { Connector } from "./api";
-import { warmUpApp } from "@/test-warmup";
+import { BUSY_HOST_WAIT_MS, warmUpApp } from "@/test-warmup";
 
+configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/admin/data-sources');
 
 afterEach(() => {

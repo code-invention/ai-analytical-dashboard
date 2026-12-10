@@ -1,11 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { configure, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { crumbsFor, navItems } from '@/components/shell/nav';
-import { warmUpApp } from '@/test-warmup';
+import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
 
+configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/dashboards');
 
 afterEach(() => vi.unstubAllGlobals());
