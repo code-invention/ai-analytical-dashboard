@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CircleAlert } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import {
@@ -29,6 +31,11 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
   const [alert, setAlert] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const rename = useRenameClient();
+  const submitButton = useRef<HTMLButtonElement>(null);
+  // The submit button is disabled while the request runs, so the browser drops its focus: put it back after the alert.
+  useEffect(() => {
+    if (alert) submitButton.current?.focus();
+  }, [alert]);
 
   // A field error moves the focus to the field, also on a second submit of the same input.
   const invalid = (message: string) => {
@@ -76,7 +83,7 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
           <Button variant="secondary" aria-disabled={rename.isPending || undefined} onClick={close}>
             {s.cancel}
           </Button>
-          <Button type="submit" form="rename-client" loading={rename.isPending}>
+          <Button ref={submitButton} type="submit" form="rename-client" loading={rename.isPending}>
             {s.save}
           </Button>
         </>
@@ -103,9 +110,7 @@ export function RenameDialog({ client, onClose, onDone, onGone }: Props) {
           </p>
         )}
         {alert && (
-          <p role="alert" className="mt-2 text-caption text-error-fg">
-            {alert}
-          </p>
+          <Alert className="mt-3" status="error" icon={<CircleAlert className="size-5" />} title={alert} />
         )}
       </form>
     </Dialog>
@@ -155,11 +160,7 @@ export function DeleteDialog({ client, onClose, onDone, onGone }: Props) {
       }
     >
       <p>{s.deleteBody(client.name)}</p>
-      {error && (
-        <p role="alert" className="mt-2 text-caption text-error-fg">
-          {error}
-        </p>
-      )}
+      {error && <Alert className="mt-3" status="error" icon={<CircleAlert className="size-5" />} title={error} />}
     </Dialog>
   );
 }
@@ -181,6 +182,11 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
   const [alert, setAlert] = useState<string | null>(null);
   const select = useRef<HTMLSelectElement>(null);
   const link = useLinkRecord();
+  const submitButton = useRef<HTMLButtonElement>(null);
+  // The submit button is disabled while the request runs, so the browser drops its focus: put it back after the alert.
+  useEffect(() => {
+    if (alert) submitButton.current?.focus();
+  }, [alert]);
   const sorted = [...clients].sort((a, b) => a.name.localeCompare(b.name));
 
   // A field error moves the focus to the field, also on a second submit of the same input.
@@ -228,7 +234,7 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
           <Button variant="secondary" aria-disabled={link.isPending || undefined} onClick={close}>
             {s.cancel}
           </Button>
-          <Button type="submit" form="link-record" loading={link.isPending}>
+          <Button ref={submitButton} type="submit" form="link-record" loading={link.isPending}>
             {s.link}
           </Button>
         </>
@@ -263,9 +269,7 @@ export function LinkDialog({ record, clients, onClose, onDone, onStale }: LinkPr
           </p>
         )}
         {alert && (
-          <p role="alert" className="mt-2 text-caption text-error-fg">
-            {alert}
-          </p>
+          <Alert className="mt-3" status="error" icon={<CircleAlert className="size-5" />} title={alert} />
         )}
       </form>
     </Dialog>

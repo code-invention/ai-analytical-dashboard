@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { checkAxe } from '../support/screens';
@@ -41,8 +41,11 @@ async function open(browser: import('@playwright/test').Browser, withClient = tr
   return { context, page };
 }
 
+// The run writes to test-results/; UPDATE_SCREENS=1 refreshes the committed files in docs/design/screens/.
 async function shot(page: Page, folder: string, name: string) {
-  const path = resolve('..', 'docs', 'design', 'screens', folder, `${name}-zoom200.png`);
+  const dir = process.env.UPDATE_SCREENS === '1' ? resolve('..', 'docs', 'design', 'screens', folder) : resolve('test-results', 'screens', folder);
+  mkdirSync(dir, { recursive: true });
+  const path = resolve(dir, `${name}-zoom200.png`);
   await page.screenshot({ path });
   const png = readFileSync(path);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 800]);
@@ -99,4 +102,33 @@ test('[REQ-017] [REQ-076] the Link to a client buttons are disabled without an A
   await expect(page.getByRole('button', { name: 'Link to a client for Tailspin Demo' })).toBeDisabled();
   await shot(page, 'aiad-405', 'disabled');
   await context.close();
+});
+
+// A failed write keeps the focus on a control of the dialog (WCAG 2.4.3): the button is disabled while the request runs.
+for (const [open, confirm, route, method] of [
+  ['Delete Fabrikam Demo GmbH', 'Delete', '**/api/admin/registry/clients/c1', 'DELETE'],
+  ['Rename Fabrikam Demo GmbH', 'Save name', '**/api/admin/registry/clients/c1', 'PATCH'],
+] as const) {
+  test(`[REQ-076] a 500 on ${method} keeps the focus on ${confirm} in a real browser`, async ({ page }) => {
+    await mockApi(page);
+    await page.route(route, (r) => (r.request().method() === method ? r.fulfill({ status: 500, json: { title: 'Error' } }) : r.fallback()));
+    await page.goto('/admin/mapping/clients');
+    await page.getByRole('button', { name: open }).click();
+    const button = page.getByRole('dialog').getByRole('button', { name: confirm, exact: true });
+    await button.click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('The change failed. Try again.');
+    await expect(button).toBeFocused();
+  });
+}
+
+test('[REQ-076] a 500 on the link keeps the focus on Link in a real browser', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/admin/registry/clients/c1/links', (r) => r.fulfill({ status: 500, json: { title: 'Error' } }));
+  await page.goto('/admin/mapping/clients');
+  await page.getByRole('button', { name: 'Link to a client for Tailspin Demo' }).click();
+  await page.getByLabel('AIAD client', { exact: true }).selectOption({ label: 'Fabrikam Demo GmbH' });
+  const button = page.getByRole('dialog').getByRole('button', { name: 'Link', exact: true });
+  await button.click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('The change failed. Try again.');
+  await expect(button).toBeFocused();
 });

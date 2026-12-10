@@ -452,8 +452,10 @@ it.each([[500], [403]])(
     renderPage();
     const dialog = await openDialog('Rename Contoso Demo');
     const field = within(dialog).getByLabelText('Client name');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }));
+    const save = within(dialog).getByRole('button', { name: 'Save name' });
+    await userEvent.click(save);
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The change failed. Try again.');
+    await waitFor(() => expect(save).toHaveFocus());
     expect(dialog).toBeVisible();
     expect(field).not.toHaveAttribute('aria-invalid');
     expect(field).not.toHaveAttribute('aria-describedby');
@@ -728,6 +730,9 @@ it.each([
   await chooseClient(dialog, 'Contoso Demo');
   expect(await within(dialog).findByText(new RegExp(text))).toBeInTheDocument();
   await waitFor(() => expect(loads()).toBe(requests));
+  // A 422 moves the focus to the field, any other error to the Link button.
+  const submit = within(dialog).getByRole('button', { name: 'Link' });
+  await waitFor(() => expect(status === 422 ? within(dialog).getByLabelText('AIAD client') : submit).toHaveFocus());
   // Only a 422 is an error of the field.
   const select = within(dialog).getByLabelText('AIAD client');
   if (status === 422) expect(select).toHaveAttribute('aria-invalid', 'true');
