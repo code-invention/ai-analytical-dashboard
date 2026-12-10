@@ -1,12 +1,15 @@
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const clients = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 1}`, name: `Client ${i + 1} GmbH` }));
 
@@ -36,6 +39,16 @@ function renderAt(path: string) {
     </QueryClientProvider>,
   );
 }
+
+// The first render of the clients route loads its modules, which takes seconds on a busy machine. One warm-up
+// render gives that cost its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  stub(() => Response.json(clients(3)));
+  renderAt('/clients');
+  await screen.findByText('3 clients', {}, { timeout: 50_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it('[REQ-030] lists the clients with a count and links each row to Client 360', async () => {
   stub(() => Response.json(clients(3)));
@@ -78,6 +91,36 @@ it('[REQ-030] paginates 25 per page', async () => {
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
+it('[REQ-030] the search pause does not send the user back to page 1 when the text did not change', async () => {
+  const realTimeout = setTimeout;
+  vi.useFakeTimers();
+  stub(() => Response.json(clients(30)));
+  renderAt('/clients');
+  // The load gets at most 200 ms of fake time (1 ms per step, with a real pause between steps), under the 250 ms
+  // pause, so the old mount timer cannot fire before the click. A slow machine adds real time, not fake time.
+  for (let i = 0; i < 200 && !screen.queryByText('30 clients'); i++) {
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    await act(() => new Promise<void>((done) => realTimeout(done, 10)));
+  }
+  expect(screen.getByText('30 clients')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+  // Run past the 250 ms search pause: its timer must not reset the page.
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+});
+
+it('[REQ-030] a new search returns the list to page 1', async () => {
+  stub(() => Response.json(clients(30)));
+  renderAt('/clients');
+  await screen.findByText('30 clients');
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('26–30 of 30')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('searchbox', { name: 'Search clients' }));
+  await userEvent.paste('Client');
+  expect(await screen.findByText('1–25 of 30')).toBeInTheDocument();
+});
+
 it('[REQ-030] shows the empty state with no clients and a no-match state for a search', async () => {
   stub(() => Response.json([]));
   renderAt('/clients');
@@ -99,7 +142,7 @@ it('[REQ-076] shows an error state with a retry button', async () => {
   let fail = true;
   stub(() => (fail ? new Response(null, { status: 500 }) : Response.json(clients(1))));
   renderAt('/clients');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the clients.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the clients.');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('link', { name: 'Client 1 GmbH' })).toBeInTheDocument();

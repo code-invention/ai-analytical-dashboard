@@ -566,6 +566,32 @@ def test_req077_never_store_names_in_german_and_english(header: str, flagged: bo
         ("1.000,5", "number", None),
         ("1,000.5", "number", None),
         ("1e999", "number", None),
+        ("1,000", "number", None),
+        ("1.000", "number", None),
+        ("12.345.678", "integer", None),
+        ("-1,000", "integer", None),
+        ("1.500", "number", None),
+        ("1,5", "number", 1.5),
+        ("1000", "integer", 1000),
+        (1.234, "number", 1.234),
+        ("1e5000", "number", None),
+        ("1e1000000", "number", None),
+        ("-1e5000", "number", None),
+        ("1e5000", "integer", None),
+        ("1e1000000", "integer", None),
+        ("-1e5000", "integer", None),
+        ("9" * 4301, "number", None),
+        ("9" * 4301, "integer", None),
+        ("9223372036854775807", "integer", 9223372036854775807),
+        ("9223372036854775808", "integer", None),
+        ("1e19", "integer", None),
+        ("2024-01-015", "date", None),
+        ("2024-01-01 garbage", "date", None),
+        ("2024-01-01 10:30:00", "date", "2024-01-01"),
+        ("2024-01-01T10:30:00Z", "date", "2024-01-01"),
+        ("03.02.2001 08:15", "date", "2001-02-03"),
+        ("03.02.20011", "date", None),
+        ("2024-02-30", "date", None),
         ("inf", "number", None),
         ("1.5", "integer", None),
         ("1.5", "number", 1.5),
@@ -731,22 +757,134 @@ async def test_req077_load_dataset_rows_refuses_a_caller_without_management(
 
 
 @pytest.mark.req("REQ-077")
-async def test_req077_load_dataset_rows_refuses_a_dataset_without_an_upload(db: str) -> None:
+@pytest.mark.parametrize(
+    "call",
+    [
+        "core.create_upload_dataset(CAST(:d AS uuid), 'fake', '{}'::jsonb)",
+        "core.load_dataset_rows(CAST(:d AS uuid), 0, '[{\"a\": 1}]')",
+    ],
+)
+async def test_req077_the_load_functions_refuse_a_dataset_without_a_claimed_upload(
+    db: str, call: str
+) -> None:
     engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
-    dataset = str(uuid.uuid4())
     context = TenantContext(T, USER, ("management",))
     try:
-        async with tenant_session(engine, context) as session:
-            await session.execute(
-                text("SELECT core.create_upload_dataset(CAST(:d AS uuid), 'fake', '{}'::jsonb)"),
-                {"d": dataset},
-            )
-        with pytest.raises(DBAPIError, match="not the dataset of an upload"):
+        with pytest.raises(DBAPIError, match="claimed upload"):
             async with tenant_session(engine, context) as session:
+                await session.execute(text(f"SELECT {call}"), {"d": str(uuid.uuid4())})
+    finally:
+        await engine.dispose()
+    assert _query(db, "SELECT count(*) FROM core.dataset")[0][0] == 0
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 0
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_huge_numbers_load_as_null_and_the_confirm_answers_200(
+    db: str, tmp_path: Path
+) -> None:
+    data = ("a;b;c\n1e5000;1e1000000;" + "9" * 4301 + "\n").encode()
+    columns = [
+        {"index": 0, "name": "a", "type": "integer"},
+        {"index": 1, "name": "b", "type": "number"},
+        {"index": 2, "name": "c", "type": "integer"},
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http, data)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    row = _query(db, "SELECT data::text FROM core.dataset_row")[0][0]
+    assert json.loads(row) == {"a": None, "b": None, "c": None}
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_a_dropped_column_with_a_name_and_a_type_is_never_stored(
+    db: str, tmp_path: Path
+) -> None:
+    columns = [
+        {"index": 0, "name": "person", "type": "text"},
+        {"index": 1, "name": "iban_dropped", "type": "text", "drop": True},
+        {"index": 2, "name": "birthday_dropped", "type": "date", "drop": True},
+        {"index": 3, "name": "salary_dropped", "type": "number", "drop": True},
+        {"index": 4, "name": "hours", "type": "number"},
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    stored = _query(db, "SELECT data::text FROM core.dataset_row")
+    assert [json.loads(r[0]) for r in stored] == [
+        {"person": "Alpha Test", "hours": 3.5},
+        {"person": "Beta Test", "hours": 4},
+    ]
+    everything = str(
+        _query(db, "SELECT mapping::text, name FROM core.dataset")
+        + _query(db, "SELECT mapping::text FROM app.upload")
+        + _query(db, "SELECT data::text FROM core.dataset_row")
+        + [response.json()]
+    )
+    assert not any(v in everything for v in ("dropped", *FAKE_VALUES))
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_a_dropped_column_may_reuse_the_name_of_a_kept_column(
+    db: str, tmp_path: Path
+) -> None:
+    columns: list[dict[str, Any]] = [
+        {"index": 0, "name": "x", "type": "text", "drop": True},
+        {"index": 4, "name": "x", "type": "number"},
+        *({"index": i, "drop": True} for i in (1, 2, 3)),
+    ]
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(columns))
+    assert response.status_code == 200
+    rows = [json.loads(r[0]) for r in _query(db, "SELECT data::text FROM core.dataset_row")]
+    assert rows == [{"x": 3.5}, {"x": 4}]
+
+
+@pytest.mark.req("REQ-047")
+async def test_req047_a_file_removed_before_the_load_gives_409_and_no_dataset(
+    db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = m.read_sample
+
+    def read_then_remove(path: Path, kind: str) -> m.Sample:
+        sample = real(path, kind)
+        path.unlink()
+        return sample
+
+    monkeypatch.setattr(m, "read_sample", read_then_remove)
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        response = await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(KEEP))
+    assert response.status_code == 409
+    assert _query(db, "SELECT count(*) FROM core.dataset")[0][0] == 0
+    assert [r[0] for r in _query(db, "SELECT status FROM app.upload")] == ["received"]
+
+
+@pytest.mark.req("REQ-077")
+async def test_req077_load_dataset_rows_refuses_an_overlapping_start_and_writes_nothing(
+    db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def keep_file(*_: Any) -> bool:  # the upload stays claimed, as before the file delete
+        return False
+
+    monkeypatch.setattr("aiad.uploads.confirm._delete_file", keep_file)
+    async with client_as(db, tmp_path) as http:
+        upload = await _upload(http)
+        assert (
+            await http.put(f"/api/uploads/{upload}/mapping", json=_confirm(KEEP))
+        ).status_code == 200
+    dataset = _query(db, "SELECT dataset_id::text FROM app.upload")[0][0]
+    engine = create_async_engine(role_url(db, "aiad_app", "AIAD_APP_DB_PASSWORD"))
+    try:
+        with pytest.raises(DBAPIError, match="exist already"):
+            async with tenant_session(engine, TenantContext(T, USER, ("management",))) as session:
                 await session.execute(
                     text("SELECT core.load_dataset_rows(CAST(:d AS uuid), 0, '[{\"a\": 1}]')"),
                     {"d": dataset},
                 )
     finally:
         await engine.dispose()
-    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 0
+    assert _query(db, "SELECT count(*) FROM core.dataset_row")[0][0] == 2

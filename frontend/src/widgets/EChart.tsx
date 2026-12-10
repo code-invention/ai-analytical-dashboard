@@ -54,14 +54,36 @@ export function buildOption(type: 'line' | 'bar', data: QueryResult, label: stri
   };
 }
 
-export default function EChart({ type, data, label }: { type: 'line' | 'bar'; data: QueryResult; label: string }) {
+export default function EChart({
+  type,
+  data,
+  label,
+  onSelect,
+}: {
+  type: 'line' | 'bar';
+  data: QueryResult;
+  label: string;
+  // A mouse click on a bar; the keyboard path is the value buttons next to the chart.
+  onSelect?: (selected: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  // In a ref: a new callback from the host must not re-create the chart.
+  const select = useRef(onSelect);
+  useEffect(() => {
+    select.current = onSelect;
+  });
+  const clickable = !!onSelect;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const chart = echarts.init(el, undefined, { renderer: 'svg', ...SIZE });
     chart.setOption(buildOption(type, data, label));
+    if (clickable)
+      chart.on('click', (p) => {
+        const value = data.rows[p.dataIndex]?.[0];
+        if (value != null && value !== '') select.current?.(String(value));
+      });
     return () => chart.dispose();
-  }, [type, data, label]);
+  }, [type, data, label, clickable]);
   return <div ref={ref} role="img" aria-label={label} style={SIZE} />;
 }

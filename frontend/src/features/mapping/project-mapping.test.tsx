@@ -290,3 +290,13 @@ it('[REQ-017] a 422 on link says to choose a project, not a client', async () =>
     await within(dialog).findByText('AIAD cannot link this source project. Choose a project and try again.'),
   ).toBeInTheDocument();
 });
+
+it('[REQ-076] the table header uses the Artifact style and the error banner uses the Alert shape', async () => {
+  fakeApi({ decide: 500 });
+  renderPage();
+  const table = await screen.findByRole('table', { name: 'Suggested links between source projects and AIAD projects' });
+  expect(within(table).getAllByRole('columnheader')[0]).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm link of Portal Build to Portal Demo' }));
+  const banner = (await screen.findByText('The change failed. Try again.')).closest('p');
+  expect(banner).toHaveClass('rounded-lg', 'p-4', 'gap-3');
+});

@@ -13,6 +13,7 @@ import {
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
+  type ConnectOutcome,
   type FieldErrors,
   type FieldName,
   type FormValues,
@@ -23,6 +24,10 @@ import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
 import type { StartStep } from './sync';
 import { SyncStep } from './SyncStep';
+import { testAccess } from './manage';
+
+// How the browser came back from Notion; the page reads it from the URL and clears it (REQ-096).
+export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
 
 type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
 
@@ -35,14 +40,17 @@ interface ConnectDialogProps {
   onClose: (passed: boolean) => void;
   // "Continue setup" opens the dialog at the first open step, with the saved selection.
   startAt?: StartStep;
+  returned?: Returned;
+  // True for TeamOS when the server has the Notion sign-in settings.
+  oauthAvailable?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oauthAvailable }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>(startAt ?? 'access');
+  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'testing' : 'access'));
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -54,6 +62,9 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
   const finished = useRef(false);
   const [footerEl, setFooterEl] = useState<HTMLElement | null>(null);
   const mounted = useRef(true);
+  // With the Notion sign-in on, the key fields wait behind "Use an API key instead".
+  const notion = source === 'teamos';
+  const [keyShown, setKeyShown] = useState(!(notion && oauthAvailable));
   const name = s.sourceName(source);
   const fields = SOURCE_FIELDS[source];
 
@@ -64,16 +75,30 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     };
   }, []);
 
+  const focusFirstError = (found: FieldErrors) => {
+    const field = fields.find((f) => found[f]);
+    if (field) formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+  };
+
   // The focus goes to the heading of each new step (REQ-076). The first focus is the first field.
   const first = useRef(true);
+  const serverErrors = useRef<FieldErrors | null>(null);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      (formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
+      // After a return from Notion the heading gets the focus; the message is next in the reading order.
+      (returned ? headingRef.current : formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
+      return;
+    }
+    // A server 422 returns to step 1: the first field with an error gets the focus, not the heading.
+    if (phase === 'access' && serverErrors.current) {
+      focusFirstError(serverErrors.current);
+      serverErrors.current = null;
       return;
     }
     headingRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on a step change only
   }, [phase]);
 
   // "Keep editing" removes the button that had the focus: the focus goes to the first field, or to the step heading when the form is not shown.
@@ -98,16 +123,15 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     else setConfirming(true);
   };
 
-  const focusFirstError = (found: FieldErrors) => {
-    const field = fields.find((f) => found[f]);
-    if (field) formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
-  };
-
+  // After a Notion return the access is stored already: the test reads it, and no value is sent.
+  const stored = useRef(returned === 'connected');
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');
     setUnavailable(false);
-    const outcome = await connectSource(source, values);
+    const outcome: ConnectOutcome = stored.current
+      ? await testAccess(source).then((o): ConnectOutcome => (o.ok ? { kind: 'result', result: o.data } : { kind: 'failed' }))
+      : await connectSource(source, values);
     if (outcome.kind === 'result' && outcome.result.ok) {
       void queryClient.invalidateQueries({ queryKey: connectorsKey(tenantId) });
     }
@@ -115,8 +139,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
     if (outcome.kind === 'invalid') {
       setErrors(outcome.errors);
       setPhase('access');
-      // The form is back in the DOM after this render.
-      setTimeout(() => focusFirstError(outcome.errors), 0);
+      serverErrors.current = outcome.errors;
       return;
     }
     if (outcome.kind === 'failed') {
@@ -131,6 +154,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
       setPhase('passed');
     } else setPhase('failed');
   };
+
+  useEffect(() => {
+    if (returned === 'connected') void Promise.resolve().then(test);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from Notion
+  }, []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -154,6 +182,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
 
   const back = () => {
     run.current++;
+    stored.current = false;
     setPhase('access');
   };
 
@@ -179,9 +208,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
         <Button key="cancel" variant="secondary" onClick={() => requestClose()}>
           {t.cancel}
         </Button>
-        <Button key="next" type="submit" form="connect-form">
-          {t.next}
-        </Button>
+        {keyShown && (
+          <Button key="next" type="submit" form="connect-form">
+            {t.next}
+          </Button>
+        )}
       </>
     );
   } else if (phase === 'failed') {
@@ -221,7 +252,18 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
           </Alert>
         ) : (
           <>
-            {phase === 'access' && (
+            {phase === 'access' && notion && (
+              <NotionChoice
+                available={oauthAvailable === true}
+                returned={returned}
+                keyShown={keyShown}
+                onUseKey={() => {
+                  setKeyShown(true);
+                  setTimeout(() => formRef.current?.querySelector<HTMLElement>('input')?.focus(), 0);
+                }}
+              />
+            )}
+            {phase === 'access' && keyShown && (
               <form id="connect-form" ref={formRef} noValidate onSubmit={submit} className="space-y-4">
                 {fields.map((field) => (
                   <Field
@@ -260,6 +302,41 @@ export function ConnectDialog({ source, tenantId, onClose, startAt }: ConnectDia
         )}
       </div>
     </Dialog>
+  );
+}
+
+// Step 1 for TeamOS: "Connect with Notion" first, a full-page navigation so that Notion sees the browser.
+// The link holds no code, state or token; the API makes them (REQ-096).
+function NotionChoice({ available, returned, keyShown, onUseKey }: { available: boolean; returned: Returned; keyShown: boolean; onUseKey: () => void }) {
+  const reasonId = useId();
+  const stopped = returned === 'stopped';
+  return (
+    <div className="space-y-3">
+      {(stopped || returned === 'failed') && (
+        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.notionStoppedTitle : t.notionFailedTitle} icon={<CircleAlert className="size-4" />}>
+          {t.notionNothingSaved}
+        </Alert>
+      )}
+      <div className="space-y-1">
+        {available ? (
+          <Button asChild>
+            <a href="/api/admin/connectors/teamos/oauth/start">{t.notionConnect}</a>
+          </Button>
+        ) : (
+          <Button disabled aria-describedby={reasonId}>
+            {t.notionConnect}
+          </Button>
+        )}
+        <p id={available ? undefined : reasonId} className="text-caption text-text-secondary">
+          {available ? t.notionHelp : t.notionOff}
+        </p>
+      </div>
+      {available && !keyShown && (
+        <Button variant="secondary" onClick={onUseKey}>
+          {t.useKey}
+        </Button>
+      )}
+    </div>
   );
 }
 
