@@ -1,0 +1,663 @@
+# AIAD user guide
+
+This guide is for Management users and Admins.
+It describes each screen and what you do on it.
+The labels in bold match the labels on the screen.
+
+To check a step, sign in to AIAD and find the screen in the menu.
+
+## 1. Before you start
+
+### 1.1 Terms
+
+| Term | Meaning |
+| --- | --- |
+| Tenant | One workspace of AIAD. The menu shows the name of your tenant. |
+| Dashboard | A page with widgets. |
+| Widget | One chart, table or number on a dashboard. |
+| Filter | A setting that limits the data of a dashboard. |
+| Metric | A defined measure, for example hours. A widget uses an approved metric. |
+| Drill-down | The list of records behind a value. |
+| Client 360 | The page of one client. It shows the data of all linked sources. |
+| Source | A tool that AIAD reads, for example MOCO. |
+| Data source | The Admin screen that connects and manages the sources. |
+
+### 1.2 Roles
+
+Your role decides which screens you see.
+
+| Role | Who | Extra screens |
+| --- | --- | --- |
+| Management | Management users | Clients, Upload data, approval of metric versions, records in drill-down |
+| Admin | Admins | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens |
+
+One user can have both roles.
+Your menu shows only the items for your roles.
+
+### 1.3 Menu
+
+| Menu item | Who sees it |
+| --- | --- |
+| Home | All users |
+| Management Overview | All users |
+| Capacity and Delivery | All users |
+| Dashboards | All users |
+| Metrics | All users |
+| Chat | All users |
+| Clients | Management users |
+| Upload data | Management users |
+| Data sources | Admins |
+| Excluded pages | Admins |
+| Audit log | Admins |
+| AI usage | Admins |
+| AI caps | Admins |
+
+If you open a page that your role does not allow, the page shows a message.
+Ask an Admin for access.
+
+### 1.4 Sign in
+
+Open AIAD and sign in.
+If you see **No access**, your account is not in an AIAD group.
+Ask IT Operations to add you.
+Then sign in again.
+
+## 2. Home
+
+The **Home** page shows **Welcome to AIAD**, or **Welcome, <first name>**.
+
+The page has three start cards:
+
+- **Management Overview**
+- **Dashboards**
+- **Ask AI**
+
+Management users also see:
+
+- **Your dashboards**
+- **Recent conversations**
+
+Management users and Admins also see **Data freshness**.
+This section shows each source with one status:
+
+- **Fresh**
+- **Stale**
+- **Sync failed**
+- **Never synced**
+
+## 3. Dashboards
+
+### 3.1 Dashboard list
+
+Select **Dashboards** in the menu.
+
+The list has two tabs:
+
+- **My dashboards**: dashboards that you own.
+- **Shared with me**: dashboards that another user shared with you.
+
+Select a dashboard title to open it.
+
+A card can show two badges:
+
+- **Prebuilt**: the dashboard comes with AIAD.
+- **View only**: you can read the dashboard but not change it.
+
+To create a dashboard:
+
+1. Select **New dashboard**.
+2. Enter a value in **Title**.
+3. Select **Create dashboard**.
+
+The new dashboard opens.
+
+### 3.2 Management Overview and Capacity and Delivery
+
+**Management Overview** and **Capacity and Delivery** are prebuilt dashboards.
+Select the name in the menu to open one.
+
+If a prebuilt dashboard is not ready, the page says that an administrator must load it.
+Ask an Admin.
+An Admin can load the standard dashboards on the **Data sources** screen (see 8.4).
+
+### 3.3 Filters
+
+The **Dashboard filters** bar is at the top of a dashboard.
+
+Use the bar to limit the data:
+
+- **Date range**: select **30 days**, **90 days**, **12 months** or **Custom**.
+- **From** and **To**: set a custom date range. The start date must not be after the end date.
+- **Clients**: type a name and select one or more clients.
+  If you select no client, the widgets include all clients.
+
+Select **Apply** to use the filters.
+Select **Clear** to remove them.
+
+A widget shows **Filter does not apply** when a filter does not apply to that widget.
+
+### 3.4 Widgets
+
+A widget has one of four types:
+
+- **KPI**: one number.
+- **Line chart**
+- **Bar chart**
+- **Table**
+
+Some widgets show a status instead of data:
+
+- **No data yet**: the widget has no data for the selected filters.
+- **The source is not connected yet.**: the source of the widget is not connected.
+- **Could not load this widget**: the query failed. Try again later.
+
+A KPI can show a target.
+The KPI then shows **Above target**, **Below target** or **On target**.
+
+A KPI can also show a change against an earlier period.
+Choose the period in **Comparison period** when you add the widget (see 3.8).
+A comparison needs a date range in the filters.
+
+For a chart, select **Show as table** to see the same values as a table.
+
+### 3.5 Drill-down: records behind a value
+
+Use drill-down to see the records behind a value.
+Select one of these:
+
+- A KPI number.
+- A cell in a table.
+- A value in a chart.
+- A **Show records for <value>** button. Use the Tab key to reach it.
+
+A panel opens with the heading **Records: <widget title>**.
+The panel shows the records that match the value and the filters.
+
+If there are too many records, the panel shows only the first records.
+The panel then says **Showing the first <n> records. Narrow the filters to see the rest.**
+
+If the widget groups by client, a link **Open Client 360** appears next to each value.
+
+To close the panel, select **Close records panel** or press Escape.
+
+Only Management users can open the records.
+
+### 3.6 Export a table
+
+On a table widget, select **Export CSV** to save the rows as a CSV file.
+
+### 3.7 Move and resize widgets
+
+You can change the layout of a dashboard that you own.
+A dashboard that you do not own shows **View only**. You cannot change its layout.
+
+- To move a widget, drag it.
+- To resize a widget, drag its bottom right corner.
+- To use the keyboard or to see the layout controls, select **Arrange**.
+  The controls show these labels: **Move up**, **Move down**, **Move left**, **Move right**, **Make wider**, **Make narrower**, **Make taller** and **Make shorter**.
+- Select **Arrange** again to hide the controls.
+
+AIAD saves the layout after each change.
+The page announces **Layout saved.**
+If the save fails, the page shows **Could not save the layout. Try again.**
+
+### 3.8 Add a widget
+
+On a dashboard that you own, select **Add widget**.
+The dialog **Add a widget** opens.
+
+Enter or choose these fields:
+
+1. **Widget title**: required.
+2. **Widget type**: **KPI**, **Line chart**, **Bar chart** or **Table**.
+3. **Data source**: choose **Approved metric** or **Uploaded dataset**.
+
+If you choose **Approved metric**:
+
+- **Metric**: choose one approved metric.
+  If no metric is approved, the dialog shows **No approved metric is available yet.**
+  Ask a Management user to approve a metric version (see 4).
+- **Comparison period** (KPI only): choose **No comparison**, **Previous period** or **Same period last year**.
+- **Target** (KPI only): enter a number, for example 120 or 0.8.
+
+If you choose **Uploaded dataset**:
+
+- **Dataset**: choose a dataset that you uploaded (see 7).
+
+Select **Add widget** to save the widget.
+The widget appears on the dashboard.
+
+Example: a KPI with the title **Hours last 30 days**, the metric of hours, and the date range **30 days**.
+
+### 3.9 Share a dashboard
+
+On a dashboard that you own, select **Share**.
+The dialog **Share this dashboard** opens.
+
+1. Enter the **User IDs** of the Management users to share with.
+   Separate several IDs with commas.
+2. Select **Share dashboard**.
+
+Shared users open the dashboard from **Shared with me**.
+They see the dashboard as **View only**.
+
+Only Management users of your tenant can receive a shared dashboard.
+If an ID is wrong, the dialog shows **Could not share. Check that every ID belongs to another Management user of your tenant.**
+If you do not know a user ID, ask an Admin.
+
+### 3.10 Ask AI about a dashboard
+
+On a dashboard, select **Ask AI**.
+The **Chat** page opens.
+The chat shows **About dashboard**, so the AI uses the dashboard as context.
+
+## 4. Metrics
+
+Select **Metrics** in the menu.
+
+The table lists the metrics.
+Use the **Status** filter to show:
+
+- **All**
+- **Approved**
+- **Draft**
+
+Select a metric to see its details:
+
+- **Definition**
+- **Version**
+- **Status**
+- **Approved by**
+- **Approval date**
+- **Version history**
+
+### 4.1 Approve a metric version (Management users)
+
+A metric version can be a draft.
+A draft can feed a widget only after it is approved.
+
+To approve a draft:
+
+1. Select the metric.
+2. Select **Approve version**.
+
+The button appears only when the draft was not written by you.
+You cannot approve your own draft.
+
+If the approval fails, the page shows one of these messages:
+
+- **Your role does not allow this action.**
+- **The definition changed in the meantime. Reload the page and try again.**
+- **The action failed. Try again.**
+
+### 4.2 Add a draft (Admins)
+
+Admins see the box **New draft definition** under the metric details.
+Enter the new definition and select **Add draft**.
+A Management user must approve the draft before a widget can use it.
+
+## 5. Clients and Client 360 (Management users)
+
+### 5.1 Clients list
+
+Select **Clients** in the menu.
+
+Use the **Search clients** box to search by client name.
+The table column **Client** lists the clients.
+Select a client name to open its Client 360 page.
+
+Use **Previous** and **Next** to move between pages.
+
+If there are no clients, the page shows **No clients yet**.
+An Admin creates clients from the data sources (see 9.1).
+
+### 5.2 Client 360 page
+
+The Client 360 page shows the data of one client from all linked sources.
+
+The page shows these parts:
+
+- **Linked sources**: one badge for each source, **MOCO**, **Jira**, **TeamOS** and **HubSpot**.
+  A badge shows **linked** when the client has a confirmed link to that source.
+  A badge shows **no linked record** when there is no link.
+- **Hours**, **Open deals**, **Delivery health** and **Linked records**: summary numbers.
+- **Hours per person (MOCO)**: the hours of each person.
+  MOCO data for this release covers time entries only.
+- **Open deals (HubSpot)**: the open deals with the columns **Deal**, **Stage**, **Amount** and **Close date**.
+  If a deal has no amount, the page shows **No amounts set**.
+- **Jira delivery health**: the Jira projects of the client, with the columns **Project**, **Open issues**, **Overdue**, **Overdue share**, **Sprint completion** and **Open bugs**.
+- **TeamOS projects**: the projects that name this client.
+  A project shows here when the **Client** property of its row in the TeamOS projects database names this client.
+- **Projects**: the projects of the client, with the link **See all projects**.
+- **Source records**: the source records that link to the client.
+  Select **Open <name> in <source>** to open the record in its tool.
+
+If a source has no link, the page shows **No linked record**.
+Only an Admin can confirm a link (see 9.2).
+Ask an Admin to check the link.
+
+## 6. Chat
+
+### 6.1 Ask a question
+
+Select **Chat** in the menu.
+The page title is **Ask AIAD**.
+
+1. Type your question in **Your question**.
+2. Select **Send question**.
+
+You can also select a suggested question.
+
+While the AI works, the page shows **Working: <step>**.
+An answer shows the label **AI-generated**.
+
+The answer can show a table or a chart.
+The page always shows this note: **AI can make mistakes. Check important information against the sources.**
+
+### 6.2 Sources of an answer
+
+An answer shows a list called **Sources**.
+Select **Show queries and tool calls** to see the queries and the tool calls behind the answer.
+
+### 6.3 Conversations
+
+Select **New conversation** to start a new chat.
+
+The list **Chat sessions** groups your chats:
+
+- **Today**
+- **Last 7 days**
+- **Older**
+
+### 6.4 Approve or reject a widget proposal
+
+You can ask the AI to add a widget or to change a widget.
+The AI then shows a proposal card:
+
+- **Proposed new widget**: a new widget.
+- **Proposed widget change**: a change. The card shows **Current widget** and **Proposed widget**.
+
+Nothing changes on your dashboard until you decide.
+
+- Select **Approve** to add the widget or the change.
+  The page shows **Approved. The widget is on your dashboard.**
+- Select **Reject** to keep the dashboard unchanged.
+  The page shows **Rejected. Your dashboard is unchanged.**
+
+If the proposal can no longer be decided, the page shows **This proposal can no longer be decided. Ask the AI for a new proposal.**
+If the decision cannot be saved, the page shows **The decision could not be saved. Try again.**
+
+### 6.5 Limits
+
+Each tenant has a monthly AI limit.
+If the limit is reached, the chat shows **The monthly AI limit is reached. Ask an administrator.**
+Ask an Admin to check the limit (see 9.7).
+
+If the AI assistant is not available, the page shows **The AI assistant is not available. Try again later.**
+
+## 7. Upload data (Management users)
+
+Select **Upload data** in the menu.
+
+The page has three steps: **Upload**, **Check columns** and **Done**.
+
+### 7.1 Upload a file
+
+1. Select **Choose a file**.
+2. Select a file of type CSV or XLSX.
+   The file can be up to 20 MB.
+3. Select **Upload file**.
+
+If the file is too large or has the wrong type, the page shows an error.
+Choose another file.
+
+### 7.2 Check the columns
+
+The table **Column mapping** lists each column of your file.
+For each column, you can change these values:
+
+- **Keep**: clear this box to drop the column.
+  A dropped column is not stored.
+- **Name**: the name of the column in AIAD.
+  Use 1 to 63 characters.
+  Use lowercase letters, digits and underscore.
+  Start with a letter.
+  Two kept columns cannot have the same name.
+- **Type**: **Text**, **Integer**, **Number**, **Date** or **Yes or no**.
+
+Keep at least one column.
+Read any warning in the **Notes** column.
+
+Select **Confirm mapping** to save the dataset.
+If a value is not valid, the page shows the marked columns.
+Fix them, then confirm again.
+
+### 7.3 Done
+
+The page shows **The dataset is saved** and the number of saved rows.
+
+Select one of these:
+
+- **Go to dashboards**
+- **Upload another file**
+
+To use the dataset, add a widget to a dashboard.
+Choose **Uploaded dataset** as the data source (see 3.8).
+
+## 8. Admin: data sources
+
+Admins only. Select **Data sources** in the menu.
+
+### 8.1 Source cards
+
+The page has one card for each source: **MOCO**, **TeamOS**, **Jira** and **HubSpot**.
+
+A card shows one status:
+
+- **Not connected**
+- **Connected**
+- **Sync failed**
+
+If the sync is stopped, the card shows **Sync paused**.
+The card also shows the time of the last sync, or **Not synced yet**.
+
+Each card has one button:
+
+- **Connect**: the source is not connected yet.
+- **Manage**: the source is connected.
+
+If a source has client records to review, the card shows **Review clients (<n>)**.
+
+The page also has the links **Map clients**, **Map projects** and **Map people**.
+
+### 8.2 Connect a source
+
+Select **Connect** on a card.
+The dialog **Connect <source>** opens.
+It has four steps: **Access**, **Test**, **Choose what to sync** and **First import**.
+
+**Step 1: Access.** Enter the fields for the source:
+
+- **MOCO**: **MOCO address** and **API key**.
+  Use an API key with read-only access.
+- **Jira**: **Jira site address**, **Service user email** and **API token**.
+  Use the AIAD service user, not a personal account.
+- **HubSpot**: **Access token**.
+  The app needs read scopes only.
+- **TeamOS**: select **Connect with Notion**, or select **Use an API key instead** and enter the **Integration secret**.
+  Notion sign-in is available only when your environment has it set up.
+
+Select **Next**.
+AIAD tests the access.
+If the test passes, the page shows **The access works. AIAD stored it.**
+If the test fails, the page shows **The test did not pass.**
+Select **Back** to change the values, or **Test again** to test again.
+
+AIAD keeps no value until the test passes.
+
+**Step 2: Test.** Select **Next** after the test passes.
+
+**Step 3: Choose what to sync.**
+
+- **MOCO** and **HubSpot**: nothing to choose.
+  The page shows what AIAD imports.
+  For MOCO, this is users, absences and time entries.
+  For HubSpot, this is companies, deals and owners.
+- **TeamOS**: select the projects database, or paste a Notion link to the database.
+- **Jira**: select the Jira projects that AIAD imports.
+
+Select **Next**.
+
+**Step 4: First import.** Select **Start now** to start the first import now.
+Select **Finish** to end the setup.
+The import starts after business hours unless you select **Start now**.
+Select **Start now** only when the source can take the extra load.
+
+### 8.3 Manage a source
+
+Select **Manage** on a connected card.
+The panel **Manage <source>** shows:
+
+- **Last successful sync**
+- **Last error**
+- **Recent runs**: the type, the result, the start time and the number of records saved.
+
+The panel has these buttons:
+
+- **Test again**: tests the stored access.
+- **Replace access**: enters a new access.
+- **Change what to sync**: changes the projects or the database.
+- **Pause sync** or **Resume sync**: stops or starts the sync.
+- **Remove access**: stops the sync and deletes the stored access.
+  The data that AIAD saved stays.
+  Connect the source again to sync it again.
+
+**Confirm a cleanup.** If the source returns far fewer records than AIAD stores, AIAD stops the cleanup.
+The panel shows **AIAD stopped a cleanup** and lists the records.
+Resume the sync first if it is paused.
+Then select **Confirm the cleanup**, and select **Remove the records** or **Keep the records**.
+A removed record cannot be restored.
+
+### 8.4 Standard dashboards
+
+After the first import, the **Data sources** page offers the standard dashboards.
+If they are missing, select **Create now**.
+AIAD creates **Management Overview** and **Capacity and Delivery**.
+
+## 9. Admin: review and mapping screens
+
+### 9.1 Review clients
+
+On a source card, select **Review clients (<n>)**.
+
+1. Select the records that AIAD turns into clients. Each record has a **Select <name>** box.
+2. Select **Create clients from <source>**.
+
+If several records have alike names, AIAD creates one client.
+AIAD suggests the other records as links to that client.
+A record that matches an existing client is shown as a link suggestion.
+
+### 9.2 Map clients
+
+The page **Map clients** has three parts:
+
+- **Link suggestions**: select **Confirm** or **Reject** for each suggested link.
+  A rejected link does not come back.
+- **AIAD clients**: select **Rename** or **Delete** for a client.
+  Deleting a client removes its links.
+  Its source records show as unlinked again.
+- **Unlinked source records**: select **Create client** to make a client from a record,
+  or select **Link to a client** to link the record to a client that exists.
+
+### 9.3 Map projects
+
+The page **Map projects** works like **Map clients**.
+It has the parts **Link suggestions**, **AIAD projects** and **Unlinked source projects**.
+Select **Create project** or **Link to a project** for an unlinked source project.
+
+### 9.4 Map people
+
+The page **Map people** lists **Unmatched people**.
+These people have an identity in fewer than two sources.
+
+To link a person by hand:
+
+1. Select **Set identities** for the person.
+2. Enter the ID of the person in each source.
+   Leave a field empty to skip that source.
+3. Select **Save identities**.
+
+A save replaces the earlier manual links of the person.
+Enter every ID again, also for a source that is already linked.
+
+### 9.5 Excluded pages
+
+The page **Excluded pages** lists the TeamOS pages that AIAD does not import.
+
+1. Enter the **Page URL or ID** of a Notion page.
+   Use the page URL, or the 32-character page ID.
+2. Select **Exclude page**.
+
+AIAD skips the page from now on.
+The data that AIAD already stored for the page is removed at the next reconciliation.
+
+To remove a page from the list, select **Remove** and confirm.
+TeamOS imports the page again at the next sync.
+
+### 9.6 Audit log
+
+The page **Audit log** lists the AI questions, the tool calls and the admin changes of your tenant.
+The newest entries come first.
+
+Use these filters:
+
+- **User ID**
+- **Tool**
+- **From date** and **To date**
+
+Select **Apply filters** to filter the list.
+Select **Clear filters** to remove the filters.
+
+Select **Open** to see the details of an entry.
+Select **Load more** to see older entries.
+
+The content of an entry appears only for Management users.
+An Admin who is not a Management user sees the message **You need the Management role to see the content.**
+
+### 9.7 AI usage and AI caps
+
+**AI usage** shows the tokens and the cost of the AI by day or by month.
+Use **Group by** to change the view.
+The times are in UTC.
+
+If AI use reaches 80% of a monthly cap, the page shows a warning.
+At 100%, the AI stops answering until the next month.
+Select **Set caps** to open **AI caps**.
+
+**AI caps** sets the limits for the tenant:
+
+- **Monthly token cap**
+- **Monthly cost cap (USD)**
+
+Leave a field empty for no limit.
+Select **Save caps**.
+A saved cap applies from the next question.
+
+## 10. Messages and what to do
+
+| Message | What to do |
+| --- | --- |
+| **No access**: your account is in no AIAD group. | Ask IT Operations to add you. Then sign in again. |
+| **Only Admins can open this page.** | Ask an Admin for access, or use another page. |
+| **Only Management users can upload data.** | Ask a Management user to upload the file. |
+| **The source is not connected yet.** | Ask an Admin to connect the source. |
+| **No approved metric is available yet.** | Ask a Management user to approve a metric version. |
+| **The monthly AI limit is reached. Ask an administrator.** | Ask an Admin to check the AI caps. |
+| **Could not load ...** | Try again. Reload the page if the message stays. |
+
+## 11. Help
+
+Ask an Admin for help with access, sources and links.
+Ask an Admin to check the AI limits.
+
+Do not type passwords, API keys or tokens in the chat.

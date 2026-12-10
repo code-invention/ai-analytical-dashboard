@@ -2,7 +2,7 @@
 key: AIAD-223
 type: task
 title: Write the user guide for Management users and Admins
-status: ready
+status: in_progress
 parent: AIAD-77
 labels:
   - docs
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-223.md](../../tasks/AIAD-223.md) · Requirements: REQ-06
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-10 (tech-writer): ready -> in_progress
