@@ -1,13 +1,12 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
-import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
+import { warmUpApp } from '@/test-warmup';
 
-configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/admin/mapping/projects');
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.

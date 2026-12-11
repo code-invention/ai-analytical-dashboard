@@ -1,13 +1,12 @@
-import { configure, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import { makeRouter } from '@/router';
 import { setCsrfToken } from '@/api/client';
-import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
+import { warmUpApp } from '@/test-warmup';
 
-configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/metrics');
 
 type Role = 'management' | 'admin';

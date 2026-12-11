@@ -5,10 +5,6 @@ import { axe } from 'jest-axe';
 import { beforeAll, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// Wait budget for a file where the PR shows waits of 1 to 2 s on a busy machine (0.1 s alone). A file opts in with
-// configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS }). A wait that never becomes true still fails, so no race is hidden.
-export const BUSY_HOST_WAIT_MS = 5000;
-
 // The first render in a test file builds the router, the shell, the route and the jsdom style cache, and runs the
 // first axe check. That takes seconds on a busy machine and would fall into the first test, which waits only 1 s.
 // One warm-up render of the route gives that cost its own hook budget, so each test waits only for its own data.

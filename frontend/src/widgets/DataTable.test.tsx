@@ -1,5 +1,5 @@
-import { onTestFinished, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
@@ -147,15 +147,11 @@ describe('DataTable', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Team' }));
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     expect(body().sort).toEqual({ column: 'Team', direction: 'asc' });
-    // Each export starts a 1 s revoke timer. Wait for both, so no timer fires inside a later test.
-    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2), { timeout: 3000 });
     click.mockRestore();
   });
 
   it('[REQ-025] adds the link to the page for the click and removes it, and keeps the URL for one second', async () => {
-    // No shouldAdvanceTime: real time that passes on a busy machine must not run the 1 s revoke timer early.
-    vi.useFakeTimers();
-    onTestFinished(() => void vi.useRealTimers());
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     apiFetch.mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
@@ -163,17 +159,17 @@ describe('DataTable', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       attached = document.body.contains(this);
     });
-    onTestFinished(() => click.mockRestore());
     render(<DataTable data={grouped} caption="Hours" exportRequest={{ query: {}, globalFilters: {} }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(click).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await vi.waitFor(() => expect(click).toHaveBeenCalled());
     expect(attached).toBe(true);
     expect(document.querySelector('a[download]')).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(900));
+    vi.advanceTimersByTime(900);
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-    await act(() => vi.advanceTimersByTimeAsync(200));
+    vi.advanceTimersByTime(200);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+    vi.useRealTimers();
+    click.mockRestore();
   });
 
   it('[REQ-025] builds a safe file name from the widget title', () => {
@@ -384,8 +380,6 @@ describe('DataTable server mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     expect(JSON.parse(apiFetch.mock.calls[0][1].body).tableFilter).toBe('abc');
-    // Wait for the 1 s revoke timer of the export, so it does not fire inside a later test.
-    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
   it('[REQ-025] keeps the browser mode and sends no request for a small result', async () => {

@@ -1,4 +1,4 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -6,9 +6,8 @@ import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { auditQuery, emptyFilters } from './api';
-import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
+import { warmUpApp } from '@/test-warmup';
 
-configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/admin/audit', () => fakeApi(), () => screen.findByRole('table', { name: 'Audit log entries' }, { timeout: 50_000 }));
 
 afterEach(() => vi.unstubAllGlobals());

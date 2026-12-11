@@ -1,13 +1,12 @@
-import { configure, act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
-import { BUSY_HOST_WAIT_MS, warmUpApp } from '@/test-warmup';
+import { warmUpApp } from '@/test-warmup';
 
-configure({ asyncUtilTimeout: BUSY_HOST_WAIT_MS });
 warmUpApp('/clients');
 
 afterEach(() => {

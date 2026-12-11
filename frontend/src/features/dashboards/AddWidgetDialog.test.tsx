@@ -1,27 +1,12 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { AddWidgetDialog } from './AddWidgetDialog';
 
 let posted: unknown[];
-
-// The first render of the dialog and the first axe check take seconds on a busy machine and fell into the first
-// test, which has a 5 s limit. One warm-up gives that cost its own hook budget.
-beforeAll(async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
-  const view = render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AddWidgetDialog dashboardId="d1" onClose={vi.fn()} />
-    </QueryClientProvider>,
-  );
-  await screen.findByLabelText('Widget title', {}, { timeout: 50_000 });
-  await axe(view.container, { rules: { region: { enabled: false } } });
-  cleanup();
-  vi.unstubAllGlobals();
-}, 60_000);
 
 beforeEach(() => {
   setCsrfToken('test-token');
@@ -47,8 +32,7 @@ async function fill(type = 'kpi') {
       <AddWidgetDialog dashboardId="d1" onClose={onClose} />
     </QueryClientProvider>,
   );
-  await userEvent.click(screen.getByLabelText('Widget title'));
-  await userEvent.paste('Hours');
+  await userEvent.type(screen.getByLabelText('Widget title'), 'Hours');
   await userEvent.selectOptions(screen.getByLabelText('Widget type'), type);
   await userEvent.selectOptions(await screen.findByLabelText('Metric'), 'hours');
   return { onClose, view };
@@ -59,8 +43,7 @@ const save = () => userEvent.click(screen.getByRole('button', { name: 'Add widge
 it('[REQ-034] saves the comparison period and the target of a KPI widget', async () => {
   const { onClose, view } = await fill();
   await userEvent.selectOptions(screen.getByLabelText('Comparison period'), 'previous_period');
-  await userEvent.click(screen.getByLabelText('Target'));
-  await userEvent.paste('120.5');
+  await userEvent.type(screen.getByLabelText('Target'), '120.5');
   expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   await save();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -71,8 +54,7 @@ it('[REQ-034] saves the comparison period and the target of a KPI widget', async
 
 it('[REQ-034] a target of 0 is kept and an empty target is left out', async () => {
   await fill();
-  await userEvent.click(screen.getByLabelText('Target'));
-  await userEvent.paste('0');
+  await userEvent.type(screen.getByLabelText('Target'), '0');
   await save();
   await waitFor(() => expect(posted).toHaveLength(1));
   expect(posted[0]).toMatchObject({ query: { metric: 'hours', target: 0 } });
@@ -81,8 +63,7 @@ it('[REQ-034] a target of 0 is kept and an empty target is left out', async () =
 
 it('[REQ-034] a target that is not a number shows an error and saves nothing', async () => {
   await fill();
-  await userEvent.click(screen.getByLabelText('Target'));
-  await userEvent.paste('abc');
+  await userEvent.type(screen.getByLabelText('Target'), 'abc');
   await save();
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a number');
   expect(screen.getByLabelText('Target')).toHaveAttribute('aria-invalid', 'true');
