@@ -54,3 +54,4 @@ Source: PR #356 (AIAD-342) body, its review and its `Tech Lead check:` line; PR 
 - 2026-12-10: ready -> in_progress
 - 2026-12-10: in_progress -> in_review
 - 2026-12-11 (orchestrator): Evidence: before the fix 6 of 6 runs on 2cf0f700 failed (1-8 tests; people-mapping, review-clients, connect-notion, project-mapping, metrics, personal-dashboards, data-sources, admin-ai, connect-dialog; clients-list in a later run). drilldown-wiring, excluded-pages, capacity, manage-panel, WidgetRenderer did not reproduce and stay unchanged. After the fix (f07c9cad): 20 of 20 runs passed, 770 tests each, --maxWorkers=28.
+- 2026-12-11 (orchestrator): Final evidence (review 2): fixes kept only where a run failed; 5 s budgets removed. 20-run check on d9b2f128: 19/20 (excluded-pages add-by-URL timed out at 5262 ms, run 1) -> pasted the URL. 20-run check on ee982e30: 20/20 passed, 770 tests each, --maxWorkers=28.
