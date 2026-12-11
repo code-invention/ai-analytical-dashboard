@@ -3,7 +3,7 @@ key: AIAD-480
 type: task
 title: Allow the four orjson 3.13.0 advisories in pip-audit until 2027-01-15
   (time-limited exception)
-status: in_review
+status: done
 parent: AIAD-91
 labels:
   - devops
@@ -31,3 +31,5 @@ Tech Lead decision 2026-12-11: a time-limited exception. The pip-audit step igno
 - 2026-12-11 (orchestrator): created
 - 2026-12-11 (orchestrator): backlog -> in_progress
 - 2026-12-11 (orchestrator): in_progress -> in_review
+- 2026-12-11 (orchestrator): Close (#412): APPROVE on a1dea8e6. Follow-up: add the exception (PYSEC-2026-4403..4406, until 2027-01-15, TL decision 2026-12-11) to the A06 row of docs/security/review-pack.md; put the renew-or-upgrade decision on the sprint status before 2027-01-15.
+- 2026-12-11 (orchestrator): in_review -> done
