@@ -99,15 +99,10 @@ const renderHarness = () =>
     </QueryClientProvider>,
   );
 
-// 'type' sends every key, for the keyboard-only test; 'paste' sets the text at once.
-async function pickClients(how: 'paste' | 'type', ...names: string[]) {
+async function pickClients(...names: string[]) {
   const box = screen.getByRole('combobox', { name: 'Clients' });
   for (const name of names) {
-    if (how === 'type') await userEvent.type(box, name);
-    else {
-      await userEvent.click(box);
-      await userEvent.paste(name);
-    }
+    await userEvent.type(box, name);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await userEvent.clear(box);
   }
@@ -121,11 +116,9 @@ it('[REQ-027] sends one batched query for all widgets with the date range and tw
   expect(lastBody().globalFilters).toEqual({});
 
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
-  await userEvent.click(screen.getByLabelText('From'));
-  await userEvent.paste('2026-10-01');
-  await userEvent.click(screen.getByLabelText('To'));
-  await userEvent.paste('2026-10-31');
-  await pickClients('paste', 'Synthetic Client A', 'Synthetic Client B');
+  await userEvent.type(screen.getByLabelText('From'), '2026-10-01');
+  await userEvent.type(screen.getByLabelText('To'), '2026-10-31');
+  await pickClients('Synthetic Client A', 'Synthetic Client B');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -149,10 +142,8 @@ it('[REQ-027] rejects a reversed range without a request', async () => {
   renderHarness();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
-  await userEvent.click(screen.getByLabelText('From'));
-  await userEvent.paste('2026-10-31');
-  await userEvent.click(screen.getByLabelText('To'));
-  await userEvent.paste('2026-10-01');
+  await userEvent.type(screen.getByLabelText('From'), '2026-10-31');
+  await userEvent.type(screen.getByLabelText('To'), '2026-10-01');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   expect(screen.getByRole('alert')).toHaveTextContent('start date must not be after');
   expect(screen.getByLabelText('From')).toBeInvalid();
@@ -163,7 +154,7 @@ it('[REQ-027] rejects a reversed range without a request', async () => {
 
 it('[REQ-027] clear resets the filters and has no axe violations', async () => {
   const { container } = renderHarness();
-  await pickClients('paste', 'Synthetic Client A');
+  await pickClients('Synthetic Client A');
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -238,13 +229,12 @@ it('[REQ-076] works with the keyboard only: search, arrows, pick, Escape, remove
   await userEvent.keyboard('{Backspace}');
   expect(screen.queryByRole('button', { name: /Remove client/ })).not.toBeInTheDocument();
   expect(screen.getByText('Removed Synthetic Client B')).toBeInTheDocument();
-  await pickClients('type', 'Synthetic Client A', 'Synthetic Client B');
+  await pickClients('Synthetic Client A', 'Synthetic Client B');
   await userEvent.click(screen.getByRole('button', { name: 'Remove client Synthetic Client A' }));
   await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(lastBody().globalFilters.clientIds).toEqual([CLIENT_B]);
-  // Slow by design: it types every key; 0.8 s alone, over 5 s on a busy machine.
-}, 20_000);
+});
 
 it('[REQ-076] shows an alert when the client list fails and the date filters still work', async () => {
   clientsFetch.mockResolvedValue({
