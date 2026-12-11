@@ -350,9 +350,20 @@ jobs:
       - name: npm audit scripts (fails on high or critical)
         run: npm audit --audit-level=high --prefix scripts
       - name: pip-audit backend
+        # Time-limited exception (Tech Lead decision 2026-12-11, AIAD-480): orjson 3.13.0 has four
+        # advisories with no fixed version; it comes in through LangGraph and langsmith. The step
+        # fails on its own after the expiry date, so the exception cannot outlive its review.
+        env:
+          ORJSON_EXCEPTION_EXPIRES: '2027-01-15'
         run: |
+          if [ "$(date -u +%F)" \> "$ORJSON_EXCEPTION_EXPIRES" ]; then
+            echo "The orjson pip-audit exception expired on $ORJSON_EXCEPTION_EXPIRES (AIAD-480): upgrade orjson or renew the exception." >&2
+            exit 1
+          fi
           uv export --project backend --frozen --no-emit-project --no-hashes -o "$RUNNER_TEMP/backend-requirements.txt"
-          uvx --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --no-deps --disable-pip
+          uvx --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --no-deps --disable-pip \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
 
   secret-scan:
     name: secret-scan
