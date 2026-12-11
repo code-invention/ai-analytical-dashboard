@@ -661,33 +661,65 @@ paths:
   /api/projects/at-risk:
     get:
       tags: [clients]
-      summary: Projects flagged at risk with the triggered rules (REQ-032)
+      summary: Projects flagged at risk with the triggered rules (REQ-032; Management)
+      description: >
+        Jira rules only. Rule `overdue_issues`: an open issue (not resolved) is overdue when
+        its sprint has ended (end date before today, Berlin time); the share is overdue open
+        issues / all open issues of the project; the rule fires when the share is above the
+        threshold. Rule `sprint_completion`: resolved issues / all issues of the last closed
+        sprint of the project (latest end date); the rule fires when the value is below the
+        threshold. Known limitation: an issue counts for its current sprint, so a carried-over
+        unfinished issue leaves the closed sprint and a late resolution still counts; the
+        completion value can be too high. A project without an open issue, without a closed sprint or with an empty
+        closed sprint is not flagged by that rule. A tenant without stored thresholds uses 20%
+        and 70%. The budget burn rules and the margin rule are deferred (MOCO scope, REQ-019);
+        they give no flag and no field. The rule text is a fixed English sentence.
       responses:
         "200":
-          description: Projects at risk
+          description: Flagged projects of the tenant, by name; an empty list when none
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    projectId: { type: string, format: uuid }
-                    name: { type: string }
-                    rules: { type: array, items: { type: string } }
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      required: [projectId, projectName, rules]
+                      properties:
+                        projectId: { type: string, format: uuid }
+                        projectName: { type: string }
+                        rules:
+                          type: array
+                          items:
+                            type: object
+                            required: [rule, text, measuredPercent, thresholdPercent]
+                            properties:
+                              rule: { type: string, enum: [overdue_issues, sprint_completion] }
+                              text: { type: string }
+                              measuredPercent: { type: number }
+                              thresholdPercent: { type: number }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/settings/risk-thresholds:
     get:
       tags: [clients]
-      summary: Risk thresholds of the tenant
+      summary: Risk thresholds of the tenant (Management)
+      description: The defaults (20 and 70) show while the tenant has stored no value.
       responses:
         "200":
-          description: Thresholds
+          description: Thresholds in percent
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RiskThresholds" }
+        "403": { $ref: "#/components/responses/Problem" }
     put:
       tags: [clients]
       summary: Change risk thresholds (Management)
+      description: >
+        Both values are required, from 1 to 100 with at most two decimals; other fields give
+        422. The change writes one `admin_change` audit entry with the old and new values.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -695,22 +727,13 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/RiskThresholds" }
       responses:
-        "200": { description: Saved }
-  /api/projects/{projectId}/margin-target:
-    parameters: [{ name: projectId, in: path, required: true, schema: { type: string, format: uuid } }]
-    put:
-      tags: [clients]
-      summary: Set a project's margin target (Management)
-      parameters: [{ $ref: "#/components/parameters/Csrf" }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties: { marginTargetPercent: { type: [number, "null"] } }
-      responses:
-        "200": { description: Saved }
+        "200":
+          description: The stored values
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RiskThresholds" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 
   /api/chat/sessions:
     get:
@@ -2384,11 +2407,11 @@ components:
         filterNotes: { type: array, items: { type: string } }
     RiskThresholds:
       type: object
+      additionalProperties: false
+      required: [overdueSharePercent, sprintCompletionPercent]
       properties:
-        budgetBurnPercent: { type: number, default: 90 }
-        burnAheadOfTimePoints: { type: number, default: 15 }
-        overdueIssuesPercent: { type: number, default: 20 }
-        sprintCompletionPercent: { type: number, default: 70 }
+        overdueSharePercent: { type: number, minimum: 1, maximum: 100, multipleOf: 0.01, default: 20, description: Flag when more than this share of the open issues is overdue }
+        sprintCompletionPercent: { type: number, minimum: 1, maximum: 100, multipleOf: 0.01, default: 70, description: Flag when the last closed sprint completed less than this share }
     ChatSession:
       type: object
       properties:
