@@ -3,13 +3,14 @@ key: AIAD-480
 type: task
 title: Allow the four orjson 3.13.0 advisories in pip-audit until 2027-01-15
   (time-limited exception)
-status: in_progress
+status: in_review
 parent: AIAD-91
 labels:
   - devops
   - risk:high
   - sprint-3
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/412
 ---
 ## Goal
 Unblock CI. pip-audit reports four advisories for orjson 3.13.0 (PYSEC-2026-4403, -4404, -4405, -4406; memory-safety bugs in `loads()` and `dumps()`), with no fixed version. orjson comes in transitively through langgraph-checkpoint-postgres, langgraph-sdk and langsmith, so AIAD cannot remove it. The CI `audit` job failed on every PR (first seen on #409, 2026-12-11).
@@ -29,3 +30,4 @@ Tech Lead decision 2026-12-11: a time-limited exception. The pip-audit step igno
 ## Log
 - 2026-12-11 (orchestrator): created
 - 2026-12-11 (orchestrator): backlog -> in_progress
+- 2026-12-11 (orchestrator): in_progress -> in_review
