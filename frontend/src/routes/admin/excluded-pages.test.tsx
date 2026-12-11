@@ -100,7 +100,10 @@ it('[REQ-057] the list shows the page, the count and the reconciliation note, an
 it('[REQ-057] a page added by URL is posted as its ID and appears in the list', async () => {
   const fetchMock = fakeApi();
   renderPage();
-  await userEvent.type(await screen.findByLabelText('Page URL or ID'), `https://www.notion.so/team/Page-${DASHED}`);
+  // Pasted, not typed: about 70 single key presses took over the 5 s test limit on a loaded host (AIAD-456).
+  // The test checks how the URL is parsed, not the typing.
+  await userEvent.click(await screen.findByLabelText('Page URL or ID'));
+  await userEvent.paste(`https://www.notion.so/team/Page-${DASHED}`);
   await userEvent.click(screen.getByRole('button', { name: 'Exclude page' }));
   expect(await screen.findByText(ID)).toBeInTheDocument();
   expect(posted(fetchMock)).toEqual([{ pageId: ID }]);

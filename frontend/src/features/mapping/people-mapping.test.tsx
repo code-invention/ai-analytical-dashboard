@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -17,6 +18,11 @@ beforeAll(() => {
   };
 });
 afterEach(() => vi.unstubAllGlobals());
+
+// After the dialog stub above: the warm-up opens the dialog once.
+warmUpApp('/admin/mapping/people', () => fakeApi(), async () => {
+  await openFor(userEvent.setup(), 'Grace Example');
+});
 
 interface Options {
   roles?: string[];

@@ -5,6 +5,9 @@ import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/clients');
 
 afterEach(() => {
   vi.useRealTimers();

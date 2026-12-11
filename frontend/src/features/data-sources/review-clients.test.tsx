@@ -1,13 +1,16 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { makeRouter } from "@/router";
 import { SUCCESS_TOAST_MS } from "@/components/ui/toast";
 import { SourceCard } from "./SourceCard";
 import type { Connector } from "./api";
+import { warmUpApp } from "@/test-warmup";
+
+warmUpApp('/admin/data-sources');
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -97,6 +100,20 @@ function renderAt(path: string) {
 }
 
 const PAGE = "/admin/data-sources/teamos/review-clients";
+
+// The review route renders for the first time in the first test that opens it. One warm-up render gives that cost
+// its own hook budget, so the tests wait only for their own data.
+beforeAll(async () => {
+  fakeApi();
+  renderAt(PAGE);
+  await screen.findByRole(
+    "heading",
+    { level: 1, name: "Review clients" },
+    { timeout: 50_000 },
+  );
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
 
 it("[REQ-093] a finished import shows one result line with the Berlin end time and the counts", () => {
   render(
@@ -340,7 +357,8 @@ it("[REQ-093] a selection of more than 500 records goes in batches of 500 or few
   const calls = posts(fetchMock);
   expect(calls).toHaveLength(3);
   expect(calls.map((c) => bodyOf(c).sourceIds.length)).toEqual([500, 500, 201]);
-});
+  // The page renders 1201 rows, so this test is slow by design: 0.7 s alone, 5 to 8 s on a busy machine.
+}, 30_000);
 
 it("[REQ-093] a failed later batch stops, tells how many clients AIAD created and refreshes the list", async () => {
   let n = 0;

@@ -6,6 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { auditQuery, emptyFilters } from './api';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/audit', () => fakeApi(), () => screen.findByRole('table', { name: 'Audit log entries' }, { timeout: 50_000 }));
 
 afterEach(() => vi.unstubAllGlobals());
 

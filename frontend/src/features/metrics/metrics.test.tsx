@@ -5,6 +5,9 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import { makeRouter } from '@/router';
 import { setCsrfToken } from '@/api/client';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/metrics');
 
 type Role = 'management' | 'admin';
 
