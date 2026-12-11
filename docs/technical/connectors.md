@@ -1,6 +1,6 @@
 # Connectors
 
-This page describes every source connector of AIAD on development, after the pending merges of AIAD-211 and AIAD-227.
+This page describes every source connector of AIAD on development, including AIAD-211 (migration 0056) and AIAD-227 (migration 0057).
 
 - **Design:** `docs/architecture.md`, sections 5, 5.0, 5.1 and 5.2. ADR-007 holds the queue design. ADR-009 holds the credential design.
 - **Code:** `backend/src/aiad/connectors/` (one folder per source) and `backend/src/aiad/sync/` (the shared core).
@@ -37,7 +37,13 @@ The contract is the `Connector` protocol in `backend/src/aiad/sync/contract.py`.
 | `reconcile()` | Compares source IDs with stored IDs. Returns IDs to delete. |
 | `live_lookup(kind, ref)` | Reads one item for the agent. Stores nothing. |
 
-Every connector sends GET requests only. A test records every request and fails on any write method.
+The source client (`backend/src/aiad/sync/http.py`) allows GET, plus POST only on the read-only search paths that each connector lists in its `POST_ALLOWLIST`:
+
+- TeamOS (Notion): `POST /v1/search`.
+- HubSpot: `POST /crm/v3/objects/companies/search` and `POST /crm/v3/objects/deals/search`.
+- MOCO and Jira: GET only.
+
+Any other method or path raises `ForbiddenMethodError` before the request is sent. A test records every request and fails on any other write.
 
 ## 3. MOCO entities
 

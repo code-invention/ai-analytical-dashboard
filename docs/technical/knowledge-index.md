@@ -45,7 +45,7 @@ The knowledge index holds text chunks of TeamOS pages. The AI agent searches it 
 
 The full-text column `tsv` is generated with the `simple` configuration. Migrations 0004 and 0022 create these objects.
 
-Row-level security applies to `core.document_chunk`. A user sees only the chunks of the active tenant. The agent reads the chunks through `curated.v_knowledge_chunk` under the Management role.
+Row-level security applies to `core.document_chunk`. A user sees only the chunks of the active tenant. The agent reads the chunks through `curated.v_knowledge_chunk` as the `aiad_ai` role, inside the tenant transaction of the Management user.
 
 ## 4. Search
 

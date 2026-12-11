@@ -4,7 +4,7 @@ type: task
 title: "External: confirm the EU region of every hosting, backup and AI endpoint
   and decide on GitHub, ghcr.io and Entra ID (REQ-079)"
 status: backlog
-parent: AIAD-77
+parent: AIAD-91
 labels:
   - devops
   - risk:high
@@ -13,6 +13,8 @@ labels:
 estimate: S
 ---
 ## Goal
+Requirements: REQ-079 · Owner: IT Operations and the Tech Lead (external) · No brief: the Orchestrator moves this item by hand.
+
 Work for people (IT Operations and the Tech Lead), not for agents. AIAD-221 documented every hosting, backup and AI endpoint with its region in `docs/architecture.md` section 17. REQ-079 requires each hosting and backup endpoint to be in the EU. The list shows gaps:
 - Not EU: GitHub (repository, Actions) and ghcr.io (images) are global services; Microsoft Entra ID is not documented as EU.
 - Unknown: Docker Hub, Let's Encrypt.

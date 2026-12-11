@@ -7,7 +7,7 @@ This page lists every schema, table, view and function of AIAD. It describes the
 - **Source IDs:** a source ID counts as personal data only when it links to a person.
 - **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
-- **Pending merges:** migration 0056 (AIAD-211) and migration 0057 (AIAD-227) add two tables and one view. They are marked in the tables below.
+- Migration 0056 (AIAD-211) and migration 0057 (AIAD-227) add two tables, one view and one function. They are marked in the tables below.
 
 ## 1. Schemas
 
@@ -138,7 +138,7 @@ Each function has a fixed `search_path`. The functions marked SECURITY DEFINER t
 
 | Function | Purpose | Migration |
 | --- | --- | --- |
-| `app.session_lookup(bytea, timestamptz, integer)` | Find a session by its hashed ID and apply the idle timeout. SECURITY DEFINER. | 0007 |
+| `app.session_lookup(bytea, timestamptz, integer)` | Find a session by its hashed ID and apply the idle timeout. SECURITY DEFINER. | 0006, replaced in 0007 |
 | `app.login_create_session(...)` | Create a web session at login. SECURITY DEFINER. | 0005, 0007 |
 | `app.session_delete(bytea)` | Delete a session at logout. SECURITY DEFINER. | 0006 |
 | `app.session_me(bytea)` | Read the user of a session. SECURITY DEFINER. | 0007 |
@@ -197,7 +197,7 @@ Most `core` tables also have btree indexes on (tenant, foreign key) and on (tena
 
 The grants per role are in `docs/architecture.md`, section 3.3.
 
-## 10. Components that use the pending objects
+## 10. Components that use the 0056 and 0057 objects
 
 - **AIAD-211 (migration 0056):** `ensure_onboarded` in `backend/src/aiad/admin/onboarding.py` is the one guard. Each route that stores a credential or enables a connector calls it. It answers 409 while the tenant is not `live`. The Notion sign-in callback is a browser redirect: it saves nothing and redirects to step 1 with `oauth=failed`. The endpoints are `GET` and `PUT /api/admin/onboarding-checklist`. Reads and writes use `app.onboarding_checklist`. Setting `live` uses `app.complete_onboarding()`.
 - **AIAD-227 (migration 0057):** `backend/src/aiad/api/risk.py` serves `GET /api/projects/at-risk`, which reads `curated.v_project_risk`. It serves `GET` and `PUT /api/settings/risk-thresholds`, which read and write `app.risk_threshold`. Management only. The margin and budget rules are not in the view.
