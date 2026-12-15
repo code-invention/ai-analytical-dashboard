@@ -3,7 +3,7 @@ key: AIAD-481
 type: task
 title: "External: IT Operations reviews the operations runbook and restores a
   backup with it alone (before Gate 4)"
-status: backlog
+status: ready
 parent: AIAD-77
 labels:
   - devops
@@ -32,3 +32,5 @@ Brief: [docs/tasks/AIAD-481.md](../../tasks/AIAD-481.md) · Requirements: REQ-07
 
 ## Log
 - 2026-12-15 (orchestrator): created
+- 2026-12-15: Correct with the document review (PR #417 review 4, findings 1 to 3): deploy.md must say that deploy/README.md lists nine keys without data and worker; deploy.md must name the Dev and Staging workflows for AIAD_HOST and AIAD_KNOWN_HOSTS, and AIAD_PROD_HOST and AIAD_PROD_KNOWN_HOSTS for Production; backup-restore.md must run the region check and the restore block as the cron user in a subshell.
+- 2026-12-15: backlog -> ready (dependencies done)

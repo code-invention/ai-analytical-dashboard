@@ -3,7 +3,7 @@ key: AIAD-222
 type: task
 title: "Write the operations runbook: deploy, rollback, backup and restore,
   alerts, onboarding"
-status: in_review
+status: done
 parent: AIAD-77
 labels:
   - docs
@@ -39,3 +39,5 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 - 2026-12-15 (orchestrator): in_progress -> in_review
 - 2026-12-15 (orchestrator): Open for people: the document review by IT Operations and a restore walk-through by IT Operations (REQ-074). No script or tested procedure restores a backup into a live Production stack; restore.sh is a test only.
 - 2026-12-15 (orchestrator): Tech Lead 2026-12-15 (relayed by the main session): merge after the Bot APPROVE and green CI. The document review and the restore walk-through by IT Operations move to the external item AIAD-481, due before Gate 4. They are not done.
+- 2026-12-15: Open, no tracker item yet, for the planner: a Production rollback (agree before Gate 4), a re-encryption procedure for CREDENTIALS_ENCRYPTION_KEY, a tested procedure to change a database password (PR #417 review 4, finding 4). Size over 400 lines accepted by the orchestrator: one runbook, docs only (finding 5).
+- 2026-12-15: in_review -> done

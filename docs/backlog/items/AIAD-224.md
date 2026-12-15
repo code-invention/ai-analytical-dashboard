@@ -2,7 +2,7 @@
 key: AIAD-224
 type: task
 title: "External: Code Invention UAT and written sign-off by the COO"
-status: backlog
+status: ready
 parent: AIAD-77
 labels:
   - qa
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-224.md](../../tasks/AIAD-224.md) · Requirements: REQ-06
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-15: backlog -> ready (dependencies done)
