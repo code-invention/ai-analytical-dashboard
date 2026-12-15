@@ -31,3 +31,4 @@ Linked story: AIAD-47, requirements: REQ-035, REQ-042, REQ-076
 - 2026-12-15: backlog -> in_progress
 - 2026-12-15: Tech Lead 2026-12-15 (main session): fix it now. Brief added: docs/tasks/AIAD-483.md. Root cause: ChatWidget passed the API result to the renderer without the conversion that the dashboards use; both now use frontend/src/widgets/query-result.ts.
 - 2026-12-15: in_progress -> in_review
+- 2026-12-15: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/419
