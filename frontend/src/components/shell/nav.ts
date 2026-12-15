@@ -1,4 +1,4 @@
-import { BarChart3, Building2, Upload, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, Upload, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
@@ -6,6 +6,7 @@ import { mappingStrings, peopleStrings, projectStrings } from '@/features/mappin
 import { excludedStrings } from '@/features/excluded-pages/strings';
 import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
 import { uploadStrings } from '@/features/uploads/strings';
+import { riskStrings } from '@/features/risk/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
 export interface NavItem {
@@ -55,6 +56,13 @@ export const navItems: NavItem[] = [
     to: '/uploads',
     icon: Upload,
     isActive: prefix('/uploads'),
+    visible: (user) => !!user?.roles.includes('management'),
+  },
+  {
+    label: riskStrings.title,
+    to: '/settings/risk',
+    icon: ShieldAlert,
+    isActive: prefix('/settings/risk'),
     visible: (user) => !!user?.roles.includes('management'),
   },
   {
