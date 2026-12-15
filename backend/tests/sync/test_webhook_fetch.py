@@ -73,6 +73,22 @@ async def test_req014_a_source_without_a_finished_backfill_queues_nothing(
     assert _rows(migrated_url, JOBS, s=source) == []
 
 
+@pytest.mark.req("REQ-014")
+async def test_req014_a_paused_or_access_removed_source_queues_nothing(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    # Pause and "remove access" both set config.paused (REQ-095); a webhook must not bypass it.
+    _connector(migrated_url, source)
+    _exec(
+        migrated_url,
+        "UPDATE app.connector SET config = config || '{\"paused\": true}'::jsonb WHERE source = :s",
+        s=source,
+    )
+    await _handle(worker_engine, _fetch_job(source))
+
+    assert _rows(migrated_url, JOBS, s=source) == []
+
+
 @pytest.mark.req("REQ-015")
 async def test_req015_a_lost_webhook_is_caught_by_the_next_hourly_poll(
     worker_engine: AsyncEngine, migrated_url: str, source: str

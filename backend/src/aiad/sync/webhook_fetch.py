@@ -17,9 +17,12 @@ from aiad.sync.scheduler import INCREMENTAL
 KIND = "webhook.fetch"
 logger = structlog.get_logger()
 
-# Same gate as the hourly schedule: an enabled connector with a finished backfill.
+# Same gate as the hourly schedule: an enabled, not paused connector with a finished backfill.
+# Removing access also pauses (REQ-095). Onboarding needs no check: the 409 guard (AIAD-211)
+# stops a tenant that is not live from enabling a connector, so it has none to match.
 _READY = text(
     "SELECT EXISTS (SELECT 1 FROM app.connector c WHERE c.source = :s AND c.enabled"
+    " AND COALESCE(c.config ->> 'paused', 'false') <> 'true'"
     " AND EXISTS (SELECT 1 FROM app.sync_run r WHERE r.tenant_id = c.tenant_id"
     " AND r.source = c.source AND r.job_type = 'backfill' AND r.status = 'success')"
     " AND NOT EXISTS (SELECT 1 FROM app.sync_cursor k WHERE k.tenant_id = c.tenant_id"
