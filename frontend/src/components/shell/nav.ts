@@ -1,4 +1,4 @@
-import { BarChart3, Building2, Upload, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, ClipboardCheck, Building2, Upload, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, Users, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
@@ -7,6 +7,7 @@ import { excludedStrings } from '@/features/excluded-pages/strings';
 import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
 import { uploadStrings } from '@/features/uploads/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
+import { onboardingStrings } from '@/features/onboarding/strings';
 
 export interface NavItem {
   label: string;
@@ -56,6 +57,13 @@ export const navItems: NavItem[] = [
     icon: Upload,
     isActive: prefix('/uploads'),
     visible: (user) => !!user?.roles.includes('management'),
+  },
+  {
+    label: onboardingStrings.title,
+    to: '/admin/onboarding',
+    icon: ClipboardCheck,
+    isActive: prefix('/admin/onboarding'),
+    visible: (user) => !!user?.roles.includes('admin'),
   },
   {
     label: dataSourcesStrings.title,

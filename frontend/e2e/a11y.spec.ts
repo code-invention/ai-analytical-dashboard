@@ -28,8 +28,21 @@ const ROUTES = [
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
   { pattern: '/admin/excluded-pages', path: '/admin/excluded-pages', h1: 'Excluded pages', admin: true },
+  { pattern: '/admin/onboarding', path: '/admin/onboarding', h1: 'Onboarding', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
+
+// Synthetic checklist for the admin routes: two open setup items and one open data step.
+const itemStates: Record<string, string> = { contact: 'open', sources: 'done', entraGroups: 'done', excludedPages: 'open', connectSources: 'open', firstImport: 'open', reviewClients: 'done', standardDashboards: 'done' };
+const onboardingChecklist = {
+  status: 'onboarding',
+  complete: false,
+  contactName: '',
+  contactEmail: '',
+  plannedSources: ['moco'],
+  excludedPagesReviewed: false,
+  items: Object.entries(itemStates).map(([key, state]) => ({ key, kind: ['contact', 'sources', 'entraGroups', 'excludedPages'].includes(key) ? 'config' : 'data', state, href: null })),
+};
 
 async function mockApi(page: Page) {
   await page.route('**/api/me', (route) =>
@@ -183,6 +196,7 @@ for (const { path, h1, ...rest } of ROUTES) {
       await page.route('**/api/admin/connectors', (route) => route.fulfill({ json: [] }));
       await page.route('**/api/admin/prebuilt-dashboards', (route) => route.fulfill({ json: { state: 'none' } }));
       await page.route('**/api/admin/teamos/excluded-pages', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/admin/onboarding-checklist', (route) => route.fulfill({ json: onboardingChecklist }));
       await page.route('**/api/admin/registry/clients/review**', (route) => route.fulfill({ json: { records: [] } }));
     }
     if ('signedInWithoutGroup' in rest)
