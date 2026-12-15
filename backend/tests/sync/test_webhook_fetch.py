@@ -38,8 +38,8 @@ def _clean_jobs(migrated_url: str) -> Iterator[None]:
     _exec(migrated_url, "DELETE FROM app.job WHERE kind = 'dashboards.seed'")
 
 
-def _fetch_job(source: str) -> Job:
-    payload = {"source": source, "entity": "issue", "record_id": "10001"}
+def _fetch_job(source: str, **extra: object) -> Job:
+    payload = {"source": source, "entity": "issue", "record_id": "10001", **extra}
     return Job(None, TENANT, "high", KIND, payload, 1, 5, "w")  # type: ignore[arg-type]
 
 
@@ -87,6 +87,60 @@ async def test_req014_a_paused_or_access_removed_source_queues_nothing(
     await _handle(worker_engine, _fetch_job(source))
 
     assert _rows(migrated_url, JOBS, s=source) == []
+
+
+_OPEN_INCREMENTAL = (
+    "INSERT INTO app.job (tenant_id, lane, kind, payload, dedupe_key, status, locked_by,"
+    " locked_until, attempts) VALUES (:t, 'high', 'sync.incremental',"
+    " jsonb_build_object('source', CAST(:s AS text)), 'incremental:' || :s, :st,"
+    " CASE WHEN :st = 'running' THEN 'w' END,"
+    " CASE WHEN :st = 'running' THEN now() + interval '1 hour' END,"
+    " CASE WHEN :st = 'running' THEN 1 ELSE 0 END)"
+)
+_RETRIES = (
+    "SELECT dedupe_key, payload->>'retry' AS retry, run_after > now() AS later FROM app.job"
+    " WHERE kind = 'webhook.fetch' ORDER BY dedupe_key"
+)
+
+
+@pytest.mark.req("REQ-075")
+async def test_req075_a_webhook_during_a_running_sync_is_looked_at_again_in_a_minute(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(migrated_url, _OPEN_INCREMENTAL, t=TENANT, s=source, st="running")
+    await _handle(worker_engine, _fetch_job(source))
+    # The retry runs under its own key and finds the sync still running: one more, no pile-up.
+    await _handle(worker_engine, _fetch_job(source, retry=1))
+    await _handle(worker_engine, _fetch_job(source, retry=1))
+
+    rows = _rows(migrated_url, _RETRIES)
+    assert [(r["dedupe_key"].rsplit(":", 1)[1], r["retry"], r["later"]) for r in rows] == [
+        ("retry1", "1", True),
+        ("retry2", "2", True),
+    ]
+
+
+@pytest.mark.req("REQ-075")
+async def test_req075_the_requeue_stops_after_five_retries(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(migrated_url, _OPEN_INCREMENTAL, t=TENANT, s=source, st="running")
+    await _handle(worker_engine, _fetch_job(source, retry=5))
+
+    assert _rows(migrated_url, _RETRIES) == []
+
+
+@pytest.mark.req("REQ-075")
+async def test_req075_a_queued_sync_already_covers_the_change(
+    worker_engine: AsyncEngine, migrated_url: str, source: str
+) -> None:
+    _connector(migrated_url, source)
+    _exec(migrated_url, _OPEN_INCREMENTAL, t=TENANT, s=source, st="queued")
+    await _handle(worker_engine, _fetch_job(source))
+
+    assert _rows(migrated_url, _RETRIES) == []
 
 
 @pytest.mark.req("REQ-015")

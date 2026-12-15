@@ -111,7 +111,8 @@ def env(migrated_url: str) -> Iterator[Env]:  # noqa: F811
 
 def _settings(env: Env, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
-        "aiad_env": "dev",
+        "aiad_env": "staging",
+        "aiad_app_db_password": SecretStr("test-only"),
         "webhooks_enabled": True,
         "aiad_public_url": PUBLIC,
         "credentials_encryption_key": SecretStr(base64.b64encode(env.enc_key).decode()),
@@ -350,6 +351,91 @@ async def test_req014_a_large_body_is_refused_with_413_before_verification(
 
 
 @pytest.mark.req("REQ-014")
+async def test_req014_a_chunked_body_over_the_limit_is_cut_off_with_413_and_no_job(
+    env: Env, http: Callable[..., httpx.AsyncClient]
+) -> None:
+    request = env.jira({**JIRA_EVENT, "pad": "x" * 200})
+
+    async def chunks() -> AsyncIterator[bytes]:  # no Content-Length: the stream is cut at the limit
+        for start in range(0, len(request["content"]), 16):
+            yield request["content"][start : start + 16]
+
+    async with http(webhook_max_body_bytes=64) as client:
+        response = await client.post(env.path("jira"), content=chunks(), headers=request["headers"])
+
+    assert response.status_code == 413
+    assert env.rows(JOBS) == []
+
+
+@pytest.mark.req("REQ-014")
+async def test_req014_hubspot_signs_the_query_string_too(
+    env: Env, http: Callable[..., httpx.AsyncClient]
+) -> None:
+    body = json.dumps(HUBSPOT_EVENT, separators=(",", ":")).encode()
+    stamp = str(_millis(env.now))
+    uri = PUBLIC + env.path("hubspot") + "?portal=synthetic"
+    mac = hmac.new(
+        env.secret.encode(), b"POST" + uri.encode() + body + stamp.encode(), hashlib.sha256
+    )
+    headers = {
+        "X-HubSpot-Signature-v3": base64.b64encode(mac.digest()).decode(),
+        "X-HubSpot-Request-Timestamp": stamp,
+    }
+    async with http() as client:
+        response = await client.post(
+            env.path("hubspot") + "?portal=synthetic", content=body, headers=headers
+        )
+        plain = await client.post(env.path("hubspot"), content=body, headers=headers)
+
+    assert (response.status_code, plain.status_code) == (200, 401)
+
+
+@pytest.mark.req("REQ-014")
+async def test_req014_a_rejection_logs_only_fixed_words_and_the_tenant(
+    env: Env, http: Callable[..., httpx.AsyncClient]
+) -> None:
+    wrong = env.jira(JIRA_EVENT, secret=secrets.token_hex(16))
+    stale = env.jira({**JIRA_EVENT, "timestamp": _millis(NOW - timedelta(minutes=6))})
+    env.now = NOW
+    async with http() as client:
+        with structlog.testing.capture_logs() as logs:
+            await client.post(env.path("jira"), **wrong)
+            await client.post(env.path("jira"), **stale)
+            await client.post(env.path("jira", "f" * 32), **wrong)
+            await client.post(env.path("evil source", env.tenant_key), **wrong)
+
+    seen = [
+        {k: v for k, v in e.items() if k != "log_level"}
+        for e in logs
+        if e["event"] == "webhook_rejected"
+    ]
+    assert seen == [
+        {
+            "event": "webhook_rejected",
+            "source": "jira",
+            "tenant_id": TENANT,
+            "reason": "bad_signature",
+        },
+        {"event": "webhook_rejected", "source": "jira", "tenant_id": TENANT, "reason": "bad_time"},
+        {
+            "event": "webhook_rejected",
+            "source": "jira",
+            "tenant_id": None,
+            "reason": "unknown_tenant",
+        },
+        {
+            "event": "webhook_rejected",
+            "source": "unknown",
+            "tenant_id": None,
+            "reason": "unknown_tenant",
+        },
+    ]
+    text_seen = json.dumps(logs, default=str)
+    for hidden in (env.secret, env.tenant_key, wrong["headers"]["X-Hub-Signature"]):
+        assert hidden not in text_seen
+
+
+@pytest.mark.req("REQ-014")
 async def test_req014_nothing_secret_reaches_the_response_or_the_logs(
     env: Env, http: Callable[..., httpx.AsyncClient]
 ) -> None:
@@ -377,10 +463,18 @@ async def test_req014_nothing_secret_reaches_the_response_or_the_logs(
 
 @pytest.mark.req("REQ-014")
 def test_req014_webhooks_need_a_credentials_key_and_an_https_public_url() -> None:
-    base = {"aiad_env": "dev", "webhooks_enabled": True}
+    base = {"aiad_env": "staging", "webhooks_enabled": True}
     with pytest.raises(ValueError, match="CREDENTIALS_ENCRYPTION_KEY"):
         Settings(**base, aiad_public_url=PUBLIC)  # type: ignore[arg-type]
     key = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
     with pytest.raises(ValueError, match="https://"):
         Settings(**base, credentials_encryption_key=key, aiad_public_url="http://x.test")  # type: ignore[arg-type]
     assert Settings(aiad_env="dev", webhooks_enabled="").webhooks_enabled is False
+    # Dev answers 404 (ADR-002): the flag cannot be on there.
+    with pytest.raises(ValueError, match="AIAD_ENV is dev"):
+        Settings(
+            aiad_env="dev",
+            webhooks_enabled=True,
+            credentials_encryption_key=key,
+            aiad_public_url=PUBLIC,
+        )

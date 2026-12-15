@@ -38,6 +38,17 @@ def _unauthorized() -> Response:
     return JSONResponse({"error": "unauthorized"}, status_code=401)
 
 
+def _reject(source: str, tenant_id: str | None, reason: str) -> Response:
+    """The one 401, plus a log line of fixed words (the path and headers are attacker text)."""
+    logger.warning(
+        "webhook_rejected",
+        source=source if source in webhook_verify.SOURCES else "unknown",
+        tenant_id=tenant_id,
+        reason=reason,
+    )
+    return _unauthorized()
+
+
 async def _read_body(request: Request, limit: int) -> bytes | None:
     """The raw body, or None when it is larger than the limit (stops reading at the limit)."""
     declared = request.headers.get("content-length")
@@ -56,22 +67,24 @@ async def _read_body(request: Request, limit: int) -> bytes | None:
 async def _secret_of(
     engine: AsyncEngine, key: bytes, source: str, tenant_key: str
 ) -> tuple[str | None, bytes | None]:
-    """(tenant, secret) for the key; (None, None) for an unknown key or source, no secret or a
-    secret that does not open."""
+    """(tenant, secret) for the key. (None, None) for an unknown key or source; (tenant, None)
+    when the tenant has no secret or its secret does not open."""
     if source not in webhook_verify.SOURCES or not _TENANT_KEY.fullmatch(tenant_key):
         return None, None
     async with engine.connect() as conn:
         row = (await conn.execute(_LOOKUP, {"source": source, "key": tenant_key})).first()
-    if row is None or row.ciphertext is None:
+    if row is None:
         return None, None
+    if row.ciphertext is None:
+        return row.tenant_id, None
     try:
         values = credentials.unseal(
             key, row.tenant_id, webhook_verify.sealing_source(source), row.ciphertext
         )
     except credentials.CredentialError:
-        return None, None
+        return row.tenant_id, None
     secret = values.get("secret", "")
-    return (row.tenant_id, secret.encode()) if secret else (None, None)
+    return row.tenant_id, (secret.encode() if secret else None)
 
 
 async def _store(
@@ -110,17 +123,26 @@ async def receive(source: str, tenant_key: str, request: Request) -> Response:
         return JSONResponse({"error": "payload too large"}, status_code=413)
     tenant_id, secret = await _secret_of(engine, request.app.state.webhook_key, source, tenant_key)
     uri = f"{settings.aiad_public_url.rstrip('/')}{request.url.path}"
+    if request.url.query:  # HubSpot v3 signs the full URI, query string included
+        uri += f"?{request.url.query}"
     headers = {name.lower(): value for name, value in request.headers.items()}
     # An unknown tenant, source or missing secret still pays for one HMAC with a dummy secret.
     matches = webhook_verify.signature_matches(
         source, secret or _DUMMY_SECRET, method="POST", uri=uri, body=body, headers=headers
     )
     if tenant_id is None or secret is None or not matches:
-        return _unauthorized()
+        reason = (
+            "unknown_tenant"
+            if tenant_id is None
+            else "no_secret"
+            if secret is None
+            else "bad_signature"
+        )
+        return _reject(source, tenant_id, reason)
     payload = webhook_verify.parse_json(body)
     sent = webhook_verify.event_time(source, headers, payload)
     if sent is None or not webhook_verify.within_window(sent, now):
-        return _unauthorized()
+        return _reject(source, tenant_id, "bad_time")
     refs = webhook_verify.extract_records(source, payload)
     fresh = await _store(engine, tenant_id, source, webhook_verify.delivery_id(body), refs)
     result = "duplicate" if not fresh else ("queued" if refs else "no_record")

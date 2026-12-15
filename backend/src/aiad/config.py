@@ -142,6 +142,8 @@ class Settings(BaseSettings):
     def _require_webhook_settings(self) -> "Settings":
         if not self.webhooks_enabled:
             return self
+        if self.aiad_env == "dev":
+            raise ValueError("WEBHOOKS_ENABLED must be false when AIAD_ENV is dev")
         if not self.credentials_encryption_key.get_secret_value():
             raise ValueError("CREDENTIALS_ENCRYPTION_KEY must be set when WEBHOOKS_ENABLED is true")
         if not self.aiad_public_url.startswith("https://"):
