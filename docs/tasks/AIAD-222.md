@@ -28,9 +28,10 @@
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given the runbook, when IT Operations walks through a restore with it, then it succeeds without other sources (REQ-074).
+- Moved to AIAD-481 (Tech Lead 2026-12-15): the restore walk-through by IT Operations with the runbook alone (REQ-074). It is due before Gate 4.
 - [ ] `docs/runbook/backup-restore.md` gives the command for the EU-region check of the backup bucket and the values that count as EU (REQ-079, REQ-061).
-- [ ] Tests: Docs review by IT Operations. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-065")`, or `REQ-065` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
+- Moved to AIAD-481 (Tech Lead 2026-12-15): the docs review by IT Operations. It is due before Gate 4.
+- [ ] Tests: Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-065")`, or `REQ-065` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
 - [ ] End-to-end check: `test -f docs/runbook/README.md && grep -q "restore" docs/runbook/backup-restore.md`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE.
 - [ ] Item AIAD-222 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
