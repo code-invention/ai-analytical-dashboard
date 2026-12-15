@@ -9,12 +9,12 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: local, synthetic data (mocked API, `vite preview` on commit 8d9749f8); found by the manual check AIAD-220 (AI agent, scripted key presses and screenshots). Browsers: Chrome 158 and Firefox 159 (same numbers).
+Environment: neither Dev nor Staging; local build of commit 8d9749f8 (`vite preview`, mocked API, synthetic data); found by the manual check AIAD-220 (AI agent, scripted key presses and screenshots). Browsers: Chrome 158 and Firefox 159 (same numbers).
 
 ## Steps to reproduce
 1. Open a dashboard with a bar chart widget of 6 columns (`layout.w = 6`) at a 1280 x 800 window, for example `/dashboards/d1` with the widget "Hours by team" and three rows.
 2. Look at the right edge of the chart. Measure the chart element and its card.
-Reproduced twice in Chrome and once in Firefox; the Management Overview shows the same chart.
+Reproduced twice in Chrome and once in Firefox; the Management Overview shows the same chart. In Edge the clip is visible in the 200% screenshots (not measured).
 
 ## Expected / Actual
 Expected: the chart fits the width of its widget and shows every bar and axis label.

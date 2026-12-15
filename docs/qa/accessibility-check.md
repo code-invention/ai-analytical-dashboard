@@ -13,18 +13,20 @@ The Tech Lead decides before Gate 4 whether a person repeats a part of this chec
 | Task | AIAD-220 |
 | Date | 2026-12-15 |
 | Commit under test | 8d9749f8 (`development`) |
-| Build | `vite preview` on port 4173, mocked API, synthetic data |
+| Build | Local build of commit 8d9749f8, run with `vite preview` on port 4173, mocked API, synthetic data. Not Dev, not Staging. |
 | Chrome | 158.0.8127.108 |
 | Edge | 159.0.4402.55 |
 | Firefox | 159.0 |
 | Playwright | 1.65.1 |
 | Pages checked | 22 routes and 1 view-only variant (23 page variants) |
-| Result at 100% | All pages pass for keyboard operation |
-| Result at 200% | Content passes. The sidebar fails (AIAD-482). One chart is cut off (AIAD-487). |
+| Result at 100% | 19 of 23 page variants pass the keyboard check. 4 fail because of bugs: Chat (AIAD-483), Risk thresholds (AIAD-484), Dashboard detail (AIAD-485) and AI usage (AIAD-486). |
+| Result at 200% | 22 of 23 page variants fail, because the sidebar cannot be reached (AIAD-482). Only "No access" passes. Four dashboard pages also show a cut-off chart (AIAD-487). Other content is intact. |
+| REQ-076 | Not met while AIAD-482 and AIAD-483 (major) and AIAD-484 to AIAD-487 (minor) are open. |
+| REQ-083 (supported desktop browsers) | The check ran in Chrome, Edge and Firefox. Versions are above. |
 | Bugs filed | 6 (2 major, 4 minor) |
 | `e2e/a11y.spec.ts` | 50 passed, 2 skipped (the 2 Firefox axe dialog tests, known as AIAD-295) |
 
-The test used no real data. The test did not run on Dev or Staging. No Docker was used.
+The test used no real data. The test did not run on Dev or Staging, because the instruction for this run says that Dev holds real data. No Docker was used. The suite result below is a local run. CI skipped the frontend jobs for this docs-only PR, so CI does not prove it.
 
 ## Method
 
@@ -57,22 +59,22 @@ WCAG 1.4.4 Resize text still applies. The 200% results below judge 1.4.4, not 1.
 
 ## Results per page
 
-Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. "Keyboard" is the full Tab walk at 100% and 200%. "200%" is the screenshot review plus the walk at 640 x 400. A page with the sidebar fails at 200% because of AIAD-482 only. The page content itself is intact.
+Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. A page or function with a filed bug is F, not P. "Keyboard" is the Tab walk plus the function checks at 100% zoom. "200%" is the screenshot review plus the walk at 640 x 400. A page with the sidebar fails at 200% because of AIAD-482. Apart from the chart clip (AIAD-487), the page content is intact. Where a bug applies, it applies in all three browsers (AIAD-483 was reproduced in each; AIAD-487 in Chrome and Firefox, and visible in the Edge screenshots).
 
 | Page | Route | Keyboard | 200% | Bugs |
 |---|---|---|---|---|
 | Home | `/` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Management overview | `/dashboards/overview` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Capacity and delivery | `/dashboards/capacity` | P / P / P | F / F / F (sidebar) | AIAD-482 |
+| Management overview | `/dashboards/overview` | P / P / P | F / F / F (sidebar, chart clip) | AIAD-482, AIAD-487 |
+| Capacity and delivery | `/dashboards/capacity` | P / P / P | F / F / F (sidebar, chart clip) | AIAD-482, AIAD-487 |
 | Dashboards list | `/dashboards` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Dashboard detail | `/dashboards/$id` | P / P / P (focus loss after chip removal) | F / F / F (sidebar, chart clip) | AIAD-482, AIAD-485, AIAD-487 |
-| Dashboard, view-only user | `/dashboards/$id` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Chat | `/chat` | P / P / P (answer with widget crashes the app) | F / F / F (sidebar) | AIAD-482, AIAD-483 |
+| Dashboard detail | `/dashboards/$id` | F / F / F (AIAD-485: focus lost after chip removal) | F / F / F (sidebar, chart clip) | AIAD-482, AIAD-485, AIAD-487 |
+| Dashboard, view-only user | `/dashboards/$id` | P / P / P | F / F / F (sidebar, chart clip) | AIAD-482, AIAD-487 |
+| Chat | `/chat` | F / F / F (AIAD-483: an answer with a widget or proposal blanks the app) | F / F / F (sidebar) | AIAD-482, AIAD-483 |
 | Metrics | `/metrics` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Clients | `/clients` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Client 360 | `/clients/$id` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Upload data | `/uploads` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Risk thresholds | `/settings/risk` | P / P / P (focus loss after Save) | F / F / F (sidebar) | AIAD-482, AIAD-484 |
+| Risk thresholds | `/settings/risk` | F / F / F (AIAD-484: focus lost after Save) | F / F / F (sidebar) | AIAD-482, AIAD-484 |
 | Onboarding | `/admin/onboarding` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Data sources | `/admin/data-sources` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Map clients | `/admin/mapping/clients` | P / P / P | F / F / F (sidebar) | AIAD-482 |
@@ -81,27 +83,26 @@ Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. "Keyboard"
 | Review clients | `/admin/data-sources/$source/review-clients` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Excluded pages | `/admin/excluded-pages` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Audit log | `/admin/audit` | P / P / P | F / F / F (sidebar) | AIAD-482 (see also AIAD-477) |
-| AI usage | `/admin/ai-usage` | P / P / P (focus loss after Day or Month) | F / F / F (sidebar) | AIAD-482, AIAD-486 |
+| AI usage | `/admin/ai-usage` | F / F / F (AIAD-486: focus lost after Day or Month) | F / F / F (sidebar) | AIAD-482, AIAD-486 |
 | AI caps | `/admin/ai-caps` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | No access | `/no-access` | P / P / P | P / P / P | none |
 
 Notes on the table:
 
-- 100% zoom: every page passes the Tab walk in all three browsers. Every stop has a visible focus indicator. No stop is covered. The order is logical. No keyboard trap was found. The end of each walk wraps to the first element in headless mode. This is the browser wrap, not a trap.
-- 200% zoom, Edge: the agent used the walk metrics. The agent did not read Edge screenshots one by one. Chrome and Firefox screenshots were read (see "Limits").
-- 200% zoom, Firefox: the agent read screenshots for Excluded pages, Data sources, Dashboard, Management overview and Onboarding. The walk covers all pages.
+- 100% zoom: on every page, every stop in the Tab walk has a visible focus indicator, no stop is covered, the order is logical, and no keyboard trap was found. The four F cells come from function checks (focus lost, or the app crashed), not from the Tab walk. The end of each walk wraps to the first element in headless mode. This is the browser wrap, not a trap.
+- 200% zoom screenshot coverage: the agent read the full-page screenshot of all 23 page variants in Chrome (23 of 23), Edge (23 of 23) and Firefox (23 of 23). For Edge and Firefox the agent read them as contact sheets at about one quarter scale. Layout, overlap, cut-off and lost content are visible at that scale. Small text details are not. The agent found no new defect in Edge or Firefox. The chart clip (AIAD-487) shows in both. The sidebar is cut off in both (AIAD-482).
 - The Tab walk showed "centre covered" for table row buttons on the Recent bookings table. The cause is an empty toast strip at the bottom right (about 8 px high, fixed). It takes pointer hits only. This is an observation, not a bug.
 
 ## Functions checked
 
-Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a note says otherwise.
+Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a note says otherwise. A function with a filed bug is marked Fail, not Pass.
 
 | Area | Functions checked by keyboard | Result |
 |---|---|---|
 | Shell | Skip link and its target. Sidebar links by Enter. Tenant select by arrow keys. Account menu: open, arrows, Escape returns focus. | Pass. Sidebar below the fold at 200%: AIAD-482. |
 | Dashboards list | Tabs with arrow keys. New dashboard dialog: open by Enter, Escape returns focus, focus stays inside, empty submit shows an error, create navigates. | Pass |
-| Chat | Pick a session. Suggestion chip. Shift+Enter makes a new line. Enter sends. Answer streams and focus stays on the composer. Sources open with Enter and close with Space. Approve by Enter moves focus to the result. Reject by Space. Copy button reachable. | Pass for plain answers. An answer with a widget or proposal crashes the app (AIAD-483). |
-| Dashboard filters | 30 days by Enter. Custom range by Space. Invalid range shows an error. Client combobox picks a client. Remove a client chip. | Pass. Focus loss after chip removal (AIAD-485). |
+| Chat | Pick a session. Suggestion chip. Shift+Enter makes a new line. Enter sends. Answer streams and focus stays on the composer. Sources open with Enter and close with Space. Approve by Enter moves focus to the result. Reject by Space. Copy button reachable. | Fail (AIAD-483). Plain answers pass. An answer with a widget or proposal blanks the app. |
+| Dashboard filters | 30 days by Enter. Custom range by Space. Invalid range shows an error. Client combobox picks a client. Remove a client chip. | Fail (AIAD-485): focus is lost after chip removal. The other functions pass. |
 | Widgets and drill panel | Open by Enter or Space (value and KPI). Heading gets focus. Tab stays inside. Escape and Close return focus to the opener. | Pass |
 | Table widget | Show as table. Filter rows. Group by (disabled by design on a paged server table). Export CSV by Enter downloads. Sort by Enter and Space sets `aria-sort`. Next page keeps focus. | Pass |
 | Arrange grid | Arrange. Move right by Enter. Make taller by Space. "Layout saved" status. Shift+Tab back. | Pass |
@@ -109,12 +110,12 @@ Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a n
 | Uploads | File input reachable. Upload by Enter. Mapping heading gets focus. Edit a name. Change a type. Drop a column by checkbox. Confirm by Enter. | Pass. The native file picker is not checked. |
 | Metrics | Filter. Open a metric detail. | Pass |
 | Client 360 | Open from the clients list. At-risk badge visible with rule text. | Pass |
-| Risk thresholds | Validation error shown. Save by Space shows a toast. | Pass. Focus loss after Save (AIAD-484). |
+| Risk thresholds | Validation error shown. Save by Space shows a toast. | Fail (AIAD-484): focus is lost after Save. Validation and the toast pass. |
 | Onboarding | Fields. Checkbox. Save. | Pass |
 | Mapping | Rename and link dialogs. Escape returns focus. | Pass |
 | Excluded pages | Add. Remove with a confirm dialog. Escape returns focus. Confirm keeps focus on the field. | Pass |
 | Audit log | Filter submit. Open an entry. | Pass |
-| AI usage | Day and Month buttons. | Works. Focus loss (AIAD-486). |
+| AI usage | Day and Month buttons. | Fail (AIAD-486): the buttons work, but focus is lost after the press. |
 | AI caps | Invalid value shows an error. | Pass |
 | Data sources | Connect HubSpot dialog, steps 1 to 4. Wrong token then right token. Back. Start-now confirmation. Escape. Focus returns near the opener. TeamOS list. Manage Jira panel. | Pass. Chrome and Edge at 100% and 200%. Firefox at 100%, and the HubSpot dialog at 200%. |
 
@@ -130,9 +131,9 @@ Count: 19 function areas, with about 75 single functions.
 | Screen reader output | No screen reader was used. |
 | Real browser zoom (menu or Ctrl and plus) | The agent used emulation. |
 | Touch and mobile target use | Not in scope of a keyboard check. |
-| Real data, Dev, Staging | The task forbids it. The mock uses synthetic data. |
+| Real data, Dev, Staging | The instruction for this run says that Dev holds real data. The mock uses synthetic data. |
 | Other forms for the focus loss in AIAD-484 | The agent checked `/settings/risk` only. The bug text says so. |
-| Edge screenshots at 200%, one by one | The agent generated a contact sheet and read four pages (Data sources, Dashboard, Chat, Map clients). All four match Chrome. Other Edge pages rely on the walk metrics. |
+| Fine text detail in the Edge and Firefox 200% screenshots | The agent read all 23 pages in each browser, but as contact sheets at about one quarter scale. Layout is checked. Small-text rendering is not checked there. Chrome was read at larger scale. |
 
 ## WCAG 2.2 on the Data sources page (REQ-076)
 
@@ -147,18 +148,18 @@ Browsers: Chrome, Edge, Firefox. Zoom: 100% and 200%.
 
 ## Bugs filed
 
-All bugs have parent AIAD-88, the labels `frontend` and `risk:low`, and no sprint label. Each was reproduced at least twice.
+All bugs have parent AIAD-88, the labels `frontend` and `risk:low`, and no sprint label. Each was reproduced at least twice in at least one browser. AIAD-483 was reproduced twice in Chrome and once per answer type (widget, proposal) in Edge and Firefox. AIAD-487 was reproduced twice in Chrome and once in Firefox, and is visible in the Edge screenshots.
 
 | Key | Severity | Page | Summary | Browsers | WCAG |
 |---|---|---|---|---|---|
-| AIAD-482 | major | All pages with the sidebar | Sidebar links below the fold cannot be seen or reached at 200% zoom. The sidebar is `sticky h-screen` with no scroll. A Management-only user loses "Upload data" and "Risk thresholds". | Chrome, Edge, Firefox | 1.4.4, 2.4.7, 2.4.11 |
-| AIAD-483 | major | Chat | A chat answer with a widget or proposal blanks the app (React error 31) when `/api/query` returns columns as `{name,type}`. The existing `chat.spec.ts` mocks plain strings, so no test sees it. | Chrome (twice) | REQ-035, REQ-042, REQ-076 |
+| AIAD-482 | major | All pages with the sidebar | Sidebar links below the fold cannot be seen or reached at 200% zoom. The sidebar is `sticky h-screen` with no scroll. A Management-only user loses "Upload data" and "Risk thresholds". | Chrome, Edge, Firefox | 1.4.4, 2.4.7 (2.4.11 on Data sources) |
+| AIAD-483 | major | Chat | A chat answer with a widget or proposal blanks the app (React error 31) when `/api/query` returns columns as `{name,type}`. The existing `chat.spec.ts` mocks plain strings, so no test sees it. | Chrome, Edge, Firefox | REQ-035, REQ-042, REQ-076 |
 | AIAD-484 | minor | Risk thresholds (and likely other forms) | Focus falls to `body` after a keyboard Save because the loading button becomes `disabled`. | Chrome, Edge, Firefox | 2.4.3 |
 | AIAD-485 | minor | Dashboard detail | Focus falls to `body` after a client chip is removed by keyboard. | Chrome, Edge, Firefox | 2.4.3 |
 | AIAD-486 | minor | AI usage | Focus falls to `body` after Day or Month is pressed. | Chrome, Edge, Firefox | 2.4.3 |
-| AIAD-487 | minor | Dashboard detail | Bar and line charts have a fixed 560 px width. In a 468 px card they are cut off (third bar and the label "Gamma"). | Chrome, Firefox | 1.4.4, REQ-024 |
+| AIAD-487 | minor | Dashboard detail, Management overview, Capacity and delivery | Bar and line charts have a fixed 560 px width. In a 468 px card they are cut off (third bar and the label "Gamma"). | Chrome, Firefox (visible in Edge) | 1.4.4, REQ-024 |
 
-AIAD-483 was seen in Chrome only. The code path is not browser-specific.
+A fix for AIAD-483 is in progress on its own PR (branch `fix/AIAD-483-chat-widget-columns`). This document describes commit 8d9749f8, so the finding stays.
 
 Known items that the agent did not file again: AIAD-477 (audit log table clipped at 1280 px), AIAD-418 (dialog footer at 200% height, done), AIAD-295 (Firefox axe crash).
 

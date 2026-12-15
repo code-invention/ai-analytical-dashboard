@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: local, synthetic data (mocked API, `vite preview` on commit 8d9749f8); found by the manual check AIAD-220 (AI agent, scripted key presses, no screen reader). Browsers: Chrome 158, Edge 159, Firefox 159.
+Environment: neither Dev nor Staging; local build of commit 8d9749f8 (`vite preview`, mocked API, synthetic data); found by the manual check AIAD-220 (AI agent, scripted key presses, no screen reader). Browsers: Chrome 158, Edge 159, Firefox 159.
 
 ## Steps to reproduce
 1. Open `/settings/risk`. Press Tab until "Save thresholds" has the focus.

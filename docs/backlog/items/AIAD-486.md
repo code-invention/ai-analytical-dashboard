@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:low
 ---
-Environment: local, synthetic data (mocked API, `vite preview` on commit 8d9749f8); found by the manual check AIAD-220 (AI agent, scripted key presses, no screen reader). Browsers: Chrome 158, Edge 159, Firefox 159.
+Environment: neither Dev nor Staging; local build of commit 8d9749f8 (`vite preview`, mocked API, synthetic data); found by the manual check AIAD-220 (AI agent, scripted key presses, no screen reader). Browsers: Chrome 158, Edge 159, Firefox 159.
 
 ## Steps to reproduce
 1. Open `/admin/ai-usage`. Tab to the "Month" button in the "Group by" group.
@@ -22,7 +22,7 @@ Actual: `aria-pressed` turns true, but the focus falls to `body`. The code shows
 
 Severity: minor
 
-Linked story: AIAD-88, requirement: REQ-056, REQ-076
+Linked story: AIAD-88, requirement: REQ-059, REQ-076
 
 ## Log
 - 2026-12-15 (qa-engineer): created
