@@ -6,7 +6,7 @@ Readers: IT Operations and the delivery team.
 ## Read this first
 
 - Only the Dev stack exists. No Staging stack and no Production stack exist yet.
-- The Production deploy workflow is a placeholder. It does not deploy.
+- The Production deploy workflow is guarded and cannot deploy yet. See `deploy.md`, section 5.
 - There is no working Production deploy, and nobody has tested a rollback.
 - There is no Production secret, no Gate 4 approval and no restore into a live environment.
 - IT Operations has not reviewed this runbook.
@@ -38,7 +38,7 @@ sudo -u deploy-dev env IMAGE_TAG=<deployed sha> docker compose <command>
 
 1. IT Operations document review: not done. AIAD-481, due before Gate 4.
 2. IT Operations restore walk-through: not done. The REQ-074 restore check is open. AIAD-481, due before Gate 4.
-3. Production deploy: `deploy-prod.yml` is a placeholder. AIAD-214 is not merged. `deploy/compose.prod.yaml` is not on `development`.
+3. Production deploy: it waits for Gate 4, the Production stack and the Production secrets. AIAD-99 must be `done` before anybody adds a Production secret (AIAD-216).
 4. Staging: no stack. `promote-staging.yml` cannot deploy until the stack exists.
 5. Rollback to an older commit: steps in `deploy.md`, section 6, not tested on the VM.
 6. Restore into a live Production stack: no script and no tested procedure. `restore.sh` is a test only. See `backup-restore.md`.

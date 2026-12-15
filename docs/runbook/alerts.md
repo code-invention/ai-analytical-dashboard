@@ -20,8 +20,8 @@ No alert code sends mail except `backend/src/aiad/sync/alerts.py` and `deploy/ba
 ## 2. Failed-sync mail (AIAD-209)
 
 Trigger:
-- `record_run` in `backend/src/aiad/sync/runs.py` closes a run with an error. A cancel at shutdown does not count (line 91).
-- A reconcile stop counts too. `MassDeleteStopped` is raised inside `record_run` (`reconcile.py`, lines 385 and 416). The mail is sent for it.
+- `record_run` in `backend/src/aiad/sync/runs.py` closes a run with an error. A cancel at shutdown does not count.
+- A reconcile stop counts too. `MassDeleteStopped` is raised inside `record_run` (`reconcile.py`). The mail is sent for it.
 
 Receiver: `ALERT_EMAIL_TO`. The sender is `ALERT_EMAIL_FROM`.
 
@@ -33,7 +33,7 @@ Limit: one mail for each tenant and source each hour. The table `app.alert_log` 
 
 Active only when `SMTP_HOST`, `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM` are all set. Otherwise the worker logs `alert_email_not_configured` at the first failed sync after each start.
 
-Mail transport (`alerts.py`, lines 86-106):
+Mail transport (`alerts.py`):
 - Port 465: implicit TLS.
 - Other ports: STARTTLS when the server offers it. A login without STARTTLS is refused.
 - The whole send stops after 30 seconds.
@@ -42,7 +42,7 @@ Error classes:
 
 | Class | Meaning | Response |
 |---|---|---|
-| `SourceAccessRejected` | The source answered 401 or 403 (`runs.py`, line 26) | The Admin stores the access again on the Data sources page |
+| `SourceAccessRejected` | The source answered 401 or 403 (`runs.py`) | The Admin stores the access again on the Data sources page |
 | `MassDeleteStopped` | A reconcile would delete more than `RECONCILE_MAX_DELETE_PERCENT` of the rows | Check the source first: a wrong database ID, lost integration access or a deselected Jira project. Then see `../runbook.md`, "Mass-delete guard" |
 | Other class name | The exception class of the failed run | Follow the steps below |
 
@@ -76,7 +76,7 @@ Command, run in the `migrate` service because it reads as `aiad_owner`:
 docker compose run --rm -T migrate aiad freshness-report --week <YYYY-Www>
 ```
 
-Rules (`backend/src/aiad/sync/freshness_report.py`, lines 22-24):
+Rules (`backend/src/aiad/sync/freshness_report.py`):
 - A polled source is fresh for an hour when a successful backfill or incremental run ended less than 60 minutes before that hour started.
 - The target is 95% of the 168 hours of the week.
 - The deletion age is the age of the newest successful reconcile at the end of the week.
@@ -114,5 +114,5 @@ Data point, not an alert: the deploy summary shows `worker.restartCount` and `wo
 
 ## 7. AI usage and caps
 
-Not implemented as an alert. No code sends mail for AI usage or AI caps. The Admin API has routes for AI usage and AI caps (`main.py`, lines 119 and 120). No requirement ID for an alert on usage or caps was found.
+Not implemented as an alert. No code sends mail for AI usage or AI caps. The Admin API has routes for AI usage and AI caps (`main.py`). No requirement ID for an alert on usage or caps was found.
 
