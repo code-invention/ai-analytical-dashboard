@@ -31,6 +31,8 @@ from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
 from aiad.sync.reconcile import make_reconcile_handler
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE, TIMEZONE, build_scheduler, build_schedules
+from aiad.sync.webhook_fetch import KIND as WEBHOOK_FETCH
+from aiad.sync.webhook_fetch import handle_fetch
 from aiad.sync.worker import Handler, Registry, run_worker
 from aiad.tenancy.worker import create_worker_engine
 from aiad.uploads.cleanup import KIND as UPLOAD_CLEANUP
@@ -76,6 +78,7 @@ def build_registry(
         "people.match": handle_people_match,
         SEED_DASHBOARDS: handle_seed,
         UPLOAD_CLEANUP: make_cleanup_handler(settings.upload_dir),
+        WEBHOOK_FETCH: handle_fetch,
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
         RECONCILE: make_reconcile_handler(
