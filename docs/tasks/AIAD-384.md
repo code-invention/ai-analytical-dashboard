@@ -32,7 +32,7 @@ An Admin connects TeamOS by signing in to Notion. AIAD checks the `state`, excha
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given a callback with a wrong or reused `state`, then 400 and nothing is saved (REQ-096).
+- [ ] Given a callback with a wrong or reused `state`, then nothing is saved and the browser is redirected to step 1 with `oauth=failed` (ADR-009 item 6 wins; decision 2026-12-09, see the comment on AIAD-384) (REQ-096).
 - [ ] Given a valid callback (fake Notion token endpoint), then the tokens are stored encrypted and the test runs (REQ-096).
 - [ ] Given `error=access_denied`, then the redirect carries the stopped state and nothing is saved (REQ-096).
 - [ ] Given a failed refresh, then the overview shows `sync_failed` with the ended-access message (REQ-096).
@@ -40,3 +40,9 @@ An Admin connects TeamOS by signing in to Notion. AIAD checks the `state`, excha
 - [ ] End-to-end check: `cd backend && uv run pytest -q tests/admin/test_notion_oauth.py`
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-384 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.
+
+## Follow-up items (review of PR 387)
+- AIAD-468 (backend, risk:high): refresh in the connection test and the live lookup, `access_ended` from the connection test, refresh before `expires_at`.
+- AIAD-469 (backend, risk:high): revocation at Notion on remove and replace, and the build-time check of ADR-009 item 8.
+- AIAD-470 (external, risk:low): the three `NOTION_OAUTH_*` names in `deploy/.env.example`.
+- The daily call of `app.purge_oauth_state()` comes with AIAD-208.

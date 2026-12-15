@@ -23,12 +23,15 @@ function ClientsPage() {
   const isAdmin = me.data && 'roles' in me.data && me.data.roles.includes('admin');
 
   useEffect(() => {
+    const next = text.trim();
+    // An unchanged search must not reset the page: the first timer after mount would undo a click on Next.
+    if (next === q) return;
     const timer = setTimeout(() => {
-      setQ(text.trim());
+      setQ(next);
       setPage(0);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, q]);
 
   const rows = list.data ?? [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));

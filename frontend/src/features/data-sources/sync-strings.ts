@@ -58,9 +58,11 @@ export const syncStrings = {
   saveFailed: (status: number) =>
     status === 403
       ? 'Only an Admin can do this.'
-      : status === 422
-        ? 'AIAD cannot save this selection. Choose again.'
-        : 'AIAD could not save the selection. Try again in a moment.',
+      : status === 404
+        ? 'AIAD cannot find this source. Close this dialog and check the card.'
+        : status === 422
+          ? 'AIAD cannot save this selection. Choose again.'
+          : 'AIAD could not save the selection. Try again in a moment.',
   // Removal warning (REQ-091)
   removalTitle: 'AIAD removes data',
   removalProjects: (names: string[]) =>
@@ -88,9 +90,11 @@ export const syncStrings = {
   importFailed: (status: number) =>
     status === 409
       ? 'AIAD cannot start the import now. Close this dialog and check the card.'
-      : status === 403
-        ? 'Only an Admin can do this.'
-        : 'AIAD could not start the import. Try again in a moment.',
+      : status === 422
+        ? 'AIAD cannot start the import for this source. Close this dialog and check the card.'
+        : status === 403
+          ? 'Only an Admin can do this.'
+          : 'AIAD could not start the import. Try again in a moment.',
   continueSetup: 'Continue setup',
   continueLabel: (name: string) => `Continue setup of ${name}`,
 };

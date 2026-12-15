@@ -104,7 +104,7 @@ export function FirstImportStep({ source, tenantId, guardRef, footerEl, headingR
             {t.startNow}
           </Button>
         )}
-        {win.isError ? (
+        {win.isError && !queued ? (
           <Button key="close" onClick={onClose}>
             {c.close}
           </Button>

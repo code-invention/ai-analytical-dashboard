@@ -10,7 +10,7 @@ raises into the sync run.
 import asyncio
 import smtplib
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.message import EmailMessage
 
 import structlog
@@ -21,7 +21,8 @@ from aiad.config import Settings
 from aiad.tenancy.worker import run_job
 
 logger = structlog.get_logger()
-SMTP_TIMEOUT_SECONDS = 15
+SMTP_TIMEOUT_SECONDS = 15  # per socket operation
+SEND_DEADLINE_SECONDS = 30  # the whole send, so a slow server cannot hold the job slot
 SUBMISSION_PORT = 587
 SMTPS_PORT = 465
 
@@ -31,7 +32,7 @@ class AlertConfig:
     host: str
     port: int | None
     user: str
-    password: str
+    password: str = field(repr=False)  # REQ-070: never in a repr or traceback local
     sender: str
     recipient: str
 
@@ -85,15 +86,22 @@ def build_message(config: AlertConfig, tenant_id: str, source: str, error: str) 
 def _send(config: AlertConfig, message: EmailMessage) -> None:
     port = config.port or (SUBMISSION_PORT if config.user else 25)
     context = ssl.create_default_context()
-    if port == SMTPS_PORT:
-        smtp: smtplib.SMTP = smtplib.SMTP_SSL(
+    if port == SMTPS_PORT:  # implicit TLS: the channel is already encrypted, no STARTTLS
+        with smtplib.SMTP_SSL(
             config.host, port, timeout=SMTP_TIMEOUT_SECONDS, context=context
-        )
-    else:
-        smtp = smtplib.SMTP(config.host, port, timeout=SMTP_TIMEOUT_SECONDS)
-    with smtp:
-        if config.user:  # never send a login in clear text
+        ) as tls_smtp:
+            if config.user:
+                tls_smtp.login(config.user, config.password)
+            tls_smtp.send_message(message)
+        return
+    with smtplib.SMTP(config.host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+        smtp.ehlo()
+        if smtp.has_extn("starttls"):
             smtp.starttls(context=context)
+            smtp.ehlo()
+        elif config.user:  # never send a login in clear text
+            raise smtplib.SMTPNotSupportedError("server offers no STARTTLS")
+        if config.user:
             smtp.login(config.user, config.password)
         smtp.send_message(message)
 
@@ -121,7 +129,15 @@ async def notify_failed_sync(engine: AsyncEngine, tenant_id: str, source: str, e
         status = "sent"
         try:
             message = build_message(config, tenant_id, source, error)
-            await asyncio.to_thread(_send, config, message)
+            await asyncio.wait_for(
+                asyncio.to_thread(_send, config, message), timeout=SEND_DEADLINE_SECONDS
+            )
+        except asyncio.CancelledError:
+            # Let the cancel through, but free the claim so the next failure can retry.
+            await asyncio.shield(
+                run_job(engine, tenant_id, lambda session: mark(session, "failed"))
+            )
+            raise
         except Exception as send_error:  # a mail outage must not touch the run
             status = "failed"
             logger.error("alert_email_failed", error_type=type(send_error).__name__)

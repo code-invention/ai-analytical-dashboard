@@ -25,6 +25,8 @@ export interface MetricSummary {
   approvedAt: string | null;
   latestVersion: number | null;
   pendingDraft: boolean;
+  // In the list only: the metric has a time axis, so a comparison period applies (REQ-034).
+  supportsCompare?: boolean;
 }
 
 export interface MetricDetail extends MetricSummary {

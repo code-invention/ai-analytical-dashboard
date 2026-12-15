@@ -108,6 +108,7 @@ export function DashboardView({ id }: { id: string }) {
               )}
               <WidgetRenderer
                 spec={widget.spec}
+                widgetId={widget.id}
                 data={result ?? { columns: [], rows: [] }}
                 hideTitle
                 status={status}

@@ -13,6 +13,7 @@ from typing import Literal
 import httpx
 import structlog
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
@@ -162,7 +163,9 @@ _TIMEOUTS = text(
     "SELECT set_config('statement_timeout', :ms, true),"
     " set_config('idle_in_transaction_session_timeout', :ms, true)"
 )
-_READ = text("SELECT ciphertext FROM app.connector_credential WHERE source = 'notion'")
+_READ = text(
+    "SELECT ciphertext FROM app.connector_credential WHERE source = 'notion' AND kind = 'oauth'"
+)
 _STORE = text("SELECT app.store_refreshed_token('notion', :old, :new)")
 
 
@@ -181,14 +184,23 @@ async def refresh_stored_token(
     refuses the client, and OAuthError("unreachable") for a network failure.
     """
 
+    outcome = "refreshed"
+    notion_answered = False
+
     async def job(session: AsyncSession) -> str:
+        nonlocal outcome, notion_answered
         await session.execute(_TIMEOUTS, {"ms": str(LOCK_TIMEOUT_MS)})
         await session.execute(_LOCK)
         blob = (await session.execute(_READ)).scalar_one_or_none()
+        # No OAuth row: an Admin removed the access or replaced it with an API key during the
+        # run. The run cannot go on with this access, so it ends as an ended access.
         if blob is None:
-            raise SourceAccessEnded("no stored access")
+            raise SourceAccessEnded("no stored OAuth access")
         stored = unseal(key, tenant_id, SOURCE, bytes(blob))
+        if "refresh_token" not in stored:
+            raise SourceAccessEnded("no stored refresh token")
         if stored.get("access_token") not in (None, token_in_use):
+            outcome = "reused"
             return stored["access_token"]
         try:
             tokens = await client.refresh(stored["refresh_token"])
@@ -198,13 +210,22 @@ async def refresh_stored_token(
             if exc.failure == "invalid_client":
                 raise OAuthClientRejected("the client was refused") from None
             raise
-        values = token_values(tokens)
-        new_blob = seal(key, tenant_id, SOURCE, values)
+        notion_answered = True
+        new_blob = seal(key, tenant_id, SOURCE, token_values(tokens))
         stored_ok = (await session.execute(_STORE, {"old": blob, "new": new_blob})).scalar_one()
         if not stored_ok:
-            log.warning("oauth_refresh", source=SOURCE, result="refresh_not_saved")
+            outcome = "refresh_not_saved"
+            log.warning("oauth_refresh", source=SOURCE, result=outcome)
         return tokens.access_token
 
-    result = await run_job(engine, tenant_id, job)
-    log.info("oauth_refresh", source=SOURCE, result="refreshed")
+    try:
+        # The commit runs when run_job leaves its transaction, so it is inside this try.
+        result = await run_job(engine, tenant_id, job)
+    except SQLAlchemyError:
+        if notion_answered:
+            # Notion rotated the tokens and the database did not keep them (ADR-009, item 4).
+            log.warning("oauth_refresh", source=SOURCE, result="refresh_not_saved")
+        raise
+    if outcome != "refresh_not_saved":
+        log.info("oauth_refresh", source=SOURCE, result=outcome)
     return result

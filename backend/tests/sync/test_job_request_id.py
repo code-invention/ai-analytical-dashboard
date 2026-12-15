@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 import structlog
+from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
@@ -181,7 +182,19 @@ def test_req077_worker_entrypoint_logs_json_and_drops_forbidden_fields(
         configure_logging(level)
 
     monkeypatch.setattr(entry, "configure_logging", record_and_configure)
-    monkeypatch.setattr(entry, "get_settings", lambda: SimpleNamespace(log_level="INFO"))
+    monkeypatch.setattr(
+        entry,
+        "get_settings",
+        lambda: SimpleNamespace(
+            log_level="INFO",
+            smtp_host="",
+            smtp_port=None,
+            smtp_user="",
+            smtp_password=SecretStr(""),
+            alert_email_to="",
+            alert_email_from="",
+        ),
+    )
     monkeypatch.setattr(entry, "create_worker_engine", _stop_at_engine)
     with pytest.raises(_StopError):
         asyncio.run(entry.main())

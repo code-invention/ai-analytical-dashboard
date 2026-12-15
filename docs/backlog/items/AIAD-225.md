@@ -3,7 +3,7 @@ key: AIAD-225
 type: task
 title: "External: EW-Tec and futurebrains onboarding prerequisites (contact,
   sources, Entra groups, excluded pages)"
-status: backlog
+status: ready
 parent: AIAD-97
 labels:
   - devops
@@ -29,3 +29,4 @@ Brief: [docs/tasks/AIAD-225.md](../../tasks/AIAD-225.md) · Requirements: REQ-08
 
 ## Log
 - 2026-11-10 (planner): created
+- 2026-12-10 (orchestrator): backlog -> ready (dependencies done)

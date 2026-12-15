@@ -381,3 +381,14 @@ it('[REQ-095] after an action the sync-runs query refetches', async () => {
   await within(dialog).findByText('The access works.');
   await waitFor(() => expect(runCalls).toBeGreaterThan(before));
 });
+
+it('[REQ-076] the runs table follows the Artifact table: header style, row borders and 44 px cells', async () => {
+  setup([card('moco')]);
+  const { dialog } = await open('MOCO');
+  const table = await within(dialog).findByRole('table', { name: 'Recent sync runs of MOCO' });
+  const [header, firstRow] = within(table).getAllByRole('row').map((r) => r);
+  expect(header).toHaveClass('bg-bg-subtle');
+  expect(within(header).getAllByRole('columnheader')[0]).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  expect(firstRow).toHaveClass('border-t', 'border-border-subtle');
+  expect(within(firstRow).getAllByRole('cell')[0]).toHaveClass('h-11');
+});

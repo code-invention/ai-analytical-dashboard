@@ -39,7 +39,7 @@ export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: s
 
   const notice =
     current === 'created' ? (
-      <Alert role="group" status="success" icon={<CircleCheck className="size-4" />} title={s.created} />
+      <Alert role="group" aria-hidden="true" status="success" icon={<CircleCheck className="size-4" />} title={s.created} />
     ) : current === 'failed' ? (
       <Alert
         status="error"
@@ -68,12 +68,12 @@ export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: s
         {retryFailed && <span role="alert">{s.retryFailed}</span>}
       </Alert>
     ) : (
-      <Alert role="group" status="info" icon={<Info className="size-4" />} title={s.waiting} />
+      <Alert role="group" aria-hidden="true" status="info" icon={<Info className="size-4" />} title={s.waiting} />
     );
 
   return (
     <div ref={container} tabIndex={-1} className="mb-4">
-      {/* One live region that stays mounted: a change of its text is announced. The failed Alert has its own alert role. */}
+      {/* One live region that stays mounted: a change of its text is announced. The visible success and waiting Alerts are hidden from the accessibility tree so the sentence is there once. The failed Alert has its own alert role; the Create now Alert holds a button and stays exposed. */}
       <div role="status" data-testid="standard-dashboards-live" className="sr-only">
         {liveText}
       </div>

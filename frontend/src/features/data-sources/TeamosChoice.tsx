@@ -21,7 +21,7 @@ export function TeamosChoice(props: StepProps) {
     gcTime: 0,
   });
   const root = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<string>();
+  const [choice, setChoice] = useState<string>();
   const [query, setQuery] = useState('');
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string>();
@@ -36,10 +36,12 @@ export function TeamosChoice(props: StepProps) {
 
   const databases = list.data?.databases ?? [];
   const shown = databases.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()));
-  const target = found?.id ?? picked;
   // The old database goes out of scope when the saved one differs from the new one.
   const saved = useConnectors(tenantId).data?.find((c) => c.source === 'teamos')?.filters?.projectsDatabaseId;
   const oldId = typeof saved === 'string' ? saved : undefined;
+  // "Continue setup" shows the saved database as selected when the list still holds it.
+  const picked = choice ?? (oldId && databases.some((d) => d.id === oldId) ? oldId : undefined);
+  const target = found?.id ?? picked;
   const removes = Boolean(oldId && target && oldId !== target);
   const commit = () => void save({ projectsDatabaseId: target });
 
@@ -165,7 +167,7 @@ export function TeamosChoice(props: StepProps) {
                     className="mt-1"
                     checked={picked === d.id}
                     onChange={() => {
-                      setPicked(d.id);
+                      setChoice(d.id);
                       setFound(undefined);
                       setChoiceError(undefined);
                       setLinkError(undefined);

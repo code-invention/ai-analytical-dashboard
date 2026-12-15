@@ -21,9 +21,15 @@ class WidgetQuery(_Strict):
     """Metric or dataset plus allowlisted dimensions and filters. Never SQL."""
 
     metric: Name | None = None
-    dataset: Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F-]{36}$")] | None = Field(
-        default=None, description="Dataset UUID"
-    )
+    dataset: (
+        Annotated[
+            str,
+            StringConstraints(
+                pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            ),
+        ]
+        | None
+    ) = Field(default=None, description="Dataset UUID")
     dimensions: list[Name] = Field(default_factory=list, max_length=8)
     filters: dict[Name, Scalar | list[Scalar]] = Field(default_factory=dict)
     time_range: Period | None = None

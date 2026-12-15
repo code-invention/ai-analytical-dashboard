@@ -7,7 +7,9 @@ steps (sources, first import, clients, dashboards) show progress only and block 
 `ensure_onboarded` is the one guard. Every route that stores a credential or enables a
 connector calls it and answers 409 while the tenant is not `live`. Completing the checklist
 sets `live` in the same transaction as the save. The checklist never re-opens: a later edit
-that would clear an item is refused (422), so a live tenant keeps its connections.
+that turns a done item into an open one is refused (422), so a live tenant keeps its connections.
+`complete` in a response means all four configuration items are done. A tenant that migration
+0056 set live has `status: live` with open items until the Admin fills them in.
 
 A response holds the contact the Admin typed and states only: no record value (REQ-053).
 """
@@ -72,12 +74,13 @@ def _stored_items(row: OnboardingChecklist | None) -> dict[str, bool]:
     }
 
 
-async def _load(session: AsyncSession, tenant: str) -> OnboardingChecklist | None:
-    return (
-        await session.execute(
-            select(OnboardingChecklist).where(OnboardingChecklist.tenant_id == tenant)
-        )
-    ).scalar_one_or_none()
+async def _load(
+    session: AsyncSession, tenant: str, *, lock: bool = False
+) -> OnboardingChecklist | None:
+    query = select(OnboardingChecklist).where(OnboardingChecklist.tenant_id == tenant)
+    if lock:
+        query = query.with_for_update()
+    return (await session.execute(query)).scalar_one_or_none()
 
 
 async def _config_items(
@@ -162,7 +165,7 @@ async def _view(session: AsyncSession, context: TenantContext) -> dict[str, Any]
     status = await session.scalar(_STATUS, {"t": tenant})
     return {
         "status": status,
-        "complete": status == "live",
+        "complete": all(config.values()),
         "contactName": row.contact_name if row else "",
         "contactEmail": row.contact_email if row else "",
         "plannedSources": list(row.planned_sources) if row else [],
@@ -182,7 +185,7 @@ async def put_checklist(
 ) -> Response:
     tenant = context.tenant_id
     path = request.url.path
-    row = await _load(session, tenant)
+    row = await _load(session, tenant, lock=True)
     sent = body.model_fields_set
     if "contactEmail" in sent and body.contactEmail and not _EMAIL.fullmatch(body.contactEmail):
         return problem(422, "Invalid contact", "The contact email is not an email address.", path)
@@ -205,9 +208,10 @@ async def put_checklist(
         ),
     )
     was_complete = bool(row and row.completed_at)
-    if was_complete and not all(_stored_items(merged).values()):
+    before, after = _stored_items(row), _stored_items(merged)
+    if was_complete and any(before[key] and not after[key] for key in before):
         return problem(
-            422, "Checklist is complete", "A completed checklist keeps all its items.", path
+            422, "Checklist is complete", "A completed checklist keeps its done items.", path
         )
     if values:
         await session.execute(
@@ -223,7 +227,7 @@ async def put_checklist(
             .values(tenant_id=tenant, completed_at=func.now())
             .on_conflict_do_update(index_elements=["tenant_id"], set_={"completed_at": func.now()})
         )
-        await session.scalar(_COMPLETE)
-        await record_admin_change(session, context, "onboarding.completed", "onboarding")
+        if await session.scalar(_COMPLETE):
+            await record_admin_change(session, context, "onboarding.completed", "onboarding")
     session.expire_all()
     return JSONResponse(await _view(session, context))

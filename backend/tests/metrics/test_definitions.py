@@ -255,6 +255,10 @@ async def test_req019_list_returns_nine_draft_metrics_for_admin_and_management(
     assert {m["definition_status"] for m in metrics} == {"draft"}
     assert all(m["version"] == 1 and m["approvedBy"] is None for m in metrics)
     assert all(m["approverName"] is None for m in metrics)  # drafts and seed rows
+    compare = {m["key"]: m["supportsCompare"] for m in metrics}
+    assert compare["billable_ratio"] is True  # a time axis
+    assert compare["pipeline"] is False and compare["delivery_health"] is False  # snapshots
+    assert compare["revenue"] is False  # not built yet
 
 
 @pytest.mark.integration

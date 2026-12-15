@@ -1,12 +1,15 @@
-import { configure, render, screen, within } from '@testing-library/react';
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// The full suite runs many workers: give async queries room (the chart loads lazily and is slow under load).
+// The first chart import loads ECharts (hundreds of modules). Under a busy machine it takes many seconds,
+// so it gets its own budget here and the test waits then only for the render.
+beforeAll(() => import('@/widgets/EChart'), 60_000);
+// Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -112,12 +115,12 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   );
 }
 
+// Slow by design: the chart wait below takes up to 12 s on a busy machine and axe then scans the full page,
+// so only this test has a 20 s limit (the last argument). It is not a retry: every wait still has to pass.
 it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
-  expect(
-    await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 })).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
   expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
   expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
@@ -172,12 +175,12 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
 
 it('[REQ-030] an unknown client shows a clear message', async () => {
   open({ title: 'Not found' }, 404);
-  expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
 it('[REQ-030] a server error shows the load failure message', async () => {
   open({}, 500);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this client');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load this client');
 });
 
 it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
@@ -226,7 +229,7 @@ it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', a
   let release: (r: Response) => void = () => {};
   const pending = new Promise<Response>((r) => (release = r));
   open(full, 200, () => pending);
-  expect(await screen.findByRole('status')).toBeInTheDocument();
+  await waitFor(() => expect(within(screen.getByRole('main')).getByRole('status')).toBeInTheDocument());
   expect(screen.queryByText(/Jira|HubSpot|Open deals/)).not.toBeInTheDocument();
   release(Response.json(jiraOn));
   expect(await screen.findByRole('region', { name: 'Jira delivery health' })).toBeInTheDocument();
@@ -246,7 +249,7 @@ it('[REQ-030] Retry shows loading while the client is fetched again', async () =
   let calls = 0;
   open(() => (++calls === 1 ? Response.json({}, { status: 500 }) : new Promise<Response>((r) => (release = r))));
   await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('status')).toBeInTheDocument();
+  await waitFor(() => expect(within(screen.getByRole('main')).getByRole('status')).toBeInTheDocument());
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   release(Response.json(full));
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
@@ -295,7 +298,7 @@ it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async (
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {
   open({}, 422);
-  expect(await screen.findByRole('alert')).toHaveTextContent('This client does not exist.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
 it('[REQ-030] a linked TeamOS client without projects shows the empty-state text', async () => {

@@ -112,7 +112,7 @@ test('[REQ-076] [REQ-018] a keyboard-only walk sets identities, with axe on the 
   await tabTo(page, dialog.getByRole('button', { name: 'Save identities' }));
   await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('status').filter({ hasText: 'The identities of Grace Example are saved.' }),
+    page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'The identities of Grace Example are saved.' }),
   ).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 2, name: 'Unmatched people' })).toBeFocused();

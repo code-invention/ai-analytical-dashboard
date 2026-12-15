@@ -1,10 +1,12 @@
 import asyncio
+import smtplib
 import socketserver
 import threading
 from collections.abc import Iterator
 from email import message_from_string
 from email.message import Message
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 import structlog
@@ -13,7 +15,14 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from aiad.config import Settings
-from aiad.sync.alerts import AlertConfig, alert_config, configure_alerts, notify_failed_sync
+from aiad.sync import alerts
+from aiad.sync.alerts import (
+    AlertConfig,
+    alert_config,
+    build_message,
+    configure_alerts,
+    notify_failed_sync,
+)
 from aiad.sync.runs import record_run
 from aiad.tenancy.worker import run_job
 from sync.conftest import OTHER_TENANT, TENANT, role_url
@@ -146,6 +155,7 @@ async def test_req063_another_connector_and_a_later_hour_are_alerted_again(
             {"s": source},
         )
         conn.execute(text("DELETE FROM app.alert_log WHERE source = :s"), {"s": f"{source}-b"})
+        conn.execute(text("DELETE FROM app.sync_run WHERE source = :s"), {"s": f"{source}-b"})
     engine.dispose()
     await _fail(worker_engine, source)
     assert len(smtp.mails) == 3
@@ -192,12 +202,19 @@ async def test_req063_without_alert_settings_nothing_is_sent_and_it_logs_once(
 
 
 @pytest.mark.req("REQ-063")
+def test_req063_empty_mail_settings_turn_alerts_off() -> None:
+    # Tech Lead decision 2026-12-10: the code ships with mail off.
+    assert alert_config(Settings(aiad_env="dev")) is None
+    blank = {"smtp_host": "", "smtp_port": "", "alert_email_to": "", "alert_email_from": ""}
+    assert alert_config(Settings.model_validate({"aiad_env": "dev", **blank})) is None
+
+
+@pytest.mark.req("REQ-063")
 def test_req063_alert_config_needs_host_and_both_addresses() -> None:
     base: dict[str, Any] = {"aiad_env": "dev", "smtp_host": "mail.example.test", "smtp_port": ""}
-    assert alert_config(Settings(**base)) is None
-    config = alert_config(
-        Settings(**base, alert_email_to="itops@example.test", alert_email_from="a@example.test")
-    )
+    assert alert_config(Settings.model_validate(base)) is None
+    full = {**base, "alert_email_to": "itops@example.test", "alert_email_from": "a@example.test"}
+    config = alert_config(Settings.model_validate(full))
     assert config is not None and config.port is None and config.host == "mail.example.test"
 
 
@@ -220,3 +237,142 @@ def test_req063_only_the_worker_can_touch_alert_log(migrated_url: str, source: s
     with engine.connect() as conn, pytest.raises(ProgrammingError, match="permission denied"):
         conn.execute(text("SELECT 1 FROM app.alert_log"))
     engine.dispose()
+
+
+def _cfg(port: int | None, user: str = "") -> AlertConfig:
+    return AlertConfig(
+        "mail.example.test", port, user, "s3cret-pw", "a@example.test", "i@example.test"
+    )
+
+
+def _mock_smtp(
+    monkeypatch: pytest.MonkeyPatch, starttls: bool = True
+) -> tuple[MagicMock, MagicMock]:
+    plain, ssl_cls = MagicMock(), MagicMock()
+    plain.return_value.__enter__.return_value.has_extn.return_value = starttls
+    monkeypatch.setattr(smtplib, "SMTP", plain)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", ssl_cls)
+    return plain, ssl_cls
+
+
+def _msg(config: AlertConfig) -> Any:
+    return build_message(config, TENANT, "src", "Boom")
+
+
+@pytest.mark.req("REQ-063")
+def test_req063_port_465_with_login_uses_implicit_tls_and_never_starttls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain, ssl_cls = _mock_smtp(monkeypatch)
+    config = _cfg(465, "user")
+    alerts._send(config, _msg(config))
+    conn = ssl_cls.return_value.__enter__.return_value
+    conn.starttls.assert_not_called()
+    conn.login.assert_called_once_with("user", "s3cret-pw")
+    conn.send_message.assert_called_once()
+    plain.assert_not_called()
+
+
+@pytest.mark.req("REQ-063")
+@pytest.mark.parametrize("port", [587, None])
+def test_req063_submission_port_with_login_starts_tls_then_logs_in(
+    monkeypatch: pytest.MonkeyPatch, port: int | None
+) -> None:
+    plain, _ = _mock_smtp(monkeypatch)
+    config = _cfg(port, "user")
+    alerts._send(config, _msg(config))
+    conn = plain.return_value.__enter__.return_value
+    names = [c[0] for c in conn.method_calls if c[0] in ("starttls", "login", "send_message")]
+    assert names == ["starttls", "login", "send_message"]
+    assert plain.call_args.args[1] == 587
+
+
+@pytest.mark.req("REQ-063")
+def test_req063_without_a_user_there_is_no_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    plain, _ = _mock_smtp(monkeypatch, starttls=False)
+    config = _cfg(25)
+    alerts._send(config, _msg(config))
+    conn = plain.return_value.__enter__.return_value
+    conn.login.assert_not_called()
+    conn.starttls.assert_not_called()
+    conn.send_message.assert_called_once()
+
+
+@pytest.mark.req("REQ-063")
+def test_req063_plain_path_uses_starttls_when_the_server_offers_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain, _ = _mock_smtp(monkeypatch, starttls=True)
+    config = _cfg(25)
+    alerts._send(config, _msg(config))
+    conn = plain.return_value.__enter__.return_value
+    conn.starttls.assert_called_once()
+    conn.login.assert_not_called()
+
+
+@pytest.mark.req("REQ-063")
+def test_req063_a_login_without_starttls_fails_the_send_and_never_logs_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain, _ = _mock_smtp(monkeypatch, starttls=False)
+    config = _cfg(587, "user")
+    with pytest.raises(smtplib.SMTPNotSupportedError):
+        alerts._send(config, _msg(config))
+    conn = plain.return_value.__enter__.return_value
+    conn.login.assert_not_called()
+    conn.send_message.assert_not_called()
+
+
+@pytest.mark.req("REQ-070")
+def test_req070_alert_config_repr_hides_the_password() -> None:
+    assert "s3cret-pw" not in repr(_cfg(587, "user"))
+
+
+@pytest.mark.req("REQ-063")
+async def test_req063_a_slow_send_is_cut_at_the_deadline_and_the_row_is_failed(
+    worker_engine: AsyncEngine, source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+    monkeypatch.setattr(alerts, "SEND_DEADLINE_SECONDS", 0.05)
+    monkeypatch.setattr(alerts, "_send", lambda *_: release.wait(5))  # fake slow send
+    configure_alerts(_cfg(25))
+    try:
+        await _fail(worker_engine, source)  # the run still ends with its own error
+    finally:
+        release.set()
+    assert await _log(worker_engine, source) == [("RuntimeError", "failed")]
+
+
+@pytest.mark.req("REQ-063")
+async def test_req063_a_cancel_during_the_send_frees_the_claim_and_propagates(
+    worker_engine: AsyncEngine, source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started, release = threading.Event(), threading.Event()
+
+    def slow(*_: Any) -> None:
+        started.set()
+        release.wait(5)
+
+    monkeypatch.setattr(alerts, "_send", slow)
+    configure_alerts(_cfg(25))
+    task = asyncio.create_task(notify_failed_sync(worker_engine, TENANT, source, "Boom"))
+    await asyncio.to_thread(started.wait, 5)
+    task.cancel()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    finally:
+        release.set()
+    assert await _log(worker_engine, source) == [("Boom", "failed")]
+
+
+@pytest.mark.req("REQ-063")
+async def test_req063_a_cancelled_run_sends_no_alert(
+    worker_engine: AsyncEngine, source: str, smtp: FakeSmtp
+) -> None:
+    configure_alerts(_config(smtp.port))
+    with pytest.raises(asyncio.CancelledError):
+        async with record_run(worker_engine, TENANT, source, "incremental"):
+            raise asyncio.CancelledError
+    assert smtp.mails == []
+    assert await _log(worker_engine, source) == []

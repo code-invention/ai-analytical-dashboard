@@ -27,8 +27,10 @@ from aiad.audit.writer import MAX_SUMMARY, AuditEvent, AuditWriter, Status, Step
 SQL_TOOLS = frozenset({"run_curated_sql"})
 
 # Tools whose result text never enters an audit summary: it holds personal source text or
-# knowledge text. The tool_call row still records the tool name, time and status.
-UNAUDITED_RESULTS = LOOKUP_TOOLS | frozenset({"search_knowledge", "resolve_entity"})
+# knowledge text or uploaded rows. The tool_call row still records the tool name, time and status.
+UNAUDITED_RESULTS = LOOKUP_TOOLS | frozenset(
+    {"search_knowledge", "resolve_entity", "query_dataset"}
+)
 
 # The model chooses the name of a refused call, so it is untrusted text.
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_.-]{1,64}")

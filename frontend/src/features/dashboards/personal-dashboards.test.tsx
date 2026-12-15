@@ -6,6 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/dashboards');
 
 const me = {
   userId: 'u1',
@@ -120,7 +123,7 @@ it('[REQ-033] a failed list load shows the error state and Retry loads the list 
           },
         ]);
   open('/dashboards');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the dashboards');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the dashboards');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('link', { name: 'Mine' })).toBeInTheDocument();

@@ -79,10 +79,11 @@ flowchart TB
 | Agent (inside `api`; also in `worker` for the resume job) | LangGraph + Postgres checkpointer, model layer | Tool loop (`get_metric`, `run_curated_sql`, `search_knowledge`, `resolve_entity`, `propose_widget`, live lookups); cap and fair-share guard; answer deadline `AI_ANSWER_TIMEOUT_SECONDS` (default 30); interrupt for approval; resume of the paused turn after a decision (`agent.resume` job in the `worker`, AIAD-312); audit callbacks | REQ-035 to REQ-043, REQ-049, REQ-055, REQ-060, REQ-069, REQ-072, REQ-080, REQ-081 | ADR-005, ADR-006, ADR-013 |
 | `worker` | Python, APScheduler, queue consumers | Connector runs (backfill, incremental, reconcile); rate budgets; outbox dispatcher; index pipeline (chunk, embed); curated aggregate refresh; link and people matching suggestions; audit and chat retention; failed-sync alerts; evaluation runs (CLI); agent resume after an approval decision (`agent.resume`, role `aiad_app`, AIAD-312) | REQ-001 to REQ-015, REQ-018, REQ-021, REQ-023, REQ-044, REQ-045, REQ-063, REQ-075, REQ-082, REQ-086 | ADR-007 |
 | `db` | PostgreSQL 16 + pgvector | Storage; RLS isolation; roles; knowledge index (HNSW + `tsvector`); job queue and outbox; checkpointer | REQ-016, REQ-019, REQ-022, REQ-054, REQ-055, REQ-066, REQ-067, REQ-077, REQ-082 | ADR-003 |
+| `migrate` | Alembic, one-off service (Compose profile `migrate`) | Runs `alembic upgrade head` as `aiad_owner` before `up -d`. The deploy script starts it, with `docker compose run --rm migrate`. Internal network; no published port. | REQ-016, REQ-084 | ADR-003, ADR-011 |
 | nginx-proxy | nginx-proxy + acme-companion (IT Ops) | TLS (Let's Encrypt); virtual hosts; IP allow-list for Dev and Staging; upload and stream limits | REQ-064, REQ-068, REQ-084 | ADR-002 |
 | Deploy script | Bash on the VM, forced-command SSH key | Validate SHA; pull; migrate; `up -d`; local health check; evaluation run; JSON summary | REQ-041, REQ-062, REQ-064, REQ-084 | ADR-010, ADR-011 |
 
-**Module layout of the backend (one repository, one Python package `aiad`):** `auth`, `tenancy` (context, RLS settings), `connectors/<source>`, `sync` (contract, queue, scheduler, budgets, outbox), `model` (SQLAlchemy models, Alembic), `metrics` (definitions, query compiler), `dashboards`, `knowledge` (chunking, embeddings, hybrid search), `agent` (graph, tools, guard), `ai_provider` (adapters), `uploads`, `admin`, `audit`, `eval`. Thin FastAPI routers call services; services call repositories (engineering standards).
+**Module layout of the backend (one repository, one Python package `aiad`):** `api` (FastAPI routers for the user-facing routes), `config` (`Settings`, read from the environment), `auth`, `tenancy` (context, RLS settings), `connectors/<source>`, `sync` (contract, queue, scheduler, budgets, outbox), `model` (SQLAlchemy models, Alembic), `metrics` (definitions, query compiler), `dashboards`, `knowledge` (chunking, embeddings, hybrid search), `agent` (graph, tools, guard), `ai_provider` (adapters), `uploads`, `admin`, `audit`, `eval`, `ops` (`aiad data-status`: counts and states only), `synthetic` (synthetic seed data, REQ-078), `health` (`/health`), `safe_url` (link URL check, REQ-005, REQ-077), `safe_text` (page text section check, REQ-077) and `logging` (structured logs). Entry points: `main.py` (API), `worker.py` (worker) and `cli.py` (the `aiad` commands). Thin FastAPI routers call services; services call repositories (engineering standards).
 
 ### 2.1 Design source of truth (frontend)
 
@@ -111,8 +112,8 @@ Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (RE
 | --- | --- | --- |
 | `raw` | `record` (source, entity, source_id, payload JSONB, payload_hash, synced_at) | Only allowlisted fields of stored entities (REQ-001, REQ-077). Upsert by (tenant, source, entity, source_id). ≈ 200k rows. |
 | `core` | `client`, `project`, `task`, `person`, `person_identity` (source, external ID, email, manual override), `team`, `team_member`, `employment_contract` (target hours), `absence` (person, dates, "absent" only), `time_entry`, `budget`, `invoice`, `planned_billing`, `internal_cost_rate` (Management-only policy), `company` (HubSpot), `deal`, `issue`, `sprint`, `issue_status_change`, `document` (TeamOS page metadata), `document_chunk` (text, `vector(1536)`, `tsvector`, client/project/source/date tags), `dataset`, `dataset_row` (JSONB typed by the mapping), `source_ref` (AIAD record ↔ source record, many-to-many), `link_suggestion` (confidence, reason, status) | Canonical model (REQ-016 to REQ-018, REQ-021, REQ-023, REQ-046 to REQ-049). Time entries ≈ 75k, issues ≈ 50k, chunks ≈ 10–30k per tenant. |
-| `curated` | Views `v_utilization`, `v_billable_ratio`, `v_budget_burn`, `v_revenue`, `v_revenue_forecast`, `v_project_margin`, `v_unbilled_hours`, `v_pipeline`, `v_delivery_health`, `v_project_risk`, `v_client_360_*`, `v_drill_time_entry`, `v_drill_issue`, `v_drill_deal` (records behind a widget value, REQ-028), `v_knowledge_chunk`, `v_dataset_rows`; aggregate tables `agg_hours_daily`, `agg_capacity_daily` (available hours per person and day), `agg_issue_daily`, `agg_invoice_monthly` | Read-only for `aiad_app` and `aiad_ai` (REQ-019, REQ-037). Aggregate tables, not materialized views, because materialized views have no RLS. The worker refreshes them after each sync. |
-| `app` | `tenant` (status `onboarding`/`live`, `is_eval`), `tenant_group_map`, `onboarding_checklist`, `user_account`, `web_session`, `dashboard`, `dashboard_share`, `widget` (spec JSONB), `widget_proposal` (spec hash, status, approver), `metric_definition` (version, status, approver, approved_at), `risk_threshold`, `margin_target`, `connector` (config, filters, Jira project selection, MOCO areas per §5.1), `connector_credential` (encrypted; `kind` `api_key`/`oauth`), `oauth_state` (hashed OAuth `state`, ADR-009 Amendment 2026-12-07), `webhook_secret` (sealed per-tenant webhook secret), `webhook_delivery` (replay store, purged after 24 hours), `excluded_page`, `sync_cursor`, `sync_run`, `source_budget`, `job`, `outbox_event`, `chat_session`, `audit_event`, `ai_cap`, `upload`, `eval_case`, `eval_run`, `alert_log` | App state (REQ-010, REQ-013, REQ-020, REQ-032 to REQ-034, REQ-040, REQ-043, REQ-051, REQ-055 to REQ-060, REQ-085). |
+| `curated` | Views `v_utilization`, `v_billable_ratio`, `v_budget_burn`, `v_pipeline`, `v_delivery_health`, `v_project_risk` (AIAD-227), `v_entity_name`, `v_client_360_*`, `v_drill_time_entry`, `v_drill_issue`, `v_drill_deal` (records behind a widget value, REQ-028), `v_knowledge_chunk`, `v_dataset_rows`, `v_dataset` (name, upload date, mapping and row count of each dataset); aggregate tables `agg_hours_daily`, `agg_capacity_daily` (available hours per person and day), `agg_issue_daily` | Read-only for `aiad_app` and `aiad_ai` (REQ-019, REQ-037). Aggregate tables, not materialized views, because materialized views have no RLS. The worker refreshes them after each sync. |
+| `app` | `tenant` (status `onboarding`/`live`, `is_eval`), `tenant_group_map`, `onboarding_checklist`, `user_account`, `web_session`, `dashboard`, `dashboard_share`, `widget` (spec JSONB), `widget_proposal` (spec hash, status, approver), `metric_definition` (version, status, approver, approved_at), `risk_threshold` (AIAD-227), `connector` (config, filters, Jira project selection, MOCO areas per §5.1), `connector_credential` (encrypted; `kind` `api_key`/`oauth`), `oauth_state` (hashed OAuth `state`, ADR-009 Amendment 2026-12-07), `webhook_secret` (sealed per-tenant webhook secret), `webhook_delivery` (replay store, purged after 24 hours), `excluded_page`, `sync_cursor`, `sync_run`, `source_budget`, `job`, `outbox_event`, `chat_session`, `audit_event`, `ai_cap`, `upload`, `eval_case`, `eval_run`, `alert_log` | App state (REQ-010, REQ-013, REQ-020, REQ-032 to REQ-034, REQ-040, REQ-043, REQ-051, REQ-055 to REQ-060, REQ-085). |
 | `agent` | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` (LangGraph) | `thread_id` = `<tenant_id>:<user_id>:<session_id>`; RLS on the prefix (REQ-040, REQ-066). |
 
 **AIAD registry (REQ-017, AIAD-291):** AIAD registry records are the `core.client` and `core.project` rows with `source = 'aiad'` and an AIAD-generated `source_id`. There is no master system (PRD 4.3), so AIAD never seeds registry records automatically from one source. A tenant Admin creates them through the mapping-screen API in one of two ways:
@@ -120,6 +121,8 @@ Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (RE
 - **Create from a source record:** the Admin selects an unlinked Jira, TeamOS, HubSpot or MOCO time-entry project record. In one transaction, AIAD creates the registry record with the name of that record and a confirmed `core.source_ref` link to it.
 
 The Admin can rename a registry record. When the Admin deletes a registry record, AIAD also deletes its `core.source_ref` and `core.link_suggestion` rows. The link-suggestion job (AIAD-157) suggests links between the other unlinked source records and the registry records. The Admin writes go through SECURITY DEFINER functions (see 3.2).
+
+**Build status on development (2026-12-10).** These objects are planned but not built: `curated.v_revenue`, `curated.v_revenue_forecast`, `curated.v_project_margin`, `curated.v_unbilled_hours`, `curated.agg_invoice_monthly` (invoices are parked, AIAD-141) and `app.margin_target`. The margin and revenue rules are deferred. Migrations 0056 (AIAD-211) and 0057 (AIAD-227) add `app.onboarding_checklist`, `app.risk_threshold` and `curated.v_project_risk`. The full object list is in `docs/technical/data-model.md`.
 
 Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, plus `eval` (synthetic data for the evaluation set, no Entra group; ADR-013). Adding a tenant is configuration only (REQ-051, REQ-085).
 
@@ -148,8 +151,8 @@ Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, pl
 | --- | --- | --- |
 | `aiad_owner` | Migration job (Alembic, one-off container at deploy); backup script (`pg_dump`) | Owns schemas and tables; DDL; BYPASSRLS for data migrations, backups and the operator CLI (`aiad tenant-groups set`, `aiad excluded-pages import`, `aiad moco-areas show` and `aiad moco-areas set` for the MOCO area config, REQ-086) only; EXECUTE `set_config` |
 | `aiad_app` | `api`; `worker` (only for the `agent.resume` job, AIAD-312) | SELECT/INSERT/UPDATE/DELETE on `app` (audit: INSERT and SELECT only; `app.tenant` and `app.tenant_group_map`: SELECT only (`app.tenant.webhook_key` is the opaque webhook path segment, not a secret), the `aiad_owner` CLI changes them, including tenant status in REQ-085 onboarding; `app.excluded_page`: Admin writes through the API, Admin or Management reads, and the `aiad_owner` CLI `aiad excluded-pages import` loads the initial list; `app.oauth_state`: SELECT, INSERT and DELETE only; `app.webhook_delivery`: INSERT only, in the tenant of the verified request; `app.webhook_secret`: no grant); EXECUTE `app.webhook_lookup(source, tenantKey)` (public webhook route, AIAD-200); SELECT on `curated`; EXECUTE `app.store_refreshed_token()` (OAuth refresh in the connection test, the database list and the live lookup, ADR-009 Amendment 2026-12-07); SELECT on selected `core` config tables (mapping screens); `agent` schema; EXECUTE `set_config`; member of `aiad_ai` (for `SET LOCAL ROLE aiad_ai`) |
-| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit(days)`, `app.purge_chat_sessions(days)` (sessions and their checkpoints) and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `app.store_refreshed_token()` (OAuth refresh) `app.purge_webhook_delivery()` and `app.purge_oauth_state()` (retention job), ADR-009 Amendment 2026-12-07; EXECUTE `set_config` |
-| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
+| `aiad_worker` | `worker` | SELECT on `app.excluded_page` (own tenant); read/write `raw`, `core`, `curated` aggregate tables, `app.job` (all tenants), `app.outbox_event` (own tenant: SELECT, INSERT, UPDATE `dispatched_at`), `app.sync_*`; EXECUTE `app.purge_audit(days)`, `app.purge_chat_sessions(days)` (sessions and their checkpoints) and `app.worker_tenants()` (tenant list for the scheduler); EXECUTE `app.store_refreshed_token()` (OAuth refresh), `app.purge_webhook_delivery()` and `app.purge_oauth_state()` (retention job), ADR-009 Amendment 2026-12-07; EXECUTE `set_config` |
+| `aiad_ai` | Agent tools `run_curated_sql`, `get_metric`, `search_knowledge`, `query_dataset` (through `SET LOCAL ROLE` from `aiad_app`; NOLOGIN, no password) | SELECT on `curated` views only (incl. `v_knowledge_chunk`, `v_dataset_rows`, `v_dataset`; `run_curated_sql` refuses the two dataset views, so uploaded rows reach the model only through `query_dataset`); no EXECUTE on `set_config`; no other privilege (REQ-067) |
 | `aiad_curated_owner` | Owner of curated views | SELECT on base tables; no login |
 
 The agent's widget apply path does not use `aiad_ai`; the API writes the approved widget as `aiad_app` after it checks the approval (REQ-043, ADR-006).
@@ -177,18 +180,18 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Metrics | `GET /api/metrics`, `GET /api/metrics/{key}`, `POST /api/metrics/{key}/versions`, `POST /api/metrics/{key}/versions/{v}/approve` | Management (approve), Admin (draft) | REQ-019, REQ-020 |
 | Query and drill-down | `POST /api/query`, `POST /api/query/drilldown`, `POST /api/query/export` (CSV) | Management | REQ-024, REQ-025, REQ-027, REQ-028, REQ-049 |
 | Dashboards and widgets | `GET/POST /api/dashboards`, `GET/PUT/DELETE /api/dashboards/{id}`, `PUT /api/dashboards/{id}/layout`, `POST /api/dashboards/{id}/shares`, `POST /api/dashboards/{id}/copy`, `POST /api/dashboards/{id}/widgets`, `PUT/DELETE /api/widgets/{id}`, `POST /api/widgets/validate` | Management | REQ-024, REQ-026, REQ-029 to REQ-031, REQ-033, REQ-034 |
-| Clients and risk | `GET /api/clients`, `GET /api/clients/{id}/360`, `GET /api/projects/at-risk`, `GET/PUT /api/settings/risk-thresholds`, `PUT /api/projects/{id}/margin-target` | Management | REQ-030, REQ-032 |
+| Clients and risk | `GET /api/clients`, `GET /api/clients/{id}/360`, `GET /api/projects/at-risk`, `GET/PUT /api/settings/risk-thresholds` (the margin-target endpoint is deferred with the margin rules) | Management | REQ-030, REQ-032 |
 | Chat | `GET/POST /api/chat/sessions`, `GET/DELETE /api/chat/sessions/{id}`, `POST /api/chat/sessions/{id}/messages` (SSE) | Management | REQ-035 to REQ-040, REQ-072 |
 | Approvals | `GET /api/approvals`, `POST /api/approvals/{id}/approve`, `POST /api/approvals/{id}/reject` | Management | REQ-042, REQ-043 |
 | Uploads | `POST /api/uploads`, `GET /api/uploads/{id}/mapping-proposal`, `PUT /api/uploads/{id}/mapping`, `GET /api/datasets` | Management | REQ-046 to REQ-049 |
-| Admin: connectors and sync | `GET /api/admin/connectors`, `PUT /api/admin/connectors/{source}`, `PUT /api/admin/connectors/{source}/credentials`, `POST /api/admin/connectors/{source}/test`, `POST /api/admin/connectors/{source}/sync`, `GET /api/admin/connectors/jira/projects`, `GET /api/admin/sync-runs` | Admin | REQ-002, REQ-007, REQ-010, REQ-058 |
+| Admin: connectors and sync | `GET /api/admin/connectors`, `PUT /api/admin/connectors/{source}`, `POST /api/admin/connectors/{source}/test`, `POST /api/admin/connectors/{source}/sync`, `GET /api/admin/connectors/jira/projects`, `GET /api/admin/sync-runs`, `GET /api/admin/connectors/first-import-window`, `GET /api/admin/connectors/{source}/reconcile/stopped`, `POST /api/admin/connectors/{source}/reconcile/confirm` | Admin | REQ-002, REQ-007, REQ-009, REQ-010, REQ-058, REQ-092, REQ-095 |
 | Admin: data sources page (§5.2) | `GET /api/admin/connectors` (extended: status, counts, last run, first import), `POST /api/admin/connectors/{source}/connect`, `POST …/{source}/pause`, `POST …/{source}/resume`, `DELETE …/{source}/credentials`, `POST …/{source}/sync` (`startNow`), `GET /api/admin/sync-runs?source=&limit=`, `GET /api/admin/connectors/teamos/databases`, `POST /api/admin/connectors/teamos/resolve-link`, `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` (stage 2) | Admin | REQ-002, REQ-058, REQ-087 to REQ-092, REQ-095, REQ-096 |
 | Admin: review clients, standard dashboards (§5.2) | `GET /api/admin/registry/clients/review?source=`, `POST /api/admin/registry/clients/from-source`, `GET /api/admin/prebuilt-dashboards`, `POST /api/admin/prebuilt-dashboards/retry` | Admin | REQ-093, REQ-094 |
-| Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
+| Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `POST /api/admin/registry/{entityType}/{recordId}/links`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
 | Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit` | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
 | Admin: onboarding | `GET/PUT /api/admin/onboarding-checklist` | Admin | REQ-085 |
-| Webhooks (Could) | `POST /api/webhooks/{source}/{tenantKey}` | signature | REQ-014, REQ-015 |
+| Webhooks (Could; not built on development) | `POST /api/webhooks/{source}/{tenantKey}` | signature | REQ-014, REQ-015 |
 
 **Errors:** RFC 9457 problem details. 401 without session, 403 for a wrong role, 422 for validation errors, 429 at the AI cap or fair-share limit.
 
@@ -250,13 +253,13 @@ Details in ADR-007.
 
 Reasons:
 
-- `areas` and `baseUrl` must stay top-level (5.1, credentials endpoint). Option (b) puts the selection one level down under `filters` and leaves these keys at the top. One config then has two levels with no rule for which key goes where.
+- `areas` and `baseUrl` must stay top-level (5.1, connect endpoint). Option (b) puts the selection one level down under `filters` and leaves these keys at the top. One config then has two levels with no rule for which key goes where.
 - The API names and the storage names are the same. AIAD-155 merges the body into the stored row key by key and needs no mapping layer.
 - Option (a) changes no stored data. Option (b) needs a data step for stored config, which makes the task `risk:high` (data migration) for no user-visible gain.
 - `filters` with `additionalProperties: true` gives no contract: the API accepts any key and the client cannot know the valid keys. Typed properties make the contract testable.
 - It keeps the Tech Lead decision of 2026-12-01 (AIAD-270: keep the top-level keys).
 
-Rules: `areas` is not an API field (only the `aiad_owner` CLI changes it, OQ-47a); `baseUrl` is written by `PUT /api/admin/connectors/{source}/credentials` only; an update keeps the keys it does not name; TAL is never a stored Jira project key (`parse_config` drops it).
+Rules: `areas` is not an API field (only the `aiad_owner` CLI changes it, OQ-47a); `baseUrl` is written by `POST /api/admin/connectors/{source}/connect` only; an update keeps the keys it does not name; TAL is never a stored Jira project key (`parse_config` drops it).
 
 Consequence for AIAD-155 (the write path):
 
@@ -319,7 +322,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
   2. It runs the access test against the unsaved access in memory.
   3. It saves the access encrypted (ADR-009) only after a pass. A failed test saves nothing.
 - A second `connect` call on a connected source replaces the stored access only after a pass ("Replace access", REQ-095). Until then, the connectors use the old access.
-- `PUT /api/admin/connectors/{source}/credentials` saves without a test. It stays until the Manage panel ships; then a task removes it.
+- No `PUT` route for the credentials exists on development. `connect` is the only route that writes the access.
 - `POST /{source}/test` (stored access) and `connect` return one result shape: `{ok, failureClass?, entity?, message, readable: [entity types]}`.
 - Each connector checks each entity type that it syncs with one smallest read request. The test sends read requests only (REQ-002, REQ-067). The total time limit is 20 s (a code constant, proposed in REQ-090). At the limit the result is `timeout`.
 - Failure classes: `access_rejected`, `permission_missing`, `address_not_found`, `rate_limited`, `unreachable`, `timeout`, for TeamOS `not_a_database` (AIAD-349), and for an OAuth access that Notion no longer accepts `access_ended` (ADR-009 Amendment 2026-12-07, item 5). One backend module holds the one reviewed message list (English, ASD-STE100). A message has no secret, no source ID value and no stack trace.
@@ -379,7 +382,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
 - Token storage (`kind = 'oauth'` in `app.connector_credential`), the refresh on demand, the failure class `access_ended`, the `app.oauth_state` table, revocation and the sequence diagram: ADR-009 Amendment 2026-12-07. The Tech Lead's merge of its PR records the decision. The build of REQ-096 starts only after the merge.
 - Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
-- Built in AIAD-384: the `state` check, the code exchange and the token storage (`admin/notion_oauth.py`, migration 0052), and the refresh on a 401 for worker runs (`sync/oauth_tokens.py`). A refresh that Notion refuses with `invalid_grant` stores the run error `SourceAccessEnded`; the overview shows `sync_failed` with the text "The TeamOS access ended. Connect TeamOS again." Not built yet: the refresh in the API connection test and in the live lookup, the revocation (ADR-009 item 8) and the daily call of `app.purge_oauth_state()`.
+- Built in AIAD-384: the `state` check, the code exchange and the token storage (`admin/notion_oauth.py`, migration 0052), and the refresh on a 401 for worker runs (`sync/oauth_tokens.py`). A refresh that Notion refuses with `invalid_grant` stores the run error `SourceAccessEnded`; the overview shows `sync_failed` with the text "The Notion access ended. Connect TeamOS again." The connectors overview returns `accessKind` and `oauthAvailable`. Not built yet: the refresh in the API connection test and in the live lookup, the refresh before `expires_at`, and the revocation (ADR-009 item 8).
 
 ## 6. AI agent design
 
@@ -391,7 +394,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | `run_curated_sql` | Single SELECT on `curated`; sqlglot check with a function allow-list (aggregate, date, string and math functions; it rejects all other functions, e.g. `set_config`, `current_setting`, `pg_*`, `dblink`, `lo_*`), `READ ONLY`, `statement_timeout 10s`, 5,000-row cap | `aiad_ai` (`SET LOCAL ROLE` after the `api` sets the settings; no EXECUTE on `set_config`) | REQ-037, REQ-067 |
 | `search_knowledge` | Hybrid search: pgvector cosine + `ts_rank` full text, merged by reciprocal rank fusion; filters client, source, date | `aiad_ai`, `v_knowledge_chunk` | REQ-021, REQ-022, REQ-023, REQ-038 |
 | `resolve_entity` | Name → AIAD client, project or person (trigram); asks back when ambiguous | `aiad_ai` | REQ-038 |
-| `query_dataset` | Reads a mapped upload dataset | `aiad_ai`, `v_dataset_rows` | REQ-049 |
+| `query_dataset` | Lists the mapped upload datasets, or reads the rows of one (at most 200). The answer carries the dataset name and the upload date as freshness. | `aiad_ai`, `v_dataset`, `v_dataset_rows` | REQ-049 |
 | `live_lookup_<source>` | Fetches non-stored detail (MOCO descriptions, Jira comments, latest TeamOS page, HubSpot contacts and notes); TAL and excluded pages return nothing | tenant's read-only credentials; nothing written | REQ-039 |
 | `propose_widget` | Validates a widget spec and pauses the graph (`interrupt`) for approval; one proposal per agent turn, a second call is refused (ADR-006, Amendment 2026-12-07) | none (no write) | REQ-042 |
 | apply (server-side) | On approval, the API writes the widget as `aiad_app` if the approval matches the user and spec hash | `aiad_app` | REQ-043 |
@@ -423,7 +426,7 @@ Details in ADR-005, ADR-006 and ADR-013.
 | REQ-076 | WCAG 2.1 AA | shadcn/ui (Radix), ECharts `aria` + decal patterns + "show as table"; keyboard grid controls; focus styles; 200% zoom layout; WCAG 1.4.10 Reflow out of scope, min width 1280 px (ADR-015) | axe-core in Playwright on every page (0 serious/critical); manual keyboard and zoom check before Gate 4 |
 | REQ-077 | 0 never-store fields | Allowlist per entity in the connector contract; absence type dropped; upload column warnings | Synthetic payloads with every never-store field → scan of `raw`, `core`, index, logs |
 | REQ-078 | No real data in repo/tests | ADR-008; synthetic fixtures; `eval` tenant | PR review checklist |
-| REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; OpenAI EU projects with the EU endpoint (ADR-005 amendment, 2026-11-16), Azure OpenAI EU as fallback by configuration; delivery agents (Claude Code, Anthropic) outside the EU under the per-task permission (ADR-008 amendment) | Endpoint list check in the architecture review; provider switch contract test |
+| REQ-079 | Hosting and backups in the EU; AI provider switchable | VM in Germany; EU backup storage; EU mail for alerts; OpenAI EU projects with the EU endpoint (ADR-005 amendment, 2026-11-16), Azure OpenAI EU as fallback by configuration; delivery agents (Claude Code, Anthropic) outside the EU under the per-task permission (ADR-008 amendment) | Endpoint list check (section 17); provider switch contract test |
 | REQ-080 | ≥ 90% correct per tenant | ADR-013 | Evaluation run results on Staging |
 | REQ-081 | Cap never exceeded beyond in-flight; ≥ 1/n share | Guard node; fair-share limiter | Unit tests; load test with 3 tenants |
 | REQ-082 | Audit 12 months | Daily `app.purge_audit()` job | Test with back-dated rows |
@@ -492,7 +495,7 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Webhook replay entry (tenant, source, SHA-256 of the signed body, time; no payload content, no personal data) and the webhook path key of a tenant | AIAD | `app.webhook_delivery`, `app.tenant` (`webhook_key`) | nobody (system) | Entries deleted after 24 hours by the daily retention job (`app.purge_webhook_delivery()`); the key stays with the tenant |
 | Webhook secret of a tenant (sealed, AES-256-GCM; not personal data) | IT Operations | `app.webhook_secret` (`ciphertext`) | nobody (no role can read it; only `app.webhook_lookup` opens it for the API) | Until IT Operations replaces it |
 | Notion user who approves the OAuth access (`owner` in the token response: name, avatar, possibly email) | Notion | Not stored: the callback drops it in memory and never logs it | nobody | Not stored |
-| Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months (OQ-15) |
+| Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months after the last activity (`CHAT_RETENTION_DAYS`, daily job) |
 | Audit entries (user, input summary with question text, tool arguments and SQL, tool name, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only (OQ-05) | 12 months (REQ-082) |
 | Model inputs (question text, tool results with names, hours and utilisation; TeamOS page text sent as embedding input) | AIAD → OpenAI EU project, EU data and inference residency (ADR-005 amendment, 2026-11-16; until then OpenAI API outside the EU) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
 | Real data that a delivery agent sees under the per-task permission (only the fields in the permission's scope) | Delivery agent → Anthropic through Claude Code, outside the EU (ADR-008 amendment) | Not stored by AIAD; the task brief records the permission | Anthropic only | Claude Team plan (Tech Lead, 2026-11-12; AIAD-234 decision 5): commercial terms, no training on inputs; retention per Anthropic's commercial terms, not controlled by AIAD |
@@ -551,6 +554,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `AIAD_ENV` | api, worker | | `dev`, `staging`, `production` |
 | `AIAD_PUBLIC_URL` | api | | Base URL of the environment |
 | `VIRTUAL_HOST`, `LETSENCRYPT_HOST`, `VIRTUAL_PORT` | web | | nginx-proxy routing and certificate |
+| `WEB_CPUS`, `WEB_MEMORY`, `API_CPUS`, `API_MEMORY`, `WORKER_CPUS`, `WORKER_MEMORY`, `DB_CPUS`, `DB_MEMORY`, `DB_SHARED_BUFFERS` | web, api, worker, db, migrate | | Resource limits and PostgreSQL `shared_buffers` (section 7). Defaults in `compose.yaml`. |
 
 **Database (`db` and the role set-up script)**
 
@@ -558,7 +562,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | --- | --- | --- |
 | `POSTGRES_DB`, `POSTGRES_USER` | db | |
 | `POSTGRES_PASSWORD` | db | S |
-| `AIAD_OWNER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, `AIAD_WORKER_DB_PASSWORD` | db (init), api, worker | S |
+| `AIAD_OWNER_DB_PASSWORD`, `AIAD_APP_DB_PASSWORD`, `AIAD_WORKER_DB_PASSWORD` | db (init), migrate, api, worker | S |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME` | api, worker | |
 | `DATABASE_POOL_SIZE` | api, worker | |
 
@@ -576,7 +580,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `UPLOAD_DIR`, `UPLOAD_MAX_BYTES` | | Upload volume path; 20 MB |
 | `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP`, `AI_MAX_TOOL_CALLS` | | 30, 10000, 5000, 8 |
 | `AI_PROVIDER_TPM_LIMIT` | | Provider tokens-per-minute budget for the fair share; empty or unset turns the limiter off |
-| `WEBHOOKS_ENABLED` | | `false` in Dev |
+| `WEBHOOKS_ENABLED` | | `false` in Dev. No webhook code on development. |
 | `WEBHOOK_SECRET_JIRA`, `WEBHOOK_SECRET_HUBSPOT` | S | Only if webhooks ship; per-tenant secrets are stored encrypted in the database |
 | `LOG_LEVEL` | | |
 
@@ -598,19 +602,25 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 
 | Name | S | Purpose |
 | --- | --- | --- |
-| `SCHEDULER_TIMEZONE` | | `Europe/Berlin` |
+| `SCHEDULER_TIMEZONE` | | `Europe/Berlin`. Passed by `compose.yaml`; no code reads it on development (the schedule is fixed in `sync/scheduler.py`). Open point. |
 | `WORKER_CONCURRENCY` | | 3 |
 | `SYNC_POLL_INTERVAL_MINUTES` | | 60 |
-| `RECONCILE_CRON` | | `0 2 * * *` |
+| `RECONCILE_CRON` | | `0 2 * * *`. Passed by `compose.yaml`; no code reads it on development. Open point. |
 | `RECONCILE_MAX_DELETE_PERCENT` | | 20 |
 | `BACKFILL_QUIET_HOURS` | | `08:00-18:00` (OQ-14) |
 | `SOURCE_QUOTA_SHARE` | | 0.5 (OQ-14) |
 | `AUDIT_RETENTION_DAYS`, `CHAT_RETENTION_DAYS` | | 365 each; at least 1 (the app refuses 0 or less at start). The daily job (03:30 `SCHEDULER_TIMEZONE`) calls `app.purge_audit(days)` and `app.purge_chat_sessions(days)`. Chat age is the last activity (`updated_at`). |
-| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27). Alerts stay off while `SMTP_HOST`, `ALERT_EMAIL_TO` or `ALERT_EMAIL_FROM` is empty. `SMTP_PORT` blank: 587 with `SMTP_USER`, else 25; 465 uses TLS; a login always uses STARTTLS. |
+| `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | | Alerts (OQ-27). Alerts stay off while `SMTP_HOST`, `ALERT_EMAIL_TO` or `ALERT_EMAIL_FROM` is empty. `SMTP_PORT` blank: 587 with `SMTP_USER`, else 25; Port 465 uses implicit TLS (no STARTTLS). On any other port the worker uses STARTTLS whenever the server offers it, and a login needs it (the send fails instead of logging in over clear text). The whole send stops after 30 s. |
 | `SMTP_PASSWORD` | S | |
 | `EVAL_SMOKE_CASES` | | 10 in Dev, 0 (= full) elsewhere |
 
-**Host level (IT Operations, not in the app `.env`):** `BACKUP_TARGET_URL`, `BACKUP_ACCESS_KEY_ID` (S), `BACKUP_SECRET_ACCESS_KEY` (S), `BACKUP_ENCRYPTION_KEY` or recipient key (S).
+**Host level (IT Operations, not in the app `.env`):**
+
+- Backup (`deploy/backup.sh`): `BACKUP_TARGET_URL`, `BACKUP_ACCESS_KEY_ID` (S), `BACKUP_SECRET_ACCESS_KEY` (S), `BACKUP_ENCRYPTION_KEY` (age recipient, public), `BACKUP_ALERT_EMAIL`, and the optional `BACKUP_ENDPOINT_URL`, `BACKUP_KEEP_DAILY` (14), `BACKUP_KEEP_WEEKLY` (8), `AIAD_STACK_DIR` (default `/opt/stacks/aiad-prod`) and `BACKUP_DATE` (`YYYYMMDD`; overrides the UTC date stamp that names the backup run; default: today in UTC).
+- Restore (`deploy/restore.sh`): the `BACKUP_*` settings above, `BACKUP_IDENTITY_FILE` (S, the age private key file, kept offline), `RESTORE_MEMORY` and `AIAD_DEV_PROJECT`.
+- Deploy script (`deploy/deploy.sh`): `AIAD_STACKS_ROOT`, `AIAD_HEALTH_TRIES` and `AIAD_HEALTH_DELAY`. These are for the tests. Do not set them for the SSH user.
+- Migrations (`backend/migrations/env.py`) read `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME` and `AIAD_OWNER_DB_PASSWORD`.
+- The evaluation CLI reads `EVAL_CASES_DIR`. The tests read `AIAD_TEST_DATABASE_URL` (S).
 
 **GitHub repository secrets (deploy only):** `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_DEPLOY_KEY_PROD`, `AIAD_HOST`, `AIAD_KNOWN_HOSTS`, later `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS` (all S). `CLAUDE_CODE_OAUTH_TOKEN` already exists.
 
@@ -750,7 +760,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ | Title (short) | Component | API / interface | ADR |
 | --- | --- | --- | --- | --- |
 | REQ-001 | One connector contract | worker: `sync` contract | Connector protocol (§5) | ADR-007 |
-| REQ-002 | Read-only service accounts | api admin, worker connectors, `app.connector_credential` | `PUT /api/admin/connectors/{source}/credentials`, `POST …/test` | ADR-007, ADR-009 |
+| REQ-002 | Read-only service accounts | api admin, worker connectors, `app.connector_credential` | `POST …/connect`, `POST …/test` | ADR-007, ADR-009 |
 | REQ-003 | Sync MOCO users, absences, time entries | worker: `connectors/moco`, time entry allowlist (§5.1) | Connector contract | ADR-007 |
 | REQ-004 | Sync Jira | worker: `connectors/jira` | Connector contract | ADR-007 |
 | REQ-005 | Sync TeamOS | worker: `connectors/teamos` | Connector contract | ADR-007 |
@@ -796,7 +806,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-045 | GitHub activity (Could) | worker: `connectors/github` | Connector contract | ADR-007 |
 | REQ-046 | Upload CSV/XLSX | api uploads, uploads volume | `POST /api/uploads` | ADR-002 |
 | REQ-047 | AI column mapping | api uploads, small model | `GET /api/uploads/{id}/mapping-proposal`, `PUT …/mapping` | ADR-005 |
-| REQ-048 | Replace dataset | api uploads, `core.dataset_row` | `PUT /api/uploads/{id}/mapping` | ADR-003 |
+| REQ-048 | Replace dataset | api uploads, `core.dataset_row`, `core.replace_dataset` (re-upload names the dataset with `replaceDatasetId`; rows swap in one transaction) | `PUT /api/uploads/{id}/mapping` | ADR-003 |
 | REQ-049 | Uploads in dashboards and AI | `curated.v_dataset_rows`, agent `query_dataset` | `GET /api/datasets`, `POST /api/query` | ADR-012, ADR-006 |
 | REQ-050 | Entra login | api auth (BFF) | `/api/auth/*` | ADR-004 |
 | REQ-051 | Three tenants | `app.tenant`, tenant switch | `PUT /api/me/active-tenant` | ADR-003, ADR-004 |
@@ -846,3 +856,65 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-095 | Manage a connected source | web Manage panel, api admin, `paused` flag, `app.sync_run` (§5.2) | `POST …/pause`, `POST …/resume`, `DELETE …/credentials`, `GET /api/admin/sync-runs` | ADR-007, ADR-009 |
 | REQ-096 | Notion OAuth (Should, stage 2) | api admin OAuth start and callback (§5.2) | `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` | ADR-009 (Amendment 2026-12-07), ADR-004 |
 | REQ-097 | Jira and HubSpot OAuth (Could, deferred) | none in v1 (§5.2) | — | ADR-009 (Amendment 2026-12-07, item 9) |
+
+## 17. Endpoints and regions (REQ-079)
+
+This list covers every hosting, backup and AI endpoint. It also lists the other external endpoints of the system. "EU" means a region that a document in this repository states. "Unknown" means no document states the region. AIAD does not guess a region.
+
+The rule of REQ-079 is that each hosting, backup and AI endpoint is in the EU. Rows marked **Not EU** break this rule. The Tech Lead decides on them.
+
+**Hosting**
+
+| Endpoint | Role | Region | Status | Source |
+| --- | --- | --- | --- | --- |
+| Application VM (Dev now; Staging and Production on the same VM) | Runs every container and the database | Germany (Code Invention hardware) | EU | ADR-002; §1.2 |
+| `aiad-dev`, `aiad-staging` and `aiad` `.code-invention.com` names | Public names of the environments | Same VM | EU | §11 |
+| Let's Encrypt (through acme-companion) | TLS certificates for the public names | Unknown | Unknown | §2 |
+| Docker Hub (default registry of the base images `python`, `node`, `nginxinc/nginx-unprivileged` and `pgvector/pgvector`) | Base images, pulled at build (CI) or at deploy (`db`) | Unknown | Unknown | `backend/Dockerfile`, `frontend/Dockerfile`, `deploy/compose.yaml` |
+| GitHub (repository, Actions, deploy trigger) | Code, CI and the deploy trigger. No personal data by design. | Global service | **Not EU** | §14 item 21 |
+| ghcr.io (container registry) | Images. No personal data by design. | Not stated; global service with GitHub | **Not EU** (as documented) | §14 item 21 |
+
+**Backup**
+
+| Endpoint | Role | Region | Status | Source |
+| --- | --- | --- | --- | --- |
+| Off-site backup storage (`BACKUP_TARGET_URL`, S3 API) | Nightly encrypted dump and uploads archive; 14 daily and 8 weekly copies | EU stated. Provider, endpoint and region name: unknown. | EU stated; details unknown | §1.1, §5 (REQ-074), §9, §15.1; `deploy/backup.sh` |
+
+The backup is encrypted with age before it leaves the VM (§8).
+
+**Alerts**
+
+| Endpoint | Role | Region | Status | Source |
+| --- | --- | --- | --- | --- |
+| Alert mail service (`SMTP_HOST`) | Failed sync and backup alerts. Holds no record content. | EU stated. Provider and host: unknown. | EU stated; details unknown | §10, §14 item 21 |
+
+**AI**
+
+| Endpoint | Role | Region | Status | Source |
+| --- | --- | --- | --- | --- |
+| OpenAI EU endpoint `https://eu.api.openai.com/v1` (`OPENAI_BASE_URL`) | Chat, embeddings and the small model. Stateless calls (`store=false`). | EU | EU | ADR-005 amendment (2026-11-16) |
+| Azure OpenAI (`AZURE_OPENAI_ENDPOINT`) | Fallback by configuration only. Not set on any environment. | EU by policy (ADR-005 names an EU region). The chosen region is unknown until set. | EU by policy; unknown until set | ADR-005 |
+
+**Other external endpoints (not hosting, backup or AI)**
+
+| Endpoint | Role | Region | Status | Source |
+| --- | --- | --- | --- | --- |
+| Microsoft Entra ID | Login and group claims. Login data only. | Global service | **Not EU** (as documented) | §14 item 21 |
+| Anthropic (Claude Code and delivery agents) | Real data under a per-task permission only. Delivery tooling, not the product. | Outside the EU | **Not EU**. The one documented exception. | ADR-008 amendment (2026-11-12) |
+
+**Source systems (read only; they hold the source data)**
+
+| Endpoint | Region | Status |
+| --- | --- | --- |
+| MOCO, `*.mocoapp.com` (per tenant base URL) | Unknown | Unknown |
+| Jira Cloud, `*.atlassian.net` (per tenant base URL) | Unknown | Unknown |
+| Notion API, `api.notion.com` | Unknown | Unknown |
+| HubSpot API, `api.hubapi.com` | Unknown | Unknown |
+
+**Result for REQ-079 (status on 2026-12-10)**
+
+- The OpenAI EU endpoint and the application VM meet the rule.
+- The backup storage and the alert mail service state an EU region. Their exact endpoints are unknown, so IT Operations must confirm them.
+- GitHub and ghcr.io hold code and images. Both are not EU. Microsoft Entra ID is not EU as documented. The Tech Lead must decide whether this breaks REQ-079 for these services.
+- Anthropic is outside the EU by the decision of 2026-11-12 (ADR-008 amendment).
+- REQ-079 names hosting, backup and AI endpoints. The source systems are not on that list. Their regions are unknown and should be recorded.

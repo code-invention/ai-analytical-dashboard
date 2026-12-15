@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
-import { ToastProvider, useToast } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast';
 import { CreateClientsError, useClientReview, useCreateClients, type ReviewSource } from './api';
 import { dataSourcesStrings, reviewStrings as s } from './strings';
 
@@ -19,8 +19,18 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
 
-  const records = review.data ?? [];
-  const selected = chosen ?? new Set(records.filter((r) => r.selected).map((r) => r.sourceId));
+  // Group members stand together: groups keep the order of their first record, members sort by name.
+  const fetched = review.data ?? [];
+  const groupOrder = new Map<string, number>();
+  for (const r of fetched) if (!groupOrder.has(r.group)) groupOrder.set(r.group, groupOrder.size);
+  const records = [...fetched].sort(
+    (a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)! || a.name.localeCompare(b.name),
+  );
+  // A refetch can remove a record: the count and the POST hold only the records that the list shows.
+  const shown = new Set(records.map((r) => r.sourceId));
+  const selected = chosen
+    ? new Set([...chosen].filter((id) => shown.has(id)))
+    : new Set(records.filter((r) => r.selected).map((r) => r.sourceId));
   const groupSize = new Map<string, number>();
   for (const r of records) groupSize.set(r.group, (groupSize.get(r.group) ?? 0) + 1);
   const firstOfGroup = new Set<string>();
@@ -70,7 +80,8 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
         {s.back}
       </Link>
       {summary && (
-        <p role="status" className="mb-4 text-body text-text-primary">
+        // The toast of the shell announces the result; the summary stays plain text.
+        <p className="mb-4 text-body text-text-primary">
           {summary}
         </p>
       )}
@@ -150,11 +161,6 @@ function Review({ tenantId, source }: { tenantId: string; source: ReviewSource }
   );
 }
 
-// The root layout has no ToastProvider: its empty alert region would break every role="alert" test (follow-up).
 export function ReviewClients({ tenantId, source }: { tenantId: string; source: ReviewSource }) {
-  return (
-    <ToastProvider>
-      <Review tenantId={tenantId} source={source} />
-    </ToastProvider>
-  );
+  return <Review tenantId={tenantId} source={source} />;
 }

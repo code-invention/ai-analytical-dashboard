@@ -49,20 +49,24 @@ DECLARE
   v_rows integer;
   v_ids uuid[];
   v_threads text[];
+  v_cutoff timestamptz;
 BEGIN
   IF p_days IS NULL OR p_days < 1 THEN
     RAISE EXCEPTION 'retention must be at least 1 day' USING ERRCODE = '22023';
   END IF;
-  SELECT array_agg(s.id), array_agg(s.tenant_id || ':' || s.owner_id::text || ':' || s.id::text)
+  v_cutoff := now() - make_interval(days => p_days);
+  -- Lock the candidates; a session that a request holds is skipped and goes in the next run.
+  SELECT array_agg(c.id), array_agg(c.tenant_id || ':' || c.owner_id::text || ':' || c.id::text)
     INTO v_ids, v_threads
-    FROM app.chat_session s WHERE s.updated_at < now() - make_interval(days => p_days);
+    FROM (SELECT s.id, s.tenant_id, s.owner_id FROM app.chat_session s
+          WHERE s.updated_at < v_cutoff FOR UPDATE SKIP LOCKED) c;
   IF v_ids IS NULL THEN
     RETURN 0;
   END IF;
   DELETE FROM agent.checkpoints WHERE thread_id = ANY (v_threads);
   DELETE FROM agent.checkpoint_blobs WHERE thread_id = ANY (v_threads);
   DELETE FROM agent.checkpoint_writes WHERE thread_id = ANY (v_threads);
-  DELETE FROM app.chat_session WHERE id = ANY (v_ids);
+  DELETE FROM app.chat_session WHERE id = ANY (v_ids) AND updated_at < v_cutoff;
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   RETURN v_rows;
 END

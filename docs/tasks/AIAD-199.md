@@ -1,8 +1,8 @@
 # AIAD-199: Build the upload and mapping confirmation screens and the dataset widget source
 
 **Story:** AIAD-58 · **Requirement IDs:** REQ-046, REQ-047, REQ-049 · **Labels:** frontend · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:low — No auth, payments, personal data, data migration, infrastructure or production config.
-**Depends on:** AIAD-197, AIAD-180
+**Risk:** risk:high — The upload path takes files that may hold personal data, and the screen decides which never-store columns are kept.
+**Depends on:** AIAD-197, AIAD-180, AIAD-198 (GET /api/datasets)
 **Branch:** `feat/AIAD-199-upload-mapping-ui` off `development`
 **ADRs:** ADR-012 (`project/decisions/adr-012-widget-spec-and-charting.md`)
 

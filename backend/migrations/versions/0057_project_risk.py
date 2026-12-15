@@ -12,6 +12,10 @@ Management of the session tenant only. Rules (Jira only; budget burn and margin 
 - Sprint completion: resolved issues / all issues of the last closed sprint of the project
   (latest end date). A project without a closed sprint, or with an empty one, has no value and
   is not flagged by this rule.
+  Known limitation: an issue counts for the sprint it is in now. The Jira mapping moves a
+  carried-over unfinished issue to its newer sprint, so it leaves the closed sprint, and an
+  issue resolved after the sprint end still counts as resolved. Both can make the value too
+  high (as in curated.v_delivery_health, 0023). A correct count needs the sprint history.
 
 Revision ID: 0057
 Revises: 0056
