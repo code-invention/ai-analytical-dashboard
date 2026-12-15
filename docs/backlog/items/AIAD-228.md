@@ -2,7 +2,7 @@
 key: AIAD-228
 type: task
 title: Show at-risk flags with rule texts and the thresholds settings screen
-status: ready
+status: done
 parent: AIAD-44
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3380
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/415
 ---
 ## Goal
 The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits the thresholds (margin targets are deferred).
@@ -35,3 +36,7 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 - 2026-12-04 (planner): brief updated: replace the fixed REQ-032 thresholds of the Client 360 "at risk" word (AIAD-318) with the thresholds API (Tech Lead decision 2026-12-04, relayed by the Orchestrator; docs/plan.md §13)
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-15 (orchestrator): ready -> in_progress
+- 2026-12-15 (frontend-engineer): in_progress -> in_review
+- 2026-12-15: Follow-ups for the planner (PR #415 review, all non-blocking): the Overview says that no project is at risk also when the tenant has no Jira; a nav test for a user without the Management role; Retry on the Client 360 flags error. Size over 400 lines accepted by the orchestrator: one feature, about half tests.
+- 2026-12-15: in_review -> done
