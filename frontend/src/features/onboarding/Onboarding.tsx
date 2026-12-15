@@ -83,7 +83,7 @@ function DetailsForm({ tenantId, checklist }: { tenantId: string; checklist: Che
     save.mutate(
       { contactName: name.trim(), contactEmail: trimmed, plannedSources: planned, excludedPagesReviewed: reviewed },
       {
-        onSuccess: (saved) => toast.success(saved.complete && !checklist.complete ? s.savedLive : s.saved),
+        onSuccess: (saved) => toast.success(saved.status === 'live' && checklist.status !== 'live' ? s.savedLive : s.saved),
         onError: (e) => setError(e instanceof ApiError && e.status === 422 ? s.saveRejected : s.saveFailed),
       },
     );
@@ -209,7 +209,8 @@ export function Onboarding({ tenantId }: { tenantId: string }) {
             <p className="mb-3 text-caption text-text-muted">{s.stepsHint}</p>
             <ItemList label={s.stepsHeading} items={data.items.filter((i) => i.kind === 'data')} />
           </Card>
-          <DetailsForm tenantId={tenantId} checklist={data} />
+          {/* The form copies the checklist into state once: a new key per tenant stops it from keeping the values of the previous tenant. */}
+          <DetailsForm key={tenantId} tenantId={tenantId} checklist={data} />
         </>
       )}
     </>

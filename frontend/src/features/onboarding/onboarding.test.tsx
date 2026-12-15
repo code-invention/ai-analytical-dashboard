@@ -4,6 +4,9 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { meQueryKey } from '@/api/me';
+import { checklistKey } from './api';
 import { makeRouter } from '@/router';
 import type { Checklist, ItemKey } from './api';
 import { warmUpApp } from '@/test-warmup';
@@ -230,4 +233,90 @@ it('[REQ-088] a checklist that cannot load does not hide Connect', async () => {
   fakeApi({ checklist: new Response(null, { status: 500 }) });
   renderPage('/admin/data-sources');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Connect MOCO' })).toBeInTheDocument());
+});
+
+it('[REQ-085] after a tenant switch with both checklists cached, every field shows the new tenant and Save sends its values', async () => {
+  const user = userEvent.setup();
+  const fetchMock = fakeApi();
+  const a = checklist([], { contactName: 'Ada Alpha', contactEmail: 'ada@alpha.test', plannedSources: ['moco'], excludedPagesReviewed: true });
+  const b = checklist(['excludedPages'], { contactName: 'Bo Beta', contactEmail: 'bo@beta.test', plannedSources: ['jira', 'github'], excludedPagesReviewed: false });
+  // Cached data never goes stale here, so the switch shows the cached checklist of tenant B at once.
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const me = (id: string) => ({ userId: 'u1', activeTenant: { id, name: id }, roles: ['admin'], tenants: [] });
+  client.setQueryData(meQueryKey, me('tenant-a'));
+  client.setQueryData(checklistKey('tenant-a'), a);
+  client.setQueryData(checklistKey('tenant-b'), b);
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/admin/onboarding'] }))} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByLabelText('Contact name')).toHaveValue('Ada Alpha');
+  act(() => client.setQueryData(meQueryKey, me('tenant-b')));
+  await waitFor(() => expect(screen.getByLabelText('Contact name')).toHaveValue('Bo Beta'));
+  expect(screen.getByLabelText('Contact email')).toHaveValue('bo@beta.test');
+  expect(screen.getByRole('checkbox', { name: 'Jira' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'GitHub' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'MOCO' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'I reviewed the excluded pages.' })).not.toBeChecked();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+  const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+    contactName: 'Bo Beta',
+    contactEmail: 'bo@beta.test',
+    plannedSources: ['jira', 'github'],
+    excludedPagesReviewed: false,
+  });
+});
+
+it('[REQ-085] the Save that finishes setup of a tenant that is not live says it is live; a save on a live tenant does not', async () => {
+  const user = userEvent.setup();
+  // Every item is done and the status is still onboarding: the save sets the tenant live.
+  fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }), put: () => Response.json(checklist([])) });
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved. Setup is complete and your workspace is live.')).toBeInTheDocument();
+});
+
+it('[REQ-085] a save on a live tenant with open items says only Saved', async () => {
+  const user = userEvent.setup();
+  fakeApi({ checklist: checklist(['contact'], { status: 'live' }), put: () => Response.json(checklist(['contact'], { status: 'live' })) });
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+});
+
+it('[REQ-085] a save that is still running during a tenant switch does not write into the cache or the form of the other tenant', async () => {
+  const user = userEvent.setup();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const fetchMock = fakeApi();
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      await gate;
+      return Response.json(checklist([], { contactName: 'Saved For A', contactEmail: 'ada@alpha.test' }));
+    }
+    return base(path, init);
+  });
+  const a = checklist(['sources'], { contactName: 'Ada Alpha', contactEmail: 'ada@alpha.test' });
+  const b = checklist(['sources'], { contactName: 'Bo Beta', contactEmail: 'bo@beta.test' });
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const me = (id: string) => ({ userId: 'u1', activeTenant: { id, name: id }, roles: ['admin'], tenants: [] });
+  client.setQueryData(meQueryKey, me('tenant-a'));
+  client.setQueryData(checklistKey('tenant-a'), a);
+  client.setQueryData(checklistKey('tenant-b'), b);
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={makeRouter(createMemoryHistory({ initialEntries: ['/admin/onboarding'] }))} />
+    </QueryClientProvider>,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  act(() => client.setQueryData(meQueryKey, me('tenant-b')));
+  await waitFor(() => expect(screen.getByLabelText('Contact name')).toHaveValue('Bo Beta'));
+  await act(async () => release());
+  await waitFor(() => expect((client.getQueryData(checklistKey('tenant-a')) as { contactName: string }).contactName).toBe('Saved For A'));
+  expect((client.getQueryData(checklistKey('tenant-b')) as { contactName: string }).contactName).toBe('Bo Beta');
+  expect(screen.getByLabelText('Contact name')).toHaveValue('Bo Beta');
 });

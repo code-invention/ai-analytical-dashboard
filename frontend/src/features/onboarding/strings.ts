@@ -46,6 +46,5 @@ export const blockStrings = {
   title: 'Connecting is not available yet.',
   body: (titles: string[]) => `Finish these setup items first: ${titles.join(', ')}.`,
   link: 'Open the onboarding checklist',
-  saveOnceTitle: 'Connecting is not available yet.',
   saveOnceBody: 'All setup items are done. Press Save once on the onboarding checklist to finish setup.',
 };
