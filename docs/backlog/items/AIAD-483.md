@@ -3,11 +3,12 @@ key: AIAD-483
 type: bug
 title: Chat answer with a widget blanks the whole app when the API returns
   columns as objects
-status: backlog
+status: done
 parent: AIAD-47
 labels:
   - frontend
   - risk:low
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/419
 ---
 Environment: neither Dev nor Staging; local build of commit 8d9749f8 (`vite preview`, mocked API, synthetic data); found by the manual check AIAD-220 (AI agent, scripted key presses, no screen reader). Browsers: Chrome 158, Edge 159, Firefox 159.
 
@@ -28,3 +29,8 @@ Linked story: AIAD-47, requirements: REQ-035, REQ-042, REQ-076
 ## Log
 - 2026-12-15 (qa-engineer): created
 - 2026-12-15: PR #418 review: parent changed to AIAD-47 (main requirement REQ-035), severity raised from major to critical.
+- 2026-12-15: backlog -> in_progress
+- 2026-12-15: Tech Lead 2026-12-15 (main session): fix it now. Brief added: docs/tasks/AIAD-483.md. Root cause: ChatWidget passed the API result to the renderer without the conversion that the dashboards use; both now use frontend/src/widgets/query-result.ts.
+- 2026-12-15: in_progress -> in_review
+- 2026-12-15: PR: https://github.com/code-invention/ai-analytical-dashboard/pull/419
+- 2026-12-15: in_review -> done

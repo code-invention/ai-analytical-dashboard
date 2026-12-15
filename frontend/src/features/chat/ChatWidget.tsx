@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiJson } from '@/api/client';
 import type { WidgetSpec } from '@/generated/widget-spec';
-import type { QueryResult } from '@/widgets/types';
+import { toQueryResult, type ApiQueryResult } from '@/widgets/query-result';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { chatStrings as s } from './strings';
 
@@ -21,14 +21,14 @@ function Data({ spec }: { spec: WidgetSpec }) {
   const result = useQuery({
     queryKey: ['chat', 'widget', spec],
     queryFn: async () => {
-      const { results } = await apiJson<{ results: QueryResult[] }>('/api/query', {
+      const { results } = await apiJson<{ results: ApiQueryResult[] }>('/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: [{ widgetId: 'chat', query: spec.query }] }),
       });
       const first = results[0];
       if (!first) throw new Error('empty result');
-      return first;
+      return toQueryResult(first);
     },
     retry: false,
   });
