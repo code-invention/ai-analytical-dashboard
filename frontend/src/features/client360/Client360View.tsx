@@ -11,6 +11,8 @@ import { DataTable } from './DataTable';
 import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
+import { AtRiskBadge } from '@/features/risk/AtRiskBadge';
+import { useAtRisk, useRiskThresholds, type AtRiskProject, type RiskThresholds } from '@/features/risk/api';
 import { ProjectsSection, TeamosSummary } from './ProjectsSection';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
@@ -22,11 +24,13 @@ function dealTotals(deals: { amount: number | null; currency: string }[]): strin
   return sums.size === 0 ? cs.noDealAmount : [...sums].map(([cur, v]) => `${num.format(v)} ${cur}`).join(', ');
 }
 
-// REQ-032 Jira rules: more than 20% of issues overdue, or sprint completion below 70%. No projects: no word.
-function health(delivery: Client360['delivery']) {
-  if (delivery.status !== 'ok' || delivery.projects.length === 0) return null;
+// REQ-032 Jira rules with the thresholds of the tenant (settings screen). No projects, or no thresholds yet: no word.
+function health(delivery: Client360['delivery'], limits: RiskThresholds | undefined) {
+  if (delivery.status !== 'ok' || delivery.projects.length === 0 || !limits) return null;
+  const maxOverdue = limits.overdueSharePercent / 100;
+  const minCompletion = limits.sprintCompletionPercent / 100;
   const atRisk = delivery.projects.some(
-    (p) => (p.overdueShare ?? 0) > 0.2 || (p.sprintCompletion !== null && p.sprintCompletion < 0.7),
+    (p) => (p.overdueShare ?? 0) > maxOverdue || (p.sprintCompletion !== null && p.sprintCompletion < minCompletion),
   );
   const overdue = delivery.projects.reduce((n, p) => n + p.overdueIssues, 0);
   return {
@@ -34,6 +38,22 @@ function health(delivery: Client360['delivery']) {
     tone: atRisk ? ('warning' as const) : ('success' as const),
     overdue,
   };
+}
+
+// The badge names the rules of each flagged project of this client (REQ-032).
+function FlaggedProjects({ ids, flagged }: { ids: string[]; flagged: AtRiskProject[] | undefined }) {
+  const mine = flagged?.filter((p) => ids.includes(p.projectId)) ?? [];
+  if (mine.length === 0) return null;
+  return (
+    <ul aria-label={cs.flaggedLabel} className="mt-4 grid gap-3">
+      {mine.map((p) => (
+        <li key={p.projectId}>
+          <p className="mb-1 text-label text-text-primary">{p.projectName}</p>
+          <AtRiskBadge project={p} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function SourceBadge({ source, linked, records }: { source: SourceName; linked: boolean; records: string[] }) {
@@ -46,10 +66,10 @@ function SourceBadge({ source, linked, records }: { source: SourceName; linked: 
   );
 }
 
-function Stats({ c, jira, hubspot, links }: { c: Client360; jira: boolean; hubspot: boolean; links: number }) {
+function Stats({ c, jira, hubspot, links, limits }: { c: Client360; jira: boolean; hubspot: boolean; links: number; limits: RiskThresholds | undefined }) {
   const hours = c.hours.status === 'ok' ? c.hours : null;
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
-  const h = jira ? health(c.delivery) : null;
+  const h = jira ? health(c.delivery, limits) : null;
   const withData = [c.hours, c.teamos, ...(hubspot ? [c.deals] : []), ...(jira ? [c.delivery] : [])].filter(
     (s) => s.status === 'ok',
   ).length;
@@ -92,8 +112,10 @@ const chartSpec: WidgetSpec = {
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
   const freshness = useFreshness();
+  const limits = useRiskThresholds();
+  const flagged = useAtRisk();
   // Wait for the freshness check too, so the Jira parts do not appear after the first paint; an error means hidden.
-  if (q.isPending || freshness.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
+  if (q.isPending || freshness.isPending || limits.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
   if (q.isError) {
     const missing = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422);
     return missing ? (
@@ -126,7 +148,7 @@ export function Client360View({ clientId }: { clientId: string }) {
         ))}
       </ul>
       {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
-      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} />
+      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} limits={limits.data} />
       <div className="mb-6 grid grid-cols-3 gap-6">
         <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
           {(h) => (
@@ -171,19 +193,22 @@ export function Client360View({ clientId }: { clientId: string }) {
       {jira && (
         <SectionCard title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
           {(d) => (
-            <DataTable
-              caption={cs.deliveryTitle}
-              columns={cs.deliveryColumns}
-              numeric={[false, true, true, true, true, true]}
-              rows={d.projects.map((p) => [
-                p.name,
-                p.openIssues,
-                p.overdueIssues,
-                pct(p.overdueShare),
-                pct(p.sprintCompletion),
-                p.openBugs,
-              ])}
-            />
+            <>
+              <DataTable
+                caption={cs.deliveryTitle}
+                columns={cs.deliveryColumns}
+                numeric={[false, true, true, true, true, true]}
+                rows={d.projects.map((p) => [
+                  p.name,
+                  p.openIssues,
+                  p.overdueIssues,
+                  pct(p.overdueShare),
+                  pct(p.sprintCompletion),
+                  p.openBugs,
+                ])}
+              />
+              <FlaggedProjects ids={d.projects.map((p) => p.projectId)} flagged={flagged.data} />
+            </>
           )}
         </SectionCard>
       )}

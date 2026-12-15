@@ -26,6 +26,7 @@ export const client360Strings = {
   deliveryTitle: 'Jira delivery health',
   deliveryStat: 'Delivery health',
   deliveryOverdue: 'Overdue issues',
+  flaggedLabel: 'Projects at risk',
   healthy: 'Healthy',
   atRisk: 'At risk',
   linkedStat: 'Linked records',

@@ -12,7 +12,15 @@ beforeAll(() => import('@/widgets/EChart'), 60_000);
 // Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
 configure({ asyncUtilTimeout: 5000 });
 
-afterEach(() => vi.unstubAllGlobals());
+// What the risk APIs answer in this file; a test changes them, afterEach resets them.
+const defaultLimits = { overdueSharePercent: 20, sprintCompletionPercent: 70 };
+let limits: unknown = defaultLimits;
+let flagged: unknown[] = [];
+afterEach(() => {
+  vi.unstubAllGlobals();
+  limits = defaultLimits;
+  flagged = [];
+});
 
 const none = { status: 'no_linked_record' };
 const full = {
@@ -103,6 +111,8 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
         if (typeof freshness === 'function') return freshness();
         return freshness ? Response.json(freshness) : new Response(null, { status: 500 });
       }
+      if (path === '/api/settings/risk-thresholds') return limits ? Response.json(limits) : new Response(null, { status: 500 });
+      if (path === '/api/projects/at-risk') return Response.json({ projects: flagged });
       if (path === '/api/clients/c1/360') return typeof body === 'function' ? body() : Response.json(body, { status });
       return new Response(null, { status: 404 });
     }),
@@ -393,4 +403,39 @@ test('[REQ-030] [REQ-076] a nested list line keeps its two-space indent and wrap
   expect(text.textContent).toBe('- parent\n  - child');
   expect(text).toHaveClass('whitespace-pre-wrap');
   expect(text).not.toHaveClass('whitespace-pre-line');
+});
+
+it.each([
+  ['a raised overdue threshold makes 0.21 healthy', project(0.21, null), { overdueSharePercent: 25, sprintCompletionPercent: 70 }, 'Healthy'],
+  ['a lowered overdue threshold makes 0.15 at risk', project(0.15, null), { overdueSharePercent: 10, sprintCompletionPercent: 70 }, 'At risk'],
+  ['a lowered completion threshold makes 0.65 healthy', project(0.1, 0.65), { overdueSharePercent: 20, sprintCompletionPercent: 60 }, 'Healthy'],
+  ['a raised completion threshold makes 0.75 at risk', project(0.1, 0.75), { overdueSharePercent: 20, sprintCompletionPercent: 80 }, 'At risk'],
+])('[REQ-032] delivery health uses the thresholds of the API: %s', async (_name, delivery, thresholds, word) => {
+  limits = thresholds;
+  open({ ...full, ...delivery });
+  const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
+  expect(within(card).getByText(word)).toBeInTheDocument();
+});
+
+it('[REQ-032] without thresholds from the API the delivery health shows no word', async () => {
+  limits = null;
+  open({ ...full, ...project(0.9, 0.1) });
+  const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
+  expect(within(card).queryByText(/Healthy|At risk/)).not.toBeInTheDocument();
+});
+
+it('[REQ-032] a flagged project of the client shows the At risk badge with its rule text', async () => {
+  flagged = [
+    {
+      projectId: 'j1',
+      projectName: 'Portal',
+      rules: [{ rule: 'overdue_issues', text: 'More than 20% of the open issues are overdue (22%: 2 of 9).', measuredPercent: 22, thresholdPercent: 20 }],
+    },
+    { projectId: 'other', projectName: 'Other client project', rules: [{ rule: 'sprint_completion', text: 'Other rule.', measuredPercent: 1, thresholdPercent: 70 }] },
+  ];
+  open(full);
+  const list = await screen.findByRole('list', { name: 'Projects at risk' });
+  expect(within(list).getByText('At risk')).toBeInTheDocument();
+  expect(within(list).getByText(/More than 20% of the open issues are overdue/)).toBeInTheDocument();
+  expect(within(list).queryByText('Other rule.')).not.toBeInTheDocument();
 });
