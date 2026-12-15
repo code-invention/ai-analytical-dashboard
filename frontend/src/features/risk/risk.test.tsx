@@ -26,14 +26,18 @@ interface Opts {
   put?: (body: unknown) => Response;
   thresholds?: () => Response;
   atRisk?: () => Response;
+  // The tenant the API answers for; a test changes it to simulate the switch.
+  tenant?: { id: string };
+  flaggedByTenant?: Record<string, unknown[]>;
 }
 
 function open(path: string, opts: Opts = {}) {
   const roles = opts.roles ?? ['management'];
+  const tenant = opts.tenant ?? { id: 't' };
   const puts: unknown[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/me')
-      return Response.json({ userId: 'u1', name: 'Ada', email: 'ada@example.test', activeTenant: { id: 't', name: 'T', roles }, roles, tenants: [] });
+      return Response.json({ userId: 'u1', name: 'Ada', email: 'ada@example.test', activeTenant: { id: tenant.id, name: 'T', roles }, roles, tenants: [] });
     if (url === '/api/auth/csrf') return Response.json({ token: 'csrf' });
     if (url === '/api/settings/risk-thresholds') {
       if (init?.method === 'PUT') {
@@ -43,6 +47,7 @@ function open(path: string, opts: Opts = {}) {
       }
       return opts.thresholds ? opts.thresholds() : Response.json({ overdueSharePercent: 20, sprintCompletionPercent: 70 });
     }
+    if (url === '/api/projects/at-risk' && opts.flaggedByTenant) return Response.json({ projects: opts.flaggedByTenant[tenant.id] ?? [] });
     if (url === '/api/projects/at-risk') return opts.atRisk ? opts.atRisk() : Response.json({ projects: flagged });
     if (url === '/api/dashboards')
       return Response.json([{ id: 'd3', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true }]);
@@ -52,12 +57,23 @@ function open(path: string, opts: Opts = {}) {
   });
   vi.stubGlobal('fetch', fetchMock);
   const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
+  const client = new QueryClient();
   const view = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { puts, view };
+  // A tenant switch: the API answers for the new tenant and /api/me names it.
+  const switchTo = (id: string) => {
+    tenant.id = id;
+    client.setQueryData(['me'], {
+      userId: 'u1',
+      activeTenant: { id, name: 'T', roles },
+      roles,
+      tenants: [],
+    });
+  };
+  return { puts, view, switchTo };
 }
 
 it('[REQ-032] the Overview badge names every triggered rule in text', async () => {
@@ -147,6 +163,27 @@ it('[REQ-076] the Overview with the at-risk badge list has no axe violations', a
   const section = await screen.findByRole('region', { name: 'Projects at risk' });
   await within(section).findByText('At risk');
   expect((await axe(view.container)).violations).toEqual([]);
+});
+
+it('[REQ-032] after a tenant switch the settings fields show the new tenant, not the text typed for the old one', async () => {
+  const { switchTo } = open('/settings/risk', { tenant: { id: 'tA' } });
+  const overdue = await screen.findByLabelText(/Overdue issues/);
+  await userEvent.clear(overdue);
+  await userEvent.type(overdue, '55');
+  switchTo('tB');
+  await waitFor(() => expect(screen.getByLabelText(/Overdue issues/)).toHaveValue('20'));
+  expect(screen.getByLabelText(/Sprint completion/)).toHaveValue('70');
+});
+
+it('[REQ-032] after a tenant switch the Overview shows no project of the old tenant', async () => {
+  const { switchTo } = open('/dashboards/overview', {
+    tenant: { id: 'tA' },
+    flaggedByTenant: { tA: flagged, tB: [] },
+  });
+  expect(await screen.findByText('Portal Demo')).toBeInTheDocument();
+  switchTo('tB');
+  expect(await screen.findByText('No project is at risk.')).toBeInTheDocument();
+  expect(screen.queryByText('Portal Demo')).not.toBeInTheDocument();
 });
 
 it('[REQ-032] parsePercent accepts 1 to 100 with at most two decimals', () => {

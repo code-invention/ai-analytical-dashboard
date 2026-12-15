@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { ThresholdsRejected, useRiskThresholds, useSaveRiskThresholds, type RiskThresholds } from './api';
+import { ThresholdsRejected, useActiveTenantId, useRiskThresholds, useSaveRiskThresholds, type RiskThresholds } from './api';
 import { riskStrings as s } from './strings';
 
 const field =
@@ -18,9 +18,9 @@ export function parsePercent(text: string): number | null {
   return /^\d+(\.\d{1,2})?$/.test(value) && n >= 1 && n <= 100 ? n : null;
 }
 
-function Form({ saved }: { saved: RiskThresholds }) {
+function Form({ tenantId, saved }: { tenantId: string; saved: RiskThresholds }) {
   const toast = useToast();
-  const save = useSaveRiskThresholds();
+  const save = useSaveRiskThresholds(tenantId);
   const [overdue, setOverdue] = useState(String(saved.overdueSharePercent));
   const [completion, setCompletion] = useState(String(saved.sprintCompletionPercent));
   const [errors, setErrors] = useState({ overdue: false, completion: false });
@@ -101,7 +101,8 @@ function Form({ saved }: { saved: RiskThresholds }) {
 }
 
 export function RiskSettings() {
-  const q = useRiskThresholds();
+  const tenantId = useActiveTenantId();
+  const q = useRiskThresholds(tenantId);
   return (
     <>
       <PageHeader title={s.title} meta={s.meta} />
@@ -111,7 +112,8 @@ export function RiskSettings() {
         </div>
       )}
       {q.isError && <ErrorState title={s.loadFailedTitle} description={s.loadFailedBody} retryLabel={s.retry} onRetry={() => void q.refetch()} />}
-      {q.data && <Form saved={q.data} />}
+      {/* The key resets the typed values on a tenant switch. */}
+      {q.data && <Form key={tenantId} tenantId={tenantId} saved={q.data} />}
     </>
   );
 }

@@ -1,13 +1,13 @@
 import { ErrorState } from '@/components/ui/error-state';
 import { Card, CardHeader } from '@/components/ui/card';
 import { strings } from '@/strings';
-import { useAtRisk } from './api';
+import { useActiveTenantId, useAtRisk } from './api';
 import { AtRiskBadge } from './AtRiskBadge';
 import { riskStrings as s } from './strings';
 
 // The list on the Management Overview: every flagged project with its rules.
 export function AtRiskProjects() {
-  const q = useAtRisk();
+  const q = useAtRisk(useActiveTenantId());
   return (
     <section aria-label={s.listLabel} className="mt-6">
       <Card>

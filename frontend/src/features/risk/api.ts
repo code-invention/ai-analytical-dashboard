@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch, apiJson } from '@/api/client';
+import { useMe } from '@/api/me';
 
 export interface RiskThresholds {
   overdueSharePercent: number;
@@ -13,22 +14,36 @@ export interface AtRiskProject {
 }
 
 const THRESHOLDS = '/api/settings/risk-thresholds';
-const thresholdsKey = ['settings', 'risk-thresholds'] as const;
-const atRiskKey = ['projects', 'at-risk'] as const;
+// The tenant is part of every key: a tenant switch never shows the data of the previous tenant.
+const thresholdsKey = (tenantId: string) => ['settings', 'risk-thresholds', tenantId] as const;
+const atRiskKey = (tenantId: string) => ['projects', 'at-risk', tenantId] as const;
 
-export const useRiskThresholds = () =>
-  useQuery({ queryKey: thresholdsKey, queryFn: () => apiJson<RiskThresholds>(THRESHOLDS), retry: false });
+// Empty until /api/me has answered; the queries wait for it.
+export function useActiveTenantId(): string {
+  const me = useMe();
+  return me.data && 'activeTenant' in me.data ? me.data.activeTenant.id : '';
+}
 
-export const useAtRisk = () =>
+export const useRiskThresholds = (tenantId: string) =>
   useQuery({
-    queryKey: atRiskKey,
+    queryKey: thresholdsKey(tenantId),
+    queryFn: () => apiJson<RiskThresholds>(THRESHOLDS),
+    enabled: tenantId !== '',
+    retry: false,
+  });
+
+export const useAtRisk = (tenantId: string) =>
+  useQuery({
+    queryKey: atRiskKey(tenantId),
+    enabled: tenantId !== '',
     queryFn: async () => (await apiJson<{ projects: AtRiskProject[] }>('/api/projects/at-risk')).projects,
     retry: false,
   });
 
 export class ThresholdsRejected extends Error {}
 
-export function useSaveRiskThresholds() {
+// The keys of the tenant the form belongs to are invalidated, also when the user has switched since.
+export function useSaveRiskThresholds(tenantId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (values: RiskThresholds) => {
@@ -43,8 +58,8 @@ export function useSaveRiskThresholds() {
     },
     onSuccess: () => {
       // The flags and the Client 360 word follow the new thresholds.
-      void queryClient.invalidateQueries({ queryKey: thresholdsKey });
-      void queryClient.invalidateQueries({ queryKey: atRiskKey });
+      void queryClient.invalidateQueries({ queryKey: thresholdsKey(tenantId) });
+      void queryClient.invalidateQueries({ queryKey: atRiskKey(tenantId) });
     },
   });
 }

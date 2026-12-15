@@ -12,7 +12,7 @@ import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
 import { AtRiskBadge } from '@/features/risk/AtRiskBadge';
-import { useAtRisk, type AtRiskProject } from '@/features/risk/api';
+import { useActiveTenantId, useAtRisk, type AtRiskProject } from '@/features/risk/api';
 import { ProjectsSection, TeamosSummary } from './ProjectsSection';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
@@ -112,7 +112,7 @@ const chartSpec: WidgetSpec = {
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
   const freshness = useFreshness();
-  const flagged = useAtRisk();
+  const flagged = useAtRisk(useActiveTenantId());
   // Wait for the freshness check too, so the Jira parts do not appear after the first paint; an error means hidden.
   if (q.isPending || freshness.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
   if (q.isError) {
