@@ -2,7 +2,7 @@
 key: AIAD-220
 type: task
 title: Run the manual keyboard and 200% zoom check on every page before Gate 4
-status: in_review
+status: done
 parent: AIAD-88
 labels:
   - qa
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-220.md](../../tasks/AIAD-220.md) · Requirements: REQ-07
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-15 (qa-engineer): ready -> in_progress
 - 2026-12-15 (qa-engineer): in_progress -> in_review
+- 2026-12-15: in_review -> done

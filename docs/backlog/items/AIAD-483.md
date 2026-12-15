@@ -4,7 +4,7 @@ type: bug
 title: Chat answer with a widget blanks the whole app when the API returns
   columns as objects
 status: backlog
-parent: AIAD-88
+parent: AIAD-47
 labels:
   - frontend
   - risk:low
@@ -21,9 +21,10 @@ Reproduced twice in Chrome (console: Minified React error #31, "object with keys
 Expected: the widget renders as a table or chart in the answer, as on the dashboards.
 Actual: the whole app unmounts and the page is blank until a reload. `ChatWidget` passes the first result straight to `WidgetRenderer`, which expects `columns: string[]`. `useDashboardQuery` maps `columns` with `c.name`; `ChatWidget` does not. (`useTablePage` is not affected: it reads only the rows.) The real backend returns this shape on every query: `backend/src/aiad/api/query.py` sends `c.columns`, a list of objects with `name`. `frontend/e2e/chat.spec.ts` mocks string columns, so no test sees it. Code: `frontend/src/features/chat/ChatWidget.tsx`; contract: `docs/api/openapi.yaml` (QueryResult).
 
-Severity: major (a chat answer with a widget or a widget proposal blanks the page; no workaround except a reload and a question without a widget)
+Severity: critical (every chat answer with a widget fails against the real backend, which breaks a Must criterion of REQ-035; a chat answer with a widget or a widget proposal blanks the page; no workaround except a reload and a question without a widget)
 
-Linked story: AIAD-88, requirements: REQ-035, REQ-042, REQ-076
+Linked story: AIAD-47, requirements: REQ-035, REQ-042, REQ-076
 
 ## Log
 - 2026-12-15 (qa-engineer): created
+- 2026-12-15: PR #418 review: parent changed to AIAD-47 (main requirement REQ-035), severity raised from major to critical.
