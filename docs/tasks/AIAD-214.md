@@ -1,8 +1,8 @@
 # AIAD-214: Write the manual deploy-prod.yml with the actor guard (ADR-010, Gate 2 decisions 1 and 2)
 
 **Story:** AIAD-76 · **Requirement IDs:** REQ-064, REQ-084 · **Labels:** devops · **Estimate:** M · **Sprint:** 3
-**Risk:** risk:high — Production configuration and deploy. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014). The PR changes `.github/workflows/`: the agent token has no Workflows permission, so the Tech Lead pushes the branch and each fix (ADR-014), and the PR merges as a batch of one. AIAD-99 must be done before it merges (section 8 of `docs/plan.md`). The workflow itself runs only after the Tech Lead's approval (ADR-010).
-**Depends on:** AIAD-111, AIAD-216, AIAD-99
+**Risk:** risk:high — Production configuration and deploy. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014). The PR changes `.github/workflows/`: the agent token has no Workflows permission, so the Tech Lead pushes the branch and each fix (ADR-014), and the PR merges as a batch of one. AIAD-99 must be done before any Production secret is added, not before this PR merges (Tech Lead 2026-12-15, ADR-014). The workflow itself runs only after the Tech Lead's approval (ADR-010).
+**Depends on:** AIAD-111, AIAD-216
 **Branch:** `ci/AIAD-214-prod-workflow-actor-guard` off `development` (Tech Lead decision 2026-12-10, option (a): the guard hook `.claude/hooks/guard-bash.sh` blocks every shell command that contains the workflow file name. Change files that contain the name with the file tools only, and keep the name out of every shell command and commit message. PR #396.)
 **ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
@@ -41,7 +41,7 @@
 - [ ] Given the user `deploy-prod`, a valid SHA and two valid digests, when `deploy.sh` runs, then Compose pulls `web@<digest>` and `api@<digest>`, and no image reference uses a tag (script test, ADR-014).
 - [ ] Given the user `deploy-prod` and a malformed digest (not `sha256:` + 64 hex), when `deploy.sh` runs, then it exits 2 and runs no docker command (script test, ADR-014).
 - [ ] Given a re-run, by another actor, of a run that `orges-ci` dispatched, when it starts, then it fails before any secret is used (`github.triggering_actor` check).
-- [ ] Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014). Otherwise an agent passes the `orges-ci` guard.
+- [ ] When this PR merges, no Production secret exists in GitHub (repository, environment or organisation secret). The restricted agent credentials (AIAD-99) come before any Production secret is added (Tech Lead 2026-12-15, ADR-014). Until then an agent passes the `orges-ci` guard, but a run cannot deploy.
 - [ ] Given `gate-4.md` not approved, when it starts, then it fails (REQ-064).
 - [ ] Given the workflow file, when the reviewer reads it, then no step runs a repository script or a local action (`uses: ./…`) from the deployed SHA, and the health check is inline (ADR-014).
 - [ ] Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the deploy record of the SHA (the newest `promote-staging` run that uploaded the artifact `digests-<sha>`, as defined in AIAD-111), and fails if the deploy record is missing or did not succeed (ADR-014).
