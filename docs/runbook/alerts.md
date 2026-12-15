@@ -31,7 +31,7 @@ Content:
 
 Limit: one mail for each tenant and source each hour. The table `app.alert_log` holds the claim (migration `0055`). A failed send marks the row `failed`. The next failure sends again.
 
-Active only when `SMTP_HOST`, `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM` are all set. Otherwise the worker logs `alert_email_not_configured` once per start.
+Active only when `SMTP_HOST`, `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM` are all set. Otherwise the worker logs `alert_email_not_configured` at the first failed sync after each start.
 
 Mail transport (`alerts.py`, lines 86-106):
 - Port 465: implicit TLS.
@@ -48,7 +48,7 @@ Error classes:
 
 Response steps:
 1. Note the tenant, the source and the error class from the mail.
-2. Read the run status: `docker compose run --rm -T migrate aiad data-status`. Check `lastRuns` for the source. Use the stack folder, with `IMAGE_TAG` set to the deployed SHA.
+2. Read the run status: `docker compose run --rm -T migrate aiad data-status`. Check `lastRuns` for the source. For the user and `IMAGE_TAG`, see `README.md`, "How to run a `docker compose` command on the VM".
 3. Read the worker log: `docker compose logs worker`. Look for `alert_email_failed`, `alert_log_failed` and `reconcile_stopped`.
 4. For an error class not in the table, give the class, the tenant, the source and the time to the delivery team.
 
@@ -96,7 +96,7 @@ No code runs this command on a schedule. No code sends its output by mail. The t
 
 The `web` container proxies `/health` to `api` (`deploy/README.md`).
 
-Rate limit: `web` limits outside calls to `/health` to 10 requests per second, with a burst of 20 (`deploy/README.md`). The nginx config in `frontend/` was not read for this runbook. A `429` means throttled, not down. Do not alert on one `429`.
+Rate limit: `web` limits outside calls to `/health` to 10 requests per second, with a burst of 20 (`frontend/nginx.conf`). A `429` means throttled, not down. Do not alert on one `429`.
 
 Uptime monitor: architecture, section 10, says an uptime check runs on each `/health`. For Dev and Staging it runs from the office network. The repository has no monitor config.
 

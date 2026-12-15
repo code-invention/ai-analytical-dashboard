@@ -25,6 +25,15 @@ Readers: IT Operations and the delivery team.
 
 `docs/runbook.md` and `docs/runbook/` are two separate paths. Keep both.
 
+## How to run a `docker compose` command on the VM
+
+`.env` belongs to the deploy user with mode `600`, so another user cannot run Compose in the stack folder. `sudo` drops an exported `IMAGE_TAG`, so pass it with `env`. Each `docker compose` command in this runbook for the Dev stack has this full form:
+
+```
+cd /opt/stacks/aiad-dev
+sudo -u deploy-dev env IMAGE_TAG=<deployed sha> docker compose <command>
+```
+
 ## Open items at 2026-12-15
 
 1. IT Operations document review: not done.

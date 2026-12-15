@@ -111,10 +111,9 @@ Case B, the newer SHA added a migration. Case A fails at `migrate`: the older im
 
 ```
 cd /opt/stacks/aiad-dev
-export IMAGE_TAG=<sha>
-docker compose pull
-docker compose up -d
-docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/health && echo healthy
+sudo -u deploy-dev env IMAGE_TAG=<sha> docker compose pull
+sudo -u deploy-dev env IMAGE_TAG=<sha> docker compose up -d
+sudo -u deploy-dev env IMAGE_TAG=<sha> docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/health && echo healthy
 ```
 
 Case B works only when the older code runs on the new schema. The architecture asks for this (expand and contract, section 11), but no check proves it. Read each new migration first. Do not run a downgrade: it can delete data.
@@ -157,7 +156,7 @@ Owners:
 | `AIAD_APP_DB_PASSWORD` | Stack `.env` | `db` (init), `api`, `worker` | IT Operations | Same as above. A mismatch stops `api` or `worker` from connecting. |
 | `AIAD_WORKER_DB_PASSWORD` | Stack `.env` | `db` (init), `api`, `worker` | IT Operations | Same as above. |
 | `ENTRA_CLIENT_SECRET` | Stack `.env` | `api` | IT Operations, with the Entra app owner | Change it in Entra and in `.env`. Recreate `api`. |
-| `SESSION_SECRET` | Stack `.env` | `api` | IT Operations | Signs the login-flow cookie and the CSRF tokens (`config.py`). Logins in progress fail. Signed-in users must sign in again before they can save changes. Recreate `api`. |
+| `SESSION_SECRET` | Stack `.env` | `api` | IT Operations | Signs the login-flow cookie and the CSRF tokens (`config.py`). Logins in progress fail. Signed-in users keep their session, and the app gets a new CSRF token by itself. Recreate `api`. |
 | `CREDENTIALS_ENCRYPTION_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Encrypts the stored source credentials and the webhook secrets (AES-256-GCM, ADR-009). No re-encryption code exists in the repository. A new key makes both unreadable. Do not change it without a re-encryption plan. Open item. |
 | `NOTION_OAUTH_CLIENT_SECRET` | Stack `.env` | `api`, `worker` | Tech Lead (integration), IT Operations (`.env`) | ADR-009, item 8: make a new secret in Notion. Update `.env` in every environment. Recreate `api` and `worker`. |
 | `OPENAI_API_KEY`, `AZURE_OPENAI_API_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Recreate `api` and `worker`. |
@@ -172,7 +171,7 @@ Owners:
 
 Names not in this table are out of scope for this runbook.
 
-How to apply a change in `.env`: go to the stack folder, set `IMAGE_TAG` to the deployed SHA, and run `docker compose up -d <service>`. This creates the container again with the new values. `docker compose restart` does not read `.env` again, so the old value stays active.
+How to apply a change in `.env`: run `docker compose up -d <service>` with the deployed SHA, as the deploy user (`README.md`, "How to run a `docker compose` command on the VM"). This creates the container again with the new values. `docker compose restart` does not read `.env` again, so the old value stays active.
 
 Database passwords: the repository has no tested procedure. A new password needs two changes at the same time: the role in PostgreSQL (`\password <role>` in `psql` as the superuser, which keeps the value out of the shell history) and the `.env` value. Then recreate `db`, `api` and `worker`. Test it on Dev first. Open item.
 

@@ -54,7 +54,7 @@ The four data steps show progress only. They never cause a 409.
 
 These two commands write as `aiad_owner`, which has BYPASSRLS. In `deploy/compose.yaml`, only the `db` and `migrate` services have `AIAD_OWNER_DB_PASSWORD`. Run both commands in the `migrate` service. Do not add the owner password to the `api` or `worker` service.
 
-In the stack folder, set `IMAGE_TAG` to the deployed commit SHA. Then run the command with `docker compose run --rm migrate`.
+Run them as the deploy user with the deployed SHA. See `README.md`, "How to run a `docker compose` command on the VM". The file to import must be readable for the container user.
 
 ### `aiad tenant-groups set` (AIAD-124)
 

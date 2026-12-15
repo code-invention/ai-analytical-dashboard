@@ -28,8 +28,12 @@ Check the bucket region once at install and after every change of the target. It
 Run this command to read the region. When `BACKUP_ENDPOINT_URL` is set, add `--endpoint-url "$BACKUP_ENDPOINT_URL"`:
 
 ```
-aws s3api get-bucket-location --bucket <bucket>
+set -a; . /etc/aiad-backup.env; set +a
+AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_ACCESS_KEY" \
+  aws s3api get-bucket-location --bucket <bucket>
 ```
+
+The command needs the bucket permission `s3:GetBucketLocation`. The scripts do not need it. If the backup key does not have it, the owner of the bucket runs the command with their own access.
 
 The values that count as EU:
 
