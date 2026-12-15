@@ -198,6 +198,18 @@ jobs:
             s=$(gh api "repos/$GITHUB_REPOSITORY/compare/development...$1" --jq .status) || return 1
             [ "$s" = identical ] || [ "$s" = behind ]
           }
+          # The newest record of this SHA must still be a success: a later rebuild may be in progress or failed.
+          arts=$(gh api "$api/artifacts?name=digests-$SHA&per_page=100")
+          rows=""
+          for id in $(jq -r '[.artifacts[].workflow_run.id] | unique | .[]' <<< "$arts"); do
+            row=$(gh api "$api/runs/$id" --jq "$RECORD_FILTER | [.run_number, .status, (.conclusion // \"none\")] | @tsv")
+            [ -z "$row" ] || rows+="$row"$'\n'
+          done
+          IFS=$'\t' read -r _ status conclusion <<< "$(printf '%s' "$rows" | sort -rn | head -n1)"
+          if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+            echo "::error::The newest deploy record of $SHA is ${status:-missing}/${conclusion:-none}, not a success. Re-run all jobs."
+            exit 1
+          fi
           runs=$(gh api "$api/workflows/promote-staging.yml/runs?branch=development&status=success&per_page=100")
           ids=$(jq -r "[.workflow_runs[] | $RECORD_FILTER] | sort_by(-.run_number) | .[] | [.id, .head_sha] | @tsv" <<< "$runs")
           latest=""
