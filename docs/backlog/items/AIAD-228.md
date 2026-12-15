@@ -2,7 +2,7 @@
 key: AIAD-228
 type: task
 title: Show at-risk flags with rule texts and the thresholds settings screen
-status: in_review
+status: done
 parent: AIAD-44
 labels:
   - frontend
@@ -38,3 +38,5 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-15 (orchestrator): ready -> in_progress
 - 2026-12-15 (frontend-engineer): in_progress -> in_review
+- 2026-12-15: Follow-ups for the planner (PR #415 review, all non-blocking): the Overview says that no project is at risk also when the tenant has no Jira; a nav test for a user without the Management role; Retry on the Client 360 flags error. Size over 400 lines accepted by the orchestrator: one feature, about half tests.
+- 2026-12-15: in_review -> done
