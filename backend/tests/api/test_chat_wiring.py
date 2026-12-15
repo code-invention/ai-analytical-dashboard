@@ -35,6 +35,7 @@ TOOLS = {
     "run_curated_sql",
     "search_knowledge",
     "resolve_entity",
+    "query_dataset",
     "live_lookup_jira",
     "live_lookup_teamos",
     "live_lookup_moco",

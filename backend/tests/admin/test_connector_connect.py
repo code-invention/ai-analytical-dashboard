@@ -170,6 +170,10 @@ async def test_req089_a_pass_ends_a_pause_and_keeps_other_config(
 async def test_req002_another_tenant_keeps_its_rows_and_a_non_admin_gets_403(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:  # B is a live tenant here: the checklist is not under test
+        conn.execute(text("UPDATE app.tenant SET status = 'live' WHERE tenant_id = :t"), {"t": B})
+    owner.dispose()
     async with _client(_app(app_engine, A, factories={"moco": _Factory(OK)})) as client:
         await client.post(MOCO, json={**BODY, "secret": "synthetic-a"})
     async with _client(_app(app_engine, B, factories={"moco": _Factory(OK)})) as client:

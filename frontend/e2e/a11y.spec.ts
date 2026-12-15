@@ -15,6 +15,7 @@ const ROUTES = [
   { pattern: '/', path: '/', h1: 'Welcome, Ada' },
   { pattern: '/metrics', path: '/metrics', h1: 'Metrics' },
   { pattern: '/chat', path: '/chat', h1: 'Ask AIAD' },
+  { pattern: '/uploads', path: '/uploads', h1: 'Upload data' },
   { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
   { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
   { pattern: '/dashboards/capacity', path: '/dashboards/capacity', h1: 'Capacity and Delivery' },
@@ -247,7 +248,7 @@ test('[REQ-017] [REQ-076] the Create client buttons of the clients screen work w
   await page.keyboard.press('Tab');
   await expect(second).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Client Tailspin Demo is created and linked.' })).toBeVisible();
 });
 
 async function openClientMapping(page: Page) {
@@ -310,7 +311,7 @@ test('[REQ-017] [REQ-076] a keyboard-only walk renames and deletes a client and 
   await page.keyboard.press('Control+A');
   await page.keyboard.type('Fabrikam Demo AG');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'The client is renamed to Fabrikam Demo AG.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'The client is renamed to Fabrikam Demo AG.' })).toBeVisible();
   const renamed = page.getByRole('button', { name: 'Rename Fabrikam Demo AG' });
   await expect(renamed).toBeFocused();
   await page.keyboard.press('Tab');
@@ -371,6 +372,6 @@ test('[REQ-017] [REQ-076] a keyboard-only walk links a record to a client and ke
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Tailspin Demo is linked to Fabrikam Demo GmbH.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'Tailspin Demo is linked to Fabrikam Demo GmbH.' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Unlinked source records' })).toBeFocused();
 });

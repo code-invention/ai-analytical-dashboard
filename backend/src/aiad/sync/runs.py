@@ -15,6 +15,8 @@ from sqlalchemy import func, insert, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.model.sync import SyncRun
+from aiad.sync.alerts import notify_failed_sync
+from aiad.sync.oauth_tokens import OAuthClientRejected
 from aiad.sync.raw_writer import WriteCounts
 from aiad.tenancy.worker import run_job
 
@@ -27,6 +29,8 @@ _REJECTED_STATUSES = (401, 403)
 
 def error_class(exc: BaseException) -> str:
     """The class name to store for a failed run: no status text, URL or header (REQ-077)."""
+    if isinstance(exc, OAuthClientRejected):
+        return ACCESS_REJECTED_ERROR
     seen: BaseException | None = exc
     for _ in range(5):
         if seen is None:
@@ -79,10 +83,12 @@ async def record_run(
     run_id = await run_job(engine, tenant_id, start)
     counts.run_id = run_id
     error: str | None = None
+    alert = False
     try:
         yield counts
     except BaseException as exc:
         error = error_class(exc)
+        alert = isinstance(exc, Exception)  # a cancel at shutdown is not a failure to report
         raise
     finally:
         values = {
@@ -105,3 +111,5 @@ async def record_run(
             logger.error("sync_run_close_failed", error_type=type(finish_error).__name__)
             if error is None:
                 raise
+        if alert and error:
+            await notify_failed_sync(engine, tenant_id, source, error)

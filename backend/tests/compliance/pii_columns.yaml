@@ -15,6 +15,8 @@ personal:
   app.eval_case.question: "`app.eval_case`"
   app.eval_case.rubric: "`app.eval_case`"
   app.eval_run.answer_text: "`app.eval_run`"
+  app.onboarding_checklist.contact_email: "`app.onboarding_checklist`"
+  app.onboarding_checklist.contact_name: "`app.onboarding_checklist`"
   app.metric_definition.approver: "name as metric approver"
   app.metric_definition.created_by: "name as metric approver"
   app.dashboard.title: "Dashboard title (free text"
@@ -41,12 +43,17 @@ personal:
   core.person.role: "`core.person`"
   core.person_identity.email: "`core.person_identity`"
   curated.v_client_360_hours.person_name: "`core.person`"
+  curated.v_dataset_rows.data: "`core.dataset_row`"
+  curated.v_dataset.name: "`core.dataset` (`mapping`"
+  curated.v_dataset.mapping: "`core.dataset` (`mapping`"
+  curated.v_dataset_rows.dataset_name: "`core.dataset` (`mapping`"
   curated.v_knowledge_chunk.content: "`core.document_chunk`"
   curated.v_knowledge_chunk.embedding: "`core.document_chunk`"
   curated.v_knowledge_chunk.tsv: "`core.document_chunk`"
   raw.record.payload: "`raw.record`"
 reviewed_not_personal:
   - app.ai_cap.monthly_cost_cap_usd
+  - app.alert_log.error_class
   - app.audit_event.cost_usd
   - app.audit_event.tool_name
   - app.connector_credential.ciphertext
@@ -65,6 +72,7 @@ reviewed_not_personal:
   - core.deal.name
   - core.project.name
   - core.sprint.name
+  - curated.v_project_risk.project_name
   - core.task.name
   - core.team.name
   - curated.v_client_360_deal.deal_name

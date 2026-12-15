@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     aiad_app_db_password: SecretStr = SecretStr("")
     aiad_worker_db_password: SecretStr = SecretStr("")
     credentials_encryption_key: SecretStr = SecretStr("")  # 32 bytes, standard base64
+    # Notion OAuth (REQ-096, ADR-009 amendment). One empty value turns the OAuth path off.
+    notion_oauth_client_id: str = ""
+    notion_oauth_client_secret: SecretStr = SecretStr("")
+    notion_oauth_redirect_uri: str = ""
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
@@ -60,10 +64,21 @@ class Settings(BaseSettings):
     ai_provider_tpm_limit: int | None = Field(None, gt=0)
     upload_dir: str = "/var/lib/aiad/uploads"  # volume path; one folder per tenant (REQ-046)
     upload_max_bytes: int = Field(20 * 1024 * 1024, gt=0)
+    # Daily retention job (REQ-082, REQ-040): a limit of zero or less would delete everything.
+    audit_retention_days: int = Field(365, ge=1)
+    chat_retention_days: int = Field(365, ge=1)
+    # Failed-sync alert email (REQ-063, OQ-27). Off while SMTP_HOST, ALERT_EMAIL_TO or
+    # ALERT_EMAIL_FROM is empty. A blank SMTP_PORT means the default port of the mode.
+    smtp_host: str = ""
+    smtp_port: int | None = Field(None, gt=0, le=65535)
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    alert_email_to: str = ""
+    alert_email_from: str = ""
 
-    @field_validator("ai_provider_tpm_limit", mode="before")
+    @field_validator("ai_provider_tpm_limit", "smtp_port", mode="before")
     @classmethod
-    def _blank_tpm_limit_is_off(cls, value: object) -> object:
+    def _blank_number_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")

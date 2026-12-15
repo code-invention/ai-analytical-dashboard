@@ -6,6 +6,9 @@ import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { auditQuery, emptyFilters } from './api';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/admin/audit', () => fakeApi(), () => screen.findByRole('table', { name: 'Audit log entries' }, { timeout: 50_000 }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -264,4 +267,21 @@ it('[REQ-060] the caps screen shows loading and error states', async () => {
   fakeApi({ caps: () => new Promise<Response>(() => {}) as unknown as Response });
   renderAt('/admin/ai-caps');
   expect((await screen.findAllByText('Loading…')).length).toBeGreaterThan(0);
+});
+
+it('[REQ-076] the audit table follows the Artifact table: header style, 44 px text cells, small-button action cell', async () => {
+  fakeApi();
+  renderAt('/admin/audit');
+  const table = await screen.findByRole('table', { name: 'Audit log entries' });
+  expect(within(table).getByRole('columnheader', { name: 'Time' })).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  expect(within(table).getByText('user-1').closest('td')).toHaveClass('py-3');
+  expect(within(table).getAllByRole('button', { name: /Open/ })[0].closest('td')).toHaveClass('py-2');
+});
+
+it('[REQ-076] the usage table follows the Artifact table: header style and 44 px rows', async () => {
+  fakeApi();
+  renderAt('/admin/ai-usage');
+  const table = await screen.findByRole('table', { name: 'AI usage per day' });
+  expect(within(table).getAllByRole('columnheader')[1]).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  expect(within(table).getByText('12,000').closest('td')).toHaveClass('py-3');
 });

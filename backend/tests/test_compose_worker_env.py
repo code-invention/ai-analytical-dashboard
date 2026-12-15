@@ -44,3 +44,14 @@ def test_req067_no_application_service_gets_the_owner_password(
     services: dict[str, Any], name: str
 ) -> None:
     assert "AIAD_OWNER_DB_PASSWORD" not in env(services, name)
+
+
+@pytest.mark.req("REQ-096")
+@pytest.mark.parametrize("service", ["api", "worker"])
+@pytest.mark.parametrize(
+    "name", ["NOTION_OAUTH_CLIENT_ID", "NOTION_OAUTH_CLIENT_SECRET", "NOTION_OAUTH_REDIRECT_URI"]
+)
+def test_req096_the_api_and_the_worker_get_each_notion_oauth_setting_empty_when_unset(
+    services: dict[str, Any], service: str, name: str
+) -> None:
+    assert env(services, service)[name] == "${" + name + ":-}"

@@ -4,7 +4,7 @@ type: bug
 title: "Client mapping dialogs: keep the focus after a failed delete, keep the
   link dialog open on a failed reload, close the test gaps and retake the 200%
   screenshots"
-status: backlog
+status: done
 parent: AIAD-29
 labels:
   - frontend
@@ -12,6 +12,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 2918
+pr: "392"
 ---
 Environment: dev; `development` at 1f74a57 (AIAD-406 merged in PR #309); AIAD-405 at PR #313 head 391898b
 
@@ -59,3 +60,8 @@ Planning (2026-12-09): brief `docs/tasks/AIAD-421.md` · ≈230 lines · ≈1.0M
 - 2026-12-09 (planner): created
 - 2026-12-09 (planner): brief added; Areas likely touched, risk, estimate, requirements and dependencies checked (sprint-3 planning)
 - 2026-12-09 (planner): Planned tokens corrected from 1.3M to 1.0M (M, risk:low rate; PR #327 review, finding 2). The cumulative columns in docs/plan.md are not recomputed.
+- 2026-12-09 (frontend-engineer): backlog -> in_progress
+- 2026-12-09 (orchestrator): Decision 2026-12-09 (Orchestrator under the standing instruction): the Artifact tool was not used. Compared the board files docs/design/boards/05-components-1.png, 05-components-2.png, 05-components-3.png and 06-interaction-states.png. They show the dialog, the red error caption under a field and the error state of an input. A dialog-level alert reuses the existing caption style of the delete dialog (text-caption, text-error-fg, role=alert): no new style. Decisions: (1) a 409 'Name taken' on rename stays a field error (it is about the name), a 422 is a field error, every other status is a dialog-level alert. (2) The Delete button gets the focus again in an effect that runs when the error shows, because the button is still disabled inside the onError callback. (3) The e2e spec writes the 200% screenshots (1280 x 800) and checks the PNG size.
+- 2026-12-10 (orchestrator): in_progress -> in_review
+- 2026-12-10 (orchestrator): Bot review APPROVE on 8f81c721 (PR #392, review 2). Orchestrator decisions under the standing instruction of the Tech Lead (2026-12-09, docs/plan.md), not taken by the Tech Lead in person: (1) the branch was built on the branch of AIAD-342 and the PR opened after PR #356 merged; (2) a 409 Name taken on rename stays a field error; (3) the 200% screenshots come from an own spec (640 x 400 viewport, scale 2) and are written to docs/design/screens only with UPDATE_SCREENS=1. After the Tech Lead decision of 2026-12-10 (design source = the design Artifact), the dialog-level errors use the existing Alert component (error callout of States.dc.html).
+- 2026-12-10 (orchestrator): in_review -> done

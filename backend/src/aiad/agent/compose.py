@@ -27,6 +27,7 @@ from aiad.agent.tools.live_lookup import (
     build_moco_hubspot_tools,
 )
 from aiad.agent.tools.propose_widget import make_propose_widget
+from aiad.agent.tools.query_dataset import build_query_dataset_tool
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
@@ -96,6 +97,7 @@ def build_turn_factory(
                 timeout_ms=settings.ai_sql_timeout_ms,
                 row_cap=settings.ai_sql_row_cap,
             ),
+            build_query_dataset_tool(open_session, context.tenant_id),
             build_search_knowledge_tool(open_session, embed),
             build_resolve_entity_tool(open_session),
         ]

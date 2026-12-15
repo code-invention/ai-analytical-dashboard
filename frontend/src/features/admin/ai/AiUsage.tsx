@@ -11,7 +11,7 @@ import { useUsage, type Usage } from './api';
 import { formatBucket, formatShare, formatTokens, formatUsd } from './format';
 import { usageStrings as s } from './strings';
 
-const th = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
+const th = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
 
 function Meter({ label, value, share, cap }: { label: string; value: string; share: number | null; cap: string | null }) {
   return (
@@ -107,9 +107,9 @@ export function AiUsage({ tenantId }: { tenantId: string }) {
                 <tbody>
                   {data.buckets.map((b) => (
                     <tr key={b.date} className="border-t border-border-default">
-                      <th scope="row" className="px-4 py-2 text-left font-mono font-normal text-text-primary">{formatBucket(b.date, data.granularity)}</th>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums text-text-primary">{formatTokens(b.tokens)}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums text-text-primary">{formatUsd(b.costUsd)}</td>
+                      <th scope="row" className="px-4 py-3 text-left font-mono font-normal text-text-primary">{formatBucket(b.date, data.granularity)}</th>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-text-primary">{formatTokens(b.tokens)}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-text-primary">{formatUsd(b.costUsd)}</td>
                     </tr>
                   ))}
                 </tbody>

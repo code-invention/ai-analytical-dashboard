@@ -25,6 +25,12 @@ An Admin stores the access on the Data sources page (connect dialog). The dialog
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
 - **TeamOS (Notion):** `secret` is the integration token. The worker sends `Authorization: Bearer <secret>` and `Notion-Version`.
 
+## Failed-sync alert mail (AIAD-209)
+
+The worker emails IT Operations when a sync run fails, at most once per connector per hour. The mail is off until you set `SMTP_HOST`, `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM` in the worker `.env`. Optional: `SMTP_PORT` (blank: 587 with `SMTP_USER`, else 25; 465 uses implicit TLS), `SMTP_USER`, `SMTP_PASSWORD`. Restart the worker after a change.
+
+If the worker log shows `alert_email_not_configured`, the alerts are off. The log line appears once per worker start. A send error logs `alert_email_failed` with the error class only, and the next failure inside the hour retries.
+
 ## Pause, resume and remove access (AIAD-381)
 
 An Admin manages a source with three calls. Each writes one audit row without a secret.

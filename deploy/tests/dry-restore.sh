@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Dry run of deploy/backup.sh and deploy/restore.sh on a real pgvector/pgvector:pg16 database (AIAD-444).
+# Dry run of deploy/backup.sh and deploy/restore.sh on a real pgvector/pgvector:pg16 database (AIAD-444, AIAD-458).
 # Proves REQ-061 (encrypted off-site backup), REQ-074 (restore with the same data) and REQ-063 (a failed backup alerts).
 # Synthetic data only, a throwaway age key pair, a local S3 stub (motoserver/moto, Apache-2.0). Never run it on the Dev
 # or Production VM: restore.sh refuses while Dev runs, and the Dev stack must keep running.
+# It also compares owners, grants, default privileges and policies of the source and the restored database, and probes the
+# tenant isolation of a curated view on the restored database (REQ-066), with a negative control that must fail the probe.
 # Needs: bash, docker with the compose plugin, age, age-keygen, the AWS CLI. Free ports are not needed (the S3 stub binds a random one).
 # Usage: bash deploy/tests/dry-restore.sh
 # Env (optional): IMAGE_TAG (40-hex tag of the api image; default the HEAD commit; built when missing),
@@ -16,7 +18,8 @@ RESTORE_PROJECT=aiad-restore # fixed in restore.sh
 NET="$SRC-net"
 S3_NAME="$SRC-s3"
 BUCKET=aiad-dry-run
-TENANT=dryrun
+TENANT=dryrun   # tenant A
+TENANT_B=dryrunb
 MOTO_IMAGE=motoserver/moto:latest
 IMAGE_TAG="${IMAGE_TAG:-$(git -C "$ROOT" rev-parse HEAD)}"
 REAL_DOCKER="$(command -v docker)"
@@ -80,12 +83,81 @@ SQL
 # shellcheck disable=SC2016
 export PSQL='PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" psql -At -v ON_ERROR_STOP=1 -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB"'
 
+# Owners, grants, default privileges and policies of the schemas agent, app, core, curated and raw, by name and not by OID.
+# The items of every ACL are sorted. Used on the source and, through the docker shim, on the restored database.
+cat >"$WORK/privileges.sql" <<'SQL'
+-- A NULL ACL and an ACL that equals the default (all rights for the owner) mean the same. pg_dump writes no GRANT for the
+-- second form, so both map to "-". t is the acldefault object type, o the owner.
+create function pg_temp.acl(a aclitem[], t "char", o oid) returns text language sql as
+  $$ select case when a is null or a = acldefault(t, o) then '-'
+       else (select string_agg(x::text, ',' order by x::text) from unnest(a) x) end $$;
+select line from (
+  select 'schema ' || nspname || ' owner=' || nspowner::regrole || ' acl=' || pg_temp.acl(nspacl, 'n'::"char", nspowner) as line
+    from pg_namespace where nspname in ('agent', 'app', 'core', 'curated', 'raw')
+  union all
+  select 'relation ' || relnamespace::regnamespace || '.' || relname || ' kind=' || relkind::text || ' owner=' || relowner::regrole
+      || ' acl=' || pg_temp.acl(relacl, (case relkind when 'S' then 's' else 'r' end)::"char", relowner) || ' rls=' || relrowsecurity || ' force=' || relforcerowsecurity
+    from pg_class where relnamespace::regnamespace::text in ('agent', 'app', 'core', 'curated', 'raw')
+      and relkind in ('r', 'p', 'v', 'm', 'S')
+  union all
+  select 'column ' || c.relnamespace::regnamespace || '.' || c.relname || '.' || a.attname || ' acl=' || pg_temp.acl(a.attacl, 'c'::"char", c.relowner)
+    from pg_attribute a join pg_class c on c.oid = a.attrelid
+    where c.relnamespace::regnamespace::text in ('agent', 'app', 'core', 'curated', 'raw') and a.attacl is not null and not a.attisdropped
+  union all
+  select 'function ' || p.oid::regprocedure || ' owner=' || proowner::regrole || ' acl=' || pg_temp.acl(proacl, 'f'::"char", proowner)
+    from pg_proc p where pronamespace::regnamespace::text in ('agent', 'app', 'core', 'curated', 'raw')
+  union all
+  select 'default ' || defaclrole::regrole || ' schema=' || coalesce(nullif(defaclnamespace::regnamespace::text, '-'), '-')
+      || ' type=' || defaclobjtype::text || ' acl=' || (select string_agg(x::text, ',' order by x::text) from unnest(defaclacl) x)
+    from pg_default_acl
+  union all
+  select 'policy ' || schemaname || '.' || tablename || ' ' || policyname || ' ' || permissive || ' roles=' || roles::text
+      || ' cmd=' || cmd || ' using=' || coalesce(qual, '-') || ' check=' || coalesce(with_check, '-')
+    from pg_policies where schemaname in ('agent', 'app', 'core', 'curated', 'raw')
+) t order by line;
+SQL
+# Tenant-isolation probe (REQ-066): as aiad_app with the settings of tenant A and the Management role, a curated view
+# returns "<rows of A> <rows of B>".
+PROBE_VIEW=curated.v_billable_ratio
+cat >"$WORK/probe.sql" <<SQL
+select count(*) filter (where tenant_id = '$TENANT') || ' ' || count(*) filter (where tenant_id = '$TENANT_B')
+from $PROBE_VIEW;
+SQL
+# Negative control: the same query, with the same settings, on a view that belongs to aiad_owner (BYPASSRLS). It must
+# return rows of tenant B. The transaction is rolled back.
+cat >"$WORK/control.sql" <<SQL
+begin;
+alter view $PROBE_VIEW owner to aiad_owner;
+set local app.tenant_id = '$TENANT';
+set local app.roles = 'management';
+$(cat "$WORK/probe.sql")
+rollback;
+SQL
+# The single quotes are on purpose: the variables expand inside the db container, not here.
+# shellcheck disable=SC2016
+export PSQL_APP='PGPASSWORD="$AIAD_APP_DB_PASSWORD" PGOPTIONS="-c app.tenant_id='"$TENANT"' -c app.roles=management" psql -Atq -v ON_ERROR_STOP=1 -h 127.0.0.1 -U aiad_app -d "$POSTGRES_DB"'
+# shellcheck disable=SC2016
+export PSQL_Q='PGPASSWORD="$AIAD_OWNER_DB_PASSWORD" psql -Atq -v ON_ERROR_STOP=1 -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB"'
+
+# Every check on a database, in one place: the source runs it as "source", the shim runs it as "restored".
+cat >"$WORK/check-db.sh" <<'CHECK'
+#!/usr/bin/env bash
+# Usage: check-db.sh <label> <compose project>
+label="$1" project="$2"
+d() { "$DRY_REAL_DOCKER" compose -p "$project" exec -T db sh -c "$1"; }
+d "$PSQL" <"$DRY_WORK/counts.sql" >"$DRY_WORK/$label.counts" || true
+d "$PSQL_Q" <"$DRY_WORK/privileges.sql" >"$DRY_WORK/$label.priv" || true
+d "$PSQL_APP" <"$DRY_WORK/probe.sql" >"$DRY_WORK/$label.probe" || true
+d "$PSQL_Q" <"$DRY_WORK/control.sql" >"$DRY_WORK/$label.control" || true
+CHECK
+
 # restore.sh deletes its project at exit, so the shim reads the restored counts just before `down -v`.
 # It also records the alert mail of backup.sh, so that no real mail leaves this machine.
 cat >"$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
+export MSYS_NO_PATHCONV=1 # Git Bash on Windows must not rewrite container paths such as /var/lib/aiad/uploads
 if [[ "$*" == "compose -p aiad-restore down"* && ! -e "$DRY_WORK/restored.counts" ]]; then
-  "$DRY_REAL_DOCKER" compose -p aiad-restore exec -T db sh -c "$PSQL" <"$DRY_WORK/counts.sql" >"$DRY_WORK/restored.counts" || true
+  bash "$DRY_WORK/check-db.sh" restored aiad-restore
 fi
 exec "$DRY_REAL_DOCKER" "$@"
 SHIM
@@ -105,10 +177,20 @@ dc run --rm migrate >&2
 # The api healthcheck is not needed here (it can time out on a busy machine): only exec into the container.
 dc up -d api >&2
 dc exec -T db sh -c "$PSQL" <<<"insert into app.tenant (tenant_id, display_name, status) values ('$TENANT', 'Dry run', 'onboarding');" >/dev/null
-dc exec -T api aiad seed-synthetic --tenant "$TENANT" --months 2 | tail -n 3
+dc exec -T db sh -c "$PSQL" <<<"insert into app.tenant (tenant_id, display_name, status) values ('$TENANT_B', 'Dry run B', 'onboarding');" >/dev/null
+for t in "$TENANT" "$TENANT_B"; do
+  dc exec -T api aiad seed-synthetic --tenant "$t" --months 2 | tail -n 3
+done
+# The seed fills core only. The worker would fill the curated aggregates; aiad_owner (BYPASSRLS) does the same insert here.
+dc exec -T db sh -c "$PSQL" >/dev/null <<'SQL'
+INSERT INTO curated.agg_hours_daily (tenant_id, day, person_id, project_id, booked_hours, billable_hours)
+SELECT tenant_id, entry_date, person_id, project_id, sum(hours), COALESCE(sum(hours) FILTER (WHERE billable), 0)
+FROM core.time_entry GROUP BY tenant_id, entry_date, person_id, project_id;
+SQL
 dc exec -T api sh -c 'echo "synthetic upload" > /var/lib/aiad/uploads/dry-run.txt'
-dc exec -T db sh -c "$PSQL" <"$WORK/counts.sql" >"$WORK/source.counts"
+bash "$WORK/check-db.sh" source "$SRC"
 src_tables="$(dc exec -T db sh -c "$PSQL" <<<"select count(*) from information_schema.tables where table_schema in ('app','core');")"
+[[ -s "$WORK/source.priv" && -s "$WORK/source.probe" ]] || die "the checks on the source database gave no result"
 [[ $(wc -l <"$WORK/source.counts") -gt 3 ]] || die "the source has too few tables"
 awk '$1 ~ /^core\./ {n += $2} END {exit n > 0 ? 0 : 1}' "$WORK/source.counts" || die "the synthetic seed wrote no core rows"
 say "source: $(wc -l <"$WORK/source.counts") tables in app, core and raw"
@@ -155,8 +237,17 @@ bash deploy/restore.sh "$stamp" >"$WORK/restore.json" 2>"$WORK/restore.err" || {
 json="$(tail -n 1 "$WORK/restore.json")"
 say "restore JSON: $json"
 [[ -s "$WORK/restored.counts" ]] || die "no counts were read from the restored database"
+diff "$WORK/source.priv" "$WORK/restored.priv" >"$WORK/priv.diff" || { cat "$WORK/priv.diff" >&2; die "owners, grants, default privileges or policies differ"; }
+[[ -s "$WORK/restored.priv" ]] || die "no privileges were read from the restored database"
 diff "$WORK/source.counts" "$WORK/restored.counts" >"$WORK/counts.diff" || { cat "$WORK/counts.diff" >&2; die "table list or row counts differ"; }
 [[ "$json" == *"\"tables\":$src_tables,"* ]] || die "restore.sh counted a different number of tables than the source ($src_tables)"
 [[ "$json" == *'"uploadFiles":1,'* ]] || die "restore.sh found a different number of upload files"
 say "restored: $(wc -l <"$WORK/restored.counts") tables in app, core and raw, table list and row counts equal the source"
+say "privileges: $(wc -l <"$WORK/restored.priv") owner, grant, default privilege and policy lines (agent, app, core, curated, raw) equal the source"
+read -r rows_a rows_b <"$WORK/restored.probe" || true
+[[ ${rows_a:-0} -gt 0 && ${rows_b:-x} == 0 ]] || die "isolation probe on $PROBE_VIEW: tenant A rows=${rows_a:-none}, tenant B rows=${rows_b:-none}; expected A>0 and B=0"
+say "probe: as aiad_app on $PROBE_VIEW, $rows_a rows of tenant A and $rows_b rows of tenant B"
+read -r ctl_a ctl_b <"$WORK/restored.control" || true
+[[ ${ctl_a:-0} -gt 0 && ${ctl_b:-0} -gt 0 ]] || die "negative control: the view owned by aiad_owner showed tenant A rows=${ctl_a:-none}, tenant B rows=${ctl_b:-none}; the probe cannot fail"
+say "negative control: with the view owned by aiad_owner the same query returns $ctl_a rows of tenant A and $ctl_b rows of tenant B"
 say "PASS"

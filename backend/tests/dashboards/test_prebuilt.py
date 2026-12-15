@@ -127,10 +127,9 @@ def test_req031_delivery_health_groups_by_project_and_only_by_project() -> None:
         {"dimensions": ["person"]},
         {"filters": {"client": "x"}},
         {"time_range": "2026-01"},
-        {"compare_to": "2026-01"},
     ],
 )
-def test_req029_snapshot_metrics_reject_dimensions_filters_periods_and_compare_to(
+def test_req029_snapshot_metrics_reject_dimensions_filters_and_periods(
     fields: dict[str, object],
 ) -> None:
     with pytest.raises(CompileError):

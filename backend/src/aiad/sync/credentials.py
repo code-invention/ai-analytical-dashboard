@@ -60,13 +60,21 @@ def unseal(key: bytes, tenant_id: str, source: str, blob: bytes) -> dict[str, st
 
 
 async def save_credentials(
-    session: AsyncSession, key: bytes, tenant_id: str, source: str, values: Mapping[str, str]
+    session: AsyncSession,
+    key: bytes,
+    tenant_id: str,
+    source: str,
+    values: Mapping[str, str],
+    kind: str = "api_key",
 ) -> None:
+    """Store one access per source: a new save replaces the old one, whatever its kind."""
     blob = seal(key, tenant_id, source, values)
-    stmt = insert(ConnectorCredential).values(tenant_id=tenant_id, source=source, ciphertext=blob)
+    stmt = insert(ConnectorCredential).values(
+        tenant_id=tenant_id, source=source, ciphertext=blob, kind=kind
+    )
     stmt = stmt.on_conflict_do_update(
         index_elements=["tenant_id", "source"],
-        set_={"ciphertext": blob, "updated_at": func.now()},
+        set_={"ciphertext": blob, "kind": kind, "updated_at": func.now()},
     )
     await session.execute(stmt)
 

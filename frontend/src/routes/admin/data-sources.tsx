@@ -12,8 +12,25 @@ function DataSourcesPage() {
   return <DataSources tenantId={me.data.activeTenant.id} />;
 }
 
+// The Notion sign-in returns here with these values (the API sets them; nothing else is read from the URL).
+export interface DataSourcesSearch {
+  connect?: 'teamos';
+  step?: 1 | 2;
+  oauth?: 'stopped' | 'failed';
+}
+
+export function validateDataSourcesSearch(search: Record<string, unknown>): DataSourcesSearch {
+  const step = Number(search.step);
+  return {
+    connect: search.connect === 'teamos' ? 'teamos' : undefined,
+    step: step === 1 || step === 2 ? step : undefined,
+    oauth: search.oauth === 'stopped' || search.oauth === 'failed' ? search.oauth : undefined,
+  };
+}
+
 export const dataSourcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/data-sources',
+  validateSearch: validateDataSourcesSearch,
   component: DataSourcesPage,
 });

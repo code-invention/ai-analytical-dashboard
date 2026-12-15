@@ -2,7 +2,7 @@
 key: AIAD-212
 type: task
 title: Build the onboarding checklist screen
-status: backlog
+status: ready
 parent: AIAD-97
 labels:
   - frontend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-212.md](../../tasks/AIAD-212.md) · Requirements: REQ-08
 ## Log
 - 2026-11-10 (planner): created
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q6 (a): stays in sprint 3. Planner: scope widened with the checklist links and the Data sources page block (REQ-085, REQ-088); estimate S to M.
+- 2026-12-10 (orchestrator): backlog -> ready (dependencies done)

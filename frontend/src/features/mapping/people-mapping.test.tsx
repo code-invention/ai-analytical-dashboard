@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
 
 // jsdom has no showModal and close; the real one moves the focus into the dialog.
 beforeAll(() => {
@@ -17,6 +18,11 @@ beforeAll(() => {
   };
 });
 afterEach(() => vi.unstubAllGlobals());
+
+// After the dialog stub above: the warm-up opens the dialog once.
+warmUpApp('/admin/mapping/people', () => fakeApi(), async () => {
+  await openFor(userEvent.setup(), 'Grace Example');
+});
 
 interface Options {
   roles?: string[];
@@ -203,4 +209,17 @@ it('[REQ-018] shows a generic error for a failed save (500) without marking the 
   expect(await within(dialog).findByText('The change failed. Try again.')).toBeInTheDocument();
   expect(within(dialog).getByLabelText('Jira ID')).not.toHaveAttribute('aria-invalid');
   expect(dialog).toHaveAttribute('open');
+});
+
+it('[REQ-076] the table header uses the Artifact style and the stale banner uses the Alert shape', async () => {
+  fakeApi({ put: 404 });
+  const user = userEvent.setup();
+  renderPage();
+  const table = await screen.findByRole('table', { name: 'People with an identity in fewer than two sources' });
+  expect(within(table).getAllByRole('columnheader')[0]).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  const dialog = await openFor(user, 'Grace Example');
+  await user.type(within(dialog).getByLabelText('Jira ID'), 'j-1');
+  await user.click(within(dialog).getByRole('button', { name: 'Save identities' }));
+  const banner = (await screen.findByText(/does not exist anymore/)).closest('p');
+  expect(banner).toHaveClass('rounded-lg', 'p-4', 'gap-3');
 });

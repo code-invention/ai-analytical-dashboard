@@ -166,7 +166,12 @@ def test_req_061_req_074_restore_reports_duration_and_removes_project(env):
     assert '"durationSeconds":' in result.stdout and '"backupAgeHours":' in result.stdout and '"uploadFiles":1' in result.stdout and '"tables":12' in result.stdout
     assert Path(env["STUB_DIR"], "restored").read_text() == PLAIN_DUMP
     log = Path(env["STUB_LOG"]).read_text()
-    assert "pg_restore -h 127.0.0.1 -U aiad_owner -d \"$POSTGRES_DB\" --exit-on-error --no-comments" in log
+    # Two runs of one command line: the schemas first, then the rest (AIAD-458). No superuser, no --no-owner.
+    assert log.count('pg_restore -h 127.0.0.1 -U aiad_owner -d "$POSTGRES_DB" --exit-on-error --no-comments -L "/tmp/$list.list" /tmp/db.dump') == 1
+    assert 'for list in schemas rest; do' in log
+    assert "pg_restore -l /tmp/db.dump" in log
+    assert "--no-owner" not in log and "POSTGRES_USER" not in log and "POSTGRES_PASSWORD" not in log
+    assert 'PGPASSWORD="$AIAD_OWNER_DB_PASSWORD"' in log and "synthetic-secret" not in log
     assert "compose -p aiad-restore up -d --wait db" in log
     assert "compose -p aiad-restore down -v" in log
 

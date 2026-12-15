@@ -16,6 +16,7 @@ from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.uploads.confirm import router as confirm_router
+from aiad.uploads.datasets import router as datasets_router
 from aiad.uploads.sniff import RejectedFileError, sniff_file
 from aiad.uploads.storage import (
     TooLargeError,
@@ -28,6 +29,7 @@ from aiad.uploads.stream import BadMultipartError, FilePartReader, boundary_of
 
 router = APIRouter(tags=["uploads"])
 router.include_router(confirm_router)
+router.include_router(datasets_router)
 
 PATH = "/api/uploads"
 # Room for the form fields and the multipart framing around the file.

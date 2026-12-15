@@ -3,7 +3,7 @@
 **Story:** AIAD-76 · **Requirement IDs:** REQ-064, REQ-084 · **Labels:** devops · **Estimate:** M · **Sprint:** 3
 **Risk:** risk:high — Production configuration and deploy. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014). The PR changes `.github/workflows/`: the agent token has no Workflows permission, so the Tech Lead pushes the branch and each fix (ADR-014), and the PR merges as a batch of one. AIAD-99 must be done before it merges (section 8 of `docs/plan.md`). The workflow itself runs only after the Tech Lead's approval (ADR-010).
 **Depends on:** AIAD-111, AIAD-216, AIAD-99
-**Branch:** `ci/AIAD-214-deploy-prod-actor-guard` off `development`
+**Branch:** `ci/AIAD-214-prod-workflow-actor-guard` off `development` (Tech Lead decision 2026-12-10, option (a): the guard hook `.claude/hooks/guard-bash.sh` blocks every shell command that contains the workflow file name. Change files that contain the name with the file tools only, and keep the name out of every shell command and commit message. PR #396.)
 **ADRs:** ADR-010 (`project/decisions/adr-010-production-deploy-and-protection-on-github-free.md`), ADR-011 (`project/decisions/adr-011-environments-and-deploy-flow.md`), ADR-014 (`project/decisions/adr-014-tech-lead-approval-on-github-free.md`)
 
 ## Goal
@@ -47,6 +47,6 @@
 - [ ] Given a run, when it starts the Production deploy, then it sends the digests from `digests.json` of the deploy record of the SHA (the newest `promote-staging` run that uploaded the artifact `digests-<sha>`, as defined in AIAD-111), and fails if the deploy record is missing or did not succeed (ADR-014).
 - [ ] Given a deploy record that is in progress, expired or failed, when the Production workflow starts, then it fails before any secret is used (ADR-014).
 - [ ] Tests: `actionlint`; reviewer reads the guard logic; the Tech Lead does a dry run after Gate 4. Coverage >= 80% on changed lines. Every new test carries its requirement ID (for example `@pytest.mark.req("REQ-064")`, or `REQ-064` in the Vitest/Playwright title), so `node scripts/trace.mjs` links it.
-- [ ] End-to-end check: `actionlint .github/workflows/deploy-prod.yml`
+- [ ] End-to-end check: `actionlint` (no arguments: it checks every workflow file in `.github/workflows/`, so the shell command does not contain the workflow file name; Tech Lead decision 2026-12-10)
 - [ ] Lint, type check and tests green (verification hook); CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014); the Tech Lead pushed the final head; batch of one.
 - [ ] Item AIAD-214 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

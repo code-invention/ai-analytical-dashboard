@@ -28,7 +28,7 @@ _NEWEST = text(
 )
 
 
-async def _state(session: AsyncSession, tenant: str) -> State:
+async def dashboard_state(session: AsyncSession, tenant: str) -> State:
     if (await session.scalar(_COUNT) or 0) >= PREBUILT_COUNT:
         return "created"
     newest = await session.scalar(_NEWEST, {"t": tenant, "kind": KIND})
@@ -39,7 +39,7 @@ async def _state(session: AsyncSession, tenant: str) -> State:
 
 @router.get("")
 async def get_state(context: AdminContext, session: TenantSession) -> dict[str, Any]:
-    return {"state": await _state(session, context.tenant_id)}
+    return {"state": await dashboard_state(session, context.tenant_id)}
 
 
 @router.post("/retry", status_code=status.HTTP_202_ACCEPTED)

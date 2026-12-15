@@ -31,6 +31,7 @@ from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
 from aiad.sync.http import SOURCE_HOSTS, SourceClient
+from aiad.sync.oauth_tokens import NotionOAuthClient, refresh_stored_token
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
@@ -57,6 +58,8 @@ class ConnectorSetup:
     # A test-connection needs no database IDs; a sync does.
     for_sync: bool = True
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None
+    # OAuth access: gives a new bearer token after a 401 (AIAD-384).
+    refresh_bearer: Callable[[], Awaitable[str]] | None = None
 
 
 # A connector module registers one factory per source; the context manager closes its client.
@@ -70,7 +73,7 @@ def fixed_base_url(source: str) -> str | None:
 
 
 def _secret(setup: ConnectorSetup) -> str:
-    secret = setup.credentials.get("secret")
+    secret = setup.credentials.get("secret") or setup.credentials.get("access_token")
     if not secret:
         raise CredentialError("stored credentials have no secret")
     return secret
@@ -118,6 +121,7 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         post_allowlist=POST_ALLOWLIST,
         headers=headers,
         on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
     ) as client:
         yield TeamOsConnector(
             client,
@@ -176,6 +180,7 @@ async def _open(
     setup: tuple[str, str, Mapping[str, str], Mapping[str, Any]],
     load_excluded: Callable[[], Awaitable[Collection[str]]],
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
+    refresh_bearer: Callable[[], Awaitable[str]] | None = None,
 ) -> AsyncIterator[Connector]:
     """The build step after the credential read; the worker and the agent share it."""
     tenant_id, source, credentials, config = setup
@@ -195,6 +200,7 @@ async def _open(
         config,
         load_excluded,
         on_budget=on_budget,
+        refresh_bearer=refresh_bearer,
     )
     async with factory(connector_setup) as connector:
         yield connector
@@ -228,7 +234,11 @@ class _BudgetSaver:
 
 
 def make_open_connector(
-    engine: AsyncEngine, settings: Settings, *, monotonic: Callable[[], float] = time.monotonic
+    engine: AsyncEngine,
+    settings: Settings,
+    *,
+    monotonic: Callable[[], float] = time.monotonic,
+    oauth_client: NotionOAuthClient | None = None,
 ) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
@@ -252,6 +262,15 @@ def make_open_connector(
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
         setup = (tenant_id, source, credentials, config)
+        refresh_bearer: Callable[[], Awaitable[str]] | None = None
+        if "refresh_token" in credentials:  # OAuth access (AIAD-384)
+            in_use = credentials["access_token"]
+            client = oauth_client or NotionOAuthClient(settings)
+
+            async def refresh() -> str:
+                return await refresh_stored_token(engine, key, client, tenant_id, in_use)
+
+            refresh_bearer = refresh
         saver = _BudgetSaver(engine, tenant_id, source, monotonic)
         try:
             async with _open(
@@ -260,6 +279,7 @@ def make_open_connector(
                 setup,
                 lambda: load_excluded_pages(engine, tenant_id),
                 saver.on_budget,
+                refresh_bearer,
             ) as connector:
                 yield connector
         finally:

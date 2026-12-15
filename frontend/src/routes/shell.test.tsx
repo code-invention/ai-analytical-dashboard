@@ -142,7 +142,7 @@ async function renderAt(path: string, roles = ["management"]) {
 }
 
 describe("sidebar", () => {
-  it("[REQ-083] lists the seven pages for Management and marks only the current one", async () => {
+  it("[REQ-083] lists the eight pages for Management and marks only the current one", async () => {
     await renderAt("/metrics");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -153,6 +153,7 @@ describe("sidebar", () => {
       "Metrics",
       "Chat",
       "Clients",
+      "Upload data",
     ]);
     const current = within(nav).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
     expect(current.map((l) => l.textContent)).toEqual(["Metrics"]);
@@ -267,7 +268,7 @@ describe("failed sign-out", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
     await user.click(screen.getByRole("button", { name: "Account menu" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
-    const alert = await screen.findByRole("alert");
+    const alert = await within(screen.getByRole("banner")).findByRole("alert");
     expect(alert).toHaveTextContent("Could not sign out");
     expect(within(screen.getByRole("menu")).queryByRole("alert")).not.toBeInTheDocument();
     const results = await axe(screen.getByRole("menu").parentElement as HTMLElement);

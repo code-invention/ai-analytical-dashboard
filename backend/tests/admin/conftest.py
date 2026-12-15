@@ -25,7 +25,26 @@ def clean_rows(migrated_url: str) -> Iterator[None]:  # noqa: F811
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.audit_event WHERE step_type = 'admin_change'"))
+        # The seed state of the two tenants that are still onboarding (AIAD-211).
+        conn.execute(
+            text("DELETE FROM app.onboarding_checklist WHERE tenant_id <> 'code-invention'")
+        )
+        conn.execute(
+            text("DELETE FROM app.tenant_group_map WHERE group_object_id LIKE 'synthetic-%'")
+        )
+        conn.execute(
+            text("UPDATE app.tenant SET status = 'onboarding' WHERE tenant_id IN (:a, :b)"),
+            {"a": "ew-tec", "b": "futurebrains"},
+        )
         conn.execute(text("DELETE FROM app.connector_credential"))
+        conn.execute(text("DELETE FROM app.sync_run WHERE tenant_id = 'ew-tec'"))
+        # The unlinked TeamOS record of the reviewClients test (test_onboarding.py).
+        conn.execute(
+            text(
+                "DELETE FROM core.client"
+                " WHERE tenant_id = 'ew-tec' AND source = 'notion' AND source_id = 't-1'"
+            )
+        )
         conn.execute(text("DELETE FROM app.excluded_page"))
         conn.execute(text("DELETE FROM app.job WHERE kind LIKE 'sync.%'"))
         conn.execute(

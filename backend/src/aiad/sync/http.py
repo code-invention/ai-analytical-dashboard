@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from aiad.sync.budget import BudgetSnapshot, RequestBudget
+from aiad.sync.oauth_tokens import SourceAccessEnded
 
 # Exact host, or "*.suffix" for any subdomain.
 SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
@@ -102,8 +103,11 @@ class SourceClient:
         post_allowlist: Collection[str] = (),
         headers: Mapping[str, str] | None = None,
         on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
+        refresh_bearer: Callable[[], Awaitable[str]] | None = None,
     ) -> None:
         self.source = source
+        self._refresh_bearer = refresh_bearer
+        self._refreshed = False
         self._budget = budget
         self._post_allowlist = frozenset(post_allowlist)
         self._on_budget = on_budget
@@ -129,10 +133,20 @@ class SourceClient:
             raise ForbiddenMethodError(f"{method} {path} is not allowed on source clients")
         if not path.startswith("/") or path.startswith("//"):
             raise ValueError("path must be relative to the base URL and start with one '/'")
-        for _ in range(MAX_RETRIES + 1):
+        attempts = 0
+        # The refresh after a 401 is no retry: it does not use one of the 429 attempts.
+        while attempts <= MAX_RETRIES:
             await self._budget.acquire()
             response = await self._http.request(method, path, **kwargs)
             self._observe(response)
+            if response.status_code == 401 and self._refresh_bearer is not None:
+                # OAuth access (AIAD-384): refresh once, send the call again once.
+                refresh, self._refresh_bearer = self._refresh_bearer, None
+                self._http.headers["Authorization"] = f"Bearer {await refresh()}"
+                self._refreshed = True
+                continue
+            if response.status_code == 401 and self._refreshed:
+                raise SourceAccessEnded("the source refused the access after a refresh")
             if response.status_code != 429:
                 await self._report()
                 return response
@@ -142,6 +156,7 @@ class SourceClient:
             await self._report()
             await self._budget.pause(delay)
             await self._report()
+            attempts += 1
         raise RateLimitedError(f"{self.source} still answers 429 after {MAX_RETRIES} retries")
 
     def _observe(self, response: httpx.Response) -> None:

@@ -5,6 +5,9 @@ import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { warmUpApp } from '@/test-warmup';
+
+warmUpApp('/clients');
 
 afterEach(() => {
   vi.useRealTimers();
@@ -142,7 +145,7 @@ it('[REQ-076] shows an error state with a retry button', async () => {
   let fail = true;
   stub(() => (fail ? new Response(null, { status: 500 }) : Response.json(clients(1))));
   renderAt('/clients');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the clients.');
+  expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load the clients.');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('link', { name: 'Client 1 GmbH' })).toBeInTheDocument();
