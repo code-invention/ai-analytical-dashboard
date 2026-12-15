@@ -96,11 +96,11 @@ Effect: an import with at least one new page queues one TeamOS reconcile job for
 
 ```
 docker compose run --rm migrate aiad moco-areas show <tenant>
-docker compose run --rm migrate aiad moco-areas set <tenant> --on <areas> --off <areas>
+docker compose run --rm migrate aiad moco-areas set <tenant> [--on <areas>] [--off <areas>]
 ```
 
 - `show` lists every MOCO area with `on` or `off`. The default is `on` for `users`, `absences` and `time_entries` only.
-- `set` takes area names with commas between them. Run it only after a Management decision and a reviewed change (OQ-47).
+- `set` takes area names with commas between them. Give `--on`, `--off` or both. Run it only after a Management decision and a reviewed change (OQ-47).
 - The next MOCO run of that tenant uses the new state. Other tenants do not change.
 - An area that is switched off is not fetched again. The stored records stay.
-- Exit `1`: an unknown tenant or area. Nothing is written. Exit `2`: an empty tenant or a missing argument.
+- Exit `1`: an unknown tenant or area, no `--on` and no `--off`, the same area in both lists, or a tenant configuration that cannot be read. Nothing is written. Exit `2`: an empty tenant or a missing argument.

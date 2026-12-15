@@ -37,7 +37,7 @@ The command needs the bucket permission `s3:GetBucketLocation`. The scripts do n
 
 The values that count as EU:
 
-- AWS: a `LocationConstraint` that starts with `eu-`. A `null` value means `us-east-1`, which is not EU.
+- AWS: a `LocationConstraint` that starts with `eu-`. The old value `EU` means `eu-west-1` (Ireland), which is in the EU. A `null` value means `us-east-1`, which is not EU.
 - Another S3 provider: only the EU region names in its own documentation.
 
 The `eu-` prefix alone is not enough: `eu-west-2` (London) and `eu-central-2` (Zurich) start with `eu-` but are not in an EU member state. Check the region name against the EU member states before you record it.

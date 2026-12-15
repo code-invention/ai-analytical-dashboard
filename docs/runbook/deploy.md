@@ -115,6 +115,8 @@ sudo -u deploy-dev env IMAGE_TAG=<sha> docker compose up -d
 sudo -u deploy-dev env IMAGE_TAG=<sha> docker compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/health && echo healthy
 ```
 
+The `api` service needs some time to start. If the last command does not print `healthy`, run it again every few seconds for about 60 seconds. `deploy.sh` waits in the same way. Only after that time does the rollback count as failed.
+
 Case B works only when the older code runs on the new schema. The architecture asks for this (expand and contract, section 11), but no check proves it. Read each new migration first. Do not run a downgrade: it can delete data.
 
 After a rollback:
