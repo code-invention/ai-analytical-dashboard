@@ -622,7 +622,7 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 - Migrations (`backend/migrations/env.py`) read `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME` and `AIAD_OWNER_DB_PASSWORD`.
 - The evaluation CLI reads `EVAL_CASES_DIR`. The tests read `AIAD_TEST_DATABASE_URL` (S).
 
-**GitHub repository secrets (deploy only):** `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_DEPLOY_KEY_PROD`, `AIAD_HOST`, `AIAD_KNOWN_HOSTS`, later `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS` (all S). `CLAUDE_CODE_OAUTH_TOKEN` already exists.
+**GitHub repository secrets (deploy only):** `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_DEPLOY_KEY_PROD`, `AIAD_HOST`, `AIAD_KNOWN_HOSTS`, later `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`, `AIAD_PROD_URL` (all S). The Production secrets come only after AIAD-99 is done (ADR-014). `CLAUDE_CODE_OAUTH_TOKEN` already exists.
 
 ## 13. Proposed defaults for Gate 2 open questions
 
