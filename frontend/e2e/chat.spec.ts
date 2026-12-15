@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'csrf' } }));
   await page.route('**/api/query', (route) =>
     route.fulfill({
-      json: { results: [{ widgetId: 'chat', columns: ['team', 'hours'], rows: [['Alpha', 120]] }] },
+      json: { results: [{ widgetId: 'chat', columns: [{ name: 'team', type: 'text' }, { name: 'hours', type: 'number' }], rows: [['Alpha', 120]] }] },
     }),
   );
   await page.route('**/api/chat/sessions', (route) =>
