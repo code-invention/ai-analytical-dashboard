@@ -3,7 +3,7 @@ key: AIAD-483
 type: bug
 title: Chat answer with a widget blanks the whole app when the API returns
   columns as objects
-status: in_progress
+status: in_review
 parent: AIAD-47
 labels:
   - frontend
@@ -30,3 +30,4 @@ Linked story: AIAD-47, requirements: REQ-035, REQ-042, REQ-076
 - 2026-12-15: PR #418 review: parent changed to AIAD-47 (main requirement REQ-035), severity raised from major to critical.
 - 2026-12-15: backlog -> in_progress
 - 2026-12-15: Tech Lead 2026-12-15 (main session): fix it now. Brief added: docs/tasks/AIAD-483.md. Root cause: ChatWidget passed the API result to the renderer without the conversion that the dashboards use; both now use frontend/src/widgets/query-result.ts.
+- 2026-12-15: in_progress -> in_review
