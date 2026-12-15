@@ -2,7 +2,7 @@
 key: AIAD-212
 type: task
 title: Build the onboarding checklist screen
-status: in_progress
+status: in_review
 parent: AIAD-97
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: M
 rank: 3220
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/413
 ---
 ## Goal
 Admins see and complete the checklist per tenant; incomplete items show in text and block the connector screen with an explanation.
@@ -32,3 +33,4 @@ Brief: [docs/tasks/AIAD-212.md](../../tasks/AIAD-212.md) · Requirements: REQ-08
 - 2026-12-07 (planner): Tech Lead 2026-12-07 via main session: Q6 (a): stays in sprint 3. Planner: scope widened with the checklist links and the Data sources page block (REQ-085, REQ-088); estimate S to M.
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-15 (orchestrator): ready -> in_progress
+- 2026-12-15 (frontend-engineer): in_progress -> in_review
