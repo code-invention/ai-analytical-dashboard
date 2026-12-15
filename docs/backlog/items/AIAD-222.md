@@ -3,7 +3,7 @@ key: AIAD-222
 type: task
 title: "Write the operations runbook: deploy, rollback, backup and restore,
   alerts, onboarding"
-status: ready
+status: in_progress
 parent: AIAD-77
 labels:
   - docs
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 - 2026-12-09 (planner): Brief: the EU-region check command for the backup bucket in docs/runbook/backup-restore.md is added to the scope (PR #329 review, finding 1).
 - 2026-12-09 (planner): REQ-079 added to the brief header and the item, because the Done when cites it for the EU-region check (PR #345 review, finding 4).
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-15 (orchestrator): ready -> in_progress

@@ -25,6 +25,19 @@ Copy `deploy/backup.sh` and `deploy/restore.sh` to `/opt/stacks/aiad-prod/` (own
 
 Check the bucket region once at install and after every change of the target. It must be an EU region. Write the region in the install record.
 
+Run this command to read the region. When `BACKUP_ENDPOINT_URL` is set, add `--endpoint-url "$BACKUP_ENDPOINT_URL"`:
+
+```
+aws s3api get-bucket-location --bucket <bucket>
+```
+
+The values that count as EU:
+
+- AWS: a `LocationConstraint` that starts with `eu-`. A `null` value means `us-east-1`, which is not EU.
+- Another S3 provider: only the EU region names in its own documentation.
+
+The `eu-` prefix alone is not enough: `eu-west-2` (London) and `eu-central-2` (Zurich) start with `eu-` but are not in an EU member state. Check the region name against the EU member states before you record it.
+
 ## Nightly backup
 
 `deploy/backup.sh` runs from the Production stack folder (`AIAD_STACK_DIR`, default `/opt/stacks/aiad-prod`). Example cron line:
@@ -59,10 +72,20 @@ BACKUP_IDENTITY_FILE=/path/to/age-identity.txt ./restore.sh 20261208
    - The restore needs no superuser and no new credential. `aiad_owner` uses its password inside the `db` container. The password is not on a command line.
    - `--no-comments` stays, because `COMMENT ON EXTENSION` needs a superuser.
    - The plain dump exists only in `/tmp` of the temporary `db` container. The script deletes it with the project.
-4. It prints one JSON line with `backup`, `tables`, `uploadFiles` and `durationSeconds`. Record that line, the bucket region and the backup age (`backupAgeHours`) in the monthly restore record.
+4. It prints one JSON line with `backup`, `tables`, `uploadFiles`, `backupAgeHours` and `durationSeconds`. Record that line and the bucket region in the monthly restore record.
 5. It always deletes the project and its volumes at the end.
 
 The restore passes REQ-074 when the backup is at most 24 hours old and `durationSeconds` is inside one business day.
+The script does not check these two limits. IT Operations checks them by hand and records the result.
+`durationSeconds` covers the download, the restore and the checks. It does not cover the start of the application.
+
+## What this restore does not do
+
+`restore.sh` is a test. It restores into the temporary project `aiad-restore` and always deletes it. It never changes the Production database or the uploads volume.
+
+The repository has no script and no tested procedure that restores a backup into the live Production stack. This is an open item for REQ-074. IT Operations must not treat a passed restore test as a tested recovery.
+
+The test reads `compose.yaml` and `.env` from the stack folder (`/opt/stacks/aiad-prod`). After the loss of the VM, IT Operations first needs its own backup of `.env`. `CREDENTIALS_ENCRYPTION_KEY` is in that file and is not in the dump. Without it, the stored source credentials are unreadable.
 
 ## Dry run on a test machine (AIAD-444)
 
