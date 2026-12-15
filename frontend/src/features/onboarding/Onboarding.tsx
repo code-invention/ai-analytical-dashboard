@@ -15,8 +15,8 @@ import { itemLink } from './links';
 import { onboardingStrings as s } from './strings';
 
 const SOURCES = Object.keys(s.sourceNames) as PlannedSource[];
-// Same shape check as the API field: one "@", no spaces, a dot in the domain.
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The same pattern as the API (onboarding.py _EMAIL), so the field shows the error and not a generic 422.
+const EMAIL = /^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$/;
 
 function ItemRow({ item }: { item: ChecklistItem }) {
   const text = s.items[item.key];
@@ -190,10 +190,15 @@ export function Onboarding({ tenantId }: { tenantId: string }) {
       )}
       {data && (
         <>
-          {open ? (
-            <Alert className="mb-6" status="warning" icon={<CircleAlert className="size-5" />} title={data.status === 'live' ? s.statusLiveOpen : s.statusOnboarding} />
-          ) : (
+          {data.status === 'live' && !open ? (
             <Alert className="mb-6" status="success" icon={<Info className="size-5" />} title={s.statusLive} />
+          ) : (
+            <Alert
+              className="mb-6"
+              status="warning"
+              icon={<CircleAlert className="size-5" />}
+              title={data.status === 'live' ? s.statusLiveOpen : open ? s.statusOnboarding : s.statusSaveOnce}
+            />
           )}
           <Card className="mb-6" compact>
             <h2 className="mb-3 text-heading-3 text-text-primary">{s.setupHeading}</h2>

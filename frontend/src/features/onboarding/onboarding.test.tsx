@@ -93,7 +93,8 @@ it('[REQ-085] an open data step links to its own route and ignores the href of t
   expect(await hrefs('Go to: Connect the sources')).toBe('/admin/data-sources');
   expect(await hrefs('Go to: Run the first import')).toBe('/admin/data-sources');
   expect(await hrefs('Go to: Standard dashboards')).toBe('/admin/data-sources');
-  expect(await hrefs('Go to: Review clients')).toBe('/admin/data-sources/teamos/review-clients');
+  // Each card on the Data sources page has its own review link, so a HubSpot-only tenant lands on a useful page.
+  expect(await hrefs('Go to: Review clients')).toBe('/admin/data-sources');
   expect(document.querySelector('a[href*="trap"]')).toBeNull();
 });
 
@@ -107,7 +108,14 @@ it('[REQ-085] a done data step has no link', async () => {
 it('[REQ-085] a live tenant with open items says so', async () => {
   fakeApi({ checklist: checklist(['sources'], { status: 'live' }) });
   renderPage();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Your workspace is live. Some setup items are still open');
+  expect(await screen.findByRole('alert')).toHaveTextContent('AIAD withholds new connections');
+});
+
+it('[REQ-085] with every item done and the status still onboarding, the page asks for one Save and does not say live', async () => {
+  fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }) });
+  renderPage();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Press Save once to finish setup');
+  expect(screen.queryByText('Setup is complete. Your workspace is live.')).toBeNull();
 });
 
 it('[REQ-085] saves the contact, the sources and the review, then says the tenant is live', async () => {
@@ -138,6 +146,16 @@ it('[REQ-085] an invalid email is not sent and the field says why', async () => 
   const field = screen.getByLabelText('Contact email');
   expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(field).toHaveAccessibleDescription(/valid email address/);
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+});
+
+it.each(['a@.example.test', 'a@example..test', `${'a'.repeat(65)}@example.test`])('[REQ-085] the email %s is not sent: the field shows the error', async (value) => {
+  const user = userEvent.setup();
+  const fetchMock = fakeApi();
+  renderPage();
+  await user.type(await screen.findByLabelText('Contact email'), value);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getByLabelText('Contact email')).toHaveAttribute('aria-invalid', 'true');
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 });
 
@@ -173,6 +191,31 @@ it('[REQ-088] with an open item the Data sources page names it, links to the che
   expect(await screen.findByText('Finish these setup items first: Name a contact, Map the Entra groups.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open the onboarding checklist' })).toHaveAttribute('href', '/admin/onboarding');
   await screen.findByRole('heading', { level: 2, name: 'MOCO' });
+  expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
+});
+
+it('[REQ-085] with every item done and the status still onboarding, Data sources offers no Connect and says to press Save once', async () => {
+  fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }) });
+  renderPage('/admin/data-sources');
+  expect(await screen.findByText(/Press Save once on the onboarding checklist/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open the onboarding checklist' })).toHaveAttribute('href', '/admin/onboarding');
+  await screen.findByRole('heading', { level: 2, name: 'MOCO' });
+  expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
+});
+
+it('[REQ-088] a live tenant with an open item gets no Connect, sees the item named, and still manages a connected source', async () => {
+  const fetchMock = fakeApi({ checklist: checklist(['contact'], { status: 'live' }) });
+  fetchMock.mockImplementation(async (path: string) => {
+    if (path === '/api/me') return Response.json({ userId: 'u1', activeTenant: { id: 't', name: 'T' }, roles: ['admin'], tenants: [{ id: 't', name: 'T', roles: ['admin'] }] });
+    if (path === '/api/freshness') return Response.json([]);
+    if (path === '/api/admin/connectors') return Response.json([{ ...connector, source: 'jira', status: 'connected', enabled: true, firstImport: { state: 'succeeded', runAfter: null } }, { ...connector, source: 'moco' }]);
+    if (path === '/api/admin/prebuilt-dashboards') return Response.json({ state: 'none' });
+    if (path === '/api/admin/onboarding-checklist') return Response.json(checklist(['contact'], { status: 'live' }));
+    return new Response(null, { status: 404 });
+  });
+  renderPage('/admin/data-sources');
+  expect(await screen.findByText('Finish these setup items first: Name a contact.')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Manage Jira' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
 });
 

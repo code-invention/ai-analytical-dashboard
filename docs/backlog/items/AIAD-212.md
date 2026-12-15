@@ -6,7 +6,7 @@ status: in_review
 parent: AIAD-97
 labels:
   - frontend
-  - risk:medium
+  - risk:high
   - sprint-3
 estimate: M
 rank: 3220
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-212.md](../../tasks/AIAD-212.md) · Requirements: REQ-08
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-15 (orchestrator): ready -> in_progress
 - 2026-12-15 (frontend-engineer): in_progress -> in_review
+- 2026-12-15 (frontend-engineer): PR #413 review notes. (1) Size: about 730 changed lines against the aim of 400; about 390 are source, the rest are tests and e2e. (2) Extra link beyond the brief: the open excludedPages item links to /admin/excluded-pages. (3) Tech Lead check: REQ-088 and the brief withhold Connect while a configuration item is open, also for a live tenant (migration 0056 case); the API and the runbook sentence 'A live tenant keeps its connections' differ. The screen follows the requirement. Existing connections and Manage stay available.

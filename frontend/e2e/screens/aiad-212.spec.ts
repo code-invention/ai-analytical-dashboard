@@ -35,6 +35,7 @@ const STATES = [
   ['complete', '/admin/onboarding', checklist([]), 200, 0, 'Setup is complete'],
   ['error', '/admin/onboarding', {}, 500, 0, 'Could not load the checklist.'],
   ['blocked-data-sources', '/admin/data-sources', OPEN, 200, 0, 'Finish these setup items first'],
+  ['save-once', '/admin/onboarding', { ...checklist([]), status: 'onboarding', complete: true }, 200, 0, 'Press Save once'],
 ] as const;
 
 for (const [label, viewport, scale] of [
@@ -71,14 +72,22 @@ for (const [label, viewport, scale] of [
   });
 }
 
-test('[REQ-085] [REQ-076] loading state has no violation', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Chromium screenshots only');
-  await mockApi(page, OPEN, 200, 1500);
-  await page.goto('/admin/onboarding');
-  await expect(page.getByRole('heading', { level: 1, name: 'Onboarding' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/screens/aiad-212-loading-1280.png' });
-  await checkAxe(page);
-});
+for (const [label, viewport, scale] of [
+  ['1280', { width: 1280, height: 800 }, 1],
+  ['200pct', { width: 640, height: 400 }, 2],
+] as const) {
+  test(`[REQ-085] [REQ-076] loading state at ${label}`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Chromium screenshots only');
+    const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
+    const page = await context.newPage();
+    await mockApi(page, OPEN, 200, 1500);
+    await page.goto('/admin/onboarding');
+    await expect(page.getByRole('heading', { level: 1, name: 'Onboarding' })).toBeVisible();
+    await page.screenshot({ path: `test-results/screens/aiad-212-loading-${label}.png` });
+    await checkAxe(page);
+    await context.close();
+  });
+}
 
 test('[REQ-085] [REQ-076] a keyboard-only user fills in and saves the checklist', async ({ page }) => {
   await mockApi(page, OPEN);
@@ -122,5 +131,5 @@ test('[REQ-085] [REQ-076] the open data steps are links that the keyboard reache
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Go to: Review clients' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/admin\/data-sources\/teamos\/review-clients$/);
+  await expect(page).toHaveURL(/\/admin\/data-sources$/);
 });

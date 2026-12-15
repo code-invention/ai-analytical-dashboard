@@ -5,7 +5,8 @@ export const onboardingStrings = {
   meta: 'Finish these steps before you connect real data.',
   statusOnboarding: 'Setup is not complete. AIAD blocks real connections until the four setup items are done.',
   statusLive: 'Setup is complete. Your workspace is live.',
-  statusLiveOpen: 'Your workspace is live. Some setup items are still open. Finish them to unblock new connections.',
+  statusLiveOpen: 'Your workspace is live. Some setup items are still open. AIAD withholds new connections until they are done. Existing connections stay.',
+  statusSaveOnce: 'All setup items are done. Press Save once to finish setup and go live.',
   setupHeading: 'Setup items',
   stepsHeading: 'Data steps',
   stepsHint: 'These steps show your progress. They never block a connection.',
@@ -45,4 +46,6 @@ export const blockStrings = {
   title: 'Connecting is not available yet.',
   body: (titles: string[]) => `Finish these setup items first: ${titles.join(', ')}.`,
   link: 'Open the onboarding checklist',
+  saveOnceTitle: 'Connecting is not available yet.',
+  saveOnceBody: 'All setup items are done. Press Save once on the onboarding checklist to finish setup.',
 };

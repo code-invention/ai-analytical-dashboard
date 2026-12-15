@@ -57,7 +57,10 @@ export function DataSources({ tenantId }: { tenantId: string }) {
   const checklist = useChecklist(tenantId);
   // A checklist that cannot load does not block: the API answers 409 on a blocked connection anyway (REQ-085).
   const openItems = checklist.data ? openConfigKeys(checklist.data) : [];
-  const blocked = checklist.isPending || openItems.length > 0;
+  // Withhold Connect while a setup item is open (REQ-088), and while the status is not live: the API answers 409 then,
+  // also when every item is done and one save is left (runbook step 4).
+  const notReady = !!checklist.data && (checklist.data.status !== 'live' || openItems.length > 0);
+  const blocked = checklist.isPending || notReady;
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
@@ -116,7 +119,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           </div>
         }
       />
-      {openItems.length > 0 && <OpenItemsNotice keys={openItems} />}
+      {notReady && <OpenItemsNotice keys={openItems} />}
       <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
