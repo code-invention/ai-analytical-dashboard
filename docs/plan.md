@@ -26,7 +26,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 | Milestone | Content | Exit check |
 | --- | --- | --- |
-| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (Dev/Staging host base, Entra, source accounts, OpenAI key; agent credentials per ADR-014 later, see exit check) | All `sprint-0` items `done`, except AIAD-99 (due before AIAD-214 merges; Tech Lead 2026-11-11, `gate-3.md` note) |
+| M0 Ready to build | Gate 3 approved; Sprint 0 external items done (Dev/Staging host base, Entra, source accounts, OpenAI key; agent credentials per ADR-014 later, see exit check) | All `sprint-0` items `done`, except AIAD-99 (due before any Production secret is added; Tech Lead 2026-12-15, `gate-3.md` note) |
 | M1 Walking skeleton on Dev | Repo, CI, SBOM, Compose, deploy script, deploy workflows, AIAD-113 | Browser → `web` → `api` → `db` on Dev; JSON deploy summary `"health":"ok"` |
 | M2 Data foundation | Roles, RLS, isolation suite, login and roles, MOCO/Jira/TeamOS sync with backfill, people matching, curated views, metric approval, TeamOS index, widget renderer | Isolation suite green; first real Code Invention backfill on Dev; COO approves metrics (AIAD-150) |
 | M3 AI chat | Agent with tools, SSE chat, audit log, caps, evaluation on every deploy, widget proposals, prebuilt dashboards, Client 360 | Synthetic evaluation set >= 90% on Staging (AIAD-174) |
@@ -34,7 +34,7 @@ Estimates follow the `estimate-task` skill: S (< 2 h, < 150 lines) and M (half a
 
 ## 3. Sprint goals
 
-- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9; changed 2026-11-16: an OpenAI EU project and key per environment, ADR-005 amendment). The agent credentials for PRs (AIAD-99; OQ-31, no bot account, scope per ADR-014) are due later, before AIAD-214 merges (Tech Lead 2026-11-11).
+- **Sprint 0 (before Sprint 1).** The Tech Lead and IT Operations prepare what the agents cannot do: the Dev and Staging host base (Gate 2 decision 3, OQ-41), the Entra app registration and groups, the read-only source accounts, and the OpenAI API project and key (Gate 2 decision 9; changed 2026-11-16: an OpenAI EU project and key per environment, ADR-005 amendment). The agent credentials for PRs (AIAD-99; OQ-31, no bot account, scope per ADR-014) are due later, before any Production secret is added (Tech Lead 2026-12-15).
 - **Sprint 1: foundation.** Order inside the sprint: (1) repo, CI and SBOM set-up (AIAD-104, AIAD-105, AIAD-106); (2) Dev environment deploy (AIAD-108 to AIAD-112); (3) the walking skeleton (AIAD-113); then the database and RLS foundation, login and roles, the sync core and the MOCO, Jira and TeamOS connectors with backfill, people matching, curated views and metric approval, the TeamOS index, and the widget spec, query compiler and renderer. The docs-alignment task AIAD-107 (Gate 2 decision 13) and the PR #6 follow-up task AIAD-230 run in parallel from day 1.
 - **Sprint 2: AI chat and dashboards.** The LangGraph agent with metric, SQL, knowledge and live-lookup tools, the SSE chat panel with sources, the audit log, the caps guard, the evaluation harness on every deploy, AI widget proposals with approval, dashboards CRUD with the grid, filters, the Management Overview, Capacity and Delivery, and Client 360. HubSpot, reconciliation, link suggestions and the never-store scan complete the data side. The Claude and GitHub connectors (Could) run only after the Tech Lead's go decision (AIAD-188).
 - **Sprint 3: uploads, admin and release readiness.** Uploads and datasets, admin screens (connectors, sync overview, excluded pages, audit, AI usage and caps), onboarding checklist, retention, alerts, freshness report, projects at risk, KPI comparison, tables and drill-down, the management evaluation set, webhooks (Could, cut first), `deploy-prod.yml` with the actor guard and the backup script before Gate 4, performance, accessibility and security checks, and the documentation pack.
@@ -100,7 +100,7 @@ Gate 3 accepted the 8 findings of the last PR #6 review (2026-11-11 08:35 UTC) a
 
 | Key | Owner | Due | Blocks |
 | --- | --- | --- | --- |
-| AIAD-99 | Tech Lead | Before AIAD-214 merges (Sprint 3; Tech Lead 2026-11-11) | AIAD-214 (the Production workflow) |
+| AIAD-99 | Tech Lead | Before any Production secret is added (Tech Lead 2026-12-15) | The Production secrets in AIAD-216, and so the first Production deploy |
 | AIAD-100 | IT Operations | Before Sprint 1 | AIAD-111, AIAD-112 |
 | AIAD-101 | IT Operations | Before Sprint 1 | AIAD-122 |
 | AIAD-102 | Tech Lead (MOCO and Notion credentials); Jira optional, not used now | Before the first real sync on Dev | The first real MOCO and TeamOS sync (AIAD-137 backfill through the AIAD-270 worker wiring, AIAD-149); not the code of AIAD-132, AIAD-134, AIAD-136 (Tech Lead 2026-11-26) |
@@ -943,7 +943,7 @@ The Tech Lead decides the cap, the pause and the cut line.
 ### Critical path
 
 - **Backend lane.** 31 of the 62 items that carry `sprint-3` now carry `backend` (≈29.7M planned; 36 of 68 and ≈33.6M with the six proposed items), among them 8 of the 9 risk:high items before rank 3000. Until the Tech Lead decides AIAD-431, only one backend agent runs at a time, so the backend lane sets the length of the sprint. Order inside the lane: AIAD-381 → AIAD-439 → AIAD-434, and AIAD-386 → AIAD-275 (and AIAD-400, 401, 412, 413 and 414 if the Tech Lead adds them) → AIAD-417 → AIAD-424 → AIAD-425 → AIAD-433 → the release-readiness rows (AIAD-193 to AIAD-211, AIAD-215; AIAD-193, 194 and 437 one after the other, because they share `api/query.py`).
-- **Release path** (section 5): AIAD-214 needs AIAD-216 (IT Operations) and AIAD-99; AIAD-219 needs AIAD-218 and AIAD-216. These stay the gate to Gate 4.
+- **Release path** (section 5): the first run of AIAD-214 needs AIAD-216 (IT Operations), and the Production secrets of AIAD-216 need AIAD-99 (Tech Lead 2026-12-15); AIAD-219 needs AIAD-218 and AIAD-216. These stay the gate to Gate 4.
 - **Frontend lane.** AIAD-419 runs alone early, because AIAD-422 depends on it and it changes 9 test files; AIAD-418 runs before AIAD-421.
 
 ### Risks
@@ -969,7 +969,7 @@ The Tech Lead decides the cap, the pause and the cut line.
 - The Sprint 3 token cap goes up by 30M (PR #339).
 - The Claude and GitHub connectors are not needed now. Code Invention does not use Jira or HubSpot. Other tenants need HubSpot. So AIAD-189, AIAD-190 and AIAD-226 leave sprint 3 (PR #340). AIAD-200 stays in sprint 3 (Orchestrator decision, because other tenants need HubSpot).
 - The tasks behind external work (AIAD-384, AIAD-385, AIAD-213 and AIAD-214) are built now with synthetic fixtures. The step in the real environment stays on the external items AIAD-380, AIAD-150 and AIAD-216. For AIAD-213, the Staging run with the management question set moves to the new external item AIAD-448 (it depends on AIAD-213 and AIAD-150).
-- AIAD-214 also depends on AIAD-99 (external). Its PR is built and reviewed now. It merges only after AIAD-99 is done.
+- AIAD-214 also depends on AIAD-99 (external). Its PR is built and reviewed now. It merges only after AIAD-99 is done. *(Replaced on 2026-12-15: AIAD-214 can merge first; AIAD-99 is due before any Production secret is added, ADR-014.)*
 - A Dev deploy that fails only in the eval step gets one rerun. If the app is healthy, the merges go on.
 
 ### Orchestrator decisions under the instruction

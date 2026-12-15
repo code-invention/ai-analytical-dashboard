@@ -3,7 +3,7 @@ status: accepted   # proposed | accepted | superseded
 date: 2026-11-11
 accepted_by: Orges Avdiu (Tech Lead), by the merge of PR #8 (Gate 3 decision 8)
 amends: ADR-010
-amended: 2026-12-02 and 2026-12-03 (AIAD-294, agents merge risk:high PRs after the merge checklist; AIAD-297, mention-run test; AIAD-306, Tech Lead checks are information only; AIAD-307, scripts/ is a Tech Lead merge path)
+amended: 2026-12-02 and 2026-12-03 (AIAD-294, agents merge risk:high PRs after the merge checklist; AIAD-297, mention-run test; AIAD-306, Tech Lead checks are information only; AIAD-307, scripts/ is a Tech Lead merge path); 2026-12-15 (AIAD-99 is due before any Production secret is added)
 ---
 # ADR-014: Tech Lead approval of risk:high PRs and restricted agent credentials without a bot account (GitHub Free)
 
@@ -71,7 +71,7 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 - Agents cannot re-run failed workflows (Actions read only). The Tech Lead re-runs them.
 - Tasks that change `.github/workflows/` (AIAD-106, AIAD-109, AIAD-111, AIAD-120, AIAD-187 and AIAD-214) need the Tech Lead to push those commits. Each of these briefs has the handoff constraint: the engineer commits on the branch, does not push, and tells the Orchestrator; the Tech Lead pushes the branch with the full login; the Orchestrator then opens the PR.
 - AIAD-99 is: create the restricted agent token and set it up in the agent environment.
-- AIAD-214 (`deploy-prod.yml`) depends on AIAD-99.
+- AIAD-214 (`deploy-prod.yml`) depends on AIAD-99. *(Replaced on 2026-12-15: see Amendment 2026-12-15.)*
 - If the project moves to GitHub Team, or chooses B1, B2 or B3 later, a new ADR supersedes this one.
 
 ## Amendment 2026-12-02 and 2026-12-03 (AIAD-294, AIAD-297): agents merge PRs of every risk label
@@ -113,3 +113,10 @@ These edits apply only **after** the Tech Lead merges PR #8. AIAD-231 set `statu
 - **`scripts/` (the whole folder) moves from the always-check list to the Tech Lead merge paths.** No agent merges a PR that changes `scripts/`. The Tech Lead merges it in person.
 - **Why:** the hooks, the dev container, the pre-allowed permissions and the CI checks run these scripts. The verification hook reads the lint and test commands through `scripts/project-config.mjs`. The dev container runs `scripts/setup.sh`. `ci.yml` runs `check-licences.mjs`, `validate-project.mjs`, `backlog.mjs check`, `check-compose.mjs` and `check-playwright-image.mjs`. A change to one of them can weaken a hook or a CI check without a change to `.github/workflows/`.
 - **Effect on the AIAD-306 text:** the sentence "the longer list keeps 'Never widen the sandbox, permissions or hooks without the Tech Lead' and 'never disable CI checks' true" is now also true for `scripts/`. The residual risk of AIAD-306 no longer covers `scripts/`: it covers `.github/`, `deploy/`, the Dockerfiles and `.gitmodules` only.
+
+## Amendment 2026-12-15: AIAD-99 is due before any Production secret is added
+- **accepted_by:** Orges Avdiu (Tech Lead). Decision given in the main session on 2026-12-15. The Tech Lead's merge of the PR with this amendment records the decision.
+- **Decision.** AIAD-214 no longer depends on AIAD-99. The Production workflow can merge into `development` when the merge checklist is all green. AIAD-99 must be `done` before anybody adds a Production secret (`AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`, `AIAD_PROD_URL`) to GitHub, as a repository secret or as an environment secret. AIAD-216 carries this condition.
+- **Why.** The restricted token waits for an organisation owner. The merge of the workflow file gives nobody access to Production: on 2026-12-15 there is no Production secret, no approved Gate 4 and no Production stack. The secrets make a deploy possible, so the condition belongs to that step.
+- **No change.** The scope of AIAD-99, the actor guard, the Gate 4 check and the rule that agents never start the Production workflow stay.
+- **Residual risk (the Tech Lead accepts it with the merge of this amendment).** Until AIAD-99 is `done`, agents use the full `orges-ci` login, so the actor guard does not separate agents from the Tech Lead. An agent can start the Production workflow against the rules. Such a run cannot deploy while no Production secret exists. No technical check enforces the new condition: a person who adds a Production secret before AIAD-99 is `done` opens the gap. The control is the acceptance check on AIAD-216.

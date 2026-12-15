@@ -22,6 +22,7 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 - VM `/opt/stacks/aiad-prod/`; EU backup storage; IT Ops monitoring
 
 ## Acceptance checks
+- AIAD-99 (restricted agent credentials) is `done` before any Production secret is added to GitHub: `AIAD_DEPLOY_KEY_PROD`, `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`, `AIAD_PROD_URL` (Tech Lead 2026-12-15, ADR-014).
 - All items above confirmed before the Gate 4 pack.
 - IT Operations agrees the Production command `deploy <sha> <web-digest> <api-digest>` (Dev and Staging keep `deploy <sha>`). The `aiad-prod` forced command accepts only that digest form, and `deploy <sha>` alone fails. The `aiad-prod` Compose project uses `deploy/compose.prod.yaml`, which pulls `web` and `api` by digest (AIAD-214, ADR-014).
 - The first restore test runs at go-live and then monthly, with result and duration recorded (REQ-061, REQ-074).
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-216.md](../../tasks/AIAD-216.md) · Requirements: REQ-06
 - 2026-11-11: Tech Lead 2026-11-11: keep the IT Ops contract (AIAD-100) for Dev and Staging: deploy <sha>, IMAGE_TAG; only Production by digest (AIAD-231)
 - 2026-11-16: Production also needs its own OpenAI EU project and key before Gate 4 (ADR-005 amendment, 2026-11-16).
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
+- 2026-12-15: Tech Lead 2026-12-15 (main session): nobody adds a Production secret to GitHub before AIAD-99 is done (ADR-014 amendment 2026-12-15).

@@ -21,7 +21,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - `.github/workflows/deploy-prod.yml`
 
 ## Acceptance checks
-- Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014).
+- When this PR merges, no Production secret exists in GitHub. The restricted agent credentials (AIAD-99) come before any Production secret is added (Tech Lead 2026-12-15, ADR-014).
 - Given a run by another actor, when it starts, then it fails before any secret is used.
 - Given the user `deploy-prod` and the command `deploy <sha>` without digests, when `deploy.sh` runs, then it exits 2 and runs no docker command (script test, ADR-014).
 - Given the user `deploy-prod`, a valid SHA and two valid digests, when `deploy.sh` runs, then Compose pulls `web@<digest>` and `api@<digest>`, and no image reference uses a tag (script test, ADR-014).
@@ -35,7 +35,6 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 ## Dependencies
 - AIAD-111
 - AIAD-216
-- AIAD-99
 
 ## Log
 - 2026-11-10 (planner): created
