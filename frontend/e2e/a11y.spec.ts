@@ -22,6 +22,7 @@ const ROUTES = [
   { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
+  { pattern: '/settings/risk', path: '/settings/risk', h1: 'Risk thresholds' },
   { pattern: '/admin/mapping/clients', path: '/admin/mapping/clients', h1: 'Map clients', admin: true },
   { pattern: '/admin/mapping/projects', path: '/admin/mapping/projects', h1: 'Map projects', admin: true },
   { pattern: '/admin/mapping/people', path: '/admin/mapping/people', h1: 'Map people', admin: true },
@@ -45,6 +46,24 @@ async function mockApi(page: Page) {
     }),
   );
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'csrf' } }));
+  await page.route('**/api/settings/risk-thresholds', (route) =>
+    route.fulfill({ json: { overdueSharePercent: 20, sprintCompletionPercent: 70 } }),
+  );
+  await page.route('**/api/projects/at-risk', (route) =>
+    route.fulfill({
+      json: {
+        projects: [
+          {
+            projectId: 'p1',
+            projectName: 'Portal Demo',
+            rules: [
+              { rule: 'overdue_issues', text: 'More than 20% of the open issues are overdue (30%: 3 of 10).', measuredPercent: 30, thresholdPercent: 20 },
+            ],
+          },
+        ],
+      },
+    }),
+  );
   await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/metrics', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/chat/sessions', (route) => route.fulfill({ json: [] }));
