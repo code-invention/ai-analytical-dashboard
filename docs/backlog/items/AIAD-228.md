@@ -2,7 +2,7 @@
 key: AIAD-228
 type: task
 title: Show at-risk flags with rule texts and the thresholds settings screen
-status: in_progress
+status: in_review
 parent: AIAD-44
 labels:
   - frontend
@@ -10,6 +10,7 @@ labels:
   - sprint-3
 estimate: S
 rank: 3380
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/415
 ---
 ## Goal
 The Management Overview and Client 360 show an "At risk" badge with the triggered rules in text; a settings screen edits the thresholds (margin targets are deferred).
@@ -36,3 +37,4 @@ Brief: [docs/tasks/AIAD-228.md](../../tasks/AIAD-228.md) · Requirements: REQ-03
 - 2026-12-09 (planner): brief names the design boards and the accessibility rule under Constraints (sprint-3 planning)
 - 2026-12-10 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-15 (orchestrator): ready -> in_progress
+- 2026-12-15 (frontend-engineer): in_progress -> in_review
