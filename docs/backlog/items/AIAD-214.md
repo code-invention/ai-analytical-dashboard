@@ -3,7 +3,7 @@ key: AIAD-214
 type: task
 title: Write the manual deploy-prod.yml with the actor guard (ADR-010, Gate 2
   decisions 1 and 2)
-status: in_review
+status: done
 parent: AIAD-76
 labels:
   - devops
@@ -57,3 +57,4 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-12-15: Development merged and review round 4 findings 2 and 3 fixed (PR #396): the deploy job checks again that the newest deploy record of the SHA is a success; the README limits the evaluation sentences to Dev and Staging. The merge still waits for AIAD-99.
 - 2026-12-15: Tech Lead 2026-12-15 (main session): this PR no longer waits for AIAD-99; the two earlier log lines about that condition are replaced. AIAD-99 is due before any Production secret is added (ADR-014 amendment 2026-12-15, gate-3.md note). The repository, environment and organisation secrets hold no Production secret on 2026-12-15.
 - 2026-12-15: Review round 5 (PR #396): the Gate 4 check reads only the frontmatter and needs decided_by; the SSH deploy step stops on the first error. The AIAD-99 condition is moved (PR #416, merged), so the merge no longer waits for it.
+- 2026-12-15: in_review -> done
