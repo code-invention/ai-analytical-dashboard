@@ -21,6 +21,8 @@ env:
   ACTOR_ALLOWED: orges-ci
   # One filter for both jobs: a deploy record is a run of the file on development from a schedule or a dispatch.
   RECORD_FILTER: 'select((.path | startswith(".github/workflows/promote-staging.yml")) and .head_branch == "development" and (.event == "schedule" or .event == "workflow_dispatch"))'
+  # One gate check for both jobs: only the frontmatter counts, and it needs status approved and a name in decided_by.
+  GATE_CHECK: 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { closed = 1; exit } /^status:[[:space:]]*approved[[:space:]]*(#.*)?$/ { ok = 1 } /^decided_by:[[:space:]]*[^#[:space:]]/ { by = 1 } END { exit !(closed && ok && by) }'
 
 # Every action is pinned by full commit SHA; Dependabot (github-actions) bumps them.
 jobs:
@@ -65,8 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
-          if ! grep -Eq '^status:[[:space:]]*approved[[:space:]]*(#.*)?$' <<< "$gate"; then
-            echo "::error::project/decisions/gate-4.md is missing or not approved."
+          if ! awk "$GATE_CHECK" <<< "$gate"; then
+            echo "::error::project/decisions/gate-4.md is missing, not approved or has no decided_by."
             exit 1
           fi
           state=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$SHA" --jq .status)
@@ -179,8 +181,8 @@ jobs:
         run: |
           set -euo pipefail
           gate=$(gh api "repos/$GITHUB_REPOSITORY/contents/project/decisions/gate-4.md?ref=main" --jq .content | base64 -d)
-          if ! grep -Eq '^status:[[:space:]]*approved[[:space:]]*(#.*)?$' <<< "$gate"; then
-            echo "::error::project/decisions/gate-4.md is missing or not approved."
+          if ! awk "$GATE_CHECK" <<< "$gate"; then
+            echo "::error::project/decisions/gate-4.md is missing, not approved or has no decided_by."
             exit 1
           fi
       # A re-run of this job alone must not deploy a SHA that Staging no longer runs, or whose artifact expired.
@@ -237,6 +239,7 @@ jobs:
           AIAD_PROD_KNOWN_HOSTS: ${{ secrets.AIAD_PROD_KNOWN_HOSTS }}
           AIAD_DEPLOY_KEY_PROD: ${{ secrets.AIAD_DEPLOY_KEY_PROD }}
         run: |
+          set -euo pipefail
           umask 077
           mkdir -p ~/.ssh
           printf '%s\n' "$AIAD_PROD_KNOWN_HOSTS" > ~/.ssh/known_hosts

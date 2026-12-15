@@ -490,27 +490,33 @@ def test_req_064_prod_collects_no_tenant_data_worker_status_or_eval(env):
     assert "t1" not in proc.stdout
 
 
-GATE_RE = r"^status:[[:space:]]*approved[[:space:]]*(#.*)?$"
 PROD_WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / ("deploy-" + "prod.yml")
 
 
 @pytest.mark.req("REQ-064")
-def test_req_064_gate_regex_is_the_one_in_the_workflow_and_matches_the_gate_file_format():
-    text = PROD_WORKFLOW.read_text()
-    assert text.count(f"'{GATE_RE}'") == 2
-    gate3 = (Path(__file__).resolve().parents[2] / "project" / "decisions" / "gate-3.md").read_text()
-    line = next(x for x in gate3.splitlines() if x.startswith("status:"))
+def test_req_064_gate_check_accepts_only_a_signed_approval_in_the_frontmatter():
+    text = PROD_WORKFLOW.read_text(encoding="utf-8")
+    script = re.search(r"^  GATE_CHECK: '(.*)'$", text, re.M).group(1)
+    assert text.count('awk "$GATE_CHECK"') == 2  # both jobs use the same check
 
-    def accepts(candidate):
-        return subprocess.run(
-            ["grep", "-Eq", GATE_RE], input=candidate, text=True, check=False
-        ).returncode == 0
+    def accepts(content):
+        return subprocess.run(["awk", script], input=content.encode(), check=False).returncode == 0
 
-    assert accepts("status: approved       # pending | approved | rejected")
-    assert accepts("status: approved")
-    assert accepts(line) == ("approved" in line.split("#")[0])
-    for bad in ["status: approved-pending", "status: approvedX", "status: pending # approved", "status: rejected"]:
-        assert not accepts(bad), bad
+    def gate(status="approved", decided_by="Tech Lead", body=""):
+        return f"---\ngate: 4\nstatus: {status}\ndecided_by: {decided_by}\n---\n{body}"
+
+    gate3 = Path(__file__).resolve().parents[2] / "project" / "decisions" / "gate-3.md"
+    assert accepts(gate3.read_text(encoding="utf-8"))  # a real approved gate file
+    assert accepts(gate())
+    assert accepts(gate("approved       # pending | approved | rejected"))
+    for bad in ["approved-pending", "approvedX", "pending # approved", "rejected"]:
+        assert not accepts(gate(bad)), bad
+    assert not accepts(gate("pending", body="status: approved\n"))
+    assert not accepts(gate(decided_by=""))
+    assert not accepts(gate(decided_by="   # name"))
+    assert not accepts("status: approved\ndecided_by: Tech Lead\n")
+    assert not accepts("---\nstatus: approved\ndecided_by: Tech Lead\n")
+    assert not accepts("")
 
 
 @pytest.mark.req("REQ-064")
