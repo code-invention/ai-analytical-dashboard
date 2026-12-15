@@ -128,7 +128,7 @@ Staging: `promote-staging.yml` always takes the tip of `main`. It has no input f
 ## 7. Migrations
 
 - The `migrate` service runs `alembic upgrade head` (`deploy/compose.yaml`, line 183).
-- The `migrate` service uses role `aiad_owner`. It is the only service with `AIAD_OWNER_DB_PASSWORD`.
+- The `migrate` service uses role `aiad_owner`. It is the only application service with `AIAD_OWNER_DB_PASSWORD`. The `db` service also has it, for the init script, the backup and the restore test. Do not remove it there.
 - `deploy.sh` runs `migrate` once per deploy. It runs before `up`. When `migrate` fails, `up` does not run. The old containers keep running.
 - `backend/migrations/env.py` (lines 31-32) runs all pending migrations in one transaction. A failure rolls back the run, unless a migration commits by itself.
 - To read the head revision, run `cd backend && uv run alembic heads`. It must show one head.
@@ -158,11 +158,12 @@ Owners:
 | `AIAD_WORKER_DB_PASSWORD` | Stack `.env` | `db` (init), `api`, `worker` | IT Operations | Same as above. |
 | `ENTRA_CLIENT_SECRET` | Stack `.env` | `api` | IT Operations, with the Entra app owner | Change it in Entra and in `.env`. Recreate `api`. |
 | `SESSION_SECRET` | Stack `.env` | `api` | IT Operations | Signs the login-flow cookie and the CSRF tokens (`config.py`). Logins in progress fail. Signed-in users must sign in again before they can save changes. Recreate `api`. |
-| `CREDENTIALS_ENCRYPTION_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Encrypts the stored source credentials (AES-256-GCM, ADR-009). No re-encryption code exists in the repository. A new key makes the stored credentials unreadable. Do not change it without a re-encryption plan. Open item. |
+| `CREDENTIALS_ENCRYPTION_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Encrypts the stored source credentials and the webhook secrets (AES-256-GCM, ADR-009). No re-encryption code exists in the repository. A new key makes both unreadable. Do not change it without a re-encryption plan. Open item. |
 | `NOTION_OAUTH_CLIENT_SECRET` | Stack `.env` | `api`, `worker` | Tech Lead (integration), IT Operations (`.env`) | ADR-009, item 8: make a new secret in Notion. Update `.env` in every environment. Recreate `api` and `worker`. |
 | `OPENAI_API_KEY`, `AZURE_OPENAI_API_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Recreate `api` and `worker`. |
+| Webhook secret of a tenant and source | Database, encrypted with `CREDENTIALS_ENCRYPTION_KEY` | `api` | IT Operations, with the Admin of the source | Run `aiad webhook-secret set <tenant> <jira\|hubspot>` as in `deploy/README.md`, "Webhooks". Change the secret in the source at the same time. Until both match, webhooks get 401 and the hourly sync still runs. |
 | `SMTP_PASSWORD` | Stack `.env` | `worker` | IT Operations | Recreate `worker`. |
-| `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | `/etc/aiad-backup.env` on the host | `backup.sh`, `restore.sh` | IT Operations | The next cron run reads the new values. The key policy gives write and delete on the backup prefix only. |
+| `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | `/etc/aiad-backup.env` on the host | `backup.sh`, `restore.sh` | IT Operations | The next cron run reads the new values. The key needs read, list, write and delete on the backup prefix only: `backup.sh` lists and deletes, and `restore.sh` reads. |
 | `BACKUP_ENCRYPTION_KEY` (age public key) | `/etc/aiad-backup.env` on the host | `backup.sh` | IT Operations | Public key. New backups use the new key. Keep the old private key until the last backup made with the old key leaves retention (about 10 weeks). |
 | age private key | Offline, with IT Operations | `restore.sh` only (`BACKUP_IDENTITY_FILE`) | IT Operations | Never on the VM, except for a restore test. Delete the copy after the test. |
 | `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING` | GitHub repository secrets | `deploy-dev.yml`, `promote-staging.yml` | Tech Lead, with IT Operations (the public key on the VM) | Replace the key on the VM and the secret together. No procedure in the repository. |
@@ -175,7 +176,7 @@ How to apply a change in `.env`: go to the stack folder, set `IMAGE_TAG` to the 
 
 Database passwords: the repository has no tested procedure. A new password needs two changes at the same time: the role in PostgreSQL (`\password <role>` in `psql` as the superuser, which keeps the value out of the shell history) and the `.env` value. Then recreate `db`, `api` and `worker`. Test it on Dev first. Open item.
 
-Webhook secrets (AIAD-200) are not in `.env`. See `deploy/README.md`, "Webhooks".
+Webhooks: `WEBHOOKS_ENABLED` in `.env` switches the route on. Dev keeps it `false`. `compose.yaml` also passes `WEBHOOK_SECRET_JIRA` and `WEBHOOK_SECRET_HUBSPOT` from `.env`, but no code reads them. A change of these two values has no effect. The secrets in use are the ones in the database (table above).
 
 ## 9. CI checks for deploy files
 

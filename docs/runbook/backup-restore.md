@@ -10,7 +10,7 @@ Set these on the host, for the cron user. Never put them in the app `.env` or in
 | Name | Meaning |
 |---|---|
 | `BACKUP_TARGET_URL` | Off-site bucket and prefix in the EU, for example `s3://bucket/aiad` |
-| `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | Write and delete rights on that prefix only |
+| `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | Read, list, write and delete rights on that prefix only |
 | `BACKUP_ENCRYPTION_KEY` | The `age` recipient (public key) |
 | `BACKUP_ALERT_EMAIL` | The IT Operations address for failure mail |
 | `BACKUP_ENDPOINT_URL` | Optional, for an S3-compatible store |
@@ -85,7 +85,7 @@ The script does not check these two limits. IT Operations checks them by hand an
 
 The repository has no script and no tested procedure that restores a backup into the live Production stack. This is an open item for REQ-074. IT Operations must not treat a passed restore test as a tested recovery.
 
-The test reads `compose.yaml` and `.env` from the stack folder (`/opt/stacks/aiad-prod`). After the loss of the VM, IT Operations first needs its own backup of `.env`. `CREDENTIALS_ENCRYPTION_KEY` is in that file and is not in the dump. Without it, the stored source credentials are unreadable.
+The test reads `compose.yaml` and `.env` from the stack folder (`/opt/stacks/aiad-prod`). After the loss of the VM, IT Operations first needs its own backup of `.env`. `CREDENTIALS_ENCRYPTION_KEY` is in that file and is not in the dump. Without it, the stored source credentials and webhook secrets are unreadable.
 
 ## Dry run on a test machine (AIAD-444)
 

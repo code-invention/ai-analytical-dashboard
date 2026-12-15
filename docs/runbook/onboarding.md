@@ -90,4 +90,4 @@ Exit codes:
 - `1`: the tenant is unknown, the file cannot be read, a line is not valid, or the file has no page ID.
 - `2`: the tenant is empty, or an argument is missing.
 
-Effect: each new page queues a TeamOS reconcile job. The job removes the stored data of that page (REQ-009). Agree the import with the Admin before you run it.
+Effect: an import with at least one new page queues one TeamOS reconcile job for the tenant. The job removes the stored data of the excluded pages (REQ-009). Agree the import with the Admin before you run it.

@@ -62,7 +62,7 @@ Content:
 - Subject: `AIAD backup failed (<YYYYMMDD>)`.
 - Body: the backup date and the failed step. It says to read the host log.
 
-Limit: one mail for each failed run. When `BACKUP_ALERT_EMAIL` is not set, the script sends no mail and writes this to the host log. A backup that never starts sends no mail: check the log each week.
+Limit: one mail for each failed run. When `BACKUP_ALERT_EMAIL` is not set, the backup fails at step `settings` and the script sends no mail. Only the host log shows it. A backup that never starts sends no mail: check the log each week.
 
 Steps: `settings`, `dump`, `uploads`, `upload`, `retention` and `done`. If `mail` fails, the script logs `backup: alert mail failed`. Then no mail reaches IT Operations. Check the host log.
 
