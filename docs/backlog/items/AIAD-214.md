@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - `.github/workflows/deploy-prod.yml`
 
 ## Acceptance checks
-- Before this PR merges, the agent credentials have no Actions write and no Workflows permission, or agents run as another actor (AIAD-99, ADR-014).
+- When this PR merges, no Production secret exists in GitHub (repository, environment or organisation secret). The restricted agent credentials (AIAD-99) come before any Production secret is added (Tech Lead 2026-12-15, ADR-014).
 - Given a run by another actor, when it starts, then it fails before any secret is used.
 - Given the user `deploy-prod` and the command `deploy <sha>` without digests, when `deploy.sh` runs, then it exits 2 and runs no docker command (script test, ADR-014).
 - Given the user `deploy-prod`, a valid SHA and two valid digests, when `deploy.sh` runs, then Compose pulls `web@<digest>` and `api@<digest>`, and no image reference uses a tag (script test, ADR-014).
@@ -36,7 +36,6 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 ## Dependencies
 - AIAD-111
 - AIAD-216
-- AIAD-99
 
 ## Log
 - 2026-11-10 (planner): created
@@ -56,3 +55,5 @@ Brief: [docs/tasks/AIAD-214.md](../../tasks/AIAD-214.md) · Requirements: REQ-06
 - 2026-12-10 (devops-engineer): Review fix round 1: the Production user now skips the evaluation and the data and worker blocks in deploy.sh (the eval step came from my change: Production has no eval cases; AIAD-216 decides whether it gets any). The workflow prints a whitelist of summary keys and drops ssh stderr. The Staging-record check fails closed. Gate 4 is checked again in the deploy job.
 - 2026-12-10 (planner): Tech Lead decision 2026-12-10 (in person): option (a). The branch is `ci/AIAD-214-prod-workflow-actor-guard` (PR #396), not the branch name of the first brief, because the guard hook blocks every shell command that contains the workflow file name. Agents change files that contain that name with the file tools only and keep the name out of shell commands and commit messages. The merge still waits for AIAD-99. The planner corrected the branch line and the end-to-end check of the brief (`actionlint` with no arguments).
 - 2026-12-15: Development merged and review round 4 findings 2 and 3 fixed (PR #396): the deploy job checks again that the newest deploy record of the SHA is a success; the README limits the evaluation sentences to Dev and Staging. The merge still waits for AIAD-99.
+- 2026-12-15: Tech Lead 2026-12-15 (main session): this PR no longer waits for AIAD-99; the two earlier log lines about that condition are replaced. AIAD-99 is due before any Production secret is added (ADR-014 amendment 2026-12-15, gate-3.md note). The repository, environment and organisation secrets hold no Production secret on 2026-12-15.
+- 2026-12-15: Review round 5 (PR #396): the Gate 4 check reads only the frontmatter and needs decided_by; the SSH deploy step stops on the first error. The AIAD-99 condition is moved (PR #416, merged), so the merge no longer waits for it.
