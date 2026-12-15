@@ -36,8 +36,8 @@ sudo -u deploy-dev env IMAGE_TAG=<deployed sha> docker compose <command>
 
 ## Open items at 2026-12-15
 
-1. IT Operations document review: not done.
-2. IT Operations restore walk-through: not done. The REQ-074 restore check is open.
+1. IT Operations document review: not done. AIAD-481, due before Gate 4.
+2. IT Operations restore walk-through: not done. The REQ-074 restore check is open. AIAD-481, due before Gate 4.
 3. Production deploy: `deploy-prod.yml` is a placeholder. AIAD-214 is not merged. `deploy/compose.prod.yaml` is not on `development`.
 4. Staging: no stack. `promote-staging.yml` cannot deploy until the stack exists.
 5. Rollback to an older commit: steps in `deploy.md`, section 6, not tested on the VM.

@@ -52,7 +52,7 @@ The four data steps show progress only. They never cause a 409.
 
 ## Operator commands that run as `aiad_owner`
 
-These two commands write as `aiad_owner`, which has BYPASSRLS. In `deploy/compose.yaml`, only the `db` and `migrate` services have `AIAD_OWNER_DB_PASSWORD`. Run both commands in the `migrate` service. Do not add the owner password to the `api` or `worker` service.
+These commands run as `aiad_owner`, which has BYPASSRLS. In `deploy/compose.yaml`, only the `db` and `migrate` services have `AIAD_OWNER_DB_PASSWORD`. Run them in the `migrate` service. Do not add the owner password to the `api` or `worker` service.
 
 Run them as the deploy user with the deployed SHA. See `README.md`, "How to run a `docker compose` command on the VM". The file to import must be readable for the container user.
 
@@ -91,3 +91,16 @@ Exit codes:
 - `2`: the tenant is empty, or an argument is missing.
 
 Effect: an import with at least one new page queues one TeamOS reconcile job for the tenant. The job removes the stored data of the excluded pages (REQ-009). Agree the import with the Admin before you run it.
+
+### `aiad moco-areas` (AIAD-267, REQ-086)
+
+```
+docker compose run --rm migrate aiad moco-areas show <tenant>
+docker compose run --rm migrate aiad moco-areas set <tenant> --on <areas> --off <areas>
+```
+
+- `show` lists every MOCO area with `on` or `off`. The default is `on` for `users`, `absences` and `time_entries` only.
+- `set` takes area names with commas between them. Run it only after a Management decision and a reviewed change (OQ-47).
+- The next MOCO run of that tenant uses the new state. Other tenants do not change.
+- An area that is switched off is not fetched again. The stored records stay.
+- Exit `1`: an unknown tenant or area. Nothing is written. Exit `2`: an empty tenant or a missing argument.

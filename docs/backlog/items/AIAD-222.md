@@ -22,7 +22,8 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 - `docs/runbook/README.md`, `deploy.md`, `backup-restore.md`, `alerts.md`, `onboarding.md`
 
 ## Acceptance checks
-- Given the runbook, when IT Operations walks through a restore with it, then it succeeds without other sources (REQ-074).
+- Moved to AIAD-481 (Tech Lead 2026-12-15): the document review and the restore walk-through by IT Operations (REQ-074). They are not done. They are due before Gate 4.
+- `docs/runbook/` covers every topic of the Goal and describes the code as it is.
 
 ## Dependencies
 - AIAD-215
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-222.md](../../tasks/AIAD-222.md) · Requirements: REQ-06
 - 2026-12-15 (orchestrator): ready -> in_progress
 - 2026-12-15 (orchestrator): in_progress -> in_review
 - 2026-12-15 (orchestrator): Open for people: the document review by IT Operations and a restore walk-through by IT Operations (REQ-074). No script or tested procedure restores a backup into a live Production stack; restore.sh is a test only.
+- 2026-12-15 (orchestrator): Tech Lead 2026-12-15 (relayed by the main session): merge after the Bot APPROVE and green CI. The document review and the restore walk-through by IT Operations move to the external item AIAD-481, due before Gate 4. They are not done.
