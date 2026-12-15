@@ -13,9 +13,9 @@ estimate: S
 rank: 10
 ---
 ## Goal
-There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML (see the ADR for the residual risks). Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before AIAD-214 merges (Tech Lead, 2026-11-11: an organisation owner must allow and approve the token; until then agents use the full `orges-ci` login).
+There is no bot account (Tech Lead, 2026-11-10). ADR-014, in its own risk:high PR after Gate 3, sets the scope of the agent credentials: they cannot start workflows through `workflow_dispatch` or edit workflow YAML (see the ADR for the residual risks). Until ADR-014 is accepted, the Tech Lead's merge is the approval (Gate 3 decision 8). Due before any Production secret is added (Tech Lead, 2026-12-15, ADR-014: an organisation owner must allow and approve the token; until then agents use the full `orges-ci` login).
 
-Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../../project/decisions/adr-014-tech-lead-approval-on-github-free.md) (in force from the Tech Lead's merge of PR #8) · Requirements: REQ-064 · Sprint: 0 (started; due before AIAD-214 merges, Tech Lead 2026-11-11) · Owner: Tech Lead (external)
+Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../../project/decisions/adr-014-tech-lead-approval-on-github-free.md) (in force from the Tech Lead's merge of PR #8) · Requirements: REQ-064 · Sprint: 0 (started; due before any Production secret is added, Tech Lead 2026-12-15) · Owner: Tech Lead (external)
 
 ## Areas likely touched
 - GitHub settings and the agent environment (no repository file)
@@ -42,3 +42,4 @@ Brief: [docs/tasks/AIAD-99.md](../../tasks/AIAD-99.md) · ADR: [ADR-014](../../.
 - 2026-11-11: ADR-014 accepted: the Tech Lead merged PR #8 on 2026-11-11 (status recorded in AIAD-231)
 - 2026-11-11: Tech Lead 2026-11-11: agents keep the full orges-ci login for now (Gate 3 decision 8); the restricted token waits for an organisation owner. AIAD-99 must be done before AIAD-214 merges (Sprint 3)
 - 2026-11-12 (orchestrator): Deadline note added to gate-3.md decision 4 (PR #15 review round 6). The whole item is deferred, including the Claude GitHub App permission check. Interim residual risk: agents use the full orges-ci login with Workflows, Actions write and Administration access; procedural controls only (no agent merge of risk:high PRs, a Tech Lead approval for each push, agents never start the Production workflow).
+- 2026-12-15: Tech Lead 2026-12-15 (main session): the deadline moves from 'before AIAD-214 merges' to 'before any Production secret is added' (gate-3.md note, ADR-014 amendment 2026-12-15). AIAD-214 no longer depends on this item.

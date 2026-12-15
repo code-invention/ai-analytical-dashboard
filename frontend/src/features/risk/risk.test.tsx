@@ -73,7 +73,7 @@ function open(path: string, opts: Opts = {}) {
       tenants: [],
     });
   };
-  return { puts, view, switchTo };
+  return { puts, view, switchTo, client };
 }
 
 it('[REQ-032] the Overview badge names every triggered rule in text', async () => {
@@ -184,6 +184,37 @@ it('[REQ-032] after a tenant switch the Overview shows no project of the old ten
   switchTo('tB');
   expect(await screen.findByText('No project is at risk.')).toBeInTheDocument();
   expect(screen.queryByText('Portal Demo')).not.toBeInTheDocument();
+});
+
+it('[REQ-032] a save in flight when the tenant changes invalidates the keys of the tenant it was sent for', async () => {
+  let finish: (r: Response) => void = () => {};
+  const { switchTo, client } = open('/settings/risk', {
+    tenant: { id: 'tA' },
+    put: () => new Response(null),
+  });
+  // The PUT waits until the test lets it finish.
+  const inner = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+  vi.stubGlobal('fetch', (u: string, i?: RequestInit) =>
+    u === '/api/settings/risk-thresholds' && i?.method === 'PUT' ? new Promise<Response>((r) => (finish = r)) : inner(u, i),
+  );
+  const invalidated: unknown[] = [];
+  const original = client.invalidateQueries.bind(client);
+  client.invalidateQueries = ((f: { queryKey?: unknown }) => {
+    invalidated.push(f?.queryKey);
+    return original(f as never);
+  }) as typeof client.invalidateQueries;
+  const overdue = await screen.findByLabelText(/Overdue issues/);
+  await userEvent.clear(overdue);
+  await userEvent.type(overdue, '35');
+  await userEvent.click(screen.getByRole('button', { name: 'Save thresholds' }));
+  switchTo('tB');
+  await waitFor(() => expect(screen.getByLabelText(/Overdue issues/)).toHaveValue('20'));
+  finish(Response.json({ overdueSharePercent: 35, sprintCompletionPercent: 70 }));
+  await waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
+  expect(invalidated.every((k) => (k as string[]).includes('tA'))).toBe(true);
+  expect(invalidated.some((k) => (k as string[]).includes('tB'))).toBe(false);
+  expect(screen.getByLabelText(/Overdue issues/)).toHaveValue('20');
+  expect(screen.queryByText('Thresholds saved.')).not.toBeInTheDocument();
 });
 
 it('[REQ-032] parsePercent accepts 1 to 100 with at most two decimals', () => {
