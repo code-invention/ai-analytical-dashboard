@@ -9,6 +9,8 @@ import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
+import { OpenItemsNotice } from '@/features/onboarding/OpenItemsNotice';
+import { openConfigKeys, useChecklist } from '@/features/onboarding/api';
 import { dataSourcesStrings as s } from './strings';
 import { firstOpenStep, type StartStep } from './sync';
 
@@ -23,7 +25,8 @@ function ConnectedCard({
 }: {
   connector: Connector;
   tenantId: string;
-  onConnect: (source: SourceId) => void;
+  // Undefined while a setup item is open: the card shows no Connect button.
+  onConnect?: (source: SourceId) => void;
   onContinue: (connector: Connector) => void;
   onManage: (source: SourceId) => void;
 }) {
@@ -51,6 +54,13 @@ function ConnectedCard({
 
 export function DataSources({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
+  const checklist = useChecklist(tenantId);
+  // A checklist that cannot load does not block: the API answers 409 on a blocked connection anyway (REQ-085).
+  const openItems = checklist.data ? openConfigKeys(checklist.data) : [];
+  // Withhold Connect while a setup item is open (REQ-088), and while the status is not live: the API answers 409 then,
+  // also when every item is done and one save is left (runbook step 4).
+  const notReady = !!checklist.data && (checklist.data.status !== 'live' || openItems.length > 0);
+  const blocked = checklist.isPending || notReady;
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
   const [startAt, setStartAt] = useState<StartStep>();
@@ -109,6 +119,7 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           </div>
         }
       />
+      {notReady && <OpenItemsNotice keys={openItems} />}
       <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -132,10 +143,14 @@ export function DataSources({ tenantId }: { tenantId: string }) {
               key={connector.source}
               connector={connector}
               tenantId={tenantId}
-              onConnect={(source) => {
-                setStartAt(undefined);
-                setConnecting(source);
-              }}
+              onConnect={
+                blocked
+                  ? undefined
+                  : (source) => {
+                      setStartAt(undefined);
+                      setConnecting(source);
+                    }
+              }
               onManage={setManaging}
               onContinue={(c) => {
                 setStartAt(firstOpenStep(c));
