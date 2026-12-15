@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
@@ -8,7 +9,7 @@ import { ThresholdsRejected, useRiskThresholds, useSaveRiskThresholds, type Risk
 import { riskStrings as s } from './strings';
 
 const field =
-  'h-9 w-full rounded-md border border-border-default bg-bg-surface px-3 font-mono text-body text-text-primary aria-[invalid=true]:border-error-border';
+  'h-9 w-full rounded-md border border-border-default bg-bg-surface px-3 font-mono text-body text-text-primary aria-[invalid=true]:border-error aria-[invalid=true]:ring-3 aria-[invalid=true]:ring-error-bg';
 
 // The API takes 1 to 100 with at most two decimals.
 export function parsePercent(text: string): number | null {
@@ -23,6 +24,8 @@ function Form({ saved }: { saved: RiskThresholds }) {
   const [overdue, setOverdue] = useState(String(saved.overdueSharePercent));
   const [completion, setCompletion] = useState(String(saved.sprintCompletionPercent));
   const [errors, setErrors] = useState({ overdue: false, completion: false });
+  const overdueRef = useRef<HTMLInputElement>(null);
+  const completionRef = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,7 +39,11 @@ function Form({ saved }: { saved: RiskThresholds }) {
     const c = parsePercent(completion);
     setErrors({ overdue: o === null, completion: c === null });
     setFormError(null);
-    if (o === null || c === null) return;
+    if (o === null || c === null) {
+      // The error is read through aria-describedby once the field has focus.
+      (o === null ? overdueRef : completionRef).current?.focus();
+      return;
+    }
     save.mutate(
       { overdueSharePercent: o, sprintCompletionPercent: c },
       {
@@ -46,12 +53,17 @@ function Form({ saved }: { saved: RiskThresholds }) {
     );
   };
 
-  const input = (id: string, label: string, hint: string, value: string, set: (v: string) => void, invalid: boolean) => (
+  const input = (id: string, label: string, hint: string, value: string,
+    set: (v: string) => void,
+    invalid: boolean,
+    ref: React.Ref<HTMLInputElement>,
+  ) => (
     <div>
       <label htmlFor={id} className="text-label text-text-primary">
         {label}
       </label>
       <input
+        ref={ref}
         id={id}
         inputMode="decimal"
         value={value}
@@ -61,7 +73,8 @@ function Form({ saved }: { saved: RiskThresholds }) {
         autoComplete="off"
         className={`mt-1 ${field}`}
       />
-      <p id={`${id}-hint`} className={`mt-1 text-caption ${invalid ? 'text-error-fg' : 'text-text-muted'}`}>
+      <p id={`${id}-hint`} className={`mt-1.5 flex items-center gap-1.5 text-caption ${invalid ? 'text-error-fg' : 'text-text-muted'}`}>
+        {invalid && <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />}
         {invalid ? s.invalid : hint}
       </p>
     </div>
@@ -70,8 +83,8 @@ function Form({ saved }: { saved: RiskThresholds }) {
   return (
     <form onSubmit={submit} noValidate className="max-w-xl rounded-lg border border-border-default bg-bg-surface p-4 shadow-sm">
       <div className="grid gap-4">
-        {input('risk-overdue', s.overdueLabel, s.overdueHint, overdue, setOverdue, errors.overdue)}
-        {input('risk-completion', s.completionLabel, s.completionHint, completion, setCompletion, errors.completion)}
+        {input('risk-overdue', s.overdueLabel, s.overdueHint, overdue, setOverdue, errors.overdue, overdueRef)}
+        {input('risk-completion', s.completionLabel, s.completionHint, completion, setCompletion, errors.completion, completionRef)}
       </div>
       {formError && (
         <p role="alert" className="mt-3 text-body text-error-fg">

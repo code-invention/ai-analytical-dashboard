@@ -1,5 +1,6 @@
 import { ErrorState } from '@/components/ui/error-state';
 import { Card, CardHeader } from '@/components/ui/card';
+import { strings } from '@/strings';
 import { useAtRisk } from './api';
 import { AtRiskBadge } from './AtRiskBadge';
 import { riskStrings as s } from './strings';
@@ -11,7 +12,7 @@ export function AtRiskProjects() {
     <section aria-label={s.listLabel} className="mt-6">
       <Card>
         <CardHeader title={s.listTitle} headingLevel={2} />
-        {q.isPending && <p role="status" className="text-body text-text-muted">…</p>}
+        {q.isPending && <p role="status" className="text-body text-text-muted">{strings.loading}</p>}
         {q.isError && <ErrorState title={s.listLoadFailed} retryLabel={s.retry} onRetry={() => void q.refetch()} />}
         {q.data && q.data.length === 0 && <p className="text-body text-text-muted">{s.listEmpty}</p>}
         {q.data && q.data.length > 0 && (

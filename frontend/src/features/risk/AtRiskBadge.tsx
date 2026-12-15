@@ -1,4 +1,3 @@
-import { TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { AtRiskProject } from './api';
 import { riskStrings as s } from './strings';
@@ -8,7 +7,6 @@ export function AtRiskBadge({ project }: { project: AtRiskProject }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <Badge status="warning">
-        <TriangleAlert aria-hidden="true" className="size-3" />
         {s.badge}
       </Badge>
       <ul aria-label={s.rulesLabel(project.projectName)} className="list-disc pl-5 text-caption text-text-secondary">

@@ -12,7 +12,7 @@ import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
 import { AtRiskBadge } from '@/features/risk/AtRiskBadge';
-import { useAtRisk, useRiskThresholds, type AtRiskProject, type RiskThresholds } from '@/features/risk/api';
+import { useAtRisk, type AtRiskProject } from '@/features/risk/api';
 import { ProjectsSection, TeamosSummary } from './ProjectsSection';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
@@ -24,15 +24,14 @@ function dealTotals(deals: { amount: number | null; currency: string }[]): strin
   return sums.size === 0 ? cs.noDealAmount : [...sums].map(([cur, v]) => `${num.format(v)} ${cur}`).join(', ');
 }
 
-// REQ-032 Jira rules with the thresholds of the tenant (settings screen). No projects, or no thresholds yet: no word.
-function health(delivery: Client360['delivery'], limits: RiskThresholds | undefined) {
-  if (delivery.status !== 'ok' || delivery.projects.length === 0 || !limits) return null;
-  const maxOverdue = limits.overdueSharePercent / 100;
-  const minCompletion = limits.sprintCompletionPercent / 100;
-  const atRisk = delivery.projects.some(
-    (p) => (p.overdueShare ?? 0) > maxOverdue || (p.sprintCompletion !== null && p.sprintCompletion < minCompletion),
-  );
+// REQ-032: the word follows the flags of GET /api/projects/at-risk, so it never disagrees with the badges (the server applies the thresholds).
+// No projects, or the flags did not load: no word.
+function health(delivery: Client360['delivery'], flagged: AtRiskProject[] | undefined) {
+  if (delivery.status !== 'ok' || delivery.projects.length === 0) return null;
   const overdue = delivery.projects.reduce((n, p) => n + p.overdueIssues, 0);
+  if (!flagged) return { overdue, value: undefined, tone: undefined };
+  const ids = new Set(flagged.map((p) => p.projectId));
+  const atRisk = delivery.projects.some((p) => ids.has(p.projectId));
   return {
     value: atRisk ? cs.atRisk : cs.healthy,
     tone: atRisk ? ('warning' as const) : ('success' as const),
@@ -41,7 +40,8 @@ function health(delivery: Client360['delivery'], limits: RiskThresholds | undefi
 }
 
 // The badge names the rules of each flagged project of this client (REQ-032).
-function FlaggedProjects({ ids, flagged }: { ids: string[]; flagged: AtRiskProject[] | undefined }) {
+function FlaggedProjects({ ids, flagged, failed }: { ids: string[]; flagged: AtRiskProject[] | undefined; failed: boolean }) {
+  if (failed) return <p role="alert" className="mt-4 text-body text-error-fg">{cs.flaggedFailed}</p>;
   const mine = flagged?.filter((p) => ids.includes(p.projectId)) ?? [];
   if (mine.length === 0) return null;
   return (
@@ -66,10 +66,10 @@ function SourceBadge({ source, linked, records }: { source: SourceName; linked: 
   );
 }
 
-function Stats({ c, jira, hubspot, links, limits }: { c: Client360; jira: boolean; hubspot: boolean; links: number; limits: RiskThresholds | undefined }) {
+function Stats({ c, jira, hubspot, links, flagged }: { c: Client360; jira: boolean; hubspot: boolean; links: number; flagged: AtRiskProject[] | undefined }) {
   const hours = c.hours.status === 'ok' ? c.hours : null;
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
-  const h = jira ? health(c.delivery, limits) : null;
+  const h = jira ? health(c.delivery, flagged) : null;
   const withData = [c.hours, c.teamos, ...(hubspot ? [c.deals] : []), ...(jira ? [c.delivery] : [])].filter(
     (s) => s.status === 'ok',
   ).length;
@@ -112,10 +112,9 @@ const chartSpec: WidgetSpec = {
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
   const freshness = useFreshness();
-  const limits = useRiskThresholds();
   const flagged = useAtRisk();
   // Wait for the freshness check too, so the Jira parts do not appear after the first paint; an error means hidden.
-  if (q.isPending || freshness.isPending || limits.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
+  if (q.isPending || freshness.isPending || (q.isError && q.isFetching)) return <p role="status">{strings.loading}</p>;
   if (q.isError) {
     const missing = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 422);
     return missing ? (
@@ -129,6 +128,10 @@ export function Client360View({ clientId }: { clientId: string }) {
   const enabled = (source: SourceName) => freshness.data?.some((s) => s.source === source) === true;
   const jira = enabled('jira');
   const hubspot = enabled('hubspot');
+  // The flags matter only for a client with Jira projects; any other client does not wait for them.
+  if (jira && c.delivery.status === 'ok' && c.delivery.projects.length > 0 && flagged.isPending) {
+    return <p role="status">{strings.loading}</p>;
+  }
   const links = c.links.filter((l) => (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot));
   const recordsOf = (s: SourceName) => links.filter((x) => x.source === s).map((x) => x.name ?? x.sourceId);
   const sources: [SourceName, boolean][] = [
@@ -148,7 +151,7 @@ export function Client360View({ clientId }: { clientId: string }) {
         ))}
       </ul>
       {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
-      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} limits={limits.data} />
+      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} flagged={flagged.data} />
       <div className="mb-6 grid grid-cols-3 gap-6">
         <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
           {(h) => (
@@ -207,7 +210,7 @@ export function Client360View({ clientId }: { clientId: string }) {
                   p.openBugs,
                 ])}
               />
-              <FlaggedProjects ids={d.projects.map((p) => p.projectId)} flagged={flagged.data} />
+              <FlaggedProjects ids={d.projects.map((p) => p.projectId)} flagged={flagged.data} failed={flagged.isError} />
             </>
           )}
         </SectionCard>

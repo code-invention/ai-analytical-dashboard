@@ -1,4 +1,4 @@
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
@@ -12,13 +12,10 @@ beforeAll(() => import('@/widgets/EChart'), 60_000);
 // Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
 configure({ asyncUtilTimeout: 5000 });
 
-// What the risk APIs answer in this file; a test changes them, afterEach resets them.
-const defaultLimits = { overdueSharePercent: 20, sprintCompletionPercent: 70 };
-let limits: unknown = defaultLimits;
-let flagged: unknown[] = [];
+// What the at-risk API answers in this file (null: a server error); a test changes it, afterEach resets it.
+let flagged: unknown[] | null | 'never' = [];
 afterEach(() => {
   vi.unstubAllGlobals();
-  limits = defaultLimits;
   flagged = [];
 });
 
@@ -111,8 +108,11 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
         if (typeof freshness === 'function') return freshness();
         return freshness ? Response.json(freshness) : new Response(null, { status: 500 });
       }
-      if (path === '/api/settings/risk-thresholds') return limits ? Response.json(limits) : new Response(null, { status: 500 });
-      if (path === '/api/projects/at-risk') return Response.json({ projects: flagged });
+      if (path === '/api/projects/at-risk') {
+        if (flagged === null) return new Response(null, { status: 500 });
+        if (flagged === 'never') return new Promise<Response>(() => {});
+        return Response.json({ projects: flagged });
+      }
       if (path === '/api/clients/c1/360') return typeof body === 'function' ? body() : Response.json(body, { status });
       return new Response(null, { status: 404 });
     }),
@@ -281,13 +281,19 @@ const project = (overdueShare: number | null, sprintCompletion: number | null) =
   },
 });
 
+const flag = (projectId: string) => ({
+  projectId,
+  projectName: 'P',
+  rules: [{ rule: 'overdue_issues', text: 'Rule text.', measuredPercent: 30, thresholdPercent: 20 }],
+});
+
 it.each([
-  ['overdue share 0.2 is healthy', project(0.2, null), 'Healthy'],
-  ['overdue share just above 0.2 is at risk', project(0.21, null), 'At risk'],
-  ['sprint completion 0.69 is at risk', project(0.1, 0.69), 'At risk'],
-  ['sprint completion 0.7 is healthy', project(0.1, 0.7), 'Healthy'],
-])('[REQ-030] delivery health: %s', async (_name, delivery, word) => {
-  open({ ...full, ...delivery });
+  ['a project in the at-risk list gives At risk', [flag('j')], 'At risk'],
+  ['no flagged project gives Healthy', [], 'Healthy'],
+  ['a flag of another client does not count', [flag('other')], 'Healthy'],
+])('[REQ-032] delivery health follows the at-risk flags: %s', async (_name, flags, word) => {
+  flagged = flags;
+  open({ ...full, ...project(0.1, 0.9) });
   const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
   expect(within(card).getByText(word)).toBeInTheDocument();
 });
@@ -405,23 +411,30 @@ test('[REQ-030] [REQ-076] a nested list line keeps its two-space indent and wrap
   expect(text).not.toHaveClass('whitespace-pre-line');
 });
 
-it.each([
-  ['a raised overdue threshold makes 0.21 healthy', project(0.21, null), { overdueSharePercent: 25, sprintCompletionPercent: 70 }, 'Healthy'],
-  ['a lowered overdue threshold makes 0.15 at risk', project(0.15, null), { overdueSharePercent: 10, sprintCompletionPercent: 70 }, 'At risk'],
-  ['a lowered completion threshold makes 0.65 healthy', project(0.1, 0.65), { overdueSharePercent: 20, sprintCompletionPercent: 60 }, 'Healthy'],
-  ['a raised completion threshold makes 0.75 at risk', project(0.1, 0.75), { overdueSharePercent: 20, sprintCompletionPercent: 80 }, 'At risk'],
-])('[REQ-032] delivery health uses the thresholds of the API: %s', async (_name, delivery, thresholds, word) => {
-  limits = thresholds;
-  open({ ...full, ...delivery });
+it('[REQ-032] a changed threshold changes the word: the new at-risk response flips Healthy to At risk', async () => {
+  flagged = [];
+  open({ ...full, ...project(0.25, null) });
   const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
-  expect(within(card).getByText(word)).toBeInTheDocument();
+  expect(within(card).getByText('Healthy')).toBeInTheDocument();
+  cleanup();
+  flagged = [flag('j')];
+  open({ ...full, ...project(0.25, null) });
+  const again = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
+  expect(within(again).getByText('At risk')).toBeInTheDocument();
 });
 
-it('[REQ-032] without thresholds from the API the delivery health shows no word', async () => {
-  limits = null;
+it('[REQ-032] a failed at-risk call shows an error line and no word', async () => {
+  flagged = null;
   open({ ...full, ...project(0.9, 0.1) });
   const card = (await screen.findByText('Delivery health')).parentElement as HTMLElement;
   expect(within(card).queryByText(/Healthy|At risk/)).not.toBeInTheDocument();
+  expect(await screen.findByText(/Could not load the at-risk flags/)).toBeInTheDocument();
+});
+
+it('[REQ-032] a client without Jira projects does not wait for the at-risk flags', async () => {
+  flagged = 'never';
+  open({ ...full, delivery: none });
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
 });
 
 it('[REQ-032] a flagged project of the client shows the At risk badge with its rule text', async () => {

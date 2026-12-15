@@ -27,6 +27,7 @@ export const client360Strings = {
   deliveryStat: 'Delivery health',
   deliveryOverdue: 'Overdue issues',
   flaggedLabel: 'Projects at risk',
+  flaggedFailed: 'Could not load the at-risk flags. The delivery health word is not shown.',
   healthy: 'Healthy',
   atRisk: 'At risk',
   linkedStat: 'Linked records',

@@ -104,7 +104,18 @@ it.each(['0', '101', 'abc', '', '12.345'])('[REQ-032] value "%s" is rejected bef
   await userEvent.click(screen.getByRole('button', { name: 'Save thresholds' }));
   expect(await screen.findByText(/from 1 to 100/)).toBeInTheDocument();
   expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(field).toHaveFocus();
   expect(puts).toEqual([]);
+});
+
+it('[REQ-076] a failed check moves focus to the first invalid field', async () => {
+  open('/settings/risk');
+  const overdue = await screen.findByLabelText(/Overdue issues/);
+  await userEvent.clear(overdue);
+  await userEvent.clear(screen.getByLabelText(/Sprint completion/));
+  await userEvent.click(screen.getByRole('button', { name: 'Save thresholds' }));
+  expect(overdue).toHaveFocus();
+  expect(overdue).toHaveAccessibleDescription(/from 1 to 100/);
 });
 
 it('[REQ-032] a 422 from the server shows the rejection message', async () => {
@@ -125,9 +136,16 @@ it('[REQ-032] a user without the Management role gets no settings form', async (
   expect(screen.queryByLabelText(/Overdue issues/)).not.toBeInTheDocument();
 });
 
-it('[REQ-076] the settings screen and the badge list have no axe violations', async () => {
+it('[REQ-076] the settings screen has no axe violations', async () => {
   const { view } = open('/settings/risk');
   await screen.findByLabelText(/Overdue issues/);
+  expect((await axe(view.container)).violations).toEqual([]);
+});
+
+it('[REQ-076] the Overview with the at-risk badge list has no axe violations', async () => {
+  const { view } = open('/dashboards/overview');
+  const section = await screen.findByRole('region', { name: 'Projects at risk' });
+  await within(section).findByText('At risk');
   expect((await axe(view.container)).violations).toEqual([]);
 });
 
