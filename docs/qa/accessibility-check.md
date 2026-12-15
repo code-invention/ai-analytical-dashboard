@@ -21,9 +21,9 @@ The Tech Lead decides before Gate 4 whether a person repeats a part of this chec
 | Pages checked | 22 routes and 1 view-only variant (23 page variants) |
 | Result at 100% | 19 of 23 page variants pass the keyboard check. 4 fail because of bugs: Chat (AIAD-483), Risk thresholds (AIAD-484), Dashboard detail (AIAD-485) and AI usage (AIAD-486). |
 | Result at 200% | 22 of 23 page variants fail, because the sidebar cannot be reached (AIAD-482). Only "No access" passes. Four dashboard pages also show a cut-off chart (AIAD-487). Other content is intact. |
-| REQ-076 | Not met while AIAD-482 and AIAD-483 (major) and AIAD-484 to AIAD-487 (minor) are open. |
+| REQ-076 | Not met while AIAD-482 (major) and AIAD-484 to AIAD-487 (minor) are open. AIAD-483 (critical) is fixed after this check; see "Bugs filed". |
 | REQ-083 (supported desktop browsers) | The check ran in Chrome, Edge and Firefox. Versions are above. |
-| Bugs filed | 6 (2 major, 4 minor) |
+| Bugs filed | 6 (1 critical, 1 major, 4 minor) |
 | `e2e/a11y.spec.ts` | 50 passed, 2 skipped (the 2 Firefox axe dialog tests, known as AIAD-295) |
 
 The test used no real data. The test did not run on Dev or Staging, because the instruction for this run says that Dev holds real data. No Docker was used. The suite result below is a local run. CI skipped the frontend jobs for this docs-only PR, so CI does not prove it.
@@ -59,7 +59,7 @@ WCAG 1.4.4 Resize text still applies. The 200% results below judge 1.4.4, not 1.
 
 ## Results per page
 
-Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. A page or function with a filed bug is F, not P. "Keyboard" is the Tab walk plus the function checks at 100% zoom. "200%" is the screenshot review plus the walk at 640 x 400. A page with the sidebar fails at 200% because of AIAD-482. Apart from the chart clip (AIAD-487), the page content is intact. Where a bug applies, it applies in all three browsers (AIAD-483 was reproduced in each; AIAD-487 in Chrome and Firefox, and visible in the Edge screenshots).
+Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. A page or function with a filed bug is F, not P. "Keyboard" is the Tab walk plus the function checks at 100% zoom. "200%" is the screenshot review plus the walk at 640 x 400. A page fails at 200% because of AIAD-482 when its sidebar has more links than fit at 400 px, which is true for every signed-in role. "No access" has only six links, and they fit. Apart from the chart clip (AIAD-487), the page content is intact. Where a bug applies, it applies in all three browsers (AIAD-483 was reproduced in each; AIAD-487 in Chrome and Firefox, and visible in the Edge screenshots).
 
 | Page | Route | Keyboard | 200% | Bugs |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a n
 
 | Area | Functions checked by keyboard | Result |
 |---|---|---|
-| Shell | Skip link and its target. Sidebar links by Enter. Tenant select by arrow keys. Account menu: open, arrows, Escape returns focus. | Pass. Sidebar below the fold at 200%: AIAD-482. |
+| Shell | Skip link and its target. Sidebar links by Enter. Tenant select by arrow keys. Account menu: open, arrows, Escape returns focus. | Pass at 100%. Fail at 200% (AIAD-482): the sidebar links below the fold. |
 | Dashboards list | Tabs with arrow keys. New dashboard dialog: open by Enter, Escape returns focus, focus stays inside, empty submit shows an error, create navigates. | Pass |
 | Chat | Pick a session. Suggestion chip. Shift+Enter makes a new line. Enter sends. Answer streams and focus stays on the composer. Sources open with Enter and close with Space. Approve by Enter moves focus to the result. Reject by Space. Copy button reachable. | Fail (AIAD-483). Plain answers pass. An answer with a widget or proposal blanks the app. |
 | Dashboard filters | 30 days by Enter. Custom range by Space. Invalid range shows an error. Client combobox picks a client. Remove a client chip. | Fail (AIAD-485): focus is lost after chip removal. The other functions pass. |
@@ -148,18 +148,18 @@ Browsers: Chrome, Edge, Firefox. Zoom: 100% and 200%.
 
 ## Bugs filed
 
-All bugs have parent AIAD-88, the labels `frontend` and `risk:low`, and no sprint label. Each was reproduced at least twice in at least one browser. AIAD-483 was reproduced twice in Chrome and once per answer type (widget, proposal) in Edge and Firefox. AIAD-487 was reproduced twice in Chrome and once in Firefox, and is visible in the Edge screenshots.
+AIAD-483 has parent AIAD-47 (chat, REQ-035); the other bugs have parent AIAD-88. All bugs have the labels `frontend` and `risk:low`, and no sprint label. Each was reproduced at least twice in at least one browser. AIAD-483 was reproduced twice in Chrome and once per answer type (widget, proposal) in Edge and Firefox. AIAD-487 was reproduced twice in Chrome and once in Firefox, and is visible in the Edge screenshots.
 
-| Key | Severity | Page | Summary | Browsers | WCAG |
+| Key | Severity | Page | Summary | Browsers | WCAG / REQ |
 |---|---|---|---|---|---|
 | AIAD-482 | major | All pages with the sidebar | Sidebar links below the fold cannot be seen or reached at 200% zoom. The sidebar is `sticky h-screen` with no scroll. A Management-only user loses "Upload data" and "Risk thresholds". | Chrome, Edge, Firefox | 1.4.4, 2.4.7 (2.4.11 on Data sources) |
-| AIAD-483 | major | Chat | A chat answer with a widget or proposal blanks the app (React error 31) when `/api/query` returns columns as `{name,type}`. The existing `chat.spec.ts` mocks plain strings, so no test sees it. | Chrome, Edge, Firefox | REQ-035, REQ-042, REQ-076 |
+| AIAD-483 | critical | Chat | A chat answer with a widget or proposal blanks the app (React error 31) when `/api/query` returns columns as `{name,type}`. The existing `chat.spec.ts` mocks plain strings, so no test sees it. | Chrome, Edge, Firefox | REQ-035, REQ-042, REQ-076 |
 | AIAD-484 | minor | Risk thresholds (and likely other forms) | Focus falls to `body` after a keyboard Save because the loading button becomes `disabled`. | Chrome, Edge, Firefox | 2.4.3 |
 | AIAD-485 | minor | Dashboard detail | Focus falls to `body` after a client chip is removed by keyboard. | Chrome, Edge, Firefox | 2.4.3 |
 | AIAD-486 | minor | AI usage | Focus falls to `body` after Day or Month is pressed. | Chrome, Edge, Firefox | 2.4.3 |
 | AIAD-487 | minor | Dashboard detail, Management overview, Capacity and delivery | Bar and line charts have a fixed 560 px width. In a 468 px card they are cut off (third bar and the label "Gamma"). | Chrome, Firefox (visible in Edge) | 1.4.4, REQ-024 |
 
-A fix for AIAD-483 is in progress on its own PR (branch `fix/AIAD-483-chat-widget-columns`). This document describes commit 8d9749f8, so the finding stays.
+AIAD-483 is fixed in its own PR (branch `fix/AIAD-483-chat-widget-columns`). `chat.spec.ts` now uses the real column shape in Chromium and Firefox. This document describes commit 8d9749f8, so the result of the Chat row stays. The keyboard check of the fixed chat was not repeated.
 
 Known items that the agent did not file again: AIAD-477 (audit log table clipped at 1280 px), AIAD-418 (dialog footer at 200% height, done), AIAD-295 (Firefox axe crash).
 
@@ -189,6 +189,7 @@ The suite does not find AIAD-482 to AIAD-487. It does not test 200% zoom with a 
 - Browsers ran headless. Focus rules can differ in a window with a real user profile.
 - The API was mocked with synthetic data. Real data can make longer text, more rows or other shapes.
 - Firefox function checks at 200% are incomplete (see "Not checked").
+- The axe suite ran in Chromium and Firefox only, as in CI. It did not run in Edge.
 - A problem outside the listed pages and states is not covered.
 
 ## Where a person adds the most value
@@ -204,7 +205,7 @@ The Tech Lead decides before Gate 4 whether a person repeats a part. The parts w
 ## Follow-ups (proposed, not done)
 
 1. Add a Playwright test at 640 x 400 that checks every sidebar link is reachable (AIAD-482).
-2. Add a chat widget test with the real `{name,type}` column shape (AIAD-483).
+2. Done with the fix of AIAD-483: a chat widget test with the real `{name,type}` column shape.
 3. Add a focus-return test after Save, chip removal and Day and Month (AIAD-484, 485, 486).
 4. Fix the route-guard regex in `a11y.spec.ts` so it sees inline routes.
 5. Add a chart test in a narrow card (AIAD-487).
