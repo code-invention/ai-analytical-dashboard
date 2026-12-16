@@ -14,7 +14,8 @@ function OverviewPage() {
   if (!overview) return <p role="status">{ds.overviewMissing}</p>;
   return (
     <>
-      <DashboardView id={overview.id} />
+      {/* Hours are not logged per client here, so the overview has no client filter (Tech Lead, 2026-12-15). */}
+      <DashboardView id={overview.id} clientFilter={false} />
       <AtRiskProjects />
     </>
   );

@@ -18,7 +18,18 @@ from aiad.metrics.refresh import refresh_hours
 from aiad.tenancy.worker import run_job
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
-from metrics.test_curated_hours import _CLEAN, _SEED, _SEED_OTHER, AS_OF, CLIENT, OTHER, T, _fill
+from metrics.test_curated_hours import (
+    _CLEAN,
+    _SEED,
+    _SEED_OTHER,
+    AS_OF,
+    CLIENT,
+    OTHER,
+    TEAM,
+    B,
+    T,
+    _fill,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -100,16 +111,17 @@ async def test_req024_rows_come_from_the_callers_tenant_only(client: httpx.Async
 
     assert response.status_code == 200
     result = response.json()["results"][0]
-    # January 20 h booked and 16 h billable, February 10 h and 10 h; the other tenant's 5 h stay out
-    assert result["rows"] == [[CLIENT, 30.0, 26.0]]
-    assert result["draftDefinition"] is True  # hours has no stored definition
+    # January 20 h and February 10 h; the other tenant's 5 h stay out
+    assert result["rows"] == [["Synthetic Client", 30.0]]
+    assert result["rowKeys"] == [CLIENT]  # the row shows the name; the key is the ID
+    assert not {"draftDefinition", "metricVersion"} & set(result)  # no approval step
     assert result["freshness"] == [
         {"source": "moco", "lastSuccessAt": "2026-02-01T10:00:00+00:00", "status": "ok"}
     ]
 
 
 @pytest.mark.req("REQ-036")
-async def test_req036_billable_ratio_reports_definition_version_and_draft_label(
+async def test_req036_billable_ratio_is_the_billable_share_of_the_booked_hours(
     client: httpx.AsyncClient,
 ) -> None:
     body = {"items": [{"widgetId": "w", "query": {"metric": "billable_ratio"}}]}
@@ -117,8 +129,6 @@ async def test_req036_billable_ratio_reports_definition_version_and_draft_label(
     result = (await client.post("/api/query", json=body)).json()["results"][0]
 
     assert result["rows"] == [[pytest.approx(26 / 30, abs=1e-4)]]
-    assert result["draftDefinition"] is True
-    assert result["metricVersion"] == 1  # the seed draft, not yet approved
 
 
 @pytest.mark.req("REQ-027")
@@ -135,7 +145,7 @@ async def test_req027_filters_apply_per_dimension_and_unsupported_ones_are_flagg
 
     by_client, by_person = (await client.post("/api/query", json=body)).json()["results"]
 
-    assert by_client["rows"] == [[CLIENT, 20.0, 16.0]]
+    assert by_client["rows"] == [["Synthetic Client", 20.0]]
     assert by_client["filterNotes"] == []
     assert by_person["filterNotes"] == ["filter_not_applicable:client"]
     assert sorted(r[1] for r in by_person["rows"]) == [6.0, 14.0]  # the date filter still applies
@@ -223,7 +233,7 @@ async def test_req071_etag_changes_when_an_aggregate_refresh_rebuilds_the_data_a
     owner.dispose()
 
     assert second.status_code == 200
-    assert second.json()["results"][0]["rows"] == [[CLIENT, 31.0, 27.0]]
+    assert second.json()["results"][0]["rows"] == [["Synthetic Client", 31.0]]
     assert second.headers["etag"] != first.headers["etag"]
     assert third.headers["etag"] != second.headers["etag"]
 
@@ -240,11 +250,49 @@ async def test_req027_client_filter_on_a_kpi_returns_only_that_clients_hours(
 
     result = (await client.post("/api/query", json=body)).json()["results"][0]
 
-    assert result["rows"] == [[0, 0]]  # no hours for another client
+    assert result["rows"] == [[0]]  # no hours for another client
     assert result["filterNotes"] == []
     body["globalFilters"] = {"clientIds": [CLIENT]}
     result = (await client.post("/api/query", json=body)).json()["results"][0]
-    assert result["rows"] == [[30.0, 26.0]]
+    assert result["rows"] == [[30.0]]
+    assert result["rowKeys"] is None  # a total has no row key
+
+
+@pytest.mark.req("REQ-027")
+async def test_req027_date_filter_counts_the_selected_days_only(client: httpx.AsyncClient) -> None:
+    def body(**dates: str) -> dict[str, Any]:
+        return {
+            "items": [{"widgetId": "kpi", "query": {"metric": "hours"}}],
+            "globalFilters": dates,
+        }
+
+    async def hours(**dates: str) -> Any:
+        return (await client.post("/api/query", json=body(**dates))).json()["results"][0]["rows"]
+
+    assert await hours(dateFrom="2026-01-06", dateTo="2026-01-06") == [[6.0]]  # 4 h and 2 h
+    assert await hours(dateFrom="2026-01-06", dateTo="2026-01-07") == [[8.0]]
+    assert await hours(dateFrom="2026-01-07") == [[12.0]]  # 2 h and the 10 h of February
+    assert await hours(dateTo="2026-01-05") == [[12.0]]  # 8 h and 4 h
+
+
+@pytest.mark.req("REQ-027")
+async def test_req027_hours_per_team_show_team_names_and_a_row_for_people_in_no_team(
+    client: httpx.AsyncClient, query_db: str
+) -> None:
+    body = {"items": [{"widgetId": "t", "query": {"metric": "hours", "dimensions": ["team"]}}]}
+    with_team = (await client.post("/api/query", json=body)).json()["results"][0]
+    owner = create_engine(query_db)
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM core.team_member WHERE person_id = :b"), {"b": B})
+    owner.dispose()
+
+    result = (await client.post("/api/query", json=body)).json()["results"][0]
+
+    assert with_team["rows"] == [["Synthetic Team", 30.0]]
+    assert with_team["rowKeys"] == [TEAM]
+    # Person B left the team: the 6 h stay in the list, so the teams still sum to the total.
+    assert result["rows"] == [["No team", 6.0], ["Synthetic Team", 24.0]]
+    assert result["rowKeys"] == [None, TEAM]
 
 
 @pytest.mark.req("REQ-034")
@@ -263,8 +311,8 @@ async def test_req034_kpi_with_compare_to_returns_the_comparison_period_rows(
     )
 
     result = shown.json()["results"][0]
-    assert result["rows"] == [[10.0, 10.0]]
-    assert result["compareRows"] == [[20.0, 16.0]]  # January
+    assert result["rows"] == [[10.0]]
+    assert result["compareRows"] == [[20.0]]  # January
     assert plain.json()["results"][0]["compareRows"] is None
     assert grouped.status_code == 422
 

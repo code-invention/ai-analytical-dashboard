@@ -1,15 +1,11 @@
 import { useRouterState } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
-import { FreshnessIndicator } from '@/components/FreshnessIndicator';
 import { SignOutButton, SignOutError, useSignOut } from '@/components/SignOutButton';
 import { Menu } from '@/components/ui/menu';
 import { strings } from '@/strings';
 import { Avatar, displayName } from './Avatar';
 import { Breadcrumbs } from './Breadcrumbs';
 import { crumbsFor } from './nav';
-
-// Same role rule as before the shell: only admin and management read the freshness (REQ-013).
-const seesFreshness = (user: Me) => user.roles.includes('admin') || user.roles.includes('management');
 
 export function TopBar({ user }: { user: Me | null }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -19,7 +15,6 @@ export function TopBar({ user }: { user: Me | null }) {
       <div className="flex-1">
         <Breadcrumbs items={crumbsFor(pathname)} />
       </div>
-      {user && seesFreshness(user) && <FreshnessIndicator />}
       {user && (
         <Menu
           label={strings.accountMenu}

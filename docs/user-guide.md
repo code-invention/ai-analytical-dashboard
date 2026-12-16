@@ -16,7 +16,7 @@ To check a step, sign in to AIAD and find the screen in the menu.
 | Dashboard | A page with widgets. |
 | Widget | One chart, table or number on a dashboard. |
 | Filter | A setting that limits the data of a dashboard. |
-| Metric | A defined measure, for example hours. A widget uses an approved metric. |
+| Metric | A defined measure, for example hours. A widget shows a metric. |
 | Drill-down | The list of records behind a value. |
 | Client 360 | The page of one client. It shows the data of all linked sources. |
 | Source | A tool that AIAD reads, for example MOCO. |
@@ -28,8 +28,8 @@ Your role decides which screens you see.
 
 | Role | What you can open |
 | --- | --- |
-| Management | Dashboards, Management Overview, Capacity and Delivery, Chat (Ask AI), Clients, Upload data, approval of metric versions, records in drill-down |
-| Admin | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens, Data freshness, adding a metric draft |
+| Management | Dashboards, Management Overview, Chat (Ask AI), Clients, file upload on the Data sources page, Metrics, records in drill-down |
+| Admin | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens, Data freshness, Metrics |
 
 One user can have both roles.
 Your menu shows the items for your roles.
@@ -40,19 +40,17 @@ Your menu shows the items for your roles.
 | --- | --- | --- |
 | Home | All users | All users |
 | Management Overview | All users | Management users |
-| Capacity and Delivery | All users | Management users |
 | Dashboards | All users | Management users |
-| Metrics | All users | Admins and Management users (approval: Management users) |
+| Metrics | All users | Admins and Management users |
 | Chat | All users | Management users |
 | Clients | Management users | Management users |
-| Upload data | Management users | Management users |
-| Data sources | Admins | Admins |
+| Data sources | Admins and Management users | Admins (source cards), Management users (uploaded files) |
 | Excluded pages | Admins | Admins |
 | Audit log | Admins | Admins |
 | AI usage | Admins | Admins |
 | AI caps | Admins | Admins |
 
-An Admin who does not have the Management role sees the menu items Management Overview, Capacity and Delivery, Dashboards and Chat.
+An Admin who does not have the Management role sees the menu items Management Overview, Dashboards and Chat.
 These pages do not load their data for that user.
 Ask IT Operations to check your roles if you need these pages.
 
@@ -101,27 +99,38 @@ The list has two tabs:
 
 Select a dashboard title to open it.
 
-A card can show two badges:
-
-- **Prebuilt**: the dashboard comes with AIAD.
-- **View only**: you can read the dashboard but not change it.
+The **Management Overview** is not in the list. It has its own menu item.
+A card of a shared dashboard shows the badge **View only**: you can read the dashboard but not change it.
 
 To create a dashboard:
 
 1. Select **New dashboard**.
 2. Enter a value in **Title**.
-3. Select **Create dashboard**.
+3. Under **Start with**, choose one option:
+   - **A copy of the Management Overview**: the new dashboard has all its widgets.
+   - **Widgets that I select**: select the ready widgets that you want.
+4. Select **Create dashboard**.
 
-The new dashboard opens.
+The new dashboard opens with live data.
+You can remove, arrange and add widgets later.
 
-### 3.2 Management Overview and Capacity and Delivery
+To rename or delete a dashboard that you own, open it and select **More actions**.
 
-**Management Overview** and **Capacity and Delivery** are prebuilt dashboards.
-Select the name in the menu to open one.
+- **Rename**: enter the new title and select **Save**.
+- **Delete**: select **Delete dashboard** to confirm.
+  The dashboard and its widgets are deleted for you and for the users you shared it with.
+  You cannot restore a deleted dashboard.
 
-If a prebuilt dashboard is not ready, the page says that an administrator must load it.
+### 3.2 Management Overview
+
+**Management Overview** is the prebuilt dashboard.
+Select the name in the menu to open it.
+It shows the hours logged in Moco (total, per team and per person), the deals, and the delivery health of each project.
+The **Delivery health per project** table shows the name of each project.
+
+If the prebuilt dashboard is not ready, the page says that an administrator must load it.
 Ask an Admin.
-An Admin can load the standard dashboards on the **Data sources** screen (see 8.4).
+An Admin can load the standard dashboard on the **Data sources** screen (see 8.4).
 
 ### 3.3 Filters
 
@@ -129,13 +138,16 @@ The **Dashboard filters** bar is at the top of a dashboard.
 
 Use the bar to limit the data:
 
-- **Date range**: select **30 days**, **90 days**, **12 months** or **Custom**.
-- **From** and **To**: set a custom date range. The start date must not be after the end date.
+- **Period**: select **Today**, **This week**, **This month**, **This year**, **All time** or **Custom**.
+  A week starts on Monday.
+  The bar shows the first day and the last day of the period.
+- **From** and **To**: select **Custom** to set your own date range. The start date must not be after the end date.
 - **Clients**: type a name and select one or more clients.
   If you select no client, the widgets include all clients.
+  The **Management Overview** has no **Clients** filter.
 
-Select **Apply** to use the filters.
-Select **Clear** to remove them.
+The dashboard applies each change immediately.
+Select **All time** to remove the period.
 
 A widget shows **Filter does not apply** when a filter does not apply to that widget.
 
@@ -178,7 +190,10 @@ Select one of these:
 - A value button. Use the Tab key to reach it. The buttons appear below the widget when the keyboard focus reaches them. Each button shows the value only.
 
 A panel opens with the heading **Records: <widget title>**.
+If you selected a value, the heading also shows the name of that value.
 The panel shows the records that match the value and the filters.
+The records show names, for example the person, the team and the project of a time entry.
+A value without an ID, for example **No team**, has no records.
 
 If there are too many records, the panel shows only the first records.
 The panel then says **Showing the first <n> records. Narrow the filters to see the rest.**
@@ -202,6 +217,8 @@ A dashboard that you do not own shows **View only**. You cannot change its layou
 - To resize a widget, drag its bottom right corner.
 - To use the keyboard or to see the layout controls, select **Arrange**.
   The controls show these labels: **Move up**, **Move down**, **Move left**, **Move right**, **Make wider**, **Make narrower**, **Make taller** and **Make shorter**.
+- To remove a widget, select **Arrange**, then **Remove widget** on the widget, and confirm.
+  You can add the widget again later.
 - Select **Arrange** again to hide the controls.
 
 AIAD saves the layout after each change.
@@ -213,17 +230,22 @@ If the save fails, the page shows **Could not save the layout. Try again.**
 On a dashboard that you own, select **Add widget**.
 The dialog **Add a widget** opens.
 
+The dialog lists the ready widgets of each connected source, for example **Hours per team** from MOCO.
+Select **Add** next to a widget. The widget appears on the dashboard, and the button shows **Added**.
+You can add more than one widget. Select **Done** to close the dialog.
+A Jira or HubSpot widget shows only when that source is connected.
+
+For a widget with a target, a comparison period or an uploaded dataset, select **Custom widget**.
 Enter or choose these fields:
 
 1. **Widget title**: required.
 2. **Widget type**: **KPI**, **Line chart**, **Bar chart** or **Table**.
-3. **Data source**: choose **Approved metric** or **Uploaded dataset**.
+3. **Data source**: choose **Synced metric** or **Uploaded dataset**.
 
-If you choose **Approved metric**:
+If you choose **Synced metric**:
 
-- **Metric**: choose one approved metric.
-  If no metric is approved, the dialog shows **No approved metric is available yet.**
-  Ask a Management user to approve a metric version (see 4).
+- **Metric**: choose one metric.
+- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person** or **Project**, where the metric has them.
 - **Comparison period** (KPI only, and only for a metric with a time axis): choose **No comparison**, **Previous period** or **Same period last year**.
 - **Target** (KPI only): enter a number, for example 120 or 0.8.
 
@@ -267,46 +289,24 @@ The chat shows **About dashboard**, so the AI uses the dashboard as context.
 
 Select **Metrics** in the menu.
 
-The table lists the metrics.
-Use the **Status** filter to show:
+The page tells you how the application calculates each number that it shows.
+The table has one row for each metric:
 
-- **All**
-- **Approved**
-- **Draft**
+- **Metric**: the name of the metric.
+- **Source**: the application that the data comes from.
+- **Definition**: the calculation, in one or more short sentences.
 
-Select a metric to see its details:
+The table lists these metrics:
 
-- **Definition**
-- **Version**
-- **Status**
-- **Approved by**
-- **Approval date**
-- **Version history** (only when the metric has more than one version)
+| Metric | Source | Definition |
+| --- | --- | --- |
+| Hours | MOCO | All hours that people logged in MOCO, billable or not. A dashboard counts the days of its period. |
+| Deals | HubSpot | The number of all HubSpot deals, in every stage. |
+| Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |
 
-### 4.1 Approve a metric version (Management users)
-
-A metric version can be a draft.
-A draft can feed a widget only after it is approved.
-
-To approve a draft:
-
-1. Select the metric.
-2. Select **Approve version**.
-
-The button appears only when the draft was not written by you.
-You cannot approve your own draft.
-
-If the approval fails, the page shows one of these messages:
-
-- **Your role does not allow this action.**
-- **The definition changed in the meantime. Reload the page and try again.**
-- **The action failed. Try again.**
-
-### 4.2 Add a draft (Admins)
-
-Admins see the box **New draft definition** under the metric details.
-Enter the new definition and select **Add draft**.
-A Management user must approve the draft before a widget can use it.
+The page is read-only.
+A metric has no draft and no approval.
+The application shows a new metric here when it calculates that metric.
 
 ## 5. Clients and Client 360 (Management users)
 
@@ -325,24 +325,36 @@ An Admin creates clients from the data sources (see 9.1).
 
 ### 5.2 Client 360 page
 
-The Client 360 page shows the data of one client from all linked sources.
+The Client 360 page shows the data of one client from the linked sources.
 
-The page shows these parts:
+The top card shows the client and its key figures:
 
-- **Linked sources**: one badge for each source, **MOCO**, **Jira**, **TeamOS** and **HubSpot**.
+- **Linked sources**: one badge for each source that the tenant uses, **TeamOS**, **Jira** and **HubSpot**.
   A badge shows **linked** when the client has a confirmed link to that source.
   A badge shows **no linked record** when there is no link.
-- **Hours**, **Open deals**, **Delivery health** and **Linked records**: summary numbers.
-- **Hours per person (MOCO)**: the hours of each person.
-  MOCO data for this release covers time entries only.
+- **Projects**: the number of TeamOS projects of the client, and the number for each status.
+- **People**: the number of persons in the teams of these projects.
+- **Last update**: the date of the latest change of a project, and the name of that project.
+- **Open deals** and **Delivery health**: these figures show when the tenant uses HubSpot and Jira.
+
+The page has no MOCO part.
+MOCO data for this release covers time entries only, and a time entry has no client.
+
+Below the top card, the page shows these parts:
+
+- **Projects**: one card for each TeamOS project that names this client.
+  A project shows here when the **Client** property of its row in the TeamOS projects database names this client.
+  A card shows:
+  - The project name, its status, its start date and the date of its last change.
+  - The button **Open in TeamOS**. It opens the project page in a new tab.
+  - One button for each link of the project, for example **PRD**, **Figma** or **Board**. Each button opens a new tab.
+  - The panels **Overview**, **Success criteria** and **Business value**.
+    A line that starts with a dash in TeamOS shows as a list item.
+    A long text shows its first five lines. Select **Show more** to read all of it, and **Show less** to shorten it again.
+  - The table **Team** with the columns **Role**, **Name** and **Responsibilities**.
 - **Open deals (HubSpot)**: the open deals with the columns **Deal**, **Stage**, **Amount** and **Close date**.
   If a deal has no amount, the page shows **No amounts set**.
 - **Jira delivery health**: the Jira projects of the client, with the columns **Project**, **Open issues**, **Overdue**, **Overdue share**, **Sprint completion** and **Open bugs**.
-- **TeamOS projects**: the projects that name this client.
-  A project shows here when the **Client** property of its row in the TeamOS projects database names this client.
-- **Projects**: the projects of the client, with the link **See all projects**.
-- **Source records**: the source records that link to the client.
-  Select **Open <name> in <source>** to open the record in its tool.
 
 If a source has no link, the page shows **No linked record**.
 Only an Admin can confirm a link (see 9.2).
@@ -353,7 +365,8 @@ Ask an Admin to check the link.
 ### 6.1 Ask a question
 
 Select **Chat** in the menu.
-The page title is **Ask AIAD**.
+The page opens on a new conversation with the title **Ask about your data**.
+The list of your conversations is on the left.
 
 1. Type your question in the box at the bottom of the page.
 2. Select the arrow button with the label **Send message**.
@@ -382,13 +395,21 @@ Select **Show queries and tool calls** to see the queries and the tool calls beh
 
 ### 6.3 Conversations
 
-Select **New conversation** to start a new chat.
+Select **New conversation** to open an empty conversation.
+The conversation starts when you send the first question.
+It then shows in the list, and the first question is its title.
+A conversation without a question does not show in the list.
 
-The list **Chat sessions** groups your chats:
+The list on the left groups your conversations:
 
 - **Today**
 - **Last 7 days**
 - **Older**
+
+Select a conversation in the list to read it or to continue it.
+The top of the conversation shows its title and its start date.
+The page keeps the newest message in view while the answer arrives.
+Scroll up to read an earlier message.
 
 ### 6.4 Approve or reject a widget proposal
 
@@ -418,15 +439,28 @@ If the AI assistant is not available, the page shows **The AI assistant is not a
 
 ## 7. Upload data (Management users)
 
-Select **Upload data** in the menu.
+Select **Data sources** in the menu.
+The card **Uploaded files** is on this page.
+The upload has no page of its own.
 
-The page has three steps: **Upload**, **Check columns** and **Done**.
+The card shows a table of your datasets.
+Each row shows the name of the dataset, the number of rows, the number of columns and the upload time.
+If you have no dataset, the card shows **No uploaded files yet**.
+
+Select **Upload a file** to start.
+The card then shows three steps: **Upload**, **Check columns** and **Done**.
+Select **Cancel** to go back to the table.
+
+A user with the Management role and without the Admin role sees only this card on the page.
 
 ### 7.1 Upload a file
 
-1. Under the heading **Choose a file**, select a file in **CSV or XLSX file**.
+1. Under the heading **Choose a file**, select **Browse files** and choose a file.
+   You can also drag a file onto the box.
    The file must be a CSV or XLSX file. It can be up to 20 MB.
-2. Select **Upload file**.
+2. The page shows the name and the size of the file.
+   Select the **X** button to remove the file.
+3. Select **Upload file**.
 
 If the file is too large or has the wrong type, the page shows an error.
 Choose another file.
@@ -460,13 +494,25 @@ Select one of these:
 
 - **Go to dashboards**
 - **Upload another file**
+- **Close**: the card shows the table again, with the new dataset.
 
 To use the dataset, add a widget to a dashboard.
 Choose **Uploaded dataset** as the data source (see 3.8).
+You can also ask about the dataset in the chat.
+
+### 7.4 Where the data goes
+
+- The application stores the file on its server while you check the columns.
+- When you confirm the mapping, the application saves the rows of the kept columns in its database as a dataset.
+  A dropped column is not saved.
+- Then the application deletes the file.
+- If you do not confirm the mapping, the application deletes the file after 7 days.
+- Only Management users of your workspace can read a dataset.
 
 ## 8. Admin: data sources
 
-Admins only. Select **Data sources** in the menu.
+The source cards are for Admins only. Select **Data sources** in the menu.
+The card **Uploaded files** on the same page is for Management users (see 7).
 
 ### 8.1 Source cards
 
@@ -561,11 +607,11 @@ Resume the sync first if it is paused.
 Then select **Confirm the cleanup**, and select **Remove the records** or **Keep the records**.
 A removed record cannot be restored.
 
-### 8.4 Standard dashboards
+### 8.4 Standard dashboard
 
-After the first import, the **Data sources** page offers the standard dashboards.
-If they are missing, select **Create now**.
-AIAD creates **Management Overview** and **Capacity and Delivery**.
+After the first import, the **Data sources** page offers the standard dashboard.
+If it is missing, select **Create now**.
+AIAD creates **Management Overview**.
 
 ## 9. Admin: review and mapping screens
 
@@ -675,7 +721,6 @@ A saved cap applies from the next question.
 | **Only Admins can open this page.** | Ask an Admin for access, or use another page. |
 | **Only Management users can upload data.** | Ask a Management user to upload the file. |
 | **The source is not connected yet.** | Ask an Admin to connect the source. |
-| **No approved metric is available yet.** | Ask a Management user to approve a metric version. |
 | **The monthly AI limit is reached. Ask an administrator.** | Ask an Admin to check the AI caps. |
 | **Could not load ...** | Try again. Reload the page if the message stays. |
 

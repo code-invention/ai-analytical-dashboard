@@ -1,19 +1,16 @@
-import { PageHeader } from '@/components/shell/PageHeader';
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/error-state';
-import { StatCard } from '@/components/ui/stat-card';
 import { useFreshness } from '@/api/freshness';
-import type { WidgetSpec } from '@/generated/widget-spec';
-import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { strings } from '@/strings';
 import { ApiError, useClient360, type Client360, type SourceName } from './api';
 import { DataTable } from './DataTable';
-import { SourceRecords } from './SourceRecords';
 import { SectionCard } from './SectionCard';
 import { client360Strings as cs } from './strings';
 import { AtRiskBadge } from '@/features/risk/AtRiskBadge';
 import { useActiveTenantId, useAtRisk, type AtRiskProject } from '@/features/risk/api';
-import { ProjectsSection, TeamosSummary } from './ProjectsSection';
+import { day, ProjectsSection, statusCounts, type Project } from './ProjectsSection';
 
 const pct = (v: number | null) => (v === null ? null : `${Math.round(v * 100)}%`);
 const num = new Intl.NumberFormat('en');
@@ -66,48 +63,110 @@ function SourceBadge({ source, linked, records }: { source: SourceName; linked: 
   );
 }
 
-function Stats({ c, jira, hubspot, links, flagged }: { c: Client360; jira: boolean; hubspot: boolean; links: number; flagged: AtRiskProject[] | undefined }) {
-  const hours = c.hours.status === 'ok' ? c.hours : null;
-  const deals = c.deals.status === 'ok' ? c.deals.deals : null;
-  const h = jira ? health(c.delivery, flagged) : null;
-  const withData = [c.hours, c.teamos, ...(hubspot ? [c.deals] : []), ...(jira ? [c.delivery] : [])].filter(
-    (s) => s.status === 'ok',
-  ).length;
-  const cols = ['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][(jira ? 1 : 0) + (hubspot ? 1 : 0)];
-  return (
-    <div className={`mb-6 grid gap-6 ${cols}`}>
-      <StatCard
-        label={cs.hoursStat}
-        value={hours ? cs.hoursValue(num.format(hours.total)) : cs.placeholder}
-        sub={hours ? cs.hoursStatSub : cs.noLinkedRecord}
-      />
-      {hubspot && (
-        <StatCard
-          label={cs.dealsStat}
-          value={deals ? String(deals.length) : cs.placeholder}
-          sub={deals ? dealTotals(deals) : cs.noLinkedRecord}
-        />
-      )}
-      {jira && (
-        <StatCard
-          label={cs.deliveryStat}
-          value={h ? String(h.overdue) : cs.placeholder}
-          delta={h?.value}
-          tone={h?.tone}
-          sub={h ? cs.deliveryOverdue : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord}
-        />
-      )}
-      <StatCard label={cs.linkedStat} value={String(links)} sub={cs.linkedStatSub(withData)} />
-    </div>
-  );
+// The first letters of the first two words: "Acme Test GmbH" gives "AT".
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join('');
+
+interface Fact {
+  label: string;
+  value: ReactNode;
+  sub?: string;
 }
 
-const chartSpec: WidgetSpec = {
-  spec_version: 1,
-  type: 'bar',
-  title: cs.hoursChart,
-  query: {},
-};
+function projectFacts(teamos: Client360['teamos']): Fact[] {
+  if (teamos.status !== 'ok') return [{ label: cs.projectsTitle, value: cs.placeholder, sub: cs.noLinkedRecord }];
+  const projects: Project[] = teamos.projects;
+  const facts: Fact[] = [
+    {
+      label: cs.projectsTitle,
+      value: String(projects.length),
+      sub:
+        projects.length === 0
+          ? cs.noProjects
+          : statusCounts(projects)
+              .map(([status, n]) => `${n} ${status}`)
+              .join(' · '),
+    },
+  ];
+  const people = new Set(projects.flatMap((p) => (p.team ?? []).flatMap((r) => (r.name?.trim() ? [r.name.trim()] : []))));
+  if (people.size > 0) facts.push({ label: cs.peopleFact, value: String(people.size), sub: cs.peopleFactSub });
+  const latest = projects
+    .filter((p) => p.lastEditedAt)
+    .sort((a, b) => b.lastEditedAt!.localeCompare(a.lastEditedAt!))[0];
+  if (latest) facts.push({ label: cs.lastUpdateFact, value: day(latest.lastEditedAt!), sub: latest.name });
+  return facts;
+}
+
+// The client and its key figures in one card; a fact shows only for a source that the tenant uses.
+function ClientHeader({ c, jira, hubspot, sources, recordsOf, flagged }: {
+  c: Client360;
+  jira: boolean;
+  hubspot: boolean;
+  sources: [SourceName, boolean][];
+  recordsOf: (source: SourceName) => string[];
+  flagged: AtRiskProject[] | undefined;
+}) {
+  const deals = c.deals.status === 'ok' ? c.deals.deals : null;
+  const h = jira ? health(c.delivery, flagged) : null;
+  const facts: Fact[] = [
+    ...projectFacts(c.teamos),
+    ...(hubspot
+      ? [{ label: cs.dealsStat, value: deals ? String(deals.length) : cs.placeholder, sub: deals ? dealTotals(deals) : cs.noLinkedRecord }]
+      : []),
+    ...(jira
+      ? [
+          {
+            label: cs.deliveryStat,
+            value: (
+              <span className="flex items-center gap-2">
+                {h ? String(h.overdue) : cs.placeholder}
+                {h?.value && <Badge status={h.tone}>{h.value}</Badge>}
+              </span>
+            ),
+            sub: h ? cs.deliveryOverdue : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord,
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Card className="mb-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-6">
+      <div className="flex min-w-0 items-center gap-4">
+        <span
+          aria-hidden="true"
+          className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-action-strong text-heading-3 text-text-inverse"
+        >
+          {initials(c.name)}
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-heading-1 text-text-primary">{c.name}</h1>
+          <ul aria-label={cs.sourcesLabel} className="mt-2 flex flex-wrap gap-2">
+            {sources.map(([s, ok]) => (
+              <li key={s}>
+                <SourceBadge source={s} linked={ok} records={recordsOf(s)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div role="group" aria-label={cs.factsLabel}>
+        <dl className="flex flex-wrap gap-y-4">
+        {facts.map((fact) => (
+          <div key={fact.label} className="flex flex-col gap-1 border-l border-border-default px-6 first:border-l-0 first:pl-0 last:pr-0">
+            <dt className="font-mono text-overline uppercase text-text-muted">{fact.label}</dt>
+            <dd className="text-heading-2 tabular-nums text-text-primary">{fact.value}</dd>
+            {fact.sub && <dd className="max-w-48 truncate text-caption text-text-muted">{fact.sub}</dd>}
+          </div>
+        ))}
+        </dl>
+      </div>
+    </Card>
+  );
+}
 
 export function Client360View({ clientId }: { clientId: string }) {
   const q = useClient360(clientId);
@@ -132,50 +191,28 @@ export function Client360View({ clientId }: { clientId: string }) {
   if (jira && c.delivery.status === 'ok' && c.delivery.projects.length > 0 && flagged.isPending) {
     return <p role="status">{strings.loading}</p>;
   }
-  const links = c.links.filter((l) => (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot));
+  // MOCO has no client records in AIAD (MOCO scope, 2026-11-30), so the page shows no MOCO part
+  // (Tech Lead, 2026-12-15). The API still sends the hours section; the page does not read it.
+  const links = c.links.filter(
+    (l) => l.source !== 'moco' && (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot),
+  );
   const recordsOf = (s: SourceName) => links.filter((x) => x.source === s).map((x) => x.name ?? x.sourceId);
   const sources: [SourceName, boolean][] = [
-    ['moco', c.hours.status === 'ok'],
-    ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
     ['teamos', c.teamos.status === 'ok'],
+    ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
     ...(hubspot ? ([['hubspot', c.deals.status === 'ok']] as [SourceName, boolean][]) : []),
   ];
   return (
     <>
-      <PageHeader title={c.name} meta={cs.pageMeta(sources.filter(([, ok]) => ok).length, sources.length)} />
-      <ul aria-label={cs.sourcesLabel} className="-mt-3 mb-6 flex flex-wrap gap-2">
-        {sources.map(([s, ok]) => (
-          <li key={s}>
-            <SourceBadge source={s} linked={ok} records={recordsOf(s)} />
-          </li>
-        ))}
-      </ul>
+      <ClientHeader c={c} jira={jira} hubspot={hubspot} sources={sources} recordsOf={recordsOf} flagged={flagged.data} />
       {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
-      <Stats c={c} jira={jira} hubspot={hubspot} links={links.length} flagged={flagged.data} />
-      <div className="mb-6 grid grid-cols-3 gap-6">
-        <SectionCard className="col-span-2" title={cs.hoursTitle} source={cs.sources.moco} section={c.hours}>
-          {(h) => (
-            <WidgetRenderer
-              spec={chartSpec}
-              hideTitle
-              data={{
-                columns: cs.hoursColumns,
-                rows: h.persons.map((p) => [p.name, p.hours]),
-              }}
-            />
-          )}
+      {c.teamos.status === 'ok' && c.teamos.projects.length > 0 ? (
+        <ProjectsSection projects={c.teamos.projects} />
+      ) : (
+        <SectionCard className="mb-6" title={cs.projectsTitle} source={cs.sources.teamos} section={c.teamos}>
+          {() => <p className="text-body text-text-muted">{cs.teamosEmpty}</p>}
         </SectionCard>
-        <SectionCard title={cs.teamosTitle} source={cs.sources.teamos} section={c.teamos}>
-          {(t) =>
-            t.projects.length === 0 ? (
-              <p className="text-body text-text-muted">{cs.teamosEmpty}</p>
-            ) : (
-              <TeamosSummary projects={t.projects} />
-            )
-          }
-        </SectionCard>
-      </div>
-      {c.teamos.status === 'ok' && c.teamos.projects.length > 0 && <ProjectsSection projects={c.teamos.projects} />}
+      )}
       {hubspot && (
         <SectionCard className="mb-6" title={cs.dealsTitle} source={cs.sources.hubspot} section={c.deals}>
           {(d) => (
@@ -215,7 +252,6 @@ export function Client360View({ clientId }: { clientId: string }) {
           )}
         </SectionCard>
       )}
-      {links.length > 0 && <SourceRecords links={links} />}
     </>
   );
 }

@@ -24,6 +24,8 @@ export interface WidgetResult extends QueryResult {
 }
 
 interface ApiResult extends ApiQueryResult {
+  // The dashboard rows carry keys next to the names; the chat result does not.
+  rowKeys?: QueryResult['rowKeys'];
   filterNotes: string[];
   freshness?: { status: string }[];
 }
@@ -62,6 +64,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
       for (const r of results) {
         byWidget[r.widgetId] = {
           ...toQueryResult(r),
+          rowKeys: r.rowKeys,
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
           notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };

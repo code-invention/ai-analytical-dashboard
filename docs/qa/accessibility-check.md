@@ -6,6 +6,10 @@ An AI agent did this check. The agent drove real browsers with scripted key pres
 
 The Tech Lead decides before Gate 4 whether a person repeats a part of this check. See "Where a person adds the most value".
 
+## Changed after this check
+
+The Tech Lead page review of 2026-12-15 changed pages after this check. The pages "Capacity and delivery" (`/dashboards/capacity`) and "Upload data" (`/uploads`) do not exist any more. The upload is a card on the Data sources page, and its file control is a new box with a "Browse files" button. The pages Management Overview, Dashboards, Metrics, Chat and Client 360 are rebuilt. The results below describe the pages of commit 8d9749f8. The changed pages need a new check before Gate 4.
+
 ## Summary
 
 | Item | Value |

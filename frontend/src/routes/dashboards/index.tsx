@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { createRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { createRoute, Link } from '@tanstack/react-router';
 import { LayoutDashboard, Plus } from 'lucide-react';
 import { rootRoute } from '../__root';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -10,8 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
-import { useCreateDashboard, useDashboards, type DashboardSummary } from '@/features/dashboards/api';
-import { Dialog } from '@/features/dashboards/Dialog';
+import { useDashboards, type DashboardSummary } from '@/features/dashboards/api';
+import { NewDashboardDialog } from '@/features/dashboards/NewDashboardDialog';
 import { listStrings as l } from '@/features/dashboards/strings';
 import { dashboardStrings as s } from '@/strings';
 
@@ -29,71 +29,12 @@ function DashboardCard({ d }: { d: DashboardSummary }) {
           {d.title}
         </Link>
       </h2>
-      {(d.prebuilt || !d.editable) && (
+      {!d.editable && (
         <div className="flex gap-2">
-          {d.prebuilt && <Badge status="info">{l.prebuilt}</Badge>}
-          {!d.editable && <Badge>{s.viewOnly}</Badge>}
+          <Badge>{s.viewOnly}</Badge>
         </div>
       )}
     </Card>
-  );
-}
-
-function CreateDialog({ onClose }: { onClose: () => void }) {
-  const create = useCreateDashboard();
-  const navigate = useNavigate();
-  const [title, setTitle] = useState('');
-  const [missing, setMissing] = useState(false);
-  const error = missing ? l.titleRequired : create.isError ? l.createFailed : null;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = title.trim();
-    setMissing(!trimmed);
-    if (!trimmed) return;
-    create.mutate(trimmed, {
-      onSuccess: (d) => navigate({ to: '/dashboards/$id', params: { id: d.id } }),
-    });
-  }
-
-  return (
-    <Dialog title={l.dialogTitle} onClose={onClose}>
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor="dashboard-title" className="text-label text-text-primary">
-            {l.titleLabel}
-          </label>
-          <input
-            id="dashboard-title"
-            required
-            maxLength={200}
-            value={title}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'dashboard-title-error' : undefined}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              setMissing(false);
-            }}
-            className={`mt-1 block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
-              error ? 'border-error' : 'border-border-control hover:border-border-strong'
-            }`}
-          />
-          {error && (
-            <p id="dashboard-title-error" role="alert" className="mt-1 text-caption text-error-fg">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {s.cancel}
-          </Button>
-          <Button type="submit" loading={create.isPending}>
-            {s.create}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 
@@ -103,7 +44,8 @@ function DashboardsPage() {
   const [creating, setCreating] = useState(false);
 
   const mine = list.data?.filter((d) => d.kind === 'own') ?? [];
-  const shared = list.data?.filter((d) => d.kind === 'shared') ?? [];
+  // The system dashboard has its own menu item, so this list holds only what a colleague shared.
+  const shared = list.data?.filter((d) => d.kind === 'shared' && !d.prebuilt) ?? [];
   const items = tab === 'own' ? mine : shared;
   const newButton = (
     <Button onClick={() => setCreating(true)}>
@@ -116,7 +58,7 @@ function DashboardsPage() {
     <>
       <PageHeader
         title={s.listTitle}
-        meta={list.isSuccess ? l.count(list.data.length) : undefined}
+        meta={list.isSuccess ? l.count(mine.length + shared.length) : undefined}
         actions={newButton}
       />
       {list.isPending && (
@@ -161,7 +103,7 @@ function DashboardsPage() {
           </section>
         </>
       )}
-      {creating && <CreateDialog onClose={() => setCreating(false)} />}
+      {creating && <NewDashboardDialog onClose={() => setCreating(false)} />}
     </>
   );
 }

@@ -42,9 +42,9 @@ async function mockApi(page: Page, initial: string) {
 
 const STATES = [
   // The mock connector has a finished import: the state none offers "Create now".
-  ['none', 'The standard dashboards are not on the Dashboards page.'],
-  ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
-  ['failed', 'AIAD could not create the standard dashboards.'],
+  ['none', 'The standard dashboard is not on the Dashboards page.'],
+  ['created', 'The standard dashboard is ready: Management Overview.'],
+  ['failed', 'AIAD could not create the standard dashboard.'],
 ] as const;
 
 for (const [label, viewport, scale] of [
@@ -83,6 +83,6 @@ test('[REQ-094] [REQ-076] "Try again" works by keyboard, and the page has no ser
   for (let i = 0; i < 30 && !(await retry.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(retry).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('AIAD creates the standard dashboards after the first import.').last()).toBeVisible();
+  await expect(page.getByText('AIAD creates the standard dashboard after the first import.').last()).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
 });

@@ -1,15 +1,21 @@
 import { createRoute } from '@tanstack/react-router';
 import { rootRoute } from '../__root';
 import { NoAccessPage } from '@/components/NoAccessPage';
-import { strings } from '@/strings';
+import { dataSourcesStrings } from '@/features/data-sources/strings';
 import { useMe } from '@/api/me';
 import { DataSources } from '@/features/data-sources/DataSources';
 
-// The API answers 403 to a non-Admin, so the page does not even try to load for one.
+// The connector API answers 403 to a non-Admin and the upload API answers 403 to a user without the Management role,
+// so each part of the page shows only to the role that can use it.
 function DataSourcesPage() {
   const me = useMe();
-  if (!me.data || !('roles' in me.data) || !me.data.roles.includes('admin')) return <NoAccessPage title={strings.adminOnlyTitle} description={strings.adminOnlyBody} showSignIn={false} />;
-  return <DataSources tenantId={me.data.activeTenant.id} />;
+  const roles = me.data && 'roles' in me.data ? me.data.roles : [];
+  const admin = roles.includes('admin');
+  const management = roles.includes('management');
+  if (!me.data || !('roles' in me.data) || (!admin && !management)) {
+    return <NoAccessPage title={dataSourcesStrings.noAccessTitle} description={dataSourcesStrings.noAccessBody} showSignIn={false} />;
+  }
+  return <DataSources tenantId={me.data.activeTenant.id} admin={admin} uploads={management} />;
 }
 
 // The Notion sign-in returns here with these values (the API sets them; nothing else is read from the URL).

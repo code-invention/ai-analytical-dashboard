@@ -17,7 +17,12 @@ from aiad.tenancy.context import MissingTenantContextError, TenantContext, tenan
 from isolation.support import tenants
 
 TENANT = "code-invention"
-VIEWS = ("curated.v_utilization", "curated.v_billable_ratio", "curated.v_budget_burn")
+VIEWS = (
+    "curated.v_utilization",
+    "curated.v_billable_ratio",
+    "curated.v_hours_daily",
+    "curated.v_budget_burn",
+)
 BY_DIMENSION = "SELECT dimension_id FROM {view} WHERE dimension = '{dimension}'"
 TOTAL_HOURS = "SELECT sum(booked_hours) FROM curated.v_billable_ratio WHERE dimension = 'person'"
 integration = pytest.mark.integration
@@ -131,6 +136,8 @@ def test_req054_employee_sees_only_own_rows_in_every_view(
     app = engine_for("aiad_app")
     scope = Scope("employee", person=fx.person)
     assert dimension(app, scope, "curated.v_billable_ratio", "person") == {fx.person}
+    assert dimension(app, scope, "curated.v_hours_daily", "person") == {fx.person}
+    assert dimension(app, scope, "curated.v_hours_daily", "team") == {fx.team}
     assert dimension(app, scope, "curated.v_utilization", "person") == {fx.person}
     # The team row is the employee's own team, built from the employee's hours only.
     assert dimension(app, scope, "curated.v_utilization", "team") == {fx.team}
@@ -151,6 +158,8 @@ def test_req054_team_lead_sees_only_team_members(
     assert dimension(app, scope, "curated.v_utilization", "team") == {fx.team}
     assert dimension(app, scope, "curated.v_billable_ratio", "team") == {fx.team}
     assert dimension(app, scope, "curated.v_billable_ratio", "person") <= fx.team_people
+    assert dimension(app, scope, "curated.v_hours_daily", "team") == {fx.team}
+    assert dimension(app, scope, "curated.v_hours_daily", "person") <= fx.team_people
     # No policy gives a team lead the budget table, so the burn view is empty.
     assert read(app, scope, "SELECT 1 FROM curated.v_budget_burn") == []
 
@@ -165,8 +174,12 @@ def test_req054_client_sees_only_its_projects(
     projects = dimension(app, scope, "curated.v_billable_ratio", "project")
     assert projects
     assert projects <= fx.client_projects
-    for view in ("curated.v_billable_ratio", "curated.v_budget_burn"):
+    for view in ("curated.v_billable_ratio", "curated.v_hours_daily", "curated.v_budget_burn"):
         assert dimension(app, scope, view, "client") <= {fx.client}
+    assert dimension(app, scope, "curated.v_hours_daily", "project") <= fx.client_projects
+    assert dimension(app, scope, "curated.v_hours_daily", "person") <= fx.client_people
+    # A client reads no team membership: the hours of its projects show without a team.
+    assert dimension(app, scope, "curated.v_hours_daily", "team") <= {"None"}
     # Person rows only for people who booked on the client's projects; no team rows.
     assert dimension(app, scope, "curated.v_utilization", "person") <= fx.client_people
     assert dimension(app, scope, "curated.v_utilization", "team") == set()

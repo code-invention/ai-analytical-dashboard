@@ -59,7 +59,7 @@ def call(metric: str = "x") -> AIMessage:
 
 @tool
 def get_metric(name: str) -> str:
-    """Return an approved metric."""
+    """Return a metric."""
     return f"{name}=42"
 
 

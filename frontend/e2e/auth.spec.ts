@@ -13,7 +13,6 @@ const meFor = (id: string) => ({
 });
 
 async function mockSignedIn(page: Page) {
-  await page.route('**/health', (route) => route.fulfill({ status: 200, body: 'ok' }));
   await page.route('**/api/me', (route) => route.fulfill({ json: meFor('t1') }));
 }
 
@@ -35,10 +34,11 @@ test('[REQ-052] a user in no group sees the no-access page', async ({ page }) =>
 
 test('[REQ-051] a two-tenant user switches the tenant and data reloads', async ({ page }) => {
   await mockSignedIn(page);
-  let healthCalls = 0;
-  await page.route('**/health', (route) => {
-    healthCalls += 1;
-    return route.fulfill({ status: 200, body: 'ok' });
+  // The Home page lists the dashboards of the active tenant, so this call shows that the data reloads.
+  let dashboardCalls = 0;
+  await page.route('**/api/dashboards', (route) => {
+    dashboardCalls += 1;
+    return route.fulfill({ json: [] });
   });
   await page.route('**/api/auth/csrf', (route) => route.fulfill({ json: { token: 'tok-1' } }));
   let csrf: string | undefined;
@@ -49,11 +49,11 @@ test('[REQ-051] a two-tenant user switches the tenant and data reloads', async (
   await page.goto('/');
   const select = page.getByRole('combobox', { name: 'Tenant' });
   await expect(select).toHaveValue('t1');
-  const before = healthCalls;
+  const before = dashboardCalls;
   await select.selectOption({ label: 'Tenant Two' });
   await expect(select).toHaveValue('t2');
   expect(csrf).toBe('tok-1');
-  await expect.poll(() => healthCalls).toBeGreaterThan(before);
+  await expect.poll(() => dashboardCalls).toBeGreaterThan(before);
 });
 
 test('[REQ-050] sign-out posts with the CSRF token', async ({ page }) => {

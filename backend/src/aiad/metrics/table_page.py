@@ -43,15 +43,20 @@ def build(
     page_size: int = ROW_CAP,
     sort: tuple[str, Literal["asc", "desc"]] | None = None,
     needle: str = "",
+    hidden: int = 0,
 ) -> PageQuery:
     """One row per result row: `total_rows`, the columns, then a flag that is null for the
-    placeholder row of an empty page (the total still comes back)."""
+    placeholder row of an empty page (the total still comes back).
+
+    The last `hidden` columns come back with the row, but the table does not show them (the key
+    of a row), so the text filter does not read them."""
     ids = [f"c{n}" for n in range(len(names))]
     cols = ", ".join(ids)
     where = ""
     bound = dict(params)
     if needle.strip():
-        tests = [f"CAST({i} AS text) ILIKE :pg_pattern ESCAPE '\\'" for i in ids]
+        shown = ids[: len(ids) - hidden]
+        tests = [f"CAST({i} AS text) ILIKE :pg_pattern ESCAPE '\\'" for i in shown]
         where = " WHERE " + " OR ".join(tests)
         bound["pg_pattern"] = like_pattern(needle)
     order = [f"{i} ASC NULLS LAST" for i in ids]

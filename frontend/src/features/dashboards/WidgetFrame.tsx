@@ -7,12 +7,14 @@ import {
   ChevronsLeftRight,
   ChevronsRightLeft,
   ChevronsUpDown,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { gridStrings as s } from '@/strings';
+import { manageStrings as ms } from './strings';
 import type { LayoutAction } from './layout';
 
 const CONTROLS: { action: LayoutAction; label: string; icon: LucideIcon }[] = [
@@ -31,9 +33,11 @@ interface Props {
   children: ReactNode;
   // Undefined when the layout controls are off (view-only, or Arrange not pressed).
   onAction?: (action: LayoutAction) => void;
+  // Shows with the layout controls, so a view-only user never sees it.
+  onRemove?: () => void;
 }
 
-export function WidgetFrame({ title, children, onAction }: Props) {
+export function WidgetFrame({ title, children, onAction, onRemove }: Props) {
   return (
     <Card role="article" aria-label={title} className="flex h-full flex-col">
       <CardHeader title={title} headingLevel={2} className="mb-2" />
@@ -53,6 +57,19 @@ export function WidgetFrame({ title, children, onAction }: Props) {
               <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
             </Button>
           ))}
+          {onRemove && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={ms.removeWidget}
+              title={ms.removeWidget}
+              onClick={onRemove}
+              className="ml-auto px-1.5"
+            >
+              <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            </Button>
+          )}
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto">{children}</div>

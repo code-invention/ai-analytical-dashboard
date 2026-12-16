@@ -139,7 +139,7 @@ describe('tenant switch and sign out', () => {
     const put = calls.find(([p]) => p === '/api/me/active-tenant')!;
     expect(new Headers(put[1]?.headers).get('X-CSRF-Token')).toBe('tok-1');
     expect(put[1]?.body).toBe(JSON.stringify({ tenantId: 't2' }));
-    await waitFor(() => expect(calls.filter(([p]) => p === '/health').length).toBeGreaterThan(1));
+    await waitFor(() => expect(calls.filter(([p]) => p === '/api/dashboards').length).toBeGreaterThan(1));
   });
 
   it('[REQ-051] keeps the old tenant and shows an error when the switch is refused', async () => {

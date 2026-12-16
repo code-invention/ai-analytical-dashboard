@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ExpandableText } from "./ExpandableText";
+import { ExpandableText, toBlocks } from "./ExpandableText";
 import { ProjectCard } from "./ProjectsSection";
 
 let sizes = { scrollHeight: 200, clientHeight: 96 };
@@ -46,7 +46,10 @@ it("[REQ-030] [REQ-076] shows Show more when the block overflows and toggles wit
     name: "Show more of Overview of Portal",
   });
   expect(button).toHaveAttribute("aria-expanded", "false");
-  expect(button).toHaveAttribute("aria-controls", screen.getByText("Line").id);
+  const block = screen.getByText("Line").parentElement as HTMLElement;
+  expect(button).toHaveAttribute("aria-controls", block.id);
+  expect(block).toHaveAttribute("data-clamped");
+  expect(block).toHaveClass("max-h-25", "overflow-hidden");
   await user.tab();
   expect(button).toHaveFocus();
   await user.keyboard("{Enter}");
@@ -56,12 +59,13 @@ it("[REQ-030] [REQ-076] shows Show more when the block overflows and toggles wit
   expect(less).toHaveTextContent("Show less");
   expect(less).toHaveAttribute("aria-expanded", "true");
   expect(less).toHaveFocus();
-  expect(screen.getByText("Line")).not.toHaveClass("line-clamp-4");
+  expect(block).not.toHaveAttribute("data-clamped");
+  expect(block).not.toHaveClass("max-h-25");
   await user.keyboard(" ");
   expect(screen.getByRole("button", { name: /Show more/ })).toHaveFocus();
 });
 
-it("[REQ-030] shows no button when the text fits in 4 lines", () => {
+it("[REQ-030] shows no button when the text fits in 5 lines", () => {
   sizes = { scrollHeight: 96, clientHeight: 96 };
   render(text);
   expect(screen.queryByRole("button")).toBeNull();
@@ -74,6 +78,24 @@ it("[REQ-030] [REQ-076] the button appears after a resize that makes the block o
   sizes = { scrollHeight: 300, clientHeight: 96 };
   act(() => observed?.());
   expect(screen.getByRole("button", { name: /Show more/ })).toBeInTheDocument();
+});
+
+it("[REQ-030] reads dash, star and dot lines as list items with a level, and keeps every other line as text", () => {
+  expect(toBlocks("\nIntro\n\n\n- one\n  * two\n\t\u2022 three\n        - deep\nNot - a bullet\n")).toEqual([
+    { kind: "text", text: "Intro" },
+    { kind: "gap" },
+    {
+      kind: "list",
+      items: [
+        { level: 0, text: "one" },
+        { level: 1, text: "two" },
+        { level: 1, text: "three" },
+        { level: 3, text: "deep" },
+      ],
+    },
+    { kind: "text", text: "Not - a bullet" },
+  ]);
+  expect(toBlocks("-no space")).toEqual([{ kind: "text", text: "-no space" }]);
 });
 
 const project = {

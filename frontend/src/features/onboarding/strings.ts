@@ -20,7 +20,7 @@ export const onboardingStrings = {
     connectSources: { title: 'Connect the sources', hint: 'Connect each source on the Data sources page.' },
     firstImport: { title: 'Run the first import', hint: 'Start the first import on the Data sources page.' },
     reviewClients: { title: 'Review clients', hint: 'Choose the records that AIAD turns into clients.' },
-    standardDashboards: { title: 'Standard dashboards', hint: 'AIAD creates the standard dashboards after the first import.' },
+    standardDashboards: { title: 'Standard dashboard', hint: 'AIAD creates the standard dashboard after the first import.' },
   } satisfies Record<ItemKey, { title: string; hint: string }>,
   goTo: (title: string) => `Go to: ${title}`,
   formHeading: 'Your details',

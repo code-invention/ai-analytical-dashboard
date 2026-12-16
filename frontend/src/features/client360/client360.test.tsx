@@ -3,13 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 
-// The first chart import loads ECharts (hundreds of modules). Under a busy machine it takes many seconds,
-// so it gets its own budget here and the test waits then only for the render.
-beforeAll(() => import('@/widgets/EChart'), 60_000);
-// Every wait in this file gets 5 s. The chart wait of the axe test sets its own 12 s limit.
+// Every wait in this file gets 5 s.
 configure({ asyncUtilTimeout: 5000 });
 
 // What the at-risk API answers in this file (null: a server error); a test changes it, afterEach resets it.
@@ -125,39 +122,53 @@ function open(body: unknown, status = 200, freshness: unknown = jiraOn) {
   );
 }
 
-// Slow by design: the chart wait below takes up to 12 s on a busy machine and axe then scans the full page,
-// so only this test has a 20 s limit (the last argument). It is not a retry: every wait still has to pass.
-it('[REQ-030] [REQ-076] a fully linked client shows every section and source links, and passes axe', async () => {
+const sourceBadges = () =>
+  within(screen.getByRole('list', { name: 'Linked sources' }))
+    .getAllByRole('listitem')
+    .map((li) => li.textContent);
+const facts = () => screen.getByRole('group', { name: 'Key figures' });
+const factLabels = () =>
+  within(facts())
+    .getAllByRole('term')
+    .map((t) => t.textContent);
+const fact = (label: string) => within(facts()).getByText(label).parentElement as HTMLElement;
+
+it('[REQ-030] [REQ-076] a fully linked client shows the key figures and every section, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
-  expect(await screen.findByRole('img', { name: 'Bar chart: Hours per person chart' }, { timeout: 12000 })).toBeInTheDocument();
-  expect(await screen.findByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: linked');
-  expect(screen.getByText(/MOCO: linked · Acme MOCO/)).toBeInTheDocument();
-  expect(screen.getAllByText('Delivery health').length).toBeGreaterThan(0);
+  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1', 'Jira: linked', 'HubSpot: linked']);
+  expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals', 'Delivery health']);
+  expect(fact('Projects')).toHaveTextContent('Projects21 Active · 1 Planned');
+  expect(fact('Last update')).toHaveTextContent('Last update20 Nov 2026Portal');
+  expect(fact('Open deals')).toHaveTextContent('Open deals15,000 EUR');
+  expect(fact('Delivery health')).toHaveTextContent('Delivery health2HealthyOverdue issues');
   expect(screen.getByText('Renewal')).toBeInTheDocument();
-  expect(screen.getAllByText('Portal').length).toBeGreaterThan(0);
   expect(screen.getByText('22%')).toBeInTheDocument();
   const projects = screen.getByRole('region', { name: 'Projects' });
   expect(within(projects).getByRole('heading', { level: 2, name: 'Projects' })).toBeInTheDocument();
   expect(within(projects).getByText('2 from TeamOS')).toBeInTheDocument();
   expect(within(projects).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Portal', 'Mobile App']);
-  expect(within(projects).getByRole('link', { name: 'Open Portal in TeamOS' })).toHaveAttribute(
-    'href',
-    'https://www.notion.so/example-portal',
-  );
+  const teamos = within(projects).getByRole('link', { name: 'Open in TeamOS: Portal (new tab)' });
+  expect(teamos).toHaveTextContent('Open in TeamOS');
+  expect(teamos).toHaveAttribute('href', 'https://www.notion.so/example-portal');
+  expect(teamos).toHaveAttribute('target', '_blank');
+  expect(teamos).toHaveAttribute('rel', 'noopener noreferrer');
   expect(within(projects).queryByRole('link', { name: /Mobile App/ })).not.toBeInTheDocument();
-  expect(within(projects).getByText('Status: Active')).toBeInTheDocument();
-  expect(within(projects).getByText('Status: Planned')).toBeInTheDocument();
-  expect(within(projects).getByText('edited 2026-11-20')).toBeInTheDocument();
-  expect(within(projects).getByText('Started 2026-03-01')).toBeInTheDocument();
+  expect(within(projects).getByText('Active')).toHaveTextContent('Status: Active');
+  expect(within(projects).getByText('Planned')).toHaveTextContent('Status: Planned');
+  expect(within(projects).getByText('Last edited 20 Nov 2026')).toBeInTheDocument();
+  expect(within(projects).getByText('Started 1 Mar 2026')).toBeInTheDocument();
   expect(within(projects).getAllByText(/^Started /)).toHaveLength(1);
-  const teamos = screen.getByRole('region', { name: 'TeamOS projects' });
-  expect(within(teamos).getByText('2 projects')).toBeInTheDocument();
-  expect(within(teamos).getByText('Active').nextSibling).toHaveTextContent('1');
-  expect(within(teamos).getByRole('link', { name: 'See all projects' })).toHaveAttribute('href', '#client-projects');
-  expect(within(teamos).queryByText('Portal')).not.toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
-}, 20000);
+});
+
+it('[REQ-030] the page shows no MOCO part and no list of source records', async () => {
+  open({ ...full, links: [...full.links, { source: 'moco', sourceId: 'm-2', name: null }] });
+  await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
+  const main = screen.getByRole('main');
+  expect(main).not.toHaveTextContent(/MOCO|Hours|Ada Example|m-1|m-2|Source records|Linked records/);
+  expect(within(main).queryByRole('img')).not.toBeInTheDocument(); // no hours chart
+});
 
 it('[REQ-030] [REQ-076] a section without a linked record says "no linked record"', async () => {
   const { container } = open({
@@ -169,14 +180,9 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
     links: [],
   });
   expect(await screen.findByText('No source record is linked to this client yet.')).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('Jira: no linked record');
-  expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
-  for (const title of [
-    'Hours per person (MOCO)',
-    'Open deals (HubSpot)',
-    'Jira delivery health',
-    'TeamOS projects',
-  ]) {
+  expect(sourceBadges()).toEqual(['TeamOS: no linked record', 'Jira: no linked record', 'HubSpot: no linked record']);
+  expect(fact('Projects')).toHaveTextContent('Projects–No linked record');
+  for (const title of ['Projects', 'Open deals (HubSpot)', 'Jira delivery health']) {
     const section = screen.getByRole('region', { name: title });
     expect(within(section).getByText('No linked record')).toBeInTheDocument();
   }
@@ -193,15 +199,13 @@ it('[REQ-030] a server error shows the load failure message', async () => {
   expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('Could not load this client');
 });
 
-it('[REQ-030] without an enabled Jira connector the page hides every Jira part and shows 3 stat cards', async () => {
+it('[REQ-030] without an enabled Jira connector the page hides every Jira part', async () => {
   open(full, 200, on('moco', 'hubspot'));
   await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
   await screen.findByRole('region', { name: 'Open deals (HubSpot)' });
   expect(screen.queryByText(/Jira/)).not.toBeInTheDocument();
   expect(screen.queryByText('Delivery health')).not.toBeInTheDocument();
-  expect(screen.getAllByText(/^(Hours|Open deals|Linked records)$/)).toHaveLength(3);
-  // The Jira link no longer counts while Jira is hidden: only MOCO and TeamOS links remain.
-  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+  expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals']);
 });
 
 it('[REQ-030] without an enabled HubSpot connector the page hides every Deals part', async () => {
@@ -209,30 +213,36 @@ it('[REQ-030] without an enabled HubSpot connector the page hides every Deals pa
   await screen.findByRole('region', { name: 'Jira delivery health' });
   expect(screen.queryByText(/HubSpot/)).not.toBeInTheDocument();
   expect(screen.queryByText('Open deals')).not.toBeInTheDocument();
-  expect(screen.getByText('3 of 3 sources linked')).toBeInTheDocument();
+  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1', 'Jira: linked']);
 });
 
-it('[REQ-030] without Jira and HubSpot the stat row has 2 cards and the counts leave both out', async () => {
+it('[REQ-030] without Jira and HubSpot the header shows only the TeamOS badge and the TeamOS figures', async () => {
   const links = [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }];
   open({ ...full, links }, 200, on('moco'));
-  await screen.findByRole('region', { name: 'TeamOS projects' });
-  expect(screen.getAllByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveLength(2);
-  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
-  expect(screen.getByText('2 of 2 sources linked')).toBeInTheDocument();
+  await screen.findByRole('region', { name: 'Projects' });
+  expect(factLabels()).toEqual(['Projects', 'Last update']);
+  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1']);
 });
 
-it('[REQ-030] several records per source: the badge counts them and the list shows every one', async () => {
+it('[REQ-030] several records per source: the badge counts them', async () => {
   const links = [
-    { source: 'moco', sourceId: 'm-1', name: 'Acme MOCO' },
-    { source: 'moco', sourceId: 'm-2', name: null },
+    { source: 'teamos', sourceId: 't-1', name: 'Acme' },
+    { source: 'teamos', sourceId: 't-2', name: null },
     { source: 'jira', sourceId: 'j-1', name: 'ACME' },
   ];
   open({ ...full, links });
-  const records = await screen.findByRole('region', { name: 'Source records' });
-  expect(within(records).getByText(/MOCO: Acme MOCO/)).toBeInTheDocument();
-  expect(within(records).getByText(/MOCO: m-2/)).toBeInTheDocument();
-  expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Linked sources' })).toHaveTextContent('MOCO: linked · 2 records');
+  await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
+  expect(sourceBadges()).toEqual(['TeamOS: linked · 2 records', 'Jira: linked · ACME', 'HubSpot: linked']);
+});
+
+it('[REQ-030] the People figure counts each team member once across the projects', async () => {
+  const member = (name: string | null) => ({ role: 'Developer', name, responsibilities: null });
+  const p = (id: string, team: unknown[]) => ({ projectId: id, name: id, status: null, url: null, lastEditedAt: null, team });
+  const projects = [p('a', [member('Ada Example'), member('Grace Example')]), p('b', [member('Ada Example'), member(' '), member(null)])];
+  open({ ...full, teamos: { status: 'ok', projects } });
+  await screen.findByRole('region', { name: 'Projects' });
+  expect(fact('People')).toHaveTextContent('People2In the project teams');
+  expect(factLabels()).not.toContain('Last update'); // no project has an edit date
 });
 
 it('[REQ-030] the Jira parts stay hidden while the freshness call is pending', async () => {
@@ -307,9 +317,9 @@ it('[REQ-030] delivery health with no projects shows no word', async () => {
 
 it('[REQ-030] a failed freshness call hides the Jira and HubSpot parts', async () => {
   open({ ...full, links: [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }] }, 200, null);
-  await screen.findByRole('region', { name: 'TeamOS projects' });
+  await screen.findByRole('region', { name: 'Projects' });
   expect(screen.queryByText(/Jira|HubSpot|Open deals|Acme HS/)).not.toBeInTheDocument();
-  expect(screen.getByText('Linked records').parentElement).toHaveTextContent('2');
+  expect(factLabels()).toEqual(['Projects', 'Last update']);
 });
 
 it('[REQ-030] a 422 for the client id shows the not-found message', async () => {
@@ -319,34 +329,38 @@ it('[REQ-030] a 422 for the client id shows the not-found message', async () => 
 
 it('[REQ-030] a linked TeamOS client without projects shows the empty-state text', async () => {
   const { container } = open({ ...full, teamos: { status: 'ok', projects: [] } });
-  const card = await screen.findByRole('region', { name: 'TeamOS projects' });
+  const card = await screen.findByRole('region', { name: 'Projects' });
   expect(card).toHaveTextContent(
     'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
   );
   expect(within(card).queryByRole('list')).toBeNull();
-  expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
+  expect(fact('Projects')).toHaveTextContent('Projects0No projects yet');
   expect((await axe(container)).violations).toEqual([]);
 });
 
-it('[REQ-030] the TeamOS card counts per status, sorted by count then name, and a null status is "No status"', async () => {
+it('[REQ-030] the Projects figure counts per status, sorted by count then name, and a null status is "No status"', async () => {
   const p = (id: string, status: string | null) => ({ projectId: id, name: id, status, url: null, lastEditedAt: null, startDate: null, links: {} });
   const projects = [p('a', 'Planned'), p('b', null), p('c', 'Active'), p('d', 'Planned')];
   open({ ...full, teamos: { status: 'ok', projects } });
-  const card = await screen.findByRole('region', { name: 'TeamOS projects' });
-  expect(within(card).getByText('4 projects')).toBeInTheDocument();
-  expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-    'Planned2',
-    'Active1',
-    'No status1',
-  ]);
+  await screen.findByRole('region', { name: 'Projects' });
+  expect(fact('Projects')).toHaveTextContent('Projects42 Planned · 1 Active · 1 No status');
 });
 
-it('[REQ-030] one project reads "1 project" and a project without status shows no badge', async () => {
+it('[REQ-030] one project reads "1 from TeamOS" and a project without status shows no badge', async () => {
   const solo = { projectId: 'a', name: 'Solo', status: null, url: null, lastEditedAt: null, startDate: null, links: {} };
   open({ ...full, teamos: { status: 'ok', projects: [solo] } });
   const projects = await screen.findByRole('region', { name: 'Projects' });
-  expect(screen.getByText('1 project')).toBeInTheDocument();
-  expect(within(projects).queryByText(/^Status:/)).not.toBeInTheDocument();
+  expect(within(projects).getByText('1 from TeamOS')).toBeInTheDocument();
+  expect(projects).not.toHaveTextContent(/Status:/);
+});
+
+it('[REQ-030] the status badge keeps the status word of TeamOS', async () => {
+  const p = (status: string) => ({ projectId: status, name: status, status, url: null, lastEditedAt: null });
+  const statuses = ['In progress', 'Done', 'On hold', 'Backlog'];
+  open({ ...full, teamos: { status: 'ok', projects: statuses.map(p) } });
+  const projects = await screen.findByRole('region', { name: 'Projects' });
+  for (const status of statuses)
+    expect(within(projects).getByText(status, { selector: 'span' })).toHaveTextContent(`Status: ${status}`);
 });
 
 it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a link', async () => {
@@ -359,24 +373,6 @@ it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a l
   });
   expect(await screen.findByRole('heading', { level: 3, name: 'Bad page' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Bad page/ })).not.toBeInTheDocument();
-});
-
-it('[REQ-030] [REQ-076] a source record with a safe URL is a link; null and javascript: URLs stay text', async () => {
-  const links = [
-    { source: 'moco', sourceId: 'm-1', name: 'Acme MOCO', url: 'https://synthetic.mocoapp.com/projects/m-1' },
-    { source: 'jira', sourceId: 'j-1', name: 'ACME', url: null },
-    { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS', url: 'javascript:alert(1)' },
-  ];
-  open({ ...full, links });
-  const records = await screen.findByRole('region', { name: 'Source records' });
-  expect(within(records).getByRole('link', { name: 'Open Acme MOCO in MOCO' })).toHaveAttribute(
-    'href',
-    'https://synthetic.mocoapp.com/projects/m-1',
-  );
-  expect(within(records).getAllByRole('link')).toHaveLength(1);
-  expect(within(records).getByText(/Jira: ACME/)).toBeInTheDocument();
-  expect(within(records).getByText(/HubSpot: Acme HS/)).toBeInTheDocument();
-  expect(within(records).getByText('m-1')).toBeInTheDocument();
 });
 
 test('[REQ-030] [REQ-005] a project card shows one labelled new-tab link per http(s) URL and none for the rest', async () => {
@@ -401,14 +397,15 @@ test('[REQ-030] a project without startDate and links still renders', async () =
   expect(within(projects).queryByRole('list')).not.toBeInTheDocument();
 });
 
-test('[REQ-030] [REQ-076] a nested list line keeps its two-space indent and wraps instead of collapsing', async () => {
-  const nested = { projectId: 'p8', name: 'Portal', status: null, url: null, lastEditedAt: null, successCriteria: '- parent\n  - child' };
+test('[REQ-030] [REQ-076] a line that starts with a dash shows as a list item, and a nested line gets an indent', async () => {
+  const nested = { projectId: 'p8', name: 'Portal', status: null, url: null, lastEditedAt: null, successCriteria: 'Goals:\n- parent\n  - child' };
   open({ ...full, teamos: { status: 'ok', projects: [nested] } });
   const projects = await screen.findByRole('region', { name: 'Projects' });
-  const text = within(projects).getByText('- parent', { exact: false, normalizer: (s) => s });
-  expect(text.textContent).toBe('- parent\n  - child');
-  expect(text).toHaveClass('whitespace-pre-wrap');
-  expect(text).not.toHaveClass('whitespace-pre-line');
+  const items = within(projects).getAllByRole('listitem');
+  expect(items.map((li) => li.textContent)).toEqual(['parent', 'child']);
+  expect(items[0]).not.toHaveClass('pl-4');
+  expect(items[1]).toHaveClass('pl-4');
+  expect(within(projects).getByText('Goals:')).toHaveClass('whitespace-pre-wrap');
 });
 
 it('[REQ-032] a changed threshold changes the word: the new at-risk response flips Healthy to At risk', async () => {

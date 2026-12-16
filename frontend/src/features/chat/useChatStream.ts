@@ -60,11 +60,19 @@ const failureText = (status: number) =>
   status === 429 ? s.capReached : status === 503 ? s.unavailable : s.requestFailed;
 
 // Streams one answer at a time into the message list; text shows as the tokens arrive (REQ-035).
-export function useChatStream(sessionId: string, history: ChatMessage[], dashboardId?: string) {
+// A conversation without a session ID gets one from `start` when the user sends the first question.
+export function useChatStream(
+  sessionId: string | null,
+  history: ChatMessage[],
+  dashboardId?: string,
+  start?: (text: string) => Promise<string>,
+) {
   const [messages, setMessages] = useState<ChatMessage[]>(history);
   const [streaming, setStreaming] = useState(false);
   const client = useQueryClient();
   const abort = useRef<AbortController | null>(null);
+  // The ID from `start`, for a second question that the user sends before the next render.
+  const started = useRef<string | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -83,8 +91,19 @@ export function useChatStream(sessionId: string, history: ChatMessage[], dashboa
         { role: 'assistant', text: '', steps: [], widgets: [] },
       ]);
       let finished = false;
+      let id = sessionId ?? started.current;
+      if (id === null) {
+        try {
+          if (!start) throw new Error('no session');
+          id = started.current = await start(text);
+        } catch {
+          patchAnswer((a) => ({ ...a, error: s.createFailed }));
+          setStreaming(false);
+          return;
+        }
+      }
       try {
-        const response = await apiFetch(`/api/chat/sessions/${sessionId}/messages`, {
+        const response = await apiFetch(`/api/chat/sessions/${id}/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(dashboardId ? { text, dashboardId } : { text }),
@@ -123,7 +142,7 @@ export function useChatStream(sessionId: string, history: ChatMessage[], dashboa
         }
       }
     },
-    [sessionId, dashboardId, patchAnswer, client],
+    [sessionId, dashboardId, patchAnswer, client, start],
   );
 
   return { messages, streaming, send };

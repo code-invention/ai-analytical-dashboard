@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test('[REQ-076] [REQ-083] shell has no serious or critical axe violation', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to AIAD' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to AI Analytical Dashboard' })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

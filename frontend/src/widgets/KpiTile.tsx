@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { drillStrings as d } from '@/features/dashboards/strings';
-import { widgetStrings as s } from '@/strings';
+import { columnLabel, widgetStrings as s } from '@/strings';
 import { EmptyWidget } from './WidgetStates';
 import type { Cell, QueryResult } from './types';
 
@@ -33,11 +33,14 @@ function changeOf(value: number, previous: Cell | undefined) {
 // Status is a badge with a word, never colour alone (REQ-076).
 export function KpiTile({
   data,
+  title,
   target,
   compareTo,
   onDrill,
 }: {
   data: QueryResult;
+  // The widget title: a column with the same name does not show again under the value.
+  title?: string;
   target?: number | null;
   compareTo?: string | null;
   onDrill?: () => void;
@@ -61,6 +64,21 @@ export function KpiTile({
           : ({ word: s.atTarget, tone: 'neutral' } as const);
   const change = compareTo ? changeOf(value, data.compareRows?.[0]?.[valueIndex]) : null;
   const period = compareTo ? (s.comparePeriods[compareTo] ?? compareTo) : '';
+  const label = columnLabel(data.columns[valueIndex]);
+  const compareText = !compareTo
+    ? null
+    : change
+      ? s.vsPeriod(period)
+      : data.compareNotSupported
+        ? s.compareNotSupported
+        : data.compareNeedsRange
+          ? s.compareNeedsRange
+          : s.noComparison;
+  const caption = [
+    compareText,
+    label.toLowerCase() === title?.trim().toLowerCase() ? null : label,
+    target != null ? `${s.target}: ${format.format(target)}` : null,
+  ].filter(Boolean);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-2">
@@ -71,7 +89,7 @@ export function KpiTile({
             className="text-heading-1 tabular-nums underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
           >
             {format.format(value)}
-            <span className="sr-only"> {d.showRecords(String(data.columns[valueIndex]))}</span>
+            <span className="sr-only"> {d.showRecords(label)}</span>
           </button>
         ) : (
           <p className="text-heading-1 tabular-nums">{format.format(value)}</p>
@@ -84,11 +102,7 @@ export function KpiTile({
         )}
         {status && <Badge status={status.tone}>{status.word}</Badge>}
       </div>
-      <p className="text-caption text-text-muted">
-        {compareTo && `${change ? s.vsPeriod(period) : data.compareNotSupported ? s.compareNotSupported : data.compareNeedsRange ? s.compareNeedsRange : s.noComparison} · `}
-        {data.columns[valueIndex]}
-        {target != null && ` · ${s.target}: ${format.format(target)}`}
-      </p>
+      {caption.length > 0 && <p className="text-caption text-text-muted">{caption.join(' · ')}</p>}
     </div>
   );
 }

@@ -96,6 +96,10 @@ it('[REQ-029] the overview opens the seeded dashboard read-only and loads all wi
   ).toBeInTheDocument();
   expect(screen.getByRole('article', { name: 'Hours' })).toBeInTheDocument();
   expect(screen.getByText('View only')).toBeInTheDocument();
+  // The overview filters by period only: hours are not logged per client (Tech Lead, 2026-12-15).
+  expect(screen.getByRole('group', { name: 'Period' })).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Clients' })).not.toBeInTheDocument();
+  expect(calls.some((c) => c.startsWith('/api/clients'))).toBe(false);
   expect(
     screen.queryByRole('button', { name: 'Add widget' }),
   ).not.toBeInTheDocument();
@@ -129,9 +133,9 @@ it('[REQ-029] the overview shows the Jira widget when Jira is listed', async () 
   expect(screen.queryByRole('article', { name: 'Deals, all stages' })).not.toBeInTheDocument();
 });
 
-it('[REQ-031] the overview opens the Management Overview even when the Capacity and Delivery dashboard is listed first', async () => {
+it('[REQ-029] the overview opens the Management Overview even when another system dashboard is listed first', async () => {
   open([
-    { id: 'd5', title: 'Capacity and Delivery', kind: 'shared', editable: false, prebuilt: true },
+    { id: 'd5', title: 'Other system dashboard', kind: 'shared', editable: false, prebuilt: true },
     ...prebuilt,
   ]);
   expect(await screen.findByRole('heading', { level: 1, name: 'Management Overview' })).toBeInTheDocument();

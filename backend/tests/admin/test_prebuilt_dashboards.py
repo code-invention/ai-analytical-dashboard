@@ -23,7 +23,7 @@ from sync.test_backfill import Killed, PagedConnector
 
 STATE = "/api/admin/prebuilt-dashboards"
 RETRY = f"{STATE}/retry"
-TITLES = ["Management Overview", "Capacity and Delivery"]
+TITLES = ["Management Overview"]
 DASHBOARDS = (
     "SELECT d.title, d.id::text, count(DISTINCT w.id), count(DISTINCT s.user_id)"
     " FROM app.dashboard d JOIN app.user_account o ON o.user_id = d.owner_id"
@@ -93,7 +93,7 @@ async def _ensure(engine: AsyncEngine, tenant: str) -> list[str]:
     return await run_job(engine, tenant, ensure_prebuilt_dashboards)
 
 
-async def test_req094_function_creates_both_dashboards_and_shares_with_management_only(
+async def test_req094_function_creates_the_dashboard_and_shares_with_management_only(
     worker: AsyncEngine, migrated_url: str
 ) -> None:
     assert await _ensure(worker, A) == TITLES
@@ -112,7 +112,7 @@ async def test_req094_second_run_keeps_the_dashboard_ids_and_widgets_and_adds_no
     assert _dashboards(migrated_url, A) == first
 
 
-async def test_req094_function_creates_only_the_missing_dashboard(
+async def test_req094_function_creates_the_dashboard_again_when_it_is_missing(
     worker: AsyncEngine, migrated_url: str
 ) -> None:
     await _ensure(worker, A)
@@ -121,13 +121,13 @@ async def test_req094_function_creates_only_the_missing_dashboard(
         migrated_url,
         "DELETE FROM app.dashboard d USING app.user_account o WHERE o.user_id = d.owner_id"
         " AND d.tenant_id = :t AND o.entra_object_id = 'system:prebuilt-dashboards'"
-        " AND d.title = 'Capacity and Delivery'",
+        " AND d.title = 'Management Overview'",
         t=A,
     )
-    assert await _ensure(worker, A) == ["Capacity and Delivery"]
+    assert await _ensure(worker, A) == ["Management Overview"]
     after = {r[0]: r for r in _dashboards(migrated_url, A)}
-    assert after["Management Overview"] == before["Management Overview"]
-    assert after["Capacity and Delivery"][1] != before["Capacity and Delivery"][1]
+    assert list(after) == ["Management Overview"]
+    assert after["Management Overview"][1] != before["Management Overview"][1]
 
 
 async def test_req052_function_acts_on_the_session_tenant_only(

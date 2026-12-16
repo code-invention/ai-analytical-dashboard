@@ -71,7 +71,7 @@ test('[REQ-028] [REQ-076] a KPI opens the records panel with a Client 360 link a
   page,
 }) => {
   await open(page);
-  await page.getByRole('button', { name: /Show records for hours/ }).click();
+  await page.getByRole('button', { name: /Show records for Hours/ }).click();
   const panel = page.getByRole('dialog', { name: 'Records: Hours billed' });
   await expect(panel.getByText('7.5')).toBeVisible();
   await expect(panel.getByRole('link', { name: /Open Client 360/ })).toHaveAttribute('href', `/clients/${CLIENT}`);
@@ -81,7 +81,7 @@ test('[REQ-028] [REQ-076] a KPI opens the records panel with a Client 360 link a
 
 test('[REQ-028] [REQ-076] a dialog opened over the panel is not covered by it', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: /Show records for hours/ }).click();
+  await page.getByRole('button', { name: /Show records for Hours/ }).click();
   const panel = page.getByRole('dialog', { name: 'Records: Hours billed' });
   await expect(panel).toBeVisible();
   // The panel covers the Share button at this width, so open the dialog with the keyboard.

@@ -38,3 +38,32 @@ it('[REQ-034] carries compareRows and the needs-date-range note to the widget re
   await waitFor(() => expect(result.current.data).toBeDefined());
   expect(result.current.data?.w1).toMatchObject({ compareRows: null, compareNeedsRange: true, compareNotSupported: true, notApplicable: [] });
 });
+
+it('[REQ-028] carries the row keys of a grouped result, so a widget shows names and opens records by ID', async () => {
+  setCsrfToken('test-token');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        results: [
+          {
+            widgetId: 'w1',
+            columns: [{ name: 'team' }, { name: 'hours' }],
+            rows: [
+              ['No team', 2],
+              ['Platform', 10],
+            ],
+            rowKeys: [null, 'id-platform'],
+            filterNotes: [],
+          },
+        ],
+      }),
+    ),
+  );
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useDashboardQuery('d1', [widget], NO_FILTERS), { wrapper });
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(result.current.data?.w1).toMatchObject({ columns: ['team', 'hours'], rowKeys: [null, 'id-platform'] });
+});

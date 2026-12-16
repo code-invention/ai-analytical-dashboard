@@ -93,20 +93,21 @@ async def test_req025_export_returns_csv_of_the_widget_rows(client: httpx.AsyncC
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     lines = response.text.split("\r\n")
-    assert lines[0].split(",")[0] == "client"
-    assert lines[1] == f"{CLIENT},30,26"
+    # The file holds what the table shows: the name of the client, not its ID.
+    assert lines[0] == "client,hours"
+    assert lines[1] == "Synthetic Client,30"
+    assert CLIENT not in response.text
 
 
 @pytest.mark.req("REQ-025")
 async def test_req025_export_applies_table_filter_and_sort(client: httpx.AsyncClient) -> None:
     by_person = {"query": {"metric": "hours", "dimensions": ["person"]}}
-    booked = [
-        {**by_person, "sort": {"column": "booked_hours", "direction": d}} for d in ("asc", "desc")
-    ]
+    booked = [{**by_person, "sort": {"column": "hours", "direction": d}} for d in ("asc", "desc")]
     asc, desc = [(await client.post("/api/query/export", json=b)).text for b in booked]
     filtered = await client.post("/api/query/export", json={**by_person, "tableFilter": "zzz"})
-    both = {**by_person, "tableFilter": "0000-0000", "sort": booked[1]["sort"]}
-    one = {**both, "tableFilter": B[-12:].upper()}
+    both = {**by_person, "tableFilter": "person", "sort": booked[1]["sort"]}
+    one = {**both, "tableFilter": "PERSON B"}
+    by_id = (await client.post("/api/query/export", json={**both, "tableFilter": B})).text
     all_rows = (await client.post("/api/query/export", json=both)).text
     only_b = (await client.post("/api/query/export", json=one)).text
 
@@ -116,7 +117,8 @@ async def test_req025_export_applies_table_filter_and_sort(client: httpx.AsyncCl
     assert booked_hours(asc) == ["6", "24"]
     assert booked_hours(desc) == ["24", "6"]
     assert booked_hours(all_rows) == ["24", "6"]  # the filter keeps both, the sort orders them
-    assert [line.split(",")[:2] for line in only_b.split(CRLF)[1:-1]] == [[B, "6"]]
+    assert [line.split(",") for line in only_b.split(CRLF)[1:-1]] == [["Person B", "6"]]
+    assert by_id == asc.split(CRLF)[0] + CRLF  # the ID of a row is not a cell of the file
     assert filtered.text == asc.split(CRLF)[0] + CRLF  # header only
 
 

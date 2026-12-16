@@ -1,3 +1,4 @@
+import { columnLabel } from '@/strings';
 import { EmptyWidget } from './WidgetStates';
 import type { QueryResult } from './types';
 
@@ -19,7 +20,7 @@ export function BasicTable({ data, caption }: { data: QueryResult; caption: stri
                 scope="col"
                 className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${numericColumns[i] ? 'text-right' : ''}`}
               >
-                {c}
+                {columnLabel(c)}
               </th>
             ))}
           </tr>

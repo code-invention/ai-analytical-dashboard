@@ -13,8 +13,8 @@ const answer = [
 ].join('\n\n');
 const sources = {
   metrics: [
-    { key: 'billable_hours', version: '3', draft: false },
-    { key: 'utilization', version: '1', draft: true },
+    { key: 'hours' },
+    { key: 'billable_ratio' },
   ],
   freshness: [
     { source: 'moco', lastSuccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
@@ -60,7 +60,7 @@ async function mockApi(page: Page) {
 async function ask(page: Page) {
   await mockApi(page);
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'Hours by team' }).click();
+  await page.getByRole('button', { name: 'Hours by team', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your question' }).fill('Show hours by team');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('table')).toBeVisible();

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiJson } from '@/api/client';
-import type { Cell } from '@/widgets/types';
+import type { Cell, QueryResult } from '@/widgets/types';
 
 export interface TablePageParams {
   widgetId: string;
@@ -14,6 +14,8 @@ export interface TablePageParams {
 
 export interface TablePage {
   rows: Cell[][];
+  // The key of each row of the page, as in the batch result.
+  rowKeys: QueryResult['rowKeys'];
   totalRows: number;
 }
 
@@ -25,7 +27,7 @@ export function useTablePage({ widgetId, query, globalFilters, page, pageSize, s
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async (): Promise<TablePage> => {
-      const { results } = await apiJson<{ results: { rows: Cell[][]; totalRows?: number }[] }>('/api/query', {
+      const { results } = await apiJson<{ results: { rows: Cell[][]; rowKeys?: QueryResult['rowKeys']; totalRows?: number }[] }>('/api/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -34,7 +36,7 @@ export function useTablePage({ widgetId, query, globalFilters, page, pageSize, s
         }),
       });
       const [result] = results;
-      return { rows: result.rows, totalRows: result.totalRows ?? result.rows.length };
+      return { rows: result.rows, rowKeys: result.rowKeys, totalRows: result.totalRows ?? result.rows.length };
     },
   });
 }

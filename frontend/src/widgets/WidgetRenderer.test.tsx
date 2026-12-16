@@ -192,18 +192,37 @@ describe('WidgetRenderer', () => {
     expect(new Set(option.series.map((x) => x.symbol)).size).toBe(2);
   });
 
-  it('[REQ-024] pins the v5 layout so an ECharts upgrade does not move the legend or grid', () => {
+  it('[REQ-024] pins the layout so an ECharts upgrade does not move the legend or grid', () => {
     const option = buildOption('bar', data, 'label') as {
       legend: { top: number };
-      grid: { top: number; bottom: number };
+      grid: Record<string, unknown>;
       series: { symbolSize: number }[];
     };
     expect(option.legend.top).toBe(0);
-    expect(option.grid).toMatchObject({ top: 60, bottom: 70 });
+    expect(option.grid).toEqual({ left: 64, right: 72, top: 56, bottom: 40, outerBoundsMode: 'none' });
     expect(option.series.every((x) => x.symbolSize === 4)).toBe(true);
   });
 
-  it('[REQ-024] keeps the v5 plot area for large values and a long axis name', async () => {
+  it('[REQ-024] turns and shortens the names of a chart with many bars, and names the axis and series for a reader', () => {
+    const people: QueryResult = {
+      columns: ['person', 'hours'],
+      rows: Array.from({ length: 12 }, (_, i): [string, number] => [`Person with a long name ${i}`, i]),
+    };
+    const many = buildOption('bar', people, 'label') as {
+      grid: { top: number; bottom: number };
+      xAxis: { name: string; axisLabel: Record<string, unknown> };
+      series: { name: string }[];
+    };
+    const few = buildOption('bar', { ...people, rows: people.rows.slice(0, 3) }, 'label') as typeof many;
+    expect(many.xAxis.axisLabel).toMatchObject({ rotate: 40, interval: 0, overflow: 'truncate' });
+    expect(many.grid).toMatchObject({ top: 24, bottom: 112 });
+    expect(few.xAxis.axisLabel.rotate).toBeUndefined();
+    // The API column names show as headings: "Person" and "Hours".
+    expect(many.xAxis.name).toBe('Person');
+    expect(many.series.map((x) => x.name)).toEqual(['Hours']);
+  });
+
+  it('[REQ-024] keeps the plot area for large values and a long axis name', async () => {
     const wide: QueryResult = {
       columns: ['A very long category axis name for the month', 'Revenue'],
       rows: [
@@ -213,8 +232,8 @@ describe('WidgetRenderer', () => {
     };
     render(<WidgetRenderer spec={spec('line')} data={wide} />);
     const chart = await screen.findByRole('img');
-    // First gridline spans the pinned plot area: left 10% (56px) to right 90% (504px).
-    expect(chart.querySelector('svg path[stroke]')?.getAttribute('d')).toMatch(/^M56 [\d.]+L504 /);
+    // First gridline spans the pinned plot area: 64px from the left to 72px from the right of the 560px test width.
+    expect(chart.querySelector('svg path[stroke]')?.getAttribute('d')).toMatch(/^M64 [\d.]+L488 /);
   });
 
   it('[REQ-076] puts the chart name and the data in the aria-label', async () => {

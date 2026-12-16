@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Layout } from 'react-grid-layout/core';
 import { apiFetch, apiJson, ApiError } from '@/api/client';
 import type { WidgetSpec } from '@/generated/widget-spec';
+import { packLayout } from './catalog';
 
 export interface DashboardWidget {
   id: string;
@@ -79,6 +80,64 @@ export function useCreateDashboard() {
   return useMutation({
     mutationFn: (title: string) => apiJson<Dashboard>('/api/dashboards', json('POST', { title })),
     onSuccess: () => client.invalidateQueries({ queryKey: listKey }),
+  });
+}
+
+const pathOf = (id: string) => `/api/dashboards/${encodeURIComponent(id)}`;
+
+async function send(path: string, init: RequestInit): Promise<void> {
+  const response = await apiFetch(path, init);
+  if (!response.ok) throw new ApiError(response.status, path);
+}
+
+// How a new dashboard starts: as a copy of a dashboard the user can open, or with ready widgets.
+export type DashboardStart = { kind: 'copy'; sourceId: string } | { kind: 'widgets'; specs: WidgetSpec[] };
+
+export function useStartDashboard() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ title, start }: { title: string; start: DashboardStart }) => {
+      if (start.kind === 'copy') {
+        const copy = await apiJson<Dashboard>(`${pathOf(start.sourceId)}/copy`, { method: 'POST' });
+        return apiJson<Dashboard>(pathOf(copy.id), json('PUT', { title }));
+      }
+      const created = await apiJson<Dashboard>('/api/dashboards', json('POST', { title }));
+      const added: DashboardWidget[] = [];
+      // One after another: the server puts each new widget below the last one.
+      for (const spec of start.specs) {
+        added.push(await apiJson<DashboardWidget>(`${pathOf(created.id)}/widgets`, json('POST', spec)));
+      }
+      if (added.length > 0) await send(`${pathOf(created.id)}/layout`, json('PUT', packLayout(added)));
+      return created;
+    },
+    // Also after a failure: a dashboard that a later step left half made shows in the list.
+    onSettled: () => client.invalidateQueries({ queryKey: listKey }),
+  });
+}
+
+export function useRenameDashboard(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (title: string) => apiJson<Dashboard>(pathOf(id), json('PUT', { title })),
+    // The key of the list is the prefix of the key of the dashboard: both load again.
+    onSuccess: () => client.invalidateQueries({ queryKey: listKey }),
+  });
+}
+
+export function useDeleteDashboard(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => send(pathOf(id), { method: 'DELETE' }),
+    // Only the list: the page of the deleted dashboard is still open and must not load it again.
+    onSuccess: () => client.invalidateQueries({ queryKey: listKey, exact: true }),
+  });
+}
+
+export function useRemoveWidget(dashboardId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (widgetId: string) => send(`/api/widgets/${encodeURIComponent(widgetId)}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['dashboards', dashboardId] }),
   });
 }
 

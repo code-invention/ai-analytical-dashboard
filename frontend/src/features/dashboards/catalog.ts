@@ -1,0 +1,85 @@
+import type { SourceFreshness } from '@/api/freshness';
+import type { WidgetSpec } from '@/generated/widget-spec';
+import { hiddenByConnector } from './connectorRule';
+
+export type CatalogSource = 'moco' | 'hubspot' | 'jira';
+
+export interface CatalogItem {
+  id: string;
+  source: CatalogSource;
+  spec: WidgetSpec;
+}
+
+const spec = (
+  type: WidgetSpec['type'],
+  title: string,
+  metric: string,
+  dimension: string | null,
+  w: number,
+  h: number,
+): WidgetSpec => ({
+  spec_version: 1,
+  type,
+  title,
+  query: { metric, dimensions: dimension ? [dimension] : [] },
+  layout: { w, h },
+});
+
+// Ready widgets from the synced apps (Tech Lead, 2026-12-15): a user selects a widget and fills
+// in no form. The sizes are the ones of the Management Overview.
+export const CATALOG: CatalogItem[] = [
+  { id: 'hours', source: 'moco', spec: spec('kpi', 'Hours', 'hours', null, 6, 2) },
+  { id: 'hours-team', source: 'moco', spec: spec('bar', 'Hours per team', 'hours', 'team', 12, 5) },
+  { id: 'hours-person', source: 'moco', spec: spec('bar', 'Hours per person', 'hours', 'person', 12, 5) },
+  { id: 'hours-project', source: 'moco', spec: spec('bar', 'Hours per project', 'hours', 'project', 12, 5) },
+  { id: 'deals', source: 'hubspot', spec: spec('kpi', 'Deals, all stages', 'pipeline', null, 6, 2) },
+  {
+    id: 'delivery-health',
+    source: 'jira',
+    spec: spec('table', 'Delivery health per project', 'delivery_health', 'project', 12, 5),
+  },
+];
+
+export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'hubspot', 'jira'];
+
+// The metrics that the query compiler accepts (backend `METRICS`), for the custom widget form.
+// `compare`: a KPI can take a comparison period. `groupBy`: the dimensions of a chart or table.
+export const WIDGET_METRICS: { key: string; compare: boolean; groupBy: string[] }[] = [
+  { key: 'hours', compare: true, groupBy: ['team', 'person', 'project'] },
+  { key: 'billable_ratio', compare: true, groupBy: ['team', 'person', 'project'] },
+  { key: 'pipeline', compare: false, groupBy: [] },
+  { key: 'delivery_health', compare: false, groupBy: ['project'] },
+];
+
+interface FreshnessResult {
+  isPending: boolean;
+  isError: boolean;
+  data: SourceFreshness[] | undefined;
+}
+
+// The catalog follows the rule of the dashboard: no Jira or HubSpot widget without its connector.
+export function availableCatalog(freshness: FreshnessResult): CatalogItem[] {
+  return CATALOG.filter((item) => !hiddenByConnector({ sources: [item.source] }, freshness));
+}
+
+// True when the dashboard already shows the same figure in the same form.
+export function sameWidget(a: WidgetSpec, b: WidgetSpec): boolean {
+  return (
+    a.type === b.type &&
+    !!a.query.metric &&
+    a.query.metric === b.query.metric &&
+    (a.query.dimensions?.[0] ?? null) === (b.query.dimensions?.[0] ?? null)
+  );
+}
+
+// Same packing as `aiad seed-dashboards`: left to right, wrapping at the 12 columns of the grid.
+export function packLayout(widgets: { id: string; spec: WidgetSpec }[]) {
+  let [x, y, rowH] = [0, 0, 0];
+  return widgets.map(({ id, spec: { layout } }) => {
+    const [w, h] = [layout?.w ?? 4, layout?.h ?? 3];
+    if (x + w > 12) [x, y, rowH] = [0, y + rowH, 0];
+    const placed = { widgetId: id, x, y, w, h };
+    [x, rowH] = [x + w, Math.max(rowH, h)];
+    return placed;
+  });
+}

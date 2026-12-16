@@ -35,7 +35,7 @@ async function mockApi(page: Page, history: { role: string; text: string }[] = [
 
 async function open(page: Page) {
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'Hours by team' }).click();
+  await page.getByRole('button', { name: 'Hours by team', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Your question' })).toBeVisible();
 }
 
@@ -45,13 +45,46 @@ async function shoot(page: Page, name: string, browserName: string) {
   await saveScreens(page, `aiad-320-${name}`);
 }
 
+test('[REQ-040] [REQ-076] the page opens on a new conversation; the first question starts the session', async ({
+  page,
+  browserName,
+}) => {
+  await mockApi(page);
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') posts.push(new URL(request.url()).pathname);
+  });
+  await page.route('**/api/chat/sessions', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 201, json: { id: 's9', title: '', createdAt: daysAgo(0) } })
+      : route.fulfill({ json: sessions }),
+  );
+  await page.route('**/api/chat/sessions/s9/messages', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: sse({ event: 'token', text: 'The teams logged 1,240 hours.' }, { event: 'done' }),
+    }),
+  );
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: 'Ask about your data' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Chat sessions' }).getByRole('listitem')).toHaveCount(3);
+  expect(posts).toEqual([]);
+  await shoot(page, 'welcome', browserName);
+
+  await page.getByRole('textbox', { name: 'Your question' }).fill('How many hours did the teams log?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('The teams logged 1,240 hours.');
+  await expect(page.getByRole('heading', { level: 2, name: 'How many hours did the teams log?' })).toBeVisible();
+  expect(posts).toEqual(['/api/chat/sessions', '/api/chat/sessions/s9/messages']);
+});
+
 test('[REQ-035] [REQ-076] empty conversation with suggestions, grouped sidebar', async ({ page, browserName }) => {
   await mockApi(page);
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Chat sessions' });
   for (const group of ['Today', 'Last 7 days', 'Older'])
     await expect(nav.getByRole('heading', { name: group })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Hours by team' })).toHaveAttribute('aria-current', 'true');
+  await expect(nav.getByRole('button', { name: 'Hours by team', exact: true })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('button', { name: 'Who is absent next week?' }).click();
   await expect(page.getByRole('textbox', { name: 'Your question' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Your question' }).fill('');

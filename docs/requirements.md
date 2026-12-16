@@ -82,7 +82,7 @@ These requirements depend on the excluded MOCO areas or on the deferred metrics.
 | REQ-019 | Expose approved metrics as read-only curated views | Partial | Utilization, budget burn, revenue, revenue forecast, project margin and unbilled hours, and the margin criterion. |
 | REQ-029 | View the Management Overview dashboard | Partial | Revenue, revenue forecast, project margin, utilization, budget burn and unbilled hours. |
 | REQ-030 | View the Client 360 page | Partial | Revenue and forecast, margin, and budget burn per project. Hours per person come through the time entry project link (OQ-46). |
-| REQ-031 | View the Capacity and Delivery dashboard | Partial | Utilization per person and per team. |
+| REQ-031 | View the Capacity and Delivery dashboard | Partial | The dashboard as a page of its own, and utilization per person and per team. Delivery health per project shows on the Management Overview (Tech Lead 2026-12-15). |
 | REQ-032 | Flag projects at risk with configurable thresholds | Partial | The two budget burn rules and the margin rule. |
 | REQ-053 | Restrict the Admin role to configuration only | Partial | The criterion on internal cost rates. |
 
@@ -426,6 +426,8 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 
 **Notes:** The PRD says management (the COO) approves metrics by the end of Sprint 1 but does not say how the approval is recorded (OQ-06).
 
+**Changed 2026-12-15 (Tech Lead, page review):** The approval step is removed. The metrics screen is a read-only list. It shows one row for each metric that AIAD calculates (hours, deals, delivery health), with the source and a short definition text. The texts ship with the code. A metric has no version, no draft status, no approver and no approval date. An Admin cannot add a draft and a Management user cannot approve one. The three criteria above do not apply. A widget and an AI answer show no "draft definition" label (fourth criterion of REQ-019). The table `app.metric_definition` stays in the database and is not used.
+
 ## Epic: Knowledge index and semantic search (AIAD-4)
 
 PRD feature 4.4. Priority: Must. Index TeamOS text (and Jira text as a stretch) for hybrid semantic search that the AI agent uses.
@@ -524,6 +526,8 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 - Given a KPI, bar or table value, when I select it, then AIAD shows the underlying records with the same filters.
 - Given a client name in a widget or a record list, when I select it, then AIAD opens that client's Client 360 page.
 
+**Changed 2026-12-15 (Tech Lead, page review):** The records of a time entry show the date, the person, the teams, the project and the hours, with names and without IDs. They show no client, because a MOCO time entry has no client record in AIAD (MOCO scope: users, absences and time entries). The second criterion does not apply to the time entry records. It applies where a list shows a client name.
+
 ### REQ-029: View the Management Overview dashboard
 
 - **Tracker:** AIAD-41 · **Priority:** Must · **PRD:** 4.5, App. B Q1 · **Labels:** frontend, backend, risk:high
@@ -538,11 +542,14 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 **Notes:** **Changed 2026-12-07:** AIAD creates the prebuilt dashboards of a tenant after the first successful import, with no IT Operations step (REQ-094).
 
+**Changed 2026-12-15 (Tech Lead, page review):** The Management Overview shows the total hours logged in MOCO (one total, per team and per person, with names), the deals and delivery health per project with project names. It shows no billable hours, no billable ratio and no client filter. A period control (today, week, month, year, all time, custom) filters the hours by exact days. Delivery health per project comes from the former Capacity and Delivery dashboard (REQ-031).
+
 ### REQ-030: View the Client 360 page
 
 - **Tracker:** AIAD-42 · **Priority:** Must · **PRD:** 4.5, App. B Q3 · **Labels:** frontend, backend, risk:high
 - **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** revenue and forecast, margin, and budget burn per project. **Reason:** these metrics are deferred (REQ-019), and AIAD does not sync MOCO clients for now. **Stays:** open deals, Jira delivery health, the TeamOS projects of the client, links to the source records and the "no linked record" criterion. Hours per person for a client come from the link of the MOCO time entry project to an AIAD project on the mapping screen (REQ-017, OQ-46, Tech Lead 2026-11-30).
 - **Changed 2026-12-07 (Tech Lead, AIAD-348):** Three new criteria for the empty state of the Clients page. Clients come from an Admin action (REQ-093), not from a sync.
+- **Changed 2026-12-15 (Tech Lead, page review):** The Client 360 page shows no MOCO part: no hours figure, no hours chart per person and no MOCO badge, because AIAD has no MOCO client records. The page shows no list of source records. A top card shows the client name, the source badges (TeamOS, and Jira and HubSpot when the tenant uses them) and the key figures (projects per status, people in the project teams, last update, open deals, delivery health). The Projects section follows this card; a client without a project shows the empty text in a Projects card. A project card has a button "Open in TeamOS" (new tab) in place of a linked title, link buttons with icons, and one panel each for the overview, the success criteria and the business value. A line that starts with a dash shows as a list item, and a long text shows five lines until the user selects "Show more". The API still returns the hours section and all links; the page does not show them. Criteria 1, 2 and 3 apply with these changes.
 - **Story:** As a Management user, I want one page that links a client's MOCO, Jira, TeamOS and HubSpot data, so that I see the whole client relationship in one place.
 
 **Acceptance criteria**
@@ -564,7 +571,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 ### REQ-031: View the Capacity and Delivery dashboard
 
 - **Tracker:** AIAD-43 · **Priority:** Must · **PRD:** 4.5 · **Labels:** frontend, backend, risk:high
-- **Status:** Partly deferred (MOCO scope, Management 2026-11-30). **Deferred part:** utilization per person and per team. **Reason:** utilization needs employment target hours, which AIAD does not sync for now (REQ-019). **Stays:** billable ratio per person and per team, delivery health per project and the load time criterion.
+- **Status:** Partly deferred (MOCO scope, Management 2026-11-30; Tech Lead 2026-12-15). **Deferred part:** the dashboard as a page of its own, utilization and billable ratio per person and per team. **Reason:** utilization needs employment target hours, which AIAD does not sync for now (REQ-019). Without utilization the dashboard showed the widgets of the Management Overview once more, so the Tech Lead removed the page, its menu item and the prebuilt dashboard on 2026-12-15 (migration 0060). **Stays:** delivery health per project, as a table with project names on the Management Overview (REQ-029). The dashboard returns when it has content of its own, for example utilization or absences.
 - **Story:** As a Management user, I want a prebuilt Capacity and Delivery dashboard, so that I can see capacity and delivery health per person, team and project.
 
 **Acceptance criteria**
@@ -601,6 +608,8 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 - Given a dashboard shared with me, when I open it, then I can view it but not change it.
 
 **Notes:** View-only sharing is a proposed default (OQ-16).
+
+**Changed 2026-12-15 (Tech Lead, page review):** A new dashboard starts as a copy of the Management Overview or with ready widgets that the user selects; it does not start empty. The add-widget dialog lists ready widgets per connected source (one click adds a widget); the form is the "Custom widget" step. A widget can use each metric of the list; a metric has no draft and no approval (REQ-020). A dashboard widget shows no draft label. The owner can rename and delete a dashboard and remove a widget. The Management Overview does not show under "Shared with me", because it has its own menu item.
 
 ### REQ-034: Set comparison period and target per KPI widget
 
@@ -774,6 +783,8 @@ PRD feature 4.9. Priority: Must. Let management users upload CSV/XLSX data for t
 - Given file content, when AIAD processes it, then AIAD treats it as data and never as instructions (REQ-069).
 
 **Notes:** The PRD says "about 20 MB"; the proxy accepts 25 MB (OQ-12).
+
+**Changed 2026-12-15 (Tech Lead, page review):** The upload has no page and no menu item of its own. It is the card "Uploaded files" on the Data sources page (REQ-087). The card lists the datasets of the tenant (name, rows, columns, upload time) and opens the three steps (upload, check columns, done) in place. The file control is a box with a "Browse files" button; the user can also drag a file onto the box, and the page shows the name and the size of the chosen file. The four criteria above apply without change.
 
 ### REQ-047: Confirm the AI-proposed column mapping of an upload
 
@@ -1309,6 +1320,8 @@ Access and choices per source (the examples are synthetic):
 
 **Notes:** The route and the position of the entry in the sidebar are choices of the build task (board 07 navigation). The page is for the Admin of the active tenant only (REQ-051).
 
+**Changed 2026-12-15 (Tech Lead, page review):** The Data sources page also holds the file upload (REQ-046). A user with the Management role sees the entry "Data sources" and opens the page. The source cards, the mapping buttons and the connector API stay Admin only: a Management user without the Admin role sees the card "Uploaded files" only, and the page sends no connector request. An Admin without the Management role sees the source cards and no upload card. A user without both roles sees no entry and gets the "no access" page. Criteria 2 and 3 apply to a user without both roles; the connector API still returns HTTP 403 to a non-Admin.
+
 ### REQ-088: Show one card per data source with status and counts
 
 - **Tracker:** AIAD-365 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
@@ -1435,7 +1448,7 @@ Access and choices per source (the examples are synthetic):
 
 **Acceptance criteria**
 
-- Given a tenant without the prebuilt dashboards (Management Overview, Capacity and Delivery), when the first import of any source of the tenant ends with success, then AIAD creates the two dashboards for the tenant within 10 minutes (proposed) and shares them with the Management users of the tenant.
+- Given a tenant without the prebuilt dashboard (Management Overview; until 2026-12-15 also Capacity and Delivery, REQ-031), when the first import of any source of the tenant ends with success, then AIAD creates the dashboard for the tenant within 10 minutes (proposed) and shares it with the Management users of the tenant.
 - Given a tenant that already has a prebuilt dashboard, when a later import ends, then AIAD does not create it again, does not reset it and does not make a copy, and its address stays the same.
 - Given a Management user who signs in for the first time after the creation, when the user opens the dashboard list, then the user sees the prebuilt dashboards as shared with them.
 - Given a creation that fails, when an Admin opens the Data sources page, then the page says that AIAD could not create the standard dashboards and offers "Try again".

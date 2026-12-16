@@ -29,7 +29,7 @@ from aiad.ai_provider import PriceTable, build_provider
 from aiad.api.chat import TurnFactory
 from aiad.config import Settings, get_settings
 from aiad.connectors.moco.areas import AREAS, read_area_states, write_area_states
-from aiad.dashboards.prebuilt import seed_capacity_delivery, seed_management_overview
+from aiad.dashboards.prebuilt import seed_management_overview
 from aiad.eval.cases import Case, load_management, load_synthetic
 from aiad.eval.grading import grade
 from aiad.eval.import_cases import CaseFileError, parse_cases, replace_cases
@@ -210,7 +210,6 @@ async def _seed_dashboards(tenant: str) -> int:
     try:
         shared = {
             "Management Overview": await seed_management_overview(engine, tenant),
-            "Capacity and Delivery": await seed_capacity_delivery(engine, tenant),
         }
     except LookupError as error:
         sys.stderr.write(f"{error}\n")

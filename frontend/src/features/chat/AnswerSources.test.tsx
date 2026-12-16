@@ -6,10 +6,7 @@ import { AnswerSources } from './AnswerSources';
 
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3600 * 1000).toISOString();
 const sources = {
-  metrics: [
-    { key: 'utilization', version: '3', draft: false },
-    { key: 'margin', version: '1', draft: true },
-  ],
+  metrics: [{ key: 'utilization' }, { key: 'margin' }],
   freshness: [
     { source: 'moco', lastSuccessAt: hoursAgo(2) },
     { dataset: 'Budget plan', uploadedAt: hoursAgo(72) },
@@ -19,12 +16,12 @@ const sources = {
 };
 
 describe('AnswerSources', () => {
-  it('[REQ-036] [REQ-049] shows numbered chips with versions, the draft tag and freshness', () => {
+  it('[REQ-036] [REQ-049] shows numbered chips with the metrics and the freshness', () => {
     render(<AnswerSources sources={sources} />);
     const chips = within(screen.getByRole('list', { name: 'Sources' })).getAllByRole('listitem');
     expect(chips.map((c) => c.textContent)).toEqual([
-      '1utilization v3',
-      '2margin v1draft',
+      '1utilization',
+      '2margin',
       '3MOCO · 2h ago',
       '4Budget plan · uploaded 3d ago',
     ]);
@@ -47,7 +44,8 @@ describe('AnswerSources', () => {
     expect(screen.queryByText('Show queries and tool calls')).toBeNull();
   });
 
-  it('[REQ-036] reads the get_metric shape and a plain name, and shows just-now and never-synced times', () => {
+  // An answer saved before 2026-12-15 still carries a version and a draft flag; the chip ignores both.
+  it('[REQ-036] reads an old get_metric shape and a plain name, and shows just-now and never-synced times', () => {
     render(
       <AnswerSources
         sources={{
@@ -60,8 +58,9 @@ describe('AnswerSources', () => {
         }}
       />,
     );
-    expect(screen.getByText('margin v2')).toBeInTheDocument();
-    expect(screen.getByText('draft')).toBeInTheDocument();
+    expect(screen.getByText('margin')).toBeInTheDocument();
+    expect(screen.getByText('hours')).toBeInTheDocument();
+    expect(screen.queryByText(/draft|v2/)).not.toBeInTheDocument();
     expect(screen.getByText('JIRA · never synced')).toBeInTheDocument();
     expect(screen.getByText('MOCO · just now')).toBeInTheDocument();
     expect(screen.getByText('D')).toBeInTheDocument();

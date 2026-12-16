@@ -21,22 +21,31 @@ vi.mock('echarts/core', async (original) => ({
 
 import EChart from './EChart';
 
+// The bars show names; the key of a row is the ID that the drill-down takes. "No team" has no ID.
 const data = {
-  columns: ['client', 'hours'],
+  columns: ['team', 'hours'],
   rows: [
-    ['11111111-1111-4111-8111-111111111111', 12],
-    [null, 3],
+    ['Platform', 12],
+    ['No team', 3],
   ],
+  rowKeys: ['11111111-1111-4111-8111-111111111111', null],
 };
 
-it('[REQ-028] a mouse click on a bar passes the dimension value of that bar', () => {
+it('[REQ-028] a mouse click on a bar passes the key and the name of that bar', () => {
   const onSelect = vi.fn();
   render(<EChart type="bar" data={data} label="Bars" onSelect={onSelect} />);
   handlers.click({ dataIndex: 0 });
-  expect(onSelect).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
+  expect(onSelect).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111', 'Platform');
 });
 
-it('[REQ-028] a click on a bar with a null value selects nothing', () => {
+it('[REQ-028] a result without row keys passes the first cell of the bar', () => {
+  const onSelect = vi.fn();
+  render(<EChart type="bar" data={{ columns: ['A', 'B'], rows: [['x', 1]] }} label="Bars" onSelect={onSelect} />);
+  handlers.click({ dataIndex: 0 });
+  expect(onSelect).toHaveBeenCalledWith('x', 'x');
+});
+
+it('[REQ-028] a click on a bar without a key selects nothing', () => {
   const onSelect = vi.fn();
   render(<EChart type="bar" data={data} label="Bars" onSelect={onSelect} />);
   handlers.click({ dataIndex: 1 });

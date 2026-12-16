@@ -15,6 +15,14 @@ function line(text: RegExp | string) {
   return screen.getByText(text);
 }
 
+it('[REQ-029] shows the column heading under the value only when it says more than the widget title', () => {
+  const { rerender } = render(<KpiTile data={result(42)} title="Hours" />);
+  expect(screen.getByText('42')).toBeInTheDocument();
+  expect(screen.queryByText('Hours')).toBeNull();
+  rerender(<KpiTile data={result(42)} title="Logged in Moco" />);
+  expect(screen.getByText('Hours')).toBeInTheDocument();
+});
+
 it('[REQ-034] shows the change as a percentage with an arrow and the period in words', () => {
   render(<KpiTile data={result(112, [[100]])} compareTo="previous_period" />);
   expect(line('+12%')).toBeInTheDocument();

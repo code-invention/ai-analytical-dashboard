@@ -10,6 +10,7 @@ import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
 import { OpenItemsNotice } from '@/features/onboarding/OpenItemsNotice';
+import { UploadSection } from '@/features/uploads/UploadSection';
 import { openConfigKeys, useChecklist } from '@/features/onboarding/api';
 import { dataSourcesStrings as s } from './strings';
 import { firstOpenStep, type StartStep } from './sync';
@@ -52,7 +53,8 @@ function ConnectedCard({
   );
 }
 
-export function DataSources({ tenantId }: { tenantId: string }) {
+// The Admin part of the page: the connector cards with their dialogs.
+function Connectors({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const checklist = useChecklist(tenantId);
   // A checklist that cannot load does not block: the API answers 409 on a blocked connection anyway (REQ-085).
@@ -102,23 +104,6 @@ export function DataSources({ tenantId }: { tenantId: string }) {
 
   return (
     <>
-      <PageHeader
-        title={s.title}
-        meta={s.meta}
-        actions={
-          <div className="flex gap-2">
-            <Button asChild variant="secondary">
-              <Link to="/admin/mapping/clients">{s.mapClients}</Link>
-            </Button>
-            <Button asChild variant="secondary">
-              <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
-              </Button>
-              <Button asChild variant="secondary">
-              <Link to="/admin/mapping/people">{s.mapPeople}</Link>
-            </Button>
-          </div>
-        }
-      />
       {notReady && <OpenItemsNotice keys={openItems} />}
       <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
       {connectors.isPending && (
@@ -191,6 +176,35 @@ export function DataSources({ tenantId }: { tenantId: string }) {
           }}
         />
       )}
+    </>
+  );
+}
+
+// Each part shows to the role that can use it: the connectors to an Admin, the uploads to a Management user.
+export function DataSources({ tenantId, admin = true, uploads = false }: { tenantId: string; admin?: boolean; uploads?: boolean }) {
+  return (
+    <>
+      <PageHeader
+        title={s.title}
+        meta={s.meta(admin, uploads)}
+        actions={
+          admin && (
+            <div className="flex gap-2">
+              <Button asChild variant="secondary">
+                <Link to="/admin/mapping/clients">{s.mapClients}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+                <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+                <Link to="/admin/mapping/people">{s.mapPeople}</Link>
+              </Button>
+            </div>
+          )
+        }
+      />
+      {admin && <Connectors tenantId={tenantId} />}
+      {uploads && <UploadSection className={admin ? 'mt-4' : undefined} />}
     </>
   );
 }

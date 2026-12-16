@@ -46,7 +46,7 @@ export function ClientSelect({ selected, onChange }: Props) {
         return (i + step + options.length) % options.length;
       });
     } else if (e.key === 'Enter' && open) {
-      // Enter picks inside the list; it must not submit the filter form.
+      // Enter picks inside the list and does nothing else.
       e.preventDefault();
       const option = options[active];
       if (option) toggle(option);

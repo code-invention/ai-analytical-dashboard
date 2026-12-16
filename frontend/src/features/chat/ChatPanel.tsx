@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
 import { useCreateSession, useHistory, useSessions, type ChatSession } from './api';
@@ -6,82 +10,183 @@ import { SessionList } from './SessionList';
 import { chatStrings as s } from './strings';
 import { useChatStream, type ChatMessage } from './useChatStream';
 
+const NO_HISTORY: ChatMessage[] = [];
+
+function Welcome() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-10 py-6 text-center">
+      <span
+        aria-hidden="true"
+        className="flex size-10 items-center justify-center rounded-md bg-action-strong text-text-inverse"
+      >
+        <Sparkles className="size-5" />
+      </span>
+      <h3 className="text-heading-2 text-text-primary">{s.welcomeTitle}</h3>
+      <p className="max-w-md text-body text-text-secondary">{s.welcomeText}</p>
+    </div>
+  );
+}
+
 function Conversation({
   sessionId,
   history,
   dashboardId,
+  start,
 }: {
-  sessionId: string;
+  sessionId: string | null;
   history: ChatMessage[];
   dashboardId?: string;
+  start: (text: string) => Promise<string>;
 }) {
-  const { messages, streaming, send } = useChatStream(sessionId, history, dashboardId);
+  const { messages, streaming, send } = useChatStream(sessionId, history, dashboardId, start);
+  const log = useRef<HTMLDivElement>(null);
+  // The latest message stays in view until the user scrolls up to read an earlier one.
+  const pinned = useRef(true);
 
+  useEffect(() => {
+    const box = log.current;
+    const content = box?.firstElementChild;
+    if (!box || !content || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  const empty = messages.length === 0;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6">
-      <div role="log" aria-label={s.logLabel} aria-live="polite">
+    <>
+      {empty && <Welcome />}
+      <div
+        ref={log}
+        role="log"
+        aria-label={s.logLabel}
+        aria-live="polite"
+        // A scroll area without a control inside must take the keyboard focus (WCAG 2.1.1).
+        tabIndex={empty ? undefined : 0}
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          pinned.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+        }}
+        className={cn(empty ? 'sr-only' : 'min-h-0 flex-1 overflow-y-auto px-10 py-6')}
+      >
         <ol className="flex flex-col gap-6">
           {messages.map((message, i) => (
             <MessageItem key={i} message={message} busy={streaming && i === messages.length - 1} />
           ))}
         </ol>
       </div>
-      <Composer streaming={streaming} showSuggestions={messages.length === 0} onSend={(text) => void send(text)} />
-    </div>
+      <div className="shrink-0 px-10 pb-5">
+        <Composer
+          streaming={streaming}
+          showSuggestions={empty}
+          onSend={(text) => {
+            pinned.current = true;
+            void send(text);
+          }}
+        />
+      </div>
+    </>
   );
 }
 
-function Header({ session, dashboardId }: { session: ChatSession | undefined; dashboardId?: string }) {
-  const started = session
-    ? new Date(session.createdAt).toLocaleDateString('en-GB', {
-        dateStyle: 'medium',
-      })
-    : '';
+function Header({ title, session, dashboardId }: { title: string; session?: ChatSession; dashboardId?: string }) {
+  const started = session ? new Date(session.createdAt).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '';
   return (
-    <header className="flex flex-col gap-1 border-b border-border-default pb-3">
-      <h2 className="text-heading-3">{session?.title || s.untitled}</h2>
-      <p className="text-caption text-text-muted">
-        {started && s.startedOn(started)}
-        {started && dashboardId && ' · '}
-        {dashboardId && s.aboutDashboard}
-      </p>
+    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-border-default px-6">
+      <h2 className="truncate text-body font-semibold text-text-primary">{title}</h2>
+      {(started || dashboardId) && (
+        <p className="shrink-0 text-caption text-text-muted">
+          {started && s.startedOn(started)}
+          {started && dashboardId && ' · '}
+          {dashboardId && s.aboutDashboard}
+        </p>
+      )}
     </header>
   );
 }
 
+function HistoryLoading() {
+  return (
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-4 px-10 py-6">
+      <span className="sr-only">{s.historyLoading}</span>
+      <Skeleton className="ml-auto h-10 w-1/3" />
+      <Skeleton className="h-5 w-2/3" />
+      <Skeleton className="h-5 w-1/2" />
+    </div>
+  );
+}
+
+// `key` names the open conversation: a conversation that the user starts here keeps its key when the
+// server gives it an ID, so its messages stay on screen.
+interface Open {
+  key: string;
+  sessionId: string | null;
+  // The first question of a conversation started here; it is the title until the server has one.
+  firstText?: string;
+  started: boolean;
+}
+
 export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
   const sessions = useSessions();
-  const create = useCreateSession();
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const history = useHistory(activeId);
-  const active = sessions.data?.find((session) => session.id === activeId);
+  const { mutateAsync: createSession } = useCreateSession();
+  const count = useRef(0);
+  const [open, setOpen] = useState<Open>({ key: 'new-0', sessionId: null, started: true });
+  const history = useHistory(open.started ? null : open.sessionId);
+  const all = sessions.data ?? [];
+  const active = all.find((session) => session.id === open.sessionId);
+  // The first message gives a session its title, so a session without a title holds no message.
+  // The list leaves these out; only the open one shows.
+  const listed = all
+    .filter((session) => session.title !== '' || session.id === open.sessionId)
+    .map((session) =>
+      session.title === '' && session.id === open.sessionId && open.firstText
+        ? { ...session, title: open.firstText }
+        : session,
+    );
+  const title = active?.title || open.firstText || s.untitled;
+
+  // The server gets a session only when the user sends the first question: no empty sessions.
+  const start = useCallback(
+    async (text: string) => {
+      const session = await createSession();
+      setOpen((now) => ({ ...now, sessionId: session.id, firstText: text }));
+      return session.id;
+    },
+    [createSession],
+  );
 
   return (
-    <section aria-labelledby="chat-title" className="flex gap-6">
+    <section
+      aria-labelledby="chat-title"
+      className="flex h-[calc(100dvh-7.5rem)] min-h-120 overflow-hidden rounded-xl border border-border-default bg-bg-surface shadow-xs"
+    >
       <h1 id="chat-title" className="sr-only">
         {s.title}
       </h1>
-      {sessions.isError ? (
-        <p role="alert">{s.sessionsFailed}</p>
-      ) : (
-        <SessionList
-          sessions={sessions.data ?? []}
-          activeId={activeId}
-          onSelect={setActiveId}
-          onNew={() =>
-            create.mutate(undefined, {
-              onSuccess: (session) => setActiveId(session.id),
-            })
-          }
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        {create.isError && <p role="alert">{s.createFailed}</p>}
-        {activeId === null && <p className="text-body text-text-secondary">{s.pickSession}</p>}
-        {activeId !== null && <Header session={active} dashboardId={dashboardId} />}
-        {activeId !== null && history.isError && <p role="alert">{s.historyFailed}</p>}
-        {activeId !== null && history.data && (
-          <Conversation key={activeId} sessionId={activeId} history={history.data} dashboardId={dashboardId} />
+      <SessionList
+        sessions={listed}
+        activeId={open.sessionId}
+        failed={sessions.isError}
+        onSelect={(id) => setOpen({ key: id, sessionId: id, started: false })}
+        onNew={() => {
+          count.current += 1;
+          setOpen({ key: `new-${count.current}`, sessionId: null, started: true });
+        }}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header title={title} session={active} dashboardId={dashboardId} />
+        {open.started ? (
+          <Conversation key={open.key} sessionId={open.sessionId} history={NO_HISTORY} dashboardId={dashboardId} start={start} />
+        ) : history.isError ? (
+          <div className="px-10 py-6">
+            <Alert status="error" title={s.historyFailed} />
+          </div>
+        ) : history.data ? (
+          <Conversation key={open.key} sessionId={open.sessionId} history={history.data} dashboardId={dashboardId} start={start} />
+        ) : (
+          <HistoryLoading />
         )}
       </div>
     </section>

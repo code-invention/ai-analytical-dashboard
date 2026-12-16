@@ -3,22 +3,13 @@ import type { Me } from '@/api/me';
 import { TenantSwitch } from '@/components/TenantSwitch';
 import { cn } from '@/lib/utils';
 import { strings } from '@/strings';
-import { Avatar, displayName } from './Avatar';
 import { navItems } from './nav';
 
 export function AppSidebar({ user }: { user: Me | null }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col gap-4 border-r border-border-default bg-bg-surface p-3">
-      <div className="flex items-center gap-3 px-2 py-1">
-        <span
-          aria-hidden="true"
-          className="flex size-8 items-center justify-center rounded-md bg-action-primary text-label text-text-on-brand"
-        >
-          A
-        </span>
-        <span className="text-heading-3 text-text-primary">{strings.appName}</span>
-      </div>
+      <div className="px-2 py-1 text-heading-3 text-text-primary">{strings.appName}</div>
       {user && <TenantSwitch me={user} />}
       <nav aria-label={strings.navLabel}>
         <ul className="flex flex-col gap-1">
@@ -45,15 +36,6 @@ export function AppSidebar({ user }: { user: Me | null }) {
           })}
         </ul>
       </nav>
-      {user && (
-        <div className="mt-auto flex items-center gap-3 border-t border-border-subtle p-2">
-          <Avatar me={user} />
-          <div className="min-w-0">
-            <p className="truncate text-label text-text-primary">{displayName(user)}</p>
-            <p className="truncate text-caption capitalize text-text-muted">{user.roles.join(', ')}</p>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

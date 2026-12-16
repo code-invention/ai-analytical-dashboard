@@ -15,6 +15,8 @@ interface Props {
   editable: boolean;
   // Shows the layout buttons on each widget (the "Arrange" mode); drag and resize follow `editable`.
   arrange?: boolean;
+  // Called from the "Remove widget" button of the Arrange mode.
+  onRemove?: (widget: DashboardWidget) => void;
   renderWidget: (widget: DashboardWidget) => ReactNode;
 }
 
@@ -30,7 +32,7 @@ function initialLayout(widgets: DashboardWidget[]): Layout {
   );
 }
 
-export function DashboardGrid({ dashboardId, widgets, editable, arrange = false, renderWidget }: Props) {
+export function DashboardGrid({ dashboardId, widgets, editable, arrange = false, onRemove, renderWidget }: Props) {
   const { width, containerRef } = useContainerWidth();
   const [layout, setLayout] = useState(() => initialLayout(widgets));
   const [announcement, setAnnouncement] = useState('');
@@ -80,7 +82,11 @@ export function DashboardGrid({ dashboardId, widgets, editable, arrange = false,
       >
         {widgets.map((widget) => (
           <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
-            <WidgetFrame title={widget.spec.title} onAction={editable && arrange ? onAction(widget.id) : undefined}>
+            <WidgetFrame
+              title={widget.spec.title}
+              onAction={editable && arrange ? onAction(widget.id) : undefined}
+              onRemove={editable && arrange && onRemove ? () => onRemove(widget) : undefined}
+            >
               {renderWidget(widget)}
             </WidgetFrame>
           </div>

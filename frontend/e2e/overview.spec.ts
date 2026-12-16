@@ -11,23 +11,18 @@ const DEFERRED = /revenue|margin|utilization|budget|unbilled/i;
 const widgets = overview.widgets.map((spec, i) => ({ id: `w${i}`, x: 0, y: i, createdBy: 'user', spec }));
 
 // Synthetic rows for one widget: grouped widgets get two people or teams, others one row.
+const KEYS = ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002'];
 const rowsFor = (spec: (typeof widgets)[number]['spec']) => {
-  const width = spec.query.metric === 'delivery_health' ? 3 : spec.query.metric === 'hours' ? 2 : 1;
+  const width = spec.query.metric === 'delivery_health' ? 3 : 1;
   const values = Array.from({ length: width }, (_, n) => 10 + n);
-  return spec.query.dimensions.length
-    ? [
-        ['00000000-0000-0000-0000-000000000001', ...values],
-        ['00000000-0000-0000-0000-000000000002', ...values],
-      ]
-    : [values];
+  // A grouped row shows the name; its ID travels as the row key.
+  return spec.query.dimensions.length ? KEYS.map((_, k) => [`Synthetic ${k + 1}`, ...values]) : [values];
 };
 const columnsFor = (spec: (typeof widgets)[number]['spec']) => {
   const names =
     spec.query.metric === 'delivery_health'
       ? ['overdue_share', 'sprint_completion', 'open_bugs']
-      : spec.query.metric === 'hours'
-        ? ['booked_hours', 'billable_hours']
-        : [spec.query.metric === 'pipeline' ? 'deals' : 'billable_ratio'];
+      : [spec.query.metric === 'pipeline' ? 'deals' : 'hours'];
   return [...spec.query.dimensions.map((d) => ({ name: d })), ...names.map((name) => ({ name }))];
 };
 
@@ -58,6 +53,7 @@ test('[REQ-029] [REQ-071] the Management Overview renders every in-scope KPI fro
           widgetId: w.id,
           columns: columnsFor(w.spec),
           rows: rowsFor(w.spec),
+          rowKeys: w.spec.query.dimensions.length ? KEYS : null,
           filterNotes: [],
         })),
       },

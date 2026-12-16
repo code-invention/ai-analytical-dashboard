@@ -1,11 +1,10 @@
-import { BarChart3, ClipboardCheck, Building2, Upload, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, ClipboardCheck, Building2, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 import { mappingStrings, peopleStrings, projectStrings } from '@/features/mapping/strings';
 import { excludedStrings } from '@/features/excluded-pages/strings';
 import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
-import { uploadStrings } from '@/features/uploads/strings';
 import { riskStrings } from '@/features/risk/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 import { onboardingStrings } from '@/features/onboarding/strings';
@@ -32,16 +31,10 @@ export const navItems: NavItem[] = [
     isActive: (p) => p === '/dashboards/overview',
   },
   {
-    label: strings.navCapacity,
-    to: '/dashboards/capacity',
-    icon: Users,
-    isActive: (p) => p === '/dashboards/capacity',
-  },
-  {
     label: strings.navDashboards,
     to: '/dashboards',
     icon: LayoutDashboard,
-    isActive: (p) => prefix('/dashboards')(p) && p !== '/dashboards/overview' && p !== '/dashboards/capacity',
+    isActive: (p) => prefix('/dashboards')(p) && p !== '/dashboards/overview',
   },
   { label: strings.navMetrics, to: '/metrics', icon: LineChart, isActive: prefix('/metrics') },
   { label: strings.navChat, to: '/chat', icon: MessageSquare, isActive: prefix('/chat') },
@@ -50,13 +43,6 @@ export const navItems: NavItem[] = [
     to: '/clients',
     icon: Building2,
     isActive: prefix('/clients'),
-    visible: (user) => !!user?.roles.includes('management'),
-  },
-  {
-    label: uploadStrings.title,
-    to: '/uploads',
-    icon: Upload,
-    isActive: prefix('/uploads'),
     visible: (user) => !!user?.roles.includes('management'),
   },
   {
@@ -78,7 +64,8 @@ export const navItems: NavItem[] = [
     to: '/admin/data-sources',
     icon: Database,
     isActive: prefix('/admin/data-sources'),
-    visible: (user) => !!user?.roles.includes('admin'),
+    // An Admin connects the tools there; a Management user uploads files there.
+    visible: (user) => !!user?.roles.some((role) => role === 'admin' || role === 'management'),
   },
   {
     label: excludedStrings.title,
@@ -120,9 +107,6 @@ export function crumbsFor(pathname: string): Crumb[] {
   const home: Crumb = { label: strings.navHome, to: '/' };
   if (pathname === '/dashboards/overview') {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.navOverview }];
-  }
-  if (pathname === '/dashboards/capacity') {
-    return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.navCapacity }];
   }
   if (pathname.startsWith('/dashboards/')) {
     return [home, { label: strings.navDashboards, to: '/dashboards' }, { label: strings.crumbDashboard }];

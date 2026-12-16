@@ -49,6 +49,7 @@ export interface Dataset {
   name: string;
   uploadedAt: string;
   rowCount: number;
+  columns?: { name: string; type: ColumnType }[];
 }
 
 // A failed call with its status and, for a 422, the problem detail and the per-field errors.

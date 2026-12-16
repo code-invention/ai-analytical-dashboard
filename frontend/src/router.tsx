@@ -3,11 +3,9 @@ import { rootRoute } from './routes/__root';
 import { indexRoute } from './routes/index';
 import { noAccessRoute } from './routes/no-access';
 import { metricsRoute } from './routes/metrics';
-import { uploadsRoute } from './routes/uploads';
 import { chatRoute } from './routes/chat';
 import { dashboardsRoute } from './routes/dashboards/index';
 import { dashboardRoute } from './routes/dashboards/$id';
-import { capacityRoute } from './routes/dashboards/capacity';
 import { overviewRoute } from './routes/dashboards/overview';
 import { clientsRoute } from './routes/clients/index';
 import { clientRoute } from './routes/clients/$id';
@@ -27,11 +25,9 @@ export function makeRouter(history?: RouterHistory) {
     routeTree: rootRoute.addChildren([
       indexRoute,
       metricsRoute,
-      uploadsRoute,
       chatRoute,
       dashboardsRoute,
       overviewRoute,
-      capacityRoute,
       dashboardRoute,
       clientsRoute,
       clientRoute,

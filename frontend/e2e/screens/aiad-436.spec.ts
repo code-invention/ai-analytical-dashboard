@@ -93,8 +93,7 @@ test('[REQ-025] [REQ-076] Export CSV saves the file with the global filters, the
   if (browserName === 'chromium') await checkAxe(page);
 
   await pickClient(page);
-  await page.getByRole('button', { name: '30 days' }).click();
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByRole('button', { name: 'This month' }).click();
   await page.getByRole('searchbox', { name: 'Filter rows' }).fill('example');
   await page.getByRole('button', { name: 'Hours' }).press('Enter');
   await expect(page.getByRole('columnheader', { name: 'Hours' })).toHaveAttribute('aria-sort', 'descending');

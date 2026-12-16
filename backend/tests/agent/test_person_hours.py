@@ -46,7 +46,7 @@ def _person(id: str, name: str) -> SimpleNamespace:
 
 @tool
 def get_metric(metric: str, filters: dict[str, str]) -> str:
-    """Return an approved metric."""
+    """Return a metric."""
     uuid.UUID(filters["person"])  # the compiler takes UUID values only
     return f"{metric}=4.5"
 

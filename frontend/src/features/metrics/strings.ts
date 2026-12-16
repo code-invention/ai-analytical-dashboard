@@ -1,19 +1,11 @@
+const sourceNames: Record<string, string> = { moco: 'MOCO', hubspot: 'HubSpot', jira: 'Jira', teamos: 'TeamOS' };
+
 export const metricCatalogStrings = {
-  count: (total: number, drafts: number) =>
-    `${total} ${total === 1 ? 'metric' : 'metrics'} · ${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`,
-  filterLabel: 'Status',
-  filterAll: 'All',
-  filterApproved: 'Approved',
-  filterDraft: 'Draft',
+  count: (total: number) => `${total} ${total === 1 ? 'metric' : 'metrics'}`,
+  intro: 'How the application calculates each number that it shows.',
   colMetric: 'Metric',
-  colKey: 'Key',
-  colVersion: 'Version',
-  colStatus: 'Status',
-  colApproved: 'Approved',
-  badgeApproved: 'Approved',
-  badgeDraft: 'Draft',
-  emptyFilter: 'No metric matches this filter.',
-  history: 'Version history',
-  approveVersion: 'Approve version',
-  addDraft: 'Add draft',
+  colSource: 'Source',
+  colDefinition: 'Definition',
+  source: (key: string) => sourceNames[key] ?? key,
+  empty: 'There are no metrics.',
 };

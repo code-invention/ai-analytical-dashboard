@@ -4,14 +4,15 @@ The widget spec goes through `compile_query` first, so the metric, dimension and
 the ones of `POST /api/query`. The filters of the compiled query then apply to one allowlisted
 record view (`curated.v_drill_*`), so the records sum to the KPI value with the same filters.
 View and column names come from the tables below; user values only travel as bind parameters.
+A time entry shows names (person, team, project) and no ID: people read the records.
 """
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics.compiler import CompileError, GlobalFilters, compile_query
+from aiad.metrics.compiler import PERIOD_CONDITIONS, CompileError, GlobalFilters, compile_query
 
 MAX_ROWS = 5000
 
@@ -24,28 +25,28 @@ class Detail:
     base_where: str = ""
     # SQL condition per widget dimension; `:value` is the selected value, or ids for a filter.
     dimension_where: dict[str, str] = field(default_factory=dict)
-    # Extra columns that only a widget with these dimensions needs (the person key).
-    person_dimensions: tuple[str, ...] = ()
+    # The day column that the period of the widget applies to; none for a snapshot view.
+    day: str | None = None
 
 
+_TIME_ENTRY_COLUMNS = (
+    ("entry_date", "date"),
+    ("person_name", "string"),
+    ("team_names", "string"),
+    ("project_name", "string"),
+    ("hours", "number"),
+)
 _TIME_ENTRY = Detail(
     "curated.v_drill_time_entry",
-    (
-        ("entry_id", "uuid"),
-        ("entry_date", "date"),
-        ("hours", "number"),
-        ("billable", "boolean"),
-        ("project_id", "uuid"),
-        ("client_id", "uuid"),
-    ),
-    "entry_date DESC, entry_id",
+    _TIME_ENTRY_COLUMNS,
+    "entry_date DESC, person_name, entry_id",
     dimension_where={
         "person": "person_id = ANY(CAST(:ids AS uuid[]))",
         "team": "team_ids && CAST(:ids AS uuid[])",
         "client": "client_id = ANY(CAST(:ids AS uuid[]))",
         "project": "project_id = ANY(CAST(:ids AS uuid[]))",
     },
-    person_dimensions=("person", "team"),
+    day="entry_date",
 )
 _ISSUE = Detail(
     "curated.v_drill_issue",
@@ -80,7 +81,8 @@ _DEAL = Detail(
 )
 DETAILS = {
     "hours": _TIME_ENTRY,
-    "billable_ratio": _TIME_ENTRY,
+    # The ratio counts billable hours, so its records also say which entry is billable.
+    "billable_ratio": replace(_TIME_ENTRY, columns=(*_TIME_ENTRY_COLUMNS, ("billable", "boolean"))),
     "pipeline": _DEAL,
     "delivery_health": _ISSUE,
 }
@@ -132,19 +134,12 @@ def build(
             raise CompileError(f"drill-down takes no dimension {name} for {compiled.metric}")
         params[f"ids{n}"] = ids
         where.append(clause.replace(":ids", f":ids{n}"))
-    for key, condition in (
-        ("range_from", "period_month >= :range_from"),
-        ("range_to", "period_month <= :range_to"),
-        ("date_from", "period_month >= :date_from"),
-        ("date_to", "period_month <= :date_to"),
-    ):
-        if key in compiled.params:
+    for key, condition in PERIOD_CONDITIONS.items():
+        if key in compiled.params and detail.day is not None:
             params[key] = compiled.params[key]
-            where.append(condition)
+            where.append(condition.format(day=detail.day))
 
     names = list(detail.columns)
-    if dimension in detail.person_dimensions:
-        names.insert(4, ("person_id", "uuid"))
     select = ", ".join(name for name, _ in names)
     sql = (
         f"SELECT {select} FROM {detail.view} WHERE {' AND '.join(where)}"  # noqa: S608

@@ -121,9 +121,13 @@ async def client(drill_db: str) -> AsyncIterator[httpx.AsyncClient]:
         yield http
 
 
-async def _kpi(client: httpx.AsyncClient, query: dict[str, Any], filters: dict[str, Any]) -> Any:
+async def _result(client: httpx.AsyncClient, query: dict[str, Any], filters: dict[str, Any]) -> Any:
     body = {"items": [{"widgetId": "w", "query": query}], "globalFilters": filters}
-    return (await client.post("/api/query", json=body)).json()["results"][0]["rows"]
+    return (await client.post("/api/query", json=body)).json()["results"][0]
+
+
+async def _kpi(client: httpx.AsyncClient, query: dict[str, Any], filters: dict[str, Any]) -> Any:
+    return (await _result(client, query, filters))["rows"]
 
 
 async def _drill(
@@ -146,22 +150,22 @@ def _records(response: httpx.Response) -> list[dict[str, Any]]:
 
 @pytest.mark.req("REQ-028")
 @pytest.mark.parametrize(
-    ("dimension", "selected", "time_range", "booked", "billable"),
+    ("dimension", "selected", "name", "time_range", "hours"),
     [
-        ("client", C, None, 30, 26),
-        ("client", C, "2026-01", 20, 16),
-        ("person", A, None, 24, 22),
-        ("team", TEAM, "2026-01/2026-02", 30, 26),
-        ("project", P2, None, 4, 0),
+        ("client", C, "Synthetic Client", None, 30),
+        ("client", C, "Synthetic Client", "2026-01", 20),
+        ("person", A, "Person A", None, 24),
+        ("team", TEAM, "Synthetic Team", "2026-01/2026-02", 30),
+        ("project", P2, "Synthetic P2", None, 4),
     ],
 )
 async def test_req028_time_entries_sum_to_the_hours_kpi(
     client: httpx.AsyncClient,
     dimension: str,
     selected: str,
+    name: str,
     time_range: str | None,
-    booked: int,
-    billable: int,
+    hours: int,
 ) -> None:
     query: dict[str, Any] = {"metric": "hours", "dimensions": [dimension]}
     if time_range:
@@ -171,13 +175,42 @@ async def test_req028_time_entries_sum_to_the_hours_kpi(
 
     assert response.status_code == 200
     records = _records(response)
-    assert sum(r["hours"] for r in records) == booked
-    assert sum(r["hours"] for r in records if r["billable"]) == billable
-    kpi = {row[0]: row[1:] for row in await _kpi(client, query, {})}
-    assert kpi[selected] == [booked, billable]
+    assert sum(r["hours"] for r in records) == hours
+    # The widget row shows the name; its key is the ID that opens these records.
+    result = await _result(client, query, {})
+    by_key = dict(zip(result["rowKeys"], result["rows"], strict=True))
+    assert by_key[selected] == [name, hours]
     assert response.json()["truncated"] is False
-    assert all(r["client_id"] == C for r in records)
-    assert ("person_id" in records[0]) == (dimension in ("person", "team"))
+    # A record holds names that a person can read, and no ID.
+    assert list(records[0]) == ["entry_date", "person_name", "team_names", "project_name", "hours"]
+    assert {r["team_names"] for r in records} == {"Synthetic Team"}
+    assert {r["person_name"] for r in records} <= {"Person A", "Person B"}
+    assert {r["project_name"] for r in records} <= {"Synthetic P1", "Synthetic P2"}
+
+
+@pytest.mark.req("REQ-028")
+async def test_req028_billable_ratio_records_say_which_entry_is_billable(
+    client: httpx.AsyncClient,
+) -> None:
+    records = _records(await _drill(client, {"metric": "billable_ratio"}))
+
+    assert sum(r["hours"] for r in records) == 30
+    assert sum(r["hours"] for r in records if r["billable"]) == 26
+
+
+@pytest.mark.req("REQ-028")
+async def test_req028_a_person_in_no_team_shows_no_team_in_the_records(
+    client: httpx.AsyncClient, drill_db: str
+) -> None:
+    owner = create_engine(drill_db)
+    with owner.begin() as conn:
+        conn.execute(text("DELETE FROM core.team_member WHERE person_id = :b"), {"b": B})
+    owner.dispose()
+
+    records = _records(await _drill(client, {"metric": "hours", "dimensions": ["person"]}, B))
+
+    assert {r["team_names"] for r in records} == {"No team"}
+    assert sum(r["hours"] for r in records) == 6
 
 
 @pytest.mark.req("REQ-028")
@@ -189,8 +222,22 @@ async def test_req028_global_filters_apply_to_the_records_as_to_the_kpi(
 
     records = _records(await _drill(client, query, None, filters))
 
-    assert await _kpi(client, query, filters) == [[10.0, 10.0]]
+    assert await _kpi(client, query, filters) == [[10.0]]
     assert sum(r["hours"] for r in records) == 10
+
+
+@pytest.mark.req("REQ-028")
+async def test_req028_a_date_filter_of_one_day_gives_the_records_of_that_day(
+    client: httpx.AsyncClient,
+) -> None:
+    query = {"metric": "hours"}
+    filters = {"dateFrom": "2026-01-06", "dateTo": "2026-01-06"}
+
+    records = _records(await _drill(client, query, None, filters))
+
+    assert await _kpi(client, query, filters) == [[6.0]]  # 4 h and 2 h on 6 January
+    assert [r["entry_date"] for r in records] == ["2026-01-06", "2026-01-06"]
+    assert sum(r["hours"] for r in records) == 6
 
 
 @pytest.mark.req("REQ-028")
@@ -199,8 +246,10 @@ async def test_req028_issues_match_the_delivery_health_kpi(client: httpx.AsyncCl
 
     records = _records(await _drill(client, query, P1))
 
-    kpi = (await _kpi(client, query, {}))[0]
-    assert kpi[0] == P1
+    result = await _result(client, query, {})
+    kpi = result["rows"][0]
+    # The table shows the name of the project; its ID is the row key that opens the records.
+    assert (kpi[0], result["rowKeys"][0]) == ("Synthetic P1", P1)
     assert sum(r["is_bug"] for r in records) == kpi[3]  # open_bugs
     assert [r["issue_key"] for r in records] == ["P1-4", "P1-3", "P1-2"]
     assert sum(r["is_overdue"] for r in records) == 2  # P1-2 and P1-3 sit in the ended sprint

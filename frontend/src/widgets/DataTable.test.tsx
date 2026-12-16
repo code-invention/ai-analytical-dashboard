@@ -215,6 +215,30 @@ describe('DataTable', () => {
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
 
+  it('[REQ-028] a row shows the name and opens its records with the row key, also after a sort', async () => {
+    const onSelect = vi.fn();
+    const named: QueryResult = {
+      columns: ['team', 'hours'],
+      rows: [
+        ['Beta', 7],
+        ['Alpha', 5],
+        ['No team', 1],
+      ],
+      rowKeys: ['id-beta', 'id-alpha', null],
+    };
+    render(<DataTable data={named} caption="Hours" drill={{ onSelect, clientDimension: false }} />);
+    // The column names of the API show as headings.
+    expect(screen.getByRole('columnheader', { name: 'Team' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Hours' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Team' }));
+    expect(firstCells()[0]).toBe('Alpha');
+    await userEvent.click(screen.getByRole('button', { name: 'Show records for Alpha' }));
+    expect(onSelect).toHaveBeenCalledWith('id-alpha', 'Alpha');
+    // A row without a key has nothing to open.
+    expect(screen.queryByRole('button', { name: 'Show records for No team' })).not.toBeInTheDocument();
+    expect(screen.getByText('No team')).toBeInTheDocument();
+  });
+
   it('[REQ-025] shows the empty state without rows', () => {
     render(<DataTable data={{ columns: ['A'], rows: [] }} caption="Hours" />);
     expect(screen.getByText('No data yet')).toBeInTheDocument();
@@ -380,6 +404,24 @@ describe('DataTable server mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     expect(JSON.parse(apiFetch.mock.calls[0][1].body).tableFilter).toBe('abc');
+  });
+
+  it('[REQ-028] a page of the API opens the records with the row keys of that page', async () => {
+    const onSelect = vi.fn();
+    apiJson.mockResolvedValue({ results: [{ rows: [['Platform', 3]], rowKeys: ['id-platform'], totalRows: 1500 }] });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DataTable
+          data={{ ...large, rowKeys: large.rows.map((_, i) => `id-${i}`) }}
+          caption="Hours"
+          widgetId="w1"
+          exportRequest={{ query: { metric: 'hours' }, globalFilters }}
+          drill={{ onSelect, clientDimension: false }}
+        />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Show records for Platform' }));
+    expect(onSelect).toHaveBeenCalledWith('id-platform', 'Platform');
   });
 
   it('[REQ-025] keeps the browser mode and sends no request for a small result', async () => {
