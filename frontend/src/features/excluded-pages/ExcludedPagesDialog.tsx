@@ -118,7 +118,7 @@ export function ExcludedPagesDialog({ tenantId, onClose }: { tenantId: string; o
           onCancel={cancel}
         >
           <p>{s.confirmBody(confirm.number)}</p>
-          {/* The row number does not say which page it is: the Admin can look before the page comes back (review of #423). The link takes the colour of the warning text. */}
+          {/* The row number does not say which page it is: the Admin can look before the page comes back (review of pull request 423). The link takes the colour of the warning text. */}
           <a
             href={notionUrl(confirm.pageId)}
             target="_blank"
