@@ -81,44 +81,99 @@ it('[REQ-085] shows each item as text with its state and explains the block', as
   fakeApi({ checklist: checklist(['contact', 'entraGroups', 'firstImport']) });
   renderPage();
   expect(await screen.findByRole('heading', { level: 1, name: 'Onboarding' })).toBeInTheDocument();
-  expect(await screen.findByRole('alert')).toHaveTextContent('AIAD blocks real connections');
+  expect(await screen.findByRole('alert')).toHaveTextContent('You cannot connect a source until the four setup items are done.');
+  expect(screen.getByText('Finish the setup items before you connect a source.')).toBeInTheDocument();
   const setup = await screen.findByRole('list', { name: 'Setup items' });
   expect(within(setup).getAllByRole('listitem')).toHaveLength(4);
   expect(within(within(setup).getByText('Name a contact').closest('li')!).getByText('Open')).toBeInTheDocument();
   expect(within(within(setup).getByText('Choose the sources').closest('li')!).getByText('Done')).toBeInTheDocument();
+  // Each list says in words how many items are done.
+  expect(screen.getByText('2 of 4 done')).toBeInTheDocument();
+  expect(screen.getByText('3 of 4 done')).toBeInTheDocument();
   expect((await axe(document.body)).violations).toEqual([]);
+});
+
+it('[REQ-085] the controls of a setup item are in the row of that item', async () => {
+  fakeApi({ checklist: checklist(['contact', 'sources', 'excludedPages']) });
+  renderPage();
+  const setup = await screen.findByRole('list', { name: 'Setup items' });
+  const row = (title: string) => within(within(setup).getByText(title).closest('li')!);
+  expect(row('Name a contact').getByLabelText('Contact name')).toBeInTheDocument();
+  expect(row('Name a contact').getByLabelText('Contact email')).toBeInTheDocument();
+  expect(row('Choose the sources').getByRole('group', { name: 'Planned sources' })).toBeInTheDocument();
+  expect(row('Choose the sources').getAllByRole('checkbox')).toHaveLength(6);
+  expect(row('Review the excluded pages').getByRole('checkbox', { name: 'I reviewed the excluded pages.' })).toBeInTheDocument();
+  // The link names the page it opens; it does not repeat the title of the item.
+  expect(row('Review the excluded pages').getByRole('link', { name: 'Open the excluded pages' })).toHaveAttribute('href', '/admin/excluded-pages');
+  expect(row('Map the Entra groups').queryByRole('checkbox')).toBeNull();
+  expect(row('Map the Entra groups').queryByRole('textbox')).toBeNull();
+});
+
+it('[REQ-085] a stored review keeps its checkbox ticked and locked, and shows no link', async () => {
+  fakeApi({ checklist: checklist(['contact'], { excludedPagesReviewed: true }) });
+  renderPage();
+  const box = await screen.findByRole('checkbox', { name: 'I reviewed the excluded pages.' });
+  expect(box).toBeChecked();
+  expect(box).toBeDisabled();
+  expect(screen.queryByRole('link', { name: 'Open the excluded pages' })).toBeNull();
 });
 
 it('[REQ-085] an open data step links to its own route and ignores the href of the API', async () => {
   fakeApi({ checklist: checklist(['connectSources', 'firstImport', 'reviewClients', 'standardDashboards']) });
   renderPage();
   const hrefs = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href');
-  expect(await hrefs('Go to: Connect the sources')).toBe('/admin/data-sources');
-  expect(await hrefs('Go to: Run the first import')).toBe('/admin/data-sources');
-  expect(await hrefs('Go to: Standard dashboard')).toBe('/admin/data-sources');
+  expect(await hrefs('Open Data sources: Connect the sources')).toBe('/admin/data-sources');
+  expect(await hrefs('Open Data sources: Run the first import')).toBe('/admin/data-sources');
+  expect(await hrefs('Open Data sources: Standard dashboard')).toBe('/admin/data-sources');
   // Each card on the Data sources page has its own review link, so a HubSpot-only tenant lands on a useful page.
-  expect(await hrefs('Go to: Review clients')).toBe('/admin/data-sources');
+  expect(await hrefs('Open Data sources: Review clients')).toBe('/admin/data-sources');
   expect(document.querySelector('a[href*="trap"]')).toBeNull();
 });
 
 it('[REQ-085] a done data step has no link', async () => {
   fakeApi({ checklist: checklist([]) });
   renderPage();
-  expect(await screen.findByText('Setup is complete. Your workspace is live.')).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /^Go to/ })).toBeNull();
+  expect(await screen.findByText('Setup is complete.')).toBeInTheDocument();
+  expect(screen.getByText('Your workspace is live.')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /^Open Data sources/ })).toBeNull();
 });
 
-it('[REQ-085] a live tenant with open items says so', async () => {
+it('[REQ-085] a live tenant with open items says so, and the subtitle does not ask to wait with real data', async () => {
   fakeApi({ checklist: checklist(['sources'], { status: 'live' }) });
   renderPage();
-  expect(await screen.findByRole('alert')).toHaveTextContent('AIAD withholds new connections');
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Your workspace is live, and some setup items are open.');
+  expect(alert).toHaveTextContent('You cannot connect a new source until they are done. Existing connections stay.');
+  expect(screen.getByText('The setup state of your workspace and the progress of your data.')).toBeInTheDocument();
+  expect(screen.queryByText(/before you connect/)).toBeNull();
 });
 
-it('[REQ-085] with every item done and the status still onboarding, the page asks for one Save and does not say live', async () => {
+it('[REQ-085] with every item done and the status still onboarding, the page offers Finish setup and does not say live', async () => {
   fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }) });
   renderPage();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Press Save once to finish setup');
-  expect(screen.queryByText('Setup is complete. Your workspace is live.')).toBeNull();
+  expect(await screen.findByText('All setup items are done.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Finish setup' })).toBeInTheDocument();
+  expect(screen.queryByText('Setup is complete.')).toBeNull();
+});
+
+it('[REQ-085] Finish setup sends a save without values and then says the workspace is live', async () => {
+  const user = userEvent.setup();
+  const fetchMock = fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }), put: () => Response.json(checklist([])) });
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Finish setup' }));
+  expect(await screen.findByText('Setup is complete. Your workspace is live.')).toBeInTheDocument();
+  const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(String(put?.[1]?.body))).toEqual({});
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull());
+});
+
+it('[REQ-085] a Finish setup that fails says so and keeps the button', async () => {
+  const user = userEvent.setup();
+  fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }), put: () => new Response(null, { status: 500 }) });
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Finish setup' }));
+  expect(await screen.findByText('Could not finish setup. Try again.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Finish setup' })).toBeInTheDocument();
 });
 
 it('[REQ-085] saves the contact, the sources and the review, then says the tenant is live', async () => {
@@ -197,10 +252,10 @@ it('[REQ-088] with an open item the Data sources page names it, links to the che
   expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
 });
 
-it('[REQ-085] with every item done and the status still onboarding, Data sources offers no Connect and says to press Save once', async () => {
+it('[REQ-085] with every item done and the status still onboarding, Data sources offers no Connect and points to Finish setup', async () => {
   fakeApi({ checklist: checklist([], { status: 'onboarding', complete: true }) });
   renderPage('/admin/data-sources');
-  expect(await screen.findByText(/Press Save once on the onboarding checklist/)).toBeInTheDocument();
+  expect(await screen.findByText('All setup items are done. Open the onboarding checklist and select Finish setup.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open the onboarding checklist' })).toHaveAttribute('href', '/admin/onboarding');
   await screen.findByRole('heading', { level: 2, name: 'MOCO' });
   expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();

@@ -33,7 +33,7 @@ The four data steps show progress only. They never cause a 409.
 1. Map the Entra groups of the tenant with the `aiad_owner` CLI. Use the Admin and the Management group.
 2. The Admin opens the Onboarding page (`/admin/onboarding`) and reads the open items. The page uses `GET /api/admin/onboarding-checklist`. While a configuration item is open, the Data sources page names the open items and shows no Connect button.
 3. The Admin saves the contact, the planned sources and the review flag with `PUT /api/admin/onboarding-checklist`. The body names only the fields to change.
-4. Completion happens on a save. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data. If the delivery team maps the Entra groups last, the tenant stays `onboarding` until the Admin saves once more (`PUT {}`).
+4. Completion happens on a save. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data. If the delivery team maps the Entra groups last, the tenant stays `onboarding` until the Admin selects "Finish setup" on the Onboarding page. The button sends a save without values (`PUT {}`).
 5. The Admin connects the sources on the Data sources page and starts the first import.
 6. The Admin reviews the clients and checks the standard dashboards. The data steps change to `done` by themselves.
 

@@ -35,7 +35,8 @@ const STATES = [
   ['complete', '/admin/onboarding', checklist([]), 200, 0, 'Setup is complete'],
   ['error', '/admin/onboarding', {}, 500, 0, 'Could not load the checklist.'],
   ['blocked-data-sources', '/admin/data-sources', OPEN, 200, 0, 'Finish these setup items first'],
-  ['save-once', '/admin/onboarding', { ...checklist([]), status: 'onboarding', complete: true }, 200, 0, 'Press Save once'],
+  ['finish-setup', '/admin/onboarding', { ...checklist([]), status: 'onboarding', complete: true }, 200, 0, 'All setup items are done'],
+  ['live-open', '/admin/onboarding', { ...checklist(['contact', 'sources', 'excludedPages']), status: 'live' }, 200, 0, 'Your workspace is live, and some setup items are open'],
 ] as const;
 
 for (const [label, viewport, scale] of [
@@ -113,6 +114,9 @@ test('[REQ-085] [REQ-076] a keyboard-only user fills in and saves the checklist'
     await page.keyboard.press('Tab');
     await expect(page.getByRole('checkbox', { name: next })).toBeFocused();
   }
+  // The open review item first offers the link to the list, then the checkbox.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Open the excluded pages' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('checkbox', { name: 'I reviewed the excluded pages.' })).toBeFocused();
   await page.keyboard.press('Space');
@@ -125,11 +129,11 @@ test('[REQ-085] [REQ-076] a keyboard-only user fills in and saves the checklist'
 test('[REQ-085] [REQ-076] the open data steps are links that the keyboard reaches', async ({ page }) => {
   await mockApi(page, OPEN);
   await page.goto('/admin/onboarding');
-  const first = page.getByRole('link', { name: 'Go to: Run the first import' });
+  const first = page.getByRole('link', { name: 'Open Data sources: Run the first import' });
   await first.focus();
   await expect(first).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Go to: Review clients' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Open Data sources: Review clients' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/admin\/data-sources$/);
 });
