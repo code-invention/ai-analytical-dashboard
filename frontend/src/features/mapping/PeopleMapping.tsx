@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CircleAlert, Users } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
-import { Badge } from '@/components/ui/badge';
+import { Initials } from '@/components/ui/icon-tile';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -10,9 +10,10 @@ import { SkeletonText } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { ApiError } from './api';
 import { useSetIdentities, useUnmatchedPeople, type Identity, type UnmatchedPerson } from './people-api';
+import { SourceTag } from './SourceTag';
 import { mappingStrings as m, peopleStrings as s } from './strings';
 
-const TH = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
+const TH = 'h-9.5 whitespace-nowrap px-5 font-mono text-overline uppercase text-text-muted';
 // The source keys of the API with their display names.
 const SOURCES = [
   { key: 'entra', name: 'Entra ID' },
@@ -51,7 +52,7 @@ function PeopleMappingScreen() {
         )}
       </div>
       <section aria-labelledby="people-heading">
-        <h2 id="people-heading" tabIndex={-1} className="mb-3 text-heading-2 text-text-primary">
+        <h2 id="people-heading" tabIndex={-1} className="mb-3 text-heading-3 text-text-primary">
           {s.listTitle}
         </h2>
         {people.isPending && (
@@ -66,7 +67,7 @@ function PeopleMappingScreen() {
           <EmptyState compact icon={<Users className="size-5" />} title={s.empty} description={s.emptyBody} />
         )}
         {people.isSuccess && people.data.length > 0 && (
-          <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-card">
             <table className="w-full text-left text-body">
               <caption className="sr-only">{s.caption}</caption>
               <thead>
@@ -80,23 +81,28 @@ function PeopleMappingScreen() {
               </thead>
               <tbody>
                 {people.data.map((person) => (
-                  <tr key={person.id} className="border-t border-border-default">
-                    <td className="px-4 py-3 text-label">{person.name}</td>
-                    <td className="px-4 py-3 text-text-secondary">{person.email ?? s.noEmail}</td>
-                    <td className="px-4 py-3">
+                  <tr key={person.id} className="border-t border-border-subtle transition-colors hover:bg-bg-subtle">
+                    <td className="px-5 py-3 text-label">
+                      <span className="flex items-center gap-3">
+                        <Initials name={person.name} />
+                        {person.name}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-text-secondary">{person.email ?? s.noEmail}</td>
+                    <td className="px-5 py-3">
                       {person.sources.length === 0 ? (
                         <span className="text-text-secondary">{s.noSources}</span>
                       ) : (
                         <ul className="flex flex-wrap gap-1">
                           {person.sources.map((source) => (
                             <li key={source}>
-                              <Badge kind="tag">{sourceName(source)}</Badge>
+                              <SourceTag source={source} name={sourceName(source)} />
                             </li>
                           ))}
                         </ul>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3">
                       <Button
                         size="sm"
                         variant="secondary"

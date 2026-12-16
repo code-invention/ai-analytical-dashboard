@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, CircleAlert } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, Plus, SlidersHorizontal } from 'lucide-react';
 import { useFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
+import { IconTile } from '@/components/ui/icon-tile';
+import { SourceLogo } from '@/features/data-sources/SourceLogo';
+import { WidgetTypeIcon } from '@/widgets/WidgetTypeIcon';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { dashboardStrings as s, metricLabel } from '@/strings';
 import { DatasetSource, type WidgetSource } from '@/features/uploads/DatasetSource';
 import { useAddWidget, useDashboard } from './api';
 import { availableCatalog, CATALOG_SOURCES, sameWidget, WIDGET_METRICS, type CatalogItem } from './catalog';
-import { Dialog } from './Dialog';
+import { cn } from '@/lib/utils';
+import { Dialog, dialogFooter } from './Dialog';
 import { catalogStrings as cs } from './strings';
 
-const field = 'mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 aria-[invalid=true]:border-error-border';
+const field =
+  'mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 shadow-xs hover:border-border-strong aria-[invalid=true]:border-error-border';
+const footer = cn(dialogFooter, 'justify-between');
 
 interface ViewProps {
   dashboardId: string;
@@ -23,7 +29,7 @@ interface ViewProps {
 export function AddWidgetDialog({ dashboardId, onClose }: { dashboardId: string; onClose: () => void }) {
   const [view, setView] = useState<'ready' | 'custom' | 'back'>('ready');
   return (
-    <Dialog title={s.addWidgetTitle} onClose={onClose}>
+    <Dialog title={s.addWidgetTitle} onClose={onClose} size="lg">
       {view === 'custom' ? (
         <CustomWidgetForm dashboardId={dashboardId} onClose={onClose} onSwitch={() => setView('back')} />
       ) : (
@@ -61,22 +67,30 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <p className="text-body text-text-secondary">{cs.intro}</p>
       {CATALOG_SOURCES.map((source) => {
         const group = items.filter((i) => i.source === source);
         if (group.length === 0) return null;
         return (
           <section key={source} aria-label={cs.sources[source]}>
-            <h3 className="font-mono text-caption uppercase text-text-muted">{cs.sources[source]}</h3>
-            <ul className="divide-y divide-border-default">
+            <h3 className="mb-2 flex items-center gap-2 font-mono text-overline uppercase text-text-muted">
+              <SourceLogo source={source} size="sm" />
+              {cs.sources[source]}
+            </h3>
+            <ul className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-default">
               {group.map((item) => {
                 const on = present(item);
                 return (
-                  <li key={item.id} className="flex items-center justify-between gap-3 py-2">
-                    <span>
-                      <span className="block text-body text-text-primary">{item.spec.title}</span>
-                      <span className="block text-caption text-text-muted">{s.types[item.spec.type]}</span>
+                  <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-bg-subtle">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <IconTile tone={on ? 'neutral' : 'brand'} size="md">
+                        <WidgetTypeIcon type={item.spec.type} />
+                      </IconTile>
+                      <span className="min-w-0">
+                        <span className="block truncate text-label text-text-primary">{item.spec.title}</span>
+                        <span className="block text-caption text-text-muted">{s.types[item.spec.type]}</span>
+                      </span>
                     </span>
                     {/* The button stays in the page after the click, so the focus stays in the dialog. */}
                     <Button
@@ -86,8 +100,13 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
                       aria-label={on ? cs.addedLabel(item.spec.title) : cs.addLabel(item.spec.title)}
                       aria-disabled={on || add.isPending || undefined}
                       onClick={() => addItem(item)}
+                      className={on ? 'text-success-fg' : undefined}
                     >
-                      {on && <Check aria-hidden="true" className="size-3.5" />}
+                      {on ? (
+                        <Check aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Plus aria-hidden="true" className="size-3.5 text-text-muted" />
+                      )}
                       {on ? cs.added : cs.add}
                     </Button>
                   </li>
@@ -105,8 +124,9 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
           {s.addFailed}
         </p>
       )}
-      <div className="flex justify-between gap-2">
+      <div className={footer}>
         <Button ref={customButton} type="button" variant="ghost" onClick={onSwitch}>
+          <SlidersHorizontal aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
           {cs.custom}
         </Button>
         <Button type="button" onClick={onClose}>
@@ -158,7 +178,7 @@ function CustomWidgetForm({ dashboardId, onClose, onSwitch }: ViewProps) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4 text-label text-text-primary">
       <label className="block">
         {s.widgetTitleLabel}
         <input
@@ -258,8 +278,9 @@ function CustomWidgetForm({ dashboardId, onClose, onSwitch }: ViewProps) {
           {s.addFailed}
         </p>
       )}
-      <div className="flex justify-between gap-2">
+      <div className={footer}>
         <Button type="button" variant="ghost" onClick={onSwitch}>
+          <ArrowLeft aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
           {cs.back}
         </Button>
         <div className="flex gap-2">

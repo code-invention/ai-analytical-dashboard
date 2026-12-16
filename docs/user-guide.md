@@ -61,6 +61,17 @@ If you see **No access**, your account is not in an AIAD group.
 Ask IT Operations to add you.
 Then sign in again.
 
+### 1.5 Search
+
+The top bar has a **Search** button.
+Select it, or press Ctrl K, to open the search.
+Type a part of a name.
+The list shows the pages of your menu.
+For Management users, the list also shows dashboards and clients.
+Use the arrow keys to move in the list.
+Press Enter to open the selected entry.
+Press Escape to close the search.
+
 ## 2. Home
 
 The **Home** page shows **Welcome to AIAD**, or **Welcome, <first name>**.

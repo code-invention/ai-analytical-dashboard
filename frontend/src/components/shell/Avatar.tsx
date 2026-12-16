@@ -17,7 +17,7 @@ export function Avatar({ me }: { me: Me }) {
     <span
       aria-hidden="true"
       data-initials={initials(me)}
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-action-strong text-caption font-semibold text-text-inverse after:content-[attr(data-initials)]"
+      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-tile text-caption font-semibold text-text-on-brand shadow-brand ring-2 ring-bg-surface after:content-[attr(data-initials)]"
     />
   );
 }

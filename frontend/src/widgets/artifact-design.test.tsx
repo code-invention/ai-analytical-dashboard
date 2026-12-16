@@ -15,11 +15,11 @@ describe('design Artifact check, sprint-3 widget screens', () => {
     expect(th).not.toHaveClass('text-caption');
   });
 
-  it('[REQ-076] the widget title uses the card heading token, not a raw font size', () => {
+  it('[REQ-076] the widget title uses the widget heading token, not a raw font size', () => {
     const spec: WidgetSpec = { spec_version: 1, type: 'table', title: 'Recent bookings', query: { metric: 'sample' } };
     render(<WidgetRenderer spec={spec} data={data} />);
     const title = screen.getByRole('heading', { name: 'Recent bookings' });
-    expect(title).toHaveClass('text-heading-3');
+    expect(title).toHaveClass('text-subhead');
     expect(title).not.toHaveClass('text-lg');
   });
 });

@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Building2, FolderKanban, Users } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
@@ -122,7 +123,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
         />
       )}
       {connectors.isSuccess && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {cards.map((connector) => (
             <ConnectedCard
               key={connector.source}
@@ -190,20 +191,29 @@ export function DataSources({ tenantId, admin = true, uploads = false }: { tenan
           admin && (
             <div className="flex gap-2">
               <Button asChild variant="secondary">
-                <Link to="/admin/mapping/clients">{s.mapClients}</Link>
+                <Link to="/admin/mapping/clients">
+                  <Building2 aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
+                  {s.mapClients}
+                </Link>
               </Button>
               <Button asChild variant="secondary">
-                <Link to="/admin/mapping/projects">{s.mapProjects}</Link>
+                <Link to="/admin/mapping/projects">
+                  <FolderKanban aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
+                  {s.mapProjects}
+                </Link>
               </Button>
               <Button asChild variant="secondary">
-                <Link to="/admin/mapping/people">{s.mapPeople}</Link>
+                <Link to="/admin/mapping/people">
+                  <Users aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
+                  {s.mapPeople}
+                </Link>
               </Button>
             </div>
           )
         }
       />
       {admin && <Connectors tenantId={tenantId} />}
-      {uploads && <UploadSection className={admin ? 'mt-4' : undefined} />}
+      {uploads && <UploadSection className={admin ? 'mt-5' : undefined} />}
     </>
   );
 }

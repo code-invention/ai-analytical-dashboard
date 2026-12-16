@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from 'react';
+import { LayoutGrid } from 'lucide-react';
 import { GridLayout, useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
+import { EmptyState } from '@/components/ui/empty-state';
 import { gridStrings as s } from '@/strings';
 import { useSaveLayout, type DashboardWidget } from './api';
 import { applyAction, compactLayout, sameLayout, COLS, type LayoutAction } from './layout';
+import { MetricMark } from '@/widgets/MetricMark';
 import { WidgetFrame } from './WidgetFrame';
 
 const ROW_HEIGHT = 80;
+
 const DEFAULT_SIZE = { w: 4, h: 3 };
 
 interface Props {
@@ -54,7 +58,9 @@ export function DashboardGrid({ dashboardId, widgets, editable, arrange = false,
 
   const onAction = (id: string) => (action: LayoutAction) => commit(applyAction(layout, id, action), id);
 
-  if (widgets.length === 0) return <p>{s.empty}</p>;
+  if (widgets.length === 0) {
+    return <EmptyState headingLevel={2} icon={<LayoutGrid className="size-5" strokeWidth={1.75} />} title={s.empty} />;
+  }
 
   return (
     <div ref={containerRef} role="region" aria-label={s.gridLabel}>
@@ -65,7 +71,7 @@ export function DashboardGrid({ dashboardId, widgets, editable, arrange = false,
         gridConfig={{
           cols: COLS,
           rowHeight: ROW_HEIGHT,
-          margin: [24, 24],
+          margin: [20, 20],
           containerPadding: [0, 0],
           maxRows: Infinity,
         }}
@@ -84,6 +90,8 @@ export function DashboardGrid({ dashboardId, widgets, editable, arrange = false,
           <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
             <WidgetFrame
               title={widget.spec.title}
+              icon={<MetricMark metric={widget.spec.query.metric} />}
+              draggable={editable}
               onAction={editable && arrange ? onAction(widget.id) : undefined}
               onRemove={editable && arrange && onRemove ? () => onRemove(widget) : undefined}
             >

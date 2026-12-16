@@ -112,7 +112,7 @@ function Toast({ toast, onClose }: { toast: ToastItem; onClose: (id: number) => 
       onMouseLeave={() => set(hovered, false)}
       onFocus={() => set(focused, true)}
       onBlur={() => set(focused, false)}
-      className="flex items-center gap-3 rounded-md bg-bg-inverse px-3 py-2.5 text-body text-text-inverse shadow-md"
+      className="flex animate-rise items-center gap-3 rounded-lg bg-bg-inverse px-3.5 py-3 text-body text-text-inverse shadow-lg"
     >
       <span
         aria-hidden="true"

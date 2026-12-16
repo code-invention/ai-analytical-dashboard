@@ -82,7 +82,7 @@ export function Menu({ label, trigger, header, footer, children, triggerClassNam
       </button>
       {open && (
         <div
-          className="absolute right-0 z-20 mt-2 w-56 rounded-md border border-border-default bg-bg-surface p-1 shadow-md"
+          className="absolute right-0 z-20 mt-2 w-60 origin-top-right animate-pop rounded-lg border border-border-default bg-bg-surface p-1 shadow-md"
         >
           {header}
           <div id={menuId} ref={menuRef} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onMenuKeyDown}>
@@ -113,7 +113,7 @@ export function MenuItem({ onSelect, keepOpen = false, children }: MenuItemProps
         onSelect();
         if (!keepOpen) close();
       }}
-      className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-body text-text-primary hover:bg-bg-subtle focus-visible:bg-bg-subtle"
+      className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-body text-text-primary hover:bg-bg-subtle focus-visible:bg-bg-subtle [&>svg]:text-text-muted"
     >
       {children}
     </button>

@@ -90,7 +90,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
         onRequestClose('button');
       }}
       className={cn(
-        'm-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg',
+        'm-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg',
         size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
       )}
     >
@@ -120,7 +120,9 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
         </button>
       </div>
       <div className="min-h-0 overflow-y-auto p-5 text-body">{children}</div>
-      {footer && <div className="flex shrink-0 justify-end gap-2 px-5 pb-5">{footer}</div>}
+      {footer && (
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-bg-subtle px-5 py-3">{footer}</div>
+      )}
     </dialog>
   );
 }

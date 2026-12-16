@@ -1,4 +1,6 @@
+import { ArrowUpRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Meter } from '@/components/ui/meter';
 import { drillStrings as d } from '@/features/dashboards/strings';
 import { columnLabel, widgetStrings as s } from '@/strings';
 import { EmptyWidget } from './WidgetStates';
@@ -37,6 +39,7 @@ export function KpiTile({
   target,
   compareTo,
   onDrill,
+  context,
 }: {
   data: QueryResult;
   // The widget title: a column with the same name does not show again under the value.
@@ -44,6 +47,8 @@ export function KpiTile({
   target?: number | null;
   compareTo?: string | null;
   onDrill?: () => void;
+  // What the figure covers, for example "All time" or a date range.
+  context?: string;
 }) {
   const valueIndex = data.columns.length > 1 ? 1 : 0;
   const value = data.rows[0]?.[valueIndex];
@@ -75,33 +80,49 @@ export function KpiTile({
           ? s.compareNeedsRange
           : s.noComparison;
   const caption = [
+    context,
     compareText,
     label.toLowerCase() === title?.trim().toLowerCase() ? null : label,
     target != null ? `${s.target}: ${format.format(target)}` : null,
   ].filter(Boolean);
+  // The figure leads the tile. Proportional digits: tabular digits look loose at this size.
+  const figure = 'text-metric-lg text-text-primary';
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         {onDrill ? (
           <button
             type="button"
             onClick={onDrill}
-            className="text-heading-1 tabular-nums underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+            className={`group/figure -mx-1 inline-flex items-start gap-1 rounded-md px-1 text-left hover:text-text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary ${figure}`}
           >
             {format.format(value)}
             <span className="sr-only"> {d.showRecords(label)}</span>
+            <ArrowUpRight
+              aria-hidden="true"
+              className="mt-1.5 size-4 text-text-disabled group-hover/figure:text-text-link"
+              strokeWidth={2}
+            />
           </button>
         ) : (
-          <p className="text-heading-1 tabular-nums">{format.format(value)}</p>
+          <p className={figure}>{format.format(value)}</p>
         )}
         {change && (
-          <span className="font-mono text-caption text-text-secondary">
+          <span className="mb-2 inline-flex h-6 items-center rounded-full bg-bg-muted px-2 font-mono text-caption font-semibold text-text-secondary">
             <span aria-hidden="true">{change.arrow} </span>
             {change.text}
           </span>
         )}
-        {status && <Badge status={status.tone}>{status.word}</Badge>}
+        {status && (
+          <Badge status={status.tone} className="mb-2">
+            {status.word}
+          </Badge>
+        )}
       </div>
+      {/* Decoration: the badge and the caption say the same in words. */}
+      {target != null && target > 0 && status && (
+        <Meter value={value / target} tone={status.tone === 'neutral' ? 'brand' : status.tone} className="max-w-xs" />
+      )}
       {caption.length > 0 && <p className="text-caption text-text-muted">{caption.join(' · ')}</p>}
     </div>
   );

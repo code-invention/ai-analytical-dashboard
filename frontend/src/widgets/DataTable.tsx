@@ -15,7 +15,7 @@ import {
   type PaginationState,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, Download, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { apiFetch } from '@/api/client';
@@ -23,6 +23,7 @@ import { columnLabel, tableStrings as s } from '@/strings';
 import { ClientLink, type Drill } from './DrillValues';
 import { drillStrings as ds } from '@/features/dashboards/strings';
 import { useTablePage } from '@/features/dashboards/useTablePage';
+import { CellContent, NameMark } from './TableCell';
 import { EmptyWidget } from './WidgetStates';
 import { rowKey, type Cell, type QueryResult } from './types';
 
@@ -94,7 +95,7 @@ const sortCells = (rowA: Row<typeof features, Cell[]>, rowB: Row<typeof features
   compareCells(rowA.getValue<Cell>(id), rowB.getValue<Cell>(id));
 
 const control =
-  'h-9 rounded-md border border-border-default bg-bg-surface px-3 text-body text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
+  'h-8 rounded-md border border-border-default bg-bg-surface px-3 text-body text-text-primary shadow-xs hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
 
 // The state of a large table, which lives in the parent: the server does the work (REQ-025).
 interface ServerState {
@@ -309,15 +310,22 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
       aria-busy={server?.updating || undefined}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          aria-label={s.filter}
-          placeholder={s.filter}
-          value={filter}
-          maxLength={200}
-          onChange={(e) => setFilter(e.target.value)}
-          className={control}
-        />
+        <span className="relative min-w-36 max-w-56 flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-muted"
+            strokeWidth={1.75}
+          />
+          <input
+            type="search"
+            aria-label={s.filter}
+            placeholder={s.filter}
+            value={filter}
+            maxLength={200}
+            onChange={(e) => setFilter(e.target.value)}
+            className={`${control} w-full pl-8`}
+          />
+        </span>
         <select
           aria-label={s.groupBy}
           value={groupBy}
@@ -341,7 +349,14 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
           </p>
         )}
         {exportRequest && (
-          <Button variant="secondary" size="md" loading={exportState === 'busy'} onClick={() => void exportCsv()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={exportState === 'busy'}
+            onClick={() => void exportCsv()}
+            className="ml-auto h-8 px-3"
+          >
+            <Download aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
             {s.exportCsv}
           </Button>
         )}
@@ -363,7 +378,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border-default">
+        <div className="@container overflow-x-auto rounded-lg border border-border-default">
           <table className="w-full text-left text-body">
             <caption className="sr-only">{caption}</caption>
             <thead>
@@ -376,16 +391,24 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                       key={h.id}
                       scope="col"
                       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                      className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
+                      className={`h-9.5 whitespace-nowrap px-4 font-mono text-overline uppercase text-text-muted ${numeric[i] ? 'text-right' : ''}`}
                     >
                       <button
                         type="button"
                         onClick={h.column.getToggleSortingHandler()}
-                        className="inline-flex items-center gap-1 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                        className={`group/sort inline-flex items-center gap-1 rounded-xs uppercase hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary ${sorted ? 'text-text-primary' : ''}`}
                       >
                         {columnLabel(data.columns[i])}
                         {sorted === 'asc' && <ArrowUp aria-hidden size={14} />}
                         {sorted === 'desc' && <ArrowDown aria-hidden size={14} />}
+                        {/* A quiet hint that the column sorts; it shows on hover and on keyboard focus. */}
+                        {!sorted && (
+                          <ChevronsUpDown
+                            aria-hidden
+                            size={14}
+                            className="opacity-0 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
+                          />
+                        )}
                       </button>
                     </th>
                   );
@@ -406,7 +429,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                 // The first cell shows the name; the key opens the records and Client 360.
                 const key = grouped ? undefined : rowKey(data, row.index);
                 return (
-                  <tr key={row.id} className="h-11 border-t border-border-subtle hover:bg-bg-subtle">
+                  <tr key={row.id} className="h-11 border-t border-border-subtle transition-colors hover:bg-bg-subtle">
                     {grouped ? (
                       <td colSpan={data.columns.length} className="px-4 font-medium">
                         <button
@@ -425,21 +448,27 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                       </td>
                     ) : (
                       row.original.map((cell, j) => (
-                        <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
+                        <td key={j} className={`whitespace-nowrap px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
                           {drill && j === 0 && key !== undefined ? (
-                            <span className="inline-flex items-center gap-2">
+                            <span className="inline-flex items-center gap-2.5">
+                              <NameMark column={data.columns[0]} cell={cell} />
                               <button
                                 type="button"
                                 aria-label={ds.showRecords(String(cell ?? key))}
                                 onClick={() => drill.onSelect(key, String(cell ?? key))}
-                                className="underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
+                                className="rounded-xs font-medium underline decoration-border-strong decoration-dotted underline-offset-4 hover:text-text-link hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
                               >
                                 {cell ?? key}
                               </button>
                               {drill.clientDimension && <ClientLink id={key} label={String(cell ?? key)} />}
                             </span>
+                          ) : j === 0 && !numeric[0] ? (
+                            <span className="inline-flex items-center gap-2.5">
+                              <NameMark column={data.columns[0]} cell={cell} />
+                              {cell ?? ''}
+                            </span>
                           ) : (
-                            (cell ?? '')
+                            <CellContent column={data.columns[j]} cell={cell} />
                           )}
                         </td>
                       ))

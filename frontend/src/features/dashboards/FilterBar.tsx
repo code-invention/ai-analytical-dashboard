@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { ClientSummary } from '@/features/client360/api';
 import { ClientSelect } from './ClientSelect';
@@ -6,7 +7,7 @@ import type { DashboardFilters } from './useDashboardQuery';
 import { filterStrings as s } from './strings';
 
 const input =
-  'h-8 rounded-md border border-border-control bg-bg-surface px-2 text-body text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
+  'h-8 rounded-md border border-border-control bg-bg-surface px-2 font-mono text-caption text-text-primary shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary';
 
 type Preset = 'today' | 'week' | 'month' | 'year';
 type Period = Preset | 'all' | 'custom';
@@ -116,7 +117,10 @@ export function FilterBar({ onChange, clients: withClients = true }: Props) {
         </div>
       )}
       {period !== 'custom' && period !== 'all' && (
-        <p className="flex h-8 items-center font-mono text-caption text-text-muted">{rangeText(range)}</p>
+        <p className="flex h-8 items-center gap-2 font-mono text-caption text-text-secondary">
+          <CalendarDays aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
+          {rangeText(range)}
+        </p>
       )}
       {withClients && (
         <ClientSelect

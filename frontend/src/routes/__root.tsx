@@ -15,14 +15,14 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-bg-surface focus:p-2"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-bg-surface focus:px-3 focus:py-2 focus:text-label focus:shadow-md"
         >
           {strings.skipToContent}
         </a>
         <AppSidebar user={user} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col bg-page-wash">
           <TopBar user={user} />
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-360 p-8">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-360 px-8 pb-16 pt-7 outline-none">
             {children}
           </main>
         </div>

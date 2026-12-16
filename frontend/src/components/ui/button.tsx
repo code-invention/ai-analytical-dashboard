@@ -3,19 +3,21 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
+// The colours fade only under the pointer. A button that turns from disabled to enabled, or from one variant to
+// another, changes at once: mid-fade its label has too little contrast, and a contrast scan that runs then fails.
 const buttonVariants = cva(
-  'relative inline-flex items-center justify-center gap-2 rounded-md border border-transparent font-medium transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-bg-muted disabled:text-text-disabled disabled:shadow-none',
+  'relative inline-flex items-center justify-center gap-2 rounded-md border border-transparent font-medium hover:transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-bg-muted disabled:text-text-disabled disabled:shadow-none',
   {
     variants: {
       variant: {
         primary:
-          'bg-action-primary text-text-on-brand shadow-xs hover:bg-action-primary-hover active:bg-action-primary-active',
-        strong: 'bg-action-strong text-text-inverse hover:bg-action-strong-hover',
+          'bg-action-primary text-text-on-brand shadow-brand hover:bg-action-primary-hover active:bg-action-primary-active',
+        strong: 'bg-action-strong text-text-inverse shadow-strong hover:bg-action-strong-hover',
         secondary:
           'border-border-default bg-bg-surface text-text-primary shadow-xs hover:border-border-strong hover:bg-bg-subtle',
         outline: 'border-action-primary bg-transparent text-text-link hover:bg-bg-brand-subtle',
-        ghost: 'bg-transparent text-text-secondary hover:bg-bg-subtle hover:text-text-primary',
-        danger: 'bg-error text-text-on-brand hover:bg-error-fg',
+        ghost: 'bg-transparent text-text-secondary hover:bg-bg-muted hover:text-text-primary',
+        danger: 'bg-error text-text-on-brand shadow-xs hover:bg-error-fg',
         // The quiet danger button of the design system: it opens a confirmation, it does not delete at once.
         'danger-outline': 'border-error-border bg-bg-surface text-error-fg hover:bg-error-bg',
       },

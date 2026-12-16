@@ -3,6 +3,7 @@ import { ScrollText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
+import { toneClasses, toneFor } from '@/components/ui/icon-tile';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { activityValue, emptyFilters, useAudit, useAuditFilterValues, type AuditEvent, type AuditFilters, type AuditFilterValues } from './api';
@@ -169,7 +170,14 @@ export function AuditSection({ tenantId, canSeeContent }: { tenantId: string; ca
                     <td className="whitespace-nowrap px-4 py-3 text-text-secondary">{at}</td>
                     <td className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-bg-muted text-overline font-medium text-text-secondary">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'flex size-6 shrink-0 items-center justify-center rounded-full text-overline font-semibold',
+                            // A person keeps one colour on every page; an unknown user stays grey.
+                            toneClasses[e.userName ? toneFor(e.userName) : 'neutral'],
+                          )}
+                        >
                           {initials(e.userName)}
                         </span>
                         <span className="truncate text-text-primary">{e.userName ?? s.unknownUser}</span>

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { WidgetSpec } from '@/generated/widget-spec';
-import { buildOption } from './EChart';
+import { buildOption, isRanked, rankedHeight, rankOrder } from './EChart';
 import { chartColors } from '@/lib/theme';
 import { WidgetRenderer } from './WidgetRenderer';
 import type { QueryResult } from './types';
@@ -196,30 +196,116 @@ describe('WidgetRenderer', () => {
     const option = buildOption('bar', data, 'label') as {
       legend: { top: number };
       grid: Record<string, unknown>;
-      series: { symbolSize: number }[];
+      series: { barMaxWidth: number }[];
     };
     expect(option.legend.top).toBe(0);
-    expect(option.grid).toEqual({ left: 64, right: 72, top: 56, bottom: 40, outerBoundsMode: 'none' });
-    expect(option.series.every((x) => x.symbolSize === 4)).toBe(true);
+    expect(option.grid).toEqual({ left: 56, right: 16, top: 40, bottom: 32, outerBoundsMode: 'none' });
+    // A bar is at most 24 px wide; a point of a line is 8 px.
+    expect(option.series.every((x) => x.barMaxWidth === 24)).toBe(true);
+    const line = buildOption('line', data, 'label') as { grid: { right: number }; series: { symbolSize: number }[] };
+    expect(line.grid.right).toBe(28);
+    expect(line.series.every((x) => x.symbolSize === 8)).toBe(true);
   });
 
-  it('[REQ-024] turns and shortens the names of a chart with many bars, and names the axis and series for a reader', () => {
+  it('[REQ-024] shows a bar chart with one series as ranked rows: largest first, name left, figure right', () => {
     const people: QueryResult = {
       columns: ['person', 'hours'],
       rows: Array.from({ length: 12 }, (_, i): [string, number] => [`Person with a long name ${i}`, i]),
     };
-    const many = buildOption('bar', people, 'label') as {
+    const option = buildOption('bar', people, 'label') as {
+      legend: { show: boolean };
+      xAxis: { show: boolean };
+      yAxis: { data: string[]; axisLabel: Record<string, unknown> }[];
+      series: { name: string; data: number[]; barWidth: number }[];
+    };
+    // A person, team, project or client sorts by value; the API order is alphabetical.
+    expect(option.yAxis[0]?.data.slice(0, 2)).toEqual(['Person with a long name 11', 'Person with a long name 10']);
+    expect(option.yAxis[0]?.axisLabel).toMatchObject({ align: 'left', overflow: 'truncate' });
+    expect(option.yAxis[1]?.data.slice(0, 2)).toEqual(['11', '10']);
+    expect(option.series[0]?.data.slice(0, 2)).toEqual([11, 10]);
+    // The API column names show as headings: "Hours".
+    expect(option.series.map((x) => x.name)).toEqual(['Hours']);
+    // One series needs no legend and no value axis.
+    expect(option.legend.show).toBe(false);
+    expect(option.xAxis.show).toBe(false);
+    expect(isRanked('bar', people)).toBe(true);
+    expect(isRanked('line', people)).toBe(false);
+    expect(rankedHeight(12)).toBeGreaterThan(rankedHeight(3));
+  });
+
+  it('[REQ-024] keeps the API order for a ranked chart whose first column is not a named thing', () => {
+    const months: QueryResult = { columns: ['month', 'hours'], rows: [['2026-01', 5], ['2026-02', 9], ['2026-03', 7]] };
+    expect(rankOrder(months)).toEqual([0, 1, 2]);
+    expect(rankOrder({ columns: ['team', 'hours'], rows: [['A', 5], ['B', 9], ['C', null]] })).toEqual([1, 0, 2]);
+  });
+
+  it('[REQ-024] turns and shortens the names of a grouped chart with many bars', () => {
+    const grouped: QueryResult = {
+      columns: ['person', 'hours', 'deals'],
+      rows: Array.from({ length: 12 }, (_, i): [string, number, number] => [`Person with a long name ${i}`, i, i * 2]),
+    };
+    const many = buildOption('bar', grouped, 'label') as {
       grid: { top: number; bottom: number };
-      xAxis: { name: string; axisLabel: Record<string, unknown> };
+      xAxis: { axisLabel: Record<string, unknown> };
       series: { name: string }[];
     };
-    const few = buildOption('bar', { ...people, rows: people.rows.slice(0, 3) }, 'label') as typeof many;
+    const few = buildOption('bar', { ...grouped, rows: grouped.rows.slice(0, 3) }, 'label') as typeof many;
     expect(many.xAxis.axisLabel).toMatchObject({ rotate: 40, interval: 0, overflow: 'truncate' });
-    expect(many.grid).toMatchObject({ top: 24, bottom: 112 });
+    expect(many.grid).toMatchObject({ top: 40, bottom: 96 });
     expect(few.xAxis.axisLabel.rotate).toBeUndefined();
-    // The API column names show as headings: "Person" and "Hours".
-    expect(many.xAxis.name).toBe('Person');
-    expect(many.series.map((x) => x.name)).toEqual(['Hours']);
+    expect(few.grid).toMatchObject({ bottom: 32 });
+    expect(many.series.map((x) => x.name)).toEqual(['Hours', 'Deals']);
+  });
+
+  it('[REQ-076] shows decal patterns only when a chart has more than one series', () => {
+    const one = buildOption('line', { columns: ['Month', 'Revenue'], rows: data.rows.map((r) => r.slice(0, 2)) }, 'label') as {
+      aria: { decal: { show: boolean } };
+      legend: { show: boolean };
+      series: { areaStyle?: unknown }[];
+    };
+    expect(one.aria.decal.show).toBe(false);
+    expect(one.legend.show).toBe(false);
+    // One line gets the light wash down to the axis.
+    expect(one.series[0]?.areaStyle).toBeDefined();
+    const two = buildOption('line', data, 'label') as typeof one;
+    expect(two.legend.show).toBe(true);
+    expect(two.series[0]?.areaStyle).toBeUndefined();
+  });
+
+  it('[REQ-076] the tooltip escapes every name from the data and shows the share of a ranked bar', () => {
+    type Tip = { tooltip: { formatter: (p: { name: string; seriesName: string; value: unknown; color: string }[]) => string } };
+    const teams: QueryResult = { columns: ['team', 'hours'], rows: [['<b>Core</b>', 30], ['Mobile', 10]] };
+    const ranked = buildOption('bar', teams, 'label') as Tip & { xAxis: { min: (v: { min: number }) => number } };
+    const html = ranked.tooltip.formatter([{ name: '<b>Core</b>', seriesName: 'Hours & more', value: 30, color: 'blue' }]);
+    expect(html).toContain('&lt;b&gt;Core&lt;/b&gt;');
+    expect(html).toContain('Hours &amp; more');
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('Share of total');
+    expect(html).toContain('75%');
+    // The value axis starts at zero, or below it when a value is negative.
+    expect(ranked.xAxis.min({ min: 3 })).toBe(0);
+    expect(ranked.xAxis.min({ min: -5 })).toBe(-5);
+
+    // A share needs a whole: with a negative value there is none.
+    const mixed = buildOption('bar', { columns: ['team', 'hours'], rows: [['A', -5], ['B', 10]] }, 'label') as Tip;
+    expect(mixed.tooltip.formatter([{ name: 'B', seriesName: 'Hours', value: 10, color: 'blue' }])).not.toContain('Share of total');
+
+    const plot = buildOption('line', data, 'label') as Tip;
+    const lines = plot.tooltip.formatter([
+      { name: 'Jan', seriesName: 'Revenue', value: 1200.5, color: 'blue' },
+      { name: 'Jan', seriesName: 'Costs', value: null, color: 'teal' },
+    ]);
+    expect(lines).toContain('1,200.5');
+    expect(lines).not.toContain('Share of total');
+    expect(plot.tooltip.formatter([])).toContain('chart-tooltip-title');
+  });
+
+  it('[REQ-024] the value axis counts in full under 10,000 and in short form from there on', () => {
+    type Axis = { yAxis: { axisLabel: { formatter: (v: number) => string } } };
+    const small = buildOption('line', data, 'label') as Axis;
+    expect(small.yAxis.axisLabel.formatter(1200)).toBe('1,200');
+    const large = buildOption('line', { columns: ['Month', 'Revenue'], rows: [['Jan', 1_250_000]] }, 'label') as Axis;
+    expect(large.yAxis.axisLabel.formatter(1_200_000)).toBe('1.2M');
   });
 
   it('[REQ-024] keeps the plot area for large values and a long axis name', async () => {
@@ -232,8 +318,8 @@ describe('WidgetRenderer', () => {
     };
     render(<WidgetRenderer spec={spec('line')} data={wide} />);
     const chart = await screen.findByRole('img');
-    // First gridline spans the pinned plot area: 64px from the left to 72px from the right of the 560px test width.
-    expect(chart.querySelector('svg path[stroke]')?.getAttribute('d')).toMatch(/^M64 [\d.]+L488 /);
+    // First gridline spans the pinned plot area: 56px from the left to 28px from the right of the 560px test width.
+    expect(chart.querySelector('svg path[stroke]')?.getAttribute('d')).toMatch(/^M56 [\d.]+L532 /);
   });
 
   it('[REQ-076] puts the chart name and the data in the aria-label', async () => {
@@ -250,12 +336,12 @@ describe('WidgetRenderer', () => {
     const rows = Array.from({ length: 25 }, (_, i): [string | null, number] => [i === 0 ? null : `P${i}`, i]);
     const option = buildOption('bar', { columns: ['X', 'Y'], rows }, 'Bar chart: T') as {
       aria: { label: { description: string } };
-      xAxis: { data: string[] };
+      yAxis: { data: string[] }[];
     };
     expect(option.aria.label.description).toContain('and 5 more');
     expect(option.aria.label.description).not.toContain('P21');
     expect(option.aria.label.description).not.toContain('null');
-    expect(option.xAxis.data[0]).toBe('');
+    expect(option.yAxis[0]?.data[0]).toBe('');
   });
 
   it('[REQ-076] hides the table toggle when a chart has no rows', () => {

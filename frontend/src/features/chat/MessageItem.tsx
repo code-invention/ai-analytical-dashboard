@@ -14,7 +14,7 @@ function Steps({ steps }: { steps: string[] }) {
     <ul
       aria-label={s.stepsLabel}
       aria-live="polite"
-      className="flex flex-col gap-1 rounded-md border border-border-default p-3"
+      className="flex flex-col gap-1.5 rounded-lg border border-border-default bg-bg-subtle p-3"
     >
       {steps.map((step, i) => {
         const current = i === steps.length - 1;
@@ -41,7 +41,7 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
   if (message.role === 'user') {
     return (
       <li className="flex justify-end">
-        <div className="max-w-[70%] rounded-xl rounded-br-xs bg-bg-subtle px-4 py-3">
+        <div className="max-w-[70%] rounded-xl rounded-br-xs bg-ink-900 px-4 py-2.5 text-text-inverse shadow-strong">
           <p className="sr-only">{s.you}</p>
           <p className="whitespace-pre-wrap text-body">{message.text}</p>
         </div>
@@ -51,8 +51,8 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
   return (
     <li className="flex flex-col gap-2">
       <p className="flex items-center gap-2 text-label text-text-secondary">
-        <span className="flex size-6 items-center justify-center rounded-md bg-action-strong text-text-inverse">
-          <Sparkles aria-hidden="true" className="size-3.5" />
+        <span className="flex size-6 items-center justify-center rounded-md bg-brand-tile text-text-on-brand shadow-brand">
+          <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
         </span>
         <span className="sr-only">{s.assistant}: </span>
         {s.aiLabel}
@@ -73,14 +73,14 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
       })}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.text && !busy && (
-        <div>
+        <div className="-ml-2">
           <Button
             variant="ghost"
             size="sm"
             aria-label={s.copyAnswer}
             onClick={() => void navigator.clipboard?.writeText(message.text)}
           >
-            <Copy aria-hidden="true" className="size-4" />
+            <Copy aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
             {s.copy}
           </Button>
         </div>
