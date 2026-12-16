@@ -197,7 +197,7 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await expect(page.getByText('Import finished on 8 Dec at 19:42: 56 people, 78 absences, 1,234 time entries.')).toBeVisible();
   // REQ-094: the standard dashboards are ready after the first import (the live region repeats the text).
   await expect(
-    page.getByText('The standard dashboards are ready: Management Overview, Capacity and Delivery.').last(),
+    page.getByText('The standard dashboard is ready: Management Overview.').last(),
   ).toBeVisible();
   await axe();
 
@@ -221,13 +221,32 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   expect(api.createdIds()).toEqual(['a1', 'b1']);
 });
 
-test('[REQ-087] [REQ-076] a non-Admin has no sidebar entry and sees the no-access page', async ({ page, browserName }) => {
-  await mockApi(page, ['management']);
+test('[REQ-087] [REQ-046] an Admin with the Management role sees the source cards and the upload card on one page', async ({ page, browserName }) => {
+  await mockApi(page, ['admin', 'management']);
+  await page.route('**/api/datasets', (r) =>
+    r.fulfill({
+      json: [
+        { id: 'd1', name: 'orders (11111111)', uploadedAt: '2026-12-09T10:00:00Z', rowCount: 1042, columns: [{ name: 'order_id', type: 'integer' }, { name: 'total', type: 'number' }] },
+        { id: 'd2', name: 'budget 2027 (22222222)', uploadedAt: '2026-12-11T15:30:00Z', rowCount: 86, columns: [{ name: 'team', type: 'text' }] },
+      ],
+    }),
+  );
+  await page.goto('/admin/data-sources');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'TeamOS', 'Jira', 'HubSpot', 'Uploaded files']);
+  const table = page.getByRole('table', { name: 'Datasets from uploaded files' });
+  await expect(table.getByRole('row', { name: /budget 2027/ })).toContainText('86');
+  await expect(page.getByRole('link', { name: 'Upload data' })).toHaveCount(0);
+  if (browserName !== 'firefox') await checkAxe(page);
+  await page.screenshot({ path: 'test-results/screens/data-sources-with-uploads.png', fullPage: true });
+});
+
+test('[REQ-087] [REQ-076] a user without the Admin and the Management role has no sidebar entry and sees the no-access page', async ({ page, browserName }) => {
+  await mockApi(page, ['viewer']);
   await page.goto('/');
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Data sources' })).toHaveCount(0);
   await page.goto('/admin/data-sources');
-  await expect(page.getByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Only Admins and Management users can open this page.' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Connect / })).toHaveCount(0);
   if (browserName !== 'firefox') await checkAxe(page);
 });

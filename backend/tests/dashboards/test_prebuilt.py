@@ -1,8 +1,12 @@
 """The prebuilt Management Overview: spec file, compiler support and the seed (REQ-029)."""
 
+import importlib.util
+import json
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -12,9 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.dashboards import service
 from aiad.dashboards.prebuilt import (
-    load_capacity_delivery,
     load_management_overview,
-    seed_capacity_delivery,
+    place_widgets,
     seed_management_overview,
 )
 from aiad.dashboards.spec import WidgetQuery
@@ -34,52 +37,31 @@ from metrics.test_curated_delivery import T as SEEDED
 pytestmark = pytest.mark.req("REQ-029")
 T = "prebuilt-test"
 T2 = "prebuilt-test-2"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations" / "versions"
 
 
 def test_req029_every_widget_compiles_and_none_shows_a_deferred_metric() -> None:
     title, widgets = load_management_overview()
     assert title == "Management Overview"
     metrics = {w.query.metric for w in widgets}
-    assert metrics == {"hours", "billable_ratio", "pipeline", "delivery_health"}
+    # Hours only: the Tech Lead took the billable ratio off the overview (2026-12-15).
+    assert metrics == {"hours", "pipeline", "delivery_health"}
     assert metrics.isdisjoint(DEFERRED)
     for w in widgets:
         assert compile_query(w.query, T).sql
 
 
-@pytest.mark.req("REQ-031")
-def test_req031_capacity_delivery_compiles_has_no_deferred_metric_and_rows_sum_to_twelve() -> None:
-    title, widgets = load_capacity_delivery()
-    assert title == "Capacity and Delivery"
-    assert {w.query.metric for w in widgets} == {"hours", "billable_ratio", "delivery_health"}
-    assert not {w.query.metric for w in widgets} & DEFERRED
-    for w in widgets:
-        assert compile_query(w.query, T).sql
-    # Delivery health is the full-width last row, so a hidden widget leaves no gap.
-    assert (widgets[-1].query.metric, widgets[-1].layout.w) == ("delivery_health", 12)
-    assert widgets[-1].query.dimensions == ["project"]
-    rows: list[int] = [0]
-    used = 0
-    for w in widgets:
-        if used + w.layout.w > 12:
-            rows.append(0)
-            used = 0
-        rows[-1] += w.layout.w
-        used += w.layout.w
-    assert rows == [12, 12, 12, 12]
-
-
 def test_req029_layout_follows_template_a_rows_that_each_sum_to_twelve() -> None:
     _, widgets = load_management_overview()
     assert [(w.title, w.type, w.layout.w) for w in widgets] == [
-        ("Hours", "kpi", 4),
-        ("Billable ratio", "kpi", 4),
-        ("Deals, all stages", "kpi", 4),
-        ("Billable ratio per team", "bar", 4),
-        ("Hours per team", "bar", 8),
-        ("Hours per person", "bar", 6),
-        ("Billable ratio per person", "bar", 6),
-        ("Delivery health", "table", 12),
+        ("Hours", "kpi", 6),
+        ("Deals, all stages", "kpi", 6),
+        ("Hours per team", "bar", 12),
+        ("Hours per person", "bar", 12),
+        ("Delivery health per project", "table", 12),
     ]
+    # The one own widget of the former Capacity and Delivery dashboard (Tech Lead, 2026-12-15).
+    assert widgets[-1].query.dimensions == ["project"]
     rows: list[int] = []
     used = 12
     for w in widgets:
@@ -104,8 +86,12 @@ def test_req029_snapshot_metrics_have_their_own_view_and_flag_global_filters() -
 @pytest.mark.req("REQ-031")
 def test_req031_delivery_health_groups_by_project_and_only_by_project() -> None:
     compiled = compile_query(WidgetQuery(metric="delivery_health", dimensions=["project"]), T)
-    assert "project_id" in compiled.sql
-    assert "GROUP BY project_id" in compiled.sql
+    # The name of the project is the first column; the ID is the row key after the columns.
+    assert "COALESCE(max(project_name), CAST(project_id AS text)) AS project" in compiled.sql
+    assert "GROUP BY project_id ORDER BY 1, project_id" in compiled.sql
+    assert compiled.row_key
+    assert compiled.columns[0] == {"name": "project", "type": "string"}
+    assert not compile_query(WidgetQuery(metric="delivery_health"), T).row_key
     assert "WHERE tenant_id = :tenant_id" in compiled.sql
     assert compiled.params == {"tenant_id": T}
     assert [c["name"] for c in compiled.columns] == [
@@ -299,45 +285,6 @@ async def test_req029_seed_shares_with_management_only_and_is_repeatable(
     assert [counts[(n, T2)] for n in ("dashboard", "widget", "dashboard_share")] == [0, 0, 0]
 
 
-@pytest.mark.integration
-@pytest.mark.req("REQ-031")
-async def test_req031_seed_adds_capacity_delivery_next_to_the_overview_and_is_repeatable(
-    owner_url: str,  # noqa: F811
-    tenant: str,
-) -> None:
-    url = make_url(owner_url).set(drivername="postgresql+psycopg")
-    engine = create_async_engine(url.render_as_string(hide_password=False))
-    try:
-        await seed_management_overview(engine, tenant)
-        assert await seed_capacity_delivery(engine, tenant) == 2
-        assert await seed_capacity_delivery(engine, tenant) == 2
-        # Two seeds of the dashboard must leave one copy shared with the Management users only.
-        async with engine.connect() as conn:
-            sharers = {
-                r[0]
-                for r in await conn.execute(
-                    text(
-                        "SELECT u.entra_object_id FROM app.dashboard_share s"
-                        " JOIN app.dashboard d ON d.id = s.dashboard_id"
-                        " JOIN app.user_account u ON u.user_id = s.user_id"
-                        " WHERE s.tenant_id = :t AND d.title = 'Capacity and Delivery'"
-                    ),
-                    {"t": tenant},
-                )
-            }
-        assert sharers == {"m1", "m2"}
-        viewer = await _user(engine, "m1")
-        context = TenantContext(tenant, "test", ("management",))
-        async with tenant_session(engine, context) as session:
-            listing = await service.list_dashboards(session, service.Caller(tenant, str(viewer)))
-    finally:
-        await engine.dispose()
-    assert sorted((d["title"], d["prebuilt"]) for d in listing) == [
-        ("Capacity and Delivery", True),
-        ("Management Overview", True),
-    ]
-
-
 class _Settings:
     def owner_database_url(self) -> str:
         return "postgresql+psycopg://unused"
@@ -360,7 +307,6 @@ def _fake_cli(monkeypatch: pytest.MonkeyPatch, viewers: int | Exception) -> list
     monkeypatch.setattr(cli, "get_settings", lambda: _Settings())
     monkeypatch.setattr(cli, "create_async_engine", lambda _url: _Engine())
     monkeypatch.setattr(cli, "seed_management_overview", fake_seed)
-    monkeypatch.setattr(cli, "seed_capacity_delivery", fake_seed)
     return disposed
 
 
@@ -373,7 +319,7 @@ def test_req029_cli_seeds_and_reports_the_viewers(
     assert main(["seed-dashboards", "eval"]) == 0
     out = capsys.readouterr().out
     assert "eval: Management Overview shared with 3 users" in out
-    assert "eval: Capacity and Delivery shared with 3 users" in out
+    assert "Capacity and Delivery" not in out
     assert disposed == ["disposed"]
 
 
@@ -387,3 +333,154 @@ def test_req029_cli_reports_an_unknown_tenant_and_an_empty_name(
     assert "unknown tenant: nope" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         main(["seed-dashboards", " "])
+
+
+def _migration(file: str) -> Any:
+    spec = importlib.util.spec_from_file_location(file.removesuffix(".py"), MIGRATIONS / file)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.integration
+async def test_req029_migrations_0059_and_0060_change_the_prebuilt_dashboards_only(
+    owner_url: str,  # noqa: F811
+    tenant: str,
+) -> None:
+    migration = _migration("0059_hours_daily_names.py")
+    one_dashboard = _migration("0060_one_prebuilt_dashboard.py")
+    capacity = text(
+        "INSERT INTO app.dashboard (tenant_id, owner_id, title)"
+        " SELECT :t, user_id, 'Capacity and Delivery' FROM app.user_account"
+        " WHERE tenant_id = :t AND entra_object_id = :o RETURNING id"
+    )
+    ratio = json.dumps(
+        {
+            "spec_version": 1,
+            "type": "kpi",
+            "title": "Billable ratio",
+            "query": {"metric": "billable_ratio", "dimensions": []},
+            "layout": {"w": 4, "h": 2},
+        }
+    )
+    add_widget = text(
+        "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y)"
+        " VALUES (:t, :d, CAST(:spec AS jsonb), 4, 0)"
+    )
+    url = make_url(owner_url).set(drivername="postgresql+psycopg")
+    engine = create_async_engine(url.render_as_string(hide_password=False))
+    try:
+        await seed_management_overview(engine, tenant)
+        async with engine.begin() as conn:
+            system = await conn.scalar(
+                text(
+                    "SELECT d.id FROM app.dashboard d JOIN app.user_account o"
+                    " ON o.tenant_id = d.tenant_id AND o.user_id = d.owner_id"
+                    " WHERE d.tenant_id = :t AND o.entra_object_id = 'system:prebuilt-dashboards'"
+                ),
+                {"t": tenant},
+            )
+            # The state before 0059: a ratio widget and an old size and place on the overview.
+            await conn.execute(add_widget, {"t": tenant, "d": system, "spec": ratio})
+            await conn.execute(
+                text(
+                    "UPDATE app.widget SET x = 4, y = 30, spec = jsonb_set(spec, '{layout}',"
+                    ' \'{"w": 8, "h": 6}\') WHERE dashboard_id = :d'
+                    " AND spec->>'title' = 'Hours per team'"
+                ),
+                {"d": system},
+            )
+            # The state before 0060: delivery health as one total, and the second dashboard
+            # with a widget and a share.
+            await conn.execute(
+                text(
+                    "UPDATE app.widget SET y = 30,"
+                    ' spec = spec || \'{"title": "Delivery health"}\''
+                    " || jsonb_build_object('query', spec->'query' || '{\"dimensions\": []}',"
+                    " 'layout', spec->'layout' || '{\"h\": 3}')"
+                    " WHERE dashboard_id = :d AND spec->'query'->>'metric' = 'delivery_health'"
+                ),
+                {"d": system},
+            )
+            old = await conn.scalar(capacity, {"t": tenant, "o": "system:prebuilt-dashboards"})
+            await conn.execute(add_widget, {"t": tenant, "d": old, "spec": ratio})
+            await conn.execute(
+                text(
+                    "INSERT INTO app.dashboard_share (tenant_id, dashboard_id, owner_id, user_id)"
+                    " SELECT d.tenant_id, d.id, d.owner_id, u.user_id"
+                    " FROM app.dashboard d, app.user_account u"
+                    " WHERE d.id = :d AND u.tenant_id = :t AND u.entra_object_id = 'm1'"
+                ),
+                {"t": tenant, "d": old},
+            )
+            await conn.execute(capacity, {"t": tenant, "o": "m2"})
+            # A dashboard of a user with the same title and a ratio widget.
+            copy = await conn.scalar(
+                text(
+                    "INSERT INTO app.dashboard (tenant_id, owner_id, title)"
+                    " SELECT :t, user_id, 'Management Overview' FROM app.user_account"
+                    " WHERE tenant_id = :t AND entra_object_id = 'm2' RETURNING id"
+                ),
+                {"t": tenant},
+            )
+            await conn.execute(add_widget, {"t": tenant, "d": copy, "spec": ratio})
+
+            await conn.execute(text(migration._DROP_RATIO))
+            await conn.execute(text(migration._LAYOUT))
+            await conn.execute(text(one_dashboard._DROP_CAPACITY))
+            await conn.execute(text(one_dashboard._PER_PROJECT))
+
+            shown = (
+                await conn.execute(
+                    text(
+                        "SELECT spec->>'title', x, y, (spec->'layout'->>'w')::int,"
+                        " (spec->'layout'->>'h')::int FROM app.widget WHERE dashboard_id = :d"
+                        " ORDER BY y, x"
+                    ),
+                    {"d": system},
+                )
+            ).all()
+            kept = await conn.scalar(
+                text("SELECT spec->'query'->>'metric' FROM app.widget WHERE dashboard_id = :d"),
+                {"d": copy},
+            )
+            specs = [
+                row[0]
+                for row in await conn.execute(
+                    text("SELECT spec FROM app.widget WHERE dashboard_id = :d ORDER BY y, x"),
+                    {"d": system},
+                )
+            ]
+            capacity_owners = [
+                row[0]
+                for row in await conn.execute(
+                    text(
+                        "SELECT o.entra_object_id FROM app.dashboard d JOIN app.user_account o"
+                        " ON o.user_id = d.owner_id"
+                        " WHERE d.tenant_id = :t AND d.title = 'Capacity and Delivery'"
+                    ),
+                    {"t": tenant},
+                )
+            ]
+            left = await conn.scalar(
+                text(
+                    "SELECT (SELECT count(*) FROM app.widget WHERE dashboard_id = :d)"
+                    " + (SELECT count(*) FROM app.dashboard_share WHERE dashboard_id = :d)"
+                ),
+                {"d": old},
+            )
+    finally:
+        await engine.dispose()
+
+    # The migrated dashboard equals a newly seeded one: same widgets, sizes and places.
+    assert [tuple(row) for row in shown] == [
+        (p["spec"]["title"], p["x"], p["y"], p["spec"]["layout"]["w"], p["spec"]["layout"]["h"])
+        for p in place_widgets(load_management_overview()[1])
+    ]
+    assert specs == [p["spec"] for p in place_widgets(load_management_overview()[1])]
+    assert kept == "billable_ratio"  # the dashboard of the user keeps its widget
+    # The system copy of Capacity and Delivery is gone with its widget and share; the copy of
+    # the user stays.
+    assert capacity_owners == ["m2"]
+    assert left == 0

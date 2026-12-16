@@ -16,14 +16,16 @@ describe('useTablePage', () => {
   beforeEach(() => apiJson.mockReset());
 
   it('[REQ-025] posts one item with the table object and returns the page', async () => {
-    apiJson.mockResolvedValue({ results: [{ rows: [['A', 1]], totalRows: 1500 }] });
+    apiJson.mockResolvedValue({ results: [{ rows: [['A', 1]], rowKeys: ['id-a'], totalRows: 1500 }] });
     const { result } = renderHook(
       () => useTablePage({ ...base, sort: { column: 'Hours', direction: 'asc' }, filter: 'x' }),
       {
         wrapper,
       },
     );
-    await waitFor(() => expect(result.current.data).toEqual({ rows: [['A', 1]], totalRows: 1500 }));
+    await waitFor(() =>
+      expect(result.current.data).toEqual({ rows: [['A', 1]], rowKeys: ['id-a'], totalRows: 1500 }),
+    );
     const body = JSON.parse(apiJson.mock.calls[0][1].body);
     expect(apiJson.mock.calls[0][0]).toBe('/api/query');
     expect(body.items).toEqual([

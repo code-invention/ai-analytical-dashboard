@@ -22,7 +22,7 @@ async def test_req066_query_returns_only_the_signed_in_tenants_rows(
         )
 
     assert response.status_code == 200
-    assert response.json()["results"][0]["rows"] == [[5.0, 5.0]]  # the other tenant's own 5 h
+    assert response.json()["results"][0]["rows"] == [[5.0]]  # the other tenant's own 5 h
 
 
 @pytest.mark.req("REQ-053")

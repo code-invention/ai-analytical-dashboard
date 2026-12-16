@@ -90,9 +90,9 @@ export function MappingStep({
 
   return (
     <section aria-labelledby="mapping-heading">
-      <h2 id="mapping-heading" ref={headingRef} tabIndex={-1} className="mb-4 text-heading-2">
+      <h3 id="mapping-heading" ref={headingRef} tabIndex={-1} className="mb-3 text-label text-text-primary">
         {s.proposalHeading}
-      </h2>
+      </h3>
       {gone && <Gone status={gone.status} onBack={onBack} />}
       {!gone && proposal.isPending && (
         <div role="status">

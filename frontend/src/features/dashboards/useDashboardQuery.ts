@@ -26,6 +26,7 @@ interface ApiResult {
   widgetId: string;
   columns: { name: string }[];
   rows: QueryResult['rows'];
+  rowKeys?: QueryResult['rowKeys'];
   compareRows?: QueryResult['compareRows'];
   totalRows?: number;
   filterNotes: string[];
@@ -67,6 +68,7 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
         byWidget[r.widgetId] = {
           columns: r.columns.map((c) => c.name),
           rows: r.rows,
+          rowKeys: r.rowKeys,
           compareRows: r.compareRows,
           compareNeedsRange: r.filterNotes.includes('compare_needs_date_range'),
           compareNotSupported: r.filterNotes.includes('compare_not_supported'),

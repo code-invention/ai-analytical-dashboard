@@ -2,11 +2,6 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { chatStrings as s } from './strings';
 
-interface Metric {
-  label: string;
-  version: string | null;
-  draft: boolean;
-}
 interface Freshness {
   label: string;
 }
@@ -28,16 +23,10 @@ function ago(date: Date): string {
   return s.ago.days(Math.round(minutes / (60 * 24)));
 }
 
-function parseMetric(value: unknown): Metric | null {
-  if (typeof value === 'string') return { label: value, version: null, draft: false };
-  if (!isRecord(value)) return null;
-  const label = text(value.key ?? value.name ?? value.metric);
-  if (!label) return null;
-  return {
-    label,
-    version: text(value.version ?? value.definitionVersion),
-    draft: value.draft === true || value.draftDefinition === true,
-  };
+// A metric has no version and no draft status; an answer saved before 2026-12-15 can still carry both.
+function parseMetric(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  return isRecord(value) ? text(value.key ?? value.name ?? value.metric) : null;
 }
 
 // Freshness is a source sync time, or a dataset name with its upload date (REQ-049).
@@ -74,10 +63,7 @@ export function AnswerSources({ sources }: { sources: unknown }) {
   const queries = strings(v.queries);
   const toolCalls = strings(v.toolCalls);
   if (!metrics.length && !freshness.length && !queries.length && !toolCalls.length) return null;
-  const chips = [
-    ...metrics.map((m) => ({ text: m.version ? `${m.label} v${m.version}` : m.label, draft: m.draft })),
-    ...freshness.map((f) => ({ text: f.label, draft: false })),
-  ];
+  const chips = [...metrics, ...freshness.map((f) => f.label)];
   return (
     <div className="mt-2 flex flex-col gap-2">
       <p className="text-label text-text-secondary">{s.sources}</p>
@@ -87,8 +73,7 @@ export function AnswerSources({ sources }: { sources: unknown }) {
             <li key={i}>
               <Badge kind="tag">
                 <span className="font-mono">{i + 1}</span>
-                {chip.text}
-                {chip.draft && <span className="text-warning-fg">{s.draftTag}</span>}
+                {chip}
               </Badge>
             </li>
           ))}

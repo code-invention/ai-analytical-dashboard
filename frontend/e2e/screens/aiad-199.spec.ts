@@ -47,7 +47,7 @@ async function mockApi(page: Page) {
     return r.fulfill({ status: 422, json: { detail: 'bad', errors: [{ loc: ['body', 'columns', '2', 'name'], msg: 'Choose another name for this column.' }] } });
   });
   await page.route('**/api/datasets', (r) =>
-    r.fulfill({ json: mapped ? [{ id: DATASET_ID, name: 'orders (11111111)', uploadedAt: '2026-12-09T10:00:00Z', rowCount: 42 }] : [] }),
+    r.fulfill({ json: mapped ? [{ id: DATASET_ID, name: 'orders (11111111)', uploadedAt: '2026-12-09T10:00:00Z', rowCount: 42, columns: [{ name: 'order_id', type: 'integer' }, { name: 'amount', type: 'number' }] }] : [] }),
   );
   await page.route('**/api/metrics', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/dashboards/d1', (r) => r.fulfill({ json: { id: 'd1', title: 'Sales', editable: true, widgets } }));
@@ -59,12 +59,25 @@ async function mockApi(page: Page) {
 
 test('[REQ-046] [REQ-047] [REQ-049] [REQ-076] upload, edit, confirm, then pick the dataset in the add-widget dialog', async ({ page }) => {
   await mockApi(page);
-  await page.goto('/uploads');
-  await expect(page.getByRole('heading', { name: 'Choose a file' })).toBeVisible();
+  // The upload is a card of the Data sources page (Tech Lead, 2026-12-15).
+  await page.goto('/admin/data-sources');
+  await expect(page.getByRole('heading', { level: 2, name: 'Uploaded files' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No uploaded files yet' })).toBeVisible();
+  await checkAxe(page);
+  await page.getByRole('button', { name: 'Upload a file' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a file' })).toBeFocused();
   await checkAxe(page);
   await shot(page, '01-upload-step');
+  await page.screenshot({ path: 'test-results/screens/aiad-199-upload-step.png' });
 
-  await page.getByLabel('CSV or XLSX file').setInputFiles({ name: 'orders.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
+  // The file input is the real control behind the Browse files button: the keyboard reaches it and it shows a focus ring.
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Browse files')).toBeFocused();
+  await page.getByLabel('Browse files').setInputFiles({ name: 'orders.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
+  await expect(page.getByText('orders.csv', { exact: true })).toBeVisible();
+  await expect(page.getByText('8 B', { exact: true })).toBeVisible();
+  await checkAxe(page);
+  await page.screenshot({ path: 'test-results/screens/aiad-199-file-chosen.png' });
   await page.getByRole('button', { name: 'Upload file' }).click();
   await expect(page.getByRole('heading', { name: 'Check the columns' })).toBeFocused();
   await expect(page.getByText(WARNING)).toBeVisible();
@@ -83,8 +96,17 @@ test('[REQ-046] [REQ-047] [REQ-049] [REQ-076] upload, edit, confirm, then pick t
   await expect(page.getByText('42 rows saved.')).toBeVisible();
   await checkAxe(page);
 
+  // Close shows the list again, with the new dataset.
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Upload a file' })).toBeFocused();
+  await expect(page.getByRole('table', { name: 'Datasets from uploaded files' }).getByRole('row', { name: /orders \(11111111\)/ })).toContainText('42');
+  await checkAxe(page);
+  await page.screenshot({ path: 'test-results/screens/aiad-199-list.png' });
+
   await page.goto('/dashboards/d1');
   await page.getByRole('button', { name: 'Add widget' }).click();
+  // The dataset source is in the custom widget form; the ready widgets come first.
+  await page.getByRole('button', { name: 'Custom widget' }).click();
   await page.getByLabel('Widget title').fill('Orders');
   await page.getByLabel('Uploaded dataset').check();
   await page.getByRole('combobox', { name: /^Dataset/ }).selectOption(DATASET_ID);
@@ -100,8 +122,9 @@ test('[REQ-076] the mapping table stays usable at 200% zoom', async ({ browser, 
   const context = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
   await mockApi(page);
-  await page.goto('/uploads');
-  await page.getByLabel('CSV or XLSX file').setInputFiles({ name: 'orders.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n') });
+  await page.goto('/admin/data-sources');
+  await page.getByRole('button', { name: 'Upload a file' }).click();
+  await page.getByLabel('Browse files').setInputFiles({ name: 'orders.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n') });
   await page.getByRole('button', { name: 'Upload file' }).click();
   const region = page.getByRole('region', { name: /scrolls sideways/ });
   await expect(region).toBeVisible();

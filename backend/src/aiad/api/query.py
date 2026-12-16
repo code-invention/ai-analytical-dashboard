@@ -1,12 +1,8 @@
 """Batch widget query endpoint (AIAD-147, REQ-024, REQ-027, REQ-036, REQ-071).
 
 Management only. Each query compiles to parameterised SQL on `curated` and runs in the user's
-RLS context. The ETag covers the tenant, the request, the last sync time and the metric
-definition status, so a repeat with `If-None-Match` skips the queries.
-
-The draft label comes from an API-side lookup of `app.metric_definition`, run as `aiad_app`
-with the Management role. `aiad_ai` never reads definitions: AI answers (AIAD-15x) call this
-lookup from the API process and pass the label on.
+RLS context. The ETag covers the tenant, the request and the last sync time, so a repeat
+with `If-None-Match` skips the queries.
 """
 
 import hashlib
@@ -25,7 +21,7 @@ from sqlalchemy import text
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions, drilldown, table_page
+from aiad.metrics import drilldown, table_page
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
@@ -143,14 +139,6 @@ async def run_queries(
     tenant = {"tenant_id": context.tenant_id}
     syncs = {r.source: r.last_success for r in await session.execute(_SYNCS, tenant)}
     refresh = (await session.execute(_AGGREGATES, tenant)).one()
-    versions = await definitions.list_versions(session, context.tenant_id, None)
-    summaries: dict[str, dict[str, object]] = {}
-    for c in compiled:
-        if c.dataset is not None:
-            continue
-        key = METRICS[c.metric].definition_key
-        by_key = [v for v in versions if v.key == key]
-        summaries[c.metric] = definitions.summarize(key or c.metric, by_key if key else [])
     state = {
         "sync": {
             s: syncs.get(s)
@@ -160,7 +148,6 @@ async def run_queries(
         },
         "datasets": {k: v.uploaded_at for k, v in datasets.items() if v is not None},
         "aggregates": [refresh.last_done, refresh.open_jobs],
-        "defs": {m: [s["version"], s["definition_status"]] for m, s in summaries.items()},
     }
     etag = _etag(context.tenant_id, batch, state)
     headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
@@ -170,10 +157,12 @@ async def run_queries(
     by_id = {d.id: d for d in datasets.values() if d is not None}
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
-        names = [col["name"] for col in c.columns]
+        # The key column travels through the paging as a last column and leaves the rows below.
+        names = [col["name"] for col in c.columns] + (["row_key"] if c.row_key else [])
+        hidden = 1 if c.row_key else 0
         t = item.table
         if t is None:
-            paged = table_page.build(c.sql, c.params, names)
+            paged = table_page.build(c.sql, c.params, names, hidden=hidden)
         else:
             order = (t.sort.column, t.sort.direction) if t.sort else None
             paged = table_page.build(
@@ -184,12 +173,13 @@ async def run_queries(
                 page_size=t.pageSize,
                 sort=order,
                 needle=t.filter,
+                hidden=hidden,
             )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
+        row_keys = [row.pop() for row in rows] if c.row_key else None
         if c.dataset is not None and (found := by_id.get(c.dataset)) is not None:
             results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))
             continue
-        summary = summaries[c.metric]
         compare_rows = None
         if c.compare is not None:
             compared = await session.execute(text(c.compare.sql), c.compare.params)
@@ -199,6 +189,8 @@ async def run_queries(
                 "widgetId": item.widgetId,
                 "columns": c.columns,
                 "rows": jsonable_encoder(rows),
+                # The ID of the dimension value of each row; null where a row has none.
+                "rowKeys": jsonable_encoder(row_keys),
                 "totalRows": total,
                 "compareRows": compare_rows,
                 "truncated": t is None and total > len(rows),
@@ -210,8 +202,6 @@ async def run_queries(
                     }
                     for s in METRICS[c.metric].sources
                 ],
-                "metricVersion": summary["version"],
-                "draftDefinition": summary["definition_status"] != definitions.APPROVED,
                 "filterNotes": c.notes,
             }
         )
@@ -221,7 +211,7 @@ async def run_queries(
 def _dataset_result(
     widget_id: str, c: Compiled, rows: Sequence[Any], total: int, unpaged: bool, dataset: Dataset
 ) -> dict[str, Any]:
-    """The upload date is the freshness of a dataset (REQ-049); it has no metric definition."""
+    """The upload date is the freshness of a dataset (REQ-049)."""
     return {
         "widgetId": widget_id,
         "columns": c.columns,
@@ -235,8 +225,6 @@ def _dataset_result(
                 "status": "ok",
             }
         ],
-        "metricVersion": None,
-        "draftDefinition": False,
         "filterNotes": c.notes,
     }
 
@@ -266,7 +254,9 @@ async def export_csv(
         return problem(422, "Sort not allowed", "Unknown sort column.", request.url.path)
 
     result = await session.execute(text(c.sql), c.params)
-    rows = jsonable_encoder([list(r) for r in result.all()])
+    # The export holds the columns that the table shows: the name, not the key of the row.
+    width = len(names)
+    rows = jsonable_encoder([list(r)[:width] for r in result.all()])
     rows = filter_rows(rows, body.tableFilter)
     if body.sort is not None:
         rows = sort_rows(rows, names.index(body.sort.column), body.sort.direction)

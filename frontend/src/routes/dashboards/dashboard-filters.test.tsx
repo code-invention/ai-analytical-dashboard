@@ -147,8 +147,7 @@ it('[REQ-076] a filter change keeps the old value, shows the updating cue and ar
   open(query);
   await screen.findAllByText('7');
   expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '90 days' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
   expect(await screen.findAllByText('Updating…')).toHaveLength(2);
   const card = screen.getByRole('article', { name: 'Hours billed' });
   expect(card.querySelector('section')).toHaveAttribute('aria-busy', 'true');
@@ -165,8 +164,7 @@ it('[REQ-076] a failed refetch shows the error state and no updating cue', async
     .mockResolvedValueOnce(new Response(null, { status: 500 }));
   open(query);
   await screen.findAllByText('7');
-  await userEvent.click(screen.getByRole('button', { name: '90 days' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
   expect(await screen.findAllByText('Could not load this widget')).toHaveLength(2);
   expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
   expect(document.querySelector('section[aria-busy="true"]')).toBeNull();

@@ -95,7 +95,7 @@ it('[REQ-085] an open data step links to its own route and ignores the href of t
   const hrefs = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href');
   expect(await hrefs('Go to: Connect the sources')).toBe('/admin/data-sources');
   expect(await hrefs('Go to: Run the first import')).toBe('/admin/data-sources');
-  expect(await hrefs('Go to: Standard dashboards')).toBe('/admin/data-sources');
+  expect(await hrefs('Go to: Standard dashboard')).toBe('/admin/data-sources');
   // Each card on the Data sources page has its own review link, so a HubSpot-only tenant lands on a useful page.
   expect(await hrefs('Go to: Review clients')).toBe('/admin/data-sources');
   expect(document.querySelector('a[href*="trap"]')).toBeNull();

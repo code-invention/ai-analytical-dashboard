@@ -43,6 +43,9 @@ personal:
   core.person.role: "`core.person`"
   core.person_identity.email: "`core.person_identity`"
   curated.v_client_360_hours.person_name: "`core.person`"
+  curated.v_drill_time_entry.person_name: "`core.person`"
+  # The person name for the dimension person; also team, client and project names (0059).
+  curated.v_hours_daily.dimension_name: "`core.person`"
   curated.v_dataset_rows.data: "`core.dataset_row`"
   curated.v_dataset.name: "`core.dataset` (`mapping`"
   curated.v_dataset.mapping: "`core.dataset` (`mapping`"
@@ -79,5 +82,7 @@ reviewed_not_personal:
   - curated.v_client_360_deal.deal_name
   - curated.v_drill_deal.deal_name
   - curated.v_client_360_delivery.project_name
+  - curated.v_drill_time_entry.project_name
+  - curated.v_delivery_health.project_name
   - curated.v_client_360_link.link_name
   - curated.v_client_360_teamos.project_name

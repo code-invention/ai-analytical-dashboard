@@ -63,9 +63,8 @@ it('[REQ-028] a KPI selection on the dashboard opens the panel and sends the cur
     </QueryClientProvider>,
   );
   await screen.findByText('42');
-  await userEvent.click(screen.getByRole('button', { name: '90 days' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-  await userEvent.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+  await userEvent.click(await screen.findByRole('button', { name: /Show records for Hours/ }));
   const panel = await screen.findByRole('dialog', { name: 'Records: Hours billed' });
   expect(await within(panel).findByText('7.5')).toBeInTheDocument();
   // The same note as on the widget: the client filter does not apply to these records.

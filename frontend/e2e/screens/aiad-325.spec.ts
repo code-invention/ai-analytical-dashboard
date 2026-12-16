@@ -40,37 +40,67 @@ const widgets = overview.widgets.map((spec, i) => {
   return placed;
 });
 
-const PEOPLE = ['Ada Example', 'Grace Sample', 'Linus Demo', 'Mary Test', 'Alan Mock', 'Edsger Fake'];
+const PEOPLE = [
+  'Ada Example',
+  'Grace Sample',
+  'Linus Demo',
+  'Mary Test',
+  'Alan Mock',
+  'Edsger Fake',
+  'Barbara Placeholder',
+  'Donald Specimen',
+  'Margaret Dummy',
+  'Dennis Pattern',
+  'Katherine Template',
+  'Tim Prototype',
+];
 const TEAMS = ['Platform', 'Delivery', 'Data', 'Design'];
+const PROJECTS = ['Synthetic Project Alpha', 'Synthetic Project Beta', 'Synthetic Project Gamma'];
+// People in no team: the API sends the row with a name and no ID.
+const NO_TEAM = 'No team';
+const idOf = (k: number) => `00000000-0000-4000-8000-${String(k + 1).padStart(12, '0')}`;
 const resultFor = (w: (typeof widgets)[number]) => {
   const { metric, dimensions } = w.spec.query;
   const dim = dimensions[0];
-  if (dim) {
-    const names = dim === 'person' ? PEOPLE : TEAMS;
-    if (metric === 'hours')
-      return {
-        columns: [{ name: dim }, { name: 'booked_hours' }, { name: 'billable_hours' }],
-        rows: names.map((n, k) => [n, 160 - k * 18, 130 - k * 15]),
-      };
+  if (metric === 'hours' && dim) {
+    // The API shape: the name in the first cell, the ID as the row key.
+    const names = dim === 'person' ? PEOPLE : [...TEAMS, NO_TEAM];
     return {
-      columns: [{ name: dim }, { name: 'billable_ratio' }],
-      rows: names.map((n, k) => [n, 0.82 - k * 0.05]),
+      columns: [{ name: dim }, { name: 'hours' }],
+      rows: names.map((n, k) => [n, 160 - k * 11]),
+      rowKeys: names.map((n, k) => (n === NO_TEAM ? null : idOf(k))),
     };
   }
-  if (metric === 'hours')
-    return {
-      columns: [{ name: 'booked_hours' }, { name: 'billable_hours' }],
-      rows: [[1284, 1042]],
-    };
-  if (metric === 'billable_ratio') return { columns: [{ name: 'billable_ratio' }], rows: [[0.81]] };
+  if (metric === 'hours') return { columns: [{ name: 'hours' }], rows: [[1284]] };
   if (metric === 'pipeline') return { columns: [{ name: 'deals' }], rows: [[18]] };
+  // Delivery health per project: the name in the first cell, the ID as the row key.
   return {
-    columns: [{ name: 'overdue_share' }, { name: 'sprint_completion' }, { name: 'open_bugs' }],
-    rows: [[0.12, 0.74, 9]],
+    columns: [{ name: 'project' }, { name: 'overdue_share' }, { name: 'sprint_completion' }, { name: 'open_bugs' }],
+    rows: PROJECTS.map((n, k) => [n, 0.12 + k * 0.07, 0.74 - k * 0.09, 9 - k * 2]),
+    rowKeys: PROJECTS.map((_, k) => idOf(k + 100)),
   };
 };
+const RECORDS = {
+  columns: [
+    { name: 'entry_date', type: 'date' },
+    { name: 'person_name', type: 'string' },
+    { name: 'team_names', type: 'string' },
+    { name: 'project_name', type: 'string' },
+    { name: 'hours', type: 'number' },
+  ],
+  rows: [
+    ['2026-12-14', 'Ada Example', 'Platform', 'Synthetic Project Alpha', 6.5],
+    ['2026-12-14', 'Grace Sample', 'Platform', 'Synthetic Project Beta', 8],
+    ['2026-12-11', 'Ada Example', 'Platform', 'Synthetic Project Alpha', 7.25],
+  ],
+  truncated: false,
+  rowLimit: 5000,
+  filterNotes: [],
+};
 
+// Returns the bodies of the widget queries, in the order of the requests.
 async function mockApi(page: Page, sources: string[]) {
+  const bodies: { globalFilters?: Record<string, unknown> }[] = [];
   const tenants = [{ id: 't1', name: 'Northwind Demo', roles: ['management'] }];
   await page.route('**/api/me', (route) =>
     route.fulfill({
@@ -120,8 +150,9 @@ async function mockApi(page: Page, sources: string[]) {
       },
     }),
   );
-  await page.route('**/api/query', (route) =>
-    route.fulfill({
+  await page.route('**/api/query', (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({
       json: {
         results: widgets.map((w) => ({
           widgetId: w.id,
@@ -129,8 +160,10 @@ async function mockApi(page: Page, sources: string[]) {
           filterNotes: [],
         })),
       },
-    }),
-  );
+    });
+  });
+  await page.route('**/api/query/drilldown', (route) => route.fulfill({ json: RECORDS }));
+  return bodies;
 }
 
 const card = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
@@ -143,7 +176,7 @@ async function box(page: Page, name: string) {
 
 const near = (a: number, b: number, tolerance = 2) => expect(Math.abs(a - b)).toBeLessThan(tolerance);
 
-// Rows of the page: KPI row, team row, person row (and the table row when present).
+// Rows of the page: KPI row, team chart, person chart (and the table row when present).
 async function expectRows(page: Page, hidden: string[] = []) {
   const b = Object.fromEntries(
     await Promise.all(
@@ -153,26 +186,26 @@ async function expectRows(page: Page, hidden: string[] = []) {
     ),
   );
   const hours = b['Hours'];
-  const ratio = b['Billable ratio'];
-  near(hours.y, ratio.y);
-  near(hours.width, ratio.width);
-  // A KPI card is 1/3 of the content width with or without Deals.
-  const content = b['Hours per team'].x + b['Hours per team'].width - b['Billable ratio per team'].x;
-  expect(Math.abs(hours.width / content - 1 / 3)).toBeLessThan(0.04);
-  if (!hidden.includes('Deals, all stages')) near(hours.y, b['Deals, all stages'].y);
-  const [narrow, wide] = [b['Billable ratio per team'], b['Hours per team']];
-  expect(narrow.y).toBeGreaterThan(hours.y + hours.height - 2);
-  near(narrow.y, wide.y);
-  expect(narrow.x).toBeLessThan(wide.x);
-  expect(Math.abs(wide.width / narrow.width - 2)).toBeLessThan(0.15);
-  const [person, personRatio] = [b['Hours per person'], b['Billable ratio per person']];
-  expect(person.y).toBeGreaterThan(wide.y + wide.height - 2);
-  near(person.y, personRatio.y);
-  near(person.width, personRatio.width);
+  const team = b['Hours per team'];
+  const person = b['Hours per person'];
+  // A KPI card is half of the content width with or without Deals.
+  near(hours.x, team.x);
+  expect(Math.abs(hours.width / team.width - 1 / 2)).toBeLessThan(0.04);
+  if (!hidden.includes('Deals, all stages')) {
+    const deals = b['Deals, all stages'];
+    near(hours.y, deals.y);
+    near(hours.width, deals.width);
+    near(deals.x + deals.width, team.x + team.width);
+  }
+  // Each chart takes the full width, one below the other.
+  expect(team.y).toBeGreaterThan(hours.y + hours.height - 2);
+  expect(person.y).toBeGreaterThan(team.y + team.height - 2);
+  near(team.x, person.x);
+  near(team.width, person.width);
   return b;
 }
 
-test('[REQ-029] [REQ-076] Jira and HubSpot enabled: KPI row, 1/3 + 2/3 split, person row and the table', async ({
+test('[REQ-029] [REQ-076] Jira and HubSpot enabled: KPI row, a full-width chart per team and per person, and the table', async ({
   page,
   browserName,
 }) => {
@@ -187,8 +220,14 @@ test('[REQ-029] [REQ-076] Jira and HubSpot enabled: KPI row, 1/3 + 2/3 split, pe
   await expect(async () => {
     b = await expectRows(page);
   }).toPass();
-  expect(b['Delivery health'].y).toBeGreaterThan(b['Hours per person'].y + b['Hours per person'].height - 2);
-  expect(b['Delivery health'].width).toBeGreaterThan(b['Hours'].width * 2.9);
+  expect(b['Delivery health per project'].y).toBeGreaterThan(b['Hours per person'].y + b['Hours per person'].height - 2);
+  near(b['Delivery health per project'].width, b['Hours per team'].width);
+  // Total hours only: no billable hours and no ratio on the overview (Tech Lead, 2026-12-15).
+  await expect(page.getByText(/billable/i)).toHaveCount(0);
+  // One period control, and no client filter: hours are not logged per client.
+  await expect(page.getByRole('group', { name: 'Period' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('combobox', { name: 'Clients' })).toHaveCount(0);
   await checkAxe(page);
   await saveScreens(page, 'aiad-325-overview');
 });
@@ -200,10 +239,10 @@ test('[REQ-029] [REQ-076] Jira not enabled: Delivery health is not in the page a
   test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
   await mockApi(page, ['moco', 'hubspot']);
   await page.goto('/dashboards/overview');
-  await expect(card(page, 'Billable ratio per person')).toBeVisible();
-  await expect(page.getByText('Delivery health')).toHaveCount(0);
+  await expect(card(page, 'Hours per person')).toBeVisible();
+  await expect(page.getByText('Delivery health per project')).toHaveCount(0);
   await expect(page.getByText('No data yet')).toHaveCount(0);
-  await expect(() => expectRows(page, ['Delivery health'])).toPass();
+  await expect(() => expectRows(page, ['Delivery health per project'])).toPass();
   await checkAxe(page);
   await saveScreens(page, 'aiad-325-overview-no-jira');
 });
@@ -215,33 +254,71 @@ test('[REQ-029] [REQ-076] Jira and HubSpot not enabled: Deals and Delivery healt
   test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
   await mockApi(page, ['moco']);
   await page.goto('/dashboards/overview');
-  await expect(card(page, 'Billable ratio per person')).toBeVisible();
-  await expect(page.getByText('Delivery health')).toHaveCount(0);
+  await expect(card(page, 'Hours per person')).toBeVisible();
+  await expect(page.getByText('Delivery health per project')).toHaveCount(0);
   await expect(page.getByText('Deals, all stages')).toHaveCount(0);
   await expect(page.getByText('No data yet')).toHaveCount(0);
-  await expect(() => expectRows(page, ['Deals, all stages', 'Delivery health'])).toPass();
+  await expect(() => expectRows(page, ['Deals, all stages', 'Delivery health per project'])).toPass();
   await checkAxe(page);
   await saveScreens(page, 'aiad-325-overview-no-jira-hubspot');
 });
 
-test('[REQ-029] the 1/3-width chart shows all 4 teams', async ({ page, browserName }) => {
+test('[REQ-029] the team chart takes the width of its card and shows every team by name', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'Chromium only');
-  // Known gap: EChart has a fixed 560 px canvas, so the card shows 2 of 4 teams. Follow-up AIAD-339 removes this test.fail().
-  test.fail();
   await mockApi(page, ['moco', 'jira', 'hubspot']);
   await page.goto('/dashboards/overview');
-  const chart = card(page, 'Billable ratio per team');
+  const chart = card(page, 'Hours per team');
   await expect(chart).toBeVisible();
+  const names = [...TEAMS, NO_TEAM];
   const visible = () =>
-    chart.evaluate((el, names) => {
+    chart.evaluate((el, expected) => {
       const edge = el.getBoundingClientRect().right;
-      return names.filter((n) =>
+      return expected.filter((n) =>
         Array.from(el.querySelectorAll('svg text')).some(
           (t) => t.textContent === n && t.getBoundingClientRect().right <= edge,
         ),
       ).length;
-    }, TEAMS);
-  await expect.poll(visible, { timeout: 2000 }).toBe(TEAMS.length);
+    }, names);
+  await expect.poll(visible, { timeout: 2000 }).toBe(names.length);
+  const share = () =>
+    chart.evaluate((el) => (el.querySelector('svg')?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width);
+  await expect.poll(share, { timeout: 2000 }).toBeGreaterThan(0.9);
+  // No ID shows in the chart.
+  await expect(chart.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0);
+});
+
+test('[REQ-027] [REQ-028] a period applies with one click, and a team opens its records with names and no IDs', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
+  const bodies = await mockApi(page, ['moco', 'jira', 'hubspot']);
+  await page.goto('/dashboards/overview');
+  await expect(card(page, 'Hours per team')).toBeVisible();
+  await expect.poll(() => bodies.length).toBeGreaterThan(0);
+  expect(bodies.at(-1)?.globalFilters).toEqual({});
+
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect
+    .poll(() => bodies.at(-1)?.globalFilters)
+    .toEqual({ dateFrom: expect.stringMatching(/^\d{4}-\d{2}-01$/), dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  await expect(page.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true');
+
+  // The keyboard path to a bar: the value buttons of the chart. "No team" has no ID, so no records.
+  await expect(page.getByRole('button', { name: `Show records for ${NO_TEAM}` })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show records for Platform' }).focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Records: Hours per team \u00b7 Platform' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('columnheader')).toHaveText(['Date', 'Person', 'Team', 'Project', 'Hours']);
+  await expect(panel.getByRole('cell', { name: '14 Dec 2026' }).first()).toBeVisible();
+  await expect(panel.getByRole('cell', { name: 'Grace Sample' })).toBeVisible();
+  await expect(panel.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0);
+  await checkAxe(page);
+  await saveScreens(page, 'aiad-325-overview-records');
 });
 
 for (const [name, handler] of [
@@ -255,7 +332,7 @@ for (const [name, handler] of [
     await expect(page.getByRole('heading', { level: 1, name: 'Management Overview' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Hours', exact: true })).toBeVisible();
     await expect(page.getByText('Deals, all stages')).toHaveCount(0);
-    await expect(page.getByText('Delivery health')).toHaveCount(0);
+    await expect(page.getByText('Delivery health per project')).toHaveCount(0);
     await expect(page.getByText('No data yet')).toHaveCount(0);
   });
 }

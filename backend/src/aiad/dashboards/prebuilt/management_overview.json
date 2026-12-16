@@ -10,20 +10,7 @@
         "dimensions": []
       },
       "layout": {
-        "w": 4,
-        "h": 2
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "kpi",
-      "title": "Billable ratio",
-      "query": {
-        "metric": "billable_ratio",
-        "dimensions": []
-      },
-      "layout": {
-        "w": 4,
+        "w": 6,
         "h": 2
       }
     },
@@ -36,23 +23,8 @@
         "dimensions": []
       },
       "layout": {
-        "w": 4,
+        "w": 6,
         "h": 2
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "bar",
-      "title": "Billable ratio per team",
-      "query": {
-        "metric": "billable_ratio",
-        "dimensions": [
-          "team"
-        ]
-      },
-      "layout": {
-        "w": 4,
-        "h": 6
       }
     },
     {
@@ -66,8 +38,8 @@
         ]
       },
       "layout": {
-        "w": 8,
-        "h": 6
+        "w": 12,
+        "h": 5
       }
     },
     {
@@ -81,36 +53,23 @@
         ]
       },
       "layout": {
-        "w": 6,
-        "h": 6
-      }
-    },
-    {
-      "spec_version": 1,
-      "type": "bar",
-      "title": "Billable ratio per person",
-      "query": {
-        "metric": "billable_ratio",
-        "dimensions": [
-          "person"
-        ]
-      },
-      "layout": {
-        "w": 6,
-        "h": 6
+        "w": 12,
+        "h": 5
       }
     },
     {
       "spec_version": 1,
       "type": "table",
-      "title": "Delivery health",
+      "title": "Delivery health per project",
       "query": {
         "metric": "delivery_health",
-        "dimensions": []
+        "dimensions": [
+          "project"
+        ]
       },
       "layout": {
         "w": 12,
-        "h": 3
+        "h": 5
       }
     }
   ]

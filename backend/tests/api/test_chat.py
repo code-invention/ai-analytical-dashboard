@@ -125,7 +125,7 @@ async def test_req036_sources_event_comes_before_done(db: str) -> None:  # noqa:
 
     events = parse(response.text)
     assert [name for name, _ in events] == ["status", "token", "sources", "done"]
-    assert events[2][1]["sources"]["metrics"][0]["version"] == 3
+    assert events[2][1]["sources"]["metrics"] == [{"key": "hours"}]
 
 
 @pytest.mark.req("REQ-036")

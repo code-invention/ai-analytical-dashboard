@@ -60,7 +60,7 @@ const STATES = [
   [
     "no-project",
     { ...base, teamos: { status: "ok", projects: [] } },
-    "TeamOS projects",
+    "Projects",
   ],
   [
     "unlinked",
@@ -69,7 +69,7 @@ const STATES = [
       links: base.links.slice(0, 1),
       teamos: { status: "no_linked_record" },
     },
-    "TeamOS projects",
+    "Projects",
   ],
 ] as const;
 
@@ -107,7 +107,6 @@ for (const [label, viewport, scale] of [
       await page.goto("/clients/c1");
       const target = page.getByRole("region", { name: region, exact: true });
       await expect(target).toBeVisible();
-      await expect(page.getByRole("img", { name: /Bar chart/ })).toBeVisible();
       // The full page at 1280 and 1536 px; at 200% zoom the viewport shows the part under test.
       if (label === "200pct") await target.scrollIntoViewIfNeeded();
       await page.screenshot({
@@ -119,7 +118,7 @@ for (const [label, viewport, scale] of [
   }
 }
 
-test("[REQ-030] [REQ-076] the Projects section follows the hours chart, and the other states have none", async ({
+test("[REQ-030] [REQ-076] the Projects section follows the client header, and the other states show no project card", async ({
   page,
   browserName,
 }) => {
@@ -127,21 +126,21 @@ test("[REQ-030] [REQ-076] the Projects section follows the hours chart, and the 
   await page.goto("/clients/c1");
   const section = page.getByRole("region", { name: "Projects", exact: true });
   await expect(section.getByRole("heading", { level: 3 })).toHaveCount(2);
-  const chart = await page
-    .getByRole("img", { name: /Bar chart/ })
+  const header = await page
+    .getByRole("group", { name: "Key figures" })
     .boundingBox();
   const box = await section.boundingBox();
-  expect(box!.y).toBeGreaterThan(chart!.y + chart!.height);
+  expect(box!.y).toBeGreaterThan(header!.y + header!.height);
   if (browserName !== "firefox") await checkAxe(page);
   for (const [, body] of STATES.slice(1)) {
     await page.unroute("**/api/clients/c1/360");
     await mockApi(page, body);
     await page.goto("/clients/c1");
+    const empty = page.getByRole("region", { name: "Projects", exact: true });
+    await expect(empty).toBeVisible();
+    // The only heading that the empty state may add is "No linked record": no project card shows.
     await expect(
-      page.getByRole("region", { name: "TeamOS projects" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Projects", exact: true }),
+      empty.getByRole("heading", { level: 3 }).filter({ hasNotText: "No linked record" }),
     ).toHaveCount(0);
   }
 });

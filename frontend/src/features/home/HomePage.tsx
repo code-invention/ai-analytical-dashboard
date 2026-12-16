@@ -1,34 +1,16 @@
 import type { ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Database, LayoutDashboard, MessageSquare, PieChart } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, PieChart } from 'lucide-react';
 import { useMe, hasNoAccess } from '@/api/me';
-import { useFreshness, type SourceFreshness } from '@/api/freshness';
 import { useDashboards } from '@/features/dashboards/api';
 import { useSessions } from '@/features/chat/api';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Card, CardHeader } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { checkSkeleton } from '@/lib/skeleton';
-import { strings } from '@/strings';
 import { homeStrings as s } from './strings';
 
-const DAY = 24 * 3600 * 1000;
 const LIST_SIZE = 5;
-
-// Relative under 7 days, absolute after (design system content rules).
-export function relativeTime(iso: string, now = Date.now()): string {
-  const time = new Date(iso).getTime();
-  if (Number.isNaN(time)) return '';
-  const diff = Math.max(0, now - time);
-  if (diff >= 7 * DAY) return new Date(time).toLocaleDateString('en-GB');
-  if (diff < 60_000) return s.justNow;
-  if (diff < 3600_000) return s.minutesAgo(Math.floor(diff / 60_000));
-  if (diff < DAY) return s.hoursAgo(Math.floor(diff / 3600_000));
-  return s.daysAgo(Math.floor(diff / DAY));
-}
 
 type StartTo = '/dashboards/overview' | '/dashboards' | '/chat';
 
@@ -47,48 +29,6 @@ function StartCard({ icon, title, text, to }: { icon: ReactNode; title: string; 
         </Link>
       </h2>
       <p className="mt-1 text-body text-text-secondary">{text}</p>
-    </Card>
-  );
-}
-
-function sourceBadge(item: SourceFreshness) {
-  if (item.status === 'failed') return <Badge status="error">{s.failed}</Badge>;
-  if (item.status === 'stale') return <Badge status="warning">{s.stale}</Badge>;
-  if (item.status === 'not_connected' || !item.lastSuccessAt) return <Badge status="neutral">{s.never}</Badge>;
-  return <Badge status="success">{s.fresh}</Badge>;
-}
-
-function FreshnessCard() {
-  const { data, isError, isPending } = useFreshness();
-  const rows = Array.isArray(data) ? data : [];
-  return (
-    <Card>
-      <CardHeader title={s.freshnessTitle} meta={s.freshnessMeta} headingLevel={2} />
-      {isError ? (
-        <p role="status" className="text-body text-text-secondary">
-          {s.freshnessLoadFailed}
-        </p>
-      ) : isPending ? (
-        <p role="status" className="text-body text-text-secondary">
-          {s.loading}
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="text-body text-text-secondary">{s.freshnessEmpty}</p>
-      ) : (
-        <ul className="divide-y divide-border-default">
-          {rows.map((item) => (
-            <li key={item.source} className="flex items-center justify-between gap-4 py-2">
-              <span className="text-label text-text-primary capitalize">{item.source}</span>
-              <span className="flex items-center gap-3">
-                {item.lastSuccessAt && (
-                  <span className="text-caption text-text-muted">{s.lastSync(relativeTime(item.lastSuccessAt))}</span>
-                )}
-                {sourceBadge(item)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </Card>
   );
 }
@@ -210,13 +150,6 @@ export function HomePage() {
   const me = useMe();
   const user = me.data && !hasNoAccess(me.data) ? me.data : null;
   const isManagement = !!user?.roles.includes('management');
-  const canSeeFreshness = isManagement || !!user?.roles.includes('admin');
-  const check = useQuery({
-    queryKey: ['skeleton'],
-    queryFn: checkSkeleton,
-    retry: false,
-  });
-  const dbStatus = check.isPending ? strings.dbChecking : check.isError ? strings.dbDown : strings.dbOk;
   const firstName = user?.name?.trim().split(/\s+/)[0];
 
   return (
@@ -239,16 +172,7 @@ export function HomePage() {
         />
         <StartCard icon={<MessageSquare className="size-5" />} title={s.askTitle} text={s.askText} to="/chat" />
       </section>
-      {canSeeFreshness && (
-        <div className="mt-6">
-          <FreshnessCard />
-        </div>
-      )}
       {isManagement && <RecentCards />}
-      <p role="status" className="mt-6 flex items-center gap-2 text-caption text-text-muted">
-        <Database aria-hidden="true" className="size-4" />
-        <span>{s.systemStatus}:</span> <span>{dbStatus}</span>
-      </p>
     </div>
   );
 }

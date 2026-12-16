@@ -31,28 +31,8 @@ async function mockApi(page: Page) {
   await page.route('**/api/metrics', (route) =>
     route.fulfill({
       json: [
-        {
-          key: 'billable_ratio',
-          definition_status: 'approved',
-          version: 2,
-          definitionText: 'Billable hours divided by booked hours.',
-          approvedBy: 'u2',
-          approverName: 'Grace Hopper',
-          approvedAt: '2026-11-20T09:00:00Z',
-          latestVersion: 2,
-          pendingDraft: false,
-        },
-        {
-          key: 'utilization',
-          definition_status: 'draft',
-          version: null,
-          definitionText: null,
-          approvedBy: null,
-          approverName: null,
-          approvedAt: null,
-          latestVersion: 1,
-          pendingDraft: true,
-        },
+        { key: 'hours', title: 'Hours', source: 'moco', definitionText: 'All hours that people logged in MOCO.' },
+        { key: 'pipeline', title: 'Deals', source: 'hubspot', definitionText: 'The number of all HubSpot deals.' },
       ],
     }),
   );
@@ -67,7 +47,6 @@ test('[REQ-083] [REQ-076] Home sits in the app shell', async ({ page }) => {
     'aria-current',
     'page',
   );
-  await expect(page.getByRole('region', { name: 'Data freshness' })).toBeVisible();
   await checkAxe(page);
   await saveScreens(page, 'aiad-313-home');
 });

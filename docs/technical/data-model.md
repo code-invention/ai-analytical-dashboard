@@ -77,7 +77,7 @@ Functions that write `core` on behalf of an Admin are in section 7.
 | `app.connector_credential` | Encrypted source access (`kind` `api_key` or `oauth`). | 0011 | No (encrypted secret) |
 | `app.outbox_event` | Events written with each data change, read by the dispatcher. | 0012 | No (IDs and event type only) |
 | `app.excluded_page` | TeamOS pages that the sync skips. | 0013 | Yes (`title`, may name a person) |
-| `app.metric_definition` | Metric versions with status and approver. | 0016 | Yes (approver and creator names) |
+| `app.metric_definition` | Metric versions with status and approver. Not used since 2026-12-15: the definitions ship with the code. | 0016 | Yes (approver and creator names) |
 | `app.audit_event` | One row per AI step, admin change and similar action. | 0025 | Yes (user, input summary with question text) |
 | `app.dashboard` | Dashboards (title, owner). | 0026 | Yes (`title`, may name a person; owner linked to a user) |
 | `app.dashboard_share` | Dashboard shares with Management users. | 0026 | Yes (`user_id`, linked to a user) |
@@ -113,9 +113,10 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.agg_issue_daily` | Aggregate table | Issue counts per project and day. | 0023 |
 | `curated.v_utilization` | View | Utilization per person. | 0014 |
 | `curated.v_billable_ratio` | View | Billable ratio. | 0014 |
+| `curated.v_hours_daily` | View | Hours per day and per person, team, client or project, with the name of each value. The widget queries read this view. | 0059 |
 | `curated.v_budget_burn` | View | Budget burn per project. | 0014 |
 | `curated.v_pipeline` | View | Pipeline (deals). | 0023 |
-| `curated.v_delivery_health` | View | Delivery health per project. | 0023 |
+| `curated.v_delivery_health` | View | Delivery health per project, with the name of the project. | 0023, 0060 |
 | `curated.v_entity_name` | View | Person name and ID, read by `resolve_entity`. | 0031, 0036 |
 | `curated.v_knowledge_chunk` | View | Chunks, read by `search_knowledge`. | 0022 |
 | `curated.v_client_360_link` | View | Confirmed source links of a client. | 0032 |
@@ -123,7 +124,7 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_client_360_deal` | View | Deals of a client. | 0032 |
 | `curated.v_client_360_delivery` | View | Delivery data of a client. | 0032 |
 | `curated.v_client_360_teamos` | View | TeamOS project details of a client. | 0032, 0039, 0043 to 0045 |
-| `curated.v_drill_time_entry` | View | Records behind a widget value. | 0050 |
+| `curated.v_drill_time_entry` | View | Records behind a widget value, with the names of the person, the teams and the project. | 0050, 0059 |
 | `curated.v_drill_issue` | View | Records behind a widget value. | 0050 |
 | `curated.v_drill_deal` | View | Records behind a widget value. | 0050 |
 | `curated.v_dataset` | View | Dataset name, upload date, mapping and row count. | 0053 |

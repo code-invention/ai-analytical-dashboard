@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
+import { fileSize } from './UploadStep';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,9 +28,13 @@ interface Plan {
   upload?: { status: number; body?: unknown };
   proposal?: { status: number; body?: unknown };
   confirm?: { status: number; body?: unknown }[];
+  datasets?: unknown[] | 'fail';
 }
 
-function setup(plan: Plan = {}) {
+const saved = { id: 'd1', name: 'orders (11111111)', uploadedAt: '2026-12-09T10:00:00Z', rowCount: 1042, columns: [{ name: 'order_id', type: 'integer' }, { name: 'total', type: 'number' }] };
+
+// The upload is a card of the Data sources page; `open` starts the three steps.
+async function setup(plan: Plan = {}, open = true) {
   const confirms: { columns: Record<string, unknown>[] }[] = [];
   let uploads = 0;
   const confirmReplies = [...(plan.confirm ?? [])];
@@ -40,6 +45,8 @@ function setup(plan: Plan = {}) {
     }
     if (path === '/api/freshness') return Response.json([]);
     if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+    if (path === '/api/admin/connectors') return Response.json([]);
+    if (path === '/api/datasets') return plan.datasets === 'fail' ? new Response(null, { status: 500 }) : Response.json(plan.datasets ?? []);
     if (path === '/api/uploads') {
       uploads += 1;
       const r = plan.upload ?? { status: 201, body: { id: UPLOAD_ID, fileName: 'orders.csv', sizeBytes: 10, status: 'received' } };
@@ -57,20 +64,21 @@ function setup(plan: Plan = {}) {
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal('fetch', fetchMock);
-  const router = makeRouter(createMemoryHistory({ initialEntries: ['/uploads'] }));
+  const router = makeRouter(createMemoryHistory({ initialEntries: ['/admin/data-sources'] }));
   const view = render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  if (open) await userEvent.click(await screen.findByRole('button', { name: 'Upload a file' }));
   return { confirms, uploads: () => uploads, ...view };
 }
 
 const csv = (name = 'orders.csv') => new File(['a,b\n1,2\n'], name, { type: 'text/csv' });
 
 async function toMapping(plan?: Plan) {
-  const ctx = setup(plan);
-  const input = await screen.findByLabelText('CSV or XLSX file');
+  const ctx = await setup(plan);
+  const input = await screen.findByLabelText('Browse files');
   await userEvent.upload(input, csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   await screen.findByRole('heading', { name: 'Check the columns' });
@@ -78,8 +86,8 @@ async function toMapping(plan?: Plan) {
 }
 
 it('[REQ-046] a file over 20 MB shows a clear message in the browser and no upload starts', async () => {
-  const ctx = setup();
-  const input = await screen.findByLabelText('CSV or XLSX file');
+  const ctx = await setup();
+  const input = await screen.findByLabelText('Browse files');
   const big = csv('big.csv');
   Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
   await userEvent.upload(input, big);
@@ -90,36 +98,36 @@ it('[REQ-046] a file over 20 MB shows a clear message in the browser and no uplo
 });
 
 it('[REQ-046] a wrong file type shows a clear message in the browser', async () => {
-  setup();
-  const input = await screen.findByLabelText('CSV or XLSX file');
+  await setup();
+  const input = await screen.findByLabelText('Browse files');
   await userEvent.upload(input, new File(['x'], 'notes.pdf', { type: 'application/pdf' }), { applyAccept: false });
   expect(await screen.findByText(/not supported/)).toBeInTheDocument();
 });
 
 it('[REQ-046] the API answer 413 shows the too-large message', async () => {
-  setup({ upload: { status: 413, body: { detail: 'x' } } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await setup({ upload: { status: 413, body: { detail: 'x' } } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText(/larger than the 20 MB limit/)).toBeInTheDocument();
-  expect(screen.getByLabelText('CSV or XLSX file')).toHaveFocus();
+  expect(screen.getByLabelText('Browse files')).toHaveFocus();
 });
 
 it('[REQ-046] the API answer 415 shows the wrong-type message', async () => {
-  setup({ upload: { status: 415, body: {} } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await setup({ upload: { status: 415, body: {} } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText(/not supported/)).toBeInTheDocument();
 });
 
 it('[REQ-046] the API answer 422 and a server error give a message', async () => {
-  setup({ upload: { status: 422, body: {} } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await setup({ upload: { status: 422, body: {} } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText(/could not read the file/)).toBeInTheDocument();
 });
 
 it('[REQ-046] the upload button without a file asks for a file', async () => {
-  setup();
+  await setup();
   await userEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('Choose a file first.')).toBeInTheDocument();
 });
@@ -222,12 +230,12 @@ it('[REQ-047] a 409 on confirm shows a message with a way back to the upload ste
   // [REQ-076] the focus is on the heading of the step, not on the body.
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Check the columns' })).toHaveFocus());
   await userEvent.click(screen.getByRole('button', { name: 'Back to the upload step' }));
-  expect(await screen.findByLabelText('CSV or XLSX file')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Browse files')).toBeInTheDocument();
 });
 
 it('[REQ-047] a 404 on the proposal shows a message with a way back', async () => {
-  const ctx = setup({ proposal: { status: 404, body: {} } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  const ctx = await setup({ proposal: { status: 404, body: {} } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('This upload was not found')).toBeInTheDocument();
   // [REQ-076] the focus is on the heading of the step, as in the 409 case.
@@ -236,18 +244,18 @@ it('[REQ-047] a 404 on the proposal shows a message with a way back', async () =
 });
 
 it('[REQ-047] a failed proposal (5xx) shows Retry and a way back to the upload step', async () => {
-  setup({ proposal: { status: 500, body: {} } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await setup({ proposal: { status: 500, body: {} } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('Could not load the proposed mapping')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Back to the upload step' }));
-  expect(await screen.findByLabelText('CSV or XLSX file')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Browse files')).toBeInTheDocument();
 });
 
 it('[REQ-047] an unreadable file (422 on the proposal) shows the server detail and only the way back, no Retry', async () => {
-  setup({ proposal: { status: 422, body: { detail: 'The file has no header row.' } } });
-  await userEvent.upload(await screen.findByLabelText('CSV or XLSX file'), csv());
+  await setup({ proposal: { status: 422, body: { detail: 'The file has no header row.' } } });
+  await userEvent.upload(await screen.findByLabelText('Browse files'), csv());
   await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   expect(await screen.findByText('The file has no header row.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
@@ -265,17 +273,73 @@ it('[REQ-047] a failed confirm without a field shows the generic message', async
   expect(await screen.findByText('Could not save the mapping. Try again.')).toBeInTheDocument();
 });
 
-it('[REQ-047] the upload entry shows to a Management user and the page to nobody else', async () => {
-  setup({ roles: ['viewer'] });
-  expect(await screen.findByText('Only Management users can upload data.')).toBeInTheDocument();
-  expect(screen.queryByLabelText('CSV or XLSX file')).not.toBeInTheDocument();
+it('[REQ-047] the upload shows to a Management user only, and the page to an Admin or a Management user', async () => {
+  const viewer = await setup({ roles: ['viewer'] }, false);
+  expect(await screen.findByText('Only Admins and Management users can open this page.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Upload a file' })).not.toBeInTheDocument();
+  viewer.unmount();
+  await setup({ roles: ['admin'] }, false);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Data sources' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Map clients' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Upload a file' })).not.toBeInTheDocument();
 });
 
-it('[REQ-047] the navigation shows Upload data to Management only', async () => {
-  const { unmount } = setup();
-  expect(await screen.findByRole('link', { name: 'Upload data' })).toBeInTheDocument();
-  unmount();
-  setup({ roles: ['admin'] });
-  await screen.findByText('Only Management users can upload data.');
+it('[REQ-047] a Management user without the Admin role gets the upload card and no connector part', async () => {
+  await setup({}, false);
+  expect(await screen.findByRole('heading', { level: 2, name: 'Uploaded files' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Data sources' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Upload data' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Map clients' })).not.toBeInTheDocument();
+  expect((await axe(document.body)).violations).toEqual([]);
+});
+
+it('[REQ-048] the card lists each dataset with its rows, columns and upload time', async () => {
+  await setup({ datasets: [saved] }, false);
+  const row = within(await screen.findByRole('table', { name: 'Datasets from uploaded files' })).getByRole('row', { name: /orders \(11111111\)/ });
+  expect(within(row).getByText('1,042')).toBeInTheDocument();
+  expect(within(row).getByText('2')).toBeInTheDocument();
+  expect(within(row).getByText('9 Dec 2026, 11:00')).toBeInTheDocument();
+});
+
+it('[REQ-048] the card tells a user without a dataset how to start, and a failed load offers a retry', async () => {
+  const empty = await setup({}, false);
+  expect(await screen.findByRole('heading', { name: 'No uploaded files yet' })).toBeInTheDocument();
+  empty.unmount();
+  await setup({ datasets: 'fail' }, false);
+  expect(await screen.findByText('Could not load the datasets.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+});
+
+it('[REQ-046] a chosen file shows with its name and size, and Remove clears it', async () => {
+  await setup();
+  await userEvent.upload(screen.getByLabelText('Browse files'), csv());
+  expect(screen.getByText('orders.csv')).toBeInTheDocument();
+  expect(screen.getByText('8 B')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Remove orders.csv' }));
+  expect(screen.queryByText('orders.csv')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Browse files')).toHaveFocus();
+});
+
+it('[REQ-046] a file dropped on the zone is chosen, and a dropped wrong type shows the message', async () => {
+  await setup();
+  const zone = screen.getByText('Drag a CSV or XLSX file here').closest('[class*="border-dashed"]') as HTMLElement;
+  fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
+  expect(zone).toHaveAttribute('data-dragging', 'true');
+  fireEvent.drop(zone, { dataTransfer: { files: [csv('dropped.csv')] } });
+  expect(zone).not.toHaveAttribute('data-dragging');
+  expect(await screen.findByText('dropped.csv')).toBeInTheDocument();
+  fireEvent.drop(zone, { dataTransfer: { files: [new File(['x'], 'notes.pdf')] } });
+  expect(await screen.findByText(/not supported/)).toBeInTheDocument();
+});
+
+it('[REQ-076] Cancel closes the steps and gives the focus back to the button', async () => {
+  await setup();
+  expect(screen.getByRole('heading', { name: 'Choose a file' })).toHaveFocus();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('heading', { name: 'Choose a file' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Upload a file' })).toHaveFocus();
+});
+
+it('formats a file size', () => {
+  expect([fileSize(512), fileSize(2048), fileSize(5 * 1024 * 1024)]).toEqual(['512 B', '2.0 KB', '5.0 MB']);
 });

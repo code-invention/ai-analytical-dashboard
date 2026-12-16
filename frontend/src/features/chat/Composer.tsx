@@ -53,7 +53,7 @@ export function Composer({ streaming, showSuggestions, onSend }: Props) {
       )}
       <form
         onSubmit={submit}
-        className="flex flex-col gap-2 rounded-lg border border-border-control bg-bg-surface p-3 shadow-xs focus-within:border-action-primary focus-within:ring-4 focus-within:ring-bg-brand-subtle"
+        className="flex flex-col gap-2 rounded-xl border border-border-control bg-bg-surface py-3 pl-4 pr-3 shadow-xs focus-within:border-action-primary focus-within:ring-4 focus-within:ring-bg-brand-subtle"
       >
         <label htmlFor="chat-input" className="sr-only">
           {s.inputLabel}
@@ -61,20 +61,21 @@ export function Composer({ streaming, showSuggestions, onSend }: Props) {
         <textarea
           id="chat-input"
           ref={input}
-          rows={3}
+          rows={2}
           maxLength={MAX}
+          placeholder={s.placeholder}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
-          className="resize-none bg-transparent text-body outline-none"
+          className="resize-none bg-transparent text-body outline-none placeholder:text-text-muted"
         />
         <div className="flex items-center justify-end gap-3">
-          <span className="text-caption text-text-muted">{s.count(draft.length, MAX)}</span>
+          <span className="font-mono text-caption text-text-muted">{s.count(draft.length, MAX)}</span>
           <button
             type="submit"
             aria-label={s.sendMessage}
             disabled={!ready}
-            className="flex size-8 items-center justify-center rounded-md bg-action-primary text-text-on-brand hover:bg-action-primary-hover disabled:cursor-not-allowed disabled:bg-bg-muted disabled:text-text-disabled"
+            className="flex size-9 items-center justify-center rounded-md bg-action-primary text-text-on-brand hover:bg-action-primary-hover disabled:cursor-not-allowed disabled:bg-bg-muted disabled:text-text-disabled"
           >
             <ArrowUp aria-hidden="true" className="size-4" />
           </button>

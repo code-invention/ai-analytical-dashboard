@@ -1,12 +1,12 @@
-"""Agent tool `get_metric`: one approved metric with definition version and freshness.
+"""Agent tool `get_metric`: one metric with the freshness of its sources.
 
 REQ-037, REQ-036, REQ-019 (ADR-006). The query comes from the widget query compiler, so the
 agent can ask for no metric, dimension or filter the dashboards cannot. The rows are read as
 `aiad_ai` inside the caller's tenant transaction, so RLS decides which rows exist. No argument
 names a tenant or a user: the server fixes both when it builds the tool.
 
-`aiad_ai` cannot read `app.metric_definition` or `app.sync_run`; the version and freshness
-lookups run first, as `aiad_app` with the user's roles.
+`aiad_ai` cannot read `app.sync_run`; the freshness lookup runs first, as `aiad_app` with the
+user's roles.
 """
 
 from collections.abc import Callable
@@ -22,17 +22,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.api.freshness import _SOURCES, classify
 from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics import definitions
 from aiad.metrics.compiler import METRICS, CompileError, compile_query
 
 OpenSession = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 DESCRIPTION = (
-    "Read one approved metric (hours, billable_ratio) per month, optionally grouped by one"
-    " dimension (person, team, client, project) and limited by dimension ids (when the user gives a"
-    " name, get the id from resolve_entity first). Returns the rows,"
-    " the definition version and status (a draft definition must be labelled as such) and the"
-    " freshness of each source. period is YYYY-MM or YYYY-MM/YYYY-MM."
+    "Read one metric (hours = all hours logged, billable_ratio), optionally grouped by"
+    " one dimension (person, team, client, project) and limited by dimension ids (when the user"
+    " gives a name, get the id from resolve_entity first). A grouped row starts with the name of"
+    " the dimension value and ends with its id. Returns the rows and the freshness of each"
+    " source. period is YYYY-MM or YYYY-MM/YYYY-MM."
 )
 
 
@@ -91,9 +90,6 @@ async def get_metric(
         return {"error": f"Query not allowed: {error}"}
 
     definition = METRICS[compiled.metric]
-    key = definition.definition_key
-    versions = await definitions.list_versions(session, tenant_id, key) if key else []
-    summary = definitions.summarize(key or compiled.metric, versions)
     freshness = await _freshness(session, tenant_id, definition.sources, now or datetime.now(UTC))
 
     # The savepoint undoes the role switch if the query fails and the caller keeps the session.
@@ -101,13 +97,13 @@ async def get_metric(
         await session.execute(text("SET LOCAL ROLE aiad_ai"))
         rows = (await session.execute(text(compiled.sql), compiled.params)).all()
         await session.execute(text("RESET ROLE"))
+    columns = list(compiled.columns)
+    if compiled.row_key:
+        columns.append({"name": f"{columns[0]['name']}_id", "type": "uuid"})
     return {
         "metric": compiled.metric,
-        "columns": compiled.columns,
+        "columns": columns,
         "rows": jsonable_encoder([list(r) for r in rows]),
-        "definitionVersion": summary["version"],
-        "definitionStatus": summary["definition_status"],
-        "draftDefinition": summary["definition_status"] != definitions.APPROVED,
         "freshness": freshness,
         "filterNotes": compiled.notes,
     }

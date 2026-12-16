@@ -66,14 +66,8 @@ class _Collector:
         if isinstance(metric, dict):
             self.metrics.append(metric)
         elif isinstance(metric, str):
-            # `get_metric` returns the key and the definition fields at the top level.
-            self.metrics.append(
-                {
-                    "key": metric,
-                    "version": result.get("definitionVersion"),
-                    "draft": result.get("draftDefinition") is True,
-                }
-            )
+            # `get_metric` returns the key at the top level.
+            self.metrics.append({"key": metric})
         if isinstance(result.get("freshness"), list):
             self.freshness.extend(result["freshness"])
 

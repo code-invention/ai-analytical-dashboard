@@ -1,0 +1,136 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useFreshness } from '@/api/freshness';
+import { Button } from '@/components/ui/button';
+import { dashboardStrings as s } from '@/strings';
+import { useDashboards, useStartDashboard } from './api';
+import { availableCatalog, CATALOG_SOURCES } from './catalog';
+import { Dialog } from './Dialog';
+import { catalogStrings as cs, listStrings as l } from './strings';
+
+type Start = 'copy' | 'widgets';
+
+// A new dashboard never starts as an empty form (Tech Lead, 2026-12-15): it starts as a copy of
+// the Management Overview or with ready widgets, so it shows live data at once.
+export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
+  const start = useStartDashboard();
+  const navigate = useNavigate();
+  const list = useDashboards();
+  const freshness = useFreshness();
+  // The system dashboard, found by flag and title as on the overview page.
+  const overview = list.data?.find((d) => d.prebuilt && d.title === s.overviewTitle);
+  const items = availableCatalog(freshness);
+  const [title, setTitle] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [choice, setChoice] = useState<Start | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const mode: Start = choice ?? (overview ? 'copy' : 'widgets');
+  const error = missing ? l.titleRequired : start.isError ? l.createFailed : null;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = title.trim();
+    setMissing(!trimmed);
+    if (!trimmed) return;
+    start.mutate(
+      {
+        title: trimmed,
+        start:
+          mode === 'copy' && overview
+            ? { kind: 'copy', sourceId: overview.id }
+            : { kind: 'widgets', specs: items.filter((i) => picked.includes(i.id)).map((i) => i.spec) },
+      },
+      { onSuccess: (d) => navigate({ to: '/dashboards/$id', params: { id: d.id } }) },
+    );
+  }
+
+  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((p) => p !== id) : [...now, id]));
+  const option = (value: Start, label: string, hint: string) => (
+    <div className="flex items-start gap-2">
+      <input
+        type="radio"
+        id={`dashboard-start-${value}`}
+        name="dashboard-start"
+        checked={mode === value}
+        aria-describedby={`dashboard-start-${value}-hint`}
+        onChange={() => setChoice(value)}
+        className="mt-1"
+      />
+      <div>
+        <label htmlFor={`dashboard-start-${value}`} className="block text-body text-text-primary">
+          {label}
+        </label>
+        <p id={`dashboard-start-${value}-hint`} className="text-caption text-text-muted">
+          {hint}
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <Dialog title={l.dialogTitle} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <div>
+          <label htmlFor="dashboard-title" className="text-label text-text-primary">
+            {l.titleLabel}
+          </label>
+          <input
+            id="dashboard-title"
+            required
+            maxLength={200}
+            value={title}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'dashboard-title-error' : undefined}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setMissing(false);
+            }}
+            className={`mt-1 block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
+              error ? 'border-error' : 'border-border-control hover:border-border-strong'
+            }`}
+          />
+          {error && (
+            <p id="dashboard-title-error" role="alert" className="mt-1 text-caption text-error-fg">
+              {error}
+            </p>
+          )}
+        </div>
+        <fieldset>
+          <legend className="text-label text-text-primary">{l.startLegend}</legend>
+          <div className="mt-2 space-y-3">
+            {overview && option('copy', l.startCopy, l.startCopyHint)}
+            {option('widgets', l.startWidgets, l.startWidgetsHint)}
+            {mode === 'widgets' && (
+              <div className="ml-6 space-y-3">
+                {CATALOG_SOURCES.map((source) => {
+                  const group = items.filter((i) => i.source === source);
+                  if (group.length === 0) return null;
+                  return (
+                    <fieldset key={source}>
+                      <legend className="font-mono text-caption uppercase text-text-muted">{cs.sources[source]}</legend>
+                      {group.map((item) => (
+                        <label key={item.id} className="mt-1.5 flex items-center gap-2 text-body text-text-primary">
+                          <input type="checkbox" checked={picked.includes(item.id)} onChange={() => toggle(item.id)} />
+                          {item.spec.title}
+                          <span className="text-caption text-text-muted">{s.types[item.spec.type]}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </fieldset>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {s.cancel}
+          </Button>
+          <Button type="submit" loading={start.isPending}>
+            {s.create}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

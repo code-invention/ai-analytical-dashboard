@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
@@ -25,6 +25,7 @@ function stubApi(
   options: {
     messageStatus?: number;
     queryStatus?: number;
+    createStatus?: number;
     history?: { role: string; text: string; sources?: unknown }[];
   } = {},
 ) {
@@ -49,7 +50,8 @@ function stubApi(
           options.queryStatus ?? 200,
         );
       if (path === '/api/chat/sessions' && method === 'GET') return json(sessions);
-      if (path === '/api/chat/sessions' && method === 'POST') return json({ ...sessions[1], id: 's3' }, 201);
+      if (path === '/api/chat/sessions' && method === 'POST')
+        return json({ ...sessions[1], id: 's3' }, options.createStatus ?? 201);
       if (path.endsWith('/messages')) {
         const status = options.messageStatus ?? 200;
         return { ok: status < 400, status, body: status < 400 ? stream : null };
@@ -147,9 +149,8 @@ describe('chat panel', () => {
     await user.type(input, 'Utilization{Enter}');
     api
       .controller()
-      .enqueue(frame({ event: 'sources', sources: { metrics: [{ key: 'utilization', version: '2', draft: true }] } }));
-    expect(await screen.findByText('utilization v2')).toBeInTheDocument();
-    expect(screen.getByText('draft')).toBeInTheDocument();
+      .enqueue(frame({ event: 'sources', sources: { metrics: [{ key: 'utilization' }] } }));
+    expect(await screen.findByText('utilization')).toBeInTheDocument();
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
   });
@@ -240,7 +241,7 @@ describe('chat panel', () => {
         {
           role: 'assistant',
           text: 'Utilization is 70%.',
-          sources: { metrics: [{ key: 'utilization', version: 2, draft: false }], toolCalls: ['get_metric'] },
+          sources: { metrics: [{ key: 'utilization' }], toolCalls: ['get_metric'] },
         },
         { role: 'user', text: 'Thanks' },
         { role: 'assistant', text: 'You are welcome.' },
@@ -248,24 +249,115 @@ describe('chat panel', () => {
     });
     const user = userEvent.setup();
     await openSession(user);
-    expect(await screen.findByText('utilization v2')).toBeInTheDocument();
+    expect(await screen.findByText('utilization')).toBeInTheDocument();
     expect(screen.getAllByText('Sources')).toHaveLength(1);
   });
 
-  it('[REQ-040] starts a new session', async () => {
-    const api = stubApi();
-    const user = userEvent.setup();
+  const openPanel = () =>
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ChatPanel />
       </QueryClientProvider>,
     );
-    await user.click((await screen.findAllByRole('button', { name: 'New conversation' }))[0]!);
-    expect(await screen.findByRole('textbox', { name: 'Your question' })).toBeInTheDocument();
-    expect(api.calls).toContainEqual({
-      path: '/api/chat/sessions',
-      method: 'POST',
-    });
+  const posts = (api: ReturnType<typeof stubApi>) => api.calls.filter((c) => c.method === 'POST').map((c) => c.path);
+
+  it('[REQ-040] opens on a new conversation with the welcome text and the question box', async () => {
+    const api = stubApi();
+    openPanel();
+    expect(screen.getByRole('heading', { level: 2, name: 'New conversation' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ask about your data' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your question' })).toHaveAttribute(
+      'placeholder',
+      'Ask a question about your data',
+    );
+    expect(await screen.findByRole('button', { name: 'Utilization last month' })).toBeInTheDocument();
+    expect(posts(api)).toEqual([]); // no session on the server before the first question
+  });
+
+  it('[REQ-040] starts the session when the user sends the first question, and names it after the question', async () => {
+    const api = stubApi();
+    const user = userEvent.setup();
+    openPanel();
+    await user.type(screen.getByRole('textbox', { name: 'Your question' }), 'Hours per team?{Enter}');
+    await waitFor(() => expect(posts(api)).toEqual(['/api/chat/sessions', '/api/chat/sessions/s3/messages']));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hours per team?' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ask about your data' })).not.toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'token', text: 'Alpha leads.' }));
+    expect(await screen.findByText('Alpha leads.')).toBeInTheDocument();
+    api.controller().enqueue(frame({ event: 'done' }));
+    api.controller().close();
+
+    // A second question goes to the same session.
+    const input = screen.getByRole('textbox', { name: 'Your question' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled());
+    await user.type(input, 'And per person?{Enter}');
+    await waitFor(() =>
+      expect(posts(api)).toEqual([
+        '/api/chat/sessions',
+        '/api/chat/sessions/s3/messages',
+        '/api/chat/sessions/s3/messages',
+      ]),
+    );
+  });
+
+  it('[REQ-040] the New conversation button opens an empty conversation and starts no session', async () => {
+    const api = stubApi({ history: [{ role: 'user', text: 'Earlier question' }] });
+    const user = userEvent.setup();
+    await openSession(user);
+    expect(await screen.findByText('Earlier question')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(screen.queryByText('Earlier question')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ask about your data' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Utilization last month' })).not.toHaveAttribute('aria-current');
+    expect(posts(api)).toEqual([]);
+  });
+
+  it('[REQ-040] leaves a session without a title out of the list: it holds no message', async () => {
+    stubApi();
+    openPanel();
+    await screen.findByRole('button', { name: 'Utilization last month' });
+    const list = screen.getByRole('navigation', { name: 'Chat sessions' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getAllByRole('button', { name: 'New conversation' })).toHaveLength(1); // the button only
+  });
+
+  it('[REQ-040] shows an error under the question when the session cannot start, and tries again on the next send', async () => {
+    const api = stubApi({ createStatus: 500 });
+    const user = userEvent.setup();
+    openPanel();
+    const input = screen.getByRole('textbox', { name: 'Your question' });
+    await user.type(input, 'Hours?{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start a chat. Try again.');
+    expect(screen.getByText('Hours?')).toBeInTheDocument();
+    expect(posts(api)).toEqual(['/api/chat/sessions']);
+    await user.type(input, 'Again{Enter}');
+    await waitFor(() => expect(posts(api)).toEqual(['/api/chat/sessions', '/api/chat/sessions']));
+  });
+
+  it('[REQ-040] shows a message when the list cannot load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })),
+    );
+    openPanel();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your chats.');
+    vi.unstubAllGlobals();
+  });
+
+  it('[REQ-040] shows a message when a conversation cannot load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) =>
+        path === '/api/chat/sessions'
+          ? { ok: true, status: 200, json: async () => sessions }
+          : { ok: false, status: 500, json: async () => ({}) },
+      ),
+    );
+    const user = userEvent.setup();
+    openPanel();
+    await user.click(await screen.findByRole('button', { name: 'Utilization last month' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this chat.');
+    expect(screen.queryByRole('textbox', { name: 'Your question' })).not.toBeInTheDocument();
   });
 
   it('[REQ-076] sends with the keyboard, keeps Shift+Enter for a new line and has no axe violation', async () => {

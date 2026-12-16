@@ -30,7 +30,6 @@ async function signIn(page: Page): Promise<void> {
 
 const dashboards = [
   { name: 'Management Overview', path: '/dashboards/overview', spec: titlesOf('management_overview.json') },
-  { name: 'Capacity and Delivery', path: '/dashboards/capacity', spec: titlesOf('capacity_delivery.json') },
 ];
 
 for (const { name, path, spec } of dashboards) {

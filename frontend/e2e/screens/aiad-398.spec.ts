@@ -119,7 +119,7 @@ for (const [label, viewport] of [
       section.getByRole("button", { name: /Business value of Portal/ }),
     ).toHaveCount(0);
     const rows = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>(".line-clamp-4")].map(
+      [...document.querySelectorAll<HTMLElement>("[data-clamped]")].map(
         (el) => ({
           overflow: el.scrollHeight > el.clientHeight,
           button: el.nextElementSibling?.tagName === "BUTTON",
@@ -186,24 +186,24 @@ test("[REQ-030] [REQ-076] a nested list line shows its indent at 1280 px and ref
     await mockApi(page);
     await page.goto("/clients/c1");
     const section = page.getByRole("region", { name: "Projects", exact: true });
-    const criteria = section.getByText("- Criterion 1 is met", {
-      exact: false,
-    });
-    await expect(criteria).toBeVisible();
-    const indent = await criteria.evaluate((el) => {
-      const text = el.textContent ?? "";
+    // A line with a dash is a list item; a nested line starts further right than its parent.
+    const item = (text: string) =>
+      section.getByRole("listitem").filter({ hasText: text }).locator("span").last();
+    const parent = item("Criterion 1 is met");
+    const child = item("Nested check");
+    await expect(child).toBeVisible();
+    expect((await child.boundingBox())!.x).toBeGreaterThan(
+      (await parent.boundingBox())!.x,
+    );
+    const block = await child.evaluate((el) => {
+      const box = el.closest<HTMLElement>("[data-clamped]")!;
       return {
-        keepsSpaces: text.includes("\n  - Nested check"),
         wrap: getComputedStyle(el).whiteSpace,
         // ADR-015: the page keeps a 1280 px minimum; the text itself must not scroll.
-        scrolls: el.scrollWidth > el.clientWidth,
+        scrolls: box.scrollWidth > box.clientWidth,
       };
     });
-    expect(indent).toEqual({
-      keepsSpaces: true,
-      wrap: "pre-wrap",
-      scrolls: false,
-    });
+    expect(block).toEqual({ wrap: "pre-wrap", scrolls: false });
     await section.screenshot({
       path: `test-results/screens/aiad-425-nested-${label}.png`,
     });

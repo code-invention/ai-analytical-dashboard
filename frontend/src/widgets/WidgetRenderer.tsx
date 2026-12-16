@@ -6,7 +6,7 @@ import { DataTable } from './DataTable';
 import { KpiTile } from './KpiTile';
 import { DrillValues, type Drill } from './DrillValues';
 import { EmptyWidget, ErrorWidget, LoadingWidget } from './WidgetStates';
-import type { QueryResult } from './types';
+import { rowKey, type QueryResult } from './types';
 
 // ECharts is large: load it only when a chart is shown.
 const EChart = lazy(() => import('./EChart'));
@@ -49,9 +49,8 @@ export function WidgetRenderer({
   // A KPI tile shows the first row, so a KPI with a dimension drills on the dimension value of that row.
   const kpiDrill = drill && (spec.type === 'kpi' || !grouped) ? drill : undefined;
   const valueDrill = drill && grouped && spec.type !== 'kpi' ? drill : undefined;
-  const first = data.rows[0]?.[0];
-  // `undefined`: nothing to drill on (a null dimension value); `null`: no dimension, so no `selected`.
-  const kpiSelected = !grouped ? null : first == null || first === '' ? undefined : String(first);
+  // `undefined`: nothing to drill on (a row without a key); `null`: no dimension, so no `selected`.
+  const kpiSelected = grouped ? rowKey(data, 0) : null;
   const chartType = spec.type === 'line' || spec.type === 'bar' ? spec.type : null;
 
   return (
@@ -96,9 +95,14 @@ export function WidgetRenderer({
       {ready && !empty && spec.type === 'kpi' && (
         <KpiTile
           data={data}
+          title={spec.title}
           target={spec.query.target}
           compareTo={spec.query.compare_to}
-          onDrill={kpiDrill && kpiSelected !== undefined ? () => kpiDrill.onSelect(kpiSelected) : undefined}
+          onDrill={
+            kpiDrill && kpiSelected !== undefined
+              ? () => kpiDrill.onSelect(kpiSelected, grouped ? String(data.rows[0]?.[0] ?? '') : undefined)
+              : undefined
+          }
         />
       )}
       {ready && !empty && spec.type === 'table' && (

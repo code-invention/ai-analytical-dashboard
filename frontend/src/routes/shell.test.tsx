@@ -37,28 +37,13 @@ function stubFetch(responses: Record<string, number>) {
   );
 }
 
-beforeEach(() => stubFetch({ "/health": 200, "/api/me": 200 }));
+beforeEach(() => stubFetch({ "/api/me": 200 }));
 afterEach(() => vi.unstubAllGlobals());
-
-describe("walking skeleton", () => {
-  it('[REQ-062] shows "db ok" after /health answers 200', async () => {
-    await renderApp();
-    expect(await screen.findByText("db ok")).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith("/health");
-  });
-
-  it('[REQ-062] shows "db down" when /health fails', async () => {
-    stubFetch({ "/health": 503, "/api/me": 200 });
-    await renderApp();
-    expect(await screen.findByText("db down")).toBeInTheDocument();
-    expect(screen.queryByText("db ok")).not.toBeInTheDocument();
-  });
-});
 
 describe("app shell", () => {
   it("[REQ-083] shows English text in sidebar, top bar, navigation and main landmark", async () => {
     await renderApp();
-    expect(screen.getByRole("complementary")).toHaveTextContent("AIAD");
+    expect(screen.getByRole("complementary")).toHaveTextContent("AI Analytical Dashboard");
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "Main" }),
@@ -66,25 +51,14 @@ describe("app shell", () => {
     expect(screen.getByRole("main")).toHaveTextContent("Welcome, Ada");
   });
 
-  it("[REQ-075] hides the freshness indicator and never requests it for an employee", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (path: string) => ({
-        ok: path !== "/api/freshness",
-        status: path === "/api/freshness" ? 403 : 200,
-        json: async () => ({
-          ...me,
-          roles: ["employee"],
-          tenants: [{ ...me.tenants[0], roles: ["employee"] }],
-        }),
-      })),
-    );
-    await renderApp();
-    expect(
-      screen.queryByRole("region", { name: "Data freshness" }),
-    ).not.toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalledWith("/api/freshness", expect.anything());
-    expect(fetch).not.toHaveBeenCalledWith("/api/freshness");
+  it("[REQ-083] shows no data freshness in the top bar and the account only in the top bar", async () => {
+    await renderAt("/");
+    expect(within(screen.getByRole("banner")).queryByRole("region", { name: "Data freshness" })).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain("/api/freshness");
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(sidebar.querySelector("[data-initials]")).toBeNull();
+    expect(screen.getByRole("banner").querySelectorAll("[data-initials]")).toHaveLength(1);
   });
 
   it("[REQ-076] has no axe violations", async () => {
@@ -148,13 +122,12 @@ describe("sidebar", () => {
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Home",
       "Management Overview",
-      "Capacity and Delivery",
       "Dashboards",
       "Metrics",
       "Chat",
       "Clients",
-      "Upload data",
       "Risk thresholds",
+      "Data sources",
     ]);
     const current = within(nav).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
     expect(current.map((l) => l.textContent)).toEqual(["Metrics"]);
@@ -210,24 +183,6 @@ describe("account menu", () => {
     expect(await screen.findByRole("menu")).toBeInTheDocument();
     await user.click(document.body);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  });
-});
-
-describe("freshness in the top bar", () => {
-  it("[REQ-013] shows the indicator in the banner for management", async () => {
-    await renderAt("/");
-    expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
-  });
-
-  it("[REQ-013] shows the indicator for admin", async () => {
-    await renderAt("/", ["admin"]);
-    expect(await within(screen.getByRole("banner")).findByRole("region", { name: "Data freshness" })).toBeInTheDocument();
-  });
-
-  it("[REQ-013] shows no indicator for an employee", async () => {
-    await renderAt("/", ["employee"]);
-    expect(within(screen.getByRole("banner")).queryByRole("region", { name: "Data freshness" })).not.toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalledWith("/api/freshness", expect.anything());
   });
 });
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
@@ -7,17 +7,26 @@ import { setCsrfToken } from '@/api/client';
 import { AddWidgetDialog } from './AddWidgetDialog';
 
 let posted: unknown[];
+// What the test server answers: the connectors, the widgets of the dashboard, and a failing save.
+let connectors: string[];
+let widgets: unknown[];
+let failSave: boolean;
 
 beforeEach(() => {
   setCsrfToken('test-token');
   posted = [];
+  connectors = ['moco', 'jira', 'hubspot'];
+  widgets = [];
+  failSave = false;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
-      if (path === '/api/metrics') return Response.json([
-        { key: 'hours', definition_status: 'approved', supportsCompare: true },
-        { key: 'pipeline', definition_status: 'approved', supportsCompare: false },
-      ]);
+      if (path === '/api/freshness')
+        return Response.json(connectors.map((source) => ({ source, lastSuccessAt: null, status: 'ok', message: '' })));
+      if (path === '/api/dashboards/d1' && (init.method ?? 'GET') === 'GET')
+        return Response.json({ id: 'd1', title: 'Mine', editable: true, widgets });
+      if (init.method !== 'POST') return new Response(null, { status: 404 });
+      if (failSave) return new Response(null, { status: 422 });
       posted.push(JSON.parse(init.body as string));
       return Response.json({ id: 'w1', spec: posted[0] }, { status: 201 });
     }),
@@ -25,13 +34,20 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function fill(type = 'kpi') {
+function open() {
   const onClose = vi.fn();
   const view = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
       <AddWidgetDialog dashboardId="d1" onClose={onClose} />
     </QueryClientProvider>,
   );
+  return { onClose, view };
+}
+
+async function fill(type = 'kpi') {
+  const { onClose, view } = open();
+  await userEvent.click(screen.getByRole('button', { name: 'Custom widget' }));
+  expect(screen.getByLabelText('Widget title')).toHaveFocus();
   await userEvent.type(screen.getByLabelText('Widget title'), 'Hours');
   await userEvent.selectOptions(screen.getByLabelText('Widget type'), type);
   await userEvent.selectOptions(await screen.findByLabelText('Metric'), 'hours');
@@ -39,6 +55,81 @@ async function fill(type = 'kpi') {
 }
 
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Add widget' }));
+
+it('[REQ-033] one click adds a ready widget with its name, form and size, and the dialog stays open', async () => {
+  const { onClose, view } = open();
+  const moco = await screen.findByRole('region', { name: 'MOCO' });
+  expect(within(moco).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'HoursKPIAdd',
+    'Hours per teamBar chartAdd',
+    'Hours per personBar chartAdd',
+    'Hours per projectBar chartAdd',
+  ]);
+  expect(await screen.findByRole('region', { name: 'Jira' })).toHaveTextContent('Delivery health per project');
+  expect(screen.getByRole('region', { name: 'HubSpot' })).toHaveTextContent('Deals, all stages');
+  expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+
+  const add = screen.getByRole('button', { name: 'Add Hours per team' });
+  await userEvent.click(add);
+  // The same button now says that the widget is there, and it keeps the focus.
+  expect(await screen.findByRole('button', { name: 'Added: Hours per team' })).toBe(add);
+  expect(add).toHaveFocus();
+  expect(screen.getByRole('status')).toHaveTextContent('Added Hours per team.');
+  expect(posted).toEqual([
+    {
+      spec_version: 1,
+      type: 'bar',
+      title: 'Hours per team',
+      query: { metric: 'hours', dimensions: ['team'] },
+      layout: { w: 12, h: 5 },
+    },
+  ]);
+  // A second click adds no second copy.
+  await userEvent.click(add);
+  expect(posted).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(onClose).toHaveBeenCalled();
+});
+
+it('[REQ-033] a widget that the dashboard already has shows as added', async () => {
+  widgets = [{ id: 'w9', x: 0, y: 0, spec: { spec_version: 1, type: 'kpi', title: 'All hours', query: { metric: 'hours' } } }];
+  open();
+  expect(await screen.findByRole('button', { name: 'Added: Hours' })).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.click(screen.getByRole('button', { name: 'Added: Hours' }));
+  expect(posted).toHaveLength(0);
+  expect(screen.getByRole('button', { name: 'Add Hours per team' })).toBeInTheDocument();
+});
+
+it('[REQ-033] the ready widgets of Jira and HubSpot show only with their connector', async () => {
+  connectors = ['moco'];
+  open();
+  expect(await screen.findByRole('region', { name: 'MOCO' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add Hours' })).toBeInTheDocument());
+  expect(screen.queryByRole('region', { name: 'Jira' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'HubSpot' })).toBeNull();
+});
+
+it('[REQ-033] a failed save of a ready widget shows an error and the widget stays addable', async () => {
+  failSave = true;
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Hours' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not add the widget');
+  expect(screen.getByRole('button', { name: 'Add Hours' })).toBeInTheDocument();
+});
+
+it('[REQ-033] a custom chart can show one row per team, and Back returns to the ready widgets', async () => {
+  const { onClose } = await fill('bar');
+  await userEvent.selectOptions(screen.getByLabelText('Group by'), 'team');
+  await save();
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(posted[0]).toMatchObject({ type: 'bar', query: { metric: 'hours', dimensions: ['team'] } });
+  // Deals are one number: no grouping is offered.
+  await userEvent.selectOptions(screen.getByLabelText('Metric'), 'pipeline');
+  expect(screen.queryByLabelText('Group by')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Back to ready widgets' }));
+  expect(screen.getByRole('button', { name: 'Custom widget' })).toHaveFocus();
+});
 
 it('[REQ-034] saves the comparison period and the target of a KPI widget', async () => {
   const { onClose, view } = await fill();

@@ -1,15 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
 import { createRoute, Link } from '@tanstack/react-router';
+import { MoreHorizontal } from 'lucide-react';
 import { rootRoute } from '../__root';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { useFreshness, type SourceFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
+import { Menu, MenuItem } from '@/components/ui/menu';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
 import { DrilldownPanel, drillTrigger, type DrillTarget } from '@/features/dashboards/DrilldownPanel';
 import { FilterBar } from '@/features/dashboards/FilterBar';
+import { DeleteDashboardDialog, RemoveWidgetDialog, RenameDashboardDialog } from '@/features/dashboards/ManageDialogs';
 import { ShareDialog } from '@/features/dashboards/ShareDialog';
-import { useDashboard } from '@/features/dashboards/api';
+import { useDashboard, type DashboardWidget } from '@/features/dashboards/api';
 import { hiddenByConnector } from '@/features/dashboards/connectorRule';
 import {
   NO_FILTERS,
@@ -17,7 +20,7 @@ import {
   useDashboardQuery,
   type DashboardFilters,
 } from '@/features/dashboards/useDashboardQuery';
-import { filterStrings as fs } from '@/features/dashboards/strings';
+import { filterStrings as fs, manageStrings as ms } from '@/features/dashboards/strings';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { dashboardStrings as ds, strings } from '@/strings';
 
@@ -32,9 +35,11 @@ export function updatedAgo(list: SourceFreshness[] | undefined, now = Date.now()
   return minutes < 1440 ? ds.hoursAgo(Math.floor(minutes / 60)) : ds.daysAgo(Math.floor(minutes / 1440));
 }
 
-export function DashboardView({ id }: { id: string }) {
+// `clientFilter`: false on a dashboard that shows no client data, so the client filter does not show.
+export function DashboardView({ id, clientFilter = true }: { id: string; clientFilter?: boolean }) {
   const dashboard = useDashboard(id);
-  const [dialog, setDialog] = useState<'widget' | 'share' | null>(null);
+  const [dialog, setDialog] = useState<'widget' | 'share' | 'rename' | 'delete' | null>(null);
+  const [removing, setRemoving] = useState<DashboardWidget | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>(NO_FILTERS);
   const [arrange, setArrange] = useState(false);
   const [drill, setDrill] = useState<DrillTarget | null>(null);
@@ -72,6 +77,14 @@ export function DashboardView({ id }: { id: string }) {
                   {ds.share}
                 </Button>
                 <Button onClick={() => setDialog('widget')}>{ds.addWidget}</Button>
+                <Menu
+                  label={ms.more}
+                  trigger={<MoreHorizontal aria-hidden="true" className="size-4" />}
+                  triggerClassName="inline-flex size-9 items-center justify-center rounded-md border border-border-default bg-bg-surface text-text-primary shadow-xs hover:border-border-strong hover:bg-bg-subtle"
+                >
+                  <MenuItem onSelect={() => setDialog('rename')}>{ms.rename}</MenuItem>
+                  <MenuItem onSelect={() => setDialog('delete')}>{ms.delete}</MenuItem>
+                </Menu>
               </>
             ) : (
               <span className="text-caption text-text-muted">{ds.viewOnly}</span>
@@ -90,13 +103,21 @@ export function DashboardView({ id }: { id: string }) {
       )}
       {dialog === 'widget' && <AddWidgetDialog dashboardId={id} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <ShareDialog dashboardId={id} onClose={() => setDialog(null)} />}
-      <FilterBar onChange={setFilters} />
+      {dialog === 'rename' && (
+        <RenameDashboardDialog dashboardId={id} title={dashboard.data.title} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'delete' && (
+        <DeleteDashboardDialog dashboardId={id} title={dashboard.data.title} onClose={() => setDialog(null)} />
+      )}
+      {removing && <RemoveWidgetDialog dashboardId={id} widget={removing} onClose={() => setRemoving(null)} />}
+      <FilterBar onChange={setFilters} clients={clientFilter} />
       <DashboardGrid
         key={`${id}:${widgets.map((w) => w.id).join(',')}`}
         dashboardId={id}
         widgets={widgets}
         editable={dashboard.data.editable}
         arrange={arrange}
+        onRemove={setRemoving}
         renderWidget={(widget) => {
           const result = data.data?.[widget.id];
           // A missing result after a successful query is a failure, not an endless loading state.
@@ -118,11 +139,12 @@ export function DashboardView({ id }: { id: string }) {
                 globalFilters={toGlobalFilters(filters)}
                 drill={{
                   clientDimension: widget.spec.query.dimensions?.[0] === 'client',
-                  onSelect: (selected) =>
+                  onSelect: (selected, label) =>
                     setDrill({
                       title: widget.spec.title,
                       query: widget.spec.query,
                       ...(selected && { selected }),
+                      ...(label && { label }),
                       trigger: drillTrigger(widget.spec.title, selected),
                       seq: ++drillSeq.current,
                     }),

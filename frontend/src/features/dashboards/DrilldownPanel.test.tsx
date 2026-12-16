@@ -13,20 +13,24 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/api/client';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
+import type { QueryResult } from '@/widgets/types';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { Dialog } from './Dialog';
 import { DrilldownPanel, drillTrigger, type DrillTarget } from './DrilldownPanel';
 
 const CLIENT = '11111111-1111-4111-8111-111111111111';
 const BAR = '22222222-2222-4222-8222-222222222222';
+const ENTRY = '33333333-3333-4333-8333-333333333333';
 const records = {
   columns: [
     { name: 'entry_id', type: 'uuid' },
+    { name: 'entry_date', type: 'date' },
+    { name: 'person_name', type: 'string' },
     { name: 'hours', type: 'number' },
     { name: 'billable', type: 'boolean' },
     { name: 'client_id', type: 'uuid' },
   ],
-  rows: [['e1', 7.5, true, CLIENT]],
+  rows: [[ENTRY, '2026-01-05', 'Person A', 7.5, true, CLIENT]],
   truncated: false,
   rowLimit: 500,
   filterNotes: [] as string[],
@@ -67,7 +71,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const body = () => JSON.parse(fetchMock.mock.calls.find((c) => c[0] === '/api/query/drilldown')![1].body);
 
-function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (string | number | null)[][] } }) {
+function Host({ w, data }: { w: WidgetSpec; data: QueryResult }) {
   const [target, setTarget] = useState<DrillTarget | null>(null);
   const seq = useRef(0);
   return (
@@ -78,11 +82,12 @@ function Host({ w, data }: { w: WidgetSpec; data: { columns: string[]; rows: (st
         hideTitle
         drill={{
           clientDimension: w.query.dimensions?.[0] === 'client',
-          onSelect: (selected) =>
+          onSelect: (selected, label) =>
             setTarget({
               title: w.title,
               query: w.query,
               ...(selected && { selected }),
+              ...(label && { label }),
               trigger: drillTrigger(w.title, selected),
               seq: ++seq.current,
             }),
@@ -120,18 +125,20 @@ function renderIn(ui: React.ReactElement) {
   return { ...view, router };
 }
 
-const grouped = { columns: ['client', 'hours'], rows: [[BAR, 12]] };
+// A grouped result shows the name of each value; the row key is the ID that the API takes.
+const grouped: QueryResult = { columns: ['team', 'hours'], rows: [['Platform', 12]], rowKeys: [BAR] };
 
 it('[REQ-028] a bar value selected with the keyboard opens the panel with its records', async () => {
   const user = userEvent.setup();
-  renderIn(<Host w={spec('bar', ['client'])} data={grouped} />);
+  renderIn(<Host w={spec('bar', ['team'])} data={grouped} />);
   const trigger = await screen.findByRole('button', {
-    name: `Show records for ${BAR}`,
+    name: 'Show records for Platform',
   });
   trigger.focus();
   await user.keyboard('{Enter}');
+  // The title names the bar that opened the panel.
   const panel = await screen.findByRole('dialog', {
-    name: 'Records: Hours by client',
+    name: 'Records: Hours by client \u00b7 Platform',
   });
   expect(await within(panel).findByText('7.5')).toBeInTheDocument();
   expect(within(panel).getByText('Yes')).toBeInTheDocument();
@@ -144,7 +151,7 @@ it('[REQ-028] a bar value selected with the keyboard opens the panel with its re
 it('[REQ-028] a KPI value selected with the mouse opens the panel without a selected value', async () => {
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
-  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  await user.click(await screen.findByRole('button', { name: /Show records for Hours/ }));
   await screen.findByRole('dialog');
   await screen.findByText('7.5');
   expect(body()).not.toHaveProperty('selected');
@@ -165,13 +172,16 @@ it('[REQ-028] a table value selected with the keyboard opens the panel', async (
 it('[REQ-028] a client name in the records and in a client widget opens Client 360', async () => {
   const user = userEvent.setup();
   const { router } = renderIn(
-    <Host w={spec('table', ['client'])} data={{ columns: ['client', 'hours'], rows: [[CLIENT, 3]] }} />,
+    <Host
+      w={spec('table', ['client'])}
+      data={{ columns: ['client', 'hours'], rows: [['Synthetic Client', 3]], rowKeys: [CLIENT] }}
+    />,
   );
   const widgetLink = await screen.findByRole('link', {
-    name: `Open Client 360 for ${CLIENT}`,
+    name: 'Open Client 360 for Synthetic Client',
   });
   expect(widgetLink).toHaveAttribute('href', `/clients/${CLIENT}`);
-  await user.click(screen.getByRole('button', { name: `Show records for ${CLIENT}` }));
+  await user.click(screen.getByRole('button', { name: 'Show records for Synthetic Client' }));
   const panel = await screen.findByRole('dialog');
   const link = await within(panel).findByRole('link', {
     name: `Open Client 360 for ${CLIENT}`,
@@ -185,7 +195,7 @@ it('[REQ-028][REQ-076] focus moves into the panel and returns to the trigger on 
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
   const trigger = await screen.findByRole('button', {
-    name: /Show records for hours/,
+    name: /Show records for Hours/,
   });
   await user.click(trigger);
   const panel = await screen.findByRole('dialog');
@@ -199,7 +209,7 @@ it('[REQ-028] the close button closes the panel and returns focus', async () => 
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
   const trigger = await screen.findByRole('button', {
-    name: /Show records for hours/,
+    name: /Show records for Hours/,
   });
   await user.click(trigger);
   await user.click(await screen.findByRole('button', { name: 'Close records panel' }));
@@ -256,6 +266,39 @@ it('[REQ-028] a dimension value that is null gets no records button and no Clien
   await screen.findByRole('button', { name: `Show records for ${CLIENT}` });
   expect(screen.getAllByRole('button', { name: /^Show records for/ })).toHaveLength(1);
   expect(screen.getAllByRole('link', { name: /Open Client 360/ })).toHaveLength(1);
+});
+
+it('[REQ-028] a row with a name and no key ("No team") gets no records button', async () => {
+  renderIn(
+    <Host
+      w={spec('table', ['team'])}
+      data={{
+        columns: ['team', 'hours'],
+        rows: [
+          ['No team', 1],
+          ['Platform', 3],
+        ],
+        rowKeys: [null, BAR],
+      }}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Show records for Platform' });
+  expect(screen.getAllByRole('button', { name: /^Show records for/ })).toHaveLength(1);
+  expect(screen.getByText('No team')).toBeInTheDocument();
+});
+
+it('[REQ-028] the records show names and readable headings, and no ID column', async () => {
+  panel();
+  const table = await screen.findByRole('table');
+  const headings = within(table)
+    .getAllByRole('columnheader')
+    .map((h) => h.textContent);
+  expect(headings).toEqual(['Date', 'Person', 'Hours', 'Billable', 'Client']);
+  expect(within(table).getByText('5 Jan 2026')).toBeInTheDocument();
+  expect(within(table).getByText('Person A')).toBeInTheDocument();
+  expect(within(table).queryByText(ENTRY)).not.toBeInTheDocument();
+  // The client ID stays as a link to Client 360, not as text.
+  expect(within(table).getByRole('link', { name: /Open Client 360/ })).toHaveAttribute('href', `/clients/${CLIENT}`);
 });
 
 it('[REQ-028] a null bar value gets no value button', async () => {
@@ -340,19 +383,21 @@ it('[REQ-028] a KPI with a dimension drills on the dimension value of the first 
   const user = userEvent.setup();
   renderIn(
     <Host
-      w={spec('kpi', ['client'])}
+      w={spec('kpi', ['team'])}
       data={{
-        columns: ['client', 'hours'],
+        columns: ['team', 'hours'],
         rows: [
-          [BAR, 42],
-          [CLIENT, 5],
+          ['Platform', 42],
+          ['Design', 5],
         ],
+        rowKeys: [BAR, CLIENT],
       }}
     />,
   );
-  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  await user.click(await screen.findByRole('button', { name: /Show records for Hours/ }));
   await screen.findByText('7.5');
   expect(body().selected).toBe(BAR);
+  expect(screen.getByRole('dialog', { name: 'Records: Hours by client \u00b7 Platform' })).toBeInTheDocument();
 });
 
 it('[REQ-028] a KPI with a null dimension value is not drillable', async () => {
@@ -364,8 +409,8 @@ it('[REQ-028] a KPI with a null dimension value is not drillable', async () => {
 it('[REQ-076] the records table header follows the Artifact table style', async () => {
   const user = userEvent.setup();
   renderIn(<Host w={spec('kpi')} data={{ columns: ['hours'], rows: [[42]] }} />);
-  await user.click(await screen.findByRole('button', { name: /Show records for hours/ }));
+  await user.click(await screen.findByRole('button', { name: /Show records for Hours/ }));
   const panel = await screen.findByRole('dialog');
   await within(panel).findByText('7.5');
-  expect(within(panel).getByRole('columnheader', { name: 'hours' })).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
+  expect(within(panel).getByRole('columnheader', { name: 'Hours' })).toHaveClass('h-9.5', 'font-mono', 'text-overline', 'text-text-muted');
 });

@@ -103,15 +103,14 @@ test('[REQ-025] the table keeps its filter and grouping when a global filter cha
   await page.goto('/dashboards/d1');
   await page.getByRole('button', { name: 'Next page' }).press('Enter');
   await expect(page.getByText('Page 2 of 3')).toBeVisible();
-  await page.getByRole('button', { name: '30 days' }).click();
-  await page.getByRole('button', { name: 'Apply' }).click();
+  // A click on a period applies it at once.
+  await page.getByRole('button', { name: 'This month' }).click();
   await expect(page.getByText('Page 1 of 3')).toBeVisible();
   await expect(page.getByRole('cell', { name: '140', exact: true })).toBeVisible();
 
   await page.getByRole('searchbox', { name: 'Filter rows' }).fill('grace');
   await page.getByRole('combobox', { name: 'Group by' }).selectOption({ label: 'Project' });
-  await page.getByRole('button', { name: '90 days' }).click();
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByRole('button', { name: 'This year' }).click();
   await expect(page.getByRole('searchbox', { name: 'Filter rows' })).toHaveValue('grace');
   await expect(page.getByRole('combobox', { name: 'Group by' })).toHaveValue('1');
   await expect(page.getByRole('button', { name: /Project 1 \(1\)/ })).toBeVisible();

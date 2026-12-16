@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WidgetQuery } from '@/generated/widget-spec';
+import { columnLabel } from '@/strings';
 import { ClientLink } from '@/widgets/DrillValues';
 import { drillStrings as s, filterStrings as fs } from './strings';
 
@@ -15,6 +16,8 @@ export interface DrillTarget {
   query: WidgetQuery;
   // The dimension value (a UUID); absent for a KPI.
   selected?: string;
+  // The name that the widget shows for the selected value: it goes into the panel title.
+  label?: string;
   // The element that opened the panel: focus returns to it on close.
   trigger?: HTMLElement | null;
   // Changes with each selection, so the panel starts again and takes focus.
@@ -39,7 +42,32 @@ interface DrillResult {
   filterNotes: string[];
 }
 
-const show = (cell: unknown) => (typeof cell === 'boolean' ? (cell ? 'Yes' : 'No') : String(cell ?? ''));
+const CLIENT = 'client_id';
+const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+// A cell as a person reads it: a day as "5 Jan 2026", not as an ISO text.
+function show(cell: unknown, type: string): string {
+  if (typeof cell === 'boolean') return cell ? 'Yes' : 'No';
+  if (typeof cell === 'number') return numberFormat.format(cell);
+  if (typeof cell === 'string' && type === 'date') {
+    const [y, m, d] = cell.split('-').map(Number);
+    // Local date parts: `new Date('2026-01-05')` is UTC and can show the day before.
+    return y && m && d ? dayFormat.format(new Date(y, m - 1, d)) : cell;
+  }
+  if (typeof cell === 'string' && type === 'datetime') {
+    const time = new Date(cell);
+    return isNaN(time.getTime()) ? cell : timeFormat.format(time);
+  }
+  return String(cell ?? '');
+}
 
 // Side panel with the records behind a widget value (REQ-028). Built from the dialog and card patterns.
 export function DrilldownPanel({
@@ -88,7 +116,9 @@ export function DrilldownPanel({
 
   const data = records.data;
   const status = records.error instanceof ApiError ? records.error.status : null;
-  const clientAt = data?.columns.findIndex((c) => c.name === 'client_id') ?? -1;
+  // An ID says nothing to a reader: the panel leaves the ID columns out. The client ID stays as a link.
+  const shown = (data?.columns ?? []).flatMap((c, at) => (c.type === 'uuid' && c.name !== CLIENT ? [] : [{ ...c, at }]));
+  const title = s.title(target.title, target.label);
 
   return (
     <div
@@ -99,7 +129,7 @@ export function DrilldownPanel({
     >
       <div className="flex items-start justify-between gap-2">
         <h2 id={titleId} ref={heading} tabIndex={-1} className="text-heading-2">
-          {s.title(target.title)}
+          {title}
         </h2>
         <Button type="button" variant="ghost" size="sm" aria-label={s.close} onClick={onClose}>
           <X aria-hidden="true" className="size-4" />
@@ -136,16 +166,16 @@ export function DrilldownPanel({
           )}
           <div className="overflow-x-auto rounded-lg border border-border-default">
             <table className="w-full text-left text-body">
-              <caption className="sr-only">{s.title(target.title)}</caption>
+              <caption className="sr-only">{title}</caption>
               <thead>
                 <tr className="bg-bg-subtle">
-                  {data.columns.map((c) => (
+                  {shown.map((c) => (
                     <th
                       key={c.name}
                       scope="col"
-                      className="h-9.5 px-4 font-mono text-overline uppercase text-text-muted"
+                      className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${c.type === 'number' ? 'text-right' : ''}`}
                     >
-                      {c.name}
+                      {columnLabel(c.name)}
                     </th>
                   ))}
                 </tr>
@@ -153,11 +183,25 @@ export function DrilldownPanel({
               <tbody>
                 {data.rows.map((row, i) => (
                   <tr key={i} className="h-11 border-t border-border-subtle">
-                    {row.map((cell, j) => (
-                      <td key={j} className="px-4">
-                        {j === clientAt && cell ? <ClientLink id={String(cell)} label={String(cell)} /> : show(cell)}
-                      </td>
-                    ))}
+                    {shown.map((c) => {
+                      const cell = row[c.at];
+                      return (
+                        <td
+                          key={c.name}
+                          className={`px-4 ${c.type === 'number' ? 'text-right font-mono tabular-nums' : ''}`}
+                        >
+                          {c.name === CLIENT ? (
+                            cell ? (
+                              <ClientLink id={String(cell)} label={String(cell)} />
+                            ) : (
+                              ''
+                            )
+                          ) : (
+                            show(cell, c.type)
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

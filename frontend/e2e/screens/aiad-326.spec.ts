@@ -80,15 +80,13 @@ async function shoot(page: Page, name: string, browserName: string) {
   await saveScreens(page, `aiad-326-${name}`);
 }
 
-test('[REQ-083] [REQ-013] [REQ-076] Home for a Management user with data', async ({ page, browserName }) => {
+test('[REQ-083] [REQ-076] Home for a Management user with data', async ({ page, browserName }) => {
   await mockApi(page, true);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome, Ada' })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Start here' }).getByRole('link', { name: 'Management Overview' }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Data freshness' })).toBeVisible();
-  await expect(page.getByText('Never synced', { exact: true })).toBeVisible();
   await expect(page.getByText('Hours by team')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Team utilization' })).toBeVisible();
   await shoot(page, 'with-data', browserName);

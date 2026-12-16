@@ -15,10 +15,8 @@ const ROUTES = [
   { pattern: '/', path: '/', h1: 'Welcome, Ada' },
   { pattern: '/metrics', path: '/metrics', h1: 'Metrics' },
   { pattern: '/chat', path: '/chat', h1: 'Ask AIAD' },
-  { pattern: '/uploads', path: '/uploads', h1: 'Upload data' },
   { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
   { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
-  { pattern: '/dashboards/capacity', path: '/dashboards/capacity', h1: 'Capacity and Delivery' },
   { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
@@ -134,7 +132,6 @@ async function mockApi(page: Page) {
           editable: false,
           prebuilt: false,
         },
-        { id: 'd2', title: 'Capacity and Delivery', kind: 'shared', editable: false, prebuilt: true },
         { id: 'd3', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true },
       ],
     }),
@@ -150,10 +147,7 @@ async function mockApi(page: Page) {
       },
     }),
   );
-  for (const [id, title] of [
-    ['d2', 'Capacity and Delivery'],
-    ['d3', 'Management Overview'],
-  ]) {
+  for (const [id, title] of [['d3', 'Management Overview']]) {
     await page.route(`**/api/dashboards/${id}`, (route) =>
       route.fulfill({ json: { id, title, kind: 'shared', editable: false, widgets: [] } }),
     );
@@ -238,17 +232,15 @@ for (const { path, h1, ...rest } of ROUTES) {
 test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the keyboard', async ({ page }) => {
   await mockApi(page);
   await page.goto('/clients/c1');
-  const summary = page.getByRole('region', { name: 'TeamOS projects' }).getByRole('link', { name: 'See all projects' });
   const section = page.getByRole('region', { name: 'Projects', exact: true });
-  const first = section.getByRole('link', { name: 'Open Portal in TeamOS' });
-  const second = section.getByRole('link', { name: 'Open Mobile App in TeamOS' });
-  // Start at the top of the page and Tab: the summary link, then the project links in page order.
+  const first = section.getByRole('link', { name: 'Open in TeamOS: Portal (new tab)' });
+  const second = section.getByRole('link', { name: 'Open in TeamOS: Mobile App (new tab)' });
+  await expect(first).toBeVisible();
+  // Start at the top of the page and Tab: the TeamOS button of the first project, then its links in page order.
   await page.locator('body').click({ position: { x: 0, y: 0 } });
-  for (let i = 0; i < 80 && !(await summary.evaluate((el) => el === document.activeElement)); i++) {
+  for (let i = 0; i < 80 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
   }
-  await expect(summary).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(first).toBeFocused();
   for (const label of ['PRD', 'Figma']) {
     await page.keyboard.press('Tab');

@@ -41,7 +41,7 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
   if (message.role === 'user') {
     return (
       <li className="flex justify-end">
-        <div className="max-w-[70%] rounded-lg bg-bg-subtle px-4 py-3">
+        <div className="max-w-[70%] rounded-xl rounded-br-xs bg-bg-subtle px-4 py-3">
           <p className="sr-only">{s.you}</p>
           <p className="whitespace-pre-wrap text-body">{message.text}</p>
         </div>

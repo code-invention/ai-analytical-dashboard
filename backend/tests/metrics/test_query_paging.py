@@ -88,29 +88,28 @@ async def test_req025_sort_by_number_and_id_in_both_directions(
 ) -> None:
     by_hours = await _result(
         big,
-        {"page": 1, "pageSize": 100, "sort": {"column": "booked_hours", "direction": direction}},
+        {"page": 1, "pageSize": 100, "sort": {"column": "hours", "direction": direction}},
     )
-    by_id = await _result(
+    by_name = await _result(
         big, {"page": 1, "pageSize": 100, "sort": {"column": "person", "direction": direction}}
     )
 
     hours = [row[1] for row in by_hours["rows"]]
-    ids = [row[0] for row in by_id["rows"]]
+    names = [row[0] for row in by_name["rows"]]
     assert hours == sorted(hours, reverse=direction == "desc")
-    assert ids == sorted(ids, reverse=direction == "desc")
+    assert names == sorted(names, reverse=direction == "desc")
 
 
 @pytest.mark.req("REQ-025")
 async def test_req025_equal_sort_values_give_a_total_order_across_pages(
     big: httpx.AsyncClient,
 ) -> None:
-    sort = {"column": "booked_hours", "direction": "desc"}  # about 214 people share each value
+    sort = {"column": "hours", "direction": "desc"}  # about 214 people share each value
     seen: list[str] = []
     for page in range(1, 17):
-        seen += [
-            r[0]
-            for r in (await _result(big, {"page": page, "pageSize": 100, "sort": sort}))["rows"]
-        ]
+        result = await _result(big, {"page": page, "pageSize": 100, "sort": sort})
+        assert len(result["rowKeys"]) == len(result["rows"])
+        seen += result["rowKeys"]
 
     assert len(seen) == _PEOPLE + 2
     assert len(set(seen)) == len(seen)
@@ -118,14 +117,16 @@ async def test_req025_equal_sort_values_give_a_total_order_across_pages(
 
 @pytest.mark.req("REQ-025")
 async def test_req025_filter_matches_the_cell_text_case_insensitive(big: httpx.AsyncClient) -> None:
-    mixed = await _result(big, {"page": 1, "pageSize": 10, "filter": "0000-1000-000000000042"})
-    upper = await _result(
-        big, {"page": 1, "pageSize": 10, "filter": "0000-1000-000000000042".upper()}
-    )
+    key = "00000000-0000-0000-1000-000000001042"
+    mixed = await _result(big, {"page": 1, "pageSize": 10, "filter": "synthetic 1042"})
+    upper = await _result(big, {"page": 1, "pageSize": 10, "filter": "SYNTHETIC 1042"})
+    by_key = await _result(big, {"page": 1, "pageSize": 10, "filter": key})
     blank = await _result(big, {"page": 1, "pageSize": 10, "filter": "   "})
 
-    assert mixed["totalRows"] == 1 and mixed["rows"][0][0].endswith("042")
+    assert mixed["totalRows"] == 1 and mixed["rows"][0][0] == "Synthetic 1042"
+    assert mixed["rowKeys"] == [key]
     assert upper["rows"] == mixed["rows"]
+    assert by_key["totalRows"] == 0  # the filter reads the cells that the table shows, not the key
     assert blank["totalRows"] == _PEOPLE + 2  # a blank filter is no filter
 
 

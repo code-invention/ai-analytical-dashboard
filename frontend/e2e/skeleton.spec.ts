@@ -13,7 +13,7 @@ const sameHeaders = (headers: Record<string, string>) => {
   expect(headers['server']).not.toMatch(/\d/);
 };
 
-test('[REQ-062] the page shows "db ok" through web, api and db, with no CSP violation', async ({ page }) => {
+test('[REQ-068] the Home page renders through web with no CSP violation', async ({ page }) => {
   const problems: string[] = [];
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   // The stack has no Entra login; a signed-in user is mocked so the page shell renders.
@@ -21,12 +21,10 @@ test('[REQ-062] the page shows "db ok" through web, api and db, with no CSP viol
   await page.route('**/api/me', (route) =>
     route.fulfill({ json: { userId: 'u1', activeTenant: tenant, roles: ['management'], tenants: [tenant] } }),
   );
-  // The header freshness indicator (AIAD-156) calls an API that needs the session; without a session it gets 401.
-  await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/dashboards', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/chat/sessions', (route) => route.fulfill({ json: [] }));
   await page.goto('/');
-  await expect(page.getByText('db ok')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

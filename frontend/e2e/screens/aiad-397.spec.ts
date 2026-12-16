@@ -99,7 +99,7 @@ test("[REQ-030] [REQ-076] the links show for the project that has them, in order
   await mockApi(page);
   await page.goto("/clients/c1");
   const section = page.getByRole("region", { name: "Projects", exact: true });
-  await expect(section.getByText("Started 2026-03-01")).toBeVisible();
+  await expect(section.getByText("Started 1 Mar 2026")).toBeVisible();
   const list = section.getByRole("list", { name: "Links of Portal" });
   await expect(list.getByRole("link")).toHaveText([
     "PRD",

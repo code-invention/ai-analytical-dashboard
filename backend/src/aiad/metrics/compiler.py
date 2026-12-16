@@ -8,7 +8,7 @@ import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from aiad.dashboards.spec import WidgetQuery
@@ -27,14 +27,22 @@ DEFERRED = frozenset(
 )
 DIMENSIONS = ("person", "team", "client", "project")
 MAX_FILTER_IDS = 100
-_VIEW = "curated.v_billable_ratio"
+# One row per day and dimension value, with the name of the value (migration 0059).
+_VIEW = "curated.v_hours_daily"
 _RATIO = "round(sum(billable_hours) / NULLIF(sum(booked_hours), 0), 4)"
+# Period conditions on a day column. The drill-down uses the same ones on the entry date, so
+# the records sum to the widget value. `range_to` is the first day of the last month.
+PERIOD_CONDITIONS = {
+    "range_from": "{day} >= :range_from",
+    "range_to": "{day} < (CAST(:range_to AS date) + interval '1 month')",
+    "date_from": "{day} >= :date_from",
+    "date_to": "{day} <= :date_to",
+}
 
 
 @dataclass(frozen=True)
 class Metric:
     columns: tuple[tuple[str, str], ...]  # (output name, aggregate SQL constant)
-    definition_key: str | None  # app.metric_definition key; None = no stored definition (draft)
     sources: tuple[str, ...]
     view: str = _VIEW
     # A snapshot metric has one row per tenant: no dimension, period or global filter applies.
@@ -44,19 +52,12 @@ class Metric:
 
 
 METRICS = {
-    "hours": Metric(
-        (
-            ("booked_hours", "COALESCE(sum(booked_hours), 0)"),
-            ("billable_hours", "COALESCE(sum(billable_hours), 0)"),
-        ),
-        None,
-        ("moco",),
-    ),
-    "billable_ratio": Metric((("billable_ratio", _RATIO),), "billable_ratio", ("moco",)),
+    # All hours logged, billable or not (Tech Lead, 2026-12-15).
+    "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",)),
+    "billable_ratio": Metric((("billable_ratio", _RATIO),), ("moco",)),
     # The views come from migration 0023. Deals are summed over all stages and currencies.
     "pipeline": Metric(
         (("deals", "COALESCE(sum(deal_count), 0)"),),
-        "pipeline",
         ("hubspot",),
         "curated.v_pipeline",
         snapshot=True,
@@ -73,7 +74,6 @@ METRICS = {
             ),
             ("open_bugs", "COALESCE(sum(open_bugs), 0)"),
         ),
-        "delivery_health",
         ("jira",),
         "curated.v_delivery_health",
         snapshot=True,
@@ -112,6 +112,9 @@ class Compiled:
     # The same metric over the comparison period of a KPI query (REQ-034).
     compare: "Compiled | None" = None
     dataset: str | None = None  # the dataset id of a dataset query; `metric` is empty then
+    # True when the SQL returns one more column after `columns`: the ID of the dimension value.
+    # The first column then holds the name, and the ID is the key for filters and the drill-down.
+    row_key: bool = False
 
 
 def _ids(name: str, value: Any) -> list[str]:
@@ -135,8 +138,23 @@ def _month_label(index: int) -> str:
     return f"{index // 12:04d}-{index % 12 + 1:02d}"
 
 
-def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str | None:
-    """The `time_range` of the comparison period, or None when the current period is open."""
+def _month_end(first: date) -> date:
+    index = first.year * 12 + first.month
+    return date(index // 12, index % 12 + 1, 1) - timedelta(days=1)
+
+
+def _year_before(day: date) -> date:
+    try:
+        return day.replace(year=day.year - 1)
+    except ValueError:  # 29 February
+        return day.replace(year=day.year - 1, day=28)
+
+
+def _compare_period(query: WidgetQuery, g: GlobalFilters) -> str | tuple[date, date] | None:
+    """The comparison period: a `time_range` of whole months, or a first and a last day.
+
+    None when the current period is open.
+    """
     assert query.compare_to is not None  # noqa: S101
     if query.dimensions:
         raise CompileError("compare_to takes a query without dimension")
@@ -144,32 +162,41 @@ def _compare_time_range(query: WidgetQuery, g: GlobalFilters) -> str | None:
         return query.compare_to
     if query.compare_to not in ("previous_period", "previous_year"):
         raise CompileError("compare_to must be previous_period, previous_year or YYYY-MM[/YYYY-MM]")
-    # The current period is the overlap, in months, of the time range and the date filter.
+    # The current period is the overlap, in days, of the time range and the date filter.
     starts: list[date] = []
     ends: list[date] = []
     if query.time_range is not None and (cur := _PERIOD.match(query.time_range)):
         starts.append(_month(*cur.group(1, 2)))
-        ends.append(_month(*cur.group(3, 4)) if cur.group(3) else starts[0])
+        ends.append(_month_end(_month(*cur.group(3, 4)) if cur.group(3) else starts[0]))
     elif not (g.date_from and g.date_to):
         return None
     if g.date_from:
-        starts.append(g.date_from.replace(day=1))
+        starts.append(g.date_from)
     if g.date_to:
-        ends.append(g.date_to.replace(day=1))
+        ends.append(g.date_to)
     start, end = max(starts), min(ends)
     if start > end:
         return None
-    first, last = start.year * 12 + start.month - 1, end.year * 12 + end.month - 1
-    shift = 12 if query.compare_to == "previous_year" else last - first + 1
-    return f"{_month_label(first - shift)}/{_month_label(last - shift)}"
+    previous_year = query.compare_to == "previous_year"
+    if start.day == 1 and end == _month_end(end.replace(day=1)):
+        # Whole months compare with whole months: March with February, not with 31 days.
+        first, last = start.year * 12 + start.month - 1, end.year * 12 + end.month - 1
+        shift = 12 if previous_year else last - first + 1
+        return f"{_month_label(first - shift)}/{_month_label(last - shift)}"
+    if previous_year:
+        return _year_before(start), _year_before(end)
+    return start - (end - start) - timedelta(days=1), start - timedelta(days=1)
 
 
 def _compile_compare(
-    query: WidgetQuery, tenant_id: str, g: GlobalFilters, time_range: str
+    query: WidgetQuery, tenant_id: str, g: GlobalFilters, period: str | tuple[date, date]
 ) -> Compiled:
-    shifted = query.model_copy(update={"time_range": time_range, "compare_to": None})
     # The date filter is the current period, so only the client filter carries over.
-    return compile_query(shifted, tenant_id, GlobalFilters(client_ids=g.client_ids))
+    if isinstance(period, str):
+        shifted = query.model_copy(update={"time_range": period, "compare_to": None})
+        return compile_query(shifted, tenant_id, GlobalFilters(client_ids=g.client_ids))
+    shifted = query.model_copy(update={"time_range": None, "compare_to": None})
+    return compile_query(shifted, tenant_id, GlobalFilters(*period, g.client_ids))
 
 
 def _compile_snapshot(
@@ -192,11 +219,14 @@ def _compile_snapshot(
     columns = [{"name": name, "type": "number"} for name, _ in metric.columns]
     tail = ""
     if dimension is not None:
-        select = f"{dimension}_id, {select}"
-        tail = f" GROUP BY {dimension}_id ORDER BY {dimension}_id"
-        columns.insert(0, {"name": dimension, "type": "uuid"})
+        # The name first and the ID last, as the row key (the same shape as the hours metrics).
+        name = f"COALESCE(max({dimension}_name), CAST({dimension}_id AS text))"
+        select = f"{name} AS {dimension}, {select}, {dimension}_id"
+        tail = f" GROUP BY {dimension}_id ORDER BY 1, {dimension}_id"
+        columns.insert(0, {"name": dimension, "type": "string"})
     sql = f"SELECT {select} FROM {metric.view} WHERE tenant_id = :tenant_id{tail}"  # noqa: S608
-    return Compiled(str(query.metric), sql, {"tenant_id": tenant_id}, columns, notes)
+    params = {"tenant_id": tenant_id}
+    return Compiled(str(query.metric), sql, params, columns, notes, row_key=dimension is not None)
 
 
 def _compile_dataset(
@@ -260,7 +290,7 @@ def compile_query(
     dimension = query.dimensions[0] if query.dimensions else None
     if dimension is not None and dimension not in DIMENSIONS:
         raise CompileError(f"unknown dimension {dimension}")
-    compare_range = _compare_time_range(query, g) if query.compare_to is not None else None
+    compare_period = _compare_period(query, g) if query.compare_to is not None else None
 
     # A widget's own filters are never dropped: they must match the grouping dimension, or
     # (without grouping) name the one dimension whose rows are summed.
@@ -287,13 +317,12 @@ def compile_query(
         if end < start:
             raise CompileError("time_range ends before it starts")
         params["range_from"], params["range_to"] = start, end
-        where += ["period_month >= :range_from", "period_month <= :range_to"]
+    # The date filter applies to the day, so a period of some days counts those days only.
     if g.date_from:
-        params["date_from"] = g.date_from.replace(day=1)
-        where.append("period_month >= :date_from")
+        params["date_from"] = g.date_from
     if g.date_to:
         params["date_to"] = g.date_to
-        where.append("period_month <= :date_to")
+    where += [sql.format(day="day") for key, sql in PERIOD_CONDITIONS.items() if key in params]
 
     # The global client filter applies when the rows are client rows (REQ-027); else it is flagged.
     wanted += [("client", [str(i) for i in g.client_ids])] if g.client_ids else []
@@ -308,14 +337,19 @@ def compile_query(
     columns = [{"name": name, "type": "number"} for name, _ in metric.columns]
     tail = ""
     if dimension is not None:
-        select = f"dimension_id, {select}"
-        tail = " GROUP BY dimension_id ORDER BY dimension_id"
-        columns.insert(0, {"name": dimension, "type": "uuid"})
+        # The name is the value that people read; the ID stays last, as the key of the row.
+        # Hours of a person in no team have no ID: they show as "No team".
+        name = f"COALESCE(max(dimension_name), CAST(dimension_id AS text), 'No {dimension}')"
+        select = f"{name} AS {dimension}, {select}, dimension_id"
+        tail = " GROUP BY dimension_id ORDER BY 1, dimension_id"
+        columns.insert(0, {"name": dimension, "type": "string"})
     sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
     compare = None
     if with_compare and query.compare_to is not None:
-        if compare_range is None:
+        if compare_period is None:
             notes.append("compare_needs_date_range")
         else:
-            compare = _compile_compare(query, tenant_id, g, compare_range)
-    return Compiled(query.metric, sql, params, columns, notes, compare)
+            compare = _compile_compare(query, tenant_id, g, compare_period)
+    return Compiled(
+        query.metric, sql, params, columns, notes, compare, row_key=dimension is not None
+    )

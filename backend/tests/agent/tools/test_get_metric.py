@@ -41,7 +41,6 @@ INSERT INTO core.time_entry
 _CLEAN = (
     "DELETE FROM app.sync_run WHERE tenant_id = :t AND source = 'moco'",
     "DELETE FROM app.connector WHERE tenant_id = :t AND source = 'moco'",
-    "DELETE FROM app.metric_definition WHERE tenant_id = :t AND version > 1",
     "DELETE FROM curated.agg_hours_daily",
     "DELETE FROM curated.agg_capacity_daily",
     "DELETE FROM core.time_entry",
@@ -52,11 +51,6 @@ _CONNECTOR = "INSERT INTO app.connector (tenant_id, source, enabled) VALUES (:t,
 _SYNC = (
     "INSERT INTO app.sync_run (tenant_id, source, job_type, ended_at, status)"
     " VALUES (:t, 'moco', 'incremental', :at, 'success')"
-)
-_APPROVED = (
-    "INSERT INTO app.metric_definition (tenant_id, key, version, text, status, created_by,"
-    " approver, approved_at) VALUES (:t, 'billable_ratio', 2, 'Synthetic', 'approved', 'u-2',"
-    " 'u-3', now())"
 )
 OpenSession = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
@@ -110,8 +104,11 @@ async def _run(
 async def test_req037_only_rows_of_the_users_tenant_return(app: AsyncEngine) -> None:
     result = await _run(app, metric="hours", dimensions=["project"], period="2026-01")
 
-    assert {row[0] for row in result["rows"]} == {P1, P2}
-    assert OP not in str(result["rows"])
+    # A row starts with the name and ends with the ID: the model shows one and filters by the other.
+    assert [c["name"] for c in result["columns"]] == ["project", "hours", "project_id"]
+    assert {row[0] for row in result["rows"]} == {"Synthetic P1", "Synthetic P2"}
+    assert {row[-1] for row in result["rows"]} == {P1, P2}
+    assert OP not in str(result["rows"]) and "Other Project" not in str(result["rows"])
 
 
 @pytest.mark.req("REQ-037")
@@ -120,18 +117,18 @@ async def test_req037_the_tool_total_leaves_out_the_other_tenant(app: AsyncEngin
 
     result = await tool.ainvoke({"metric": "hours", "period": "2026-01"})
 
-    assert [float(v) for v in result["rows"][0][-2:]] == [10.0, 8.0]  # not 15 / 13
+    assert [float(v) for v in result["rows"][0]] == [10.0]  # not 15
 
 
 @pytest.mark.req("REQ-037")
 async def test_req037_a_user_without_management_gets_no_rows(app: AsyncEngine) -> None:
     result = await _run(app, ("admin",), metric="hours", period="2026-01")
 
-    assert [float(v) for v in result["rows"][0][-2:]] == [0.0, 0.0]
+    assert [float(v) for v in result["rows"][0]] == [0.0]
 
 
 @pytest.mark.req("REQ-036")
-async def test_req036_result_carries_draft_version_and_freshness(
+async def test_req036_result_carries_freshness_and_no_definition_status(
     app: AsyncEngine, owner: Engine
 ) -> None:
     with owner.begin() as conn:
@@ -140,26 +137,18 @@ async def test_req036_result_carries_draft_version_and_freshness(
 
     result = await _run(app, metric="billable_ratio", period="2026-01")
 
-    assert result["definitionVersion"] == 1
-    assert result["definitionStatus"] == "draft"
-    assert result["draftDefinition"] is True
+    assert not {"definitionVersion", "definitionStatus", "draftDefinition"} & set(result)
     assert result["freshness"][0]["source"] == "moco"
     assert result["freshness"][0]["status"] == "ok"
     assert result["freshness"][0]["lastSuccessAt"] == (NOW - timedelta(minutes=5)).isoformat()
 
 
 @pytest.mark.req("REQ-036")
-@pytest.mark.req("REQ-019")
-async def test_req036_an_approved_version_is_reported_as_approved(
-    app: AsyncEngine, owner: Engine
+async def test_req036_a_source_without_a_connector_is_reported_as_not_connected(
+    app: AsyncEngine,
 ) -> None:
-    with owner.begin() as conn:
-        conn.execute(text(_APPROVED), {"t": T})
-
     result = await _run(app, metric="billable_ratio", period="2026-01")
 
-    assert (result["definitionVersion"], result["definitionStatus"]) == (2, "approved")
-    assert result["draftDefinition"] is False
     assert result["freshness"][0]["status"] == "not_connected"  # no connector row
 
 

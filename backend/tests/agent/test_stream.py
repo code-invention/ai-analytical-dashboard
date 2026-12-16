@@ -20,17 +20,17 @@ from aiad.agent.tools.live_lookup import LOOKUP_TOOLS, REMOVED
 
 @tool
 def get_metric(name: str) -> str:
-    """Return an approved metric."""
+    """Return a metric."""
     return json.dumps(
         {
-            "metric": {"key": name, "version": 3, "draft": False},
+            "metric": {"key": name},
             "freshness": [{"source": "moco", "lastSyncAt": "2026-12-01T06:00:00Z"}],
             "value": 42,
         }
     )
 
 
-def real_get_metric(draft: bool) -> BaseTool:
+def real_get_metric() -> BaseTool:
     """A tool with the output shape of the real `get_metric`: a dict with a string `metric`."""
 
     async def run(name: str) -> dict[str, Any]:
@@ -38,9 +38,6 @@ def real_get_metric(draft: bool) -> BaseTool:
             "metric": name,
             "columns": ["total"],
             "rows": [[42]],
-            "definitionVersion": 2,
-            "definitionStatus": "draft" if draft else "approved",
-            "draftDefinition": draft,
             "freshness": [{"source": "moco", "lastSuccessAt": "2026-12-01T06:00:00Z"}],
             "filterNotes": [],
         }
@@ -99,20 +96,19 @@ async def test_req036_sources_come_before_done_with_metric_freshness_and_queries
     assert names(events) == ["status", "status", "token", "sources", "done"]
     assert [e["text"] for e in events[:2]] == ["get_metric", "run_curated_sql"]
     sources = events[3]["sources"]
-    assert sources["metrics"] == [{"key": "hours", "version": 3, "draft": False}]
+    assert sources["metrics"] == [{"key": "hours"}]
     assert sources["freshness"][0]["source"] == "moco"
     assert sources["toolCalls"] == ["get_metric", "run_curated_sql"]
     assert "select 1" in sources["queries"][0]
 
 
 @pytest.mark.req("REQ-036")
-@pytest.mark.parametrize("draft", [True, False])
-async def test_req036_real_get_metric_shape_fills_sources_metrics(draft: bool) -> None:
+async def test_req036_real_get_metric_shape_fills_sources_metrics() -> None:
     m = model(call("hours"), AIMessage("Hours are 42."))
-    graph = build_graph(m, [real_get_metric(draft)], InMemorySaver())
+    graph = build_graph(m, [real_get_metric()], InMemorySaver())
     events = await collect(run_events(graph, "Hours?", "t1"))
     sources = next(e for e in events if e["event"] == "sources")["sources"]
-    assert sources["metrics"] == [{"key": "hours", "version": 2, "draft": draft}]
+    assert sources["metrics"] == [{"key": "hours"}]
     assert sources["freshness"][0]["lastSuccessAt"] == "2026-12-01T06:00:00Z"
 
 
@@ -174,7 +170,7 @@ def _equal_script(case: str) -> tuple[list[AIMessage], list[BaseTool]]:
         "refused_not_allowed": [call("hours"), unknown, done],
         "only_refused": [sensitive, done],
     }
-    tools = [real_get_metric(False)] if case == "real_metric" else [get_metric]
+    tools = [real_get_metric()] if case == "real_metric" else [get_metric]
     return scripts[case], [*tools, run_curated_sql]
 
 
@@ -211,7 +207,7 @@ def test_req036_hidden_lookup_result_keeps_the_call_but_has_no_freshness() -> No
 
 @pytest.mark.req("REQ-036")
 def test_req036_block_of_another_source_is_not_the_tools_own_result() -> None:
-    other = data_block("client", "c1", {"metric": {"key": "x", "version": 1, "draft": False}})
+    other = data_block("client", "c1", {"metric": {"key": "x"}})
     messages = [
         AIMessage("", tool_calls=[{"name": "resolve_entity", "args": {}, "id": "r"}]),
         ToolMessage(other, tool_call_id="r", name="resolve_entity"),

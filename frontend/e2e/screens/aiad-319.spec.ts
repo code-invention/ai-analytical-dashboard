@@ -4,28 +4,22 @@ import { checkAxe, saveScreens } from '../support/screens';
 // Synthetic data only (ADR-008): the API is mocked.
 const tenants = [{ id: 't1', name: 'Northwind Demo', roles: ['management'] }];
 
-const keys = [
-  ['billable_ratio', 'approved'],
-  ['utilization', 'draft'],
-  ['revenue', 'approved'],
-  ['margin', 'approved'],
-  ['open_invoices', 'draft'],
-  ['absence_rate', 'approved'],
-  ['project_hours', 'approved'],
-  ['team_capacity', 'draft'],
-] as const;
-
-const summary = keys.map(([key, status], i) => ({
-  key,
-  definition_status: status,
-  version: status === 'approved' ? 2 : null,
-  definitionText: status === 'approved' ? `Definition of ${key.replace(/_/g, ' ')}.` : null,
-  approvedBy: status === 'approved' ? 'u2' : null,
-  approverName: status === 'approved' ? 'Grace Hopper' : null,
-  approvedAt: status === 'approved' ? `2026-11-${10 + i}T09:00:00Z` : null,
-  latestVersion: status === 'approved' ? 2 : 1,
-  pendingDraft: status === 'draft',
-}));
+const metrics = [
+  {
+    key: 'hours',
+    title: 'Hours',
+    source: 'moco',
+    definitionText: 'All hours that people logged in MOCO, billable or not. A dashboard counts the days of its period.',
+  },
+  { key: 'pipeline', title: 'Deals', source: 'hubspot', definitionText: 'The number of all HubSpot deals, in every stage.' },
+  {
+    key: 'delivery_health',
+    title: 'Delivery health',
+    source: 'jira',
+    definitionText:
+      'Three figures for each Jira project. Overdue share: the open issues whose sprint has ended, divided by all open issues. Sprint completion: the resolved issues divided by all issues of the latest started sprint. Open bugs: the unresolved issues of the type Bug.',
+  },
+];
 
 async function mockApi(page: Page) {
   await page.route('**/api/me', (route) =>
@@ -41,46 +35,18 @@ async function mockApi(page: Page) {
     }),
   );
   await page.route('**/api/freshness', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/metrics', (route) => route.fulfill({ json: summary }));
-  await page.route('**/api/metrics/utilization', (route) =>
-    route.fulfill({
-      json: {
-        ...summary[1],
-        versions: [
-          {
-            key: 'utilization',
-            version: 1,
-            definitionText: 'Billable hours divided by capacity.',
-            status: 'draft',
-            createdBy: 'u3',
-            createdAt: '2026-11-01T10:00:00Z',
-            approvedBy: null,
-            approverName: null,
-            approvedAt: null,
-          },
-        ],
-      },
-    }),
-  );
+  await page.route('**/api/metrics', (route) => route.fulfill({ json: metrics }));
 }
 
 test.beforeEach(async ({ page }) => mockApi(page));
 
-test('[REQ-019] [REQ-076] Metrics catalog with 8 metrics and a selected draft', async ({ page, browserName }) => {
-  // Screenshots are Chromium only (brief); Firefox crashed inside axe on the selected detail card in a local Windows run.
-  test.skip(browserName !== 'chromium', 'Chromium screenshots and axe only');
+test('[REQ-020] [REQ-076] Metrics lists each metric with its source and its definition', async ({ page }) => {
   await page.goto('/metrics');
-  await expect(page.getByText('8 metrics · 3 drafts')).toBeVisible();
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(9);
-  await page.getByRole('button', { name: /Utilization/ }).click();
-  await expect(page.getByRole('region', { name: 'Utilization' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve version' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Metrics' });
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table.getByRole('row', { name: /Deals HubSpot The number of all HubSpot deals/ })).toBeVisible();
+  // Read only: no draft, no approval.
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
   await checkAxe(page);
   await saveScreens(page, 'aiad-319-metrics');
-});
-
-test('[REQ-019] the Draft chip narrows the table to the drafts', async ({ page }) => {
-  await page.goto('/metrics');
-  await page.getByRole('button', { name: 'Draft', exact: true }).click();
-  await expect(page.getByRole('table').getByRole('row')).toHaveCount(4);
 });

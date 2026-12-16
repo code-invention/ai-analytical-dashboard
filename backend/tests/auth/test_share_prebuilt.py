@@ -60,7 +60,7 @@ def prebuilt(migrated_url: str) -> Iterator[str]:  # noqa: F811
             ),
             {"t": TENANT},
         )
-        for title in ("Management Overview", "Capacity and Delivery"):
+        for title in ("Management Overview", "Second system dashboard"):
             c.execute(
                 text("INSERT INTO app.dashboard (tenant_id, owner_id, title) VALUES (:t, :o, :n)"),
                 {"t": TENANT, "o": owner_id, "n": title},

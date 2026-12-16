@@ -32,7 +32,14 @@ const entityName = (entity: string, n: number) => {
 
 export const dataSourcesStrings = {
   title: 'Data sources',
-  meta: 'Connect your tools and check that each source syncs.',
+  meta: (admin: boolean, uploads: boolean) =>
+    admin
+      ? uploads
+        ? 'Connect your tools, check that each source syncs, and upload files.'
+        : 'Connect your tools and check that each source syncs.'
+      : 'Upload a file and use it as a dataset.',
+  noAccessTitle: 'Only Admins and Management users can open this page.',
+  noAccessBody: 'Your account does not have the Admin role or the Management role. Ask an Admin of your workspace for help.',
   mapClients: 'Map clients',
   mapProjects: 'Map projects',
   mapPeople: 'Map people',
@@ -57,11 +64,11 @@ export const dataSourcesStrings = {
   loadFailedBody: 'Check your connection and try again.',
   retry: 'Try again',
   standardDashboards: {
-    waiting: 'AIAD creates the standard dashboards after the first import.',
-    missing: 'The standard dashboards are not on the Dashboards page.',
+    waiting: 'AIAD creates the standard dashboard after the first import.',
+    missing: 'The standard dashboard is not on the Dashboards page.',
     createNow: 'Create now',
-    created: 'The standard dashboards are ready: Management Overview, Capacity and Delivery.',
-    failed: 'AIAD could not create the standard dashboards.',
+    created: 'The standard dashboard is ready: Management Overview.',
+    failed: 'AIAD could not create the standard dashboard.',
     retryFailed: 'AIAD could not start a new try. Try again later.',
     retry: 'Try again',
   },

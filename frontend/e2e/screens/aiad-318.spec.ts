@@ -133,15 +133,19 @@ async function mockApi(page: Page, body: unknown, connectors = ['jira', 'hubspot
   await page.route('**/api/clients/c1/360', (route) => route.fulfill({ json: body }));
 }
 
-test('[REQ-030] [REQ-076] a fully linked client shows header, four stat cards and every section', async ({ page }) => {
+test('[REQ-030] [REQ-076] a fully linked client shows the header with the key figures and every section', async ({ page }) => {
   await mockApi(page, full);
   await page.goto('/clients/c1');
   await expect(page.getByRole('heading', { level: 1, name: 'Fabrikam Demo GmbH' })).toBeVisible();
   const badges = page.getByRole('list', { name: 'Linked sources' }).getByRole('listitem');
-  await expect(badges).toHaveCount(4);
+  await expect(badges).toHaveCount(3);
   await expect(page.getByText('no linked record')).toHaveCount(0);
-  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(4);
-  await expect(page.getByRole('img', { name: /Bar chart/ })).toBeVisible();
+  const figures = page.getByRole('group', { name: 'Key figures' });
+  for (const label of ['Projects', 'Open deals', 'Delivery health'])
+    await expect(figures.getByRole('term').filter({ hasText: label })).toHaveCount(1);
+  // The page has no MOCO part and no list of source records (Tech Lead, 2026-12-15).
+  await expect(page.getByRole('main').getByText(/MOCO|Hours|Source records|Linked records/)).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /Bar chart/ })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Jira delivery health' })).toBeVisible();
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-full');
@@ -151,7 +155,7 @@ test('[REQ-030] [REQ-076] a client with two unlinked sources shows compact empty
   await mockApi(page, partial);
   await page.goto('/clients/c1');
   await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' }).getByText('No linked record')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'TeamOS projects' }).getByText('No linked record')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Projects', exact: true }).getByText('No linked record')).toBeVisible();
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-partial');
 });
@@ -162,20 +166,22 @@ test('[REQ-030] [REQ-076] without a Jira connector the Jira parts are hidden', a
   await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Open deals (HubSpot)' })).toBeVisible();
   await expect(page.getByText(/Jira/)).toHaveCount(0);
-  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(3);
+  const figures = page.getByRole('group', { name: 'Key figures' });
+  await expect(figures.getByRole('term').filter({ hasText: 'Open deals' })).toHaveCount(1);
+  await expect(figures.getByRole('term').filter({ hasText: 'Delivery health' })).toHaveCount(0);
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-no-jira');
 });
 
-test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hidden and 2 stat cards remain', async ({
+test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hidden and only the TeamOS figures remain', async ({
   page,
 }) => {
   await mockApi(page, partial, []);
   await page.goto('/clients/c1');
   await expect(page.getByRole('heading', { level: 1, name: 'Contoso Demo AG' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'TeamOS projects' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText(/Jira|HubSpot/)).toHaveCount(0);
-  await expect(page.getByText(/^(Hours|Open deals|Delivery health|Linked records)$/)).toHaveCount(2);
+  await expect(page.getByRole('group', { name: 'Key figures' }).getByRole('term')).toHaveText(['Projects']);
   await checkAxe(page);
   await saveScreens(page, 'aiad-318-no-jira-no-hubspot');
 });

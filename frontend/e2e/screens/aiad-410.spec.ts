@@ -38,7 +38,7 @@ for (const [label, viewport, scale] of [
 ] as const) {
   for (const [state, roles, text] of [
     ['cards', ['admin'], 'MOCO'],
-    ['non-admin', ['management'], 'Only Admins can open this page.'],
+    ['non-admin', ['viewer'], 'Only Admins and Management users can open this page.'],
   ] as const) {
     test(`[REQ-087] [REQ-088] data sources ${state} at ${label}`, async ({ browser, browserName }) => {
       test.skip(browserName !== 'chromium', 'Chromium screenshots only');

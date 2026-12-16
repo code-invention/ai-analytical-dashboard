@@ -19,12 +19,12 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { apiFetch } from '@/api/client';
-import { tableStrings as s } from '@/strings';
+import { columnLabel, tableStrings as s } from '@/strings';
 import { ClientLink, type Drill } from './DrillValues';
 import { drillStrings as ds } from '@/features/dashboards/strings';
 import { useTablePage } from '@/features/dashboards/useTablePage';
 import { EmptyWidget } from './WidgetStates';
-import type { Cell, QueryResult } from './types';
+import { rowKey, type Cell, type QueryResult } from './types';
 
 const PAGE_SIZE = 10;
 const features = {
@@ -175,12 +175,14 @@ function ServerTable({
     filter: sentFilter,
   });
   // Until the first page arrives, the first rows of the batch result stand in. After an error they do not.
-  const rows = page.isError ? [] : (page.data?.rows ?? data.rows.slice(0, PAGE_SIZE));
+  const shown = page.isError
+    ? { rows: [], rowKeys: null }
+    : (page.data ?? { rows: data.rows.slice(0, PAGE_SIZE), rowKeys: data.rowKeys?.slice(0, PAGE_SIZE) });
   return (
     <TableBody
       {...props}
       exportRequest={exportRequest}
-      data={{ columns: data.columns, rows }}
+      data={{ columns: data.columns, rows: shown.rows, rowKeys: shown.rowKeys }}
       server={{
         totalRows: page.data?.totalRows ?? totalRows,
         pageIndex,
@@ -214,9 +216,9 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
   );
   const columns = useMemo<ColumnDef<typeof features, Cell[]>[]>(
     () =>
-      data.columns.map((header, j) => ({
+      data.columns.map((name, j) => ({
         id: String(j),
-        header,
+        header: columnLabel(name),
         accessorFn: (row) => row[j] ?? undefined,
         sortFn: sortCells,
         sortUndefined: 'last',
@@ -381,7 +383,7 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                         onClick={h.column.getToggleSortingHandler()}
                         className="inline-flex items-center gap-1 uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
                       >
-                        {data.columns[i]}
+                        {columnLabel(data.columns[i])}
                         {sorted === 'asc' && <ArrowUp aria-hidden size={14} />}
                         {sorted === 'desc' && <ArrowDown aria-hidden size={14} />}
                       </button>
@@ -401,6 +403,8 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
               {rows.map((row) => {
                 const grouped = row.getIsGrouped();
                 const value = grouped ? String(row.getGroupingValue(row.groupingColumnId ?? '') ?? '') : '';
+                // The first cell shows the name; the key opens the records and Client 360.
+                const key = grouped ? undefined : rowKey(data, row.index);
                 return (
                   <tr key={row.id} className="h-11 border-t border-border-subtle hover:bg-bg-subtle">
                     {grouped ? (
@@ -422,17 +426,17 @@ function TableBody({ data, caption, exportRequest, drill, server }: TableProps &
                     ) : (
                       row.original.map((cell, j) => (
                         <td key={j} className={`px-4 ${numeric[j] ? 'text-right font-mono tabular-nums' : ''}`}>
-                          {drill && j === 0 && cell != null && cell !== '' ? (
+                          {drill && j === 0 && key !== undefined ? (
                             <span className="inline-flex items-center gap-2">
                               <button
                                 type="button"
-                                aria-label={ds.showRecords(String(cell))}
-                                onClick={() => drill.onSelect(String(cell))}
+                                aria-label={ds.showRecords(String(cell ?? key))}
+                                onClick={() => drill.onSelect(key, String(cell ?? key))}
                                 className="underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-primary"
                               >
-                                {cell}
+                                {cell ?? key}
                               </button>
-                              {drill.clientDimension && <ClientLink id={String(cell)} label={String(cell)} />}
+                              {drill.clientDimension && <ClientLink id={key} label={String(cell ?? key)} />}
                             </span>
                           ) : (
                             (cell ?? '')

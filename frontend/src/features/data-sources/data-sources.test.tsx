@@ -68,14 +68,32 @@ it('[REQ-087] an Admin sees "Data sources" in the sidebar and it opens the page 
   expect(names).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
 });
 
-it('[REQ-087] a Management-only user sees no entry and gets the no-access page on the route', async () => {
+it('[REQ-087] a Management-only user gets the page with the upload card only, and no connector request', async () => {
   const fetchMock = fakeApi(['management']);
   renderPage('/admin/data-sources');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins can open this page.' })).toBeInTheDocument();
-  expect(screen.getByText(/does not have the Admin role/)).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Data sources' })).toBeInTheDocument();
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Uploaded files']);
+  expect(screen.getByRole('link', { name: 'Data sources' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Map clients' })).not.toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/connectors', expect.anything());
+});
+
+it('[REQ-087] a user without the Admin and the Management role sees no entry and gets the no-access page on the route', async () => {
+  const fetchMock = fakeApi(['viewer']);
+  renderPage('/admin/data-sources');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Only Admins and Management users can open this page.' })).toBeInTheDocument();
+  expect(screen.getByText(/does not have the Admin role or the Management role/)).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Data sources' })).not.toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/connectors', expect.anything());
+});
+
+it('[REQ-087] an Admin with the Management role sees the four source cards and the upload card', async () => {
+  fakeApi(['admin', 'management']);
+  renderPage('/admin/data-sources');
+  await screen.findByRole('heading', { level: 2, name: 'MOCO' });
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot', 'Uploaded files']);
+  expect(screen.getByText('Connect your tools, check that each source syncs, and upload files.')).toBeInTheDocument();
 });
 
 it('[REQ-088] [REQ-076] each status shows text, icon, last sync in Berlin time, counts and the cause', async () => {
@@ -190,8 +208,8 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
 });
 
-const waiting = 'AIAD creates the standard dashboards after the first import.';
-const ready = 'The standard dashboards are ready: Management Overview, Capacity and Delivery.';
+const waiting = 'AIAD creates the standard dashboard after the first import.';
+const ready = 'The standard dashboard is ready: Management Overview.';
 const noticeBox = () => screen.getByTestId('standard-dashboards-live').parentElement as HTMLElement;
 // The one live region carries the announced text; the visible Alert repeats it.
 const expectLive = (text: string) =>
@@ -220,13 +238,13 @@ function prebuiltApi(
 }
 
 const notImported = [connector({ source: 'moco' }), connector({ source: 'teamos', status: 'not_connected' })];
-const missing = 'The standard dashboards are not on the Dashboards page.';
+const missing = 'The standard dashboard is not on the Dashboards page.';
 
 it.each([
   // No finished import: the state none keeps the waiting text.
   ['none', waiting],
   ['pending', waiting],
-  ['created', 'The standard dashboards are ready: Management Overview, Capacity and Delivery.'],
+  ['created', 'The standard dashboard is ready: Management Overview.'],
 ])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
   prebuiltApi(state, 202, undefined, notImported);
   const { container } = renderPage();
@@ -242,7 +260,7 @@ it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again"
   const fetchMock = prebuiltApi('failed');
   const { container } = renderPage();
   const alert = await within(await screen.findByRole('main')).findByRole('alert');
-  expect(alert).toHaveTextContent('AIAD could not create the standard dashboards.');
+  expect(alert).toHaveTextContent('AIAD could not create the standard dashboard.');
   expect((await axe(container)).violations).toEqual([]);
   await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
   await expectLive(waiting);
@@ -271,7 +289,7 @@ it('[REQ-094] the notice stays out of the page when the state does not load', as
   );
   renderPage();
   expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
-  expect(screen.queryByText(/standard dashboards/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/standard dashboard/)).not.toBeInTheDocument();
 });
 
 it('[REQ-094] a 409 on retry refetches the state and shows the pending text', async () => {
