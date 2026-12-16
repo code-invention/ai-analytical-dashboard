@@ -1,5 +1,7 @@
+import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
+import { dataSourcesStrings as s } from './strings';
 import { Footer, useGuard, useSave, type StepProps } from './StepParts';
 import { JiraChoice } from './JiraChoice';
 import { TeamosChoice } from './TeamosChoice';
@@ -19,7 +21,16 @@ function NothingToChoose(props: StepProps) {
   useGuard(guardRef, saving);
   return (
     <>
-      <p className="text-body">{t.nothingToChoose(source)}</p>
+      <p className="text-label text-text-primary">{t.importsHeading(s.sourceName(source))}</p>
+      <ul className="mt-2 space-y-1.5 text-body">
+        {t.imports(source).map((item) => (
+          <li key={item} className="flex items-center gap-2">
+            <Check aria-hidden="true" className="size-4 shrink-0 text-success-fg" />
+            {item}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-caption text-text-secondary">{t.nothingToChoose}</p>
       {error && (
         <p role="alert" className="mt-3 text-body text-error-fg">
           {error}

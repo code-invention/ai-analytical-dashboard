@@ -22,6 +22,9 @@ export interface ImportWindow {
 }
 export type StartStep = 'sync' | 'import';
 
+// MOCO and HubSpot have nothing to choose in step 3 (REQ-091).
+export const hasSyncChoice = (source: SourceId) => source === 'teamos' || source === 'jira';
+
 // Status 0 is a network failure. `message` is the plain text of a 422 from resolve-link.
 export type Outcome<T> = { ok: true; data: T } | { ok: false; status: number; message?: string };
 

@@ -1,26 +1,41 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { cn } from '@/lib/utils';
 import { strings } from '@/strings';
 
 interface DialogProps {
   open: boolean;
-  title: string;
+  // The heading. It names the dialog: a caller can show a short text and give the full name in an sr-only element.
+  title: ReactNode;
   // Escape and the close button call this; the caller may ask for a confirmation before it sets `open` to false.
   // `reason` tells the Escape key from the close button: a caller may let Escape dismiss a confirmation and the button close.
   onRequestClose: (reason: 'escape' | 'button') => void;
   children: ReactNode;
   footer?: ReactNode;
+  // A tile before the heading, for example a logo (the dialog pattern of the design system).
+  icon?: ReactNode;
+  // `lg` is for a dialog that shows a table.
+  size?: 'md' | 'lg';
   // Lets the caller move the focus to the heading, for example on a step change.
   headingRef?: Ref<HTMLHeadingElement>;
   // The control that gets the first focus. Default: the heading, not the close button the browser would pick.
   initialFocus?: RefObject<HTMLElement | null>;
 }
 
+// The heading gets its focus from a script. After a click the browser can still draw the focus ring there,
+// and the heading then looks like a field. The ring shows only when the last input was a key (AIAD-418).
+let pointerInput = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => (pointerInput = true), true);
+  document.addEventListener('keydown', () => (pointerInput = false), true);
+}
+
 // Native modal <dialog>: the browser traps the focus and makes the page behind it inert.
 // A flow inside it shows errors inline, not with useToast: the toast region is not in the top layer.
-export function Dialog({ open, title, onRequestClose, children, footer, headingRef, initialFocus }: DialogProps) {
+export function Dialog({ open, title, onRequestClose, children, footer, icon, size = 'md', headingRef, initialFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const [quietHeading, setQuietHeading] = useState(false);
   const initialFocusRef = useRef(initialFocus);
   useEffect(() => {
     initialFocusRef.current = initialFocus;
@@ -74,14 +89,19 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
         openerRef.current?.focus();
         onRequestClose('button');
       }}
-      className="m-auto w-[32rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg"
+      className={cn(
+        'm-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg',
+        size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
+      )}
     >
-      <div className="flex shrink-0 items-start gap-3 p-5 pb-0">
+      <div className={cn('flex shrink-0 gap-3 p-5 pb-0', icon ? 'items-center' : 'items-start')}>
+        {icon}
         <h2
           id={titleId}
           ref={headingRef}
           tabIndex={-1}
-          className="flex-1 text-heading-3"
+          onFocus={() => setQuietHeading(pointerInput)}
+          className={cn('flex-1 text-heading-3', quietHeading && 'outline-none')}
         >
           {title}
         </h2>
@@ -89,7 +109,10 @@ export function Dialog({ open, title, onRequestClose, children, footer, headingR
           type="button"
           aria-label={strings.dialogClose}
           onClick={() => onRequestClose('button')}
-          className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-bg-subtle hover:text-text-primary',
+            !icon && '-mt-1',
+          )}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-none stroke-current stroke-2">
             <path d="M6 6l12 12M18 6 6 18" />

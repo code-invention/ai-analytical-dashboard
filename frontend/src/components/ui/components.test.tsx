@@ -19,7 +19,7 @@ import { Tabs } from './tabs';
 const icon = <svg viewBox="0 0 16 16" />;
 
 describe('Button', () => {
-  it.each(['primary', 'strong', 'secondary', 'outline', 'ghost', 'danger', 'default'] as const)(
+  it.each(['primary', 'strong', 'secondary', 'outline', 'ghost', 'danger', 'danger-outline', 'default'] as const)(
     '[REQ-076] variant %s renders without axe violations',
     async (variant) => {
       const { container } = render(<Button variant={variant}>Save</Button>);
@@ -91,6 +91,12 @@ describe('Card', () => {
     expect(screen.getByTestId('b')).toHaveClass('p-4', 'hover:shadow-sm');
     expect(screen.getByRole('heading', { name: 'Revenue' })).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('[REQ-076] a header with a media tile shows the tile before the title', () => {
+    render(<CardHeader title="Revenue" meta="Last 30 days" media={<span data-testid="tile" />} />);
+    const tile = screen.getByTestId('tile');
+    expect(tile.nextElementSibling).toContainElement(screen.getByRole('heading', { name: 'Revenue' }));
   });
 });
 

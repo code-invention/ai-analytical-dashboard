@@ -81,12 +81,48 @@ it('[REQ-095] [REQ-058] [REQ-076] Manage shows the status, the last success, the
   setup([card('moco', { status: 'sync_failed', lastRun: { status: 'failed', message: 'MOCO rejected the access. Replace the access.' } })]);
   const { dialog } = await open('MOCO');
   expect(within(dialog).getByText('Sync failed')).toBeInTheDocument();
-  expect(within(dialog).getByText('Last successful sync: 8 Dec 2026, 14:05')).toBeInTheDocument();
-  expect(within(dialog).getByText('MOCO rejected the access. Replace the access.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Last successful sync').nextElementSibling).toHaveTextContent('8 Dec 2026, 14:05');
+  const error = within(dialog).getByRole('region', { name: 'Last error' });
+  expect(error).toHaveTextContent('MOCO rejected the access. Replace the access.');
   const table = await within(dialog).findByRole('table', { name: 'Recent sync runs of MOCO' });
   expect(within(table).getAllByRole('row')).toHaveLength(3);
   expect(within(table).getByText('Failed')).toBeInTheDocument();
+  // A start time has no year and stays on one line.
+  expect(within(table).getByText('8 Dec, 14:00')).toHaveClass('whitespace-nowrap');
   expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-095] Manage shows no "Last error" part when no run failed', async () => {
+  setup([card('moco')], {}, () => Response.json([runs[1]]));
+  const { dialog } = await open('MOCO');
+  await within(dialog).findByRole('table');
+  expect(within(dialog).queryByText('Last error')).not.toBeInTheDocument();
+  expect(within(dialog).queryByText('No error.')).not.toBeInTheDocument();
+});
+
+// The card showed this line until 2026-12-16 (Tech Lead, page review: less text on the cards).
+it('[REQ-093] Manage shows the end time of the first import in Berlin time and its counts', async () => {
+  const firstImport = { state: 'succeeded', runAfter: null, endedAt: '2026-12-08T18:42:00Z', counts: { time_entry: 1234, user: 56, absence: 78 } } as const;
+  setup([card('moco', { firstImport })]);
+  const { dialog } = await open('MOCO');
+  const line = within(dialog).getByText('First import').nextElementSibling;
+  expect(line).toHaveTextContent('8 Dec 2026, 19:42');
+  expect(line).toHaveTextContent('1,234 time entries · 56 people · 78 absences');
+  // The card keeps the current counts only.
+  expect((await cardOf('MOCO')).queryByText(/Import finished|19:42/)).not.toBeInTheDocument();
+});
+
+it('[REQ-095] [REQ-091] "Change what to sync" shows only for a source with a choice: not for MOCO and HubSpot', async () => {
+  setup([card('moco'), card('hubspot'), card('jira', { filters: { projects: ['AAA'] } })]);
+  const first = await open('MOCO');
+  expect(within(first.dialog).getByRole('button', { name: 'Test again' })).toBeInTheDocument();
+  expect(within(first.dialog).queryByRole('button', { name: 'Change what to sync' })).not.toBeInTheDocument();
+  await userEvent.click(within(first.dialog).getAllByRole('button', { name: 'Close' })[1]);
+  await userEvent.click(screen.getByRole('button', { name: 'Manage HubSpot' }));
+  expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: 'Change what to sync' })).not.toBeInTheDocument();
+  await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' })[1]);
+  await userEvent.click(screen.getByRole('button', { name: 'Manage Jira' }));
+  expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Change what to sync' })).toBeInTheDocument();
 });
 
 it('[REQ-095] "Test again" shows the result', async () => {

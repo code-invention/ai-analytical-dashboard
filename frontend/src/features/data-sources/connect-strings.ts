@@ -56,7 +56,8 @@ const fields: Record<SourceId, Partial<Record<FieldName, FieldText>>> = {
 
 export const connectStrings = {
   field: (source: SourceId, name: FieldName): FieldText => fields[source][name] as FieldText,
-  title: (source: string, step: string) => `Connect ${source}: ${step}`,
+  title: (source: string) => `Connect ${source}`,
+  titleWithStep: (source: string, step: string) => `Connect ${source}: ${step}`,
   steps: ['Access', 'Test', 'Choose what to sync', 'First import'],
   next: 'Next',
   cancel: 'Cancel',

@@ -5,19 +5,36 @@ interface StepperProps {
   steps: string[];
   // 1-based index of the current step.
   current: number;
+  // `bar` shows one segment per step and no step names: for a dialog that names the step in its text line.
+  variant?: 'steps' | 'bar';
   className?: string;
 }
 
-export function Stepper({ steps, current, className }: StepperProps) {
+export function Stepper({ steps, current, variant = 'steps', className }: StepperProps) {
   const name = steps[current - 1] ?? '';
+  const bar = variant === 'bar';
   return (
-    <div role="group" aria-label={strings.stepperLabel} className={cn('flex flex-col gap-3', className)}>
+    <div role="group" aria-label={strings.stepperLabel} className={cn('flex flex-col', bar ? 'gap-2' : 'gap-3', className)}>
       <p className="text-label text-text-secondary">{strings.stepOf(current, steps.length, name)}</p>
-      <ol className="flex items-center gap-2">
+      <ol className={cn('flex items-center', bar ? 'gap-1' : 'gap-2')}>
         {steps.map((step, i) => {
           const n = i + 1;
           const done = n < current;
           const isCurrent = n === current;
+          if (bar) {
+            return (
+              <li
+                key={step}
+                aria-current={isCurrent ? 'step' : undefined}
+                className={cn('h-1 flex-1 rounded-full', done ? 'bg-success' : isCurrent ? 'bg-action-primary' : 'bg-bg-muted')}
+              >
+                <span className="sr-only">
+                  {step}
+                  {done && ` ${strings.stepDone}`}
+                </span>
+              </li>
+            );
+          }
           return (
             <li
               key={step}

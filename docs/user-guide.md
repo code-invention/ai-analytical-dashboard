@@ -516,6 +516,8 @@ The card **Uploaded files** on the same page is for Management users (see 7).
 ### 8.1 Source cards
 
 The page has one card for each source: **MOCO**, **TeamOS**, **Jira** and **HubSpot**.
+Each card shows the logo of the product and the kind of the product.
+**TeamOS** is a Notion workspace, so its card shows the Notion logo.
 
 A card shows one status:
 
@@ -523,8 +525,11 @@ A card shows one status:
 - **Connected**
 - **Sync failed**
 
-If the sync is stopped, the card shows **Sync paused**.
-The card also shows the time of the last sync, or **Not synced yet**.
+A connected card shows the number of records that AIAD holds, one figure for each type of record.
+The bottom line of the card shows the time of the last sync, or **Not synced yet**.
+If the sync is stopped, the bottom line also shows **Sync paused**.
+If the first import waits or runs, the card shows **First import scheduled for <time>** or **First import running**.
+A card that is not connected shows in one line what AIAD imports from the source.
 
 Each card has one button:
 
@@ -533,6 +538,7 @@ Each card has one button:
 - **Manage**: the source is connected and imported.
 
 If a source has client records to review, the card shows **Review clients (<n>)**.
+The **TeamOS** card also shows **Pages to leave out** (see 9.5).
 
 The page also has the links **Map clients**, **Map projects** and **Map people**.
 
@@ -541,6 +547,7 @@ The page also has the links **Map clients**, **Map projects** and **Map people**
 Select **Connect** on a card.
 The dialog **Connect <source>** opens.
 It has four steps: **Access**, **Test**, **Choose what to sync** and **First import**.
+A line above a progress bar shows the step, for example **Step 1 of 4: Access**.
 
 **Step 1: Access.** Enter the fields for the source:
 
@@ -566,7 +573,7 @@ AIAD keeps no value until the test passes.
 **Step 3: Choose what to sync.**
 
 - **MOCO** and **HubSpot**: nothing to choose.
-  The page shows what AIAD imports.
+  The step shows a list of what AIAD imports.
   For MOCO, this is users, absences and time entries.
   For HubSpot, this is companies, deals and owners.
 - **TeamOS**: select the projects database, or paste a Notion link to the database.
@@ -586,17 +593,21 @@ Select **Finish** to end the setup.
 Select **Manage** on a connected card.
 The panel **Manage <source>** shows:
 
+- The status of the source.
 - **Last successful sync**
-- **Last error**
+- **First import**: the end time of the first import and the number of records that it brought in.
+- **Last error**: this part shows only when a run failed.
 - **Recent runs**: the type, the result, the start time and the number of records saved.
 
 The panel has these buttons:
 
 - **Test again**: tests the stored access.
 - **Replace access**: enters a new access.
-- **Change what to sync**: changes the projects or the database.
+- **Change what to sync**: changes the projects (Jira) or the database (TeamOS).
+  MOCO and HubSpot have nothing to choose, so their panels do not have this button.
 - **Pause sync** or **Resume sync**: stops or starts the sync.
 - **Remove access**: stops the sync and deletes the stored access.
+  This button is at the bottom of the panel. A confirmation opens first.
   The data that AIAD saved stays.
   Connect the source again to sync it again.
 
@@ -608,9 +619,11 @@ A removed record cannot be restored.
 
 ### 8.4 Standard dashboard
 
-After the first import, the **Data sources** page offers the standard dashboard.
-If it is missing, select **Create now**.
-AIAD creates **Management Overview**.
+AIAD creates the standard dashboard **Management Overview** after the first import.
+Until then, the **Data sources** page shows a notice.
+When the dashboard is ready, the notice goes away. The page shows no notice on later visits.
+If the dashboard is missing after an import, the page says so. Select **Create now**.
+If AIAD could not create the dashboard, the page says so. Select **Try again**.
 
 ## 9. Admin: review and mapping screens
 

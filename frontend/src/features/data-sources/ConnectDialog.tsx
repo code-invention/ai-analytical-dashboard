@@ -22,6 +22,7 @@ import { connectStrings as t } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
 import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
+import { SourceLogo } from './SourceLogo';
 import type { StartStep } from './sync';
 import { SyncStep } from './SyncStep';
 import { testAccess } from './manage';
@@ -187,7 +188,14 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   };
 
   const stepIndex = phase === 'access' ? 1 : phase === 'sync' ? 3 : phase === 'import' ? 4 : 2;
-  const title = t.title(name, t.steps[stepIndex - 1]);
+  // The name of the dialog has the step; the line above the progress bar shows the step to the eye.
+  // Two whole texts, not one text in two parts: a browser adds a space between the parts of a name.
+  const title = (
+    <>
+      <span aria-hidden="true">{t.title(name)}</span>
+      <span className="sr-only">{t.titleWithStep(name, t.steps[stepIndex - 1])}</span>
+    </>
+  );
 
   // Each button has a key: React must not reuse one node for another (a "Keep editing" click turned into "Next").
   let footer;
@@ -243,9 +251,9 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   }
 
   return (
-    <Dialog open title={title} onRequestClose={requestClose} headingRef={headingRef} footer={footer}>
-      <div className="space-y-4">
-        <Stepper steps={t.steps} current={stepIndex} />
+    <Dialog open icon={<SourceLogo source={source} />} title={title} onRequestClose={requestClose} headingRef={headingRef} footer={footer}>
+      <div className="space-y-5">
+        <Stepper variant="bar" steps={t.steps} current={stepIndex} />
         {confirming ? (
           <Alert status="warning" title={t.discardTitle} icon={<CircleAlert className="size-4" />}>
             {t.discardBody}

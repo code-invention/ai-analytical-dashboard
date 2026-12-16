@@ -128,18 +128,66 @@ describe('Dialog', () => {
     expect(await screen.findByLabelText('Name')).toHaveFocus();
   });
 
-  it('[REQ-076] the heading keeps the base focus ring and the body scrolls between a fixed header and footer', () => {
+  it('[REQ-076] the heading keeps the base focus ring for a keyboard user and the body scrolls between a fixed header and footer', () => {
+    fireEvent.keyDown(document.body, { key: 'Enter' });
     render(
       <Dialog open title="Connect source" onRequestClose={() => {}} footer={<button>Next</button>}>
         <p>Body text</p>
       </Dialog>,
     );
     const heading = screen.getByRole('heading', { name: 'Connect source' });
+    expect(heading).toHaveFocus();
     expect(heading.className).not.toContain('outline');
     const dialog = screen.getByRole('dialog');
     expect(dialog.className).toContain('max-h-[calc(100dvh-2rem)]');
     expect(screen.getByText('Body text').parentElement?.className).toContain('overflow-y-auto');
     expect(screen.getByRole('button', { name: 'Next' }).parentElement?.className).toContain('shrink-0');
+  });
+
+  // After a click the browser can draw the ring on the heading that a script focuses: the heading then looks like a field.
+  it('[REQ-076] after a pointer input the focused heading shows no ring; the next key brings the ring back', () => {
+    function Steps() {
+      const heading = useRef<HTMLHeadingElement>(null);
+      return (
+        <Dialog open title="Connect source" onRequestClose={() => {}} headingRef={heading}>
+          <button onClick={() => heading.current?.focus()}>Next step</button>
+        </Dialog>
+      );
+    }
+    fireEvent.pointerDown(document.body);
+    render(<Steps />);
+    const heading = screen.getByRole('heading', { name: 'Connect source' });
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveClass('outline-none');
+    // Enter on a button moves the focus to the heading of the next step: the ring shows.
+    const next = screen.getByRole('button', { name: 'Next step' });
+    next.focus();
+    fireEvent.keyDown(next, { key: 'Enter' });
+    fireEvent.click(next);
+    expect(heading).toHaveFocus();
+    expect(heading).not.toHaveClass('outline-none');
+  });
+
+  it('[REQ-076] an icon shows before the heading, the full name can be for screen readers only, and "lg" is wider', () => {
+    render(
+      <Dialog
+        open
+        size="lg"
+        icon={<span data-testid="icon" />}
+        title={
+          <>
+            <span aria-hidden="true">Connect MOCO</span>
+            <span className="sr-only">Connect MOCO: Access</span>
+          </>
+        }
+        onRequestClose={() => {}}
+      >
+        <p>Body</p>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Connect MOCO: Access' });
+    expect(screen.getByTestId('icon').nextElementSibling).toBe(screen.getByRole('heading', { name: 'Connect MOCO: Access' }));
+    expect(dialog.className).toContain('w-[40rem]');
   });
 
   it('[REQ-076] an open dialog has no axe violations', async () => {
@@ -162,6 +210,20 @@ describe('Stepper', () => {
     expect(items).toHaveLength(4);
     expect(items.filter((li) => li.getAttribute('aria-current') === 'step')).toEqual([items[1]]);
     expect(items[0]).toHaveTextContent('done');
+  });
+
+  it('[REQ-089] the bar shows one segment per step, the text line, and the names for screen readers only', async () => {
+    const { container } = render(<Stepper variant="bar" steps={steps} current={3} />);
+    expect(screen.getByText('Step 3 of 4: Pick data')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(4);
+    expect(items.filter((li) => li.getAttribute('aria-current') === 'step')).toEqual([items[2]]);
+    expect(items.map((li) => li.textContent)).toEqual(['Choose source done', 'Enter access done', 'Pick data', 'Review']);
+    expect(items.every((li) => li.querySelector('.sr-only'))).toBe(true);
+    expect(items[0]).toHaveClass('bg-success');
+    expect(items[2]).toHaveClass('bg-action-primary');
+    expect(items[3]).toHaveClass('bg-bg-muted');
+    expect((await axe(container)).violations).toEqual([]);
   });
 
   it('[REQ-076] the stepper has no axe violations', async () => {

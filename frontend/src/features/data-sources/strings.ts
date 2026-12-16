@@ -1,6 +1,20 @@
 import type { SourceId } from './api';
 
 const sourceNames: Record<SourceId, string> = { moco: 'MOCO', teamos: 'TeamOS', jira: 'Jira', hubspot: 'HubSpot' };
+// One short line under the name: what the product is.
+const sourceKinds: Record<SourceId, string> = {
+  moco: 'Time tracking',
+  teamos: 'Notion workspace',
+  jira: 'Issue tracking',
+  hubspot: 'CRM',
+};
+// A card without access says what the source brings.
+const sourceImports: Record<SourceId, string> = {
+  moco: 'Imports people, absences and time entries.',
+  teamos: 'Imports the projects and the shared pages.',
+  jira: 'Imports projects, issues and sprints.',
+  hubspot: 'Imports companies, deals and owners.',
+};
 // [singular, plural] per entity key that the backend counts.
 const entityNames: Record<string, [string, string]> = {
   time_entry: ['time entry', 'time entries'],
@@ -44,6 +58,8 @@ export const dataSourcesStrings = {
   mapProjects: 'Map projects',
   mapPeople: 'Map people',
   sourceName: (source: SourceId) => sourceNames[source],
+  sourceKind: (source: SourceId) => sourceKinds[source],
+  sourceImports: (source: SourceId) => sourceImports[source],
   statusNotConnected: 'Not connected',
   statusConnected: 'Connected',
   statusFailed: 'Sync failed',
@@ -55,6 +71,9 @@ export const dataSourcesStrings = {
     Object.entries(counts)
       .map(([entity, n]) => `${n.toLocaleString('en-US')} ${entityName(entity, n)}`)
       .join(' · '),
+  // The same counts as figures: the number and the name of the entity type apart.
+  countItems: (counts: Record<string, number>) =>
+    Object.entries(counts).map(([entity, n]) => ({ entity, value: n.toLocaleString('en-US'), label: entityName(entity, n) })),
   importScheduled: (time: string | null) => (time ? `First import scheduled for ${time}` : 'First import scheduled'),
   importRunning: 'First import running',
   connect: 'Connect',
@@ -72,8 +91,6 @@ export const dataSourcesStrings = {
     retryFailed: 'AIAD could not start a new try. Try again later.',
     retry: 'Try again',
   },
-  importFinished: (day: string, time: string, counts: string) =>
-    `Import finished on ${day} at ${time}${counts ? `: ${counts}` : ''}.`,
   importFailed: 'The import stopped. It continues where it stopped.',
   retryFailed: 'Could not start the import. Try again in a moment.',
   reviewClients: (n: number) => `Review clients (${n})`,

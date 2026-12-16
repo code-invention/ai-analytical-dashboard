@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { ApiError } from '@/api/client';
@@ -11,13 +11,19 @@ const s = dataSourcesStrings.standardDashboards;
 
 export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: string; importDone: boolean }) {
   const state = usePrebuiltDashboards(tenantId);
+  if (!state.data) return null;
+  return <Notice tenantId={tenantId} importDone={importDone} current={state.data.state} />;
+}
+
+function Notice({ tenantId, importDone, current }: { tenantId: string; importDone: boolean; current: string }) {
   const retry = useRetryPrebuiltDashboards(tenantId);
   const client = useQueryClient();
   // The button disappears when the state changes: focus moves to this container so keyboard users keep their place.
   const container = useRef<HTMLDivElement>(null);
-  if (!state.data) return null;
+  // A dashboard that was ready when the page opened needs no notice: the page says so only when it becomes ready.
+  const [first] = useState(current);
+  if (current === 'created' && first === 'created') return null;
 
-  const current = state.data.state;
   // An unknown state falls through to the waiting text without polling. This is fine: the OpenAPI enum and the backend Literal agree.
   // In the state none with a finished import, the Admin can start the creation.
   const canCreate = current === 'none' && importDone;

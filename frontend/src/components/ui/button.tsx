@@ -16,6 +16,8 @@ const buttonVariants = cva(
         outline: 'border-action-primary bg-transparent text-text-link hover:bg-bg-brand-subtle',
         ghost: 'bg-transparent text-text-secondary hover:bg-bg-subtle hover:text-text-primary',
         danger: 'bg-error text-text-on-brand hover:bg-error-fg',
+        // The quiet danger button of the design system: it opens a confirmation, it does not delete at once.
+        'danger-outline': 'border-error-border bg-bg-surface text-error-fg hover:bg-error-bg',
       },
       size: {
         sm: 'h-7 rounded-sm px-2.5 text-label',
