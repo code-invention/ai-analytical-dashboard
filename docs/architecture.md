@@ -122,7 +122,7 @@ Every table in `raw`, `core`, `curated` and `app` has a non-null `tenant_id` (RE
 
 The Admin can rename a registry record. When the Admin deletes a registry record, AIAD also deletes its `core.source_ref` and `core.link_suggestion` rows. The link-suggestion job (AIAD-157) suggests links between the other unlinked source records and the registry records. The Admin writes go through SECURITY DEFINER functions (see 3.2).
 
-**Build status on development (2026-12-10).** These objects are planned but not built: `curated.v_revenue`, `curated.v_revenue_forecast`, `curated.v_project_margin`, `curated.v_unbilled_hours`, `curated.agg_invoice_monthly` (invoices are parked, AIAD-141) and `app.margin_target`. The margin and revenue rules are deferred. Migrations 0056 (AIAD-211) and 0057 (AIAD-227) add `app.onboarding_checklist`, `app.risk_threshold` and `curated.v_project_risk`. The full object list is in `docs/technical/data-model.md`.
+**Build status on development (2026-12-10).** These objects are planned but not built: `curated.v_revenue`, `curated.v_revenue_forecast`, `curated.v_project_margin`, `curated.v_unbilled_hours`, `curated.agg_invoice_monthly` (invoices are parked, AIAD-141) and `app.margin_target`. The margin and revenue rules are deferred. Migrations 0056 (AIAD-211) and 0057 (AIAD-227) add `app.onboarding_checklist` (removed by migration 0061, 2026-12-16), `app.risk_threshold` and `curated.v_project_risk`. The full object list is in `docs/technical/data-model.md`.
 
 Tenants are rows in `app.tenant`: `code-invention`, `ew-tec`, `futurebrains`, plus `eval` (synthetic data for the evaluation set, no Entra group; ADR-013). Adding a tenant is configuration only (REQ-051, REQ-085).
 
@@ -355,7 +355,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - `GET /api/admin/registry/clients/review?source=` returns the unlinked client records of the source, with look-alike groups and hints.
 - `POST /api/admin/registry/clients/from-source` with `{source, sourceIds[]}` returns `{created, unchanged}`. It uses one transaction per record through the AIAD-291 functions (migration 0030, `admin/registry.py`). A record that another Admin linked in the meantime counts as unchanged.
 - Look-alike rule: compare names after case folding, removal of whitespace and punctuation, and removal of a fixed list of trailing legal-form endings (for example GmbH, AG, KG, SE, UG, Ltd, Inc, LLC, "& Co.", "GmbH & Co. KG"). Synthetic example: "Example Client GmbH" and "Example-Client GmbH" look alike.
-- On this page an Admin sees two kinds of business data only: the names of the source client records in "Review clients", and the titles of the readable TeamOS databases and their parent pages in the connect dialog (live, not stored; databases under excluded pages are skipped). Both are in §9 (REQ-087, REQ-053).
+- On this page an Admin sees two kinds of business data only: the names of the source client records in "Review clients", and the titles of the readable TeamOS databases and their parent pages in the connect dialog (live, not stored; databases under excluded pages are skipped). Both are in §9 (REQ-087, REQ-053). The list of the TeamOS pages to leave out is a dialog that the TeamOS card opens (Tech Lead 2026-12-16; before, a page of its own). It shows a row number, the date of the entry and a link to the page in Notion. It shows no title: AIAD reads and stores nothing of an excluded page (REQ-057, REQ-077).
 
 **Standard dashboards (REQ-094)**
 

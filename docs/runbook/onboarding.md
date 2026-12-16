@@ -7,7 +7,7 @@ Since 2026-12-16 (Tech Lead decision, migration 0061) the app has no onboarding 
 ## Steps
 
 1. Map the Entra groups of the tenant with the `aiad_owner` CLI (`aiad tenant-groups set`, below). Use the Admin and the Management group. Without the Admin group, no user of the tenant can open the Data sources page.
-2. If TeamOS pages must stay out of the app, add them to the excluded pages before the first TeamOS import. Use the Excluded pages page, or `aiad excluded-pages import` (below).
+2. Before the first TeamOS import, add the HR pages and the other pages that management named to the list of pages to leave out (REQ-057). This step is required when the tenant uses TeamOS: no checklist asks for it, and the first import indexes every shared page that is not on the list. On the Data sources page, select "Pages to leave out" on the TeamOS card, or use `aiad excluded-pages import` (below).
 3. The Admin connects the sources on the Data sources page and starts the first import.
 4. The Admin reviews the clients and checks the standard dashboard on the Data sources page.
 

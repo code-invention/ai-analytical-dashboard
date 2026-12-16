@@ -50,9 +50,11 @@ interface ConfirmProps {
   error?: string;
   // The safe choice has the focus first.
   focus: 'confirm' | 'cancel';
+  // The confirm button is the danger button. AIAD-478 decides it for the other steps.
+  destructive?: boolean;
 }
 
-export function ConfirmPanel({ title, children, confirmLabel, cancelLabel, onConfirm, onCancel, busy, error, focus }: ConfirmProps) {
+export function ConfirmPanel({ title, children, confirmLabel, cancelLabel, onConfirm, onCancel, busy, error, focus, destructive }: ConfirmProps) {
   const target = useRef<HTMLButtonElement>(null);
   useEffect(() => target.current?.focus(), []);
   return (
@@ -69,7 +71,7 @@ export function ConfirmPanel({ title, children, confirmLabel, cancelLabel, onCon
         <Button key="cancel" variant="secondary" ref={focus === 'cancel' ? target : undefined} disabled={busy} onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button key="confirm" ref={focus === 'confirm' ? target : undefined} loading={busy} disabled={busy} onClick={onConfirm}>
+        <Button key="confirm" variant={destructive ? 'danger' : undefined} ref={focus === 'confirm' ? target : undefined} loading={busy} disabled={busy} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>

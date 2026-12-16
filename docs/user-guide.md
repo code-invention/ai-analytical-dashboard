@@ -29,7 +29,7 @@ Your role decides which screens you see.
 | Role | What you can open |
 | --- | --- |
 | Management | Dashboards, Management Overview, Chat (Ask AI), Clients, file upload on the Data sources page, Metrics, records in drill-down |
-| Admin | Data sources, Excluded pages, Audit log, AI usage, AI caps, mapping screens, Data freshness, Metrics |
+| Admin | Data sources (with the TeamOS pages to leave out), Audit log, AI usage, AI caps, mapping screens, Data freshness, Metrics |
 
 One user can have both roles.
 Your menu shows the items for your roles.
@@ -45,7 +45,6 @@ Your menu shows the items for your roles.
 | Chat | All users | Management users |
 | Clients | Management users | Management users |
 | Data sources | Admins and Management users | Admins (source cards), Management users (uploaded files) |
-| Excluded pages | Admins | Admins |
 | Audit log | Admins | Admins |
 | AI usage | Admins | Admins |
 | AI caps | Admins | Admins |
@@ -659,19 +658,30 @@ To link a person by hand:
 A save replaces the earlier manual links of the person.
 Enter every ID again, also for a source that is already linked.
 
-### 9.5 Excluded pages
+### 9.5 Pages to leave out of TeamOS
 
-The page **Excluded pages** lists the TeamOS pages that AIAD does not import.
+AIAD reads every Notion page that you share with the AIAD integration.
+In Notion, a share of a page also shares every page under it.
+The list **Pages to leave out** keeps a page, and every page under it, out of AIAD.
+The list has no page of its own: the **TeamOS** card on the page **Data sources** opens it.
+The card shows the list with and without a connection, so that you can fill the list before the first import.
 
-1. Enter the **Page URL or ID** of a Notion page.
-   Use the page URL, or the 32-character page ID.
-2. Select **Exclude page**.
+1. On the **TeamOS** card, select **Pages to leave out**.
+2. In Notion, open the page and copy its link.
+3. Paste the link into **Notion page link**.
+4. Select **Leave out**.
 
 AIAD skips the page from now on.
 The data that AIAD already stored for the page is removed at the next reconciliation.
 
-To remove a page from the list, select **Remove** and confirm.
-TeamOS imports the page again at the next sync.
+The list shows no page title and no page ID, because AIAD stores nothing of a page that you leave out.
+Each row has a number and the date of the entry.
+Select **Open in Notion** to see which page a row means.
+Notion shows the page only if you have access to it.
+
+To remove a page from the list, select **Remove** and confirm with **Remove from the list**.
+The confirmation also has the link **Open in Notion**, so that you can see which page comes back.
+AIAD imports the page again, with every page under it, at the next sync.
 
 ### 9.6 Audit log
 
