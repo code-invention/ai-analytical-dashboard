@@ -60,7 +60,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
   // A checklist that cannot load does not block: the API answers 409 on a blocked connection anyway (REQ-085).
   const openItems = checklist.data ? openConfigKeys(checklist.data) : [];
   // Withhold Connect while a setup item is open (REQ-088), and while the status is not live: the API answers 409 then,
-  // also when every item is done and one save is left (runbook step 4).
+  // also when every item is done and "Finish setup" on the checklist is left (runbook step 4).
   const notReady = !!checklist.data && (checklist.data.status !== 'live' || openItems.length > 0);
   const blocked = checklist.isPending || notReady;
   const [connecting, setConnecting] = useState<SourceId | null>(null);
