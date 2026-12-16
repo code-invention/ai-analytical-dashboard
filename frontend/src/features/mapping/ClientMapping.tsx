@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, Link2, Users } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
+import { Initials } from '@/components/ui/icon-tile';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -19,11 +19,13 @@ import {
   type UnlinkedRecord,
 } from './api';
 import { DeleteDialog, LinkDialog, RenameDialog } from './ClientDialogs';
+import { Confidence, SourceTag } from './SourceTag';
 import { mappingStrings as s } from './strings';
 
-const TH = 'px-4 py-2 font-mono text-caption font-medium uppercase text-text-secondary';
-const SECTION_H2 = 'mb-3 text-heading-2 text-text-primary';
-const CARD = 'overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-sm';
+const TH = 'h-9.5 whitespace-nowrap px-5 font-mono text-overline uppercase text-text-muted';
+const SECTION_H2 = 'mb-3 text-heading-3 text-text-primary';
+const CARD = 'overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-card';
+const ROW = 'border-t border-border-subtle transition-colors hover:bg-bg-subtle';
 const LIVE = 'mb-4 flex items-center gap-2 rounded-md border px-4 py-2 text-body';
 
 export function ClientMapping() {
@@ -209,15 +211,24 @@ function ClientMappingScreen() {
                       },
                     );
                   return (
-                    <tr key={sg.id} className="border-t border-border-default">
-                      <td className="px-4 py-3">
-                        <Badge kind="tag">{s.source(sg.sourceRecord.source)}</Badge>{' '}
-                        <span className="text-label">{record}</span>
+                    <tr key={sg.id} className={ROW}>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <SourceTag source={sg.sourceRecord.source} name={s.source(sg.sourceRecord.source)} />{' '}
+                          <span className="text-label">{record}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-label">{client}</td>
-                      <td className="px-4 py-3 font-mono tabular-nums">{s.confidence(sg.confidence)}</td>
-                      <td className="px-4 py-3 text-text-secondary">{sg.reason}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3 text-label">
+                        <span className="flex items-center gap-2.5">
+                          <Initials name={client} size="sm" shape="square" />
+                          {client}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <Confidence value={sg.confidence} text={s.confidence(sg.confidence)} />
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary">{sg.reason}</td>
+                      <td className="px-5 py-3">
                         <div className="flex gap-2">
                           <Button
                             id={`confirm-${sg.id}`}
@@ -286,23 +297,28 @@ function ClientMappingScreen() {
               </thead>
               <tbody>
                 {clients.data.map((client) => (
-                  <tr key={client.id} className="border-t border-border-default">
-                    <td className="px-4 py-3 text-label">{client.name}</td>
-                    <td className="px-4 py-3">
+                  <tr key={client.id} className={ROW}>
+                    <td className="px-5 py-3 text-label">
+                      <span className="flex items-center gap-3">
+                        <Initials name={client.name} shape="square" />
+                        {client.name}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3">
                       {client.links.length === 0 ? (
                         <span className="text-text-secondary">{s.noLinks}</span>
                       ) : (
-                        <ul className="flex flex-col gap-1">
+                        <ul className="flex flex-col gap-1.5">
                           {client.links.map((link) => (
-                            <li key={`${link.source}-${link.sourceId}`}>
-                              <Badge kind="tag">{s.source(link.source)}</Badge>{' '}
+                            <li key={`${link.source}-${link.sourceId}`} className="flex items-center gap-2">
+                              <SourceTag source={link.source} name={s.source(link.source)} />{' '}
                               <span className="text-label">{link.name}</span>
                             </li>
                           ))}
                         </ul>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3">
                       <div className="flex gap-2">
                         <Button
                           size="sm"
@@ -382,12 +398,12 @@ function ClientMappingScreen() {
               </thead>
               <tbody>
                 {unlinked.data.map((record, index) => (
-                  <tr key={`${record.source}-${record.sourceId}`} className="border-t border-border-default">
-                    <td className="px-4 py-3">
-                      <Badge kind="tag">{s.source(record.source)}</Badge>
+                  <tr key={`${record.source}-${record.sourceId}`} className={ROW}>
+                    <td className="px-5 py-3">
+                      <SourceTag source={record.source} name={s.source(record.source)} />
                     </td>
-                    <td className="px-4 py-3 text-label">{record.name}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3 text-label">{record.name}</td>
+                    <td className="px-5 py-3">
                       <div className="flex gap-2">
                         <Button
                           id={`create-${record.source}-${record.sourceId}`}

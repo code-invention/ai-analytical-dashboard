@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { dashboardStrings as s } from '@/strings';
 import { useDeleteDashboard, useRemoveWidget, useRenameDashboard, type DashboardWidget } from './api';
-import { Dialog } from './Dialog';
+import { Dialog, dialogFooter } from './Dialog';
 import { listStrings as l, manageStrings as ms } from './strings';
 
 interface Props {
@@ -56,7 +56,7 @@ export function RenameDashboardDialog({ dashboardId, title, onClose }: Props) {
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2">
+        <div className={dialogFooter}>
           <Button type="button" variant="secondary" onClick={onClose}>
             {s.cancel}
           </Button>
@@ -88,7 +88,7 @@ function Confirm(props: {
             {props.error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className={dialogFooter}>
           <Button type="button" variant="secondary" onClick={props.onClose}>
             {s.cancel}
           </Button>

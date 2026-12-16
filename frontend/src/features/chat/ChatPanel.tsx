@@ -14,15 +14,18 @@ const NO_HISTORY: ChatMessage[] = [];
 
 function Welcome() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-10 py-6 text-center">
-      <span
-        aria-hidden="true"
-        className="flex size-10 items-center justify-center rounded-md bg-action-strong text-text-inverse"
-      >
-        <Sparkles className="size-5" />
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-10 py-6 text-center">
+      {/* A quiet dot pattern behind the greeting; it fades out toward the composer. */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dot-grid mask-fade-b" />
+      <span aria-hidden="true" className="relative flex size-16 items-center justify-center">
+        <span className="absolute inset-0 rounded-full border border-border-subtle" />
+        <span className="absolute inset-2 rounded-full border border-border-default" />
+        <span className="relative flex size-11 items-center justify-center rounded-lg bg-brand-tile text-text-on-brand shadow-brand">
+          <Sparkles className="size-5" strokeWidth={1.75} />
+        </span>
       </span>
-      <h3 className="text-heading-2 text-text-primary">{s.welcomeTitle}</h3>
-      <p className="max-w-md text-body text-text-secondary">{s.welcomeText}</p>
+      <h3 className="relative mt-2 text-title text-text-primary">{s.welcomeTitle}</h3>
+      <p className="relative max-w-md text-body text-text-secondary">{s.welcomeText}</p>
     </div>
   );
 }
@@ -71,13 +74,13 @@ function Conversation({
         }}
         className={cn(empty ? 'sr-only' : 'min-h-0 flex-1 overflow-y-auto px-10 py-6')}
       >
-        <ol className="flex flex-col gap-6">
+        <ol className="mx-auto flex w-full max-w-4xl flex-col gap-7">
           {messages.map((message, i) => (
             <MessageItem key={i} message={message} busy={streaming && i === messages.length - 1} />
           ))}
         </ol>
       </div>
-      <div className="shrink-0 px-10 pb-5">
+      <div className="mx-auto w-full max-w-4xl shrink-0 px-10 pb-5">
         <Composer
           streaming={streaming}
           showSuggestions={empty}
@@ -94,8 +97,8 @@ function Conversation({
 function Header({ title, session, dashboardId }: { title: string; session?: ChatSession; dashboardId?: string }) {
   const started = session ? new Date(session.createdAt).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '';
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-border-default px-6">
-      <h2 className="truncate text-body font-semibold text-text-primary">{title}</h2>
+    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-border-subtle px-6">
+      <h2 className="truncate text-subhead text-text-primary">{title}</h2>
       {(started || dashboardId) && (
         <p className="shrink-0 text-caption text-text-muted">
           {started && s.startedOn(started)}
@@ -109,7 +112,7 @@ function Header({ title, session, dashboardId }: { title: string; session?: Chat
 
 function HistoryLoading() {
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-4 px-10 py-6">
+    <div aria-busy="true" className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-4 px-10 py-6">
       <span className="sr-only">{s.historyLoading}</span>
       <Skeleton className="ml-auto h-10 w-1/3" />
       <Skeleton className="h-5 w-2/3" />
@@ -160,7 +163,8 @@ export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
   return (
     <section
       aria-labelledby="chat-title"
-      className="flex h-[calc(100dvh-7.5rem)] min-h-120 overflow-hidden rounded-xl border border-border-default bg-bg-surface shadow-xs"
+      // The panel takes the height of the window; the negative margin gives it part of the page's bottom padding.
+      className="-mb-10 flex h-[calc(100dvh-6.75rem)] min-h-120 overflow-hidden rounded-xl border border-border-default bg-bg-surface shadow-card"
     >
       <h1 id="chat-title" className="sr-only">
         {s.title}

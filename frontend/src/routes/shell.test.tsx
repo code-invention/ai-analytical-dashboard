@@ -131,7 +131,7 @@ describe("sidebar", () => {
     ]);
     const current = within(nav).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
     expect(current.map((l) => l.textContent)).toEqual(["Metrics"]);
-    expect(current[0]).toHaveClass("bg-bg-brand-subtle");
+    expect(current[0]).toHaveClass("bg-nav-active");
     expect(screen.getByText("Tenant One")).toBeInTheDocument();
   });
 

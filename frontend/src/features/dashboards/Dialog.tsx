@@ -4,12 +4,18 @@ interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  // `lg` is for a dialog that shows a list to choose from.
+  size?: 'md' | 'lg';
 }
+
+// The button bar of a dialog: it runs to the edges of the dialog box.
+export const dialogFooter =
+  '-mx-6 -mb-6 flex justify-end gap-2 rounded-b-xl border-t border-border-subtle bg-bg-subtle px-6 py-3';
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
 // Modal: Esc closes, Tab stays inside, focus returns to the opener on close.
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, onClose, children, size = 'md' }: Props) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -48,15 +54,17 @@ export function Dialog({ title, onClose, children }: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-bg-inverse/45 p-4">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-bg-inverse/45 p-4 backdrop-blur-xs">
       <div
         ref={box}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-120 rounded-xl bg-bg-surface p-6 shadow-lg"
+        className={`max-h-full w-full animate-pop overflow-y-auto rounded-xl border border-border-default bg-bg-surface p-6 shadow-lg ${
+          size === 'lg' ? 'max-w-140' : 'max-w-120'
+        }`}
       >
-        <h2 id={titleId} className="mb-4 text-heading-2">
+        <h2 id={titleId} className="mb-4 text-heading-3">
           {title}
         </h2>
         {children}

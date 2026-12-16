@@ -96,7 +96,7 @@ export function SourceCard({
             {counts.map((count) => (
               <div key={count.entity} className="flex flex-col-reverse">
                 <dt className="text-caption text-text-muted first-letter:uppercase">{count.label}</dt>
-                <dd className="text-heading-3 tabular-nums text-text-primary">{count.value}</dd>
+                <dd className="text-metric-sm tabular-nums text-text-primary">{count.value}</dd>
               </div>
             ))}
           </dl>

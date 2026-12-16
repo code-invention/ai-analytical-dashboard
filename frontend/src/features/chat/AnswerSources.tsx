@@ -65,14 +65,14 @@ export function AnswerSources({ sources }: { sources: unknown }) {
   if (!metrics.length && !freshness.length && !queries.length && !toolCalls.length) return null;
   const chips = [...metrics, ...freshness.map((f) => f.label)];
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      <p className="text-label text-text-secondary">{s.sources}</p>
+    <div className="mt-2 flex flex-col gap-2 border-t border-border-subtle pt-3">
+      <p className="font-mono text-overline uppercase text-text-muted">{s.sources}</p>
       {chips.length > 0 && (
         <ul aria-label={s.sources} className="flex flex-wrap gap-2">
           {chips.map((chip, i) => (
             <li key={i}>
-              <Badge kind="tag">
-                <span className="font-mono">{i + 1}</span>
+              <Badge kind="tag" className="bg-bg-surface">
+                <span className="font-mono text-text-muted">{i + 1}</span>
                 {chip}
               </Badge>
             </li>
@@ -80,14 +80,14 @@ export function AnswerSources({ sources }: { sources: unknown }) {
         </ul>
       )}
       {(queries.length > 0 || toolCalls.length > 0) && (
-        <details className="rounded-md border border-border-subtle p-2">
-          <summary className="cursor-pointer text-label text-text-secondary">{s.showDetails}</summary>
+        <details className="rounded-md border border-border-subtle px-3 py-2 open:bg-bg-subtle">
+          <summary className="cursor-pointer text-label font-normal text-text-secondary hover:text-text-primary">{s.showDetails}</summary>
           {queries.length > 0 && (
             <Group title={s.sourcesQueries}>
               <ul className="flex flex-col gap-2">
                 {queries.map((q, i) => (
                   <li key={i}>
-                    <pre className="overflow-x-auto rounded-md bg-bg-subtle p-3">
+                    <pre className="overflow-x-auto rounded-md border border-border-subtle bg-bg-surface p-3">
                       <code className="font-mono text-code">{q}</code>
                     </pre>
                   </li>

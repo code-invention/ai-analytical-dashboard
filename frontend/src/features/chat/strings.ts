@@ -38,6 +38,7 @@ export const chatStrings = {
   suggestionsLabel: 'Suggested questions',
   suggestions: ['How many hours were booked last month?', 'Who is absent next week?', 'Show hours by team as a table'],
   sendMessage: 'Send message',
+  sendHint: 'to send',
   count: (n: number, max: number) => `${n} / ${max}`,
   disclaimer: 'AI can make mistakes. Check important information against the sources.',
   sources: 'Sources',

@@ -44,6 +44,8 @@ export const listStrings = {
   loadFailedTitle: 'Could not load the dashboards',
   loadFailedBody: 'Check your connection and try again.',
   count: (n: number) => `${n} ${n === 1 ? 'dashboard' : 'dashboards'}`,
+  editable: 'You can edit',
+  loading: 'Loading…',
 };
 
 // Ready widgets of the add-widget and new-dashboard dialogs.

@@ -11,7 +11,22 @@ export function chartColors(): string[] {
   return CHART_VARS.map(token);
 }
 
-// Quiet chart rules (design system Chart): mono muted axis labels, subtle gridlines, legend above, tooltip as a small card.
+// The parts of a chart that are not a series: the surface behind the marks, the track of a ranked bar,
+// the wash under a single line and the band behind the hovered category.
+export function chartSurfaces() {
+  return {
+    surface: token('--bg-surface'),
+    primary: token('--text-primary'),
+    track: token('--chart-track'),
+    strong: token('--chart-1-strong'),
+    areaFrom: token('--chart-area-from'),
+    areaTo: token('--chart-area-to'),
+    band: token('--chart-band'),
+    pointer: token('--border-strong'),
+  };
+}
+
+// Quiet chart rules (design system Chart): mono muted axis labels, hairline gridlines, legend above, tooltip as a small card.
 export function chartTextStyle() {
   const fontFamily = token('--font-sans');
   const mono = token('--font-mono');
@@ -21,16 +36,19 @@ export function chartTextStyle() {
   const grid = token('--border-subtle');
   const surface = token('--bg-surface');
   const axis = {
-    axisLabel: { color: muted, fontFamily: mono },
+    axisLabel: { color: muted, fontFamily: mono, fontSize: 11 },
     axisLine: { lineStyle: { color: line } },
+    axisTick: { show: false },
     nameTextStyle: { color: muted, fontFamily: mono },
     splitLine: { lineStyle: { color: grid } },
   };
   return {
     textStyle: { color: label, fontFamily },
     xAxis: { ...axis, splitLine: { show: false } },
-    yAxis: axis,
-    legend: { textStyle: { color: label, fontFamily } },
+    yAxis: { ...axis, axisLine: { show: false } },
+    legend: { textStyle: { color: label, fontFamily, fontSize: 12 } },
+    // The name of a row in a ranked bar chart: body text, not an axis figure.
+    rowLabel: { color: token('--text-primary'), fontFamily, fontSize: 13 },
     tooltip: {
       backgroundColor: surface,
       borderColor: line,

@@ -125,13 +125,13 @@ export function DrilldownPanel({
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
-      className="fixed inset-y-0 right-0 z-10 flex w-full max-w-160 flex-col gap-4 overflow-auto border-l border-border-default bg-bg-surface p-6 shadow-lg"
+      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-200 flex-col gap-4 overflow-auto border-l border-border-default bg-bg-surface px-6 pb-6 shadow-lg"
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 id={titleId} ref={heading} tabIndex={-1} className="text-heading-2">
+      <div className="sticky top-0 z-10 -mx-6 flex items-center justify-between gap-2 border-b border-border-subtle bg-bg-surface px-6 py-4">
+        <h2 id={titleId} ref={heading} tabIndex={-1} className="min-w-0 text-heading-3">
           {title}
         </h2>
-        <Button type="button" variant="ghost" size="sm" aria-label={s.close} onClick={onClose}>
+        <Button type="button" variant="ghost" size="sm" aria-label={s.close} onClick={onClose} className="size-8 shrink-0 px-0">
           <X aria-hidden="true" className="size-4" />
         </Button>
       </div>
@@ -173,7 +173,7 @@ export function DrilldownPanel({
                     <th
                       key={c.name}
                       scope="col"
-                      className={`h-9.5 px-4 font-mono text-overline uppercase text-text-muted ${c.type === 'number' ? 'text-right' : ''}`}
+                      className={`h-9.5 whitespace-nowrap px-4 font-mono text-overline uppercase text-text-muted ${c.type === 'number' ? 'text-right' : ''}`}
                     >
                       {columnLabel(c.name)}
                     </th>
@@ -182,13 +182,13 @@ export function DrilldownPanel({
               </thead>
               <tbody>
                 {data.rows.map((row, i) => (
-                  <tr key={i} className="h-11 border-t border-border-subtle">
+                  <tr key={i} className="h-11 border-t border-border-subtle transition-colors hover:bg-bg-subtle">
                     {shown.map((c) => {
                       const cell = row[c.at];
                       return (
                         <td
                           key={c.name}
-                          className={`px-4 ${c.type === 'number' ? 'text-right font-mono tabular-nums' : ''}`}
+                          className={`whitespace-nowrap px-4 ${c.type === 'number' ? 'text-right font-mono tabular-nums' : ''}`}
                         >
                           {c.name === CLIENT ? (
                             cell ? (

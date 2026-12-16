@@ -22,11 +22,11 @@ function Meter({ label, value, share, cap }: { label: string; value: string; sha
   return (
     <Card compact className="flex flex-col gap-2">
       <div className="flex min-h-5.5 items-center justify-between gap-2">
-        <p className="text-label text-text-secondary">{label}</p>
+        <p className="font-mono text-overline uppercase text-text-muted">{label}</p>
         {reached && <Badge status="error">{s.capReached}</Badge>}
         {near && <Badge status="warning">{s.nearCap}</Badge>}
       </div>
-      <p className="text-heading-1 tabular-nums text-text-primary">{value}</p>
+      <p className="text-metric text-text-primary">{value}</p>
       {share === null || cap === null ? (
         <p className="text-caption text-text-muted">{s.noCap}</p>
       ) : (
@@ -37,7 +37,7 @@ function Meter({ label, value, share, cap }: { label: string; value: string; sha
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.min(100, Math.round(share * 100))}
-            className="h-1.5 overflow-hidden rounded-full bg-bg-muted"
+            className="h-1.5 overflow-hidden rounded-full bg-chart-track"
           >
             <div className={cn('h-full rounded-full', reached ? 'bg-error' : near ? 'bg-warning' : 'bg-action-primary')} style={{ width: `${Math.min(100, share * 100)}%` }} />
           </div>

@@ -284,7 +284,10 @@ test('[REQ-029] the team chart takes the width of its card and shows every team 
     }, names);
   await expect.poll(visible, { timeout: 2000 }).toBe(names.length);
   const share = () =>
-    chart.evaluate((el) => (el.querySelector('svg')?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width);
+    // The chart is the `img` of the card; the card title has a small icon that is an SVG too.
+    chart.evaluate(
+      (el) => (el.querySelector('[role="img"] svg')?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width,
+    );
   await expect.poll(share, { timeout: 2000 }).toBeGreaterThan(0.9);
   // No ID shows in the chart.
   await expect(chart.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0);

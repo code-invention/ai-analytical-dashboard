@@ -2,11 +2,32 @@
 
 /*
  * Code Invention design tokens, light values only (AIAD-279, REQ-076).
- * Source: design system artifact, project/tokens.json. Change a value there first.
- * Components use the semantic tokens only; the raw ramps are not exposed as utilities.
+ * The brand comes from the design system artifact (project/tokens.json): the blue and neutral ramps,
+ * the status colours, the accents, Inter and JetBrains Mono. The product extends it (Tech Lead, 2026-12-16):
+ * an ink navigation shell, elevation, metric type sizes and chart tints. Components use the semantic tokens.
  */
 :root {
-  --bg-canvas: #fafafa;
+  /* Brand blue ramp (artifact). */
+  --brand-50: #eef2fe;
+  --brand-100: #dce4fd;
+  --brand-200: #bccbfb;
+  --brand-300: #93aaf7;
+  --brand-400: #6683f2;
+  --brand-500: #375aec;
+  --brand-600: #2747d1;
+  --brand-700: #1f38a8;
+  --brand-800: #1c3084;
+  --brand-900: #1a2a66;
+  --brand-950: #111a40;
+
+  /* Ink: the dark end of the neutral ramp (artifact neutral-700 to 950), used by the navigation shell. */
+  --ink-700: #36383d;
+  --ink-800: #232428;
+  --ink-850: #1c1d20;
+  --ink-900: #141517;
+  --ink-950: #0a0a0b;
+
+  --bg-canvas: #f6f6f8;
   --bg-surface: #ffffff;
   --bg-subtle: #f5f5f6;
   --bg-muted: #ededef;
@@ -51,6 +72,37 @@
   --info-bg: #eef2fe;
   --info-border: #bccbfb;
 
+  /* Navigation shell: ink surface, text that passes 4.5:1 on it. */
+  --nav: var(--ink-950);
+  --nav-raised: var(--ink-900);
+  --nav-hover: var(--ink-850);
+  --nav-active: var(--ink-800);
+  --nav-border: var(--ink-800);
+  --nav-text: #b4b7be;
+  --nav-muted: #8b8e96;
+  --nav-strong: #ffffff;
+  --nav-accent: var(--brand-400);
+
+  /* Accents (artifact): a solid for marks, a text colour that passes 4.5:1 on its tint, and the tint. */
+  --accent-teal: #0f766e;
+  --accent-teal-fg: #0f5f59;
+  --accent-teal-bg: #e2f3f1;
+  --accent-violet: #6d28d9;
+  --accent-violet-fg: #5b21b6;
+  --accent-violet-bg: #f0eafc;
+  --accent-orange: #c2410c;
+  --accent-orange-fg: #9a3412;
+  --accent-orange-bg: #fdeee6;
+  --accent-pink: #be185d;
+  --accent-pink-fg: #9d174d;
+  --accent-pink-bg: #fce8f0;
+  --accent-sky: #0369a1;
+  --accent-sky-fg: #075985;
+  --accent-sky-bg: #e3f1f9;
+  --accent-lime: #4d7c0f;
+  --accent-lime-fg: #3f6212;
+  --accent-lime-bg: #edf5e1;
+
   --chart-1: #375aec;
   --chart-2: #0f766e;
   --chart-3: #c2410c;
@@ -58,10 +110,34 @@
   --chart-5: #be185d;
   /* Exception chart-6 (Tech Lead, 2026-12-01, docs/architecture.md section 2.1): neutral-500, not the token value neutral-400 (#9ea1a9, 2.58:1 on white). */
   --chart-6: #6b6e76;
+  /* Chart tints: the area under a line, the resting colour of a bar that is not hovered, the hover band. */
+  --chart-1-strong: #2747d1;
+  --chart-1-soft: #93aaf7;
+  --chart-area-from: rgb(55 90 236 / 0.22);
+  --chart-area-to: rgb(55 90 236 / 0);
+  --chart-band: rgb(55 90 236 / 0.06);
+  --chart-grid: #e6e7ea;
+  --chart-track: #eff0f2;
 }
 
 @theme static inline {
   --color-*: initial;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-ink-700: var(--ink-700);
+  --color-ink-800: var(--ink-800);
+  --color-ink-850: var(--ink-850);
+  --color-ink-900: var(--ink-900);
+  --color-ink-950: var(--ink-950);
   --color-bg-canvas: var(--bg-canvas);
   --color-bg-surface: var(--bg-surface);
   --color-bg-subtle: var(--bg-subtle);
@@ -101,12 +177,40 @@
   --color-info-fg: var(--info-fg);
   --color-info-bg: var(--info-bg);
   --color-info-border: var(--info-border);
+  --color-nav: var(--nav);
+  --color-nav-raised: var(--nav-raised);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active);
+  --color-nav-border: var(--nav-border);
+  --color-nav-text: var(--nav-text);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-strong: var(--nav-strong);
+  --color-nav-accent: var(--nav-accent);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-teal-fg: var(--accent-teal-fg);
+  --color-accent-teal-bg: var(--accent-teal-bg);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-violet-fg: var(--accent-violet-fg);
+  --color-accent-violet-bg: var(--accent-violet-bg);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-orange-fg: var(--accent-orange-fg);
+  --color-accent-orange-bg: var(--accent-orange-bg);
+  --color-accent-pink: var(--accent-pink);
+  --color-accent-pink-fg: var(--accent-pink-fg);
+  --color-accent-pink-bg: var(--accent-pink-bg);
+  --color-accent-sky: var(--accent-sky);
+  --color-accent-sky-fg: var(--accent-sky-fg);
+  --color-accent-sky-bg: var(--accent-sky-bg);
+  --color-accent-lime: var(--accent-lime);
+  --color-accent-lime-fg: var(--accent-lime-fg);
+  --color-accent-lime-bg: var(--accent-lime-bg);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  --color-chart-track: var(--chart-track);
 
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -119,6 +223,11 @@
   --text-heading-1--line-height: 38px;
   --text-heading-1--font-weight: 600;
   --text-heading-1--letter-spacing: -0.02em;
+  /* Product extension: the page title of a dense screen, between heading-1 and heading-2. */
+  --text-title: 24px;
+  --text-title--line-height: 32px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.022em;
   --text-heading-2: 22px;
   --text-heading-2--line-height: 30px;
   --text-heading-2--font-weight: 600;
@@ -127,6 +236,11 @@
   --text-heading-3--line-height: 24px;
   --text-heading-3--font-weight: 600;
   --text-heading-3--letter-spacing: -0.01em;
+  /* Product extension: the title of a card or a widget; quieter than heading-3 so the figure leads. */
+  --text-subhead: 14px;
+  --text-subhead--line-height: 20px;
+  --text-subhead--font-weight: 600;
+  --text-subhead--letter-spacing: -0.006em;
   --text-body-lg: 16px;
   --text-body-lg--line-height: 24px;
   --text-body-lg--font-weight: 400;
@@ -146,6 +260,19 @@
   --text-overline--line-height: 16px;
   --text-overline--font-weight: 600;
   --text-overline--letter-spacing: 0.06em;
+  /* Product extension: the figures of a KPI. */
+  --text-metric-lg: 44px;
+  --text-metric-lg--line-height: 48px;
+  --text-metric-lg--font-weight: 600;
+  --text-metric-lg--letter-spacing: -0.035em;
+  --text-metric: 32px;
+  --text-metric--line-height: 36px;
+  --text-metric--font-weight: 600;
+  --text-metric--letter-spacing: -0.03em;
+  --text-metric-sm: 22px;
+  --text-metric-sm--line-height: 28px;
+  --text-metric-sm--font-weight: 600;
+  --text-metric-sm--letter-spacing: -0.02em;
 
   --radius-*: initial;
   --radius-xs: 4px;
@@ -161,25 +288,133 @@
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-md: 0 8px 20px -6px rgb(0 0 0 / 0.12), 0 2px 4px -2px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 48px -12px rgb(0 0 0 / 0.22), 0 4px 8px -4px rgb(0 0 0 / 0.08);
+  /* Product extension: a resting card, a lifted card, a pressed-in well and the two solid buttons. */
+  --shadow-card: 0 1px 2px rgb(10 10 11 / 0.04), 0 1px 1px rgb(10 10 11 / 0.02);
+  --shadow-lift: 0 12px 24px -12px rgb(10 10 11 / 0.18), 0 2px 6px -2px rgb(10 10 11 / 0.06);
+  --shadow-well: inset 0 1px 2px rgb(10 10 11 / 0.06);
+  --shadow-brand: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(31 56 168 / 0.45);
+  --shadow-strong: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(10 10 11 / 0.3);
+  --shadow-glow: 0 0 0 4px rgb(55 90 236 / 0.14);
+
+  --animate-rise: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @layer base {
   html {
     /* Desktop only: no mobile layout (REQ-083, ADR-015). */
     min-width: 1280px;
+    scrollbar-color: var(--border-strong) transparent;
+    /* The top bar is sticky: a control that gets the focus stays below it (WCAG 2.4.11). */
+    scroll-padding-top: 72px;
   }
   body {
     @apply bg-bg-canvas text-text-primary text-body antialiased;
+    /* Inter: single-storey a and open digits give the figures a calmer, more technical look. */
+    font-feature-settings: 'cv11', 'ss01', 'calt';
+    text-rendering: optimizeLegibility;
   }
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+  ::selection {
+    background: var(--brand-100);
+    color: var(--brand-950);
+  }
 }
 
-/* The dialog scrim is 45% black (design system, Dialog). */
+/* The page under the sticky top bar: a faint brand wash at the top that fades into the canvas. */
+@utility bg-page-wash {
+  background-image:
+    radial-gradient(60rem 18rem at 12% -6rem, rgb(55 90 236 / 0.07), transparent 70%),
+    radial-gradient(40rem 14rem at 88% -8rem, rgb(15 118 110 / 0.04), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* A dot grid for empty states and placeholders. */
+@utility bg-dot-grid {
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+/* The ink panel of the shell and of a hero card: black with a brand glow from one corner. */
+@utility bg-ink-glow {
+  background-color: var(--ink-950);
+  background-image:
+    radial-gradient(28rem 16rem at 0% 0%, rgb(55 90 236 / 0.3), transparent 70%),
+    radial-gradient(22rem 14rem at 100% 100%, rgb(55 90 236 / 0.14), transparent 70%);
+}
+
+/* The solid brand tile: a logo-blue gradient for icon tiles and the primary button. */
+@utility bg-brand-tile {
+  background-image: linear-gradient(180deg, var(--brand-400), var(--brand-600));
+}
+@utility bg-brand-button {
+  background-image: linear-gradient(180deg, var(--brand-500), var(--brand-600));
+}
+
+/* The hairline at the top of a card on hover: a brand line that fades to both sides. */
+@utility bg-brand-hairline {
+  background-image: linear-gradient(90deg, transparent, var(--brand-500), transparent);
+}
+
+/* Fades the lower edge of a clipped block. */
+@utility mask-fade-b {
+  mask-image: linear-gradient(180deg, #000 60%, transparent);
+}
+
+/* Translucent bar over scrolling content. */
+@utility bg-glass {
+  background-color: rgb(246 246 248 / 0.82);
+  backdrop-filter: saturate(180%) blur(12px);
+}
+
+/* The dialog scrim is 45% black (design system, Dialog), with a light blur so the page steps back. */
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+/* The chart tooltip is drawn by ECharts as HTML: a small card with mono figures.
+   ECharts styles the element only when it first shows, so the empty element must not take space. */
+.chart-tooltip:empty {
+  display: none !important;
+}
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-default) !important;
+  background: var(--bg-surface) !important;
+  box-shadow: var(--shadow-md) !important;
+  padding: 10px 12px !important;
+  font: 400 12px/16px var(--font-sans) !important;
+  color: var(--text-secondary) !important;
+}
+.chart-tooltip .chart-tooltip-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.chart-tooltip .chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chart-tooltip .chart-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.chart-tooltip .chart-tooltip-value {
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 /* react-grid-layout needs its own positioning rules; the design tokens style the rest (AIAD-179). */
@@ -188,11 +423,15 @@ dialog::backdrop {
 }
 .react-grid-item.react-grid-placeholder {
   background: var(--bg-brand-subtle);
+  border: 1px dashed var(--brand-300);
   border-radius: var(--radius-lg);
   z-index: 2;
 }
 .widget-drag-handle {
   cursor: grab;
+}
+.react-grid-item.react-draggable-dragging > * {
+  box-shadow: var(--shadow-lift);
 }
 .react-grid-item > .react-resizable-handle {
   position: absolute;
@@ -205,12 +444,13 @@ dialog::backdrop {
 .react-grid-item > .react-resizable-handle::after {
   content: '';
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 6px;
-  height: 6px;
+  right: 5px;
+  bottom: 5px;
+  width: 7px;
+  height: 7px;
   border-right: 2px solid var(--border-control);
   border-bottom: 2px solid var(--border-control);
+  border-bottom-right-radius: 3px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .react-grid-item {
@@ -225,17 +465,48 @@ dialog::backdrop {
   display: none;
 }
 
-/* Skeleton pulse (AIAD-314): 1.4 s opacity, none under reduced motion. */
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.5;
+/* Skeleton shimmer (AIAD-314): a light band that crosses the block in 1.4 s, none under reduced motion. */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
   }
 }
 .skeleton {
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* Entrances: a page section rises 6 px, a menu or dialog pops from 98%. Off under reduced motion.
+   Movement only, no fade: a half-transparent text fails a contrast scan that runs during the entrance. */
+@keyframes rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.98) translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: pop 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-pop {
     animation: none;
   }
 }

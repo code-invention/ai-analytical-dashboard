@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { MessageSquare, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ChatSession } from './api';
 import { chatStrings as s } from './strings';
@@ -34,10 +34,10 @@ export function SessionList({ sessions, activeId, onSelect, onNew, failed = fals
   return (
     <nav
       aria-label={s.sessionsLabel}
-      className="flex w-60 shrink-0 flex-col gap-3.5 border-r border-border-default px-3 py-3.5"
+      className="flex w-64 shrink-0 flex-col gap-3.5 border-r border-border-subtle bg-bg-subtle px-3 py-3.5"
     >
-      <Button variant="secondary" className="w-full" onClick={onNew}>
-        <Plus aria-hidden="true" className="size-4" />
+      <Button variant="secondary" className="w-full justify-start" onClick={onNew}>
+        <Plus aria-hidden="true" className="size-4 text-text-muted" strokeWidth={1.75} />
         {s.newChat}
       </Button>
       {failed ? (
@@ -59,8 +59,13 @@ export function SessionList({ sessions, activeId, onSelect, onNew, failed = fals
                       aria-current={session.id === activeId ? 'true' : undefined}
                       title={session.title || undefined}
                       onClick={() => onSelect(session.id)}
-                      className="flex h-8.5 w-full items-center rounded-sm px-2 text-left text-label font-normal text-text-secondary hover:bg-bg-subtle hover:text-text-primary aria-[current=true]:bg-bg-brand-subtle aria-[current=true]:font-medium aria-[current=true]:text-text-link"
+                      className="group flex h-8.5 w-full items-center gap-2 rounded-md border border-transparent px-2 text-left text-label font-normal text-text-secondary hover:bg-bg-muted hover:text-text-primary aria-[current=true]:border-border-default aria-[current=true]:bg-bg-surface aria-[current=true]:font-medium aria-[current=true]:text-text-primary aria-[current=true]:shadow-xs"
                     >
+                      <MessageSquare
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-text-muted group-aria-[current=true]:text-action-primary"
+                        strokeWidth={1.75}
+                      />
                       <span className="truncate">{session.title || s.untitled}</span>
                     </button>
                   </li>

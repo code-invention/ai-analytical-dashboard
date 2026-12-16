@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleAlert, FolderKanban, Link2 } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -21,15 +20,17 @@ import {
   type RegistryClient,
   type UnlinkedRecord,
 } from './api';
+import { Confidence, SourceTag as Tag } from './SourceTag';
 import { mappingStrings as m, projectStrings as s } from './strings';
 
-const TH = 'h-9.5 px-4 font-mono text-overline uppercase text-text-muted';
-const H2 = 'mb-3 text-heading-2 text-text-primary';
+const TH = 'h-9.5 whitespace-nowrap px-5 font-mono text-overline uppercase text-text-muted';
+const H2 = 'mb-3 text-heading-3 text-text-primary';
+const ROW = 'border-t border-border-subtle transition-colors hover:bg-bg-subtle';
 const FIELD = 'block h-9 w-full rounded-md border bg-bg-surface px-3 text-body';
 
 function DataTable({ caption, heads, children }: { caption: string; heads: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-border-default bg-bg-surface shadow-card">
       <table className="w-full text-left text-body">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -90,7 +91,7 @@ function Section({
   );
 }
 
-const SourceTag = ({ source }: { source: string }) => <Badge kind="tag">{m.source(source)}</Badge>;
+const SourceTag = ({ source }: { source: string }) => <Tag source={source} name={m.source(source)} />;
 
 export function ProjectMapping() {
   return <ProjectMappingScreen />;
@@ -171,17 +172,19 @@ function ProjectMappingScreen() {
                 },
               );
             return (
-              <tr key={sg.id} className="border-t border-border-default">
-                <td className="px-4 py-3">
+              <tr key={sg.id} className={ROW}>
+                <td className="px-5 py-3">
                   <div className="flex items-center gap-2">
                     <SourceTag source={sg.sourceRecord.source} />
                     <span className="text-label">{record}</span>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-label">{project}</td>
-                <td className="px-4 py-3 font-mono tabular-nums">{m.confidence(sg.confidence)}</td>
-                <td className="px-4 py-3 text-text-secondary">{sg.reason}</td>
-                <td className="px-4 py-3">
+                <td className="px-5 py-3 text-label">{project}</td>
+                <td className="px-5 py-3">
+                  <Confidence value={sg.confidence} text={m.confidence(sg.confidence)} />
+                </td>
+                <td className="px-5 py-3 text-text-secondary">{sg.reason}</td>
+                <td className="px-5 py-3">
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -220,15 +223,15 @@ function ProjectMappingScreen() {
       >
         <DataTable caption={s.projectsCaption} heads={[s.columnName, s.columnLinks]}>
           {projects.data?.map((project) => (
-            <tr key={project.id} className="border-t border-border-default">
-              <td className="px-4 py-3 text-label">{project.name}</td>
-              <td className="px-4 py-3">
+            <tr key={project.id} className={ROW}>
+              <td className="px-5 py-3 text-label">{project.name}</td>
+              <td className="px-5 py-3">
                 {project.links.length === 0 ? (
                   <span className="text-text-secondary">{s.noLinks}</span>
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {project.links.map((link) => (
-                      <li key={`${link.source}-${link.sourceId}`}>
+                      <li key={`${link.source}-${link.sourceId}`} className="flex items-center gap-2">
                         <SourceTag source={link.source} /> <span className="text-label">{link.name}</span>
                       </li>
                     ))}
@@ -257,12 +260,12 @@ function ProjectMappingScreen() {
         )}
         <DataTable caption={s.unlinkedCaption} heads={[s.columnSource, m.columnRecord, m.columnActions]}>
           {unlinked.data?.map((record) => (
-            <tr key={`${record.source}-${record.sourceId}`} className="border-t border-border-default">
-              <td className="px-4 py-3">
+            <tr key={`${record.source}-${record.sourceId}`} className={ROW}>
+              <td className="px-5 py-3">
                 <SourceTag source={record.source} />
               </td>
-              <td className="px-4 py-3 text-label">{record.name}</td>
-              <td className="px-4 py-3">
+              <td className="px-5 py-3 text-label">{record.name}</td>
+              <td className="px-5 py-3">
                 <div className="flex gap-2">
                   <Button
                     size="sm"

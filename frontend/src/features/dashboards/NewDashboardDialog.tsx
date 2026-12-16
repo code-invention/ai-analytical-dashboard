@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Copy, LayoutGrid } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
+import { IconTile } from '@/components/ui/icon-tile';
+import { SourceLogo } from '@/features/data-sources/SourceLogo';
 import { dashboardStrings as s } from '@/strings';
 import { useDashboards, useStartDashboard } from './api';
 import { availableCatalog, CATALOG_SOURCES } from './catalog';
-import { Dialog } from './Dialog';
+import { Dialog, dialogFooter } from './Dialog';
 import { catalogStrings as cs, listStrings as l } from './strings';
 
 type Start = 'copy' | 'widgets';
@@ -45,8 +48,24 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
   }
 
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((p) => p !== id) : [...now, id]));
-  const option = (value: Start, label: string, hint: string) => (
-    <div className="flex items-start gap-2">
+  // A choice is a card: the whole card selects it, and the selected card carries the brand colour.
+  const option = (value: Start, label: string, hint: string, icon: ReactNode) => (
+    <div
+      className={`relative flex items-start gap-3 rounded-lg border p-3 transition-colors ${
+        mode === value ? 'border-action-primary bg-bg-brand-subtle' : 'border-border-default hover:border-border-strong hover:bg-bg-subtle'
+      }`}
+    >
+      <IconTile tone={mode === value ? 'solid' : 'neutral'} size="md">
+        {icon}
+      </IconTile>
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`dashboard-start-${value}`} className="block text-label text-text-primary after:absolute after:inset-0">
+          {label}
+        </label>
+        <p id={`dashboard-start-${value}-hint`} className="text-caption text-text-secondary">
+          {hint}
+        </p>
+      </div>
       <input
         type="radio"
         id={`dashboard-start-${value}`}
@@ -54,22 +73,15 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
         checked={mode === value}
         aria-describedby={`dashboard-start-${value}-hint`}
         onChange={() => setChoice(value)}
-        className="mt-1"
+        // Above the layer of the label that covers the card, so a click lands on the radio itself.
+        className="relative z-10 mt-1 accent-action-primary"
       />
-      <div>
-        <label htmlFor={`dashboard-start-${value}`} className="block text-body text-text-primary">
-          {label}
-        </label>
-        <p id={`dashboard-start-${value}-hint`} className="text-caption text-text-muted">
-          {hint}
-        </p>
-      </div>
     </div>
   );
 
   return (
-    <Dialog title={l.dialogTitle} onClose={onClose}>
-      <form onSubmit={submit} noValidate className="space-y-4">
+    <Dialog title={l.dialogTitle} onClose={onClose} size="lg">
+      <form onSubmit={submit} noValidate className="space-y-5">
         <div>
           <label htmlFor="dashboard-title" className="text-label text-text-primary">
             {l.titleLabel}
@@ -85,7 +97,7 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
               setTitle(e.target.value);
               setMissing(false);
             }}
-            className={`mt-1 block h-9 w-full rounded-md border bg-bg-surface px-3 text-body ${
+            className={`mt-1 block h-9 w-full rounded-md border bg-bg-surface px-3 text-body shadow-xs ${
               error ? 'border-error' : 'border-border-control hover:border-border-strong'
             }`}
           />
@@ -97,24 +109,37 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset>
           <legend className="text-label text-text-primary">{l.startLegend}</legend>
-          <div className="mt-2 space-y-3">
-            {overview && option('copy', l.startCopy, l.startCopyHint)}
-            {option('widgets', l.startWidgets, l.startWidgetsHint)}
+          <div className="mt-2 space-y-2">
+            {overview && option('copy', l.startCopy, l.startCopyHint, <Copy strokeWidth={1.75} />)}
+            {option('widgets', l.startWidgets, l.startWidgetsHint, <LayoutGrid strokeWidth={1.75} />)}
             {mode === 'widgets' && (
-              <div className="ml-6 space-y-3">
+              <div className="space-y-3 rounded-lg border border-border-default bg-bg-subtle p-3">
                 {CATALOG_SOURCES.map((source) => {
                   const group = items.filter((i) => i.source === source);
                   if (group.length === 0) return null;
                   return (
                     <fieldset key={source}>
-                      <legend className="font-mono text-caption uppercase text-text-muted">{cs.sources[source]}</legend>
-                      {group.map((item) => (
-                        <label key={item.id} className="mt-1.5 flex items-center gap-2 text-body text-text-primary">
-                          <input type="checkbox" checked={picked.includes(item.id)} onChange={() => toggle(item.id)} />
-                          {item.spec.title}
-                          <span className="text-caption text-text-muted">{s.types[item.spec.type]}</span>
-                        </label>
-                      ))}
+                      <legend className="flex items-center gap-2 font-mono text-overline uppercase text-text-muted">
+                        <SourceLogo source={source} size="sm" />
+                        {cs.sources[source]}
+                      </legend>
+                      <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                        {group.map((item) => (
+                          <label
+                            key={item.id}
+                            className="flex cursor-pointer items-center gap-2 rounded-md border border-border-default bg-bg-surface px-2.5 py-2 text-label font-normal text-text-primary shadow-xs hover:border-border-strong has-checked:border-action-primary"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={picked.includes(item.id)}
+                              onChange={() => toggle(item.id)}
+                              className="accent-action-primary"
+                            />
+                            <span className="min-w-0 flex-1 truncate">{item.spec.title}</span>
+                            <span className="shrink-0 text-caption text-text-muted">{s.types[item.spec.type]}</span>
+                          </label>
+                        ))}
+                      </div>
                     </fieldset>
                   );
                 })}
@@ -122,7 +147,7 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
             )}
           </div>
         </fieldset>
-        <div className="flex justify-end gap-2">
+        <div className={dialogFooter}>
           <Button type="button" variant="secondary" onClick={onClose}>
             {s.cancel}
           </Button>

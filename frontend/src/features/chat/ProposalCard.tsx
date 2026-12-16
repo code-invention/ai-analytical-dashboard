@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { WandSparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/api/client';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { IconTile } from '@/components/ui/icon-tile';
 import { ChatWidget } from './ChatWidget';
 import { chatStrings as s } from './strings';
 
@@ -80,22 +82,27 @@ export function ProposalCard({ proposal }: { proposal: Proposal }) {
   }
 
   return (
-    <Card compact>
+    <Card compact className="border-info-border bg-bg-brand-subtle">
       <section aria-label={s.proposalLabel}>
         <CardHeader
+          media={
+            <IconTile tone="solid" size="md">
+              <WandSparkles strokeWidth={1.75} />
+            </IconTile>
+          }
           title={change ? s.proposalChange : s.proposalNew}
-          meta={s.proposalHint}
+          meta={<span className="text-text-secondary">{s.proposalHint}</span>}
           headingLevel={4}
         />
         <div className={change ? 'grid gap-4 md:grid-cols-2' : ''}>
           {change && (
             <section aria-label={s.proposalCurrent}>
-              <p className="mb-2 text-label text-text-secondary">{s.proposalCurrent}</p>
+              <p className="mb-2 font-mono text-overline uppercase text-text-secondary">{s.proposalCurrent}</p>
               <ChatWidget spec={proposal.current} />
             </section>
           )}
           <section aria-label={s.proposalProposed}>
-            <p className="mb-2 text-label text-text-secondary">{s.proposalProposed}</p>
+            <p className="mb-2 font-mono text-overline uppercase text-text-secondary">{s.proposalProposed}</p>
             <ChatWidget spec={proposal.proposed} />
           </section>
         </div>

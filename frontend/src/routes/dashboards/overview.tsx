@@ -15,7 +15,7 @@ function OverviewPage() {
   return (
     <>
       {/* Hours are not logged per client here, so the overview has no client filter (Tech Lead, 2026-12-15). */}
-      <DashboardView id={overview.id} clientFilter={false} />
+      <DashboardView id={overview.id} clientFilter={false} pageCrumbs={false} />
       <AtRiskProjects />
     </>
   );

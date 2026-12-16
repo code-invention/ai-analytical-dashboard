@@ -29,7 +29,7 @@ export function Tabs({ tabs, value, onChange, 'aria-label': label }: TabsProps) 
     refs.current[tab.id]?.focus();
   }
   return (
-    <div role="tablist" aria-label={label} className="flex gap-6 border-b border-border-default">
+    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border-default">
       {tabs.map((tab, i) => {
         const selected = tab.id === value;
         // Without a match the first tab stays reachable by keyboard.
@@ -47,10 +47,10 @@ export function Tabs({ tabs, value, onChange, 'aria-label': label }: TabsProps) 
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              '-mb-px inline-flex h-10 items-center gap-2 border-b-2 text-label transition-colors',
+              '-mb-px inline-flex h-10 items-center gap-2 rounded-t-md border-b-2 px-3 text-label transition-colors',
               selected
                 ? 'border-action-primary text-text-primary'
-                : 'border-transparent text-text-secondary hover:text-text-primary',
+                : 'border-transparent text-text-secondary hover:bg-bg-muted hover:text-text-primary',
             )}
           >
             {tab.label}

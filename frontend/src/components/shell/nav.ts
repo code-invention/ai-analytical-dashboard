@@ -7,8 +7,18 @@ import { aiStrings } from '@/features/admin/ai/strings';
 import { riskStrings } from '@/features/risk/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
+export type NavGroupId = 'workspace' | 'clients' | 'admin';
+
+// The sidebar shows the groups in this order; a group with no visible item is left out.
+export const navGroups: { id: NavGroupId; label: string }[] = [
+  { id: 'workspace', label: strings.navGroupWorkspace },
+  { id: 'clients', label: strings.navGroupClients },
+  { id: 'admin', label: strings.navGroupAdmin },
+];
+
 export interface NavItem {
   label: string;
+  group: NavGroupId;
   to: LinkProps['to'];
   icon: LucideIcon;
   // The Dashboards item stays current on /dashboards/<id> but not on the overview.
@@ -21,23 +31,26 @@ const prefix = (path: string) => (pathname: string) => pathname === path || path
 
 // One array drives the sidebar and the breadcrumbs: a new page is one line here.
 export const navItems: NavItem[] = [
-  { label: strings.navHome, to: '/', icon: Home, isActive: (p) => p === '/' },
+  { label: strings.navHome, group: 'workspace', to: '/', icon: Home, isActive: (p) => p === '/' },
   {
     label: strings.navOverview,
+    group: 'workspace',
     to: '/dashboards/overview',
     icon: PieChart,
     isActive: (p) => p === '/dashboards/overview',
   },
   {
     label: strings.navDashboards,
+    group: 'workspace',
     to: '/dashboards',
     icon: LayoutDashboard,
     isActive: (p) => prefix('/dashboards')(p) && p !== '/dashboards/overview',
   },
-  { label: strings.navMetrics, to: '/metrics', icon: LineChart, isActive: prefix('/metrics') },
-  { label: strings.navChat, to: '/chat', icon: MessageSquare, isActive: prefix('/chat') },
+  { label: strings.navMetrics, group: 'workspace', to: '/metrics', icon: LineChart, isActive: prefix('/metrics') },
+  { label: strings.navChat, group: 'workspace', to: '/chat', icon: MessageSquare, isActive: prefix('/chat') },
   {
     label: strings.navClients,
+    group: 'clients',
     to: '/clients',
     icon: Building2,
     isActive: prefix('/clients'),
@@ -45,6 +58,7 @@ export const navItems: NavItem[] = [
   },
   {
     label: riskStrings.title,
+    group: 'clients',
     to: '/settings/risk',
     icon: ShieldAlert,
     isActive: prefix('/settings/risk'),
@@ -52,6 +66,7 @@ export const navItems: NavItem[] = [
   },
   {
     label: dataSourcesStrings.title,
+    group: 'admin',
     to: '/admin/data-sources',
     icon: Database,
     isActive: prefix('/admin/data-sources'),
@@ -61,6 +76,7 @@ export const navItems: NavItem[] = [
   {
     // The AI usage, the AI caps and the audit log on one page.
     label: aiStrings.title,
+    group: 'admin',
     to: '/admin/ai',
     icon: Bot,
     isActive: prefix('/admin/ai'),

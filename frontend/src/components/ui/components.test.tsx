@@ -88,7 +88,7 @@ describe('Card', () => {
       </>,
     );
     expect(screen.getByTestId('a')).toHaveClass('bg-bg-surface', 'border-border-default', 'rounded-lg', 'p-5');
-    expect(screen.getByTestId('b')).toHaveClass('p-4', 'hover:shadow-sm');
+    expect(screen.getByTestId('b')).toHaveClass('p-4', 'hover:shadow-lift');
     expect(screen.getByRole('heading', { name: 'Revenue' })).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
   });
@@ -232,11 +232,11 @@ describe('Skeleton', () => {
     expect((await axe(container)).violations).toEqual([]);
   });
 
-  it('[REQ-076] pulses at 1.4 s and has no animation under prefers-reduced-motion', () => {
+  it('[REQ-076] shimmers at 1.4 s and has no animation under prefers-reduced-motion', () => {
     render(<Skeleton data-testid="s" />);
     expect(screen.getByTestId('s')).toHaveClass('skeleton', 'bg-bg-muted');
     const css = readFileSync(resolve(import.meta.dirname, '../../index.css'), 'utf8');
-    expect(css).toMatch(/\.skeleton\s*\{[^}]*animation:\s*skeleton-pulse 1\.4s/);
+    expect(css).toMatch(/\.skeleton\s*\{[^}]*animation:\s*skeleton-shimmer 1\.4s/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.skeleton\s*\{\s*animation:\s*none;/);
   });
 });

@@ -15,7 +15,7 @@ export function SegmentedControl({ options, value, onChange, 'aria-label': label
     <div
       role="group"
       aria-label={label}
-      className="inline-flex gap-0.5 rounded-md border border-border-default bg-bg-subtle p-0.5"
+      className="inline-flex gap-0.5 rounded-md bg-bg-muted p-0.5 shadow-well"
     >
       {options.map((o) => {
         const pressed = o.value === value;
@@ -27,7 +27,7 @@ export function SegmentedControl({ options, value, onChange, 'aria-label': label
             onClick={() => onChange(o.value)}
             className={cn(
               'h-7 rounded-sm px-3 text-label transition-colors',
-              pressed ? 'bg-bg-surface text-text-primary shadow-xs' : 'text-text-secondary hover:text-text-primary',
+              pressed ? 'bg-bg-surface text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary',
             )}
           >
             {o.label}

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { dashboardStrings as s } from '@/strings';
 import { useShareDashboard } from './api';
-import { Dialog } from './Dialog';
+import { Dialog, dialogFooter } from './Dialog';
 
 export function ShareDialog({ dashboardId, onClose }: { dashboardId: string; onClose: () => void }) {
   const share = useShareDashboard(dashboardId);
@@ -20,16 +20,18 @@ export function ShareDialog({ dashboardId, onClose }: { dashboardId: string; onC
   return (
     <Dialog title={s.shareTitle} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <p>{s.shareBody}</p>
+        <p className="text-body text-text-secondary">{s.shareBody}</p>
         <div>
-          <label htmlFor="share-ids">{s.userIdsLabel}</label>
+          <label htmlFor="share-ids" className="text-label text-text-primary">
+            {s.userIdsLabel}
+          </label>
           <input
             id="share-ids"
             required
             aria-describedby="share-ids-hint"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 font-mono"
+            className="mt-1 block h-9 w-full rounded-md border border-border-control bg-bg-surface px-3 font-mono shadow-xs hover:border-border-strong"
           />
           <p id="share-ids-hint" className="mt-1 text-caption text-text-muted">
             {s.userIdsHint}
@@ -41,7 +43,7 @@ export function ShareDialog({ dashboardId, onClose }: { dashboardId: string; onC
             {s.shareFailed}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className={dialogFooter}>
           <Button type="button" variant="outline" onClick={onClose}>
             {s.cancel}
           </Button>
