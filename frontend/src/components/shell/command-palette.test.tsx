@@ -142,8 +142,10 @@ describe('search palette of the top bar', () => {
     expect(within(dialog).getByRole('group', { name: 'Pages' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('group', { name: 'Clients' })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('group', { name: 'Dashboards' })).not.toBeInTheDocument();
-    // The client list is a Management endpoint: the search must not call it for another role.
-    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).not.toContain('/api/clients');
+    // The client list and the dashboard list are Management endpoints: the search must not call them for another role.
+    const urls = vi.mocked(fetch).mock.calls.map((c) => c[0]);
+    expect(urls).not.toContain('/api/clients');
+    expect(urls).not.toContain('/api/dashboards');
   });
 
   it('[REQ-076] has no axe violations when open', async () => {

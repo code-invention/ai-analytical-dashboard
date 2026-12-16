@@ -16,7 +16,6 @@ export function chartColors(): string[] {
 export function chartSurfaces() {
   return {
     surface: token('--bg-surface'),
-    primary: token('--text-primary'),
     track: token('--chart-track'),
     strong: token('--chart-1-strong'),
     areaFrom: token('--chart-area-from'),
@@ -49,6 +48,8 @@ export function chartTextStyle() {
     legend: { textStyle: { color: label, fontFamily, fontSize: 12 } },
     // The name of a row in a ranked bar chart: body text, not an axis figure.
     rowLabel: { color: token('--text-primary'), fontFamily, fontSize: 13 },
+    // The figure of a row in a ranked bar chart: a mono figure in the text colour, stronger than an axis label.
+    rowValue: { color: token('--text-primary'), fontFamily: mono, fontSize: 12, fontWeight: 500 },
     tooltip: {
       backgroundColor: surface,
       borderColor: line,

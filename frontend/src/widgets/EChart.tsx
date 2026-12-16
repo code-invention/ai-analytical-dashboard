@@ -138,7 +138,7 @@ function rankedOption(data: QueryResult, base: echarts.EChartsCoreOption, clicka
         position: 'right',
         ...hidden,
         data: values.map((v) => (typeof v === 'number' ? full.format(v) : '')),
-        axisLabel: { ...text.yAxis.axisLabel, color: surfaces.primary, fontSize: 12, fontWeight: 500, align: 'right', margin: RANK_VALUE_WIDTH },
+        axisLabel: { ...text.rowValue, align: 'right', margin: RANK_VALUE_WIDTH },
       },
     ],
     series: [
