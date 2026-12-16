@@ -50,7 +50,11 @@ export function ExcludedPagesDialog({ tenantId, onClose }: { tenantId: string; o
     const pageId = parsePageId(value);
     setInvalid(!pageId);
     setMessage(undefined);
-    if (!pageId) return;
+    if (!pageId) {
+      // The error is announced as an alert, and the focus goes to the field that has it (REQ-076).
+      input.current?.focus();
+      return;
+    }
     exclude.mutate(pageId, {
       onSuccess: ({ already }) => {
         setValue('');
@@ -97,18 +101,34 @@ export function ExcludedPagesDialog({ tenantId, onClose }: { tenantId: string; o
         )
       }
     >
+      {/* One live region that stays mounted, also in the confirmation: a change of its text is announced. The visible success text is hidden from the accessibility tree, so the sentence is there once. A failure has its own alert role. */}
+      <p role="status" className="sr-only">
+        {message?.ok ? message.text : ''}
+      </p>
       {confirm ? (
         <ConfirmPanel
           title={s.confirmTitle}
           confirmLabel={s.confirmRemove}
           cancelLabel={s.cancel}
           focus="cancel"
+          destructive
           busy={remove.isPending}
           error={removeFailed ? s.removeFailed : undefined}
           onConfirm={() => confirmRemove(confirm)}
           onCancel={cancel}
         >
-          {s.confirmBody(confirm.number)}
+          <p>{s.confirmBody(confirm.number)}</p>
+          {/* The row number does not say which page it is: the Admin can look before the page comes back (review of #423). The link takes the colour of the warning text. */}
+          <a
+            href={notionUrl(confirm.pageId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={s.openLabel(confirm.number)}
+            className="mt-2 inline-flex min-h-6 items-center gap-1 rounded-xs text-label underline"
+          >
+            {s.open}
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+          </a>
         </ConfirmPanel>
       ) : (
         <div className="space-y-4">
@@ -131,22 +151,32 @@ export function ExcludedPagesDialog({ tenantId, onClose }: { tenantId: string; o
                   setInvalid(false);
                 }}
                 aria-invalid={invalid ? true : undefined}
-                aria-describedby="excluded-page-hint"
+                aria-describedby={`excluded-page-hint${invalid ? ' excluded-page-error' : ''}`}
                 className={`block h-9 min-w-0 flex-1 rounded-md border bg-bg-surface px-3 text-body ${invalid ? 'border-error' : 'border-border-control hover:border-border-strong'}`}
               />
               <Button type="submit" loading={exclude.isPending}>
                 {s.add}
               </Button>
             </div>
-            <p id="excluded-page-hint" className={`mt-1 text-caption ${invalid ? 'text-error-fg' : 'text-text-secondary'}`}>
-              {invalid ? s.invalid : s.addHint}
+            <p id="excluded-page-hint" className="mt-1 text-caption text-text-secondary">
+              {s.addHint}
             </p>
+            {invalid && (
+              <p id="excluded-page-error" role="alert" className="mt-1 text-caption text-error-fg">
+                {s.invalid}
+              </p>
+            )}
           </form>
-          {message && (
-            <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-body text-text-primary' : 'text-body text-error-fg'}>
-              {message.text}
-            </p>
-          )}
+          {message &&
+            (message.ok ? (
+              <p aria-hidden="true" className="text-body text-text-primary">
+                {message.text}
+              </p>
+            ) : (
+              <p role="alert" className="text-body text-error-fg">
+                {message.text}
+              </p>
+            ))}
           {list.isPending && (
             <p role="status" className="text-body text-text-secondary">
               {s.loading}

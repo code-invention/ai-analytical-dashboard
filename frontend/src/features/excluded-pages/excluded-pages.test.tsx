@@ -122,8 +122,13 @@ it('[REQ-057] a value that is not a Notion page link shows an error and sends no
   renderDialog();
   await userEvent.type(await field(), 'not a page');
   await add();
-  expect(screen.getByText(/not a link to a Notion page/)).toBeInTheDocument();
-  expect(await field()).toHaveAttribute('aria-invalid', 'true');
+  // The error is an alert of its own, the field names it, and the focus goes to the field (REQ-076).
+  const error = screen.getByText(/not a link to a Notion page/);
+  expect(error).toHaveAttribute('role', 'alert');
+  const input = await field();
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(input.getAttribute('aria-describedby')).toContain(error.id);
+  expect(input).toHaveFocus();
   expect(posted(fetchMock)).toEqual([]);
 });
 
@@ -146,7 +151,7 @@ it('[REQ-057] a page that is already on the list is reported', async () => {
   await userEvent.click(await field());
   await userEvent.paste(OTHER);
   await add();
-  expect(await screen.findByText('This page is already on the list.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('This page is already on the list.'));
 });
 
 it('[REQ-057] a failed add shows an alert and keeps the value', async () => {
@@ -166,6 +171,13 @@ it('[REQ-057] [REQ-076] Remove asks first; "Keep on the list" sends no request a
   expect(screen.getByText('Page 1 comes off the list. AIAD imports the page again, with everything under it, at the next sync.')).toBeInTheDocument();
   const keep = screen.getByRole('button', { name: 'Keep on the list' });
   expect(keep).toHaveFocus();
+  // The confirmation links to the page, so the Admin can see which page comes back.
+  const link = screen.getByRole('link', { name: 'Open in Notion: page 1 (new tab)' });
+  expect(link).toHaveAttribute('href', `https://www.notion.so/${OTHER}`);
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  // The removal brings the page back into AIAD: the confirm button is the danger button.
+  expect(screen.getByRole('button', { name: 'Remove from the list' })).toHaveClass('bg-error');
   // The confirmation shows in place of the list. Only the X button of the dialog is named "Close" then: the footer has none.
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
@@ -183,6 +195,28 @@ it('[REQ-057] [REQ-076] a confirmed removal sends the DELETE, shows the empty li
   expect(deletes(fetchMock).map(([path]) => path)).toEqual([`${LIST}/${OTHER}`]);
   expect(screen.getByRole('status')).toHaveTextContent('Page removed from the list. AIAD imports it again at the next sync.');
   await waitFor(async () => expect(await field()).toHaveFocus());
+});
+
+it('[REQ-076] one live region stays mounted through the confirmation and announces each result once', async () => {
+  fakeApi();
+  renderDialog();
+  await rowButton();
+  const live = screen.getByRole('status');
+  expect(live).toBeEmptyDOMElement();
+  await userEvent.click(await rowButton());
+  // The same element is there while the confirmation shows in place of the list.
+  expect(screen.getByRole('status')).toBe(live);
+  await confirmRemove();
+  await waitFor(() => expect(live).toHaveTextContent('Page removed from the list. AIAD imports it again at the next sync.'));
+  expect(screen.getByRole('status')).toBe(live);
+  // The visible copy of the sentence is hidden from the accessibility tree.
+  const copies = screen.getAllByText('Page removed from the list. AIAD imports it again at the next sync.');
+  expect(copies).toHaveLength(2);
+  expect(copies.filter((el) => el.getAttribute('aria-hidden') === 'true')).toHaveLength(1);
+  // A failure is an alert, not a text of the status region.
+  await userEvent.type(await field(), 'nope');
+  await add();
+  expect(live).toBeEmptyDOMElement();
 });
 
 it('[REQ-057] a failed removal says so in the confirmation and keeps the page', async () => {
@@ -203,7 +237,7 @@ it('[REQ-057] a removal that answers 404 shows no error and loads the list again
   renderDialog();
   await userEvent.click(await rowButton());
   await confirmRemove();
-  expect(await screen.findByText('Page removed from the list. AIAD imports it again at the next sync.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Page removed from the list. AIAD imports it again at the next sync.'));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.filter(([path, init]) => path === LIST && init?.method !== 'POST').length).toBe(2);
 });
@@ -235,7 +269,7 @@ it('[REQ-076] the confirmation works by keyboard: Enter opens it, Escape goes ba
 it('[REQ-076] the list announces the loading text once, and Close closes the dialog', async () => {
   fakeApi({ list: () => new Promise<Response>(() => {}) });
   const { onClose } = renderDialog();
-  expect(await screen.findByRole('status')).toHaveTextContent('Loading the list…');
+  expect(await screen.findByText('Loading the list…')).toHaveAttribute('role', 'status');
   expect(screen.getAllByText('Loading the list…')).toHaveLength(1);
   await userEvent.click(footerClose());
   expect(onClose).toHaveBeenCalledTimes(1);

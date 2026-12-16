@@ -680,6 +680,7 @@ Select **Open in Notion** to see which page a row means.
 Notion shows the page only if you have access to it.
 
 To remove a page from the list, select **Remove** and confirm with **Remove from the list**.
+The confirmation also has the link **Open in Notion**, so that you can see which page comes back.
 AIAD imports the page again, with every page under it, at the next sync.
 
 ### 9.6 Audit log

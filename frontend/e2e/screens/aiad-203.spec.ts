@@ -90,7 +90,8 @@ test('[REQ-057] [REQ-077] a page is added by keyboard and listed by its number; 
   await dialog.getByLabel('Notion page link').fill('https://www.notion.so/team/Page-ffeeddcc-bbaa-9988-7766-554433221100');
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('rowheader', { name: 'Page 3' })).toBeVisible();
-  await expect(dialog.getByText(/^Page added\./)).toBeVisible();
+  // The one live region announces the result; the visible copy is hidden from the accessibility tree.
+  await expect(dialog.getByRole('status')).toHaveText(/^Page added\./);
   await expect(dialog.getByText('ffeeddccbbaa99887766554433221100')).toHaveCount(0);
   await expect(dialog.getByRole('link', { name: 'Open in Notion: page 3 (new tab)' })).toHaveAttribute(
     'href',
@@ -114,6 +115,12 @@ test('[REQ-057] [REQ-076] Remove asks first; Escape returns to the list and the 
   await page.keyboard.press('Enter');
   await expect(dialog.getByText('Remove this page from the list?')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Keep on the list' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Remove from the list' })).toHaveClass(/bg-error/);
+  // The confirmation links to the page that comes back.
+  await expect(dialog.getByRole('link', { name: 'Open in Notion: page 1 (new tab)' })).toHaveAttribute(
+    'href',
+    `https://www.notion.so/${pages[0].pageId}`,
+  );
   if (browserName === 'chromium') {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.screenshot({ path: 'test-results/screens/aiad-203-confirm-1280x800.png' });
