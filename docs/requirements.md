@@ -526,6 +526,8 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 - Given a KPI, bar or table value, when I select it, then AIAD shows the underlying records with the same filters.
 - Given a client name in a widget or a record list, when I select it, then AIAD opens that client's Client 360 page.
 
+**Changed 2026-12-15 (Tech Lead, page review):** The records of a time entry show the date, the person, the teams, the project and the hours, with names and without IDs. They show no client, because a MOCO time entry has no client record in AIAD (MOCO scope: users, absences and time entries). The second criterion does not apply to the time entry records. It applies where a list shows a client name.
+
 ### REQ-029: View the Management Overview dashboard
 
 - **Tracker:** AIAD-41 · **Priority:** Must · **PRD:** 4.5, App. B Q1 · **Labels:** frontend, backend, risk:high
@@ -607,7 +609,7 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 **Notes:** View-only sharing is a proposed default (OQ-16).
 
-**Changed 2026-12-15 (Tech Lead, page review):** A new dashboard starts as a copy of the Management Overview or with ready widgets that the user selects; it does not start empty. The add-widget dialog lists ready widgets per connected source (one click adds a widget); the form is the "Custom widget" step. A widget can use a metric whose definition is a draft (before: approved metrics only). A dashboard widget shows no draft label. The owner can rename and delete a dashboard and remove a widget. The Management Overview does not show under "Shared with me", because it has its own menu item.
+**Changed 2026-12-15 (Tech Lead, page review):** A new dashboard starts as a copy of the Management Overview or with ready widgets that the user selects; it does not start empty. The add-widget dialog lists ready widgets per connected source (one click adds a widget); the form is the "Custom widget" step. A widget can use each metric of the list; a metric has no draft and no approval (REQ-020). A dashboard widget shows no draft label. The owner can rename and delete a dashboard and remove a widget. The Management Overview does not show under "Shared with me", because it has its own menu item.
 
 ### REQ-034: Set comparison period and target per KPI widget
 

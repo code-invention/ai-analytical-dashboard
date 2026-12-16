@@ -5,7 +5,8 @@ Tech Lead, 2026-12-15 (REQ-019, REQ-027, REQ-028, REQ-029).
 `curated.v_hours_daily` has one row per day and dimension value, so a date filter counts the
 selected days only (`v_billable_ratio` has one row per month). It carries the name of the value
 (person, team, client, project), so a widget shows names, not IDs. A person in no team gives a
-team row without ID: the hours of all teams then sum to the total.
+team row without ID, so no hours are missing from the team rows. A person in several teams
+counts in each of these teams: the team rows can then sum to more than the total.
 
 `curated.v_drill_time_entry` gets the names of the person, the project and the teams of each
 time entry. The new columns are last, so CREATE OR REPLACE VIEW works.
