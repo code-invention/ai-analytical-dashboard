@@ -309,21 +309,22 @@ def _set_status(url: str, status: str) -> None:
 @pytest.mark.integration
 @pytest.mark.req("REQ-085")
 @pytest.mark.req("REQ-096")
-async def test_req085_a_callback_of_an_incomplete_tenant_redirects_as_failed_and_uses_the_state(
+async def test_req085_the_oauth_flow_needs_no_setup_checklist(
     app_engine: AsyncEngine, migrated_url: str, web_session: None
 ) -> None:
+    """The status column still says `onboarding`: no route reads it (REQ-085, 2026-12-16)."""
     notion = FakeNotion()
     app = _app(app_engine, notion)
-    state = await _start(app)
     _set_status(migrated_url, "onboarding")
     try:
+        state = await _start(app)
         response = await _callback(app, code=CODE, state=state)
     finally:
         _set_status(migrated_url, "live")
-    _assert_failed(response)
-    assert notion.requests == []
-    assert _nothing_saved(migrated_url)
-    assert _stored(migrated_url, "SELECT 1 FROM app.oauth_state") == []
+    assert response.status_code == 303
+    assert response.headers["location"] == "/admin/data-sources?connect=teamos&step=2"
+    [(kind, _blob)] = _stored(migrated_url, STORED)
+    assert kind == "oauth"
 
 
 @pytest.mark.integration

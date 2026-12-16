@@ -269,7 +269,10 @@ async def _live_tenant_keys(engine: AsyncEngine) -> list[str]:
     async with engine.connect() as conn:
         rows = await conn.execute(
             text(
-                "SELECT tenant_id FROM app.tenant WHERE status = 'live' AND NOT is_eval ORDER BY 1"
+                # Live means stored access (migration 0061); `app.tenant.status` is not read.
+                "SELECT t.tenant_id FROM app.tenant t WHERE NOT t.is_eval AND EXISTS"
+                " (SELECT 1 FROM app.connector_credential c WHERE c.tenant_id = t.tenant_id)"
+                " ORDER BY 1"
             )
         )
         return [row[0] for row in rows]

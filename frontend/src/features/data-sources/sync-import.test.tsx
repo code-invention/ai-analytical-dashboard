@@ -141,6 +141,14 @@ it('[REQ-091] 10 databases show no search field', async () => {
   expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
 });
 
+// The setup checklist asked for the excluded pages before; now the step that sets the scope says it.
+it('[REQ-057] [REQ-085] the TeamOS step says that AIAD reads every shared page and where to leave one out', async () => {
+  setup([card('teamos')], { [LIST]: databases(3) });
+  const { dialog } = await resume('TeamOS');
+  await within(dialog).findAllByRole('radio');
+  expect(within(dialog).getByText(/every page that you share with the AIAD integration.*Excluded pages page/)).toBeVisible();
+});
+
 it('[REQ-091] a list cut at 500 databases says so and the search still works', async () => {
   setup([card('teamos')], { [LIST]: databases(520, true) });
   const { dialog } = await resume('TeamOS');

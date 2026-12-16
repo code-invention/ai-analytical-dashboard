@@ -68,6 +68,16 @@ it('[REQ-087] an Admin sees "Data sources" in the sidebar and it opens the page 
   expect(names).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
 });
 
+it('[REQ-085] [REQ-088] a source that is not connected offers Connect at once: no setup checklist comes first', async () => {
+  const fetchMock = fakeApi();
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Connect TeamOS' })).toBeInTheDocument();
+  expect(screen.queryByText(/setup items/i)).toBeNull();
+  // The Onboarding page and its menu item are removed, and the page asks the API for no checklist.
+  expect(screen.queryByRole('link', { name: 'Onboarding' })).toBeNull();
+  expect(fetchMock.mock.calls.some(([path]) => String(path).includes('onboarding'))).toBe(false);
+});
+
 it('[REQ-087] a Management-only user gets the page with the upload card only, and no connector request', async () => {
   const fetchMock = fakeApi(['management']);
   renderPage('/admin/data-sources');

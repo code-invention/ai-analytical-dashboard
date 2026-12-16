@@ -44,7 +44,7 @@ The test used no real data. The test did not run on Dev or Staging, because the 
 ### 200% zoom (one method for all browsers, ADR-015)
 
 - The agent set the viewport to 640 x 400 CSS px with a device scale factor of 2.
-- This equals a 1280 x 800 window at 200% browser zoom. The `aiad-202`, `aiad-206` and `aiad-212` specs use the same method.
+- This equals a 1280 x 800 window at 200% browser zoom. The `aiad-202` and `aiad-206` specs use the same method.
 - The app sets `min-width: 1280px`. At a 640 px viewport the page is 1280 CSS px wide and scrolls sideways. ADR-015 allows this.
 - The agent read the full-page screenshot of each page. It looked for cut-off text, overlap, unreachable controls and lost content.
 - The agent did not use the browser zoom menu. It used emulation. See "Limits".
@@ -79,7 +79,6 @@ Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. A page or 
 | Client 360 | `/clients/$id` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Upload data | `/uploads` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Risk thresholds | `/settings/risk` | F / F / F (AIAD-484: focus lost after Save) | F / F / F (sidebar) | AIAD-482, AIAD-484 |
-| Onboarding | `/admin/onboarding` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Data sources | `/admin/data-sources` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Map clients | `/admin/mapping/clients` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Map projects | `/admin/mapping/projects` | P / P / P | F / F / F (sidebar) | AIAD-482 |
@@ -115,7 +114,6 @@ Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a n
 | Metrics | Filter. Open a metric detail. | Pass |
 | Client 360 | Open from the clients list. At-risk badge visible with rule text. | Pass |
 | Risk thresholds | Validation error shown. Save by Space shows a toast. | Fail (AIAD-484): focus is lost after Save. Validation and the toast pass. |
-| Onboarding | Fields. Checkbox. Save. | Pass |
 | Mapping | Rename and link dialogs. Escape returns focus. | Pass |
 | Excluded pages | Add. Remove with a confirm dialog. Escape returns focus. Confirm keeps focus on the field. | Pass |
 | Audit log | Filter submit. Open an entry. | Pass |

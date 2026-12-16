@@ -41,7 +41,6 @@ Action = Literal[
     "connector.paused",
     "connector.resumed",
     "connector.access_removed",
-    "onboarding.completed",
     "settings.risk_thresholds_changed",
 ]
 

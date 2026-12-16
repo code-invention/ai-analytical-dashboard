@@ -41,6 +41,9 @@ export const syncStrings = {
   useDatabase: 'Use this database',
   changeLink: 'Change link',
   chooseOne: 'Select a database or paste a link.',
+  // The index reads every shared page, not only the projects database (REQ-005, REQ-057).
+  pagesScope:
+    'AIAD also reads every page that you share with the AIAD integration in Notion. To leave a page out, add it on the Excluded pages page before you start the import.',
   linkFailed: (status: number) =>
     status === 403
       ? 'Only an Admin can do this.'

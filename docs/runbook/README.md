@@ -20,7 +20,7 @@ Readers: IT Operations and the delivery team.
 | `deploy.md` | Environments, the deploy flow per environment, rollback status, migrations, secrets and rotation at handover |
 | `backup-restore.md` | Nightly backup, monthly restore test, RTO timing, bucket region check |
 | `alerts.md` | Each alert: trigger, receiver and response. Uptime report status |
-| `onboarding.md` | Tenant onboarding checklist and the operator commands that run as `aiad_owner` |
+| `onboarding.md` | Tenant onboarding and the operator commands that run as `aiad_owner` |
 | `../runbook.md` | Dev deploy order, redeploy, image scan gate, reconcile, data status. `deploy-dev.yml` links to it |
 
 `docs/runbook.md` and `docs/runbook/` are two separate paths. Keep both.

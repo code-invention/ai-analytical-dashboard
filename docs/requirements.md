@@ -98,7 +98,7 @@ No requirement is deferred in full for the MOCO scope. REQ-097 (Jira and HubSpot
 The team rolls AIAD out one tenant after the other. The order does not drop any requirement.
 
 1. **Code Invention first.** It uses only the sources where real data access is available: MOCO, Jira and TeamOS now. HubSpot follows when access exists (OQ-04, answered).
-2. **EW-Tec and futurebrains after Code Invention.** Each one is onboarded as a configuration step (REQ-085). Before its onboarding, each needs: a named contact for UAT and metric approval (OQ-03), the list of the sources it connects (OQ-04), its Entra groups (OQ-11) and its excluded-pages list (OQ-21). No written agreement and no signed sign-off document is needed (Tech Lead decision, 2026-11-10, OQ-01, OQ-03).
+2. **EW-Tec and futurebrains after Code Invention.** Each one is onboarded as a configuration step (REQ-085). Before its onboarding, each needs its Entra groups (OQ-11). The app asks for no named contact, no list of sources and no excluded-pages review before a connection (Tech Lead 2026-12-16, REQ-085). No written agreement and no signed sign-off document is needed (Tech Lead decision, 2026-11-10, OQ-01, OQ-03).
 
 Every requirement applies to every tenant. A tenant-specific acceptance criterion is checked when that tenant is onboarded. The success criteria (PRD section 10) are true for Code Invention first, and then for EW-Tec and futurebrains. EW-Tec and futurebrains have no fixed onboarding date (internal project; OQ-44, answered).
 
@@ -182,7 +182,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 - Given saved credentials, when the Admin selects "Test connection", then AIAD shows success or a clear error message without the secret value.
 - Given an Admin of tenant A, when the Admin opens the connector settings, then the Admin sees no connector or credential of tenant B.
 - Given any connector, when it calls the source API, then it sends no request that creates, changes or deletes source data.
-- Given a tenant whose onboarding checklist is complete (REQ-085), when an Admin connects a source and starts its first import, then the Admin does all steps on the Data sources page (REQ-089), and no step needs the browser console, a hand-written API call, a command line or IT Operations.
+- Given a tenant, when an Admin connects a source and starts its first import, then the Admin does all steps on the Data sources page (REQ-089) with no setup checklist before them (REQ-085, changed 2026-12-16), and no step needs the browser console, a hand-written API call, a command line or IT Operations.
 - Given an Admin who saves, replaces or removes access, changes what to sync, pauses or resumes a sync, or starts an import now (REQ-089 to REQ-096), when AIAD saves the change, then the audit log records the Admin, the tenant, the source, the action and the time, and no secret value.
 
 **Notes:** Where app credentials are stored is a Gate 2 decision (open questions OQ-02). Service users come from IT Operations (PRD section 7, Dependencies). **Audit (2026-12-07):** REQ-055 and REQ-056 cover AI activity only, and no other requirement covered connector changes. The last criterion adds connector changes to the same audit log. The Admin finds them with REQ-056, and REQ-082 (12 months) applies. **OAuth tokens (REQ-096, REQ-097):** their storage and refresh need an amendment of ADR-009 by the solution-architect.
@@ -843,7 +843,7 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 - Given the tenant setup, when it is done, then AIAD has three tenants (Code Invention, EW-Tec, futurebrains), each with its own connectors, credentials, data, users and Entra groups.
 - Given a user in an Entra group of one tenant, when the user signs in, then AIAD assigns the user to that tenant only.
 - Given a user in the groups of two or more tenants, when the user signs in, then the user works in one tenant at a time and sees which tenant is active.
-- Given the rollout order, when Code Invention goes live, then the EW-Tec and futurebrains tenants hold no real data until their onboarding (REQ-085).
+- Given the rollout order, when Code Invention goes live, then the EW-Tec and futurebrains tenants hold no real data until an Admin of that tenant connects a source (REQ-085, REQ-089).
 
 **Notes:** Rollout order: Code Invention first; EW-Tec and futurebrains follow (REQ-085). Self-service tenant onboarding is out of scope. The tenant switch is a proposed default (OQ-23). EW-Tec and futurebrains Entra setup: OQ-11. futurebrains has its own source accounts, so no connector splits records between tenants (OQ-43, answered).
 
@@ -1261,19 +1261,19 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 - **Tracker:** AIAD-97 · **Priority:** Must · **PRD:** 3, 10, A.2 · **Labels:** backend, devops, data, risk:high
 - **Epic:** Access control and audit (AIAD-10)
-- **Story:** As an Admin, I want to onboard EW-Tec and futurebrains after Code Invention through a fixed checklist and configuration only, so that each company joins safely without a code change and without risk to the tenants that are already live.
+- **Story:** As an Admin, I want to onboard EW-Tec and futurebrains after Code Invention through configuration only, so that each company joins without a code change and without risk to the tenants that are already live.
 
 **Acceptance criteria**
 
-- Given a tenant to onboard (EW-Tec or futurebrains), when the Admin starts the onboarding, then the checklist requires: a named contact for UAT and metric approval (OQ-03), the list of connected sources (OQ-04), the Entra groups (OQ-11) and the excluded-pages list (REQ-057).
-- Given a checklist item that is missing, when someone tries to connect a source of that tenant with real data, then the onboarding checklist blocks the connection.
-- Given a complete checklist, when the Admin onboards the tenant, then only configuration changes are needed (connectors, credentials, Entra group mapping, excluded pages, AI caps) and no code change or new release.
+- Given a tenant to onboard (EW-Tec or futurebrains), when the delivery team has mapped its Entra groups (OQ-11), then an Admin of the tenant connects its sources on the Data sources page (REQ-089). No setup checklist comes before the connection.
+- Given any tenant, when an Admin connects a source, enables a source or resumes a sync, then no checklist item blocks the action.
+- Given the onboarding of a tenant, when the Admin does it, then only configuration changes are needed (connectors, credentials, Entra group mapping, excluded pages, AI caps) and no code change or new release.
 - Given a tenant that is already live, when another tenant is onboarded and its backfill runs, then the live tenant still meets the freshness target (REQ-075) and has no downtime.
 - Given the onboarded tenant, when the isolation test suite (REQ-066) runs, then it includes the new tenant and finds no row of another tenant.
-- Given the onboarding checklist of a tenant, when an Admin opens it, then it also lists the data steps "Connect the sources", "Run the first import", "Review clients" and "Standard dashboards", each with its state (done or open), and each open step links to the matching place on the Data sources page (REQ-088 to REQ-094).
-- Given a checklist item that is missing, when an Admin opens the Data sources page, then the page says in text which items are open and links to the checklist (REQ-088).
 
 **Notes:** Added on 2026-11-10 from the Tech Lead's decisions (three tenants, rollout order). No written agreement, no signed sign-off document, no change request and no fixed date are needed (Tech Lead decision, 2026-11-10; OQ-01, OQ-03, OQ-44). **Changed 2026-12-07 (Tech Lead):** the checklist links to the steps of the Data sources page. The data steps show progress only and block nothing. The configuration items still block real connections (second criterion). "Configuration changes" in the third criterion: the Admin connects the sources in the app (REQ-089).
+
+**Changed 2026-12-16 (Tech Lead, page review):** The onboarding checklist, its page and its gate are removed. An Admin connects a source without a named contact, a list of planned sources and a review flag: nothing read the contact and the list, and they only delayed the connection. The app stores no contact of a tenant any more (migration 0061 drops the table). No page lists the data steps: the Data sources page shows the state of each source. The Entra group mapping stays a step of the delivery team. A tenant counts as live when it has stored access for a source; the management evaluation set and `aiad tenants live-keys` use this rule. The former criteria about the checklist (the required items, the block, the data steps and the text on the Data sources page) no longer apply. The earlier notes of this requirement about the checklist describe the state before this change.
 
 ### REQ-086: Configure the MOCO areas to sync per tenant
 
@@ -1293,7 +1293,7 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). The excluded areas are listed in REQ-003. **Changed 2026-11-30 (Tech Lead, OQ-47):** (a) No Admin screen in v1. The delivery team changes the config with the `aiad moco-areas` CLI through a reviewed `risk:high` change, after a Management decision. (b) "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch and deletes nothing. The earlier criterion "the nightly reconciliation removes the stored records of a switched-off area" is removed. For these records, this Tech Lead decision takes priority over the minimization rule of REQ-077.
 
-**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (onboarding checklist) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
+**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (tenant onboarding, without a checklist since 2026-12-16) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
 
 Access and choices per source (the examples are synthetic):
 
@@ -1338,7 +1338,7 @@ Access and choices per source (the examples are synthetic):
 - Given a connected source whose first import is scheduled or running, when its card shows, then it says "First import scheduled for <time>" or "First import running".
 - Given a source whose sync an Admin paused (REQ-095), when its card shows, then the status stays "Connected" and the card adds the text "Sync paused".
 - Given any status, when the card shows it, then the status has a text label and an icon, not only a color (REQ-076).
-- Given a tenant whose onboarding checklist is not complete (REQ-085), when an Admin opens the page, then "Connect" is not available on any card, and the page says in text which checklist items are open, with a link to the checklist.
+- Given a source that is not connected, when an Admin opens the page, then "Connect" is available on its card. No checklist withholds it (REQ-085, changed 2026-12-16).
 
 **Notes:** The three status values come from the Tech Lead decision. The counts are numbers of stored records, not record values (REQ-053). The card replaces the separate sync overview screen (REQ-058); the run history opens from "Manage" (REQ-095).
 
@@ -1357,7 +1357,7 @@ Access and choices per source (the examples are synthetic):
 - Given a field with a value of the wrong form (for example a MOCO address that is not `<name>.mocoapp.com`, or an empty field), when the Admin selects "Next", then the dialog shows a plain-language message next to the field and stays on step 1.
 - Given valid values, when the Admin selects "Next", then AIAD runs the test of step 2 (REQ-090). AIAD keeps the access for the tenant only after the test passes. Until then, the card stays "Not connected".
 - Given an Admin who closes the dialog after a passed test, when the Admin opens the card again, then the dialog continues at the first open step, and AIAD still has the access.
-- Given a tenant whose onboarding checklist is complete, when an Admin connects a source and starts its first import, then no step needs the browser console, a hand-written API call, a command line or IT Operations (REQ-002).
+- Given a tenant, when an Admin connects a source and starts its first import, then no step needs the browser console, a hand-written API call, a command line or IT Operations (REQ-002).
 - Given a keyboard user, when the user works through the steps, then the focus moves to the heading of each new step, Escape closes the dialog (after a confirmation when values are not saved), and the focus goes back to the card (REQ-076).
 
 **Notes:** **MOCO has API keys only (checked 2026-12-07).** The public MOCO API documentation lists a user API key, an account API key ("with either read-only or full access on all endpoints") and a session endpoint that returns a user API key. It does not mention OAuth: https://everii-group.github.io/mocoapp-api-docs/authentication. REQ-002 asks for read-only access, so the MOCO help text recommends an account API key with read-only access. The secret never goes back to the browser after it is saved (REQ-002). Steps 2 to 4: REQ-090 to REQ-092.
@@ -1554,3 +1554,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-08 | PR #276 review notes: REQ-077 never-store list adds the contact email of TeamOS Team tables; REQ-005 note drops personal OneDrive links (AIAD-397). | main session |
 | 2026-12-08 | Tech Lead 2026-12-08 (main session): Client 360 shows the full TeamOS project details in sprint 2. REQ-005: the overview, success criteria and business value limits go from 300 and 500 to 2,000 characters per section. REQ-030: each section shows shortened, with a "Show more" button; the project details move to a full-width "Projects" section and the TeamOS card shows a summary (AIAD-408, AIAD-397 to AIAD-399). PR #287 review: the REQ-030 criteria name the Projects section and the TeamOS summary card. | planner |
 | 2026-12-09 | Tech Lead 2026-12-09 (relayed by the Orchestrator): REQ-095 "Pause sync" is one click with no confirm step; "Confirm the cleanup" opens a confirm step before the cleanup runs. Wording of the two criteria fixed (PR #331 review). | planner |
+| 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the onboarding checklist, its page and its gate are removed. REQ-085: the checklist criteria are replaced and a change note is added. REQ-088: "Connect" is available with no checklist. REQ-051, the rollout section and the Data sources epic criterion follow. | main session |
