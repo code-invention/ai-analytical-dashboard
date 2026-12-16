@@ -29,7 +29,7 @@ Your role decides which screens you see.
 | Role | What you can open |
 | --- | --- |
 | Management | Dashboards, Management Overview, Chat (Ask AI), Clients, file upload on the Data sources page, Metrics, records in drill-down |
-| Admin | Data sources (with the TeamOS pages to leave out), Audit log, AI usage, AI caps, mapping screens, Data freshness, Metrics |
+| Admin | Data sources (with the TeamOS pages to leave out), AI usage and audit, mapping screens, Data freshness, Metrics |
 
 One user can have both roles.
 Your menu shows the items for your roles.
@@ -45,9 +45,7 @@ Your menu shows the items for your roles.
 | Chat | All users | Management users |
 | Clients | Management users | Management users |
 | Data sources | Admins and Management users | Admins (source cards), Management users (uploaded files) |
-| Audit log | Admins | Admins |
-| AI usage | Admins | Admins |
-| AI caps | Admins | Admins |
+| AI usage and audit | Admins | Admins |
 
 An Admin who does not have the Management role sees the menu items Management Overview, Dashboards and Chat.
 These pages do not load their data for that user.
@@ -274,8 +272,8 @@ Only Management users of your tenant can receive a shared dashboard.
 If an ID is wrong, the dialog shows **Could not share. Check that every ID belongs to another Management user of your tenant.**
 
 AIAD does not show a list of user IDs.
-An Admin can find a user ID in the **User** column of the Audit log (see 9.6).
-That column shows bare user IDs.
+An Admin can find a user ID in the audit log (see 9.6).
+Select **Open** on an entry of the user: the details show the **User ID**.
 Only users with an audit entry appear there: an AI question, a tool call or an admin change.
 
 ### 3.10 Ask AI about a dashboard
@@ -432,7 +430,7 @@ If the decision cannot be saved, the page shows **The decision could not be save
 
 Each tenant has a monthly AI limit.
 If the limit is reached, the chat shows **The monthly AI limit is reached. Ask an administrator.**
-Ask an Admin to check the limit (see 9.7).
+Ask an Admin to check the limit (see 9.6).
 
 If the AI assistant is not available, the page shows **The AI assistant is not available. Try again later.**
 
@@ -696,38 +694,36 @@ To remove a page from the list, select **Remove** and confirm with **Remove from
 The confirmation also has the link **Open in Notion**, so that you can see which page comes back.
 AIAD imports the page again, with every page under it, at the next sync.
 
-### 9.6 Audit log
+### 9.6 AI usage and audit
 
-The page **Audit log** lists the AI questions, the tool calls and the admin changes of your tenant.
-The newest entries come first.
-The **User** column shows the bare user ID of the user who made each entry.
+The page **AI usage and audit** shows how much the AI is used, the monthly caps and the audit log.
+Only Admins can open it.
+Until 2026-12-16 these were three pages: Audit log, AI usage and AI caps.
 
-Use these filters:
+**This month**
 
-- **User ID**
-- **Tool**
-- **From date** and **To date**
+Two cards show the tokens and the cost of the current month.
+With a cap, a card shows the share of the cap as a bar and as a text, for example **85% of the cap of 100,000**.
+Without a cap, the card shows **No cap set**.
 
-Select **Apply filters** to filter the list.
-Select **Clear filters** to remove the filters.
+If AI use reaches 80% of a monthly cap, the page shows a warning and the card shows **Near the cap**.
+At 100%, the card shows **Cap reached** and the AI stops answering until the next month.
 
-Select **Open** to see the details of an entry.
-Select **Load more** to see older entries.
+**Usage over time**
 
-The content of an entry appears only for Management users.
-An Admin who is not a Management user sees the message **You need the Management role to see the content.**
-
-### 9.7 AI usage and AI caps
-
-**AI usage** shows the tokens and the cost of the AI by day or by month.
-Use **Group by** to change the view.
+The chart shows one bar for each day of the last 30 days.
+A day without AI use has no bar.
 The times are in UTC.
 
-If AI use reaches 80% of a monthly cap, the page shows a warning.
-At 100%, the AI stops answering until the next month.
-Select **Set caps** to open **AI caps**.
+- Select **Tokens** or **Cost** to change what the bars show.
+- Select **Day** or **Month** to group the bars. **Month** shows the last 12 months.
+- Move the pointer over a bar to see its date, tokens and cost.
+- Select **Show the numbers** to see the tokens and the cost of each day or month as a table.
 
-**AI caps** sets the limits for the tenant:
+**Monthly caps**
+
+Select **Edit caps** at the top of the page.
+The dialog has two fields:
 
 - **Monthly token cap**
 - **Monthly cost cap (USD)**
@@ -735,6 +731,28 @@ Select **Set caps** to open **AI caps**.
 Leave a field empty for no limit.
 Select **Save caps**.
 A saved cap applies from the next question.
+
+**Audit log**
+
+The audit log lists the AI questions, the AI steps and the admin changes of your tenant.
+The newest entries come first.
+Each entry shows the time, the name of the user, the activity and the status.
+An AI model call also shows its tokens.
+
+Use the filters above the list. A filter applies at once.
+
+- **User**: the users who have an entry.
+- **Activity**: a type of entry (for example **Questions** or **Admin changes**), or one tool or one change.
+- **From** and **To**: a date range.
+
+Select **Clear filters** to remove the filters.
+
+Select **Open**, or select the row, to see the details of an entry.
+The details also show the **User ID** of the user.
+Select **Load more** to see older entries.
+
+The content of an entry appears only for Management users.
+An Admin who is not a Management user sees the message **You need the Management role to see the content.**
 
 ## 10. Messages and what to do
 

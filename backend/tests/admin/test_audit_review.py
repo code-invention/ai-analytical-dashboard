@@ -42,6 +42,7 @@ def owner(migrated_url: str) -> Iterator[Engine]:  # noqa: F811
     yield engine
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM app.audit_event WHERE tenant_id LIKE 'review-%'"))
+        conn.execute(text("DELETE FROM app.user_account WHERE tenant_id LIKE 'review-%'"))
         conn.execute(text("DELETE FROM app.tenant WHERE tenant_id LIKE 'review-%'"))
     engine.dispose()
 
@@ -73,6 +74,22 @@ def add(
                 " timestamptz '2026-03-01 00:00+00' + make_interval(hours => :hour))"
             ),
             {"t": tenant, "u": user, "step": step, "tool": tool, "summary": summary, "hour": hour},
+        )
+
+
+ADA = "00000000-0000-4000-8000-0000000000a1"
+BOB = "00000000-0000-4000-8000-0000000000b1"
+
+
+def account(owner: Engine, user_id: str, name: str, tenant: str = A) -> None:
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.user_account"
+                " (user_id, tenant_id, entra_object_id, display_name, email, roles)"
+                " VALUES (CAST(:u AS uuid), :t, :e, :n, 'synthetic@example.test', '{admin}')"
+            ),
+            {"u": user_id, "e": user_id, "t": tenant, "n": name},
         )
 
 
@@ -235,3 +252,64 @@ async def test_req055_admin_change_rows_are_listed_and_their_detail_is_managemen
         "connector.paused",
         None,
     )
+
+
+@pytest.mark.req("REQ-056")
+async def test_req056_an_entry_shows_the_name_of_its_user_from_the_same_tenant_only(
+    app_engine: AsyncEngine, owner: Engine
+) -> None:
+    account(owner, ADA, "Ada Example")
+    account(owner, BOB, "Bob Other", tenant=B)
+    add(owner, user=ADA, hour=3)
+    add(owner, user=BOB, hour=2)
+    add(owner, user="u-1", hour=1)
+    async with _client(app_engine, ("admin",)) as client:
+        response = await client.get(URL)
+    names = [(i["userId"], i["userName"]) for i in response.json()["items"]]
+    assert names == [(ADA, "Ada Example"), (BOB, None), ("u-1", None)]
+    assert "Bob Other" not in response.text
+    assert "synthetic@example.test" not in response.text
+
+
+@pytest.mark.req("REQ-056")
+async def test_req056_filters_by_step_and_refuses_an_unknown_step(
+    app_engine: AsyncEngine, owner: Engine
+) -> None:
+    add(owner, step="question", hour=1)
+    add(owner, step="tool_call", tool="search", hour=2)
+    add(owner, step="admin_change", tool="connector.paused", hour=3)
+    async with _client(app_engine, ("admin",)) as client:
+
+        async def steps(**params: str) -> list[str]:
+            body = (await client.get(URL, params=params)).json()
+            return [i["step"] for i in body["items"]]
+
+        assert await steps(step="admin_change") == ["admin_change"]
+        assert await steps(step="tool_call", tool="search") == ["tool_call"]
+        assert await steps(step="question", tool="search") == []
+        assert (await client.get(URL, params={"step": "everything"})).status_code == 422
+
+
+@pytest.mark.req("REQ-056")
+@pytest.mark.parametrize("roles", [("admin",), ("management",)])
+async def test_req056_filter_values_hold_the_users_and_tools_of_the_tenant_only(
+    app_engine: AsyncEngine, owner: Engine, roles: tuple[str, ...]
+) -> None:
+    account(owner, ADA, "Ada Example")
+    account(owner, BOB, "Bob Other", tenant=B)
+    add(owner, user=ADA, step="tool_call", tool="search", hour=1)
+    add(owner, user=ADA, step="tool_call", tool="search", hour=2)
+    add(owner, user="u-1", step="admin_change", tool="connector.paused", hour=3)
+    add(owner, user="u-1", step="question", hour=4)
+    add(owner, tenant=B, user=BOB, step="tool_call", tool="other_tool")
+    async with _client(app_engine, roles) as client:
+        response = await client.get(f"{URL}/filters")
+    assert response.json() == {
+        "users": [{"id": ADA, "name": "Ada Example"}, {"id": "u-1", "name": None}],
+        "tools": [
+            {"step": "admin_change", "name": "connector.paused"},
+            {"step": "tool_call", "name": "search"},
+        ],
+    }
+    async with _client(app_engine, ()) as client:
+        assert (await client.get(f"{URL}/filters")).status_code == 403

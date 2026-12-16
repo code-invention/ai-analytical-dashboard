@@ -1,10 +1,12 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch, apiJson } from '@/api/client';
 
 export interface AuditEvent {
   id: string;
   at: string;
   userId: string;
+  // The display name; null for a user without an account in this tenant.
+  userName: string | null;
   step: string;
   tool: string | null;
   tokensIn: number;
@@ -16,7 +18,8 @@ export interface AuditEvent {
 }
 export interface AuditFilters {
   userId: string;
-  tool: string;
+  // Empty, a step ("question"), or a step with one of its tools ("tool_call|get_metric").
+  activity: string;
   from: string;
   to: string;
 }
@@ -25,7 +28,8 @@ interface AuditPage {
   nextCursor: string | null;
 }
 
-export const emptyFilters: AuditFilters = { userId: '', tool: '', from: '', to: '' };
+export const emptyFilters: AuditFilters = { userId: '', activity: '', from: '', to: '' };
+export const activityValue = (step: string, tool?: string) => (tool ? `${step}|${tool}` : step);
 
 // The API wants date-times with a time zone: a day starts and ends in the browser zone, sent as UTC.
 const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
@@ -33,8 +37,12 @@ const endOfDay = (day: string) => new Date(`${day}T23:59:59.999`).toISOString();
 
 export function auditQuery(filters: AuditFilters, cursor: string | null) {
   const params = new URLSearchParams({ limit: '50' });
-  if (filters.userId.trim()) params.set('userId', filters.userId.trim());
-  if (filters.tool.trim()) params.set('tool', filters.tool.trim());
+  if (filters.userId) params.set('userId', filters.userId);
+  if (filters.activity) {
+    const [step = '', ...tool] = filters.activity.split('|');
+    params.set('step', step);
+    if (tool.length) params.set('tool', tool.join('|'));
+  }
   if (filters.from) params.set('from', startOfDay(filters.from));
   if (filters.to) params.set('to', endOfDay(filters.to));
   if (cursor) params.set('cursor', cursor);
@@ -48,6 +56,21 @@ export const useAudit = (tenantId: string, filters: AuditFilters) =>
     queryFn: ({ pageParam }) => apiJson<AuditPage>(auditQuery(filters, pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    retry: false,
+    // The rows stay while a new filter loads: the table does not jump to a skeleton.
+    placeholderData: keepPreviousData,
+  });
+
+export interface AuditFilterValues {
+  users: { id: string; name: string | null }[];
+  tools: { step: string; name: string }[];
+}
+
+// The users and tools that the log of the tenant holds: the options of the filter lists.
+export const useAuditFilterValues = (tenantId: string) =>
+  useQuery({
+    queryKey: ['admin', 'audit-filters', tenantId],
+    queryFn: () => apiJson<AuditFilterValues>('/api/admin/audit/filters'),
     retry: false,
   });
 
@@ -69,23 +92,16 @@ export const useUsage = (tenantId: string, granularity: 'day' | 'month') =>
     queryKey: ['admin', 'ai-usage', tenantId, granularity],
     queryFn: () => apiJson<Usage>(`/api/admin/ai-usage?granularity=${granularity}`),
     retry: false,
+    // The month figures stay while the other grouping loads.
+    placeholderData: keepPreviousData,
   });
 
 export interface Caps {
   monthlyTokenCap: number | null;
   monthlyCostCapUsd: number | null;
 }
-export interface CapsStatus extends Caps {
-  monthToDateTokens: number;
-  monthToDateCostUsd: number;
-  warning: boolean;
-}
 
 const CAPS = '/api/admin/ai-caps';
-const capsKey = (tenantId: string) => ['admin', 'ai-caps', tenantId] as const;
-
-export const useCaps = (tenantId: string) =>
-  useQuery({ queryKey: capsKey(tenantId), queryFn: () => apiJson<CapsStatus>(CAPS), retry: false });
 
 export class CapsRejected extends Error {}
 
@@ -102,10 +118,7 @@ export function useSaveCaps(tenantId: string) {
       if (!response.ok) throw new ApiError(response.status, CAPS);
       return (await response.json()) as Caps;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: capsKey(tenantId) });
-      // The share of the cap on the usage screen follows the new caps.
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'ai-usage', tenantId] });
-    },
+    // The usage answer holds the caps: the meters and the dialog follow the new values.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'ai-usage', tenantId] }),
   });
 }

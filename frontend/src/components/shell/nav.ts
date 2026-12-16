@@ -1,9 +1,9 @@
-import { BarChart3, Building2, Database, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { Bot, Building2, Database, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 import { mappingStrings, peopleStrings, projectStrings } from '@/features/mapping/strings';
-import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
+import { aiStrings } from '@/features/admin/ai/strings';
 import { riskStrings } from '@/features/risk/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 
@@ -59,24 +59,11 @@ export const navItems: NavItem[] = [
     visible: (user) => !!user?.roles.some((role) => role === 'admin' || role === 'management'),
   },
   {
-    label: auditStrings.title,
-    to: '/admin/audit',
-    icon: ScrollText,
-    isActive: prefix('/admin/audit'),
-    visible: (user) => !!user?.roles.includes('admin'),
-  },
-  {
-    label: usageStrings.title,
-    to: '/admin/ai-usage',
-    icon: BarChart3,
-    isActive: prefix('/admin/ai-usage'),
-    visible: (user) => !!user?.roles.includes('admin'),
-  },
-  {
-    label: capsStrings.title,
-    to: '/admin/ai-caps',
-    icon: Gauge,
-    isActive: prefix('/admin/ai-caps'),
+    // The AI usage, the AI caps and the audit log on one page.
+    label: aiStrings.title,
+    to: '/admin/ai',
+    icon: Bot,
+    isActive: prefix('/admin/ai'),
     visible: (user) => !!user?.roles.includes('admin'),
   },
 ];

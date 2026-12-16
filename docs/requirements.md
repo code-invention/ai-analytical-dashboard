@@ -904,6 +904,9 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 
 - Given the audit log screen, when I filter by user, date range or tool, then AIAD shows the matching entries of my tenant only.
 - Given an Admin without the Management role, when the Admin opens an entry, then AIAD shows only the content that OQ-05 allows.
+- Given the audit log, when it shows an entry or a filter, then it shows the name of the user and the activity in words, not a bare user ID or a technical step name. The details of an entry also show the user ID.
+
+**Changed 2026-12-16 (Tech Lead, page review):** The audit log has no page of its own. It is the lower part of the page "AI usage and audit" (`/admin/ai`), with the AI usage (REQ-059) and the AI caps (REQ-060). The filters are lists that apply at once: the users and the activities that the log of the tenant holds (`GET /api/admin/audit/filters`). The API has a new filter `step` and returns the display name of the user (`userName`). An entry opens in a dialog.
 
 **Notes:** The audit log holds questions and queries about business data. How much an Admin without Management may see is open (OQ-05).
 
@@ -949,6 +952,8 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 - Given the AI usage screen, when I open it, then AIAD shows tokens and cost per day and per month from the audit log.
 - Given a monthly cap (REQ-060), when I open the screen, then it shows usage as a share of the cap.
 
+**Changed 2026-12-16 (Tech Lead, page review):** The AI usage has no page of its own. It is the upper part of the page "AI usage and audit" (`/admin/ai`). Two cards show the tokens and the cost of the month with the share of the cap. A bar chart shows the tokens or the cost per day (last 30 days) or per month (last 12 months). "Show the numbers" gives the same values as a table, with tokens and cost together.
+
 ### REQ-060: Set monthly AI token and cost caps per tenant
 
 - **Tracker:** AIAD-72 · **Priority:** Must · **PRD:** 5, A.2 · **Labels:** backend, frontend, ai
@@ -958,6 +963,8 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 
 - Given the caps screen, when I save a token cap and a cost cap, then AIAD applies them from the next question.
 - Given a tenant that reaches a cap, when a user asks a question, then AIAD does not call the AI provider and tells the user that the monthly limit is reached.
+
+**Changed 2026-12-16 (Tech Lead, page review):** The AI caps have no page of their own. The button "Edit caps" on the page "AI usage and audit" (`/admin/ai`) opens a dialog with the two caps. The rules of the caps do not change.
 
 **Notes:** Behaviour at the cap and any early warning are proposed defaults (OQ-17).
 
@@ -1565,6 +1572,7 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-08 | PR #276 review notes: REQ-077 never-store list adds the contact email of TeamOS Team tables; REQ-005 note drops personal OneDrive links (AIAD-397). | main session |
 | 2026-12-08 | Tech Lead 2026-12-08 (main session): Client 360 shows the full TeamOS project details in sprint 2. REQ-005: the overview, success criteria and business value limits go from 300 and 500 to 2,000 characters per section. REQ-030: each section shows shortened, with a "Show more" button; the project details move to a full-width "Projects" section and the TeamOS card shows a summary (AIAD-408, AIAD-397 to AIAD-399). PR #287 review: the REQ-030 criteria name the Projects section and the TeamOS summary card. | planner |
 | 2026-12-09 | Tech Lead 2026-12-09 (relayed by the Orchestrator): REQ-095 "Pause sync" is one click with no confirm step; "Confirm the cleanup" opens a confirm step before the cleanup runs. Wording of the two criteria fixed (PR #331 review). | planner |
+| 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the pages Audit log, AI usage and AI caps become one page "AI usage and audit" (`/admin/ai`). REQ-056: new criterion (names and words, not bare IDs), filter lists, the `step` filter, `userName` and `GET /api/admin/audit/filters`. REQ-059: month cards, bar chart and numbers table. REQ-060: the caps are a dialog. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the Data sources page gets a new design with less text. REQ-088: logo, product kind, counts as figures, status as dot and word, one line for a source without access; change note. REQ-093: the result line of the first import moves from the card to "Manage". REQ-094: no "ready" notice on a later visit. REQ-095: "Change what to sync" only for TeamOS and Jira, "Last error" only after a failed run; change note. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): REQ-057: the excluded-pages list moves from its own page into a dialog on the TeamOS card of the Data sources page; the criteria name the card, the Notion link and the rows without ID and title. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the onboarding checklist, its page and its gate are removed. REQ-085: the checklist criteria are replaced and a change note is added. REQ-088: "Connect" is available with no checklist. REQ-051, the rollout section and the Data sources epic criterion follow. | main session |
