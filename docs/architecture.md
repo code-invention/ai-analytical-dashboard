@@ -189,7 +189,7 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Admin: review clients, standard dashboards (§5.2) | `GET /api/admin/registry/clients/review?source=`, `POST /api/admin/registry/clients/from-source`, `GET /api/admin/prebuilt-dashboards`, `POST /api/admin/prebuilt-dashboards/retry` | Admin | REQ-093, REQ-094 |
 | Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `POST /api/admin/registry/{entityType}/{recordId}/links`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
-| Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit` | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
+| Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit`, `GET /api/admin/audit/filters` (one page in the app: `/admin/ai`) | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
 | Webhooks (Could; not built on development) | `POST /api/webhooks/{source}/{tenantKey}` | signature | REQ-014, REQ-015 |
 
 **Errors:** RFC 9457 problem details. 401 without session, 403 for a wrong role, 422 for validation errors, 429 at the AI cap or fair-share limit.
@@ -812,7 +812,7 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-053 | Admin is configuration only | route role checks, RLS management policy | 403 on data APIs | ADR-004, ADR-003 |
 | REQ-054 | Inactive roles with tested scope | RLS policies for employee, team lead, client | — | ADR-003 |
 | REQ-055 | Audit all AI activity | agent audit callback, `app.audit_event` | — | ADR-006, ADR-003 |
-| REQ-056 | Audit log review | api admin audit | `GET /api/admin/audit` | ADR-004 |
+| REQ-056 | Audit log review | api admin audit | `GET /api/admin/audit`, `GET /api/admin/audit/filters` | ADR-004 |
 | REQ-057 | TeamOS excluded pages | api admin, `app.excluded_page`, worker | `/api/admin/teamos/excluded-pages` | ADR-007 |
 | REQ-058 | Sync overview | api admin, `app.sync_run` | `GET /api/admin/sync-runs`, `GET /api/admin/connectors` | ADR-007 |
 | REQ-059 | AI usage per tenant | api admin from `app.audit_event` | `GET /api/admin/ai-usage` | ADR-005 |

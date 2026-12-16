@@ -12,6 +12,8 @@ The Tech Lead page review of 2026-12-15 changed pages after this check. The page
 
 The Tech Lead page review of 2026-12-16 changed the Data sources page again. The source cards, the "Manage" panel and the connect dialog have a new design: product logos (decoration, empty `alt`), counts as figures, a progress bar in the connect dialog, and "Remove access" at the bottom of the "Manage" panel. The title of a dialog shows the focus ring only when the last input was a key; after a click the title has the focus without a ring (AIAD-418 stays true for a keyboard user). The automated axe checks and the keyboard tests of these parts pass. A manual keyboard check and a screen reader check of the new design are open before Gate 4.
 
+The Tech Lead page review of 2026-12-16 also merged the pages "Audit log" (`/admin/audit`), "AI usage" (`/admin/ai-usage`) and "AI caps" (`/admin/ai-caps`) into one page "AI usage and audit" (`/admin/ai`). The three old pages do not exist any more. The new page has two cards with a progress bar and a status word, a bar chart with a text summary (`role="img"`) and a table of the same numbers behind "Show the numbers", the caps as a dialog, and the audit log as a table with filter lists and a details dialog. The hover text of a bar has no keyboard path: the numbers table gives the same values. The automated axe checks of the page and of its two dialogs pass. A manual keyboard check and a screen reader check of this page are open before Gate 4.
+
 ## Summary
 
 | Item | Value |

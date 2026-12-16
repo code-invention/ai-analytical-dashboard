@@ -1796,9 +1796,10 @@ paths:
         Newest first, keyset paging. Roles Admin or Management. The tenant comes from the session.
         Without the Management role, content is always null (OQ-05); with it, content holds the
         stored question, SQL, result summary or admin-change detail. A from or to without a time
-        zone is a 422, and so is a bad cursor.
+        zone is a 422, and so is a bad cursor or an unknown step.
       parameters:
         - { name: userId, in: query, schema: { type: string } }
+        - { name: step, in: query, schema: { $ref: "#/components/schemas/AuditStep" } }
         - { name: tool, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
@@ -1818,6 +1819,38 @@ paths:
                   nextCursor: { type: [string, "null"] }
         "403": { $ref: "#/components/responses/Problem" }
         "422": { description: 'A filter, the limit or the cursor is not valid' }
+
+  /api/admin/audit/filters:
+    get:
+      tags: [admin-audit]
+      summary: The users and tools in the audit log of the tenant, for the filter lists (REQ-056)
+      description: >-
+        Roles Admin or Management. The tenant comes from the session. A user holds the display
+        name from the account of the same tenant; the name is null for a user without an
+        account. A tool holds the step that it belongs to.
+      responses:
+        "200":
+          description: The values that the filters of the audit log offer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: [string, "null"] }
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        step: { $ref: "#/components/schemas/AuditStep" }
+                        name: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /api/webhooks/{source}/{tenantKey}:
     parameters:
@@ -2467,12 +2500,19 @@ components:
             monthToDateTokens: { type: integer }
             monthToDateCostUsd: { type: number }
             warning: { type: boolean }
+    AuditStep:
+      type: string
+      description: The step types that the audit API accepts as a filter
+      enum: [question, model_call, tool_call, sql, approval, admin_change]
     AuditEvent:
       type: object
       properties:
         id: { type: string, format: uuid }
         at: { type: string, format: date-time }
         userId: { type: string }
+        userName:
+          type: [string, "null"]
+          description: Display name from the account of the same tenant; null for a user without an account
         step: { type: string, enum: [question, model_call, tool_call, sql, approval, rejection, admin_change] }
         tool: { type: [string, "null"] }
         tokensIn: { type: integer }
