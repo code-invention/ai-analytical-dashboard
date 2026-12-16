@@ -7,7 +7,8 @@ nothing read them, so the rows go with the table.
 
 `app.tenant.status` stays, and no code reads it. `aiad tenants live-keys` and the management
 evaluation set take a tenant as live when it has stored access (a `connector_credential` row).
-That is the live tenant rule of migration 0056, now read from the data on each call.
+Migration 0056 set a tenant live when it had stored access, and the checklist set a tenant live
+too. The new rule is narrower: stored access only, read from the data on each call.
 
 Downgrade restores the table, the policies and the function of 0056, without the dropped rows.
 It also runs the live tenant rule of 0056 again: a tenant that stored access after this

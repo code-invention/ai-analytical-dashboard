@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { excludedStrings } from '@/features/excluded-pages/strings';
 import type { Connector, ConnectorStatus } from './api';
 import { dataSourcesStrings as s } from './strings';
 import { syncStrings as t } from './sync-strings';
@@ -38,6 +39,10 @@ interface SourceCardProps {
   retryFailed?: boolean;
   // A source with access and no first import offers "Continue setup" (REQ-089).
   onContinue?: (connector: Connector) => void;
+  // TeamOS only: opens the list of the pages that stay out (REQ-057). It shows with and without access,
+  // because the list must be ready before the first import. The count shows when the list has loaded.
+  onExcluded?: () => void;
+  excludedCount?: number;
 }
 
 export function SourceCard({
@@ -49,6 +54,8 @@ export function SourceCard({
   retryPending,
   retryFailed,
   onContinue,
+  onExcluded,
+  excludedCount,
 }: SourceCardProps) {
   const { source, status, firstImport } = connector;
   const name = s.sourceName(source);
@@ -137,6 +144,13 @@ export function SourceCard({
         >
           {s.reviewClients(reviewCount)}
         </Link>
+      )}
+      {onExcluded && (
+        <div className="mt-3">
+          <button type="button" onClick={onExcluded} className="inline-flex min-h-6 items-center rounded-xs text-label text-text-link hover:underline">
+            {excludedStrings.cardAction(excludedCount)}
+          </button>
+        </div>
       )}
     </Card>
   );

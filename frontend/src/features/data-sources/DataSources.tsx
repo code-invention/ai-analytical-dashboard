@@ -6,6 +6,8 @@ import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
 import { ConnectDialog, type Returned } from './ConnectDialog';
+import { ExcludedPagesDialog } from '@/features/excluded-pages/ExcludedPagesDialog';
+import { useExcludedPages } from '@/features/excluded-pages/api';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
@@ -21,12 +23,16 @@ function ConnectedCard({
   onConnect,
   onContinue,
   onManage,
+  onExcluded,
+  excludedCount,
 }: {
   connector: Connector;
   tenantId: string;
   onConnect: (source: SourceId) => void;
   onContinue: (connector: Connector) => void;
   onManage: (source: SourceId) => void;
+  onExcluded?: () => void;
+  excludedCount?: number;
 }) {
   const { source } = connector;
   // Review only after a finished import (REQ-093).
@@ -42,6 +48,8 @@ function ConnectedCard({
       onConnect={onConnect}
       onContinue={onContinue}
       onManage={onManage}
+      onExcluded={onExcluded}
+      excludedCount={excludedCount}
       reviewCount={reviewable ? review.data?.length : undefined}
       onRetry={() => retry.mutate(source)}
       retryPending={retry.isPending}
@@ -55,6 +63,9 @@ function Connectors({ tenantId }: { tenantId: string }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
+  // The pages that stay out of TeamOS (REQ-057): the TeamOS card shows their count and opens the list.
+  const [excluding, setExcluding] = useState(false);
+  const excluded = useExcludedPages(tenantId);
   const [startAt, setStartAt] = useState<StartStep>();
   const [returned, setReturned] = useState<Returned>();
   const restore = useRef<SourceId | null>(null);
@@ -122,6 +133,8 @@ function Connectors({ tenantId }: { tenantId: string }) {
                 setConnecting(source);
               }}
               onManage={setManaging}
+              onExcluded={connector.source === 'teamos' ? () => setExcluding(true) : undefined}
+              excludedCount={connector.source === 'teamos' ? excluded.data?.length : undefined}
               onContinue={(c) => {
                 setStartAt(firstOpenStep(c));
                 setConnecting(c.source);
@@ -147,6 +160,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
           }}
         />
       )}
+      {excluding && <ExcludedPagesDialog tenantId={tenantId} onClose={() => setExcluding(false)} />}
       {connecting && (
         <ConnectDialog
           source={connecting}

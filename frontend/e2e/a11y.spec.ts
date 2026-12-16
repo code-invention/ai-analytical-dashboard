@@ -26,7 +26,6 @@ const ROUTES = [
   { pattern: '/admin/mapping/people', path: '/admin/mapping/people', h1: 'Map people', admin: true },
   { pattern: '/admin/data-sources', path: '/admin/data-sources', h1: 'Data sources', admin: true },
   { pattern: '/admin/data-sources/$source/review-clients', path: '/admin/data-sources/teamos/review-clients', h1: 'Review clients', admin: true },
-  { pattern: '/admin/excluded-pages', path: '/admin/excluded-pages', h1: 'Excluded pages', admin: true },
   { pattern: '/no-access', path: '/no-access', h1: 'No access', signedInWithoutGroup: true },
 ];
 

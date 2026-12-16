@@ -84,7 +84,6 @@ Key: P = pass, F = fail. Order in each cell: Chrome / Edge / Firefox. A page or 
 | Map projects | `/admin/mapping/projects` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Map people | `/admin/mapping/people` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Review clients | `/admin/data-sources/$source/review-clients` | P / P / P | F / F / F (sidebar) | AIAD-482 |
-| Excluded pages | `/admin/excluded-pages` | P / P / P | F / F / F (sidebar) | AIAD-482 |
 | Audit log | `/admin/audit` | P / P / P | F / F / F (sidebar) | AIAD-482 (see also AIAD-477) |
 | AI usage | `/admin/ai-usage` | F / F / F (AIAD-486: focus lost after Day or Month) | F / F / F (sidebar) | AIAD-482, AIAD-486 |
 | AI caps | `/admin/ai-caps` | P / P / P | F / F / F (sidebar) | AIAD-482 |
@@ -115,7 +114,7 @@ Result in all three browsers at 100%, and in Chrome and Edge at 200%, unless a n
 | Client 360 | Open from the clients list. At-risk badge visible with rule text. | Pass |
 | Risk thresholds | Validation error shown. Save by Space shows a toast. | Fail (AIAD-484): focus is lost after Save. Validation and the toast pass. |
 | Mapping | Rename and link dialogs. Escape returns focus. | Pass |
-| Excluded pages | Add. Remove with a confirm dialog. Escape returns focus. Confirm keeps focus on the field. | Pass |
+| Pages to leave out of TeamOS | Since 2026-12-16 the list is a dialog on the TeamOS card of the Data sources page, not a page. Add. Remove with a confirmation in the dialog. Escape returns to the list. A confirmed removal moves the focus to the field. | Not checked by hand after the move. The automated checks in `frontend/e2e/screens/aiad-203.spec.ts` pass in Chromium and Firefox (keyboard, axe in Chromium, 200% zoom). |
 | Audit log | Filter submit. Open an entry. | Pass |
 | AI usage | Day and Month buttons. | Fail (AIAD-486): the buttons work, but focus is lost after the press. |
 | AI caps | Invalid value shows an error. | Pass |

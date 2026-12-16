@@ -3,13 +3,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { SourceCard } from './SourceCard';
 import type { Connector } from './api';
 import { warmUpApp } from '@/test-warmup';
 
 warmUpApp('/admin/data-sources');
+
+// jsdom has no showModal and close.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,7 +43,7 @@ const overview: Connector[] = [
   connector({ source: 'hubspot', paused: true, firstImport: { state: 'running', runAfter: null } }),
 ];
 
-function fakeApi(roles = ['admin'], connectors: Response | Connector[] = overview) {
+function fakeApi(roles = ['admin'], connectors: Response | Connector[] = overview, excluded?: unknown[]) {
   const fetchMock = vi.fn(async (path: string) => {
     if (path === '/api/me')
       return Response.json({
@@ -44,6 +54,7 @@ function fakeApi(roles = ['admin'], connectors: Response | Connector[] = overvie
       });
     if (path === '/api/freshness') return Response.json([]);
     if (path === '/api/admin/connectors') return connectors instanceof Response ? connectors : Response.json(connectors);
+    if (path === '/api/admin/teamos/excluded-pages' && excluded) return Response.json(excluded);
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -76,6 +87,31 @@ it('[REQ-085] [REQ-088] a source that is not connected offers Connect at once: n
   // The Onboarding page and its menu item are removed, and the page asks the API for no checklist.
   expect(screen.queryByRole('link', { name: 'Onboarding' })).toBeNull();
   expect(fetchMock.mock.calls.some(([path]) => String(path).includes('onboarding'))).toBe(false);
+});
+
+// The list had a page and a menu item of its own until 2026-12-16 (Tech Lead, page review).
+it('[REQ-057] [REQ-076] the TeamOS card opens the pages to leave out, also with no access; no menu item does; Close returns the focus', async () => {
+  fakeApi(['admin'], overview, [{ pageId: '00112233445566778899aabbccddeeff', addedAt: '2026-12-01T09:00:00Z' }]);
+  renderPage();
+  const open = await screen.findByRole('button', { name: 'Pages to leave out (1)' });
+  // Only the TeamOS card has it, and that card has no access here.
+  expect(screen.getAllByRole('button', { name: /Pages to leave out/ })).toHaveLength(1);
+  const card = screen.getByRole('heading', { level: 2, name: 'TeamOS' }).closest('.rounded-lg') as HTMLElement;
+  expect(within(card).getByText('Not connected')).toBeInTheDocument();
+  expect(card).toContainElement(open);
+  expect(screen.queryByRole('link', { name: /Excluded pages|Pages to leave out/ })).toBeNull();
+  await userEvent.click(open);
+  const dialog = await screen.findByRole('dialog', { name: 'Pages to leave out of TeamOS' });
+  expect(await within(dialog).findByRole('rowheader', { name: 'Page 1' })).toBeInTheDocument();
+  await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[1]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(open).toHaveFocus();
+});
+
+it('[REQ-057] the card shows no count while the list is not loaded, and the page still opens the list', async () => {
+  fakeApi();
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Pages to leave out' })).toBeInTheDocument();
 });
 
 it('[REQ-087] a Management-only user gets the page with the upload card only, and no connector request', async () => {
@@ -155,6 +191,19 @@ it('[REQ-088] a card shows a button only when the page passes its handler', asyn
   rerender(<SourceCard connector={connector({ status: 'sync_failed' })} onConnect={onConnect} onManage={onManage} />);
   await userEvent.click(screen.getByRole('button', { name: 'Manage MOCO' }));
   expect(onManage).toHaveBeenCalledWith('moco');
+});
+
+it('[REQ-057] a card shows "Pages to leave out" only when the page passes its handler', async () => {
+  const onExcluded = vi.fn();
+  const teamos = connector({ source: 'teamos', status: 'not_connected' });
+  const { rerender } = render(<SourceCard connector={teamos} excludedCount={2} />);
+  expect(screen.queryByRole('button', { name: /Pages to leave out/ })).not.toBeInTheDocument();
+  rerender(<SourceCard connector={teamos} onExcluded={onExcluded} excludedCount={2} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Pages to leave out (2)' }));
+  expect(onExcluded).toHaveBeenCalledTimes(1);
+  // An empty list shows no count.
+  rerender(<SourceCard connector={teamos} onExcluded={onExcluded} excludedCount={0} />);
+  expect(screen.getByRole('button', { name: 'Pages to leave out' })).toBeInTheDocument();
 });
 
 const entityTable: [string, string, string][] = [

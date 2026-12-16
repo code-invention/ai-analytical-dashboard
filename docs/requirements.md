@@ -918,8 +918,12 @@ PRD feature 4.11. Priority: Must. Admin screens, sync overview, AI usage, backup
 
 **Acceptance criteria**
 
-- Given the excluded-pages screen, when I add a page, then AIAD stores and indexes nothing more from it and removes its existing data by the next reconciliation.
+- Given the list "Pages to leave out" on the TeamOS card of the Data sources page, when I add a page by its Notion link, then AIAD stores and indexes nothing more from it and removes its existing data by the next reconciliation.
+- Given the list, when I open it, then each row shows a number and the date of the entry and a link that opens the page in Notion. The list shows no page ID and no page title (REQ-077).
+- Given a source card of TeamOS with or without a connection, when an Admin opens the Data sources page, then the card offers the list, so that the list can be complete before the first import.
 - Given a new tenant, when it is set up, then the list already holds the HR pages that management named.
+
+**Changed 2026-12-16 (Tech Lead, page review):** The list has no page and no menu item of its own. It is a dialog that the TeamOS card of the Data sources page opens. The Admin pastes a Notion link. The API and the rules of the list do not change. Since the same day no onboarding checklist asks for a review of the list (REQ-085): the onboarding runbook makes the list a required step before the first TeamOS import.
 
 **Notes:** The initial list per tenant is open (OQ-21).
 
@@ -1554,4 +1558,5 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-08 | PR #276 review notes: REQ-077 never-store list adds the contact email of TeamOS Team tables; REQ-005 note drops personal OneDrive links (AIAD-397). | main session |
 | 2026-12-08 | Tech Lead 2026-12-08 (main session): Client 360 shows the full TeamOS project details in sprint 2. REQ-005: the overview, success criteria and business value limits go from 300 and 500 to 2,000 characters per section. REQ-030: each section shows shortened, with a "Show more" button; the project details move to a full-width "Projects" section and the TeamOS card shows a summary (AIAD-408, AIAD-397 to AIAD-399). PR #287 review: the REQ-030 criteria name the Projects section and the TeamOS summary card. | planner |
 | 2026-12-09 | Tech Lead 2026-12-09 (relayed by the Orchestrator): REQ-095 "Pause sync" is one click with no confirm step; "Confirm the cleanup" opens a confirm step before the cleanup runs. Wording of the two criteria fixed (PR #331 review). | planner |
+| 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): REQ-057: the excluded-pages list moves from its own page into a dialog on the TeamOS card of the Data sources page; the criteria name the card, the Notion link and the rows without ID and title. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the onboarding checklist, its page and its gate are removed. REQ-085: the checklist criteria are replaced and a change note is added. REQ-088: "Connect" is available with no checklist. REQ-051, the rollout section and the Data sources epic criterion follow. | main session |

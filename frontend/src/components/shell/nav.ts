@@ -1,9 +1,8 @@
-import { BarChart3, Building2, Database, FileX, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, Database, Gauge, Home, LayoutDashboard, LineChart, MessageSquare, PieChart, ScrollText, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { Me } from '@/api/me';
 import { strings } from '@/strings';
 import { mappingStrings, peopleStrings, projectStrings } from '@/features/mapping/strings';
-import { excludedStrings } from '@/features/excluded-pages/strings';
 import { auditStrings, usageStrings, capsStrings } from '@/features/admin/ai/strings';
 import { riskStrings } from '@/features/risk/strings';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
@@ -58,13 +57,6 @@ export const navItems: NavItem[] = [
     isActive: prefix('/admin/data-sources'),
     // An Admin connects the tools there; a Management user uploads files there.
     visible: (user) => !!user?.roles.some((role) => role === 'admin' || role === 'management'),
-  },
-  {
-    label: excludedStrings.title,
-    to: '/admin/excluded-pages',
-    icon: FileX,
-    isActive: prefix('/admin/excluded-pages'),
-    visible: (user) => !!user?.roles.includes('admin'),
   },
   {
     label: auditStrings.title,

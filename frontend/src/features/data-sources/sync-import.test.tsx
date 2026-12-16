@@ -146,7 +146,7 @@ it('[REQ-057] [REQ-085] the TeamOS step says that AIAD reads every shared page a
   setup([card('teamos')], { [LIST]: databases(3) });
   const { dialog } = await resume('TeamOS');
   await within(dialog).findAllByRole('radio');
-  expect(within(dialog).getByText(/every page that you share with the AIAD integration.*Excluded pages page/)).toBeVisible();
+  expect(within(dialog).getByText(/every page that you share with the AIAD integration.*"Pages to leave out" on the TeamOS card/)).toBeVisible();
 });
 
 it('[REQ-091] a list cut at 500 databases says so and the search still works', async () => {
