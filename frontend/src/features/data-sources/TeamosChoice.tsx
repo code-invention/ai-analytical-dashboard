@@ -197,6 +197,7 @@ export function TeamosChoice(props: StepProps) {
           setFound(undefined);
           setLinkError(undefined);
         }} />
+        <p className="text-caption text-text-secondary">{t.pagesScope}</p>
       </div>
     );
   }

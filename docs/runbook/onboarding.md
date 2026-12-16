@@ -1,53 +1,24 @@
-# Tenant onboarding (AIAD-211, REQ-085)
+# Tenant onboarding (REQ-085)
 
-Scope: a tenant that is not yet `live` (EW-Tec and futurebrains). The delivery team and the Admin of the tenant do all steps as configuration. No code change and no release is needed.
+Scope: a tenant that has no connected source yet (EW-Tec and futurebrains). The delivery team and the Admin of the tenant do all steps as configuration. No code change and no release is needed.
 
-## What the checklist blocks
-
-The checklist has four configuration items. While one is open, the tenant status stays `onboarding`. The API then answers 409 on each route that stores access or switches a connector on:
-
-- `POST /api/admin/connectors/{source}/connect`
-- `PUT /api/admin/connectors/{source}` with `enabled: true`
-- `POST /api/admin/connectors/{source}/resume`
-- `GET /api/admin/connectors/teamos/oauth/start`
-
-The 409 body lists the open items by key. It holds no personal data.
-
-The Notion sign-in callback (`GET /api/admin/connectors/teamos/oauth/callback`) is also guarded. It is a browser redirect, so it does not answer 409: it saves nothing and redirects to step 1 of the dialog with `oauth=failed`.
-
-These actions stay open while the checklist is incomplete: read routes, pause, and remove access.
-
-The four data steps show progress only. They never cause a 409.
-
-## Configuration items
-
-| Key | Done when | Who |
-|---|---|---|
-| `contact` | The named contact has a name and a valid email address. | Admin of the tenant |
-| `sources` | The list of planned sources has at least one source. | Admin of the tenant |
-| `entraGroups` | The group map holds one group for the Admin role and one for the Management role. | Delivery team, with the `aiad_owner` CLI |
-| `excludedPages` | The Admin reviewed the excluded-pages list. An empty list is valid. | Admin of the tenant |
+Since 2026-12-16 (Tech Lead decision, migration 0061) the app has no onboarding checklist and no gate. No route answers 409 because of an open setup item. The app stores no contact of a tenant.
 
 ## Steps
 
-1. Map the Entra groups of the tenant with the `aiad_owner` CLI. Use the Admin and the Management group.
-2. The Admin opens the Onboarding page (`/admin/onboarding`) and reads the open items. The page uses `GET /api/admin/onboarding-checklist`. While a configuration item is open, the Data sources page names the open items and shows no Connect button.
-3. The Admin saves the contact, the planned sources and the review flag with `PUT /api/admin/onboarding-checklist`. The body names only the fields to change.
-4. Completion happens on a save. When all four items are done, the same save sets the tenant status to `live`. It writes one audit entry, `onboarding.completed`. The entry holds the Admin, the time and no contact data. If the delivery team maps the Entra groups last, the tenant stays `onboarding` until the Admin selects "Finish setup" on the Onboarding page. The button sends a save without values (`PUT {}`).
-5. The Admin connects the sources on the Data sources page and starts the first import.
-6. The Admin reviews the clients and checks the standard dashboards. The data steps change to `done` by themselves.
+1. Map the Entra groups of the tenant with the `aiad_owner` CLI (`aiad tenant-groups set`, below). Use the Admin and the Management group. Without the Admin group, no user of the tenant can open the Data sources page.
+2. If TeamOS pages must stay out of the app, add them to the excluded pages before the first TeamOS import. Use the Excluded pages page, or `aiad excluded-pages import` (below).
+3. The Admin connects the sources on the Data sources page and starts the first import.
+4. The Admin reviews the clients and checks the standard dashboard on the Data sources page.
 
 ## Rules
 
-- The checklist never re-opens. After completion, a save that turns a done item into an open one answers 422. A save that clears nothing always works. A live tenant keeps its connections.
-- A change of the contact after completion is allowed. The status stays `live`.
-- Only an Admin of the tenant reads and writes the checklist. Other roles get 403. A tenant never sees the checklist of another tenant.
-- Tenants that had stored access (a `connector_credential` row) when migration 0056 ran, and tenants that were already `live`, are `live`. Their items may be open, and `complete` is `false` until the Admin fills them in. Check them with the same GET.
+- A tenant is live when it has stored access for at least one source (a `connector_credential` row). `aiad tenants live-keys` and the management evaluation set use this rule. The column `app.tenant.status` is not read.
+- A tenant never sees the sources or the data of another tenant.
 
 ## Checks
 
-- Before you start: `GET /api/admin/onboarding-checklist` shows `status: onboarding` and four open items.
-- After step 4: the same call shows `status: live`, `complete: true`, and four `done` configuration items.
+- After step 3: `docker compose run --rm migrate aiad tenants live-keys` lists the tenant.
 - Isolation: run `cd backend && uv run pytest -q tests/isolation` after you onboard a tenant.
 
 ## Operator commands that run as `aiad_owner`

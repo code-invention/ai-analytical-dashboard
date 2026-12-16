@@ -18,7 +18,6 @@ import { excludedPagesRoute } from './routes/admin/excluded-pages';
 import { auditRoute } from './routes/admin/audit';
 import { riskSettingsRoute } from './routes/settings/risk';
 import { aiUsageRoute, aiCapsRoute } from './routes/admin/ai-usage';
-import { onboardingRoute } from './routes/admin/onboarding';
 
 export function makeRouter(history?: RouterHistory) {
   return createRouter({
@@ -41,7 +40,6 @@ export function makeRouter(history?: RouterHistory) {
       aiUsageRoute,
       aiCapsRoute,
       riskSettingsRoute,
-      onboardingRoute,
       noAccessRoute,
     ]),
     history,

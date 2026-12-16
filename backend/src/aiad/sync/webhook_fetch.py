@@ -23,8 +23,7 @@ MAX_RETRIES = 5
 logger = structlog.get_logger()
 
 # Same gate as the hourly schedule: an enabled, not paused connector with a finished backfill.
-# Removing access also pauses (REQ-095). Onboarding needs no check: the 409 guard (AIAD-211)
-# stops a tenant that is not live from enabling a connector, so it has none to match.
+# Removing access also pauses (REQ-095).
 _READY = text(
     "SELECT EXISTS (SELECT 1 FROM app.connector c WHERE c.source = :s AND c.enabled"
     " AND COALESCE(c.config ->> 'paused', 'false') <> 'true'"

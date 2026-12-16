@@ -7,7 +7,7 @@ This page lists every schema, table, view and function of AIAD. It describes the
 - **Source IDs:** a source ID counts as personal data only when it links to a person.
 - **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
-- Migration 0056 (AIAD-211) and migration 0057 (AIAD-227) add two tables, one view and one function. They are marked in the tables below.
+- Migration 0057 (AIAD-227) adds one table and one view. They are marked in the tables below. Migration 0061 removes the table and the function of migration 0056 (AIAD-211); see section 10.
 
 ## 1. Schemas
 
@@ -65,7 +65,7 @@ Functions that write `core` on behalf of an Admin are in section 7.
 
 | Table | Holds | Migration | Personal data |
 | --- | --- | --- | --- |
-| `app.tenant` | Tenants and their status (`onboarding` or `live`). | 0002 | No (name reviewed) |
+| `app.tenant` | Tenants. The column `status` (`onboarding` or `live`) is not read since migration 0061: a tenant is live when it has a `connector_credential` row. | 0002 | No (name reviewed) |
 | `app.tenant_group_map` | Entra group object ID to tenant and role. | 0002 | No |
 | `app.user_account` | App users: Entra object ID, name, email, roles. | 0002 | Yes (name, email, Entra object ID) |
 | `app.web_session` | Hashed session IDs, user, active tenant, timestamps. | 0002 | Yes (`user_id`, linked to a user) |
@@ -90,7 +90,6 @@ Functions that write `core` on behalf of an Admin are in section 7.
 | `app.upload` | Upload record: file name, column mapping, storage name. | 0049 | Yes (`file_name`, `mapping`) |
 | `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes). | 0052 | Yes (hashed session ID; see section 9) |
 | `app.alert_log` | Last alert per tenant and source (error class only). | 0055 | No |
-| `app.onboarding_checklist` | Onboarding items per tenant (contact, sources, review). | 0056 (AIAD-211) | Yes (`contact_name`, `contact_email`) |
 | `app.risk_threshold` | Overdue and sprint-completion thresholds per tenant. | 0057 (AIAD-227) | No |
 
 ## 5. Tables in `agent`
@@ -154,7 +153,6 @@ Each function has a fixed `search_path`. The functions marked SECURITY DEFINER t
 | `app.ensure_prebuilt_dashboard(text, jsonb)` | Create one standard dashboard when it is missing. SECURITY DEFINER. | 0041 |
 | `app.prebuilt_dashboard_count()` | Count the standard dashboards of the tenant (Admin). SECURITY DEFINER. | 0041 |
 | `app.share_prebuilt_dashboards()` | Share the standard dashboards with Management users. SECURITY DEFINER. | 0047 |
-| `app.complete_onboarding()` | Set the tenant to `live` when the checklist is complete (Admin). SECURITY DEFINER. | 0056 (AIAD-211) |
 | `core.admin_unmatched_people()` | List people without a complete link (Admin). SECURITY DEFINER. | 0019 |
 | `core.admin_set_identities(uuid, text[], text[])` | Set the source IDs of a person (Admin). SECURITY DEFINER. | 0019 |
 | `core.merge_orphan_person(uuid, uuid)` | Merge a person into another person. SECURITY DEFINER. | 0019 |
@@ -200,5 +198,5 @@ The grants per role are in `docs/architecture.md`, section 3.3.
 
 ## 10. Components that use the 0056 and 0057 objects
 
-- **AIAD-211 (migration 0056):** `ensure_onboarded` in `backend/src/aiad/admin/onboarding.py` is the one guard. Each route that stores a credential or enables a connector calls it. It answers 409 while the tenant is not `live`. The Notion sign-in callback is a browser redirect: it saves nothing and redirects to step 1 with `oauth=failed`. The endpoints are `GET` and `PUT /api/admin/onboarding-checklist`. Reads and writes use `app.onboarding_checklist`. Setting `live` uses `app.complete_onboarding()`.
+- **Onboarding gate removed (Tech Lead 2026-12-16, migration 0061):** migration 0056 (AIAD-211) added the table `app.onboarding_checklist`, the function `app.complete_onboarding()` and the guard `ensure_onboarded`, which answered 409 on each connect and enable route while the tenant was not `live`. Migration 0061 drops the table and the function, and the guard and the endpoints `GET` and `PUT /api/admin/onboarding-checklist` are removed. An Admin connects a source with no checklist. `aiad tenants live-keys` and the management evaluation set take a tenant as live when it has stored access.
 - **AIAD-227 (migration 0057):** `backend/src/aiad/api/risk.py` serves `GET /api/projects/at-risk`, which reads `curated.v_project_risk`. It serves `GET` and `PUT /api/settings/risk-thresholds`, which read and write `app.risk_threshold`. Management only. The margin and budget rules are not in the view.
