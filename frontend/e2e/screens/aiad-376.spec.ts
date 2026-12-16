@@ -102,7 +102,7 @@ const STATES = [
   [
     "cards",
     "/admin/data-sources",
-    "Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.",
+    "Review clients (",
   ],
   [
     "review",

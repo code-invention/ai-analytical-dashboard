@@ -4,8 +4,11 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import notion from '@/assets/sources/notion.svg';
 import { makeRouter } from '@/router';
 import { SourceCard } from './SourceCard';
+import { StandardDashboardsNotice } from './StandardDashboardsNotice';
+import { prebuiltKey } from './prebuilt-dashboards';
 import type { Connector } from './api';
 import { warmUpApp } from '@/test-warmup';
 
@@ -142,22 +145,48 @@ it('[REQ-087] an Admin with the Management role sees the four source cards and t
   expect(screen.getByText('Connect your tools, check that each source syncs, and upload files.')).toBeInTheDocument();
 });
 
-it('[REQ-088] [REQ-076] each status shows text, icon, last sync in Berlin time, counts and the cause', async () => {
+// A count is a figure: the name of the entity type, and the number next to it.
+const figure = (scope: ReturnType<typeof within>, label: string) => scope.getByText(label).nextElementSibling;
+
+it('[REQ-088] [REQ-076] each status shows text and a mark, last sync in Berlin time, counts and the cause', async () => {
   fakeApi();
   const { container } = renderPage();
   const card = async (name: string) => (await screen.findByRole('heading', { name })).closest('div.rounded-lg') as HTMLElement;
   const moco = within(await card('MOCO'));
   expect(moco.getByText('Connected')).toBeInTheDocument();
   expect(moco.getByText('Last sync: 8 Dec 2026, 14:05')).toBeInTheDocument();
-  expect(moco.getByText('1,234 time entries · 56 people · 78 absences')).toBeInTheDocument();
+  expect(figure(moco, 'time entries')).toHaveTextContent('1,234');
+  expect(figure(moco, 'people')).toHaveTextContent('56');
+  expect(figure(moco, 'absences')).toHaveTextContent('78');
   const teamos = within(await card('TeamOS'));
   expect(teamos.getByText('Not connected')).toBeInTheDocument();
   expect(teamos.queryByText(/Last sync|Not synced/)).not.toBeInTheDocument();
+  // A card without access says what the source brings, in one line.
+  expect(teamos.getByText('Imports the projects and the shared pages.')).toBeInTheDocument();
   const jira = within(await card('Jira'));
   expect(jira.getByText('Sync failed')).toBeInTheDocument();
   expect(jira.getByText('Jira rejected the access. Replace the access.')).toBeInTheDocument();
-  expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(4);
+  // The word carries the status; the dot before it is decoration.
+  for (const label of ['Connected', 'Not connected', 'Sync failed']) {
+    expect(screen.getAllByText(label)[0].querySelector('[aria-hidden="true"]')).not.toBeNull();
+  }
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-088] each card shows the logo of its product as decoration, with the name and the kind of the product', async () => {
+  fakeApi();
+  const { container } = renderPage();
+  await screen.findByRole('heading', { level: 2, name: 'MOCO' });
+  const logos = [...container.querySelectorAll('img')];
+  expect(logos).toHaveLength(4);
+  for (const logo of logos) {
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo.closest('[aria-hidden="true"]')).not.toBeNull();
+  }
+  // TeamOS is a Notion workspace: the card says so and shows the Notion mark.
+  expect(screen.getByText('Notion workspace')).toBeInTheDocument();
+  expect(logos[1]).toHaveAttribute('src', notion);
+  expect(new Set(logos.map((logo) => logo.getAttribute('src'))).size).toBe(4);
 });
 
 it('[REQ-088] a card shows "Sync paused", "Not synced yet" and a running first import', async () => {
@@ -166,9 +195,21 @@ it('[REQ-088] a card shows "Sync paused", "Not synced yet" and a running first i
   const hubspot = within((await screen.findByRole('heading', { name: 'HubSpot' })).closest('div.rounded-lg') as HTMLElement);
   expect(hubspot.getByText('Connected')).toBeInTheDocument();
   expect(hubspot.getByText('Sync paused')).toBeInTheDocument();
-  expect(hubspot.getByText('Not synced yet')).toBeInTheDocument();
-  expect(hubspot.getByText('No records yet')).toBeInTheDocument();
+  expect(hubspot.getByText(/Not synced yet/)).toBeInTheDocument();
   expect(hubspot.getByText('First import running')).toBeInTheDocument();
+  // The import line says why there is no record: the card does not add "No records yet".
+  expect(hubspot.queryByText('No records yet')).not.toBeInTheDocument();
+});
+
+it('[REQ-088] a connected card without records and without a planned import says "No records yet"', () => {
+  render(<SourceCard connector={connector({})} />);
+  expect(screen.getByText('No records yet')).toBeInTheDocument();
+});
+
+it('[REQ-088] [REQ-095] a card without access does not say "Sync paused": "Remove access" pauses the source', () => {
+  render(<SourceCard connector={connector({ status: 'not_connected', paused: true })} />);
+  expect(screen.getByText('Not connected')).toBeInTheDocument();
+  expect(screen.queryByText('Sync paused')).not.toBeInTheDocument();
 });
 
 it('[REQ-088] a scheduled first import shows its time, or no time when the API sends none', () => {
@@ -230,15 +271,15 @@ const entityTable: [string, string, string][] = [
 
 it.each(entityTable)('[REQ-088] a card names %s in the singular for 1 and the plural for 2', (key, one, many) => {
   const { unmount } = render(<SourceCard connector={connector({ counts: { [key]: 1 } })} />);
-  expect(screen.getByText(`1 ${one}`)).toBeInTheDocument();
+  expect(figure(screen, one)).toHaveTextContent('1');
   unmount();
   render(<SourceCard connector={connector({ counts: { [key]: 2 } })} />);
-  expect(screen.getByText(`2 ${many}`)).toBeInTheDocument();
+  expect(figure(screen, many)).toHaveTextContent('2');
 });
 
 it('[REQ-088] a card shows an unknown entity key with spaces and adds nothing', () => {
   render(<SourceCard connector={connector({ counts: { foo_bar: 3 } })} />);
-  expect(screen.getByText('3 foo bar')).toBeInTheDocument();
+  expect(figure(screen, 'foo bar')).toHaveTextContent('3');
 });
 
 it('[REQ-088] a failed call shows the error state, and "Try again" loads the cards', async () => {
@@ -303,7 +344,6 @@ it.each([
   // No finished import: the state none keeps the waiting text.
   ['none', waiting],
   ['pending', waiting],
-  ['created', 'The standard dashboard is ready: Management Overview.'],
 ])('[REQ-094] the state "%s" shows its text, with an icon and without a link or button', async (state, text) => {
   prebuiltApi(state, 202, undefined, notImported);
   const { container } = renderPage();
@@ -313,6 +353,30 @@ it.each([
   expect(notice.queryByRole('link')).not.toBeInTheDocument();
   expect(noticeBox().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect((await axe(container)).violations).toEqual([]);
+});
+
+// The page said "ready" on every visit until 2026-12-16 (Tech Lead, page review): a state that does not change is no news.
+it('[REQ-094] a dashboard that is ready when the page opens shows no notice', async () => {
+  prebuiltApi('created');
+  renderPage();
+  expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText(/standard dashboard/)).not.toBeInTheDocument());
+  expect(screen.queryByTestId('standard-dashboards-live')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a dashboard that became ready between two visits shows no notice', async () => {
+  // The cache still holds the state of the visit before.
+  prebuiltApi('created');
+  const client = new QueryClient();
+  client.setQueryData(prebuiltKey('t1'), { state: 'pending' });
+  render(
+    <QueryClientProvider client={client}>
+      <StandardDashboardsNotice tenantId="t1" importDone />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.getQueryData(prebuiltKey('t1'))).toEqual({ state: 'created' }));
+  await waitFor(() => expect(screen.queryByText(/standard dashboard/)).not.toBeInTheDocument());
+  expect(screen.queryByTestId('standard-dashboards-live')).not.toBeInTheDocument();
 });
 
 it('[REQ-094] [REQ-076] the state "failed" shows an error alert, and "Try again" calls retry and shows the pending text', async () => {
@@ -388,6 +452,10 @@ it('[REQ-094] [REQ-076] the one live region stays mounted and announces the chan
     await vi.advanceTimersByTimeAsync(15000);
     await expectLive(ready);
     expect(screen.getByTestId('standard-dashboards-live')).toBe(region);
+    // The success notice shows, and its sentence is in the accessibility tree once: in the live region.
+    const exposed = within(noticeBox()).getAllByText(ready, { ignore: '[aria-hidden="true"], [aria-hidden="true"] *' });
+    expect(exposed).toEqual([region]);
+    expect(within(noticeBox()).getAllByText(ready)).toHaveLength(2);
   } finally {
     vi.useRealTimers();
   }
@@ -478,22 +546,18 @@ it('[REQ-094] after "created" the poll stops: 15 more seconds give no new reques
   }
 });
 
-it.each(['pending', 'created'])(
-  '[REQ-094] [REQ-076] the state "%s" has its sentence once in the accessibility tree',
-  async (state) => {
-    prebuiltApi(state, 202, undefined, notImported);
-    renderPage();
-    const text = state === 'created' ? ready : waiting;
-    await expectLive(text);
-    const exposed = within(noticeBox()).getAllByText(text, { ignore: '[aria-hidden="true"], [aria-hidden="true"] *' });
-    expect(exposed).toHaveLength(1);
-    expect(exposed[0]).toBe(screen.getByTestId('standard-dashboards-live'));
-  },
-);
+it('[REQ-094] [REQ-076] the state "pending" has its sentence once in the accessibility tree', async () => {
+  prebuiltApi('pending', 202, undefined, notImported);
+  renderPage();
+  await expectLive(waiting);
+  const exposed = within(noticeBox()).getAllByText(waiting, { ignore: '[aria-hidden="true"], [aria-hidden="true"] *' });
+  expect(exposed).toHaveLength(1);
+  expect(exposed[0]).toBe(screen.getByTestId('standard-dashboards-live'));
+});
 
 it('[REQ-088] an entity key from Object.prototype shows its own name, not "undefined"', () => {
   render(<SourceCard connector={connector({ counts: { constructor: 1 } })} />);
-  expect(screen.getByText('1 constructor')).toBeInTheDocument();
+  expect(figure(screen, 'constructor')).toHaveTextContent('1');
 });
 
 it('[REQ-017] the Data sources header links to the client mapping screen', async () => {

@@ -1338,13 +1338,17 @@ Access and choices per source (the examples are synthetic):
 - Given a source without saved access, when its card shows, then the status is "Not connected" and the card offers "Connect".
 - Given a source with saved access whose last finished run did not fail, when its card shows, then the status is "Connected" and the card offers "Manage".
 - Given a source whose last finished run (import, sync or reconciliation) failed, when its card shows, then the status is "Sync failed", the card shows the plain-language cause (REQ-090) and offers "Manage".
-- Given a connected source, when its card shows, then it shows the date and time of the last successful sync (Europe/Berlin) or "Not synced yet", and the number of records that AIAD holds per entity type (for example "1,234 time entries · 56 people · 78 absences").
+- Given a connected source, when its card shows, then it shows the date and time of the last successful sync (Europe/Berlin) or "Not synced yet", and the number of records that AIAD holds per entity type, one figure for each type (for example "1,234" with the label "Time entries").
 - Given a connected source whose first import is scheduled or running, when its card shows, then it says "First import scheduled for <time>" or "First import running".
-- Given a source whose sync an Admin paused (REQ-095), when its card shows, then the status stays "Connected" and the card adds the text "Sync paused".
-- Given any status, when the card shows it, then the status has a text label and an icon, not only a color (REQ-076).
+- Given a source whose sync an Admin paused (REQ-095), when its card shows, then the status stays "Connected" and the card adds the text "Sync paused". A card without saved access does not show "Sync paused".
+- Given any status, when the card shows it, then the status is a text label next to a status dot: the label carries the meaning, not the color (REQ-076).
+- Given any card, when it shows, then it shows the logo of the product as decoration, the name of the source and the kind of the product (for example "Time tracking"). The logo files are part of the application: the page loads no logo from another server.
+- Given a source without saved access, when its card shows, then it says in one line what AIAD imports from the source.
 - Given a source that is not connected, when an Admin opens the page, then "Connect" is available on its card. No checklist withholds it (REQ-085, changed 2026-12-16).
 
 **Notes:** The three status values come from the Tech Lead decision. The counts are numbers of stored records, not record values (REQ-053). The card replaces the separate sync overview screen (REQ-058); the run history opens from "Manage" (REQ-095).
+
+**Changed 2026-12-16 (Tech Lead, page review):** The page gets a new design with less text. Each card shows the logo of its product (TeamOS shows the Notion logo), the counts as figures and one line with the last sync. The result line of the first import moves from the card to "Manage" (REQ-093). The status is a dot and a word; the earlier status icon is removed. The connect dialog shows the logo, the title "Connect <source>", the line "Step <n> of 4: <step>" and a progress bar with one segment for each step; the name of the dialog for a screen reader keeps the step (REQ-089). The title of a dialog shows the focus ring only when the last input was a key (REQ-076, AIAD-418).
 
 ### REQ-089: Connect a data source with an API key in a guided dialog
 
@@ -1432,7 +1436,7 @@ Access and choices per source (the examples are synthetic):
 
 **Acceptance criteria**
 
-- Given a first import that ended with success, when an Admin opens the Data sources page, then the card shows one result line with the end time and the counts per entity type (for example "Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.").
+- Given a first import that ended with success, when an Admin selects "Manage" on the card, then the panel shows the end time of the first import (Europe/Berlin) and its counts per entity type (for example "8 Dec 2026, 19:42" and "1,234 time entries · 56 people · 78 absences"). The card shows the current counts (REQ-088). (Changed 2026-12-16, Tech Lead, page review: the card had this line before.)
 - Given a first import that failed, when the card shows, then it shows "Sync failed" with the plain-language cause (REQ-090) and "Try again". A new try continues from the last checkpoint (REQ-007).
 - Given a finished import of a source that delivers client records, when unlinked client records of that source exist, then the card offers the step "Review clients" with the number of these records.
 - Given the "Review clients" step, when it opens, then it lists the unlinked client records of the source by name, and it has one main action, "Create clients from <source>" (for example "Create clients from TeamOS").
@@ -1456,6 +1460,7 @@ Access and choices per source (the examples are synthetic):
 - Given a tenant that already has a prebuilt dashboard, when a later import ends, then AIAD does not create it again, does not reset it and does not make a copy, and its address stays the same.
 - Given a Management user who signs in for the first time after the creation, when the user opens the dashboard list, then the user sees the prebuilt dashboards as shared with them.
 - Given a creation that fails, when an Admin opens the Data sources page, then the page says that AIAD could not create the standard dashboards and offers "Try again".
+- Given a dashboard that becomes ready while the Admin is on the Data sources page, when the state changes, then the page says that the standard dashboard is ready. Given a dashboard that is ready when the page opens, then the page shows no notice (Changed 2026-12-16, Tech Lead, page review: the page showed the notice on each visit before).
 - Given the automatic creation, when it runs, then no IT Operations step and no command line step is needed.
 
 **Notes:** Today IT Operations runs `aiad seed-dashboards <tenant>` (`docs/runbook.md`, AIAD-327 step 7). The command shares the dashboards only with the Management users who exist at that time ("Automatic sharing for new users is a follow-up", runbook). The command stays for the delivery team, for example to reset a dashboard after a change of its spec. The command runs as `aiad_owner`. Which part of the system creates the dashboards automatically, and with which database role, is a design decision of the solution-architect. Related: REQ-029, REQ-031.
@@ -1468,15 +1473,17 @@ Access and choices per source (the examples are synthetic):
 
 **Acceptance criteria**
 
-- Given a "Connected" or "Sync failed" card, when the Admin selects "Manage", then AIAD shows the status, the last successful sync, the recent runs with their results and the last error (REQ-058), and the actions "Test again", "Replace access", "Change what to sync", "Pause sync" or "Resume sync", and "Remove access".
+- Given a "Connected" or "Sync failed" card, when the Admin selects "Manage", then AIAD shows the status, the last successful sync, the recent runs with their results and the last error (REQ-058), and the actions "Test again", "Replace access", "Change what to sync", "Pause sync" or "Resume sync", and "Remove access". "Change what to sync" shows only for a source that has a choice in step 3 (TeamOS, Jira). The last error shows only when a run failed.
 - Given "Test again", when the Admin selects it, then AIAD runs the test of REQ-090 with the stored access and shows the result.
 - Given "Replace access", when the Admin enters new access, then AIAD tests it first and replaces the stored access only after the test passes. Until then, AIAD uses the old access.
-- Given "Change what to sync", when the Admin opens it, then it shows step 3 (REQ-091) with the current selection and the warning about data that AIAD removes.
+- Given "Change what to sync" on a TeamOS or Jira source, when the Admin opens it, then it shows step 3 (REQ-091) with the current selection and the warning about data that AIAD removes.
 - Given "Pause sync", when the Admin selects it (one click, no confirm step; Tech Lead 2026-12-09), then AIAD queues no import, sync or reconciliation for the source until "Resume sync", keeps the stored data and the access, and the card says "Sync paused".
 - Given "Remove access", when the Admin confirms a plain-language warning, then AIAD deletes the stored access, queues no more runs for the source, and the card shows "Not connected". The stored data stays, and the warning says so (Tech Lead 2026-12-07 via main session: OQ-53 a). AIAD also pauses the source, so the scheduler queues no failed run.
 - Given a reconciliation that the mass-delete guard stopped (AIAD-351), when the Admin selects "Manage", then AIAD says in plain language that it stopped a cleanup that would remove many records, shows the number of records per entity type that the cleanup removes, and offers "Confirm the cleanup".
 - Given "Confirm the cleanup", when the Admin selects it, then AIAD shows a confirm step with the counts and the actions to remove or to keep the data (Tech Lead 2026-12-09); when the Admin confirms in that step, then AIAD runs the cleanup and removes no more records than it showed, and the audit log records the confirmation (REQ-002).
 - Given any action that changes the connection, when AIAD saves it, then the audit log records it (REQ-002).
+
+**Changed 2026-12-16 (Tech Lead, page review):** "Change what to sync" opened an empty step for MOCO and HubSpot ("There is nothing to choose"). "Manage" does not offer the action for these two sources. "Remove access" is the last action of the panel, apart from the other actions, and its confirmation has a danger button. "Manage" also shows the end time and the counts of the first import (REQ-093).
 
 **Notes:** "Manage" shows no MOCO area control (REQ-086). The mass-delete guard itself is AIAD-351 and its admin API AIAD-352; the "Confirm the cleanup" criteria were added by the Tech Lead 2026-12-07 via main session (Q4 a), so that an Admin confirms a stopped cleanup in the app.
 
@@ -1558,5 +1565,6 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-08 | PR #276 review notes: REQ-077 never-store list adds the contact email of TeamOS Team tables; REQ-005 note drops personal OneDrive links (AIAD-397). | main session |
 | 2026-12-08 | Tech Lead 2026-12-08 (main session): Client 360 shows the full TeamOS project details in sprint 2. REQ-005: the overview, success criteria and business value limits go from 300 and 500 to 2,000 characters per section. REQ-030: each section shows shortened, with a "Show more" button; the project details move to a full-width "Projects" section and the TeamOS card shows a summary (AIAD-408, AIAD-397 to AIAD-399). PR #287 review: the REQ-030 criteria name the Projects section and the TeamOS summary card. | planner |
 | 2026-12-09 | Tech Lead 2026-12-09 (relayed by the Orchestrator): REQ-095 "Pause sync" is one click with no confirm step; "Confirm the cleanup" opens a confirm step before the cleanup runs. Wording of the two criteria fixed (PR #331 review). | planner |
+| 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the Data sources page gets a new design with less text. REQ-088: logo, product kind, counts as figures, status as dot and word, one line for a source without access; change note. REQ-093: the result line of the first import moves from the card to "Manage". REQ-094: no "ready" notice on a later visit. REQ-095: "Change what to sync" only for TeamOS and Jira, "Last error" only after a failed run; change note. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): REQ-057: the excluded-pages list moves from its own page into a dialog on the TeamOS card of the Data sources page; the criteria name the card, the Notion link and the rows without ID and title. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the onboarding checklist, its page and its gate are removed. REQ-085: the checklist criteria are replaced and a change note is added. REQ-088: "Connect" is available with no checklist. REQ-051, the rollout section and the Data sources epic criterion follow. | main session |

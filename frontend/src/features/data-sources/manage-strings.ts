@@ -8,6 +8,7 @@ export const manageStrings = {
   title: (source: SourceId) => `Manage ${s.sourceName(source)}`,
   close: 'Close',
   lastSuccess: 'Last successful sync',
+  firstImport: 'First import',
   runsHeading: 'Recent runs',
   runsCaption: (name: string) => `Recent sync runs of ${name}`,
   runsFailed: 'AIAD could not load the runs. Try again in a moment.',

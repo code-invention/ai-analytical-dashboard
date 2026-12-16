@@ -1,9 +1,9 @@
 import type { SourceId } from './api';
 
 // What AIAD imports from a source that has nothing to choose (REQ-091, REQ-086, REQ-006).
-const imports: Partial<Record<SourceId, string>> = {
-  moco: 'users, absences and time entries',
-  hubspot: 'companies, deals and owners',
+const imports: Partial<Record<SourceId, string[]>> = {
+  moco: ['Users', 'Absences', 'Time entries'],
+  hubspot: ['Companies', 'Deals', 'Owners'],
 };
 
 // One plain sentence per documented status code of the list and save calls.
@@ -16,7 +16,9 @@ const failure = (what: string, name: string, status: number) => {
 };
 
 export const syncStrings = {
-  nothingToChoose: (source: SourceId) => `There is nothing to choose. AIAD imports ${imports[source]}.`,
+  importsHeading: (name: string) => `AIAD imports from ${name}`,
+  imports: (source: SourceId) => imports[source] ?? [],
+  nothingToChoose: 'There is nothing to choose.',
   loading: 'Loading the list…',
   databasesWhat: 'the databases',
   projectsWhat: 'the projects',

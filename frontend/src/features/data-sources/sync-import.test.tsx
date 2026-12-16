@@ -378,9 +378,9 @@ it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and s
   // After a passed test the dialog moves to step 3; a direct render opens it there.
   setup([card('moco')], { [WINDOW]: outside, [PUT_MOCO]: ok({ reconcileQueued: false }) }, { source: 'moco', startAt: 'sync' });
   const dialog = await screen.findByRole('dialog');
-  expect(
-    within(dialog).getByText('There is nothing to choose. AIAD imports users, absences and time entries.'),
-  ).toBeInTheDocument();
+  expect(within(dialog).getByText('AIAD imports from MOCO')).toBeInTheDocument();
+  expect(within(dialog).getAllByRole('listitem').filter((li) => !li.closest('ol')).map((li) => li.textContent)).toEqual(['Users', 'Absences', 'Time entries']);
+  expect(within(dialog).getByText('There is nothing to choose.')).toBeInTheDocument();
   expect(dialog.querySelectorAll('input, select, [role="switch"]')).toHaveLength(0);
   expect(dialog.textContent).not.toMatch(/area/i);
   expect((await axe(dialog)).violations).toEqual([]);
@@ -389,9 +389,9 @@ it('[REQ-091] [REQ-086] MOCO has nothing to choose, says what AIAD imports and s
 it('[REQ-091] HubSpot has nothing to choose and says what AIAD imports', async () => {
   setup([card('hubspot')], { [WINDOW]: outside, [PUT_HUBSPOT]: ok({ reconcileQueued: false }) }, { source: 'hubspot', startAt: 'sync' });
   const dialog = await screen.findByRole('dialog');
-  expect(
-    within(dialog).getByText('There is nothing to choose. AIAD imports companies, deals and owners.'),
-  ).toBeInTheDocument();
+  expect(within(dialog).getByText('AIAD imports from HubSpot')).toBeInTheDocument();
+  expect(within(dialog).getAllByRole('listitem').filter((li) => !li.closest('ol')).map((li) => li.textContent)).toEqual(['Companies', 'Deals', 'Owners']);
+  expect(within(dialog).getByText('There is nothing to choose.')).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(heading('Connect HubSpot: First import')).toHaveFocus();
 });

@@ -115,27 +115,6 @@ beforeAll(async () => {
   vi.unstubAllGlobals();
 }, 60_000);
 
-it("[REQ-093] a finished import shows one result line with the Berlin end time and the counts", () => {
-  render(
-    <SourceCard
-      connector={connector({
-        source: "moco",
-        firstImport: {
-          state: "succeeded",
-          runAfter: null,
-          endedAt: "2026-12-08T18:42:00Z",
-          counts: { time_entry: 1234, user: 56, absence: 78 },
-        },
-      })}
-    />,
-  );
-  expect(
-    screen.getByText(
-      "Import finished on 8 Dec at 19:42: 1,234 time entries, 56 people, 78 absences.",
-    ),
-  ).toBeInTheDocument();
-});
-
 it('[REQ-093] a failed import shows "Sync failed", the cause and "Try again", which starts a backfill', async () => {
   const onRetry = vi.fn();
   render(

@@ -43,7 +43,8 @@ async function mockApi(page: Page, initial: string) {
 const STATES = [
   // The mock connector has a finished import: the state none offers "Create now".
   ['none', 'The standard dashboard is not on the Dashboards page.'],
-  ['created', 'The standard dashboard is ready: Management Overview.'],
+  // A dashboard that is ready when the page opens shows no notice (Tech Lead 2026-12-16, page review).
+  ['created', null],
   ['failed', 'AIAD could not create the standard dashboard.'],
 ] as const;
 
@@ -62,8 +63,10 @@ for (const [label, viewport, scale] of [
       const page = await context.newPage();
       await mockApi(page, state);
       await page.goto('/admin/data-sources');
+      await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
       // The screen reader copy in the live region comes first; the visible Alert is last.
-      await expect(page.getByText(text, { exact: true }).last()).toBeVisible();
+      if (text) await expect(page.getByText(text, { exact: true }).last()).toBeVisible();
+      else await expect(page.getByText(/standard dashboard/)).toHaveCount(0);
       await page.screenshot({
         path: `test-results/screens/aiad-378-${state}-${label}.png`,
       });

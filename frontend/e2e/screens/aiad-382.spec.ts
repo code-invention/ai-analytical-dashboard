@@ -90,7 +90,9 @@ test('[REQ-095] [REQ-076] Manage by keyboard: open, axe, every action reachable,
   await expect(dialog).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
 
-  for (const name of ['Confirm the cleanup', 'Test again', 'Replace access', 'Change what to sync', 'Pause sync', 'Remove access']) {
+  // MOCO has nothing to choose: "Change what to sync" shows for TeamOS and Jira only.
+  await expect(dialog.getByRole('button', { name: 'Change what to sync' })).toHaveCount(0);
+  for (const name of ['Confirm the cleanup', 'Test again', 'Replace access', 'Pause sync', 'Remove access']) {
     const button = dialog.getByRole('button', { name });
     for (let i = 0; i < 12 && !(await button.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
     await expect(button).toBeFocused();

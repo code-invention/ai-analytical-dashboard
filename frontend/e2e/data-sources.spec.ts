@@ -92,6 +92,8 @@ async function mockApi(page: Page, roles: string[]) {
     moco = 'running';
     return r.fulfill({ status: 202, json: { queued: true } });
   });
+  await page.route('**/api/admin/sync-runs**', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/admin/connectors/*/reconcile/stopped', (r) => r.fulfill({ status: 404, json: {} }));
   await page.route('**/api/admin/registry/clients/review**', (r) => r.fulfill({ json: { records } }));
   await page.route('**/api/admin/registry/clients/from-source', (r) => {
     created = r.request().postDataJSON().sourceIds;
@@ -163,7 +165,9 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await tabTo(page, 'Next');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: 'Connect MOCO: Choose what to sync' })).toBeFocused();
-  await expect(page.getByText('There is nothing to choose. AIAD imports users, absences and time entries.')).toBeVisible();
+  await expect(page.getByText('AIAD imports from MOCO')).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Time entries' })).toBeVisible();
+  await expect(page.getByText('There is nothing to choose.')).toBeVisible();
   await axe();
   await tabTo(page, 'Next');
   await page.keyboard.press('Enter');
@@ -191,14 +195,21 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await expect(page.getByText('First import running')).toBeVisible();
   await axe();
 
-  // The import ends: the card shows the result line.
+  // The import ends: "Manage" shows the end time and the counts of the first import (the card keeps the current counts only).
   api.finishImport();
   await page.reload();
-  await expect(page.getByText('Import finished on 8 Dec at 19:42: 56 people, 78 absences, 1,234 time entries.')).toBeVisible();
-  // REQ-094: the standard dashboards are ready after the first import (the live region repeats the text).
-  await expect(
-    page.getByText('The standard dashboard is ready: Management Overview.').last(),
-  ).toBeVisible();
+  await tabTo(page, 'Manage MOCO');
+  await page.keyboard.press('Enter');
+  const manage = page.getByRole('dialog', { name: 'Manage MOCO' });
+  await expect(manage.getByText('8 Dec 2026, 19:42')).toBeVisible();
+  await expect(manage.getByText('56 people · 78 absences · 1,234 time entries')).toBeVisible();
+  // MOCO has nothing to choose: "Manage" does not offer the empty step.
+  await expect(manage.getByRole('button', { name: 'Test again' })).toBeVisible();
+  await expect(manage.getByRole('button', { name: 'Change what to sync' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // REQ-094: the standard dashboard is ready after the first import. A ready dashboard is no news on a new visit: no notice.
+  await expect(page.getByText(/standard dashboard/)).toHaveCount(0);
   await axe();
 
   // REQ-093: review the TeamOS clients.
@@ -249,4 +260,44 @@ test('[REQ-087] [REQ-076] a user without the Admin and the Management role has n
   await expect(page.getByRole('heading', { level: 1, name: 'Only Admins and Management users can open this page.' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Connect / })).toHaveCount(0);
   if (browserName !== 'firefox') await checkAxe(page);
+});
+
+// A browser can draw the focus ring on a heading that a script focuses after a click: the title then looks like a field.
+test('[REQ-076] [REQ-088] the cards show the product logos; a dialog title shows the focus ring after a key, not after a click', async ({
+  page,
+  browserName,
+}) => {
+  await mockApi(page, ['admin']);
+  await page.goto('/admin/data-sources');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
+  // Four logos, loaded from the application itself (no request to another server).
+  const logos = page.getByRole('main').locator('img');
+  await expect(logos).toHaveCount(4);
+  for (const logo of await logos.all()) {
+    expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    expect(await logo.getAttribute('src')).toMatch(/^(data:image\/svg\+xml|\/assets\/)/);
+  }
+  if (browserName !== 'firefox') await checkAxe(page);
+  await page.screenshot({ path: 'test-results/screens/data-sources-cards.png', fullPage: true });
+
+  const opener = page.getByRole('button', { name: 'Connect Jira' });
+  await opener.click();
+  const title = page.getByRole('dialog').getByRole('heading', { level: 2 });
+  await expect(page.getByLabel('Jira site address')).toBeFocused();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+  // TeamOS has stored access and a finished import: "Manage" opens with the focus on the title.
+  await page.getByRole('button', { name: 'Manage TeamOS' }).click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS('outline-style', 'none');
+  await page.screenshot({ path: 'test-results/screens/data-sources-manage.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // The focus is back on "Manage". Leave it and come back with the Tab key, so the browser knows that the keyboard is in use.
+  await expect(page.getByRole('button', { name: 'Manage TeamOS' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS('outline-style', 'solid');
 });
