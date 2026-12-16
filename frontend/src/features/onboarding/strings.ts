@@ -22,7 +22,6 @@ export const onboardingStrings = {
   stepsHeading: 'Data steps',
   stepsHint: 'These steps show your progress. They never block a connection.',
   progress: (done: number, total: number) => `${done} of ${total} done`,
-  progressLabel: (heading: string) => `${heading}: progress`,
   done: 'Done',
   open: 'Open',
   items: {

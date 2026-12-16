@@ -203,6 +203,33 @@ async def test_req085_without_mapped_groups_the_checklist_stays_open(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-085")
+@pytest.mark.req("REQ-051")
+async def test_req085_groups_mapped_last_then_a_save_without_values_sets_live_with_one_audit_row(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    """The "Finish setup" button of the Onboarding page sends this save (`PUT {}`)."""
+    async with _client(_app(app_engine, B, factories=_factories())) as client:
+        assert (await client.put(URL, json=FULL)).json()["status"] == "onboarding"
+        _map_groups(migrated_url)
+        # The groups alone change nothing: every item is done, and the tenant is still onboarding.
+        waiting = (await client.get(URL)).json()
+        assert waiting["complete"] is True
+        assert waiting["status"] == "onboarding"
+        assert (await client.post(f"{MOCO}/connect", json=CONNECT)).status_code == 409
+        done = await client.put(URL, json={})
+        assert done.status_code == 200
+        assert done.json()["status"] == "live"
+        assert set(_items(done.json(), "config").values()) == {"done"}
+        assert done.json()["contactName"] == FULL["contactName"]
+        assert done.json()["plannedSources"] == FULL["plannedSources"]
+        # A second save without values keeps the tenant live and writes no second audit row.
+        assert (await client.put(URL, json={})).json()["status"] == "live"
+        assert (await client.post(f"{MOCO}/connect", json=CONNECT)).status_code == 200
+    assert _stored(migrated_url, AUDIT) == [("onboarding.completed", "source=onboarding")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-085")
 async def test_req085_a_completed_checklist_does_not_reopen_and_a_live_tenant_keeps_connecting(
     app_engine: AsyncEngine, migrated_url: str
 ) -> None:
