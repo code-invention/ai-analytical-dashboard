@@ -15,18 +15,18 @@ const exact = (n: number, measure: Measure) => (measure === 'tokens' ? formatTok
 export function UsageChart({ periods, measure, granularity }: { periods: Bucket[]; measure: Measure; granularity: 'day' | 'month' }) {
   const [hover, setHover] = useState<number | null>(null);
   const values = periods.map((p) => valueOf(p, measure));
-  const top = niceMax(Math.max(...values));
   const total = values.reduce((sum, v) => sum + v, 0);
-  const peak = values.indexOf(Math.max(...values));
-  const peakPeriod = periods[peak];
-  const label = s.chartLabel(
-    s[measure],
-    granularity,
-    exact(total, measure),
-    exact(values[peak] ?? 0, measure),
-    peakPeriod ? formatBucket(peakPeriod.date, granularity) : '',
-  );
+  const highest = Math.max(...values);
+  const peakPeriod = periods[values.indexOf(highest)];
+  // Without use there is no highest period to name.
+  const label = [
+    s.chartLabel(s[measure], granularity, exact(total, measure)),
+    highest > 0 && peakPeriod && s.chartPeak(exact(highest, measure), formatBucket(peakPeriod.date, granularity)),
+  ]
+    .filter(Boolean)
+    .join(' ');
   const last = periods.length - 1;
+  const top = niceMax(highest);
   // One name per week for days; every month has room for its name.
   const hasTick = (i: number) => granularity === 'month' || (last - i) % 7 === 0;
   const shown = hover === null ? undefined : periods[hover];

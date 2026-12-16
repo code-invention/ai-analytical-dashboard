@@ -54,6 +54,7 @@ interface Opts {
   audit?: (url: URL) => Response | Promise<Response>;
   usage?: (url: URL) => Response | Promise<Response>;
   put?: (body: unknown) => Response;
+  filters?: () => Response;
 }
 
 const filterValues = {
@@ -76,7 +77,7 @@ function fakeApi(opts: Opts = {}) {
       return Response.json({ userId: 'u1', activeTenant: { id: 't', name: 'T' }, roles, tenants: [{ id: 't', name: 'T', roles }] });
     if (url.pathname === '/api/freshness') return Response.json([]);
     if (url.pathname === '/api/auth/csrf') return Response.json({ token: 'x' });
-    if (url.pathname === '/api/admin/audit/filters') return Response.json(filterValues);
+    if (url.pathname === '/api/admin/audit/filters') return opts.filters?.() ?? Response.json(filterValues);
     if (url.pathname === '/api/admin/audit') return opts.audit?.(url) ?? Response.json({ items: [entry(1), entry(2)], nextCursor: null });
     if (url.pathname === '/api/admin/ai-usage') return opts.usage?.(url) ?? Response.json(usage(0.4));
     if (url.pathname === '/api/admin/ai-caps' && init?.method === 'PUT') return opts.put?.(JSON.parse(String(init.body))) ?? Response.json({});
@@ -155,12 +156,12 @@ it('[REQ-056] a filter applies at once, with the user, the step, the tool and a 
   await auditTable();
   const user = userEvent.setup();
   expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
-  // The lists hold names and words; a user without an account is "Unknown user".
+  // The lists hold names and words. A user without an account shows the start of the ID, so that two of them differ.
   expect(within(screen.getByLabelText('User')).getAllByRole('option').map((o) => o.textContent)).toEqual([
     'All users',
     'Ada Example',
     'Grace Example',
-    'Unknown user',
+    'Unknown user (user-9)',
   ]);
   expect(within(screen.getByLabelText('Activity')).getByRole('option', { name: 'Sync paused' })).toHaveValue('admin_change|connector.paused');
   expect(within(screen.getByLabelText('Activity')).getByRole('option', { name: 'All tool calls' })).toHaveValue('tool_call');
@@ -179,6 +180,19 @@ it('[REQ-056] a filter applies at once, with the user, the step, the tool and a 
   await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
   expect(screen.getByLabelText('User')).toHaveValue('');
   expect(auditCalls(f).at(-1)!.searchParams.has('step')).toBe(false);
+});
+
+it('[REQ-056] a failed load of the filter lists shows a note, and "Retry" loads them', async () => {
+  let fail = true;
+  fakeApi({ filters: () => (fail ? new Response(null, { status: 500 }) : Response.json(filterValues)) });
+  renderPage();
+  expect(await screen.findByText('Could not load the filter lists.')).toBeInTheDocument();
+  // The log itself does not depend on the lists.
+  expect(await auditTable()).toBeInTheDocument();
+  fail = false;
+  await userEvent.click(within(screen.getByRole('group', { name: 'Filter the audit log' })).getByRole('button', { name: 'Retry' }));
+  expect(await within(screen.getByLabelText('User')).findByRole('option', { name: 'Ada Example' })).toBeInTheDocument();
+  expect(screen.queryByText('Could not load the filter lists.')).toBeNull();
 });
 
 it('[REQ-056] the filter query sends a step alone, an end of day with a time zone and the cursor', () => {
@@ -404,6 +418,18 @@ it('[REQ-059] the chart fills the periods without use and takes a round top valu
   expect(months).toHaveLength(12);
   expect(months.at(-1)?.tokens).toBe(7);
   expect([0, 0.34, 1, 41000, 52480, 100000].map(niceMax)).toEqual([1, 0.5, 1, 50000, 100000, 100000]);
+  // The server can be one day ahead of the clock of the browser: its newest bucket stays in the chart.
+  const ahead = fillPeriods([{ date: '2026-12-17', tokens: 3, costUsd: 0 }], 'day', now);
+  expect(ahead).toHaveLength(30);
+  expect(ahead.at(-1)).toEqual({ date: '2026-12-17', tokens: 3, costUsd: 0 });
+});
+
+it('[REQ-059] [REQ-076] the chart text names no highest period when the measure has no value', async () => {
+  fakeApi({ usage: () => Response.json({ ...usage(0.4), buckets: [{ date: day(0), tokens: 500, costUsd: 0 }] }) });
+  renderPage();
+  expect(await screen.findByRole('img', { name: /^Tokens per day\. Total: 500\. Highest: 500 on / })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Cost' }));
+  expect(screen.getByRole('img', { name: 'Cost per day. Total: $0.00.' })).toBeInTheDocument();
 });
 
 it('[REQ-060] "Edit caps" opens the saved caps; a save sends them with the CSRF token and the page shows them', async () => {

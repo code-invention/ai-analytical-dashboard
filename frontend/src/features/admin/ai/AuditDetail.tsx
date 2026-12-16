@@ -60,10 +60,12 @@ export function AuditDetail({ entry, canSeeContent, onClose }: { entry: AuditEve
       }
     >
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
-        <dt className="text-text-muted">{s.columns.status}</dt>
-        <dd>
-          <StatusBadge status={entry.status} />
-        </dd>
+        <div className="contents">
+          <dt className="text-text-muted">{s.columns.status}</dt>
+          <dd>
+            <StatusBadge status={entry.status} />
+          </dd>
+        </div>
         {rows.map(([label, value, mono]) => (
           <div key={label} className="contents">
             <dt className="text-text-muted">{label}</dt>

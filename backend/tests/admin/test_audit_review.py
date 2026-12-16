@@ -291,8 +291,9 @@ async def test_req056_filters_by_step_and_refuses_an_unknown_step(
 
 
 @pytest.mark.req("REQ-056")
+@pytest.mark.parametrize("roles", [("admin",), ("management",)])
 async def test_req056_filter_values_hold_the_users_and_tools_of_the_tenant_only(
-    app_engine: AsyncEngine, owner: Engine
+    app_engine: AsyncEngine, owner: Engine, roles: tuple[str, ...]
 ) -> None:
     account(owner, ADA, "Ada Example")
     account(owner, BOB, "Bob Other", tenant=B)
@@ -301,7 +302,7 @@ async def test_req056_filter_values_hold_the_users_and_tools_of_the_tenant_only(
     add(owner, user="u-1", step="admin_change", tool="connector.paused", hour=3)
     add(owner, user="u-1", step="question", hour=4)
     add(owner, tenant=B, user=BOB, step="tool_call", tool="other_tool")
-    async with _client(app_engine, ("admin",)) as client:
+    async with _client(app_engine, roles) as client:
         response = await client.get(f"{URL}/filters")
     assert response.json() == {
         "users": [{"id": ADA, "name": "Ada Example"}, {"id": "u-1", "name": None}],

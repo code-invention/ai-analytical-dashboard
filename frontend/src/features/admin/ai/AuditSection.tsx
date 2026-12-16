@@ -83,7 +83,7 @@ export function AuditSection({ tenantId, canSeeContent }: { tenantId: string; ca
           <option value="">{s.allUsers}</option>
           {values.data?.users.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.name ?? s.unknownUser}
+              {u.name ?? s.unknownUserOption(u.id)}
             </option>
           ))}
         </select>
@@ -103,6 +103,14 @@ export function AuditSection({ tenantId, canSeeContent }: { tenantId: string; ca
           <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(emptyFilters)}>
             {s.clear}
           </Button>
+        )}
+        {values.isError && (
+          <span role="status" className="flex items-center gap-1 text-caption text-error-fg">
+            {s.filtersFailed}
+            <Button type="button" variant="ghost" size="sm" onClick={() => void values.refetch()}>
+              {s.retry}
+            </Button>
+          </span>
         )}
       </div>
       {audit.isPending && (

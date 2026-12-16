@@ -9,12 +9,15 @@ const COUNT = { day: 30, month: 12 };
 export function fillPeriods(buckets: Bucket[], granularity: 'day' | 'month', now = new Date()): Bucket[] {
   const byDate = new Map(buckets.map((b) => [b.date, b]));
   const count = COUNT[granularity];
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), granularity === 'day' ? now.getUTCDate() : 1)).toISOString().slice(0, 10);
+  // The window ends at the newest bucket when the server is ahead of this clock (around midnight UTC, or a cached answer).
+  const end = new Date(`${buckets.reduce((max, b) => (b.date > max ? b.date : max), today)}T00:00:00Z`);
   return Array.from({ length: count }, (_, i) => {
     const back = count - 1 - i;
     const at =
       granularity === 'day'
-        ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - back)
-        : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1);
+        ? Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - back)
+        : Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - back, 1);
     const date = new Date(at).toISOString().slice(0, 10);
     return byDate.get(date) ?? { date, tokens: 0, costUsd: 0 };
   });

@@ -24,8 +24,8 @@ export const usageStrings = {
   granularity: 'Group by',
   day: 'Day',
   month: 'Month',
-  chartLabel: (measure: string, g: 'day' | 'month', total: string, peak: string, peakAt: string) =>
-    `${measure} per ${g}. Total: ${total}. Highest: ${peak} on ${peakAt}.`,
+  chartLabel: (measure: string, g: 'day' | 'month', total: string) => `${measure} per ${g}. Total: ${total}.`,
+  chartPeak: (peak: string, peakAt: string) => `Highest: ${peak} on ${peakAt}.`,
   showNumbers: 'Show the numbers',
   hideNumbers: 'Hide the numbers',
   tableCaption: (g: 'day' | 'month') => `AI usage per ${g}`,
@@ -59,6 +59,9 @@ export const auditStrings = {
   user: 'User',
   allUsers: 'All users',
   unknownUser: 'Unknown user',
+  // Two users without an account must not look the same in the filter list: the start of the ID tells them apart.
+  unknownUserOption: (id: string) => `Unknown user (${id.slice(0, 8)})`,
+  filtersFailed: 'Could not load the filter lists.',
   activity: 'Activity',
   allActivity: 'All activity',
   allOf: (group: string) => `All ${group.toLowerCase()}`,
