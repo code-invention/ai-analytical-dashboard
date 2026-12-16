@@ -10,7 +10,7 @@ const sourceKinds: Record<SourceId, string> = {
 };
 // A card without access says what the source brings.
 const sourceImports: Record<SourceId, string> = {
-  moco: 'Imports people, absences and time entries.',
+  moco: 'Imports users, absences and time entries.',
   teamos: 'Imports the projects and the shared pages.',
   jira: 'Imports projects, issues and sprints.',
   hubspot: 'Imports companies, deals and owners.',

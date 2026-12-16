@@ -7,6 +7,8 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import notion from '@/assets/sources/notion.svg';
 import { makeRouter } from '@/router';
 import { SourceCard } from './SourceCard';
+import { StandardDashboardsNotice } from './StandardDashboardsNotice';
+import { prebuiltKey } from './prebuilt-dashboards';
 import type { Connector } from './api';
 import { warmUpApp } from '@/test-warmup';
 
@@ -358,6 +360,21 @@ it('[REQ-094] a dashboard that is ready when the page opens shows no notice', as
   prebuiltApi('created');
   renderPage();
   expect(await screen.findByRole('heading', { name: 'MOCO' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText(/standard dashboard/)).not.toBeInTheDocument());
+  expect(screen.queryByTestId('standard-dashboards-live')).not.toBeInTheDocument();
+});
+
+it('[REQ-094] a dashboard that became ready between two visits shows no notice', async () => {
+  // The cache still holds the state of the visit before.
+  prebuiltApi('created');
+  const client = new QueryClient();
+  client.setQueryData(prebuiltKey('t1'), { state: 'pending' });
+  render(
+    <QueryClientProvider client={client}>
+      <StandardDashboardsNotice tenantId="t1" importDone />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.getQueryData(prebuiltKey('t1'))).toEqual({ state: 'created' }));
   await waitFor(() => expect(screen.queryByText(/standard dashboard/)).not.toBeInTheDocument());
   expect(screen.queryByTestId('standard-dashboards-live')).not.toBeInTheDocument();
 });

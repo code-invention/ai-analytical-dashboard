@@ -11,7 +11,8 @@ const s = dataSourcesStrings.standardDashboards;
 
 export function StandardDashboardsNotice({ tenantId, importDone }: { tenantId: string; importDone: boolean }) {
   const state = usePrebuiltDashboards(tenantId);
-  if (!state.data) return null;
+  // The cache can hold the state of an earlier visit: the notice starts from the state that this visit fetched.
+  if (!state.data || !state.isFetchedAfterMount) return null;
   return <Notice tenantId={tenantId} importDone={importDone} current={state.data.state} />;
 }
 
