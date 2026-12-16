@@ -40,7 +40,7 @@ function stub(decision = 200) {
           ok: true,
           status: 200,
           json: async () => ({
-            results: [{ widgetId: 'chat', columns: ['v'], rows: [[7]] }],
+            results: [{ widgetId: 'chat', columns: [{ name: 'v', type: 'number' }], rows: [[7]] }],
           }),
         };
       return { ok: decision < 400, status: decision, json: async () => ({}) };
@@ -163,7 +163,7 @@ describe('proposal card', () => {
     });
     vi.stubGlobal('fetch', vi.fn(async (path: string) =>
       path === '/api/query'
-        ? { ok: true, status: 200, json: async () => ({ results: [{ widgetId: 'chat', columns: ['v'], rows: [[7]] }] }) }
+        ? { ok: true, status: 200, json: async () => ({ results: [{ widgetId: 'chat', columns: [{ name: 'v', type: 'number' }], rows: [[7]] }] }) }
         : { ok: true, status: 200, body },
     ));
     const client = new QueryClient();

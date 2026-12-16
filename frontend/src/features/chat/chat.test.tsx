@@ -46,7 +46,7 @@ function stubApi(
       });
       if (path === '/api/query')
         return json(
-          { results: [{ widgetId: 'chat', columns: ['team', 'hours'], rows: [['Alpha', 120]] }] },
+          { results: [{ widgetId: 'chat', columns: [{ name: 'team', type: 'text' }, { name: 'hours', type: 'number' }], rows: [['Alpha', 120]] }] },
           options.queryStatus ?? 200,
         );
       if (path === '/api/chat/sessions' && method === 'GET') return json(sessions);
@@ -137,6 +137,8 @@ describe('chat panel', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Hours by team' })).toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveTextContent('Alpha');
+    // The API sends each column as an object; the header shows its name as a label.
+    expect(screen.getByRole('columnheader', { name: 'Hours' })).toBeInTheDocument();
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
     expect(api.calls.find((c) => c.path === '/api/query')).toBeDefined();

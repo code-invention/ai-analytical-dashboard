@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiJson } from '@/api/client';
+import { toQueryResult, type ApiQueryResult } from '@/widgets/query-result';
 import type { QueryResult } from '@/widgets/types';
 import type { DashboardWidget } from './api';
 
@@ -22,13 +23,9 @@ export interface WidgetResult extends QueryResult {
   notConnected: boolean;
 }
 
-interface ApiResult {
-  widgetId: string;
-  columns: { name: string }[];
-  rows: QueryResult['rows'];
+interface ApiResult extends ApiQueryResult {
+  // The dashboard rows carry keys next to the names; the chat result does not.
   rowKeys?: QueryResult['rowKeys'];
-  compareRows?: QueryResult['compareRows'];
-  totalRows?: number;
   filterNotes: string[];
   freshness?: { status: string }[];
 }
@@ -66,13 +63,8 @@ export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[
       const byWidget: Record<string, WidgetResult> = {};
       for (const r of results) {
         byWidget[r.widgetId] = {
-          columns: r.columns.map((c) => c.name),
-          rows: r.rows,
+          ...toQueryResult(r),
           rowKeys: r.rowKeys,
-          compareRows: r.compareRows,
-          compareNeedsRange: r.filterNotes.includes('compare_needs_date_range'),
-          compareNotSupported: r.filterNotes.includes('compare_not_supported'),
-          totalRows: r.totalRows,
           notApplicable: r.filterNotes.filter((n) => n.startsWith(PREFIX)).map((n) => n.slice(PREFIX.length)),
           notConnected: !!r.freshness?.length && r.freshness.every((f) => f.status === 'not_connected'),
         };
