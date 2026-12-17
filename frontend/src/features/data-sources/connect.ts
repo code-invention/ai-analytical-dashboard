@@ -33,10 +33,27 @@ export const SOURCE_FIELDS: Record<SourceId, FieldName[]> = {
   hubspot: ['secret'],
 };
 
+const MOCO_HOST = /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i;
 const HOSTS: Partial<Record<SourceId, RegExp>> = {
-  moco: /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i,
   jira: /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i,
 };
+
+// MOCO step 1 asks for the account name only; the page builds the address (REQ-100).
+export const MOCO_SUFFIX = '.mocoapp.com';
+
+// A pasted full address, with or without https:// and a path, becomes the account name.
+export const mocoAccountName = (value: string): string =>
+  value
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/\.mocoapp\.com$/i, '');
+
+// The address AIAD sends for an account name, or null when the name has the wrong form.
+export function mocoAddress(value: string): string | null {
+  const host = `${mocoAccountName(value)}${MOCO_SUFFIX}`;
+  return MOCO_HOST.test(host) ? host : null;
+}
 // The longest value the server takes (ConnectBody max_length).
 export const MAX_LENGTH: Record<FieldName, number> = {
   secret: 4096,
@@ -53,7 +70,7 @@ export function validate(source: SourceId, values: FormValues): Partial<Record<F
     // The server accepts a pasted https:// address with a trailing slash.
     const host = value.replace(/^https:\/\//i, '').replace(/\/$/, '');
     if (!value) errors[field] = 'required';
-    else if (field === 'baseUrl' && !HOSTS[source]?.test(host)) errors[field] = 'form';
+    else if (field === 'baseUrl' && !(source === 'moco' ? mocoAddress(value) : HOSTS[source]?.test(host))) errors[field] = 'form';
     else if (field === 'account' && !EMAIL.test(value)) errors[field] = 'form';
   }
   return errors;
@@ -62,7 +79,9 @@ export function validate(source: SourceId, values: FormValues): Partial<Record<F
 // The secret goes in this one request. It is not kept in the query cache or in any storage.
 export async function connectSource(source: SourceId, values: FormValues): Promise<ConnectOutcome> {
   const body: Partial<FormValues> = { secret: values.secret };
-  if (SOURCE_FIELDS[source].includes('baseUrl')) body.baseUrl = values.baseUrl.trim();
+  if (SOURCE_FIELDS[source].includes('baseUrl')) {
+    body.baseUrl = (source === 'moco' && mocoAddress(values.baseUrl)) || values.baseUrl.trim();
+  }
   if (SOURCE_FIELDS[source].includes('account')) body.account = values.account.trim();
   try {
     const response = await apiFetch(`/api/admin/connectors/${source}/connect`, {

@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, CircleCheck } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -10,6 +10,9 @@ import { connectorsKey, type SourceId } from './api';
 import {
   connectSource,
   MAX_LENGTH,
+  MOCO_SUFFIX,
+  mocoAccountName,
+  mocoAddress,
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
@@ -274,14 +277,16 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
             {phase === 'access' && keyShown && (
               <form id="connect-form" ref={formRef} noValidate onSubmit={submit} className="space-y-4">
                 {fields.map((field) => (
-                  <Field
-                    key={field}
-                    source={source}
-                    name={field}
-                    value={values[field]}
-                    error={errors[field]}
-                    onChange={(v) => setValues((all) => ({ ...all, [field]: v }))}
-                  />
+                  <Fragment key={field}>
+                    <Field
+                      source={source}
+                      name={field}
+                      value={values[field]}
+                      error={errors[field]}
+                      onChange={(v) => setValues((all) => ({ ...all, [field]: v }))}
+                    />
+                    {source === 'moco' && field === 'baseUrl' && <MocoGuide address={mocoAddress(values.baseUrl)} />}
+                  </Fragment>
                 ))}
               </form>
             )}
@@ -348,6 +353,42 @@ function NotionChoice({ available, returned, keyShown, onUseKey }: { available: 
   );
 }
 
+// Step 1 for MOCO: three numbered steps show where the key is, and a link opens the account (REQ-100).
+// The link goes to the start page of the account: no direct address of the API page is confirmed.
+function MocoGuide({ address }: { address: string | null }) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <p id={`${id}-title`} className="text-label text-text-primary">
+        {t.mocoStepsTitle}
+      </p>
+      <ol aria-labelledby={`${id}-title`} className="list-decimal space-y-1 pl-6 text-body text-text-primary">
+        {t.mocoSteps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {address ? (
+          <Button asChild variant="secondary" size="sm">
+            <a href={`https://${address}`} target="_blank" rel="noopener noreferrer" aria-label={t.openMocoLabel}>
+              {t.openMoco}
+              <ArrowUpRight aria-hidden="true" className="size-4" />
+            </a>
+          </Button>
+        ) : (
+          // type="button": a disabled submit button in the form stops Enter in a field.
+          <Button type="button" variant="secondary" size="sm" disabled aria-describedby={`${id}-reason`}>
+            {t.openMoco}
+          </Button>
+        )}
+        <p id={address ? undefined : `${id}-reason`} className="text-caption text-text-secondary">
+          {address ? t.openMocoHelp : t.openMocoOff}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 interface FieldProps {
   source: SourceId;
   name: FieldName;
@@ -361,7 +402,9 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
   const [shown, setShown] = useState(false);
   const { label, help, example } = t.field(source, name);
   const secret = name === 'secret';
-  const describedBy = `${id}-help${error ? ` ${id}-error` : ''}`;
+  // MOCO: the field holds the account name, and the rest of the address shows after it (REQ-100).
+  const suffix = source === 'moco' && name === 'baseUrl' ? MOCO_SUFFIX : undefined;
+  const describedBy = `${suffix ? `${id}-suffix ` : ''}${id}-help${error ? ` ${id}-error` : ''}`;
   return (
     <div>
       <label htmlFor={id} className="text-label text-text-primary">
@@ -381,12 +424,18 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={suffix ? () => onChange(mocoAccountName(value)) : undefined}
           className={cn(
             'block h-9 w-full rounded-md border bg-bg-surface px-3 text-body',
             error ? 'border-error' : 'border-border-control hover:border-border-strong',
             secret && 'font-mono',
           )}
         />
+        {suffix && (
+          <span id={`${id}-suffix`} className="shrink-0 text-body text-text-secondary">
+            {suffix}
+          </span>
+        )}
         {secret && (
           <Button
             type="button"

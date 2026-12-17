@@ -560,7 +560,9 @@ A line above a progress bar shows the step, for example **Step 1 of 4: Access**.
 
 **Step 1: Access.** Enter the fields for the source:
 
-- **MOCO**: **MOCO address** and **API key**.
+- **MOCO**: **Account name** and **API key**.
+  The account name is the first part of your MOCO address. For `example.mocoapp.com`, enter `example`.
+  The dialog shows three steps to get the key. **Open MOCO** opens your MOCO account in a new tab.
   Use an API key with read-only access.
 - **Jira**: **Jira site address**, **Service user email** and **API token**.
   Use the AIAD service user, not a personal account.
