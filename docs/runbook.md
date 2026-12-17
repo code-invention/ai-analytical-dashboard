@@ -119,6 +119,7 @@ An Atlassian refresh token ends after 90 days without use (documentation of Atla
 ### Remove access and replace access
 
 - "Remove access" deletes the stored access. For a sign-in access, AIAD also calls the revoke URL of the provider when the provider table has one (Notion, Asana).
+- Asana can skip its approval page at the next sign-in, when the browser is signed in to Asana and the user approved AIAD before. To connect with another Asana account, sign out of Asana first.
 - Jira and HubSpot have no revoke call in the table yet. The Admin removes the AIAD connection in the settings of the provider. The page shows a text with the place.
 - The page shows the same kind of text when a revoke call fails, and when a new access replaced an old sign-in that AIAD could not end.
 - The log line `oauth_revoke` holds the source and the result (`revoked`, `ended`, `not_revoked` or, on a failure, the failure class, for example `unreachable`). After a replacement it also has `on=replace`. It never holds a token.

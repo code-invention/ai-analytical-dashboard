@@ -937,7 +937,7 @@ async def _revoke_for_removal(request: Request, context: AdminContext, source: s
             )
             return fresh.access_token
 
-        result = await revoke_stored(client, stored, refresh)
+        result = await revoke_stored(provider, client, stored, refresh)
     return removal_warning(provider, result)
 
 

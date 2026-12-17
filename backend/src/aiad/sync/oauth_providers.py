@@ -25,6 +25,8 @@ class OAuthProvider:
     authorize_params: Mapping[str, str] = field(default_factory=dict)
     pkce: bool = False
     revoke_url: str | None = None
+    # The token that the revoke call takes on "Remove access". Asana rejects an access token.
+    revoke_token: Literal["access_token", "refresh_token"] = "access_token"  # noqa: S105 - a name
     # Whether AIAD revokes the old grant after a replacement by a new sign-in. A provider task sets
     # False when its check shows that the revoke ends the new access too (item 10 of the ADR).
     revoke_on_replace: bool = True
@@ -65,8 +67,9 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
             scopes=("workspaces:read", "projects:read", "tasks:read"),
             pkce=True,
             revoke_url="https://app.asana.com/-/oauth_revoke",
+            revoke_token="refresh_token",  # noqa: S106 - a name
             label="Asana",
-            connection_place="in Asana under My settings, then Apps",
+            connection_place="in Asana under Settings, then Integrations",
             # Open for the check with the registered app on Dev (AIAD-503); False again if it fails.
             enabled=True,
         ),

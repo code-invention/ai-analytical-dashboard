@@ -247,3 +247,9 @@ Provider facts (developer documentation of each provider, read on 2026-12-17). *
 - **If the check fails:** `enabled` goes back to false. If only the revoke rule of item 10 fails, `revoke_on_replace` of Asana goes to false.
 - **Before a release to `main`:** the check has passed, or the flag is false again.
 - HubSpot (AIAD-505) and Jira (AIAD-507) keep the order of the amendment until the Tech Lead decides.
+
+### Note 2026-12-17 (AIAD-520): "Remove access" for Asana revokes the refresh token
+- **Status:** proposed. The Tech Lead's merge of this PR accepts it (Tech Lead merge path).
+- **Why:** item 10 uses the rules of item 8 of 2026-12-07, which send the access token. The Asana documentation says that its revoke call takes the refresh token only and rejects an access token. So "Remove access" did not end the Asana access at Asana.
+- **Decision:** the provider table says which token the revoke call takes. Asana: the refresh token. Notion: the access token, as before. A refused refresh token gives the warning of item 10, with no refresh.
+- **Open check on Dev:** the revoke call accepts the refresh token of the registered app, and the revoke of a first grant leaves a second sign-in in use (AIAD-503).

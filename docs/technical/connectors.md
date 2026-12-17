@@ -121,7 +121,7 @@ One shared module serves each provider (architecture, section 5.4; ADR-009 Amend
 
 | File | Holds |
 | --- | --- |
-| `sync/oauth_providers.py` | The provider table: one entry for Notion, Asana, Jira and HubSpot with the URLs, the scopes, the PKCE flag, the revoke call and the flag `enabled`. No other file of the OAuth module has a provider fact. |
+| `sync/oauth_providers.py` | The provider table: one entry for Notion, Asana, Jira and HubSpot with the URLs, the scopes, the PKCE flag, the revoke call and the token that it takes (Notion: access token, Asana: refresh token), and the flag `enabled`. No other file of the OAuth module has a provider fact. |
 | `sync/oauth_tokens.py` | The code exchange, the refresh and the one function that gives the access token to each caller. |
 | `sync/oauth_revoke.py` | The revoke call on "Remove access" and after a replacement, and the warning texts. |
 | `admin/oauth.py` | `GET /api/admin/connectors/{source}/oauth/start` and `.../oauth/callback`. |
