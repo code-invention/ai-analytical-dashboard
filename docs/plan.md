@@ -1083,7 +1083,7 @@ The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and 
 - Open: the priority of REQ-097 to REQ-100. Proposed: Should (OQ-59).
 - The estimate rule splits each package of size L. The 12 build packages of the design document are 20 new items (AIAD-491 to AIAD-510) and two widened follow-ups of AIAD-384 (AIAD-468, AIAD-469).
 - The items have no sprint label and no rank. The Tech Lead decides when each one starts. The order below is the dependency order.
-- The provider values marked (C) in ADR-009 Amendment 2026-12-17 are confirmed by AIAD-503 (Asana), AIAD-505 (HubSpot), AIAD-507 (Jira) and AIAD-469 (revoke calls) with the registered apps. The Tech Lead adds the confirmed values to the ADR.
+- The provider values marked (C) in ADR-009 Amendment 2026-12-17 are confirmed by AIAD-503 (Asana), AIAD-505 (HubSpot) and AIAD-507 (Jira) with the registered apps, the revoke call and the replacement check included. AIAD-469 builds the revoke code for the provider table and needs no registered app of these three providers. A provider is not enabled before its task confirms its values. The Tech Lead adds the confirmed values to the ADR.
 
 ### Items in dependency order
 
@@ -1099,13 +1099,13 @@ The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and 
 | 3 | [AIAD-468](tasks/AIAD-468.md) | Refresh in the connection test, the dialog lists and the live lookup | backend | high | M | AIAD-493 | 2 |
 | 3 | [AIAD-494](tasks/AIAD-494.md) | "Connect with <provider>" in step 1 | frontend | high | S | AIAD-492 | 3 |
 | 3 | [AIAD-497](tasks/AIAD-497.md) | Asana in the Admin API | backend | high | M | AIAD-495, AIAD-496 | 4 |
-| 3 | [AIAD-498](tasks/AIAD-498.md) | Asana projects in `core.project`, link suggestions, reconciliation, synthetic data | backend | medium | M | AIAD-496 | 5 |
+| 3 | [AIAD-498](tasks/AIAD-498.md) | Asana projects in `core.project`, link suggestions, reconciliation, synthetic data | backend | high | M | AIAD-496 | 5 |
 | 4 | [AIAD-499](tasks/AIAD-499.md) | Asana workspace and project choice (step 3) | frontend | medium | M | AIAD-497 | 6 |
 | 4 | [AIAD-469](tasks/AIAD-469.md) | Revocation for each provider | backend | high | M | AIAD-468, AIAD-491, AIAD-492 | 11 |
 | 5 | [AIAD-500](tasks/AIAD-500.md) | Asana card, connect with a token, Manage, mapping name | frontend | medium | M | AIAD-497, AIAD-499 | 6 |
-| 6 | [AIAD-503](tasks/AIAD-503.md) | Asana OAuth | backend, frontend | high | S | AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-500, AIAD-502 | 7 |
-| 6 | [AIAD-505](tasks/AIAD-505.md) | HubSpot OAuth | backend, frontend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-504 | 8 |
-| 6 | [AIAD-507](tasks/AIAD-507.md) | Jira OAuth: site, cloud ID, API gateway | backend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-506 | 9 |
+| 6 | [AIAD-503](tasks/AIAD-503.md) | Asana OAuth | backend, frontend | high | S | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-500, AIAD-502 | 7 |
+| 6 | [AIAD-505](tasks/AIAD-505.md) | HubSpot OAuth | backend, frontend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-504 | 8 |
+| 6 | [AIAD-507](tasks/AIAD-507.md) | Jira OAuth: site, cloud ID, API gateway | backend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-506 | 9 |
 | 7 | [AIAD-508](tasks/AIAD-508.md) | Jira OAuth in the dialog: site choice and texts | frontend | high | S | AIAD-507, AIAD-494 | 9 |
 | 8 | [AIAD-510](tasks/AIAD-510.md) | Documents | docs | low | S | the build tasks | 12 |
 
