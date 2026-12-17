@@ -186,6 +186,7 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Uploads | `POST /api/uploads`, `GET /api/uploads/{id}/mapping-proposal`, `PUT /api/uploads/{id}/mapping`, `GET /api/datasets` | Management | REQ-046 to REQ-049 |
 | Admin: connectors and sync | `GET /api/admin/connectors`, `PUT /api/admin/connectors/{source}`, `POST /api/admin/connectors/{source}/test`, `POST /api/admin/connectors/{source}/sync`, `GET /api/admin/connectors/jira/projects`, `GET /api/admin/sync-runs`, `GET /api/admin/connectors/first-import-window`, `GET /api/admin/connectors/{source}/reconcile/stopped`, `POST /api/admin/connectors/{source}/reconcile/confirm` | Admin | REQ-002, REQ-007, REQ-009, REQ-010, REQ-058, REQ-092, REQ-095 |
 | Admin: data sources page (§5.2) | `GET /api/admin/connectors` (extended: status, counts, last run, first import), `POST /api/admin/connectors/{source}/connect`, `POST …/{source}/pause`, `POST …/{source}/resume`, `DELETE …/{source}/credentials`, `POST …/{source}/sync` (`startNow`), `GET /api/admin/sync-runs?source=&limit=`, `GET /api/admin/connectors/teamos/databases`, `POST /api/admin/connectors/teamos/resolve-link`, `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` (stage 2) | Admin | REQ-002, REQ-058, REQ-087 to REQ-092, REQ-095, REQ-096 |
+| Admin: Asana and sign-in connections (§5.3, §5.4; planned 2026-12-17, not built) | `GET /api/admin/connectors/asana/workspaces`, `GET /api/admin/connectors/asana/projects?workspace=`, `GET /api/admin/connectors/{source}/oauth/start`, `GET …/{source}/oauth/callback` (the `teamos` paths stay), `GET /api/admin/connectors/jira/sites` | Admin | REQ-097, REQ-098, REQ-099 |
 | Admin: review clients, standard dashboards (§5.2) | `GET /api/admin/registry/clients/review?source=`, `POST /api/admin/registry/clients/from-source`, `GET /api/admin/prebuilt-dashboards`, `POST /api/admin/prebuilt-dashboards/retry` | Admin | REQ-093, REQ-094 |
 | Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `POST /api/admin/registry/{entityType}/{recordId}/links`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
@@ -229,7 +230,7 @@ The `api` checks `returnTo` on the server: it must be a same-origin relative pat
 Details in ADR-007.
 
 - **Contract (REQ-001):** `describe()` (entities and the stored-field allowlist from the data inventory), `check_access()` (one smallest read per entity type; returns a failure class, REQ-090), `backfill(cursor)`, `incremental(cursor, since)` (`since`: first start in the chain of runs that led to the last successful run, minus 10 minutes, or none), `reconcile()`, `live_lookup(kind, ref)`. The core owns scheduling, cursors (`app.sync_cursor`), run logs (`app.sync_run`: tenant, source, job type, start, end, counts, status, error), rate budgets and retries. A new source (Claude REQ-044, GitHub REQ-045) is one new module.
-- **Per source (REQ-002 to REQ-006):** read-only service accounts per tenant; only GET requests (a test records all calls and fails on any write method). MOCO: only the areas that are on for the tenant (§5.1, REQ-086); by default users, absences as "absent", and time entries. Jira: selected projects only, TAL always excluded in code (REQ-004, REQ-010). TeamOS: projects database and client page properties; excluded pages skipped (REQ-005, REQ-057). HubSpot: companies, deals, owners, deal-company links (REQ-006).
+- **Per source (REQ-002 to REQ-006):** read-only service accounts per tenant; only GET requests (a test records all calls and fails on any write method). MOCO: only the areas that are on for the tenant (§5.1, REQ-086); by default users, absences as "absent", and time entries. Jira: selected projects only, TAL always excluded in code (REQ-004, REQ-010). TeamOS: projects database and client page properties; excluded pages skipped (REQ-005, REQ-057). HubSpot: companies, deals, owners, deal-company links (REQ-006). Asana (planned 2026-12-17, §5.3): selected projects and their tasks, with a short field allowlist and no user data (REQ-098).
 - **Backfill (REQ-007):** 24 months, paged, checkpoint after each page in `app.sync_cursor`; idempotent upserts, so a resume creates no duplicates.
 - **Incremental (REQ-008):** hourly per connector, from the last successful cursor (updated-since filters).
 - **Reconciliation (REQ-009):** nightly at 02:00 Europe/Berlin: compare source IDs with stored IDs; delete missing, deselected and excluded records from `raw`, `core`, aggregates and the index. The MOCO reconciliation compares only the areas that are on; it never reads an off area as "all deleted" (REQ-086).
@@ -247,6 +248,8 @@ Details in ADR-007.
 - **MOCO:** `baseUrl` (string), `areas` (see 5.1). Credentials: `secret` is the API key.
 - **Jira:** `baseUrl` (string), `projects` (list of project keys), `sprintField` (string, default `customfield_10020`). Credentials: `account` is the email, `secret` is the API token.
 - **TeamOS (internal source `notion`):** `projectsDatabaseId` (Notion ID, required for a sync), optional `clientsDatabaseId` and optional `clientProperty` (name of the project property that holds the client, default `Client`). Without a clients database, clients come from that property of the project rows (AIAD-316). Credentials: `secret` is the integration token. Test-connection does not need the database IDs; a sync needs `projectsDatabaseId`.
+- **Asana (planned 2026-12-17, §5.3):** `workspaceGid` (string of digits) and `projects` (list of Asana project IDs, strings of digits). Credentials: `secret` is a personal access token, or the OAuth tokens of §5.4. Test-connection needs no key; a sync needs both.
+- **Jira with an OAuth access (planned 2026-12-17, §5.4):** also `cloudId` (the Atlassian site ID). `baseUrl` stays the site address. Only the server writes `cloudId` and `baseUrl`, from the list of sites that the access covers.
 
 **Decision (solution architect, 2026-12-02, AIAD-271): option (a), top-level keys.** The keys above stay top-level in `app.connector.config`. The OpenAPI body of `PUT /api/admin/connectors/{source}` replaces the untyped `filters` object with typed properties that have the same names as the stored keys (`projects`, `sprintField` for Jira; `projectsDatabaseId`, `clientsDatabaseId`, `clientProperty` for TeamOS) and `additionalProperties: false`. `parse_config` in `sync/connector_config.py` is the one parser for the stored config; the factories use it now and AIAD-155 reuses it.
 
@@ -293,7 +296,7 @@ Contacts, planning, deals and offers, and expenses and purchases have no sync co
 
 ### 5.2 Data sources page (REQ-087 to REQ-097)
 
-The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-technical Admin connects, tests, selects, imports and manages each source in the app. No step needs the browser console, a command line or IT Operations (REQ-002, REQ-089). The page replaces the separate sync overview screen (REQ-058). Priority (OQ-56 a): REQ-087 to REQ-095 Must, REQ-096 Should, REQ-097 Could (deferred).
+The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-technical Admin connects, tests, selects, imports and manages each source in the app. No step needs the browser console, a command line or IT Operations (REQ-002, REQ-089). The page replaces the separate sync overview screen (REQ-058). Priority (OQ-56 a): REQ-087 to REQ-095 Must, REQ-096 Should, REQ-097 Could (deferred). Changed 2026-12-17: REQ-097 is no longer deferred, and REQ-098 to REQ-100 are new (§5.3, §5.4; priority Should, proposed, OQ-59).
 
 **Frontend (REQ-087 to REQ-089)**
 
@@ -380,8 +383,102 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 - `GET /api/admin/connectors/teamos/oauth/callback` checks the `state`, exchanges the code on the server, stores the tokens encrypted and redirects the browser to the dialog at step 2. A missing, wrong, used or expired `state` saves nothing. The browser never receives a token (REQ-068).
 - One Notion public integration with one redirect URI per environment (OQ-57 a). The client ID and the client secret are app secrets in the environment file (ADR-009).
 - Token storage (`kind = 'oauth'` in `app.connector_credential`), the refresh on demand, the failure class `access_ended`, the `app.oauth_state` table, revocation and the sequence diagram: ADR-009 Amendment 2026-12-07. The Tech Lead's merge of its PR records the decision. The build of REQ-096 starts only after the merge.
-- Jira and HubSpot OAuth (REQ-097) are deferred (stage 3).
+- Jira and HubSpot OAuth (REQ-097) were deferred (stage 3) until 2026-12-17. Their design and the shared OAuth module are in §5.4.
 - Built in AIAD-384: the `state` check, the code exchange and the token storage (`admin/notion_oauth.py`, migration 0052), and the refresh on a 401 for worker runs (`sync/oauth_tokens.py`). A refresh that Notion refuses with `invalid_grant` stores the run error `SourceAccessEnded`; the overview shows `sync_failed` with the text "The Notion access ended. Connect TeamOS again." The connectors overview returns `accessKind` and `oauthAvailable`. Not built yet: the refresh in the API connection test and in the live lookup, the refresh before `expires_at`, and the revocation (ADR-009 item 8).
+
+### 5.3 Asana source (REQ-098)
+
+Planned on 2026-12-17 (Tech Lead, main session). Not built. Asana is the fifth source, because a tenant will probably use it. No information on how a tenant works in Asana is available, so the first scope is small (decision D1, OQ-58).
+
+**Access**
+
+- OAuth path (REQ-099, §5.4): scopes `workspaces:read`, `projects:read` and `tasks:read`.
+- API key path: an Asana personal access token, sent as `Authorization: Bearer`. `POST /api/admin/connectors/asana/connect` takes `{secret}` only.
+- Host allow-list (`SOURCE_HOSTS`): `app.asana.com`. The API paths start with `/api/1.0`. GET only; the POST allow-list is empty (REQ-002, REQ-067).
+
+**Choose what to sync (step 3)**
+
+- `GET /api/admin/connectors/asana/workspaces` returns the ID and the name of each workspace of the account. One workspace: the dialog uses it and shows its name. More than one: the Admin selects one. A tenant has one Asana workspace.
+- `GET /api/admin/connectors/asana/projects?workspace=<ID>` returns the ID and the name of each project of the workspace that is not archived. The names are read live for the dialog. The dialog has a "Select all" control and the search field of REQ-091.
+- `PUT /api/admin/connectors/asana` saves `workspaceGid` and `projects` (§5.0). It accepts `enabled`, `workspaceGid` and `projects` only, and each ID must be a string of digits. A later change uses the confirm step of REQ-091 and the removal rule of AIAD-383, as for Jira.
+
+**Entities and stored fields (field allow-list)**
+
+| Entity | Stored fields | Not stored |
+| --- | --- | --- |
+| `project` | ID, name, archived flag, start date, due date, created and modified time | Notes, members, custom fields |
+| `task` | ID, the IDs of its selected projects, the section name in each of them, assignee ID, subtype (task, milestone, approval), completed flag, completed time, created and modified time, due date | Task name, description, comments, attachments, custom fields, subtasks |
+
+- A task can be in more than one project in Asana. AIAD keeps one record for each task. The record lists the selected projects of the task. A project that is not selected is not listed.
+- The task name is not stored, as the Jira issue summary is not stored (REQ-077).
+- No user entity. The assignee is an Asana user ID only. AIAD reads no name and no email from Asana (§9).
+- Each request names its fields with `opt_fields`, so Asana returns no field outside the allow-list.
+
+**Sync**
+
+- Backfill (REQ-007): for each selected project, `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns all open tasks and the tasks completed in the window.
+- Incremental (REQ-008): for each selected project, first `GET /projects/{gid}` (one request: a new name, new dates or the archive flag reach the project record), then `GET /tasks` with `project` and `modified_since`.
+- Reconcile (REQ-009): the IDs of the selected projects, and the IDs of the tasks in them. A task that left all selected projects goes. The mass-delete guard applies.
+- Pages: `limit=100` and the `offset` token of Asana. An offset token expires. When Asana refuses a stored token, the connector starts that project again from its first page; the upserts are idempotent.
+- Access test: `GET /workspaces`, then the smallest read of each entity type. `GET /workspaces` proves the access and needs the scope `workspaces:read` only. The test calls no user endpoint, because the sign-in asks for no user scope (`GET /users/me` would return 403). AIAD keeps nothing of the answer.
+- Rate budget: the default budget (60 requests in a minute, half of it used) is under the Asana limit of 150 requests in a minute for a free workspace (REQ-011).
+- `live_lookup` returns "not available".
+
+**Mapping into `core`**
+
+- Projects go to `core.project` with `source = 'asana'`: name, status from the archived flag, start and end date from the project dates. Asana joins `LINK_SOURCES` (`sync/hooks.py`), so the link suggestions and the project mapping screen include Asana projects (REQ-017).
+- Tasks stay in `raw.record`. They do not go to `core.issue`. This is the state of the HubSpot companies and deals today.
+- Reason: the issue aggregate (`metrics/refresh.py`) and the view `curated.v_project_risk` (migration 0057) read every row of `core.issue` without a source filter, and `delivery_health` uses sprints and the issue type Bug. An Asana task in `core.issue` changes the Jira figures: it counts as an open issue that is never overdue.
+- No migration: no table has a list of allowed source names. `core.admin_source_counts()` counts the rows of `raw.record` by source and entity (migration 0040), so the card shows the Asana projects and tasks without a change of the function (REQ-088).
+
+**Not now** (decision D1): tasks and people in `core`, an Asana metric and widget, an Asana section in Client 360, an Asana live lookup, Asana text in the knowledge index, and webhooks. A later package first limits the issue aggregate and `curated.v_project_risk` to Jira, or gives Asana its own table. Then it defines the Asana metric. People need a rule first: which Asana users become people, which fields AIAD stores, and the scope `users:read` (each tenant then approves again).
+
+**The page**
+
+- Card: name "Asana", kind "Work management", line "Imports projects and tasks.", counts for projects and tasks. Order of the cards: MOCO, TeamOS, Jira, Asana, HubSpot.
+- Logo: `asana.svg` from `simple-icons`, the same origin as the Jira, HubSpot and Notion marks (`frontend/src/assets/sources/README.md`).
+- "Manage" has "Change what to sync". The mapping screens show the name "Asana" for an Asana project.
+
+### 5.4 Sign-in connections: the shared OAuth module (REQ-096, REQ-097, REQ-099) and the MOCO guided key (REQ-100)
+
+Planned on 2026-12-17 (Tech Lead, main session). Not built. The decision record is ADR-009 Amendment 2026-12-17. The build starts only after the Tech Lead merges it.
+
+**Connection rule (step 1 of the connect dialog)**
+
+1. OAuth first: "Connect with <provider>" is the main action for each source whose provider has OAuth, whose sign-in is enabled in the provider table and whose environment has the three app settings (`oauthAvailable` in the overview).
+2. API key second: "Use an API key instead" stays under it (REQ-089).
+3. Guided key for a source without OAuth (MOCO).
+
+After the sign-in, AIAD finds what it can (the Asana workspace, the Jira site) and asks only for what it cannot find.
+
+**Shared module**
+
+- `sync/oauth_providers.py`: one table with one entry for each provider (Notion, Asana, Jira, HubSpot): the stored source name, the name in the API path, the authorize and token URLs, how the client ID and secret go, the scopes, the extra authorize parameters, the PKCE flag, the revoke call and the flag `enabled` (false until the provider task confirms the values marked (C)). No other OAuth code has a provider name.
+- `sync/oauth_tokens.py`: the token client (code exchange and refresh in the format of the provider, fixed token host, timeout 10 s), the refresh under the advisory lock with the source as a parameter, and the one function that gives the access token to each caller.
+- `admin/oauth.py` replaces `admin/notion_oauth.py`: `GET /api/admin/connectors/{source}/oauth/start` and `…/callback`. The `teamos` paths stay. An unknown `{source}`, a provider that is not enabled, or a source whose three settings are not all set, returns 404. `oauthAvailable` in the overview is true only for an enabled provider with its three settings.
+- Settings: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET`, `ASANA_OAUTH_REDIRECT_URI`, and the same with `JIRA_` and `HUBSPOT_` (§12).
+- A migration adds `asana`, `jira` and `hubspot` to the allow-list of `app.store_refreshed_token`. A second migration adds the nullable column `code_verifier` to `app.oauth_state` (PKCE, sealed).
+- Expiry: the source client asks the module for the token before a request. The module refreshes when `expires_at` is less than 5 minutes away. A 401 leads to one refresh for that token; a 401 on a token that a refresh just returned ends the access (`access_ended`). A client can refresh more than one time in a run.
+- All callers refresh (AIAD-468): the worker, the connection test, the lists in the dialog and the agent lookup.
+- Revocation (AIAD-469): for each provider with a revoke call, on "Remove access" and on a replacement. On a replacement, Notion compares the `bot_id`. For Asana, Jira and HubSpot, AIAD saves the new access and then revokes the old grant when the old and the new refresh token differ (ADR-009 Amendment 2026-12-17, item 10). Each provider task confirms the revoke call and this rule with the registered app before it enables its provider (AIAD-503, AIAD-505, AIAD-507).
+- Unchanged: the `state` table and its rules, the encrypted storage, `kind = 'oauth'`, the audit rows, the `access_ended` class, the log rules and the callback headers. The Notion tests of AIAD-384 stay and pass without a change in their expectations.
+
+**Jira with OAuth (REQ-097)**
+
+- After the callback, the API reads `GET https://api.atlassian.com/oauth/token/accessible-resources`. One site: the API stores `cloudId` and `baseUrl` (§5.0). More than one: `GET /api/admin/connectors/jira/sites` gives the dialog the ID and the address of each site, the Admin selects one in step 2, and `PUT /api/admin/connectors/jira` with `cloudId` stores it. The server accepts only a `cloudId` of that list and takes the address from the list, never from the request.
+- The connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…` (path prefix). `SOURCE_HOSTS["jira"]` gets `api.atlassian.com`. With an API token, the connector calls the site address as today.
+- Scopes: classic scopes for the platform API and three granular scopes for the Jira Software API (boards and sprints); ADR-009 Amendment 2026-12-17, item 3.
+- A source that stays paused for more than 90 days loses its Jira access. The card then says that the Admin must connect again.
+
+**HubSpot with OAuth (REQ-097)**
+
+- Scopes: `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read` (decision D6). The sync reads owners, companies and deals.
+- The agent tool `live_lookup_hubspot` reads a contact and its notes, emails, meetings and calls. It needs more scopes. For a tenant with an OAuth access it answers "The source is not available."
+- Private distribution: Code Invention adds the HubSpot account ID of each tenant to the allow-list of the app at onboarding (decision D3).
+
+**MOCO guided key (REQ-100)**
+
+- Frontend only. Step 1 asks for the account name and builds `<name>.mocoapp.com`. It shows three numbered steps with the MOCO menu names and a button that opens the MOCO account in a new tab. `POST /api/admin/connectors/moco/connect` does not change.
 
 ## 6. AI agent design
 
@@ -451,8 +548,9 @@ The shared proxy needs about 0.25 CPU / 256 MB. On the shared VM the memory limi
 - **Test before save (§5.2, REQ-089, REQ-095):** `connect` tests the new access in memory and saves it only after a pass. A failed test or a failed replacement keeps the old stored access. No response returns a secret.
 - **Audit of connector changes (§5.2, REQ-002):** every change of access, selection, pause state and every "Start now" writes one `admin_change` row to `app.audit_event`, with the action and the source only.
 - **OAuth `state` (§5.2, REQ-096, ADR-009 Amendment 2026-12-07):** the Notion callback accepts only a single-use `state` of the same session and tenant, not older than 10 minutes. Otherwise it saves nothing. A successful code exchange saves the tokens before the test of step 2: this is the one exception to "test before save". No log holds the `code` or the `state`.
+- **OAuth for each provider (§5.4, REQ-097, REQ-099, ADR-009 Amendment 2026-12-17; planned):** the rules of the line above apply to Asana, Jira and HubSpot through one shared module. The redirect goes to the fixed authorize URL of the provider table only. A `state` works only on the callback of its own source. AIAD asks for read scopes only, uses PKCE (S256) where the provider documents it, and never stores or logs the identity of the approving user. A Jira `cloudId` comes from the list of sites that the access covers, never from free input.
 - **Data protection:** TLS 1.2+ at the proxy; database only on the internal network; backups encrypted (age or GPG) before they leave the VM; disk encryption is IT Ops' choice for the VM; never-store list enforced in code (REQ-077).
-- **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: no free user-supplied URLs; the connector base URL is checked against a per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`; Notion and HubSpot use fixed API hosts), HTTPS and port 443 only, no IP literals, no private or link-local ranges.
+- **OWASP Top 10 (2021) controls:** A01 RLS + role dependencies + object ownership checks; A02 TLS, AES-GCM for credentials, hashed session IDs; A03 parameterised SQL, spec-to-SQL compiler with allowlists, sqlglot check for agent SQL, CSV formula escaping (REQ-025); A04 threat model per `risk:high` PR; A05 security headers (CSP without `unsafe-inline` scripts, HSTS, `X-Content-Type-Options`, `frame-ancestors 'none'`), no debug in images, minimal base images; A06 SBOM, Dependabot or `pip-audit`/`npm audit` in CI, no critical CVEs; A07 Entra + session rules; A08 signed webhooks, images by SHA, no `latest` tags; A09 audit log + structured logs + alerts; A10 SSRF: no free user-supplied URLs; the connector base URL is checked against a per-source domain allow-list (MOCO `*.mocoapp.com`, Jira `*.atlassian.net`; Notion and HubSpot use fixed API hosts; planned 2026-12-17, §5.3 and §5.4: Asana uses the fixed host `app.asana.com`, and Jira with an OAuth access uses the fixed host `api.atlassian.com` with the path prefix `/ex/jira/{cloudId}`, where the `cloudId` comes from the server-side site list and the whole value matches `^[0-9a-f-]{36}$`), HTTPS and port 443 only, no IP literals, no private or link-local ranges.
 - **Upload handling (REQ-046):** 20 MB app limit, type check by content (CSV, XLSX via `openpyxl` read-only, no macros), processed as data only (REQ-069), original deleted after mapping (OQ-33).
 - **Endpoint security review (REQ-064, OQ-38):** IT Operations reviews TLS, headers, open ports and paths, authentication on every route, SSH configuration (OQ-42) and the OWASP checklist results; high or critical findings block Gate 4.
 
@@ -493,6 +591,11 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Webhook replay entry (tenant, source, SHA-256 of the signed body, time; no payload content, no personal data) and the webhook path key of a tenant | AIAD | `app.webhook_delivery`, `app.tenant` (`webhook_key`) | nobody (system) | Entries deleted after 24 hours by the daily retention job (`app.purge_webhook_delivery()`); the key stays with the tenant |
 | Webhook secret of a tenant (sealed, AES-256-GCM; not personal data) | IT Operations | `app.webhook_secret` (`ciphertext`) | nobody (no role can read it; only `app.webhook_lookup` opens it for the API) | Until IT Operations replaces it |
 | Notion user who approves the OAuth access (`owner` in the token response: name, avatar, possibly email) | Notion | Not stored: the callback drops it in memory and never logs it | nobody | Not stored |
+| Asana user who approves the OAuth access (`data` in the token response: ID, name, email) (planned 2026-12-17, §5.3, §5.4) | Asana | Not stored: dropped in memory and never logged | nobody | Not stored |
+| Asana assignee (Asana user ID only; no name, no email) (planned 2026-12-17, REQ-098) | Asana | `raw.record` (task) | Management of the tenant (through curated views only; no view reads it now) | While the task is in a selected project; reconciliation removes it |
+| Asana project name (a business name, as in `core.project`), and the Asana workspace name and project names in the connect dialog (planned 2026-12-17, REQ-098) | Asana | `raw.record`, `core.project` (`name`); the workspace name and the list in the dialog are read live and not stored | Management; the Admin in the connect dialog and on the project mapping screen (REQ-017) | While the project is selected; reconciliation removes a deselected project |
+| Jira site name and avatar in the list of sites of an OAuth access (planned 2026-12-17, §5.4) | Atlassian | Not stored: AIAD keeps the site ID and the site address only (`app.connector.config`) | The Admin sees the site address in the connect dialog | Not stored |
+| PKCE code verifier of an OAuth sign-in (sealed; not personal data) (planned 2026-12-17, §5.4) | AIAD | `app.oauth_state` (`code_verifier`) | nobody (system) | As the OAuth `state` row: deleted at use, 10 minutes at most |
 | Chat questions and answers | User, AI | `agent` checkpointer tables, `app.chat_session` | The session owner only | 12 months after the last activity (`CHAT_RETENTION_DAYS`, daily job) |
 | Audit entries (user, input summary with question text, tool arguments and SQL, tool name, tokens, cost) | AIAD | `app.audit_event` | Management of the tenant: full; Admin without Management: metadata only, which includes the display name of the user (OQ-05) | 12 months (REQ-082) |
 | Model inputs (question text, tool results with names, hours and utilisation; TeamOS page text sent as embedding input) | AIAD → OpenAI EU project, EU data and inference residency (ADR-005 amendment, 2026-11-16; until then OpenAI API outside the EU) | Not stored by AIAD beyond the audit summary; provider call with `store=false` | The provider only | Not stored by the provider beyond abuse monitoring; `store=false` |
@@ -575,6 +678,8 @@ Names only, no values. **S** = secret. These become `deploy/.env.example` after 
 | `CREDENTIALS_ENCRYPTION_KEY` | S | Source credential encryption (also worker) |
 | `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_REDIRECT_URI` | | Notion public integration; URI `https://<environment host>/api/admin/connectors/teamos/oauth/callback` (also worker; ADR-009 Amendment 2026-12-07) |
 | `NOTION_OAUTH_CLIENT_SECRET` | S | Notion public integration secret (also worker) |
+| `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_REDIRECT_URI`, `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_REDIRECT_URI`, `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_REDIRECT_URI` | | The app of Code Invention at each provider; URI `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback` (also worker; ADR-009 Amendment 2026-12-17; planned) |
+| `ASANA_OAUTH_CLIENT_SECRET`, `JIRA_OAUTH_CLIENT_SECRET`, `HUBSPOT_OAUTH_CLIENT_SECRET` | S | Client secret of each app (also worker; planned) |
 | `UPLOAD_DIR`, `UPLOAD_MAX_BYTES` | | Upload volume path; 20 MB |
 | `AI_ANSWER_TIMEOUT_SECONDS`, `AI_SQL_TIMEOUT_MS`, `AI_SQL_ROW_CAP`, `AI_MAX_TOOL_CALLS` | | 30, 10000, 5000, 8 |
 | `AI_PROVIDER_TPM_LIMIT` | | Provider tokens-per-minute budget for the fair share; empty or unset turns the limiter off |
@@ -853,7 +958,10 @@ Every requirement in `docs/requirements.md` maps to the component, API or ADR th
 | REQ-094 | Standard dashboards after the first import | worker job `dashboards.seed`, SECURITY DEFINER function (§5.2) | `GET /api/admin/prebuilt-dashboards`, `POST …/retry` | ADR-003, ADR-007 |
 | REQ-095 | Manage a connected source | web Manage panel, api admin, `paused` flag, `app.sync_run` (§5.2) | `POST …/pause`, `POST …/resume`, `DELETE …/credentials`, `GET /api/admin/sync-runs` | ADR-007, ADR-009 |
 | REQ-096 | Notion OAuth (Should, stage 2) | api admin OAuth start and callback (§5.2) | `GET …/teamos/oauth/start`, `GET …/teamos/oauth/callback` | ADR-009 (Amendment 2026-12-07), ADR-004 |
-| REQ-097 | Jira and HubSpot OAuth (Could, deferred) | none in v1 (§5.2) | — | ADR-009 (Amendment 2026-12-07, item 9) |
+| REQ-097 | Jira and HubSpot OAuth (Should, proposed; no longer deferred since 2026-12-17) | shared OAuth module, Jira site discovery and path prefix, HubSpot scopes (§5.4) | `GET …/{source}/oauth/start`, `GET …/{source}/oauth/callback`, `GET …/jira/sites` | ADR-009 (Amendment 2026-12-17) |
+| REQ-098 | Asana source: projects and tasks (Should, proposed) | worker: `connectors/asana`, api admin, web Data sources page (§5.3) | `POST …/asana/connect`, `GET …/asana/workspaces`, `GET …/asana/projects`, `PUT /api/admin/connectors/asana` | ADR-007, ADR-009 |
+| REQ-099 | Asana OAuth (Should, proposed) | shared OAuth module, provider entry `asana` (§5.4) | `GET …/asana/oauth/start`, `GET …/asana/oauth/callback` | ADR-009 (Amendment 2026-12-17) |
+| REQ-100 | MOCO guided API key step (Should, proposed) | web connect dialog, step 1 for MOCO (§5.4) | `POST …/moco/connect` (not changed) | ADR-009 |
 
 ## 17. Endpoints and regions (REQ-079)
 
@@ -908,6 +1016,9 @@ The backup is encrypted with age before it leaves the VM (§8).
 | Jira Cloud, `*.atlassian.net` (per tenant base URL) | Unknown | Unknown |
 | Notion API, `api.notion.com` | Unknown | Unknown |
 | HubSpot API, `api.hubapi.com` | Unknown | Unknown |
+| Asana API and OAuth, `app.asana.com` (planned 2026-12-17, REQ-098, REQ-099) | Unknown | Unknown |
+| Atlassian OAuth and API gateway, `auth.atlassian.com` and `api.atlassian.com` (planned 2026-12-17, REQ-097) | Unknown | Unknown |
+| HubSpot OAuth, `app.hubspot.com` and the token host (planned 2026-12-17, REQ-097) | Unknown | Unknown |
 
 **Result for REQ-079 (status on 2026-12-10)**
 

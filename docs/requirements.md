@@ -2,7 +2,7 @@
 
 - **Source:** `docs/prd.md` (Draft, including section 7 Hosting from IT Operations, 2026-11-09, and the tenant change from the Tech Lead, 2026-11-10)
 - **Mode:** full. **Tracker:** markdown, project key `AIAD` (`docs/backlog/items/`)
-- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10, 2026-11-30 (MOCO scope, Management) and 2026-12-07 (Data sources page, Tech Lead). **Status:** for Gate 1 (Scope)
+- **Author:** product-analyst (Discovery), 2026-11-09, updated 2026-11-10, 2026-11-30 (MOCO scope, Management), 2026-12-07 (Data sources page, Tech Lead) and 2026-12-17 (Asana and sign-in connections, Tech Lead; main session). **Status:** for Gate 1 (Scope)
 - **Open questions:** `docs/open-questions.md` (OQ-xx references below)
 
 ## How to read this document
@@ -24,7 +24,7 @@
 
 | ID | Goal (PRD section 1) | Main requirements |
 | --- | --- | --- |
-| G1 | Unify company data: one model for clients, projects, people and teams | REQ-001 to REQ-018, REQ-087 to REQ-097 (setup of the sources in the app) |
+| G1 | Unify company data: one model for clients, projects, people and teams | REQ-001 to REQ-018, REQ-087 to REQ-100 (setup of the sources in the app) |
 | G2 | See profitability and capacity: revenue, budget burn, margin and utilization per person and team. **Partly deferred (MOCO scope, Management 2026-11-30):** revenue, budget burn, margin and utilization wait until the MOCO scope widens. Hours and billable ratio per person and team stay. | REQ-019, REQ-029 to REQ-032 |
 | G3 | Ask in plain language: sourced answers, charts and tables in seconds | REQ-035 to REQ-041, REQ-072, REQ-080 |
 | G4 | Let AI build the dashboard, with approval: nothing changes without the user's OK | REQ-042, REQ-043 |
@@ -35,7 +35,7 @@
 
 ### In scope (v1)
 - Three tenants: Code Invention, EW-Tec and futurebrains. Each tenant has its own connectors, credentials, data, users and Entra groups. Row-level security isolates each tenant (REQ-051, REQ-066).
-- Connectors for MOCO, Jira, TeamOS and HubSpot with a 24-month backfill and incremental sync (4.1). Webhooks (4.2, Could).
+- Connectors for MOCO, Jira, TeamOS and HubSpot with a 24-month backfill and incremental sync (4.1). Webhooks (4.2, Could). Asana is a fifth source since 2026-12-17: its projects and tasks only (REQ-098, Tech Lead 2026-12-17).
 - CSV/XLSX uploads for tools that AIAD cannot connect to (4.9).
 - One canonical data model, a cross-system client and project registry, and approved metric definitions (4.3).
 - A knowledge index with hybrid semantic search (4.4).
@@ -43,20 +43,21 @@
 - An AI assistant that answers questions (4.6) and proposes widgets for approval (4.7, Should).
 - Microsoft Entra ID login, roles, row-level security and an audit log (4.10).
 - Admin area, sync status, production deployment and documentation (4.11).
-- A "Data sources" page (Tech Lead decision, 2026-12-07): the Admin of each tenant connects, tests and configures each source in the app and starts its first import. The Admin needs no browser console and no IT Operations step. Access methods come in stages: API keys first, Notion OAuth next, Jira and HubSpot OAuth later (REQ-087 to REQ-097).
+- A "Data sources" page (Tech Lead decision, 2026-12-07): the Admin of each tenant connects, tests and configures each source in the app and starts its first import. The Admin needs no browser console and no IT Operations step. Access methods come in stages: API keys first, Notion OAuth next, Jira and HubSpot OAuth later (REQ-087 to REQ-097). Since 2026-12-17 each source connects with the easiest method that its provider has: a sign-in (OAuth) for TeamOS, Asana, Jira and HubSpot, and a guided API key step for MOCO (REQ-096 to REQ-100).
 
 ### Decided after Sprint 1
 - Extended sources on the same connector contract: Claude usage and cost, GitHub activity (4.8, Could). The Tech Lead decides. Requirements REQ-044 and REQ-045 stay listed as Could.
 
 ### Out of scope
 - Writing data back to MOCO, Jira or Notion.
-- Connectors other than MOCO, Jira, TeamOS, HubSpot, Claude and GitHub (for example Microsoft 365 or banks). Other data comes in only through uploads.
+- Connectors other than MOCO, Jira, TeamOS, HubSpot, Asana, Claude and GitHub (for example Microsoft 365 or banks). Other data comes in only through uploads.
 - Employee access and the "My overview" page (V2). Activation of the team lead or client roles (they are designed only, REQ-054).
 - Weekly summaries, alerts to business users, finance data and bank data.
 - Teams or other chat interfaces. The CI Assistant never accesses AIAD data.
 - AI memory across sessions. Dedicated AI tracing tools such as Langfuse (optional after v1).
-- Per-user logins to MOCO, Jira or Notion (product phase). An OAuth connection on the Data sources page (REQ-096, REQ-097) is not a per-user login: an Admin approves it once for the tenant, and the connectors use it for the whole tenant.
-- Jira and HubSpot OAuth in v1: deferred to a later stage (REQ-097, Tech Lead 2026-12-07).
+- Per-user logins to MOCO, Jira or Notion (product phase). An OAuth connection on the Data sources page (REQ-096, REQ-097, REQ-099) is not a per-user login: an Admin approves it once for the tenant, and the connectors use it for the whole tenant.
+- Asana tasks and Asana people in the shared model, an Asana metric, an Asana dashboard widget, an Asana section in Client 360, an Asana live lookup for the AI agent, Asana text in the knowledge index and Asana webhooks. They wait until a tenant says how it works in Asana (REQ-098 notes, Tech Lead 2026-12-17). (Until 2026-12-17 this line listed Jira and HubSpot OAuth, which are no longer deferred: REQ-097.)
+- A connection broker of a third party, a dialog that asks for the password of a source, and a listing in the app directory of a provider (Tech Lead 2026-12-17).
 - Self-service tenant onboarding and billing. The delivery team sets up all three tenants manually (REQ-051, REQ-085). The Admin of a tenant connects the sources of that tenant in the app (REQ-089, Tech Lead 2026-12-07).
 - Mobile layouts, pivot tables, PDF export and penetration testing.
 - CI and delivery tooling details (workflows, runners, SBOM). The engineering standards and the Architecture phase cover them.
@@ -86,7 +87,7 @@ These requirements depend on the excluded MOCO areas or on the deferred metrics.
 | REQ-032 | Flag projects at risk with configurable thresholds | Partial | The two budget burn rules and the margin rule. |
 | REQ-053 | Restrict the Admin role to configuration only | Partial | The criterion on internal cost rates. |
 
-No requirement is deferred in full for the MOCO scope. REQ-097 (Jira and HubSpot OAuth) is deferred in full for another reason: the Tech Lead put it in a later stage on 2026-12-07. No requirement is withdrawn.
+No requirement is deferred in full for the MOCO scope. REQ-097 (Jira and HubSpot OAuth) was deferred in full from 2026-12-07 to 2026-12-17; the Tech Lead ended the deferral on 2026-12-17. No requirement is deferred in full now. No requirement is withdrawn.
 
 ### Not decided yet (PRD section 3; no requirement until decided)
 - Offers and resource planning data.
@@ -148,10 +149,10 @@ Management (the COO) approves metric definitions and does UAT for Code Invention
 | Access control and audit | AIAD-10 | 4.10, 3, A.2 | Must | REQ-050 to REQ-056, REQ-085 |
 | Admin area, operations and documentation | AIAD-11 | 4.11 | Must | REQ-057 to REQ-065 |
 | Non-functional requirements | AIAD-12 | 5, 6, 7 | Must | REQ-066 to REQ-084 |
-| Data sources: connector setup by the Admin in the app | AIAD-363 | 4.1, 4.11 | Must | REQ-087 to REQ-097 |
+| Data sources: connector setup by the Admin in the app | AIAD-363 | 4.1, 4.11 | Must | REQ-087 to REQ-100 |
 
-Totals: 97 requirements (78 user stories, 19 non-functional). Must 88, Should 3, Could 6.
-Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 1 (REQ-097, OAuth stage 3, Tech Lead 2026-12-07). Withdrawn: 0.
+Totals: 100 requirements (81 user stories, 19 non-functional). Must 88, Should 7, Could 5. The priority "Should" of REQ-097 to REQ-100 is proposed (OQ-59).
+Partly deferred (MOCO scope, Management 2026-11-30): 8. Deferred in full: 0 (REQ-097 was deferred from 2026-12-07 to 2026-12-17). Withdrawn: 0.
 
 ## Epic: Source connectors, backfill and polling (AIAD-1)
 
@@ -174,6 +175,7 @@ PRD feature 4.1. Priority: Must. Keep MOCO, Jira, TeamOS and HubSpot data curren
 
 - **Tracker:** AIAD-14 · **Priority:** Must · **PRD:** 4.1, 6 · **Labels:** backend, risk:high
 - **Changed 2026-12-07 (Tech Lead, relayed by the main session):** A non-technical Admin connects every source in the app, on the Data sources page (REQ-087 to REQ-095). No step needs the browser console or IT Operations. Two new criteria: the in-app path, and the audit of connector changes. The test result texts are in REQ-090.
+- **Changed 2026-12-17 (decision D2, OQ-58; the Tech Lead's merge of the specification PR records it):** A dedicated read-only credential stays the rule where the provider has one: an API key or a token of a read-only service user. Two cases have a credential that is not read-only by itself. (1) A sign-in ("Connect with <provider>", REQ-096, REQ-097, REQ-099) can use an admin account that stays in the company, when the company has no service user. (2) An Asana personal access token has all the rights of its user (REQ-098). For a sign-in, two controls keep the access read-only: the sign-in asks for read scopes only, and each connector client sends GET requests only (the fourth criterion, REQ-067). An Asana personal access token has no scopes, so for it only one control applies: the connector client sends GET requests only. AIAD never uses an access to create, change or delete source data.
 - **Story:** As an Admin, I want to connect my tenant's MOCO, Jira, TeamOS and HubSpot accounts with dedicated read-only credentials, so that AIAD reads only in-scope data and never uses the admin-level keys of other tools.
 
 **Acceptance criteria**
@@ -1304,16 +1306,19 @@ PRD sections 5, 6 and 7. Priority: Must. Measurable security, tenant isolation, 
 
 **Notes:** Added on 2026-11-30 from the Management decision on the MOCO scope (input through the Tech Lead). The excluded areas are listed in REQ-003. **Changed 2026-11-30 (Tech Lead, OQ-47):** (a) No Admin screen in v1. The delivery team changes the config with the `aiad moco-areas` CLI through a reviewed `risk:high` change, after a Management decision. (b) "Off" is only the current state; later the project needs all MOCO data. Switching an area off stops the fetch and deletes nothing. The earlier criterion "the nightly reconciliation removes the stored records of a switched-off area" is removed. For these records, this Tech Lead decision takes priority over the minimization rule of REQ-077.
 
-**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (tenant onboarding, without a checklist since 2026-12-16) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
+**Data sources page (Tech Lead decision, 2026-12-07, relayed by the main session).** A non-technical Admin sets up the connectors of the tenant in the app. The Admin never uses the browser console and never needs IT Operations for this. REQ-087 to REQ-097 describe the page, the guided connect dialog and the steps after the first import. They belong to the epic "Data sources: connector setup by the Admin in the app" (AIAD-363). The access methods come in stages: the API key path first (REQ-089), Notion OAuth next (REQ-096), Jira and HubSpot OAuth later (REQ-097, deferred until 2026-12-17; see the paragraph under the table). These existing requirements apply and are not repeated: REQ-002 (read-only access, encrypted storage, tenant scope, audit of connector changes), REQ-007 (backfill with resume), REQ-010 (Jira projects, TAL), REQ-011 and REQ-012 (quota share and job priority), REQ-053 (the Admin sees no business data), REQ-058 (run history), REQ-068 (tokens stay on the server, CSRF), REQ-070 (no secrets in logs), REQ-076 (accessibility), REQ-085 (tenant onboarding, without a checklist since 2026-12-16) and REQ-086 (MOCO areas). Design: board 10, template C (Admin platform, Settings → Integrations), the dialog, badge, toast and card components of board 05 and the loading, empty and error states of board 06.
 
 Access and choices per source (the examples are synthetic):
 
 | Source | Step 1: access with an API key (stage 1) | OAuth | Step 3: what to sync |
 | --- | --- | --- | --- |
-| MOCO | Account address (for example `example.mocoapp.com`) and an API key. The help text recommends an account API key with read-only access. | None: the MOCO API documents API keys only (REQ-089 notes). | Nothing to choose. The MOCO areas come from REQ-086. |
+| MOCO | Account address (for example `example.mocoapp.com`) and an API key. The help text recommends an account API key with read-only access. Since 2026-12-17: the account name only and three guided steps (REQ-100). | None: the MOCO API documents API keys only (REQ-089 notes). | Nothing to choose. The MOCO areas come from REQ-086. |
 | TeamOS (Notion) | The secret of a Notion internal integration that has read access only. | Stage 2: "Connect with Notion" (REQ-096). | The projects database, from a list or from a pasted Notion link (REQ-091). |
-| Jira | Site address (for example `example.atlassian.net`), the email of the AIAD service user and its API token. | Stage 3, later (REQ-097). | The Jira projects, from the list (REQ-010). |
-| HubSpot | The access token of a HubSpot private app with read scopes for companies, deals and owners. | Stage 3, later (REQ-097). | Nothing to choose (REQ-006). |
+| Jira | Site address (for example `example.atlassian.net`), the email of the AIAD service user and its API token. | "Connect with Jira" (REQ-097; stage 3 until 2026-12-17). AIAD finds the site. | The Jira projects, from the list (REQ-010). |
+| Asana (since 2026-12-17) | An Asana personal access token. The help text says that the token has all the rights of its user and that "Connect with Asana" is the better way (REQ-098). | "Connect with Asana" (REQ-099). AIAD finds the workspace. | The workspace, when the account has more than one, and the Asana projects, from the list (REQ-098). |
+| HubSpot | The access token of a HubSpot private app with read scopes for companies, deals and owners. | "Connect with HubSpot" (REQ-097; stage 3 until 2026-12-17). | Nothing to choose (REQ-006). |
+
+**Asana and the connection rule (Tech Lead decision, 2026-12-17, main session).** The Tech Lead asked for two things on 2026-12-16 and 2026-12-17. (1) Asana is a data source in AIAD, because the EW-Tec tenant will probably use it. It works in the same way as the other sources (REQ-098). No information on how a tenant uses Asana is available now, so the first scope is small: connect, import projects and tasks, keep them current, and link Asana projects to clients. (2) Each source connects in the easiest way that its provider has. The rule for step 1 of the connect dialog: **OAuth first** ("Connect with <provider>") for each source whose provider has OAuth and whose environment has the app settings; **the API key second** ("Use an API key instead"), for an environment without app settings and for a company that blocks third-party apps; **a guided key** for a source without OAuth (MOCO, REQ-100). After the sign-in, AIAD finds what it can (the Asana workspace, the Jira site) and asks only for what it cannot find. REQ-097 (Jira and HubSpot OAuth) is no longer deferred. REQ-098 to REQ-100 are new. One shared OAuth module serves all providers (ADR-009 Amendment 2026-12-17). The research, the provider facts, the rejected ways (MCP, a connection broker, a password dialog) and the decisions D1 to D6 are in `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md`; the Tech Lead approved it on 2026-12-17 (OQ-58).
 
 ### REQ-087: Open the Data sources page from the sidebar
 
@@ -1357,6 +1362,8 @@ Access and choices per source (the examples are synthetic):
 
 **Changed 2026-12-16 (Tech Lead, page review):** The page gets a new design with less text. Each card shows the logo of its product (TeamOS shows the Notion logo), the counts as figures and one line with the last sync. The result line of the first import moves from the card to "Manage" (REQ-093). The status is a dot and a word; the earlier status icon is removed. The connect dialog shows the logo, the title "Connect <source>", the line "Step <n> of 4: <step>" and a progress bar with one segment for each step; the name of the dialog for a screen reader keeps the step (REQ-089). The title of a dialog shows the focus ring only when the last input was a key (REQ-076, AIAD-418).
 
+**Changed 2026-12-17 (Tech Lead, main session):** The page also shows a card for Asana (REQ-098). The order of the cards is MOCO, TeamOS, Jira, Asana, HubSpot.
+
 ### REQ-089: Connect a data source with an API key in a guided dialog
 
 - **Tracker:** AIAD-366 · **Priority:** Must · **PRD:** 4.1, 4.11 · **Labels:** frontend, backend, risk:high
@@ -1376,6 +1383,8 @@ Access and choices per source (the examples are synthetic):
 - Given a keyboard user, when the user works through the steps, then the focus moves to the heading of each new step, Escape closes the dialog (after a confirmation when values are not saved), and the focus goes back to the card (REQ-076).
 
 **Notes:** **MOCO has API keys only (checked 2026-12-07).** The public MOCO API documentation lists a user API key, an account API key ("with either read-only or full access on all endpoints") and a session endpoint that returns a user API key. It does not mention OAuth: https://everii-group.github.io/mocoapp-api-docs/authentication. REQ-002 asks for read-only access, so the MOCO help text recommends an account API key with read-only access. The secret never goes back to the browser after it is saved (REQ-002). Steps 2 to 4: REQ-090 to REQ-092.
+
+**Changed 2026-12-17 (Tech Lead, main session):** Step 1 follows the connection rule of 2026-12-17 (section "Data sources page" above). The third criterion also applies to Asana (REQ-099) and to Jira and HubSpot (REQ-097, no longer deferred). An environment without the app settings of a provider shows the API key fields only. Asana has one field on the API key path, the personal access token (REQ-098). The MOCO fields change: the Admin types the account name only (REQ-100).
 
 ### REQ-090: Test the connection and explain the result in plain language
 
@@ -1415,6 +1424,8 @@ Access and choices per source (the examples are synthetic):
 - Given a connected source whose selection the Admin changes later (REQ-095), when the change makes the reconciliation remove data (REQ-009), then the dialog says before it saves which data AIAD removes (for example "AIAD removes the TeamOS projects of the old database at the next reconciliation.") and saves only after the Admin confirms.
 
 **Notes:** The TeamOS list needs a new Admin API endpoint that returns the databases that the stored TeamOS access can see (title, parent page title and ID only), for the tenant of the Admin only, like `GET /api/admin/connectors/jira/projects`. It skips every database under a page on the excluded-pages list (REQ-057) and shows nothing of it (AIAD-371). The validation of AIAD-349 comes first. The mass-delete guard for the reconciliation is not part of this requirement: AIAD-351 builds the guard and AIAD-352 the confirmation API (REQ-009, REQ-095).
+
+**Changed 2026-12-17 (Tech Lead, main session):** Step 3 for Asana shows the workspace and the Asana project list (REQ-098). The last criterion (the confirm step before a change that removes data) applies to Asana in the same way.
 
 ### REQ-092: Schedule the first import in quiet hours or start it now
 
@@ -1492,6 +1503,8 @@ Access and choices per source (the examples are synthetic):
 
 **Changed 2026-12-16 (Tech Lead, page review):** "Change what to sync" opened an empty step for MOCO and HubSpot ("There is nothing to choose"). "Manage" does not offer the action for these two sources. "Remove access" is the last action of the panel, apart from the other actions, and its confirmation has a danger button. "Manage" also shows the end time and the counts of the first import (REQ-093).
 
+**Changed 2026-12-17 (Tech Lead, main session):** "Change what to sync" also shows for Asana (REQ-098). For a source with an OAuth access, "Remove access" and "Replace access" also end the access at the provider when the provider has a way to do so (ADR-009 Amendment 2026-12-17, item 10).
+
 **Notes:** "Manage" shows no MOCO area control (REQ-086). The mass-delete guard itself is AIAD-351 and its admin API AIAD-352; the "Confirm the cleanup" criteria were added by the Tech Lead 2026-12-07 via main session (Q4 a), so that an Admin confirms a stopped cleanup in the app.
 
 ### REQ-096: Connect TeamOS with Notion OAuth
@@ -1515,22 +1528,99 @@ Access and choices per source (the examples are synthetic):
 
 **Notes:** PRD Appendix A.2 lists the Notion public integration under "Installable connector apps (product phase)". The Tech Lead moved it into v1 as stage 2 on 2026-12-07 (OQ-56 a). The Tech Lead adds a dated note to PRD 4.11 and A.2; the planning PR of 2026-12-07 has the text. The client ID, the client secret and the return address of each environment are app secrets (ADR-009) that IT Operations sets once per environment, not per tenant.
 
+**Changed 2026-12-17 (Tech Lead, main session):** The Notion sign-in moves into the shared OAuth module (ADR-009 Amendment 2026-12-17). Nothing changes for a tenant: the address of the return path, the stored access and the texts stay. New criterion: given a tenant that connected TeamOS with Notion OAuth before the change, when the shared module is live, then the sync, the test and "Manage" work with the stored access, and the Admin does not sign in again.
+
 ### REQ-097: Connect Jira and HubSpot with OAuth
 
-- **Tracker:** AIAD-362 · **Priority:** Could (OQ-56 a, Tech Lead 2026-12-07 via main session) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
-- **Status:** Deferred (stage 3). **Reason:** Tech Lead decision, 2026-12-07: "Jira and HubSpot OAuth come later". Not part of the v1 acceptance until the decision changes. Until then, Jira and HubSpot use the API key path (REQ-089).
+- **Tracker:** AIAD-362 · **Priority:** Should (proposed 2026-12-17, OQ-59; Could until then, OQ-56 a) · **PRD:** 4.1, A.2 (product phase: Atlassian OAuth app, HubSpot public app) · **Labels:** backend, frontend, risk:high
 - **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
-- **Depends on:** the ADR-009 amendment of REQ-096, an Atlassian OAuth 2.0 app and a HubSpot public app (OQ-57).
+- **Depends on:** ADR-009 Amendment 2026-12-17 (shared OAuth module), an Atlassian OAuth 2.0 (3LO) app (AIAD-506) and a HubSpot app (AIAD-504) with their client ID and secret in the app secrets of each environment (OQ-57). The build of the shared module starts only after the amendment is approved.
 - **Story:** As an Admin, I want to connect Jira and HubSpot when I sign in to the provider, so that I do not create and copy tokens.
 
 **Acceptance criteria**
 
-- Given step 1 for Jira or HubSpot with OAuth in this release, when the dialog shows it, then it offers "Connect with Jira" or "Connect with HubSpot" first and "Use an API key instead".
-- Given the request from AIAD to the provider, when AIAD asks for scopes, then it asks only for the read scopes that REQ-004 or REQ-006 needs.
-- Given the provider sign-in, when the provider asks for an account, then the help text tells the Admin to sign in as the AIAD service user of the tenant (OQ-52 a, Tech Lead 2026-12-07 via main session).
+- Given step 1 for Jira or HubSpot in an environment that has the app settings of the provider, when the dialog shows it, then it offers "Connect with Jira" or "Connect with HubSpot" first and "Use an API key instead". Given an environment without these settings, when the dialog shows step 1, then it shows the API key fields only.
+- Given the request from AIAD to the provider, when AIAD asks for scopes, then it asks only for the read scopes that the sync of REQ-004 or REQ-006 needs. For HubSpot these are the scopes for owners, companies and deals (decision D6, OQ-58).
+- Given the provider sign-in, when the dialog shows the sign-in button, then the help text says: "Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company." (decision D2, OQ-58; it replaces the "service user only" text of OQ-52 a).
 - Given the Jira or HubSpot OAuth path, when it runs, then the state, storage, stop and token-end criteria of REQ-096 apply in the same way.
+- Given an approved Jira sign-in that covers one Jira site, when the Admin returns to the dialog, then AIAD uses that site and shows its address. The Admin types no site address, no email and no token.
+- Given an approved Jira sign-in that covers two or more Jira sites, when the Admin returns to the dialog, then step 2 asks the Admin to select one site before the test runs.
+- Given a Jira source with an OAuth access, when the sync runs, then it brings the same data as with an API token: issues, status changes, sprints and the selected projects (REQ-004, REQ-010).
+- Given a Jira source with an OAuth access, when the AI agent calls the Jira live lookup, then the lookup answers as with an API token (REQ-039).
+- Given step 1 for Jira, when the dialog shows the sign-in button, then the help text says that the Atlassian page shows a note that Atlassian did not review the app.
+- Given a Jira access that AIAD did not use for 90 days (for example a paused source), when the next run starts, then the card shows "Sync failed" with the text "The Jira access ended. Connect Jira again."
+- Given step 1 for HubSpot, when the dialog shows the sign-in button, then the help text names the HubSpot role that the Admin needs (super admin, or a user with "HubSpot Marketplace access").
+- Given a HubSpot source with an OAuth access, when the AI agent calls the HubSpot live lookup, then the lookup answers "The source is not available." (decision D6, OQ-58).
+- Given an access token that the provider ends after 30 or 60 minutes, when a sync, a first import, a connection test or a list in the dialog needs the access, then AIAD gets a new token without an action of the Admin. A first import that runs longer than the life of one token finishes.
 
-**Notes:** An OAuth token of Jira or HubSpot acts as the person who approves it. REQ-002 asks for dedicated read-only service accounts, so the Admin signs in as the service user (OQ-52).
+**Notes:** An OAuth token of Jira or HubSpot acts as the person who approves it. The connection has read scopes only, so it has fewer rights than an API token of the same person (a Jira API token and an Asana personal access token have all the rights of their user). A service user at Jira is a paid seat, so the help text allows an admin account that stays in the company (decision D2). HubSpot distribution: private, with the HubSpot account ID of each tenant on the allow-list of the app (decision D3, OQ-58). The agent lookup of HubSpot contacts, notes and emails needs more scopes, which give access to personal data of contacts; AIAD adds them only if a tenant needs the lookup, and each tenant then approves again (decision D6).
+
+**Changed 2026-12-17 (Tech Lead, main session):** The requirement is no longer deferred (decision D4 of the design document, OQ-58). Its **Status** line ("Deferred (stage 3)", Tech Lead 2026-12-07) is removed. The criteria for the site choice, the Jira data, the Jira live lookup, the two help texts, the 90 days, the HubSpot role, the HubSpot lookup answer and the token life are new. Jira and HubSpot use the shared OAuth module of ADR-009 Amendment 2026-12-17.
+
+### REQ-098: Connect Asana and sync its projects and tasks
+
+- **Tracker:** AIAD-488 · **Priority:** Should (proposed, OQ-59) · **PRD:** 4.1, 4.11 (Asana is not in the PRD: Tech Lead decision 2026-12-17; the Tech Lead adds a dated PRD note, as for OQ-56) · **Labels:** backend, frontend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin of a company that works in Asana, I want to connect Asana on the Data sources page in the same way as the other sources, so that AIAD holds the Asana projects of my company and I can link them to clients.
+
+**Acceptance criteria**
+
+- Given the Data sources page, when an Admin opens it, then it shows a card "Asana" between Jira and HubSpot, with the Asana logo, the kind "Work management" and, without saved access, the line "Imports projects and tasks." The card has the states, the counts (projects and tasks) and the actions of REQ-088.
+- Given step 1 for Asana on the API key path, when the dialog shows it, then it shows one field, the Asana personal access token, and the help text says where the Admin creates the token, that the token has all the rights of its user, and that "Connect with Asana" is the better way when it is available (REQ-089, REQ-099).
+- Given Asana access from step 1, when the test runs, then AIAD checks that Asana accepts the access and that the access can read projects and tasks, and the result uses the failure classes and the message rules of REQ-090 (for example "Asana accepted the access. AIAD can read projects and tasks.").
+- Given a passed test and an account with one Asana workspace, when step 3 opens, then AIAD uses that workspace and shows its name. Given an account with two or more workspaces, when step 3 opens, then the Admin selects one workspace first.
+- Given a workspace, when step 3 lists the projects, then it lists the projects of the workspace that are not archived, by name, with a "Select all" control and a search field for more than 10 projects, and "Next" needs at least one selected project.
+- Given the first import, when it runs, then AIAD imports the selected projects, each open task in them and each task in them that was completed in the last 24 months (REQ-007).
+- Given a connected Asana source, when the hourly sync runs, then AIAD updates the projects and the tasks that changed in the selected projects (REQ-008).
+- Given a task that is in two or more selected projects, when AIAD stores it, then AIAD keeps one record of the task, and the record lists each selected project of the task. A project that is not selected is not in the record.
+- Given the nightly reconciliation, when a task left all selected projects, was deleted in Asana, or belongs only to a project that the Admin deselected, then AIAD removes it, and the mass-delete guard applies (REQ-009, REQ-095).
+- Given a stored Asana project, when AIAD stores it, then the record holds only the ID, the name, the archived flag, the start date, the due date and the created and modified times.
+- Given a stored Asana task, when AIAD stores it, then the record holds only the ID, the IDs of its selected projects with the section name in each of them, the assignee ID, the subtype (task, milestone or approval), the completed flag and time, the created and modified times and the due date.
+- Given any Asana response, when AIAD stores a record, then it stores no task name, no description, no comment, no attachment, no custom field, no subtask, no project notes, no project member, and no name or email of an Asana user (REQ-077).
+- Given the Asana connector, when it runs, then it sends GET requests only, and only to `app.asana.com` (REQ-002, REQ-067).
+- Given imported Asana projects, when an Admin opens the project mapping screen, then the Asana projects show with the source name "Asana", and the link suggestions of REQ-017 include them.
+- Given a tenant with Asana tasks, when AIAD computes delivery health, the at-risk flags and every other figure that comes from Jira issues, then no figure changes because of an Asana task.
+- Given a connected Asana source, when the Admin selects "Manage", then "Change what to sync" shows step 3 with the current selection, and a change that removes data needs the confirm step of REQ-091 (REQ-095).
+- Given the Asana sync, when it runs, then it stays inside the quota rule of REQ-011.
+
+**Notes:** Asana tasks stay stored records in this requirement (`raw.record`), as the HubSpot companies and deals are today. They do not go into the shared issue table, because the Jira delivery figures read every row of that table without a source filter, and because the meaning of an Asana task (status from sections or from completion, the project of a task with several projects, assignees as people) depends on how a tenant works in Asana. Not part of this requirement: Asana tasks and people in the shared model, an Asana metric and dashboard widget, an Asana section in Client 360, an Asana live lookup for the AI agent (the connector answers "not available"), Asana text in the knowledge index, and Asana webhooks (decision D1, OQ-58). A later package first limits the Jira figures to Jira data or gives Asana its own table, then defines the Asana metric. The assignee is an Asana user ID only (PII inventory, `docs/architecture.md` §9). A tenant has one Asana workspace. Design: `docs/architecture.md` §5.3.
+
+### REQ-099: Connect Asana with OAuth
+
+- **Tracker:** AIAD-489 · **Priority:** Should (proposed, OQ-59) · **PRD:** 4.1, 4.11 (Tech Lead decision 2026-12-17; PRD note as for REQ-098) · **Labels:** backend, frontend, risk:high
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Depends on:** ADR-009 Amendment 2026-12-17 (shared OAuth module) and a registered Asana app with its client ID and secret in the app secrets of each environment (AIAD-502). The build of the shared module starts only after the amendment is approved.
+- **Story:** As an Admin, I want to connect Asana when I sign in to Asana and approve the access, so that I do not create and copy a token.
+
+**Acceptance criteria**
+
+- Given step 1 for Asana in an environment that has the Asana app settings, when the dialog shows it, then it offers "Connect with Asana" first and "Use an API key instead". Given an environment without these settings, when the dialog shows step 1, then it shows the token field only.
+- Given the request from AIAD to Asana, when AIAD asks for scopes, then it asks for `workspaces:read`, `projects:read` and `tasks:read` only. It asks for no write scope and no scope for user details (REQ-002, REQ-067).
+- Given "Connect with Asana", when the Admin signs in and approves the access, then Asana sends the Admin back to step 2 of the same dialog, and the test runs (REQ-090). The Admin types no token and no address, and AIAD finds the workspace (REQ-098).
+- Given the Asana OAuth path, when it runs, then the state, storage, stop and token-end criteria of REQ-096 apply in the same way. When the access ended, the card says "The Asana access ended. Connect Asana again."
+- Given a return from Asana with an error (for example a company that blocks the app), when AIAD receives it, then AIAD saves nothing, step 1 says that the connection did not work and that AIAD saved nothing, and "Use an API key instead" stays available.
+- Given an Asana access token, which lives for one hour, when a sync, a first import, a connection test or a list in the dialog needs the access, then AIAD gets a new token without an action of the Admin. A first import that runs longer than one hour finishes, and a connection test one hour or more after the sign-in passes.
+- Given the sign-in button, when the dialog shows it, then the help text says: "Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company." (decision D2, OQ-58).
+- Given the request from AIAD to Asana, when AIAD starts the sign-in, then it uses PKCE with the S256 method (decision D5, ADR-009 Amendment 2026-12-17).
+
+**Notes:** Code Invention registers one Asana app in the Asana developer console, with the distribution "Any workspace". Asana does no review for this. An Enterprise admin of a company can block or approve apps; the API key path is the fallback. The OAuth connection has the three read scopes only, so it is safer than a personal access token.
+
+### REQ-100: Connect MOCO with a guided API key step
+
+- **Tracker:** AIAD-490 · **Priority:** Should (proposed, OQ-59) · **PRD:** 4.1, 4.11 · **Labels:** frontend, risk:low
+- **Epic:** Data sources: connector setup by the Admin in the app (AIAD-363)
+- **Story:** As an Admin without technical training, I want the MOCO step to ask for my account name only and to show me where the key is, so that I connect MOCO without help.
+
+**Acceptance criteria**
+
+- Given step 1 for MOCO, when the dialog shows it, then it asks for the account name in one field, shows `.mocoapp.com` after the field, and gives an example (`example`). The dialog shows no field for a full address.
+- Given an Admin who pastes a full address (for example `example.mocoapp.com` or `https://example.mocoapp.com/`), when the Admin leaves the field, then the field keeps the account name only.
+- Given step 1 for MOCO, when the dialog shows it, then it shows three numbered steps with the menu names of MOCO: open "Settings > Extensions > API & Webhooks" in MOCO, create an account API key with read-only access, and paste the key in the field below.
+- Given a valid account name, when the Admin selects "Open MOCO", then the MOCO account of that name opens in a new browser tab, and the name of the button says that a new tab opens. Given an empty or wrong account name, when the dialog shows the button, then the button is not available.
+- Given an account name of the wrong form or an empty key, when the Admin selects "Next", then the dialog shows a plain-language message next to the field and stays on step 1 (REQ-089).
+- Given valid values, when the Admin selects "Next", then the test of REQ-090 runs, and steps 2 to 4 do not change.
+
+**Notes:** MOCO gives no OAuth for its REST API: the API accepts API keys only (MOCO API documentation, checked 2026-12-07 and 2026-12-17). The MOCO MCP server is no way to import data (design document, section 3.2). A dialog that asks for the MOCO email and password is rejected: AIAD must not handle a password. The API of AIAD does not change: the page builds the address from the account name. The button opens the start page of the MOCO account; a direct link to the API page follows only after a person confirms in a MOCO account that the link is stable. Follow-up outside the code: the Tech Lead can ask MOCO if OAuth for the REST API is planned.
 
 ## Success criteria (PRD section 10) to requirements
 
@@ -1576,3 +1666,4 @@ Each criterion must be true for all three tenants: Code Invention, EW-Tec and fu
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the Data sources page gets a new design with less text. REQ-088: logo, product kind, counts as figures, status as dot and word, one line for a source without access; change note. REQ-093: the result line of the first import moves from the card to "Manage". REQ-094: no "ready" notice on a later visit. REQ-095: "Change what to sync" only for TeamOS and Jira, "Last error" only after a failed run; change note. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): REQ-057: the excluded-pages list moves from its own page into a dialog on the TeamOS card of the Data sources page; the criteria name the card, the Notion link and the rows without ID and title. | main session |
 | 2026-12-16 | Tech Lead 2026-12-16 (page review, main session): the onboarding checklist, its page and its gate are removed. REQ-085: the checklist criteria are replaced and a change note is added. REQ-088: "Connect" is available with no checklist. REQ-051, the rollout section and the Data sources epic criterion follow. | main session |
+| 2026-12-17 | Tech Lead 2026-12-16 and 2026-12-17 (main session): Asana is a data source, and each source connects in the easiest way that its provider has. The Tech Lead approved the design document `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md` on 2026-12-17 ("start implementing the attached plan"); its decisions D1 to D6 follow the recommendations (OQ-58). New: REQ-098 (Asana source: projects and tasks, AIAD-488), REQ-099 (Asana OAuth, AIAD-489) and REQ-100 (MOCO guided key, AIAD-490). REQ-097 is no longer deferred, with new criteria for the Jira site, the Jira live lookup, the help texts, the HubSpot scopes and the token life. Change notes on REQ-088 (Asana card, card order), REQ-089 (connection rule), REQ-091 and REQ-095 (Asana choice, access ended at the provider) and REQ-096 (shared module, no change for a tenant). Scope, goals, epics and totals updated. The priority "Should" of REQ-097 to REQ-100 is proposed (OQ-59). ADR-009 gets the Amendment 2026-12-17. The PRD is not changed: the Tech Lead owns `docs/prd.md` and adds the dated note. Review of PR 429: REQ-002 has a change note for decision D2 (the credential of a sign-in or of an Asana token is not read-only by itself; read scopes and the GET-only client keep the access read-only). | main session |
