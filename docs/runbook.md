@@ -97,7 +97,7 @@ Each run reads the allowlist from the commit it deploys. Dev reads it at `develo
 
 The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". AIAD-292 accepted no CVE.
 
-Accepted findings on 2026-12-17 (Tech Lead decision, AIAD-512): CVE-2026-151128 and CVE-2026-151129 in `perl-base` of the `api` image, up to and including 2026-12-31. Debian has no fixed package for trixie (Debian bug 1157740), and the pinned base image digest is the newest one. The `api` and `worker` containers run Python only and start no Perl process. From 2027-01-01 the two entries fail each deploy, also when Debian has a fix. Before that day, remove the entries, or the Tech Lead sets a new date (AIAD-516).
+Accepted findings on 2026-12-17 (ADR-017): CVE-2026-151128 and CVE-2026-151129 in `perl-base` of the `api` image, up to and including 2026-12-31. Debian has no fixed package for trixie (Debian bug 1157740), and the pinned base image digest is the newest one. The `api`, `worker` and `migrate` containers (one image) run Python only and start no Perl process. From 2027-01-01 the two entries fail each deploy, also when Debian has a fix. Before that day, remove the entries, or the Tech Lead sets a new date (AIAD-516).
 
 ## Nightly reconciliation (AIAD-154)
 
