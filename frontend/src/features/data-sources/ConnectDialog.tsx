@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CircleAlert, CircleCheck } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -25,6 +25,7 @@ import {
 } from './connect';
 import { connectStrings as t } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
+import { JiraSiteStep } from './JiraSiteStep';
 import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
 import { SourceLogo } from './SourceLogo';
@@ -35,7 +36,7 @@ import { testAccess } from './manage';
 // How the browser came back from the provider; the page reads it from the URL and clears it (REQ-096, REQ-097).
 export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
 
-type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
+type Phase = 'access' | 'site' | 'testing' | 'passed' | 'failed' | StartStep;
 
 const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
 
@@ -51,18 +52,25 @@ interface ConnectDialogProps {
   oldGrantLeft?: boolean;
   // True when the server has the sign-in settings of the provider of this source.
   oauthAvailable?: boolean;
+  // A Jira sign-in is stored and its site is not: the Admin left the dialog before the choice (REQ-097).
+  siteMissing?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable, siteMissing }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'testing' : 'access'));
+  // After a Jira sign-in the site of the access comes first, also when the Admin continues later (REQ-097).
+  const siteFirst = source === 'jira' && (returned === 'connected' || siteMissing === true);
+  const [phase, setPhase] = useState<Phase>(siteMissing ? 'site' : (startAt ?? (returned === 'connected' ? (siteFirst ? 'site' : 'testing') : 'access')));
+  const [siteUrl, setSiteUrl] = useState<string>();
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The message of a stopped or failed return from the provider.
+  const returnRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const run = useRef(0);
@@ -97,8 +105,10 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      // After a return from the provider the heading gets the focus; the message is next in the reading order.
-      (returned ? headingRef.current : formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
+      // After a stopped or failed return the message gets the focus (REQ-076). After a passed return the
+      // heading gets it; the result is next in the reading order.
+      const target = returned === 'stopped' || returned === 'failed' ? (returnRef.current ?? headingRef.current) : returned ? headingRef.current : null;
+      (target ?? formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
     // A server 422 returns to step 1: the first field with an error gets the focus, not the heading.
@@ -134,7 +144,8 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   };
 
   // After a return from the provider the access is stored already: the test reads it, and no value is sent.
-  const stored = useRef(returned === 'connected');
+  // The same holds for a stored sign-in that waits for its site.
+  const stored = useRef(returned === 'connected' || siteMissing === true);
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');
@@ -166,7 +177,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   };
 
   useEffect(() => {
-    if (returned === 'connected') void Promise.resolve().then(test);
+    if (returned === 'connected' && !siteFirst) void Promise.resolve().then(test);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from the provider
   }, []);
 
@@ -193,6 +204,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   const back = () => {
     run.current++;
     stored.current = false;
+    setSiteUrl(undefined);
     setPhase('access');
   };
 
@@ -231,6 +243,12 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
           </Button>
         )}
       </>
+    );
+  } else if (phase === 'site') {
+    footer = (
+      <Button key="back" variant="secondary" onClick={back}>
+        {t.back}
+      </Button>
     );
   } else if (phase === 'failed') {
     footer = (
@@ -275,6 +293,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
                 provider={provider}
                 available={oauthAvailable === true}
                 returned={returned}
+                messageRef={returnRef}
                 keyShown={keyShown}
                 onUseKey={() => {
                   setKeyShown(true);
@@ -298,6 +317,17 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
                 ))}
               </form>
             )}
+            {phase === 'site' && (
+              <JiraSiteStep
+                tenantId={tenantId}
+                headingRef={headingRef}
+                onResolved={(url) => {
+                  setSiteUrl(url);
+                  void test();
+                }}
+              />
+            )}
+            {siteUrl && (phase === 'testing' || phase === 'passed' || phase === 'failed') && <p className="text-body text-text-primary">{t.siteShown(siteUrl)}</p>}
             {phase === 'testing' && (
               <p role="status" aria-busy="true" className="text-body text-text-secondary">
                 {t.testing}
@@ -336,19 +366,27 @@ interface SignInChoiceProps {
   provider: string;
   available: boolean;
   returned: Returned;
+  // The return message takes the focus from a script only: it is no tab stop.
+  messageRef: RefObject<HTMLDivElement | null>;
   keyShown: boolean;
   onUseKey: () => void;
 }
 
 // Step 1 for a source with a sign-in: "Connect with <provider>" first, a full-page navigation so that
 // the provider sees the browser. The link holds no code, state or token; the API makes them (REQ-096, REQ-097).
-function SignInChoice({ source, provider, available, returned, keyShown, onUseKey }: SignInChoiceProps) {
+function SignInChoice({ source, provider, available, returned, messageRef, keyShown, onUseKey }: SignInChoiceProps) {
   const reasonId = useId();
   const stopped = returned === 'stopped';
   return (
     <div className="space-y-3">
       {(stopped || returned === 'failed') && (
-        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)} icon={<CircleAlert className="size-4" />}>
+        <Alert
+          ref={messageRef}
+          tabIndex={-1}
+          status={stopped ? 'warning' : 'error'}
+          title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)}
+          icon={<CircleAlert className="size-4" />}
+        >
           {t.signInNothingSaved(provider)}
         </Alert>
       )}
@@ -365,6 +403,7 @@ function SignInChoice({ source, provider, available, returned, keyShown, onUseKe
         <p id={available ? undefined : reasonId} className="text-caption text-text-secondary">
           {available ? t.signInHelp(source) : t.signInOff(provider)}
         </p>
+        {available && t.signInNote(source) && <p className="text-caption text-text-secondary">{t.signInNote(source)}</p>}
       </div>
       {available && !keyShown && (
         <Button variant="secondary" onClick={onUseKey}>

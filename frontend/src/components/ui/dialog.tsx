@@ -70,7 +70,8 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
   );
 
   // A body that scrolls and holds nothing to focus (text only, for example at 200% zoom) gets a tab stop,
-  // so the keyboard can scroll it (WCAG 2.1.1). The check runs after each render and on a resize.
+  // so the keyboard can scroll it (WCAG 2.1.1). Step content changes its own state with no render of the
+  // dialog, so the check follows the body itself: its size, its content and the window.
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const body = bodyRef.current;
@@ -85,9 +86,19 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
       } else for (const name of ['tabindex', 'role', 'aria-labelledby']) body.removeAttribute(name);
     };
     check();
+    // jsdom has no ResizeObserver; a browser always has one.
+    const size = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(check);
+    size?.observe(body);
+    // `disabled` changes what the keyboard can reach. The check changes no observed attribute.
+    const content = new MutationObserver(check);
+    content.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
     window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  });
+    return () => {
+      size?.disconnect();
+      content.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, [open, titleId]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== 'Escape') return;

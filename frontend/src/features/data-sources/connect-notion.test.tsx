@@ -109,7 +109,7 @@ it('[REQ-096] [REQ-076] with Notion sign-in off, the button is disabled with a v
 it.each([
   ['stopped', 'You stopped the Notion connection.'],
   ['failed', 'The Notion connection did not work.'],
-])('[REQ-096] [REQ-076] the return with oauth=%s says that AIAD saved nothing, clears the URL and focuses the heading', async (value, title) => {
+])('[REQ-096] [REQ-076] the return with oauth=%s says that AIAD saved nothing, clears the URL and focuses the message', async (value, title) => {
   const { history } = setup(true, `/admin/data-sources?connect=teamos&step=1&oauth=${value}`);
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(title)).toBeInTheDocument();
@@ -118,7 +118,8 @@ it.each([
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
   await waitFor(() => expect(history.location.search).toBe(''));
   expect(history.location.href).not.toMatch(/oauth|step/);
-  expect(dialog.querySelector('h2, h1, [role=heading]')).toHaveFocus();
+  // One rule for every source since AIAD-494: the focus goes to the return message (REQ-076).
+  expect(within(dialog).getByText(title).closest('[role="alert"]')).toHaveFocus();
   expect((await axe(dialog)).violations).toEqual([]);
 });
 

@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
-import { signInShown } from './connect';
+import { signInShown, siteMissing } from './connect';
 import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ExcludedPagesDialog } from '@/features/excluded-pages/ExcludedPagesDialog';
 import { useExcludedPages } from '@/features/excluded-pages/api';
@@ -194,6 +194,8 @@ function Connectors({ tenantId }: { tenantId: string }) {
           returned={returned}
           oldGrantLeft={oldGrantLeft}
           oauthAvailable={cards.find((c) => c.source === connecting)?.oauthAvailable === true}
+          // "Continue" and "Change" go on with the stored access: a Jira sign-in without a site asks for the site first.
+          siteMissing={startAt !== undefined && siteMissing(cards.find((c) => c.source === connecting))}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
             setReturned(undefined);

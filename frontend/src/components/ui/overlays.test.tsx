@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect, useRef, useState } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,37 @@ function DialogHarness({ onRequestClose }: { onRequestClose?: () => void }) {
 }
 
 describe('Dialog', () => {
+  it('[REQ-076] a body that scrolls is a tab stop only while it holds no control, also when the content changes alone', async () => {
+    // jsdom has no layout: every element reports a content that is higher than its box.
+    const scroll = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(500);
+    const client = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    let showControl: (value: boolean) => void = () => {};
+    // The content changes its own state, as a step of a flow does: the dialog does not render again.
+    function Content() {
+      const [control, setControl] = useState(false);
+      useEffect(() => {
+        showControl = setControl;
+      }, []);
+      return control ? <button>More</button> : <p>Long text</p>;
+    }
+    render(
+      <Dialog open title="Long dialog" onRequestClose={() => {}}>
+        <Content />
+      </Dialog>,
+    );
+    const body = screen.getByText('Long text').parentElement as HTMLElement;
+    expect(body).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('group', { name: 'Long dialog' })).toBe(body);
+    act(() => showControl(true));
+    await waitFor(() => expect(body).not.toHaveAttribute('tabindex'));
+    expect(body).not.toHaveAttribute('role');
+    expect(body).not.toHaveAttribute('aria-labelledby');
+    act(() => showControl(false));
+    await waitFor(() => expect(body).toHaveAttribute('tabindex', '0'));
+    scroll.mockRestore();
+    client.mockRestore();
+  });
+
   it('[REQ-076] Escape calls onRequestClose and the focus returns to the opener', async () => {
     const onRequestClose = vi.fn();
     const user = userEvent.setup();

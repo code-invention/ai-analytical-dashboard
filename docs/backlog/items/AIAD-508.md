@@ -2,12 +2,13 @@
 key: AIAD-508
 type: task
 title: "Jira OAuth in the dialog: site choice and sign-in texts"
-status: backlog
+status: done
 parent: AIAD-362
 labels:
   - frontend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/436
 ---
 ## Goal
 An Admin connects Jira with "Connect with Jira": sign in, approve the site, done. When the access covers two or more sites, step 2 asks for the site first. The Admin types no site address, no email and no token.
@@ -31,3 +32,6 @@ Brief: [docs/tasks/AIAD-508.md](../../tasks/AIAD-508.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done

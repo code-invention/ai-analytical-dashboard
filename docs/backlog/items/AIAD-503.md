@@ -46,3 +46,4 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
 - 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake Asana. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-502), the test workspace (AIAD-501) and the frontend part.
+- 2026-12-17 (orchestrator): The frontend part is in the pull request of AIAD-508: Asana shows the button "Connect with Asana" and the sign-in texts. The item stays in_review until the check with the registered Asana app (AIAD-502).
