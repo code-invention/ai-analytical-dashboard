@@ -34,6 +34,7 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 - AIAD-384
 - AIAD-468
 - AIAD-491
+- AIAD-492
 
 ## Log
 - 2026-12-09 (backend-engineer): created

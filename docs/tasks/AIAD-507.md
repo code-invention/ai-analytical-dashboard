@@ -36,6 +36,7 @@ With a Jira OAuth access, AIAD finds the Jira site of the access, stores its ID 
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] Given the provider entry `jira`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-097).
 - [ ] Given the Jira tests of the API token path (`backend/tests/connectors/jira/`), when the suite runs, then they pass with no change in their expectations (REQ-004).
 - [ ] Given an approved sign-in that covers one site (fake Atlassian), then the config holds the `cloudId` and the address of that site, and no site name (REQ-097).
 - [ ] Given an approved sign-in that covers two sites, then `sites` returns both, and `PUT` with the `cloudId` of one of them stores it with the address from the list (REQ-097).

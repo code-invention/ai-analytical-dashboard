@@ -195,7 +195,7 @@ OQ-52 (a) says that the Admin signs in as the read-only service user of the tena
 ### 7.4 Sync
 
 - **Backfill:** for each selected project, `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns all open tasks and the tasks completed in the window.
-- **Incremental:** for each selected project, `GET /tasks` with `project` and `modified_since`.
+- **Incremental:** for each selected project, first `GET /projects/{gid}` (one request: a new name, new dates or the archive flag reach the project record), then `GET /tasks` with `project` and `modified_since`. (Changed in the review of PR 429: without the project request, a renamed or archived project stays as the backfill stored it.)
 - **Reconcile:** the IDs of the selected projects, and the IDs of the tasks in them. A task that left all selected projects goes. The mass-delete guard applies.
 - **Pages:** `limit=100` and the `offset` token of Asana. An offset token expires. When Asana refuses a stored token, the connector starts the project again from its first page.
 - **Access test:** `GET /workspaces`, then the smallest read of each entity type. (Changed in the review of PR 429: `GET /users/me` needs a user scope that AIAD does not ask for.)

@@ -1101,7 +1101,7 @@ The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and 
 | 3 | [AIAD-497](tasks/AIAD-497.md) | Asana in the Admin API | backend | high | M | AIAD-495, AIAD-496 | 4 |
 | 3 | [AIAD-498](tasks/AIAD-498.md) | Asana projects in `core.project`, link suggestions, reconciliation, synthetic data | backend | medium | M | AIAD-496 | 5 |
 | 4 | [AIAD-499](tasks/AIAD-499.md) | Asana workspace and project choice (step 3) | frontend | medium | M | AIAD-497 | 6 |
-| 4 | [AIAD-469](tasks/AIAD-469.md) | Revocation for each provider | backend | high | M | AIAD-468, AIAD-491 | 11 |
+| 4 | [AIAD-469](tasks/AIAD-469.md) | Revocation for each provider | backend | high | M | AIAD-468, AIAD-491, AIAD-492 | 11 |
 | 5 | [AIAD-500](tasks/AIAD-500.md) | Asana card, connect with a token, Manage, mapping name | frontend | medium | M | AIAD-497, AIAD-499 | 6 |
 | 6 | [AIAD-503](tasks/AIAD-503.md) | Asana OAuth | backend, frontend | high | S | AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-500, AIAD-502 | 7 |
 | 6 | [AIAD-505](tasks/AIAD-505.md) | HubSpot OAuth | backend, frontend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-504 | 8 |
