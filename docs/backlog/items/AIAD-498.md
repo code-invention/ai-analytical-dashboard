@@ -3,7 +3,7 @@ key: AIAD-498
 type: task
 title: Asana projects in core.project, link suggestions, reconciliation and
   synthetic data
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress

@@ -13,6 +13,10 @@ again). Asana refuses an expired offset token with a 400: the project then start
 its first page, and the idempotent upsert absorbs the overlap. A backfill reads tasks with
 `completed_since` = 24 months ago (every open task and each task completed in the window); an
 incremental run reads the project again first, then its tasks with `modified_since`.
+
+A project that Asana no longer returns (404 deleted, 403 access lost) is skipped by a sync run, so
+it cannot fail the run for the projects after it. The reconciliation does not list it, so the
+guarded purge removes its record and the tasks that are in no other selected project (REQ-009).
 """
 
 import re
@@ -37,6 +41,7 @@ PAGE_SIZE = 100
 MAX_LIST_PAGES = 20  # 2000 rows: more is not a list an Admin can choose from
 BACKFILL_MONTHS = 24
 INCREMENTAL_WINDOW = timedelta(hours=2)
+GONE = (403, 404)  # Asana: no access to the project, or it is deleted
 
 
 class AsanaConnector:
@@ -95,12 +100,17 @@ class AsanaConnector:
         return await run_probes([("projects", projects), ("tasks", tasks)])
 
     async def _listing(
-        self, path: str, opt_fields: tuple[str, ...], **params: Any
+        self, path: str, opt_fields: tuple[str, ...], *, complete: bool = False, **params: Any
     ) -> list[dict[str, Any]]:
-        """Every page of a list, up to `MAX_LIST_PAGES`; only the named fields come back."""
+        """Every page of a list; only the named fields come back.
+
+        The Admin lists stop at `MAX_LIST_PAGES`. A `complete` list (the reconciliation) never
+        stops early: a cut list would read as "deleted" for the rows after the cut.
+        """
         rows: list[dict[str, Any]] = []
         offset = ""
-        for _ in range(MAX_LIST_PAGES):
+        seen: set[str] = set()
+        while complete or len(seen) < MAX_LIST_PAGES:
             response = await self._get(
                 path, opt_fields, limit=PAGE_SIZE, **params, **_offset(offset)
             )
@@ -112,6 +122,9 @@ class AsanaConnector:
             offset = str((body.get("next_page") or {}).get("offset") or "")
             if not offset:
                 break
+            if offset in seen:
+                raise RuntimeError("Asana repeated an offset token")
+            seen.add(offset)
         return rows
 
     async def list_workspaces(self) -> list[tuple[str, str]]:
@@ -157,9 +170,15 @@ class AsanaConnector:
         first, token = self._position(cursor)
         for index in range(first, len(self._projects)):
             gid = self._projects[index]
+            last = index + 1 == len(self._projects)
+            after = None if last else f"{self._projects[index + 1]}:"
             records: list[RawRecord] = []
             if not token:
-                records.append(await self._project_record(gid))
+                project = await self._project_record(gid)
+                if project is None:
+                    yield SyncPage([], after)
+                    continue
+                records.append(project)
             restarted = False
             while True:
                 params = {"project": gid, "limit": PAGE_SIZE, window_param: stamp}
@@ -170,6 +189,8 @@ class AsanaConnector:
                     # An expired offset token: read the project again from its first page.
                     token, restarted = "", True
                     continue
+                if response.status_code in GONE:
+                    break  # the project went while the run read it; the reconcile removes it
                 response.raise_for_status()
                 body = response.json()
                 records.extend(
@@ -181,18 +202,35 @@ class AsanaConnector:
                     yield SyncPage(records, f"{gid}:{offset}")
                     records, token = [], str(offset)
                     continue
-                last = index + 1 == len(self._projects)
-                yield SyncPage(records, None if last else f"{self._projects[index + 1]}:")
-                token = ""
                 break
+            yield SyncPage(records, after)
+            token = ""
 
-    async def _project_record(self, gid: str) -> RawRecord:
+    async def _project_record(self, gid: str) -> RawRecord | None:
+        """The project record, or None when Asana no longer returns the project."""
         response = await self._get(f"{PROJECTS}/{gid}", mapping.PROJECT_OPT_FIELDS)
+        if response.status_code in GONE:
+            return None
         response.raise_for_status()
         return RawRecord("project", gid, mapping.map_project(response.json().get("data") or {}))
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
-        raise NotImplementedError("the Asana reconcile comes with AIAD-498")
+        """The selected projects that Asana still returns, and the tasks in them (REQ-009).
+
+        A deselected project is not in the config, so it is not listed; a project that is gone
+        (404 or 403) is not listed either. Their tasks are listed only through another project.
+        """
+        projects: set[str] = set()
+        tasks: set[str] = set()
+        for gid in self._projects:
+            response = await self._get(f"{PROJECTS}/{gid}", ("gid",))
+            if response.status_code in GONE:
+                continue
+            response.raise_for_status()
+            projects.add(gid)
+            rows = await self._listing(TASKS, ("gid",), complete=True, project=gid)
+            tasks.update(str(row["gid"]) for row in rows)
+        return {"project": frozenset(projects), "task": frozenset(tasks)}
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         raise ValueError("a live lookup is not available for Asana")

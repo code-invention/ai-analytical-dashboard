@@ -20,7 +20,8 @@ Rules that keep the delete safe:
   ID of a stopped run deletes up to the `toDelete` count of that run, not more.
 - A job that carries `deselectedProjects` (AIAD-383: an Admin confirmed the removal of these Jira
   projects) does not count the issues, sprints and status changes of those projects. Every other
-  row stays guarded.
+  row stays guarded. For Asana (AIAD-498) it does not count the deselected projects and the tasks
+  that are in no other project. Asana tasks have no `core` row: only `raw` goes.
 """
 
 import uuid
@@ -62,6 +63,7 @@ CORE_TABLES: Mapping[tuple[str, str], str] = {
     ("jira", "issue"): "core.issue",
     ("jira", "sprint"): "core.sprint",
     ("jira", "issue_status_change"): "core.issue_status_change",
+    ("asana", "project"): "core.project",
     ("hubspot", "company"): "core.company",
     ("hubspot", "deal"): "core.deal",
 }
@@ -89,7 +91,7 @@ _CONFIRMED = text(
     " AND n.source = r.source AND n.job_type = 'reconcile' AND n.status = 'success'"
     " AND n.started_at > r.started_at)"
 )
-_JIRA_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
+_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
 # Rows of the deselected Jira projects, by source ID. A status change belongs to its issue.
 # Limit: a sprint counts under its main project only, so a shared sprint whose main project is
 # deselected is left out of the guard count.
@@ -111,6 +113,20 @@ _OF_PROJECTS = {
         " AND p.source = 'jira' AND p.source_id = ANY(CAST(:keys AS text[]))"
     ),
 }
+# Asana: a stored task belongs to the deselected projects when each ID in its list is deselected.
+_OF_ASANA_PROJECTS = {
+    "project": text(
+        "SELECT source_id FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
+        " AND source = 'asana' AND entity = 'project'"
+        " AND source_id = ANY(CAST(:keys AS text[]))"
+    ),
+    "task": text(
+        "SELECT source_id FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
+        " AND source = 'asana' AND entity = 'task' AND (payload -> 'project_gids') <> '[]'::jsonb"
+        " AND (payload -> 'project_gids') <@ to_jsonb(CAST(:keys AS text[]))"
+    ),
+}
+_DESELECTABLE = {"jira": _OF_PROJECTS, "asana": _OF_ASANA_PROJECTS}
 _DELETE_RAW = text(
     "DELETE FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
     " AND source = :s AND entity = :e AND source_id = ANY(CAST(:ids AS text[]))"
@@ -295,8 +311,8 @@ async def _delete(
     return purged
 
 
-async def _selected_projects(session: AsyncSession) -> frozenset[str]:
-    config = (await session.execute(_JIRA_CONFIG, {"s": "jira"})).scalar_one_or_none()
+async def _selected_projects(session: AsyncSession, source: str) -> frozenset[str]:
+    config = (await session.execute(_CONFIG, {"s": source})).scalar_one_or_none()
     return frozenset(config.get("projects", [])) if config else frozenset()
 
 
@@ -321,10 +337,11 @@ async def _purge(
         stale[entity] = found
         # An Admin excluded these pages on purpose (REQ-057): they count in neither number.
         skip = excluded if entity in PAGE_ENTITIES else set()
-        if deselected and source == "jira" and entity in _OF_PROJECTS:
+        of_projects = _DESELECTABLE.get(source, {}).get(entity)
+        if deselected and of_projects is not None:
             # Read now: a project selected again since the job was queued counts in the guard.
-            keys = sorted(deselected - await _selected_projects(session))
-            skip = set((await session.execute(_OF_PROJECTS[entity], {"keys": keys})).scalars())
+            keys = sorted(deselected - await _selected_projects(session, source))
+            skip = set((await session.execute(of_projects, {"keys": keys})).scalars())
         stored, counted = len(stored_ids - skip), len(found - skip)
         shares[entity] = (stored, counted)
         if _trips(stored, counted, max_delete_percent) and not await _allowed(
