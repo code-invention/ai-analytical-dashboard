@@ -163,7 +163,7 @@ test("[REQ-093] [REQ-076] the review page has no serious axe violation and works
   await expect(first).not.toBeChecked();
   await page.keyboard.press("Space");
   await page
-    .getByRole("button", { name: "Create clients from TeamOS" })
+    .getByRole("button", { name: "Create clients from Notion" })
     .focus();
   await page.keyboard.press("Enter");
   await expect(
@@ -180,7 +180,7 @@ test("[REQ-093] [REQ-076] the cards page with the result line has no serious axe
   await mockApi(page);
   await page.goto("/admin/data-sources");
   await expect(
-    page.getByRole("link", { name: "Review clients (4) from TeamOS" }),
+    page.getByRole("link", { name: "Review clients (4) from Notion" }),
   ).toBeVisible();
   await checkAxe(page);
 });

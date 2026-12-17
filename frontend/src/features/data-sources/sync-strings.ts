@@ -24,9 +24,9 @@ export const syncStrings = {
   projectsWhat: 'the projects',
   listFailed: (what: string, name: string, status: number) => failure(what, name, status),
   tryAgain: 'Try again',
-  // TeamOS
-  databasesLegend: 'Projects database',
-  databasesHelp: 'Select the Notion database that holds your projects.',
+  // Notion
+  databasesLegend: 'Projects databases',
+  databasesHelp: 'Select one or more Notion databases that hold your projects.',
   inParent: (parent: string) => `in ${parent}`,
   search: 'Search by title',
   count: (shown: number, total: number) =>
@@ -37,22 +37,23 @@ export const syncStrings = {
   emptyBody: 'In Notion, share the projects database with the AIAD integration. Then select Refresh.',
   refresh: 'Refresh',
   linkLabel: 'Or paste a Notion link',
-  linkHelp: 'Open the projects database in Notion and copy its link. A link replaces the list choice.',
+  linkHelp: 'Open the projects database in Notion and copy its link. AIAD adds it to your selection.',
   linkConfirmTitle: (title: string) => `Use the database "${title}"?`,
   linkConfirmBody: 'AIAD can read this database. Select "Use this database" to save it.',
   useDatabase: 'Use this database',
   changeLink: 'Change link',
   chooseOne: 'Select a database or paste a link.',
+  tooManyDatabases: (max: number) => `Select at most ${max} databases.`,
   // The index reads every shared page, not only the projects database (REQ-005, REQ-057).
   pagesScope:
-    'AIAD also reads every page that you share with the AIAD integration in Notion. To leave a page out, close this dialog and select "Pages to leave out" on the TeamOS card before you start the import.',
+    'AIAD also reads every page that you share with the AIAD integration in Notion. To leave a page out, close this dialog and select "Pages to leave out" on the Notion card before you start the import.',
   linkFailed: (status: number) =>
     status === 403
       ? 'Only an Admin can do this.'
       : status === 409
-        ? 'AIAD has no working access to TeamOS. Close this dialog and connect TeamOS again.'
+        ? 'AIAD has no working access to Notion. Close this dialog and connect Notion again.'
         : status === 503
-          ? 'TeamOS limits requests right now. Try again in a minute.'
+          ? 'Notion limits requests right now. Try again in a minute.'
           : 'AIAD could not check the link. Try again in a moment.',
   // Jira
   projectsLegend: 'Jira projects',
@@ -87,7 +88,11 @@ export const syncStrings = {
   removalTitle: 'AIAD removes data',
   removalProjects: (names: string[]) =>
     `AIAD removes the stored data of ${names.join(', ')} at the next reconciliation.`,
-  removalDatabase: 'AIAD removes the TeamOS projects of the old database at the next reconciliation.',
+  // `unlisted`: the saved databases that the list does not hold any more, so they have no title.
+  removalDatabases: (titles: string[], unlisted: number) =>
+    titles.length
+      ? `AIAD removes the projects of ${titles.join(', ')}${unlisted ? ` and of ${unlisted} more ${unlisted === 1 ? 'database' : 'databases'} that the list no longer shows` : ''} at the next reconciliation.`
+      : 'AIAD removes the projects of a database that is no longer selected at the next reconciliation.',
   removalConfirm: 'Save and remove',
   keepEditing: 'Keep editing',
   // Step 4 (REQ-092)

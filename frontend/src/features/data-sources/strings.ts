@@ -1,10 +1,10 @@
 import type { SourceId } from './api';
 
-const sourceNames: Record<SourceId, string> = { moco: 'MOCO', teamos: 'TeamOS', jira: 'Jira', asana: 'Asana', hubspot: 'HubSpot' };
+const sourceNames: Record<SourceId, string> = { moco: 'MOCO', teamos: 'Notion', jira: 'Jira', asana: 'Asana', hubspot: 'HubSpot' };
 // One short line under the name: what the product is.
 const sourceKinds: Record<SourceId, string> = {
   moco: 'Time tracking',
-  teamos: 'Notion workspace',
+  teamos: 'Projects and pages',
   jira: 'Issue tracking',
   asana: 'Work management',
   hubspot: 'CRM',

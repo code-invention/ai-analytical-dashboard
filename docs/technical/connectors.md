@@ -102,7 +102,7 @@ The config of each source is in `app.connector.config`. The keys are top-level (
 | All | `paused` (set by the pause and resume endpoints). `enabled` is not a key. It is the `enabled` column of `app.connector`. |
 | MOCO | `baseUrl`; `areas` (CLI only) |
 | Jira | `baseUrl`; `projects` (list of project keys, never TAL); `sprintField` (default `customfield_10020`); `cloudId` (sign-in access only; the server writes it from the list of sites) |
-| TeamOS | `projectsDatabaseId` (required for a sync); `clientsDatabaseId` (optional); `clientProperty` (default `Client`) |
+| TeamOS (shown as "Notion") | `projectsDatabaseId` (required for a sync); `moreProjectsDatabaseIds` (optional, up to 19); `clientKeyDatabaseId` (the server writes it when the first projects database changes); `clientsDatabaseId` (optional); `clientProperty` (default `Client`). A projects database that is added after the first import queues a backfill, because an incremental run does not read its older rows |
 | Asana | `workspaceGid` (string of digits); `projects` (list of Asana project IDs, strings of digits). A sync needs both. One `PUT` sends both: the server refuses a new workspace without its projects. |
 
 The credentials are stored encrypted in `app.connector_credential` (AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY`). The column `kind` is `api_key` or `oauth`. A sign-in access stores the access token, the refresh token and the expiry time. For Notion it also stores the ID of the Notion bot. AIAD stores no name and no email of the person who signed in.

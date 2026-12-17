@@ -28,17 +28,17 @@ export const client360Strings = {
   peopleFactSub: 'In the project teams',
   lastUpdateFact: 'Last update',
   teamosEmpty:
-    'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
+    'No Notion project names this client yet. A project shows here when the Client property of its row in the Notion projects database names this client.',
   projectsTitle: 'Projects',
-  projectsMeta: (n: number) => `${n} from TeamOS`,
+  projectsMeta: (n: number) => `${n} from Notion`,
   noStatus: 'No status',
   statusPrefix: 'Status: ',
   dealsColumns: ['Deal', 'Stage', 'Amount', 'Close date'],
   deliveryColumns: ['Project', 'Open issues', 'Overdue', 'Overdue share', 'Sprint completion', 'Open bugs'],
-  sources: { moco: 'MOCO', jira: 'Jira', teamos: 'TeamOS', hubspot: 'HubSpot' },
-  openInTeamos: 'Open in TeamOS',
+  sources: { moco: 'MOCO', jira: 'Jira', teamos: 'Notion', hubspot: 'HubSpot' },
+  openInTeamos: 'Open in Notion',
   // The name starts with the visible text of the button (WCAG 2.5.3).
-  openLink: (title: string) => `Open in TeamOS: ${title} (new tab)`,
+  openLink: (title: string) => `Open in Notion: ${title} (new tab)`,
   edited: (date: string) => `Last edited ${date}`,
   started: (date: string) => `Started ${date}`,
   projectLinkLabels: {

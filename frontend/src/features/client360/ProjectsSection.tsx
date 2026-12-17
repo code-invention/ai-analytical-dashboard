@@ -32,7 +32,7 @@ export type Project = Extract<
 const overline =
   "flex items-center gap-2 font-mono text-overline uppercase text-text-secondary";
 
-// A date as "9 Sep 2026". TeamOS dates are UTC days, so the zone is fixed; a text that is no date shows as it is.
+// A date as "9 Sep 2026". Notion dates are UTC days, so the zone is fixed; a text that is no date shows as it is.
 export function day(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())

@@ -79,13 +79,13 @@ it('[REQ-087] an Admin sees "Data sources" in the sidebar and it opens the page 
   await userEvent.click(await screen.findByRole('link', { name: 'Data sources' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Data sources' })).toBeInTheDocument();
   const names = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
-  expect(names).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
+  expect(names).toEqual(['MOCO', 'Notion', 'Jira', 'HubSpot']);
 });
 
 it('[REQ-085] [REQ-088] a source that is not connected offers Connect at once: no setup checklist comes first', async () => {
   const fetchMock = fakeApi();
   renderPage();
-  expect(await screen.findByRole('button', { name: 'Connect TeamOS' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Connect Notion' })).toBeInTheDocument();
   expect(screen.queryByText(/setup items/i)).toBeNull();
   // The Onboarding page and its menu item are removed, and the page asks the API for no checklist.
   expect(screen.queryByRole('link', { name: 'Onboarding' })).toBeNull();
@@ -93,18 +93,18 @@ it('[REQ-085] [REQ-088] a source that is not connected offers Connect at once: n
 });
 
 // The list had a page and a menu item of its own until 2026-12-16 (Tech Lead, page review).
-it('[REQ-057] [REQ-076] the TeamOS card opens the pages to leave out, also with no access; no menu item does; Close returns the focus', async () => {
+it('[REQ-057] [REQ-076] the Notion card opens the pages to leave out, also with no access; no menu item does; Close returns the focus', async () => {
   fakeApi(['admin'], overview, [{ pageId: '00112233445566778899aabbccddeeff', addedAt: '2026-12-01T09:00:00Z' }]);
   renderPage();
   const open = await screen.findByRole('button', { name: 'Pages to leave out (1)' });
-  // Only the TeamOS card has it, and that card has no access here.
+  // Only the Notion card has it, and that card has no access here.
   expect(screen.getAllByRole('button', { name: /Pages to leave out/ })).toHaveLength(1);
-  const card = screen.getByRole('heading', { level: 2, name: 'TeamOS' }).closest('.rounded-lg') as HTMLElement;
+  const card = screen.getByRole('heading', { level: 2, name: 'Notion' }).closest('.rounded-lg') as HTMLElement;
   expect(within(card).getByText('Not connected')).toBeInTheDocument();
   expect(card).toContainElement(open);
   expect(screen.queryByRole('link', { name: /Excluded pages|Pages to leave out/ })).toBeNull();
   await userEvent.click(open);
-  const dialog = await screen.findByRole('dialog', { name: 'Pages to leave out of TeamOS' });
+  const dialog = await screen.findByRole('dialog', { name: 'Notion pages to leave out' });
   expect(await within(dialog).findByRole('rowheader', { name: 'Page 1' })).toBeInTheDocument();
   await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[1]);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -141,7 +141,7 @@ it('[REQ-087] an Admin with the Management role sees the four source cards and t
   fakeApi(['admin', 'management']);
   renderPage('/admin/data-sources');
   await screen.findByRole('heading', { level: 2, name: 'MOCO' });
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['MOCO', 'TeamOS', 'Jira', 'HubSpot', 'Uploaded files']);
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['MOCO', 'Notion', 'Jira', 'HubSpot', 'Uploaded files']);
   expect(screen.getByText('Connect your tools, check that each source syncs, and upload files.')).toBeInTheDocument();
 });
 
@@ -158,7 +158,7 @@ it('[REQ-088] [REQ-076] each status shows text and a mark, last sync in Berlin t
   expect(figure(moco, 'time entries')).toHaveTextContent('1,234');
   expect(figure(moco, 'people')).toHaveTextContent('56');
   expect(figure(moco, 'absences')).toHaveTextContent('78');
-  const teamos = within(await card('TeamOS'));
+  const teamos = within(await card('Notion'));
   expect(teamos.getByText('Not connected')).toBeInTheDocument();
   expect(teamos.queryByText(/Last sync|Not synced/)).not.toBeInTheDocument();
   // A card without access says what the source brings, in one line.
@@ -183,8 +183,8 @@ it('[REQ-088] each card shows the logo of its product as decoration, with the na
     expect(logo).toHaveAttribute('alt', '');
     expect(logo.closest('[aria-hidden="true"]')).not.toBeNull();
   }
-  // TeamOS is a Notion workspace: the card says so and shows the Notion mark.
-  expect(screen.getByText('Notion workspace')).toBeInTheDocument();
+  // The card shows the Notion mark.
+  expect(screen.getByText('Projects and pages')).toBeInTheDocument();
   expect(logos[1]).toHaveAttribute('src', notion);
   expect(new Set(logos.map((logo) => logo.getAttribute('src'))).size).toBe(4);
 });

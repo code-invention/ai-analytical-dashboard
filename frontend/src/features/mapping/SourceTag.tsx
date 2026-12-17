@@ -6,7 +6,7 @@ import jira from '@/assets/sources/jira.svg';
 import moco from '@/assets/sources/moco.svg';
 import notion from '@/assets/sources/notion.svg';
 
-// TeamOS is a Notion workspace: it shows the Notion mark. A link names that source `notion`, a connector `teamos`.
+// The connector `teamos` reads a Notion workspace: it shows the Notion mark. A link names that source `notion`, a connector `teamos`.
 const LOGO: Record<string, string> = { moco, teamos: notion, notion, jira, asana, hubspot };
 
 // The source of a record as a tag: the product mark is decoration, the name carries the meaning.

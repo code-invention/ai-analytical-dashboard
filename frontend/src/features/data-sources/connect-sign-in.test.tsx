@@ -8,7 +8,7 @@ import { makeRouter } from '@/router';
 import type { Connector } from './api';
 import { warmUpApp } from '@/test-warmup';
 
-// The sign-in of each source that is not TeamOS (AIAD-494). The TeamOS tests are in connect-notion.test.tsx.
+// The sign-in of each source that is not Notion (AIAD-494). The Notion tests are in connect-notion.test.tsx.
 warmUpApp('/admin/data-sources');
 
 beforeAll(() => {

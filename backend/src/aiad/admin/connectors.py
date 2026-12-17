@@ -10,7 +10,7 @@ import re
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import structlog
@@ -40,6 +40,7 @@ from aiad.sync.access_check import AccessCheck
 from aiad.sync.backfill import (
     BACKFILL,
     TIMEZONE,
+    first_import_done,
     parse_quiet_hours,
     preferred_start,
     queue_backfill,
@@ -605,9 +606,12 @@ async def confirm_stopped_reconcile(
 # sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
 CONFIG_KEYS: dict[str, frozenset[str]] = {
     "jira": frozenset({"projects", "sprintField", "cloudId"}),
-    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
+    "notion": frozenset(
+        {"projectsDatabaseId", "moreProjectsDatabaseIds", "clientsDatabaseId", "clientProperty"}
+    ),
     "asana": frozenset({"workspaceGid", "projects"}),
 }
+_NotionId = Annotated[str, Field(max_length=64)]
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
 _GID = re.compile(r"[0-9]{1,32}")
 
@@ -621,6 +625,8 @@ class ConfigBody(BaseModel):
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
     cloudId: str | None = Field(None, max_length=64)  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+    # With projectsDatabaseId: at most 20 databases, because the access test reads each one.
+    moreProjectsDatabaseIds: list[_NotionId] | None = Field(None, max_length=19)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
     # The Admin confirmed the removal warning of "Change what to sync" (AIAD-383).
@@ -659,6 +665,12 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
                 values[field] = normalize_page_id(values[field])
             except ValueError:
                 return f"{field} must be a Notion ID (32 hex characters)."
+    if "moreProjectsDatabaseIds" in values:
+        try:
+            more = [normalize_page_id(value) for value in values["moreProjectsDatabaseIds"]]
+        except ValueError:
+            return "moreProjectsDatabaseIds must be Notion IDs (32 hex characters)."
+        values["moreProjectsDatabaseIds"] = list(dict.fromkeys(more))
     return values
 
 
@@ -684,7 +696,12 @@ async def put_config(
             return problem(422, "Invalid config", "The site is not one of this access.", path)
         new = {**new, "baseUrl": address}
     async with tenant_session(request.app.state.engine, context) as session:
-        return await _save_config(session, context, source, body, new, path)
+        return await _save_config(session, context, source, body, new, request)
+
+
+def _projects_databases(config: Mapping[str, Any]) -> set[str]:
+    first = config.get("projectsDatabaseId")
+    return {*([first] if first else []), *(config.get("moreProjectsDatabaseIds") or [])}
 
 
 async def _save_config(
@@ -693,9 +710,10 @@ async def _save_config(
     source: str,
     body: ConfigBody,
     new: dict[str, Any],
-    path: str,
+    request: Request,
 ) -> Response:
     """Merge the checked keys into the stored config, in one transaction."""
+    path = request.url.path
     tenant = context.tenant_id
     row = (
         await session.execute(
@@ -723,6 +741,10 @@ async def _save_config(
                 422, "Invalid config", "Send the projects of the new site with it.", path
             )
         stored.pop("sprintField", None)
+    old_first = stored.get("projectsDatabaseId")
+    if source == "notion" and old_first and new.get("projectsDatabaseId", old_first) != old_first:
+        # The client keys keep their database, so that the reviewed client links stay (AIAD-519).
+        stored.setdefault("clientKeyDatabaseId", old_first)
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:
@@ -781,6 +803,15 @@ async def _save_config(
             },
             dedupe_key=f"reconcile:{source}",
         )
+        # An incremental run stops at the last sync, so it never reads the older rows of a new
+        # database. Before the first import, step 4 of the dialog queues the run (REQ-092).
+        if (
+            source == "notion"
+            and _projects_databases(merged) - _projects_databases(stored)
+            and await first_import_done(session, tenant, source)
+        ):
+            window = parse_quiet_hours(request.app.state.settings.backfill_quiet_hours)
+            await queue_backfill(session, tenant, source, _now(), window)
     return JSONResponse({"reconcileQueued": queued})
 
 

@@ -31,7 +31,7 @@ CLOUD = "0a1b2c3d-1111-2222-3333-444455556666"
 JIRA_SITE = "https://acme.atlassian.net"
 HOSTS = {"jira": "https://api.atlassian.com", "hubspot": "https://api.hubapi.com"}
 ENDED = {
-    "teamos": "The Notion access ended. Connect TeamOS again.",
+    "teamos": "The Notion access ended. Connect Notion again.",
     "asana": "The Asana access ended. Connect Asana again.",
     "jira": "The Jira access ended. Connect Jira again.",
     "hubspot": "The HubSpot access ended. Connect HubSpot again.",

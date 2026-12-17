@@ -1427,6 +1427,8 @@ Access and choices per source (the examples are synthetic):
 
 **Changed 2026-12-17 (Tech Lead, main session):** Step 3 for Asana shows the workspace and the Asana project list (REQ-098). The last criterion (the confirm step before a change that removes data) applies to Asana in the same way.
 
+**Changed 2026-12-17 (Tech Lead, page review; AIAD-519):** The pages show the name "Notion" in place of "TeamOS". The Admin selects one or more projects databases (20 at most), not one. A pasted link adds its database to the selection. The removal warning names the databases that leave the selection.
+
 ### REQ-092: Schedule the first import in quiet hours or start it now
 
 - **Tracker:** AIAD-357 · **Priority:** Must · **PRD:** 4.1, A.2 · **Labels:** backend, frontend, risk:medium
