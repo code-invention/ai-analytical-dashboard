@@ -2,12 +2,13 @@
 key: AIAD-509
 type: task
 title: "MOCO guided key: account name, three steps and a button that opens MOCO"
-status: backlog
+status: in_review
 parent: AIAD-490
 labels:
   - frontend
   - risk:low
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/430
 ---
 ## Goal
 Step 1 for MOCO asks for the account name only, shows three numbered steps with the menu names of MOCO, and has a button that opens the MOCO account in a new tab.
@@ -31,3 +32,5 @@ Brief: [docs/tasks/AIAD-509.md](../../tasks/AIAD-509.md) · Requirements: REQ-10
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review

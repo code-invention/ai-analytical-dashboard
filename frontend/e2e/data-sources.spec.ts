@@ -116,7 +116,7 @@ async function tabTo(page: Page, name: string, role: 'button' | 'link' | 'checkb
   await expect(target).toBeFocused();
 }
 
-test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-094] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the TeamOS clients', async ({
+test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-094] [REQ-100] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the TeamOS clients', async ({
   page,
   browserName,
 }) => {
@@ -137,9 +137,15 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await tabTo(page, 'Connect MOCO');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByLabel('MOCO address')).toBeFocused();
+  await expect(page.getByLabel('Account name')).toBeFocused();
   await axe();
-  await page.keyboard.type('demo.mocoapp.com');
+  // REQ-100: the account name only; the link to the MOCO account is the next stop, then the key field.
+  await page.keyboard.type('demo');
+  await page.keyboard.press('Tab');
+  const openMoco = page.getByRole('link', { name: 'Open MOCO (new tab)' });
+  await expect(openMoco).toBeFocused();
+  await expect(openMoco).toHaveAttribute('href', 'https://demo.mocoapp.com');
+  await axe();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('API key', { exact: true })).toBeFocused();
   await page.keyboard.type(wrongKey);
