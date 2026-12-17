@@ -1988,7 +1988,7 @@ components:
         ok: { type: boolean }
         failureClass:
           type: [string, "null"]
-          enum: [access_rejected, permission_missing, address_not_found, rate_limited, unreachable, timeout, not_a_database, null]
+          enum: [access_rejected, permission_missing, address_not_found, rate_limited, unreachable, timeout, not_a_database, access_ended, null]
           description: Null when ok is true.
         entity:
           type: [string, "null"]

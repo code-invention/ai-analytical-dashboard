@@ -49,10 +49,11 @@ from aiad.sync.factories import (
     ConnectorSetup,
     fixed_base_url,
     load_excluded_pages,
+    oauth_access,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
 from aiad.sync.oauth_providers import PROVIDERS
-from aiad.sync.oauth_tokens import oauth_configured
+from aiad.sync.oauth_tokens import OAuthClientRejected, SourceAccessEnded, oauth_configured
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -183,6 +184,19 @@ async def _connector_setup(
         config or {},
         lambda: load_excluded_pages(engine, context.tenant_id),
         for_sync=False,
+        # A stored OAuth access refreshes under the shared lock; a pasted key never does.
+        refresh_bearer=None
+        if unsaved is not None
+        else oauth_access(
+            engine,
+            settings,
+            key,
+            context.tenant_id,
+            source,
+            credentials,
+            oauth_client=getattr(state, "oauth_clients", {}).get(source),
+            context=context,
+        ),
     )
     return factory, setup
 
@@ -228,6 +242,10 @@ async def _run_check(
         return AccessCheck(False, "timeout", None, ()), None
     except InvalidBaseUrlError:  # the SSRF guard refused the address
         return AccessCheck(False, "address_not_found", None, ()), None
+    except SourceAccessEnded:  # the refresh failed: the Admin must connect again (REQ-090)
+        return AccessCheck(False, "access_ended", None, ()), None
+    except OAuthClientRejected:
+        return AccessCheck(False, "access_rejected", None, ()), None
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
         return AccessCheck(False, "unreachable", None, ()), type(exc).__name__
 

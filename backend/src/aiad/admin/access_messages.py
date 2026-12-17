@@ -70,6 +70,8 @@ def _join(names: tuple[str, ...]) -> str:
 
 
 def message_for(source: str, check: AccessCheck) -> str:
+    if check.failure_class == ACCESS_ENDED:
+        return ACCESS_ENDED_MESSAGES[source]
     name, credential = SOURCES[source]
     if check.ok:
         return PASSED.format(source=name, credential=credential, readable=_join(check.readable))
@@ -98,12 +100,19 @@ GENERAL_FAILURE_MESSAGE = (
 
 # Fixed text of ADR-009 item 5 and REQ-096: Notion ends the access, the Admin connects TeamOS.
 ACCESS_ENDED_MESSAGE = "The Notion access ended. Connect TeamOS again."
+# By API source name (REQ-096, REQ-097, REQ-099).
+ACCESS_ENDED_MESSAGES: dict[str, str] = {
+    "teamos": ACCESS_ENDED_MESSAGE,
+    "asana": "The Asana access ended. Connect Asana again.",
+    "jira": "The Jira access ended. Connect Jira again.",
+    "hubspot": "The HubSpot access ended. Connect HubSpot again.",
+}
 
 
 def run_failure(source: str, error: str | None) -> tuple[str, str]:
     """The failure class and message of a failed run, from its stored error class name."""
     if error == "SourceAccessEnded" and source in SOURCES:
-        return ACCESS_ENDED, ACCESS_ENDED_MESSAGE
+        return ACCESS_ENDED, ACCESS_ENDED_MESSAGES.get(source, ACCESS_ENDED_MESSAGE)
     if error == "MassDeleteStopped":
         return CLEANUP_STOPPED, CLEANUP_STOPPED_MESSAGE
     failure_class = RUN_FAILURE_CLASSES.get(error or "")

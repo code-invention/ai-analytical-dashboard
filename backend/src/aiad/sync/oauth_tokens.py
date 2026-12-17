@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.config import Settings
 from aiad.sync.credentials import seal, unseal
 from aiad.sync.oauth_providers import ACCOUNT_KEY, OAuthProvider, provider_for
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
 log = structlog.get_logger()
@@ -191,6 +192,8 @@ _TIMEOUTS = text(
 _READ = text(
     "SELECT ciphertext FROM app.connector_credential WHERE source = :source AND kind = 'oauth'"
 )
+# A Management chat user cannot read the table: the function of migration 0033 gives the row.
+_READ_AGENT = text("SELECT app.agent_source_credential(:source)")
 _STORE = text("SELECT app.store_refreshed_token(:source, :old, :new)")
 
 
@@ -230,6 +233,7 @@ async def refresh_stored_access(
     tenant_id: str,
     token_in_use: str,
     now: Callable[[], datetime] = _utcnow,
+    context: TenantContext | None = None,
 ) -> StoredAccess:
     """Give a new access token to a caller whose token `token_in_use` the provider refused.
 
@@ -238,6 +242,10 @@ async def refresh_stored_access(
     The lock is per tenant and source. Raises SourceAccessEnded when the provider refuses the
     refresh token, OAuthClientRejected when it refuses the client, and OAuthError("unreachable")
     for a network failure.
+
+    Without `context` the job runs as the worker. An API caller passes its tenant context: an
+    Admin reads the table, a Management chat user reads through the function of migration 0033;
+    both store through `app.store_refreshed_token`, which accepts the roles admin and management.
     """
 
     source = client.source
@@ -248,7 +256,9 @@ async def refresh_stored_access(
         nonlocal outcome, provider_answered
         await session.execute(_TIMEOUTS, {"ms": str(LOCK_TIMEOUT_MS)})
         await session.execute(_LOCK, {"source": source})
-        blob = (await session.execute(_READ, {"source": source})).scalar_one_or_none()
+        agent_read = context is not None and "admin" not in context.roles
+        read = _READ_AGENT if agent_read else _READ
+        blob = (await session.execute(read, {"source": source})).scalar_one_or_none()
         # No OAuth row: an Admin removed the access or replaced it with an API key during the
         # run. The run cannot go on with this access, so it ends as an ended access.
         if blob is None:
@@ -280,7 +290,11 @@ async def refresh_stored_access(
 
     try:
         # The commit runs when run_job leaves its transaction, so it is inside this try.
-        result = await run_job(engine, tenant_id, job)
+        if context is None:
+            result = await run_job(engine, tenant_id, job)
+        else:
+            async with tenant_session(engine, context) as session:
+                result = await job(session)
     except SQLAlchemyError:
         if provider_answered:
             # The provider rotated the tokens and the database did not keep them (ADR-009, item 4).
@@ -320,9 +334,12 @@ class OAuthAccess:
         tenant_id: str,
         stored: Mapping[str, str],
         now: Callable[[], datetime] = _utcnow,
+        *,
+        context: TenantContext | None = None,
     ) -> None:
         self._args = (engine, key, client, tenant_id)
         self._now = now
+        self._context = context
         self._access = StoredAccess(stored["access_token"], _parse_expiry(stored.get("expires_at")))
 
     @property
@@ -336,5 +353,5 @@ class OAuthAccess:
         return self._access.access_token
 
     async def refresh(self, refused: str) -> str:
-        self._access = await refresh_stored_access(*self._args, refused, self._now)
+        self._access = await refresh_stored_access(*self._args, refused, self._now, self._context)
         return self._access.access_token

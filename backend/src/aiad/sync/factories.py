@@ -92,17 +92,22 @@ async def moco_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
 
 @asynccontextmanager
 async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
-    account = setup.credentials.get("account")
-    if not account:
-        raise CredentialError("stored credentials have no account")
     config = parse_config("jira", setup.config)
-    basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
+    if setup.refresh_bearer is not None:  # OAuth access: the client sets the Bearer header
+        headers = {"Authorization": f"Bearer {setup.refresh_bearer.held}"}
+    else:
+        account = setup.credentials.get("account")
+        if not account:
+            raise CredentialError("stored credentials have no account")
+        basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
+        headers = {"Authorization": f"Basic {basic}"}
     async with SourceClient(
         "jira",
         setup.base_url,
         setup.budget,
-        headers={"Authorization": f"Basic {basic}"},
+        headers=headers,
         on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
     ) as client:
         yield JiraConnector(client, config.projects, sprint_field=config.sprintField)
 
@@ -145,6 +150,7 @@ async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         post_allowlist=HUBSPOT_POSTS,
         headers=headers,
         on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
     ) as client:
         yield HubSpotConnector(client)
 
@@ -234,6 +240,27 @@ class _BudgetSaver:
             logger.warning("budget_save_failed", error=type(exc).__name__)
 
 
+def oauth_access(
+    engine: AsyncEngine,
+    settings: Settings,
+    key: bytes,
+    tenant_id: str,
+    source: str,
+    credentials: Mapping[str, str],
+    *,
+    oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    context: TenantContext | None = None,
+) -> OAuthAccess | None:
+    """The one OAuth access of stored credentials with a refresh token; None for an API key.
+
+    Without `context` it refreshes as the worker; an API caller passes its own tenant context."""
+    if "refresh_token" not in credentials:
+        return None
+    client = oauth_client or OAuthClient(settings, source)
+    return OAuthAccess(engine, key, client, tenant_id, credentials, now, context=context)
+
+
 def make_open_connector(
     engine: AsyncEngine,
     settings: Settings,
@@ -264,10 +291,16 @@ def make_open_connector(
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
         setup = (tenant_id, source, credentials, config)
-        refresh_bearer: BearerSource | None = None
-        if "refresh_token" in credentials:  # OAuth access (AIAD-384)
-            client = oauth_client or OAuthClient(settings, source)
-            refresh_bearer = OAuthAccess(engine, key, client, tenant_id, credentials, now)
+        refresh_bearer = oauth_access(
+            engine,
+            settings,
+            key,
+            tenant_id,
+            source,
+            credentials,
+            oauth_client=oauth_client,
+            now=now,
+        )
         saver = _BudgetSaver(engine, tenant_id, source, monotonic)
         try:
             async with _open(
@@ -291,10 +324,16 @@ _AGENT_CREDENTIAL = text("SELECT app.agent_source_credential(:source)")
 
 
 def make_agent_open_connector(
-    engine: AsyncEngine, settings: Settings
+    engine: AsyncEngine,
+    settings: Settings,
+    *,
+    oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> Callable[[TenantContext], OpenConnector]:
     """Bind the connector opener to one chat session's context. The request budgets live as long
-    as the returned callable, so one process-wide instance keeps the per-source limits."""
+    as the returned callable, so one process-wide instance keeps the per-source limits.
+
+    An OAuth access refreshes under the shared lock with the session's own context (AIAD-468)."""
     budgets: dict[tuple[str, str], RequestBudget] = {}
 
     def bind(context: TenantContext) -> OpenConnector:
@@ -319,7 +358,20 @@ def make_agent_open_connector(
                 return excluded
 
             setup = (tenant_id, source, credentials, config or {})
-            async with _open(settings, budgets, setup, load_excluded) as connector:
+            refresh_bearer = oauth_access(
+                engine,
+                settings,
+                key,
+                tenant_id,
+                source,
+                credentials,
+                oauth_client=oauth_client,
+                now=now,
+                context=context,
+            )
+            async with _open(
+                settings, budgets, setup, load_excluded, refresh_bearer=refresh_bearer
+            ) as connector:
                 yield connector
 
         return open_connector
