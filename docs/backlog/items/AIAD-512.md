@@ -3,10 +3,11 @@ key: AIAD-512
 type: bug
 title: "Dev deploy stops at the image scan: two CRITICAL CVEs in perl-base of
   the api image"
-status: backlog
+status: done
 labels:
   - devops
   - risk:high
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/438
 ---
 Environment: dev; commit `321d01bd` on `development` (workflow `deploy-dev`, run of 2026-12-17 10:03 UTC)
 
@@ -28,3 +29,7 @@ Severity: major
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): Tech Lead decision 2026-12-17: accept CVE-2026-151128 and CVE-2026-151129 for perl-base in the api image until 2026-12-31. AIAD-516 removes the entries.
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done
