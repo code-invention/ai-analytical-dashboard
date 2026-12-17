@@ -2,7 +2,7 @@
 key: AIAD-503
 type: task
 title: "Asana OAuth: provider entry, read scopes and sign-in texts"
-status: backlog
+status: in_progress
 parent: AIAD-489
 labels:
   - backend
@@ -42,3 +42,4 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
