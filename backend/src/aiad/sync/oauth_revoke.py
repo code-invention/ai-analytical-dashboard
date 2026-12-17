@@ -16,7 +16,9 @@ from aiad.sync.oauth_tokens import OAuthClient, OAuthError, SourceAccessEnded
 log = structlog.get_logger()
 
 # "ended": the grant was already over (the refresh found `invalid_grant`): nothing to revoke.
-RevokeResult = Literal["revoked", "ended", "failed"]
+# "not_revoked": a replacement left the old grant active, because the provider has no revoke
+# call or AIAD does not revoke on a replacement for it (ADR-009 item 10).
+RevokeResult = Literal["revoked", "ended", "failed", "not_revoked"]
 
 
 async def revoke_stored(
@@ -59,19 +61,21 @@ async def revoke_after_replace(
     `new` is None for a replacement with an API key: the old grant always ends. For a new
     sign-in, a provider with an account field keeps the account rule (revoke only for another
     account); other providers compare the refresh token values, in memory, and log neither.
-    Returns None when no call was due.
+    Returns None when the old access had no grant or the new access is the same grant, and
+    "not_revoked" when the old grant stays active because AIAD has no call to end it.
     """
     refresh_token = (old or {}).get("refresh_token")
-    if not refresh_token or provider.revoke_url is None:
+    if not refresh_token:
         return None
     if new is not None:
-        if not provider.revoke_on_replace:
-            return None
         if provider.account_field:
             if old and old.get(ACCOUNT_KEY) == new.get(ACCOUNT_KEY):
                 return None
         elif refresh_token == new.get("refresh_token"):
             return None
+    if provider.revoke_url is None or (new is not None and not provider.revoke_on_replace):
+        log.info("oauth_revoke", source=client.source, result="not_revoked", on="replace")
+        return "not_revoked"
     try:
         await client.revoke(refresh_token)
     except OAuthError as exc:
@@ -83,13 +87,18 @@ async def revoke_after_replace(
 
 def replace_warning(provider: OAuthProvider, result: RevokeResult | None) -> str | None:
     """The text for the Admin when the old grant may still be active after a replacement
-    (ADR-009 item 8). None when the revoke passed or no call was due."""
-    if result != "failed":
-        return None
-    return (
-        f"AIAD saved the new access, but {provider.label} did not confirm the end of the old "
-        f"one. Remove the old AIAD connection {provider.connection_place}."
-    )
+    (ADR-009 items 8 and 10). None when the revoke passed or the old access had no grant."""
+    if result == "failed":
+        return (
+            f"AIAD saved the new access, but {provider.label} did not confirm the end of the old "
+            f"one. Remove the old AIAD connection {provider.connection_place}."
+        )
+    if result == "not_revoked":
+        return (
+            f"AIAD saved the new access. AIAD cannot end the old access at {provider.label}. "
+            f"Remove the old AIAD connection {provider.connection_place}."
+        )
+    return None
 
 
 def removal_warning(provider: OAuthProvider, result: RevokeResult | None) -> str | None:

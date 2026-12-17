@@ -249,6 +249,16 @@ def test_req095_a_failed_revoke_in_a_replacement_warns_and_every_other_result_do
     assert all(replace_warning(notion, result) is None for result in ("revoked", "ended", None))
 
 
+@pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-097")
+def test_req095_an_old_grant_that_aiad_cannot_end_gives_the_place_to_remove_it() -> None:
+    jira = PROVIDERS["jira"]
+    assert replace_warning(jira, "not_revoked") == (
+        "AIAD saved the new access. AIAD cannot end the old access at Jira. "
+        f"Remove the old AIAD connection {jira.connection_place}."
+    )
+
+
 @pytest.mark.req("REQ-097")
 def test_req097_every_provider_entry_names_its_place_in_the_provider_settings() -> None:
     assert all(p.label and p.connection_place for p in PROVIDERS.values())
@@ -279,19 +289,43 @@ async def test_req097_equal_refresh_tokens_send_no_revoke() -> None:
 
 
 @pytest.mark.req("REQ-099")
-async def test_req099_an_entry_with_no_revoke_on_replace_sends_no_call_for_a_new_sign_in() -> None:
+async def test_req099_an_entry_with_no_revoke_on_replace_sends_no_call_and_says_not_revoked() -> (
+    None
+):
     client, seen, extra = _client("asana", revoke_on_replace=False)
     old = {"access_token": ACCESS, "refresh_token": REFRESH}
     new = {"access_token": ACCESS_2, "refresh_token": REFRESH_2}
-    assert await revoke_after_replace(extra["provider"], client, old, new) is None  # type: ignore[arg-type]
+    with structlog.testing.capture_logs() as logs:
+        result = await revoke_after_replace(extra["provider"], client, old, new)  # type: ignore[arg-type]
+    assert result == "not_revoked"
+    assert seen == []
+    assert logs[-1]["result"] == "not_revoked"
+    assert not any(t in repr(logs) for t in TOKENS)
+    # The same grant again is no replacement: nothing stays active, so no warning is due.
+    same = {"access_token": ACCESS_2, "refresh_token": REFRESH}
+    assert await revoke_after_replace(extra["provider"], client, old, same) is None  # type: ignore[arg-type]
+
+
+@pytest.mark.req("REQ-099")
+@pytest.mark.parametrize(
+    "new", [None, {"access_token": ACCESS_2, "refresh_token": REFRESH_2}], ids=["key", "sign-in"]
+)
+async def test_req099_a_provider_without_a_revoke_call_sends_nothing_and_says_not_revoked(
+    new: dict[str, str] | None,
+) -> None:
+    client, seen, _ = _client("jira")
+    old = {"access_token": ACCESS, "refresh_token": REFRESH}
+    assert await revoke_after_replace(PROVIDERS["jira"], client, old, new) == "not_revoked"
     assert seen == []
 
 
 @pytest.mark.req("REQ-099")
-async def test_req099_a_provider_without_a_revoke_call_sends_nothing_on_a_replacement() -> None:
+async def test_req099_without_a_revoke_call_the_same_grant_or_an_old_key_gives_no_result() -> None:
     client, seen, _ = _client("jira")
     old = {"access_token": ACCESS, "refresh_token": REFRESH}
-    assert await revoke_after_replace(PROVIDERS["jira"], client, old, None) is None
+    same = {"access_token": ACCESS_2, "refresh_token": REFRESH}
+    assert await revoke_after_replace(PROVIDERS["jira"], client, old, same) is None
+    assert await revoke_after_replace(PROVIDERS["jira"], client, {"secret": "x"}, None) is None
     assert seen == []
 
 

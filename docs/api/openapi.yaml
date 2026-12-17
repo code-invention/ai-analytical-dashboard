@@ -969,7 +969,7 @@ paths:
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
                 workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
-                cloudId: { type: string, pattern: "^[0-9a-f-]{36}$", description: "Jira with a sign-in only: the Atlassian site ID. The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing." }
+                cloudId: { type: string, pattern: "^[0-9a-f-]{36}$", description: "Jira with a sign-in only: the Atlassian site ID. The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing. A call that changes the stored site must also send projects (the stored projects belong to the old site); without them it returns 422. The sprint field of the old site is not kept." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
@@ -1144,7 +1144,13 @@ paths:
         end of the old grant,
         the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
         page then tells the Admin to remove the old AIAD connection in the settings of the
-        provider (ADR-009 item 8). After `error` (for example
+        provider (ADR-009 item 8). When AIAD has no call that ends the old grant (the provider
+        has no revoke call, or AIAD does not revoke on a replacement for it), the flag is
+        `revoke=none` and the page shows the same message (ADR-009 item 10). For Jira the
+        callback also reads the sites of the new access. Exactly one site: it stores the site ID
+        and the site address, and it removes the stored projects and the sprint field when they
+        belong to another site. No site or several: it removes a stored site ID that the new
+        access does not cover, and the Admin selects a site. After `error` (for example
         `access_denied`) or a refused code it saves nothing and redirects to step 1 with
         `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer` and
         `Cache-Control: no-store`. No redirect holds a value from the provider.
@@ -2077,7 +2083,7 @@ components:
           description: Display names of the entity types that AIAD can read.
         warning:
           type: string
-          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access whose end the provider did not confirm. It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
+          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access that can still be active (the provider did not confirm its end, or it has no revoke call). It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
     Problem:
       type: object
       properties:

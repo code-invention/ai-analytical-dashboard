@@ -51,7 +51,7 @@ async def test_req099_an_approved_asana_sign_in_passes_the_test_and_lists_worksp
     assert unseal(parse_key(KEY), A, "asana", bytes(blob))["access_token"] == ACCESS
     rows = {"data": [{"gid": "9001", "name": "Synthetic Space"}]}
     with respx.mock(base_url=BASE) as router:
-        route = router.get(url__regex=r"/api/1\.0/(workspaces|projects)").mock(
+        route = router.get(url__regex=r"/api/1\.0/(workspaces|projects|tasks)").mock(
             side_effect=lambda r: httpx.Response(200, json=rows)
         )
         async with _client(app) as client:

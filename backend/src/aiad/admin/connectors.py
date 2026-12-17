@@ -658,11 +658,7 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
 
 @router.put("/{source}")
 async def put_config(
-    source: str,
-    body: ConfigBody,
-    request: Request,
-    context: AdminContext,
-    session: TenantSession,
+    source: str, body: ConfigBody, request: Request, context: AdminContext
 ) -> Response:
     """Save the enable flag and the filters; changed filters queue a reconcile (REQ-010)."""
     source = _known_source(source)
@@ -672,6 +668,8 @@ async def put_config(
         return problem(422, "Invalid config", new, path)
     if "cloudId" in new:
         # The address comes from the live site list of the stored access, never from the request.
+        # No session dependency: this network call must hold no database connection (ADR-009
+        # item 4). The session opens after it.
         sites = await _jira_site_list(request, context)
         if isinstance(sites, Response):
             return sites
@@ -679,6 +677,19 @@ async def put_config(
         if address is None:
             return problem(422, "Invalid config", "The site is not one of this access.", path)
         new = {**new, "baseUrl": address}
+    async with tenant_session(request.app.state.engine, context) as session:
+        return await _save_config(session, context, source, body, new, path)
+
+
+async def _save_config(
+    session: AsyncSession,
+    context: AdminContext,
+    source: str,
+    body: ConfigBody,
+    new: dict[str, Any],
+    path: str,
+) -> Response:
+    """Merge the checked keys into the stored config, in one transaction."""
     tenant = context.tenant_id
     row = (
         await session.execute(
@@ -699,6 +710,13 @@ async def put_config(
         return problem(
             422, "Invalid config", "Send the projects of the new workspace with it.", path
         )
+    if "cloudId" in new and stored.get("baseUrl") not in (None, new["baseUrl"]):
+        # Another Jira site: the stored projects and the sprint field belong to the old one.
+        if stored.get("projects") and "projects" not in new:
+            return problem(
+                422, "Invalid config", "Send the projects of the new site with it.", path
+            )
+        stored.pop("sprintField", None)
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:

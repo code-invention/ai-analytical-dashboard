@@ -255,7 +255,9 @@ async def test_req099_an_entry_with_no_revoke_on_replace_saves_the_new_access_an
     _seed(migrated_url, "notion", {**OLD, "bot_id": "bot-9"})
     notion = RevokingNotion()
     app = _app(app_engine, notion)
-    await _callback(app, code=CODE, state=await _start(app))
+    response = await _callback(app, code=CODE, state=await _start(app))
+    # The old grant stays active: the page gets the fixed flag for it (ADR-009 item 10).
+    assert response.headers["location"] == "/admin/data-sources?connect=teamos&step=2&revoke=none"
     assert _revoked(notion) == []
     [(_, blob)] = _stored(migrated_url, STORED)
     assert unseal(parse_key(KEY), A, "notion", bytes(blob))["bot_id"] == "bot-1"

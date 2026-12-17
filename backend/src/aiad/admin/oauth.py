@@ -11,6 +11,8 @@ a code, a verifier or a secret: the redirects carry fixed values only (REQ-068, 
 import base64
 import hashlib
 import secrets
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 import httpx
 import structlog
@@ -209,14 +211,41 @@ async def oauth_callback(
         log.info("oauth_callback", source=stored_source, result="not_saved")
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
     if stored_source == "jira":
-        await _store_single_site(request, context, values["access_token"])
+        await _store_site(request, context, values["access_token"])
     # The new access is saved: end the old grant. A failed revoke keeps the new access
-    # (AIAD-469), but the old grant can still be active: a fixed flag tells the page to warn the
-    # Admin (ADR-009 item 8). The flag holds no value from the provider.
+    # (AIAD-469), but the old grant can still be active, as it is for a provider without a
+    # revoke call: a fixed flag tells the page to warn the Admin (ADR-009 items 8 and 10). The
+    # flag holds no value from the provider.
     revoked = await revoke_after_replace(provider, client, old, values)
     log.info("oauth_callback", source=stored_source, result="saved")
-    flag = "&revoke=failed" if revoked == "failed" else ""
+    flag = _REVOKE_FLAGS.get(revoked or "", "")
     return _safe_redirect(f"{dialog}&step=2{flag}", 303)
+
+
+# The old grant can still be active: the revoke call failed, or AIAD has no call to end it.
+_REVOKE_FLAGS = {"failed": "&revoke=failed", "not_revoked": "&revoke=none"}
+
+
+def jira_config_after_sign_in(
+    stored: Mapping[str, Any], sites: Sequence[tuple[str, str]]
+) -> dict[str, Any]:
+    """The Jira config after a sign-in whose access covers `sites` (REQ-097).
+
+    Exactly one site is stored. The selected projects and the sprint field belong to the stored
+    site address: for another site they are removed, so the sync reads nothing until the Admin
+    selects again. With no site or several, a stored site ID stays only when the new access
+    covers it. Without a site ID the connector does not start, and the Admin selects a site.
+    """
+    config = dict(stored)
+    if len(sites) == 1:
+        cloud_id, address = sites[0]
+        if config.get("baseUrl") not in (None, address):
+            config.pop("projects", None)
+            config.pop("sprintField", None)
+        config.update(cloudId=cloud_id, baseUrl=address)
+    elif config.get("cloudId") not in dict(sites):
+        config.pop("cloudId", None)
+    return config
 
 
 async def _store(
@@ -270,11 +299,12 @@ async def _store(
     return old
 
 
-async def _store_single_site(request: Request, context: AdminContext, access_token: str) -> None:
-    """After a Jira sign-in, store the site when the access covers exactly one (REQ-097).
+async def _store_site(request: Request, context: AdminContext, access_token: str) -> None:
+    """After a Jira sign-in, make the stored site agree with the new access (REQ-097).
 
-    With none or several, nothing is stored: the Admin selects later. A failed read never fails
-    the sign-in, and only the exception class is logged."""
+    The rules are in `jira_config_after_sign_in`. A failed read never fails the sign-in, and
+    only the exception class is logged: a site ID that the access does not cover gets no data,
+    because the Atlassian gateway refuses the call."""
     state = request.app.state
     budget = state.budgets.setdefault(
         (context.tenant_id, "jira"),
@@ -282,20 +312,21 @@ async def _store_single_site(request: Request, context: AdminContext, access_tok
     )
     try:
         sites = await jira_sites(budget, token=access_token)
-        if len(sites) != 1:
-            log.info("oauth_sites", source="jira", count=len(sites))
-            return
-        cloud_id, address = sites[0]
+        log.info("oauth_sites", source="jira", count=len(sites))
         async with tenant_session(state.engine, context) as session:
             stored = (
                 await session.execute(
-                    select(ConnectorRow.config).where(
+                    select(ConnectorRow.config)
+                    .where(
                         ConnectorRow.tenant_id == context.tenant_id,
                         ConnectorRow.source == "jira",
                     )
+                    .with_for_update()
                 )
             ).scalar_one_or_none()
-            config = {**(stored or {}), "cloudId": cloud_id, "baseUrl": address}
+            config = jira_config_after_sign_in(stored or {}, sites)
+            if config == (stored or {}):
+                return
             await session.execute(
                 insert(ConnectorRow)
                 .values(tenant_id=context.tenant_id, source="jira", config=config)
