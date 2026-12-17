@@ -2,7 +2,7 @@
 key: AIAD-492
 type: task
 title: "Shared OAuth module: start and callback routes for every provider, with PKCE"
-status: done
+status: in_review
 parent: AIAD-362
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-492.md](../../tasks/AIAD-492.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
 - 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): done -> in_review
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-491, 492, 493, 468 and 469 (one commit for each task, PR 431), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
