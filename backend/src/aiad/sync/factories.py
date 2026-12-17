@@ -173,6 +173,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
             client,
             setup.load_excluded,
             projects_database_id=config.projectsDatabaseId or "0" * 32,
+            more_projects_database_ids=config.moreProjectsDatabaseIds,
+            client_key_database_id=config.clientKeyDatabaseId,
             check_projects_database=bool(config.projectsDatabaseId),
             clients_database_id=config.clientsDatabaseId,
             client_property=config.clientProperty,

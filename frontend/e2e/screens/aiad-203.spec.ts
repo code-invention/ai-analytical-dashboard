@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { checkAxe, saveScreens } from '../support/screens';
 
-// The pages to leave out of TeamOS (REQ-057). Since 2026-12-16 the list is a dialog that the TeamOS card of the
+// The pages to leave out of Notion (REQ-057). Since 2026-12-16 the list is a dialog that the Notion card of the
 // Data sources page opens; it has no page of its own (Tech Lead, page review).
 // Synthetic data only (ADR-008): the API is mocked.
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['admin'] };
@@ -11,7 +11,7 @@ const pages = [
   { pageId: 'a1b2c3d4e5f60718293a4b5c6d7e8f90', addedAt: '2026-12-04T14:30:00Z' },
 ];
 const none = { state: 'none', runAfter: null, endedAt: null, counts: {} };
-// TeamOS has no access yet: the list must be ready before the first import.
+// Notion has no access yet: the list must be ready before the first import.
 const card = (source: string) => ({
   source,
   enabled: source !== 'teamos',
@@ -38,7 +38,7 @@ async function mockApi(page: Page, list: () => Promise<{ status: number; json?: 
 async function openList(page: Page) {
   await page.goto('/admin/data-sources');
   await page.getByRole('button', { name: /^Pages to leave out/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Pages to leave out of TeamOS' });
+  const dialog = page.getByRole('dialog', { name: 'Notion pages to leave out' });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -65,7 +65,7 @@ for (const [state, list, text] of STATES) {
   });
 }
 
-test('[REQ-057] [REQ-076] the menu has no item for the list, and the TeamOS card shows the count', async ({ page, browserName }) => {
+test('[REQ-057] [REQ-076] the menu has no item for the list, and the Notion card shows the count', async ({ page, browserName }) => {
   await mockApi(page, ok);
   await page.goto('/admin/data-sources');
   await expect(page.getByRole('button', { name: 'Pages to leave out (2)' })).toBeVisible();

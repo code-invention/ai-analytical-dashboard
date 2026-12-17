@@ -605,7 +605,9 @@ async def confirm_stopped_reconcile(
 # sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
 CONFIG_KEYS: dict[str, frozenset[str]] = {
     "jira": frozenset({"projects", "sprintField", "cloudId"}),
-    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
+    "notion": frozenset(
+        {"projectsDatabaseId", "moreProjectsDatabaseIds", "clientsDatabaseId", "clientProperty"}
+    ),
     "asana": frozenset({"workspaceGid", "projects"}),
 }
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
@@ -621,6 +623,8 @@ class ConfigBody(BaseModel):
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
     cloudId: str | None = Field(None, max_length=64)  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+    # With projectsDatabaseId: at most 20 databases, because the access test reads each one.
+    moreProjectsDatabaseIds: list[str] | None = Field(None, max_length=19)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
     # The Admin confirmed the removal warning of "Change what to sync" (AIAD-383).
@@ -659,6 +663,12 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
                 values[field] = normalize_page_id(values[field])
             except ValueError:
                 return f"{field} must be a Notion ID (32 hex characters)."
+    if "moreProjectsDatabaseIds" in values:
+        try:
+            more = [normalize_page_id(value) for value in values["moreProjectsDatabaseIds"]]
+        except ValueError:
+            return "moreProjectsDatabaseIds must be Notion IDs (32 hex characters)."
+        values["moreProjectsDatabaseIds"] = list(dict.fromkeys(more))
     return values
 
 
@@ -723,6 +733,10 @@ async def _save_config(
                 422, "Invalid config", "Send the projects of the new site with it.", path
             )
         stored.pop("sprintField", None)
+    old_first = stored.get("projectsDatabaseId")
+    if source == "notion" and old_first and new.get("projectsDatabaseId", old_first) != old_first:
+        # The client keys keep their database, so that the reviewed client links stay (AIAD-519).
+        stored.setdefault("clientKeyDatabaseId", old_first)
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:

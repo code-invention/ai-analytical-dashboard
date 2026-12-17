@@ -18,7 +18,7 @@ interface Row {
   number: number;
 }
 
-// The TeamOS pages that stay out of AIAD (REQ-057). The TeamOS card of the Data sources page opens it.
+// The Notion pages that stay out of AIAD (REQ-057). The Notion card of the Data sources page opens it.
 export function ExcludedPagesDialog({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
   const list = useExcludedPages(tenantId);
   const exclude = useExcludePage(tenantId);

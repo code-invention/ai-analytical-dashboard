@@ -11,7 +11,10 @@ import { syncStrings as t } from './sync-strings';
 
 type Pending = null | 'checking' | 'link' | 'removal';
 
-// Step 3 for TeamOS: the projects database from a list, or from a pasted Notion link (REQ-091).
+// The access test reads each database, so the server takes 20 at most.
+const MAX_DATABASES = 20;
+
+// Step 3 for Notion: the projects databases from a list, or one more from a pasted Notion link (REQ-091).
 export function TeamosChoice(props: StepProps) {
   const { tenantId, guardRef, footerEl, headingRef, onClose } = props;
   const list = useQuery({
@@ -21,7 +24,7 @@ export function TeamosChoice(props: StepProps) {
     gcTime: 0,
   });
   const root = useRef<HTMLDivElement>(null);
-  const [choice, setChoice] = useState<string>();
+  const [changed, setChanged] = useState<Set<string>>();
   const [query, setQuery] = useState('');
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string>();
@@ -36,14 +39,25 @@ export function TeamosChoice(props: StepProps) {
 
   const databases = list.data?.databases ?? [];
   const shown = databases.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()));
-  // The old database goes out of scope when the saved one differs from the new one.
-  const saved = useConnectors(tenantId).data?.find((c) => c.source === 'teamos')?.filters?.projectsDatabaseId;
-  const oldId = typeof saved === 'string' ? saved : undefined;
-  // "Continue setup" shows the saved database as selected when the list still holds it.
-  const picked = choice ?? (oldId && databases.some((d) => d.id === oldId) ? oldId : undefined);
-  const target = found?.id ?? picked;
-  const removes = Boolean(oldId && target && oldId !== target);
-  const commit = () => void save({ projectsDatabaseId: target });
+  const filters = useConnectors(tenantId).data?.find((c) => c.source === 'teamos')?.filters;
+  const savedFirst = typeof filters?.projectsDatabaseId === 'string' ? filters.projectsDatabaseId : undefined;
+  const savedMore = Array.isArray(filters?.moreProjectsDatabaseIds) ? (filters.moreProjectsDatabaseIds as string[]) : [];
+  const saved = savedFirst ? [savedFirst, ...savedMore] : savedMore;
+  const listed = new Set(databases.map((d) => d.id));
+  // The saved databases show as selected when the list still holds them.
+  const picked = changed ?? new Set(saved.filter((id) => listed.has(id)));
+  // A cut list says nothing about a database that it does not hold: that one stays saved.
+  const kept = list.data?.truncated ? saved.filter((id) => !listed.has(id)) : [];
+  const target = [...new Set([...picked, ...kept, ...(found ? [found.id] : [])])];
+  // The saved databases that go out of scope: the title when the list has it.
+  const lost = saved.filter((id) => !target.includes(id));
+  const removes = lost.length > 0;
+  const commit = () => {
+    // The first database keeps its place. The server compares the list in order, so the rest is sorted.
+    const first = savedFirst && target.includes(savedFirst) ? savedFirst : target[0];
+    const more = target.filter((id) => id !== first).sort();
+    void save({ projectsDatabaseId: first, ...(more.length || savedMore.length ? { moreProjectsDatabaseIds: more } : {}) });
+  };
 
   const next = async () => {
     setError(undefined);
@@ -60,7 +74,8 @@ export function TeamosChoice(props: StepProps) {
       }
       return;
     }
-    if (!picked) {
+    if (target.length > MAX_DATABASES) return setChoiceError(t.tooManyDatabases(MAX_DATABASES));
+    if (!target.length) {
       // With no list the link field is the only input; otherwise the list is what is missing.
       if (!databases.length) return setLinkError(t.chooseOne);
       setChoiceError(t.chooseOne);
@@ -71,7 +86,11 @@ export function TeamosChoice(props: StepProps) {
     else commit();
   };
   const useFound = () => {
-    if (removes) setPending('removal');
+    if (target.length > MAX_DATABASES) {
+      setFound(undefined);
+      setPending(null);
+      setChoiceError(t.tooManyDatabases(MAX_DATABASES));
+    } else if (removes) setPending('removal');
     else commit();
   };
 
@@ -115,7 +134,7 @@ export function TeamosChoice(props: StepProps) {
       </ConfirmPanel>
     );
   } else if (pending === 'removal') {
-    body = <RemovalWarning message={t.removalDatabase} busy={saving} error={error} onConfirm={commit} onCancel={() => setPending(null)} />;
+    body = <RemovalWarning message={t.removalDatabases(databases.filter((d) => lost.includes(d.id)).map((d) => d.title))} busy={saving} error={error} onConfirm={commit} onCancel={() => setPending(null)} />;
   } else {
     body = (
       <div className="space-y-4">
@@ -162,12 +181,11 @@ export function TeamosChoice(props: StepProps) {
               {shown.map((d) => (
                 <label key={d.id} className="flex min-h-6 items-start gap-2 text-body">
                   <input
-                    type="radio"
-                    name="database"
+                    type="checkbox"
                     className="mt-1"
-                    checked={picked === d.id}
+                    checked={picked.has(d.id)}
                     onChange={() => {
-                      setChoice(d.id);
+                      setChanged(new Set(picked.has(d.id) ? [...picked].filter((id) => id !== d.id) : [...picked, d.id]));
                       setFound(undefined);
                       setChoiceError(undefined);
                       setLinkError(undefined);

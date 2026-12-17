@@ -10,7 +10,7 @@ from aiad.sync.access_check import AccessCheck, FailureClass
 SOURCES: dict[str, tuple[str, str]] = {
     "moco": ("MOCO", "key"),
     "jira": ("Jira", "API token"),
-    "teamos": ("TeamOS", "token"),
+    "teamos": ("Notion", "token"),
     "hubspot": ("HubSpot", "token"),
     "asana": ("Asana", "token"),
 }
@@ -54,8 +54,8 @@ LINK_FAILURES: dict[str, str] = {
         "AIAD cannot read this database. Share it with the AIAD connection in Notion and try again."
     ),
     "access_rejected": (
-        "TeamOS did not accept the saved token. "
-        "Copy a new token from Notion and connect TeamOS again."
+        "Notion did not accept the saved token. "
+        "Copy a new token from Notion and connect Notion again."
     ),
     "excluded_page": (
         "This database is under a page on the excluded list. "
@@ -99,8 +99,8 @@ GENERAL_FAILURE_MESSAGE = (
 )
 
 
-# Fixed text of ADR-009 item 5 and REQ-096: Notion ends the access, the Admin connects TeamOS.
-ACCESS_ENDED_MESSAGE = "The Notion access ended. Connect TeamOS again."
+# Fixed text of ADR-009 item 5 and REQ-096: Notion ends the access, the Admin connects it again.
+ACCESS_ENDED_MESSAGE = "The Notion access ended. Connect Notion again."
 # By API source name (REQ-096, REQ-097, REQ-099).
 ACCESS_ENDED_MESSAGES: dict[str, str] = {
     "teamos": ACCESS_ENDED_MESSAGE,

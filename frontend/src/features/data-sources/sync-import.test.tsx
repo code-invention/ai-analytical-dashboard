@@ -119,16 +119,16 @@ const puts = (writes: { key: string }[]) => writes.filter((w) => w.key.startsWit
 
 it('[REQ-091] [REQ-076] 12 databases: the search filters by title, a live region counts, no ID shows, the heading has the focus', async () => {
   setup([card('teamos')], { [LIST]: databases(12) });
-  const { dialog } = await resume('TeamOS');
-  expect(heading('Connect TeamOS: Choose what to sync')).toHaveFocus();
+  const { dialog } = await resume('Notion');
+  expect(heading('Connect Notion: Choose what to sync')).toHaveFocus();
   expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
-  await within(dialog).findByRole('radio', { name: /Database 1$/ });
-  expect(within(dialog).getAllByRole('radio')).toHaveLength(12);
-  expect(within(dialog).getByRole('radio', { name: /Database 2 in Team space/ })).toBeInTheDocument();
+  await within(dialog).findByRole('checkbox', { name: /Database 1$/ });
+  expect(within(dialog).getAllByRole('checkbox')).toHaveLength(12);
+  expect(within(dialog).getByRole('checkbox', { name: /Database 2 in Team space/ })).toBeInTheDocument();
   expect(dialog.textContent).not.toMatch(/id-\d/);
   expect(within(dialog).getByRole('status')).toHaveTextContent('12 databases');
   await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Search by title' }), 'database 12');
-  expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
+  expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
   expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 12 databases');
   await userEvent.type(within(dialog).getByRole('searchbox'), 'zzz');
   expect(within(dialog).getByRole('status')).toHaveTextContent('No database has this title.');
@@ -136,39 +136,39 @@ it('[REQ-091] [REQ-076] 12 databases: the search filters by title, a live region
 
 it('[REQ-091] 10 databases show no search field', async () => {
   setup([card('teamos')], { [LIST]: databases(10) });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
 });
 
 // The setup checklist asked for the excluded pages before; now the step that sets the scope says it.
-it('[REQ-057] [REQ-085] the TeamOS step says that AIAD reads every shared page and where to leave one out', async () => {
+it('[REQ-057] [REQ-085] the Notion step says that AIAD reads every shared page and where to leave one out', async () => {
   setup([card('teamos')], { [LIST]: databases(3) });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
-  expect(within(dialog).getByText(/every page that you share with the AIAD integration.*"Pages to leave out" on the TeamOS card/)).toBeVisible();
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
+  expect(within(dialog).getByText(/every page that you share with the AIAD integration.*"Pages to leave out" on the Notion card/)).toBeVisible();
 });
 
 it('[REQ-091] a list cut at 500 databases says so and the search still works', async () => {
   setup([card('teamos')], { [LIST]: databases(520, true) });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   expect(within(dialog).getByText(/first 500 databases/)).toBeInTheDocument();
   // One paste renders the 520 options once; typing it key by key renders them 11 times and passes 20 s on a busy machine.
   await userEvent.click(within(dialog).getByRole('searchbox'));
   await userEvent.paste('database 519');
-  expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
+  expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
 }, 20000);
 
 it('[REQ-091] with no database the step shows the sharing help and "Refresh" loads the list again', async () => {
   let shown = databases(0);
   setup([card('teamos')], { [LIST]: () => shown });
-  const { dialog } = await resume('TeamOS');
+  const { dialog } = await resume('Notion');
   expect(await within(dialog).findByText('AIAD cannot see a database.')).toBeInTheDocument();
   expect(within(dialog).getByText(/share the projects database with the AIAD integration/)).toBeInTheDocument();
   shown = databases(2);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Refresh' }));
-  expect(await within(dialog).findAllByRole('radio')).toHaveLength(2);
+  expect(await within(dialog).findAllByRole('checkbox')).toHaveLength(2);
 });
 
 it('[REQ-091] a list choice saves the projects database and opens step 4 with the focus on its heading', async () => {
@@ -177,24 +177,24 @@ it('[REQ-091] a list choice saves the projects database and opens step 4 with th
     [PUT_TEAMOS]: ok({ reconcileQueued: true }),
     [WINDOW]: outside,
   });
-  const { dialog } = await resume('TeamOS');
-  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  const { dialog } = await resume('Notion');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
   expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-0' } }]);
-  expect(heading('Connect TeamOS: First import')).toHaveFocus();
+  expect(heading('Connect Notion: First import')).toHaveFocus();
 });
 
 it('[REQ-091] Next without a choice asks for one and saves nothing', async () => {
   const { writes } = setup([card('teamos')], { [LIST]: databases(3) });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(within(dialog).getByText('Select a database or paste a link.')).toBeInTheDocument();
   // The list is what is missing: the error belongs to the list, and the focus goes to its first control.
-  expect(within(dialog).getByRole('group', { name: 'Projects database' })).toHaveAccessibleDescription('Select a database or paste a link.');
+  expect(within(dialog).getByRole('group', { name: 'Projects databases' })).toHaveAccessibleDescription('Select a database or paste a link.');
   expect(within(dialog).getByLabelText('Or paste a Notion link')).not.toHaveAttribute('aria-invalid');
-  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
+  expect(within(dialog).getAllByRole('checkbox')[0]).toHaveFocus();
   expect(writes()).toEqual([]);
 });
 
@@ -204,8 +204,8 @@ it('[REQ-091] a pasted link that opens a page shows the API message and saves no
     [LIST]: databases(2),
     [LINK]: ok({ failureClass: 'not_a_database', message }, 422),
   });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/page');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(message)).toBeInTheDocument();
@@ -220,8 +220,8 @@ it('[REQ-091] [REQ-076] a pasted link of a database shows its title; "Change lin
     [PUT_TEAMOS]: ok({ reconcileQueued: true }),
     [WINDOW]: outside,
   });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   await userEvent.click(within(dialog).getByLabelText('Or paste a Notion link'));
   await userEvent.paste('https://example.test/database');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -229,7 +229,7 @@ it('[REQ-091] [REQ-076] a pasted link of a database shows its title; "Change lin
   expect(within(dialog).getByText('Use the database "Client projects"?')).toBeInTheDocument();
   expect(use).toHaveFocus();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Change link' }));
-  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
+  expect(within(dialog).getAllByRole('checkbox')[0]).toHaveFocus();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.click(await within(dialog).findByRole('button', { name: 'Use this database' }));
   await within(dialog).findByText('The first import starts now.');
@@ -238,13 +238,13 @@ it('[REQ-091] [REQ-076] a pasted link of a database shows its title; "Change lin
 
 it.each([
   [403, 'Only an Admin can do this.'],
-  [409, /connect TeamOS again/],
-  [502, /could not read the databases from TeamOS/],
-  [503, /TeamOS limits requests/],
+  [409, /connect Notion again/],
+  [502, /could not read the databases from Notion/],
+  [503, /Notion limits requests/],
   [500, /could not load the databases/],
 ])('[REQ-091] the database list answers %s with a plain message and "Try again"', async (status, text) => {
   setup([card('teamos')], { [LIST]: ok({}, status) });
-  const { dialog } = await resume('TeamOS');
+  const { dialog } = await resume('Notion');
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
@@ -252,13 +252,13 @@ it.each([
 
 it.each([
   [403, 'Only an Admin can do this.'],
-  [409, /connect TeamOS again/],
-  [503, /TeamOS limits requests/],
+  [409, /connect Notion again/],
+  [503, /Notion limits requests/],
   [502, /could not check the link/],
 ])('[REQ-091] resolve-link answers %s with a plain message by the field', async (status, text) => {
   setup([card('teamos')], { [LIST]: databases(2), [LINK]: ok({}, status) });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   await userEvent.type(within(dialog).getByLabelText('Or paste a Notion link'), 'https://example.test/x');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
@@ -271,8 +271,8 @@ it.each([
   [500, 'AIAD could not save the selection. Try again in a moment.'],
 ])('[REQ-091] a save that answers %s shows a plain message and stays on step 3', async (status, text) => {
   setup([card('teamos')], { [LIST]: databases(2), [PUT_TEAMOS]: ok({}, status) });
-  const { dialog } = await resume('TeamOS');
-  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  const { dialog } = await resume('Notion');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText(text)).toBeInTheDocument();
   expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
@@ -285,7 +285,7 @@ it('[REQ-091] "Continue setup" shows the saved projects database as selected and
     { source: 'teamos', startAt: 'sync' },
   );
   const dialog = await screen.findByRole('dialog');
-  expect(await within(dialog).findByRole('radio', { name: /Database 2/ })).toBeChecked();
+  expect(await within(dialog).findByRole('checkbox', { name: /Database 2/ })).toBeChecked();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
   expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1' } }]);
@@ -294,28 +294,112 @@ it('[REQ-091] "Continue setup" shows the saved projects database as selected and
 it('[REQ-091] a saved database that the list does not hold is not selected', async () => {
   setup([card('teamos', { filters: { projectsDatabaseId: OLD } })], { [LIST]: databases(3) }, { source: 'teamos', startAt: 'sync' });
   const dialog = await screen.findByRole('dialog');
-  for (const radio of await within(dialog).findAllByRole('radio')) expect(radio).not.toBeChecked();
+  for (const box of await within(dialog).findAllByRole('checkbox')) expect(box).not.toBeChecked();
 });
 
-it('[REQ-091] [REQ-076] a changed TeamOS database asks first; "Keep editing" returns the focus to the first field; the save follows the confirmation', async () => {
+it('[REQ-091] [REQ-076] a changed Notion database asks first; "Keep editing" returns the focus to the first field; the save follows the confirmation', async () => {
   const { writes } = setup(
     [card('teamos', { filters: { projectsDatabaseId: OLD } })],
     { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
     { source: 'teamos', startAt: 'sync' },
   );
   const dialog = await screen.findByRole('dialog');
-  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(
-    within(dialog).getByText('AIAD removes the TeamOS projects of the old database at the next reconciliation.'),
+    within(dialog).getByText('AIAD removes the projects of a database that is no longer selected at the next reconciliation.'),
   ).toBeInTheDocument();
   expect(writes()).toEqual([]);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
-  expect(within(dialog).getAllByRole('radio')[0]).toHaveFocus();
+  expect(within(dialog).getAllByRole('checkbox')[0]).toHaveFocus();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
   expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-0' } }]);
+});
+
+it('[REQ-091] several databases save together: the saved first one keeps its place and the rest is sorted', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: 'id-1' } })],
+    { [LIST]: databases(4), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 4 in Team space/ }));
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Database 1$/ }));
+  expect(within(dialog).getAllByRole('checkbox', { checked: true })).toHaveLength(3);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  // Nothing leaves the selection, so no removal warning shows.
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([
+    { key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1', moreProjectsDatabaseIds: ['id-0', 'id-3'] } },
+  ]);
+});
+
+it('[REQ-091] a deselected database shows its title in the warning, and the next one becomes the first', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: 'id-0', moreProjectsDatabaseIds: ['id-1'] } })],
+    { [LIST]: databases(3), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('AIAD removes the projects of Database 1 at the next reconciliation.')).toBeInTheDocument();
+  expect(writes()).toEqual([]);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save and remove' }));
+  await within(dialog).findByText('The first import starts now.');
+  // The empty list replaces the stored one.
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1', moreProjectsDatabaseIds: [] } }]);
+});
+
+it('[REQ-091] a pasted link adds its database to the selected ones', async () => {
+  const { writes } = setup([card('teamos', { filters: { projectsDatabaseId: 'id-0' } })], {
+    [LIST]: databases(2),
+    [LINK]: ok({ id: 'id-link', title: 'Client projects' }),
+    [PUT_TEAMOS]: ok({ reconcileQueued: true }),
+    [WINDOW]: outside,
+  }, { source: 'teamos', startAt: 'sync' });
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByLabelText('Or paste a Notion link'));
+  await userEvent.paste('https://example.test/database');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Use this database' }));
+  await within(dialog).findByText('The first import starts now.');
+  expect(puts(writes())).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-0', moreProjectsDatabaseIds: ['id-link'] } }]);
+});
+
+it('[REQ-091] a list cut at 500 keeps a saved database that it does not hold', async () => {
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: OLD } })],
+    { [LIST]: databases(3, true), [PUT_TEAMOS]: ok({ reconcileQueued: true }), [WINDOW]: outside },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
+  expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: OLD, moreProjectsDatabaseIds: ['id-0'] } }]);
+});
+
+it('[REQ-091] more than 20 databases show a plain message and save nothing, also with a link', async () => {
+  const ids = Array.from({ length: 20 }, (_, i) => `id-${i}`);
+  const { writes } = setup(
+    [card('teamos', { filters: { projectsDatabaseId: ids[0], moreProjectsDatabaseIds: ids.slice(1) } })],
+    { [LIST]: databases(21), [LINK]: ok({ id: 'id-link', title: 'Client projects' }) },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByLabelText('Or paste a Notion link'));
+  await userEvent.paste('https://example.test/database');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Use this database' }));
+  expect(within(dialog).getByText('Select at most 20 databases.')).toBeInTheDocument();
+  await userEvent.clear(within(dialog).getByLabelText('Or paste a Notion link'));
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Database 21$/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(within(dialog).getByText('Select at most 20 databases.')).toBeInTheDocument();
+  expect(puts(writes())).toEqual([]);
 });
 
 it('[REQ-010] [REQ-091] Jira: TAL is listed disabled with its reason, and Next needs one project', async () => {
@@ -510,8 +594,8 @@ it('[REQ-076] Escape and a second click do nothing while the selection saves', a
     },
     [WINDOW]: outside,
   });
-  const { dialog } = await resume('TeamOS');
-  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  const { dialog } = await resume('Notion');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.keyboard('{Escape}');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -541,9 +625,9 @@ it('[REQ-089] [REQ-076] with a saved selection the dialog opens at step 4; closi
     [card('teamos', { filters: { projectsDatabaseId: OLD } }), card('jira', { filters: { projects: ['AAA'] } })],
     { [WINDOW]: outside },
   );
-  const { button, dialog } = await resume('TeamOS');
+  const { button, dialog } = await resume('Notion');
   expect(within(dialog).getByText('Step 4 of 4: First import')).toBeInTheDocument();
-  expect(heading('Connect TeamOS: First import')).toHaveFocus();
+  expect(heading('Connect Notion: First import')).toHaveFocus();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(button).toHaveFocus();
@@ -575,8 +659,8 @@ it('[REQ-076] the dialog has no axe violation on the list, the removal warning a
     [JIRA_LIST]: ok(projects.map((p) => ({ ...p, selected: p.key === 'AAA' }))),
     [WINDOW]: inside,
   });
-  const first = await resume('TeamOS');
-  await within(first.dialog).findAllByRole('radio');
+  const first = await resume('Notion');
+  await within(first.dialog).findAllByRole('checkbox');
   expect((await axe(first.dialog)).violations).toEqual([]);
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -616,15 +700,15 @@ it('[REQ-091] after "Change link" the picked list database is saved, not the res
     [PUT_TEAMOS]: ok({ reconcileQueued: true }),
     [WINDOW]: outside,
   });
-  const { dialog } = await resume('TeamOS');
-  await within(dialog).findAllByRole('radio');
+  const { dialog } = await resume('Notion');
+  await within(dialog).findAllByRole('checkbox');
   const field = within(dialog).getByLabelText('Or paste a Notion link');
   await userEvent.click(field);
   await userEvent.paste('https://example.test/database');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await userEvent.click(await within(dialog).findByRole('button', { name: 'Change link' }));
   await userEvent.clear(within(dialog).getByLabelText('Or paste a Notion link'));
-  await userEvent.click(within(dialog).getByRole('radio', { name: /Database 2/ }));
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Database 2/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText('The first import starts now.')).toBeInTheDocument();
   expect(puts(writes())).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1' } }]);
@@ -637,16 +721,16 @@ it('[REQ-091] a source that is not connected but keeps a saved database shows th
     [PUT_TEAMOS]: ok({ reconcileQueued: true }),
     [WINDOW]: outside,
   });
-  const opener = await screen.findByRole('button', { name: 'Connect TeamOS' });
+  const opener = await screen.findByRole('button', { name: 'Connect Notion' });
   await userEvent.click(opener);
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText('Integration secret'), 'abc');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   await within(dialog).findByText('The access works. AIAD stored it.');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-  await userEvent.click(await within(dialog).findByRole('radio', { name: /Database 1$/ }));
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 1$/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-  expect(within(dialog).getByText(/AIAD removes the TeamOS projects of the old database/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/AIAD removes the projects of a database that is no longer selected/)).toBeInTheDocument();
   expect(puts(writes())).toEqual([]);
 });
 
@@ -768,8 +852,8 @@ it('[REQ-089] an enabled MOCO source with no first import opens at step 4', asyn
   expect(within(dialog).getByText('Step 4 of 4: First import')).toBeInTheDocument();
 });
 
-it('[REQ-089] an enabled TeamOS source with a saved database opens at step 4, one that is not enabled at step 3', async () => {
+it('[REQ-089] an enabled Notion source with a saved database opens at step 4, one that is not enabled at step 3', async () => {
   setup([card('teamos', { filters: { projectsDatabaseId: OLD }, enabled: false })], { [LIST]: databases(2) });
-  const { dialog } = await resume('TeamOS');
+  const { dialog } = await resume('Notion');
   expect(within(dialog).getByText('Step 3 of 4: Choose what to sync')).toBeInTheDocument();
 });

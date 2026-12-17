@@ -16,7 +16,7 @@ from aiad.connectors.teamos.connector import (
     POST_ALLOWLIST,
     TeamOsConnector,
 )
-from aiad.connectors.teamos.mapping import ALLOWLISTS
+from aiad.connectors.teamos.mapping import ALLOWLISTS, client_source_id
 from aiad.sync.budget import RequestBudget
 from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.http import SourceClient
@@ -26,6 +26,9 @@ from sync.recorder import CallRecorder
 BASE = "https://api.notion.com"
 PROJECTS_DB = "aaaaaaaa-0000-0000-0000-000000000001"
 CLIENTS_DB = "aaaaaaaa-0000-0000-0000-000000000002"
+SECOND_DB = "aaaaaaaa-0000-0000-0000-000000000003"
+OTHER_DB = "aaaaaaaa-0000-0000-0000-000000000004"
+WORKSPACE = {"parent": {"type": "workspace", "workspace": True}}
 HR = "bbbbbbbb-0000-0000-0000-000000000001"
 HR_PLAIN = HR.replace("-", "")
 NOW = datetime.now(UTC)
@@ -140,6 +143,8 @@ def build(
     clients_db: str | None = CLIENTS_DB,
     client_property: str = "Client",
     database_errors: dict[str, httpx.Response] | None = None,
+    more_dbs: Collection[str] = (),
+    client_key_db: str | None = None,
 ) -> tuple[TeamOsConnector, CallRecorder]:
     recorder = CallRecorder(
         make_responder(pages, nodes, per_page, block_pages, block_text, database_errors),
@@ -160,6 +165,8 @@ def build(
         client,
         load,
         projects_database_id=PROJECTS_DB,
+        more_projects_database_ids=more_dbs,
+        client_key_database_id=client_key_db,
         clients_database_id=clients_db,
         client_property=client_property,
     ), recorder
@@ -616,6 +623,49 @@ async def test_req005_test_connection_names_the_field_that_is_a_page(
     check = await conn.check_access()
     assert (check.failure_class, check.entity) == ("not_a_database", "the projects database")
     assert check.readable == ("pages",)
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_rows_of_each_projects_database_are_projects_and_one_name_is_one_client(
+    router: respx.MockRouter,
+) -> None:
+    acme = _client_prop("rich_text", _text("Acme GmbH"))
+    pages = [
+        page(1, in_db(PROJECTS_DB), acme),
+        page(2, in_db(SECOND_DB), acme),
+        page(3, in_db(OTHER_DB), acme),
+    ]
+    nodes = {db.replace("-", ""): WORKSPACE for db in (SECOND_DB, OTHER_DB)}
+    conn, _ = build(router, pages, nodes=nodes, clients_db=None, more_dbs=[SECOND_DB])
+    records = await collect(conn)
+    projects = {r.source_id: r.payload for r in records if r.entity == "project"}
+    assert set(projects) == {uid(n).replace("-", "") for n in (1, 2)}
+    assert {tuple(p["client_ids"]) for p in projects.values()} == {
+        (client_source_id(PROJECTS_DB.replace("-", ""), "Acme GmbH"),)
+    }
+    # The reconcile lists the same IDs, so the rows of the second database stay.
+    assert (await conn.reconcile())["project"] == frozenset(projects)
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_the_client_key_keeps_its_database_when_the_first_one_changes(
+    router: respx.MockRouter,
+) -> None:
+    pages = [page(1, in_db(PROJECTS_DB), _client_prop("rich_text", _text("Acme GmbH")))]
+    conn, _ = build(router, pages, clients_db=None, client_key_db=SECOND_DB)
+    clients = [r.source_id for r in await collect(conn) if r.entity == "client"]
+    assert clients == [client_source_id(SECOND_DB.replace("-", ""), "Acme GmbH")]
+
+
+@pytest.mark.req("REQ-005")
+async def test_req005_test_connection_reads_each_projects_database_once(
+    router: respx.MockRouter,
+) -> None:
+    missing = {SECOND_DB.replace("-", ""): httpx.Response(404)}
+    conn, _ = build(router, [], database_errors=missing, more_dbs=[PROJECTS_DB, SECOND_DB])
+    check = await conn.check_access()
+    assert (check.failure_class, check.entity) == ("permission_missing", "projects database 2")
+    assert check.readable == ("pages", "the projects database")
 
 
 @pytest.mark.req("REQ-005")

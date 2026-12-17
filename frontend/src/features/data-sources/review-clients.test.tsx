@@ -163,7 +163,7 @@ it('[REQ-093] the card offers "Review clients (n)" and it opens the review route
   fakeApi({ connectors: [connector({ firstImport: finished })] });
   renderAt("/admin/data-sources");
   const link = await screen.findByRole("link", {
-    name: "Review clients (4) from TeamOS",
+    name: "Review clients (4) from Notion",
   });
   expect(link).toHaveAttribute("href", PAGE);
   await userEvent.click(link);
@@ -175,7 +175,7 @@ it('[REQ-093] the card offers "Review clients (n)" and it opens the review route
 it("[REQ-093] the card shows no review link when no record is unlinked", async () => {
   fakeApi({ review: () => Response.json({ records: [] }) });
   renderAt("/admin/data-sources");
-  await screen.findByRole("heading", { name: "TeamOS" });
+  await screen.findByRole("heading", { name: "Notion" });
   await waitFor(() =>
     expect(screen.queryByText(/Review clients/)).not.toBeInTheDocument(),
   );
@@ -211,7 +211,7 @@ it("[REQ-093] the main action sends the selection and shows the API counts as to
     await screen.findByRole("checkbox", { name: "Select Demo KG" }),
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "Create clients from TeamOS" }),
+    screen.getByRole("button", { name: "Create clients from Notion" }),
   );
   const call = fetchMock.mock.calls.find(
     ([path]) => path === "/api/admin/registry/clients/from-source",
@@ -230,7 +230,7 @@ it("[REQ-076] the toast of the shell stays after the Admin goes back to Data sou
   fakeApi();
   renderAt(PAGE);
   await userEvent.click(
-    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+    await screen.findByRole("button", { name: "Create clients from Notion" }),
   );
   const summary = "AIAD created 2 clients. 1 record did not change.";
   expect(await screen.findAllByText(summary)).toHaveLength(2);
@@ -254,7 +254,7 @@ it("[REQ-093] the main action is off with no selection, and a failed call shows 
   fakeApi({ post: () => new Response(null, { status: 500 }) });
   renderAt(PAGE);
   const action = await screen.findByRole("button", {
-    name: "Create clients from TeamOS",
+    name: "Create clients from Notion",
   });
   await userEvent.click(
     screen.getByRole("checkbox", { name: "Select Example Client GmbH" }),
@@ -328,7 +328,7 @@ it("[REQ-093] a selection of more than 500 records goes in batches of 500 or few
   });
   renderAt(PAGE);
   await userEvent.click(
-    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+    await screen.findByRole("button", { name: "Create clients from Notion" }),
   );
   await screen.findAllByText(
     "AIAD created 1200 clients. 3 records did not change.",
@@ -350,7 +350,7 @@ it("[REQ-093] a failed later batch stops, tells how many clients AIAD created an
   });
   renderAt(PAGE);
   await userEvent.click(
-    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+    await screen.findByRole("button", { name: "Create clients from Notion" }),
   );
   expect(
     (
@@ -371,7 +371,7 @@ it('[REQ-093] a 4xx answer shows its own message, not "try again in a moment"', 
   fakeApi({ post: () => new Response(null, { status: 422 }) });
   renderAt(PAGE);
   await userEvent.click(
-    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+    await screen.findByRole("button", { name: "Create clients from Notion" }),
   );
   expect(
     await screen.findByText(
@@ -409,7 +409,7 @@ it("[REQ-093] a management user sees the Admin-only message and the review API i
 it("[REQ-093] a connected source with no finished import shows no review link and the page makes no review call", async () => {
   const fetchMock = fakeApi();
   renderAt("/admin/data-sources");
-  await screen.findByRole("heading", { name: "TeamOS" });
+  await screen.findByRole("heading", { name: "Notion" });
   expect(screen.queryByText(/Review clients/)).not.toBeInTheDocument();
   expect(
     fetchMock.mock.calls.some(([path]) =>
@@ -424,7 +424,7 @@ it("[REQ-093] a source with a last success shows the review link", async () => {
   });
   renderAt("/admin/data-sources");
   expect(
-    await screen.findByRole("link", { name: "Review clients (4) from TeamOS" }),
+    await screen.findByRole("link", { name: "Review clients (4) from Notion" }),
   ).toBeInTheDocument();
 });
 
@@ -478,7 +478,7 @@ it("[REQ-093] a refetch that removes a selected record drops it from the count a
   );
   expect(screen.getByText("2 selected")).toBeInTheDocument();
   await userEvent.click(
-    screen.getByRole("button", { name: "Create clients from TeamOS" }),
+    screen.getByRole("button", { name: "Create clients from Notion" }),
   );
   await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
   expect(bodyOf(posts(fetchMock)[0]!).sourceIds).toEqual(["a1", "b1"]);
@@ -525,7 +525,7 @@ it("[REQ-076] the result text is a live announcement once (the toast) and the su
   fakeApi();
   renderAt(PAGE);
   await userEvent.click(
-    await screen.findByRole("button", { name: "Create clients from TeamOS" }),
+    await screen.findByRole("button", { name: "Create clients from Notion" }),
   );
   const summary = "AIAD created 2 clients. 1 record did not change.";
   const matches = await screen.findAllByText(summary);

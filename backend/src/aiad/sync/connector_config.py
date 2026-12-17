@@ -66,6 +66,11 @@ class JiraConfig(BaseModel):
 class TeamOsConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     projectsDatabaseId: StrictStr | None = None
+    # The other projects databases (AIAD-519). The first one stays in projectsDatabaseId.
+    moreProjectsDatabaseIds: list[StrictStr] = []
+    # The database whose ID builds the client keys. The API sets it when the first projects
+    # database changes, so that the reviewed client links stay. Unset: projectsDatabaseId.
+    clientKeyDatabaseId: StrictStr | None = None
     clientsDatabaseId: StrictStr | None = None
     clientProperty: StrictStr = "Client"
 

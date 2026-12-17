@@ -29,7 +29,7 @@ Your role decides which screens you see.
 | Role | What you can open |
 | --- | --- |
 | Management | Dashboards, Management Overview, Chat (Ask AI), Clients, file upload on the Data sources page, Metrics, records in drill-down |
-| Admin | Data sources (with the TeamOS pages to leave out), AI usage and audit, mapping screens, Data freshness, Metrics |
+| Admin | Data sources (with the Notion pages to leave out), AI usage and audit, mapping screens, Data freshness, Metrics |
 
 One user can have both roles.
 Your menu shows the items for your roles.
@@ -337,10 +337,10 @@ The Client 360 page shows the data of one client from the linked sources.
 
 The top card shows the client and its key figures:
 
-- **Linked sources**: one badge for each source that the tenant uses, **TeamOS**, **Jira** and **HubSpot**.
+- **Linked sources**: one badge for each source that the tenant uses, **Notion**, **Jira** and **HubSpot**.
   A badge shows **linked** when the client has a confirmed link to that source.
   A badge shows **no linked record** when there is no link.
-- **Projects**: the number of TeamOS projects of the client, and the number for each status.
+- **Projects**: the number of Notion projects of the client, and the number for each status.
 - **People**: the number of persons in the teams of these projects.
 - **Last update**: the date of the latest change of a project, and the name of that project.
 - **Open deals** and **Delivery health**: these figures show when the tenant uses HubSpot and Jira.
@@ -350,14 +350,14 @@ MOCO data for this release covers time entries only, and a time entry has no cli
 
 Below the top card, the page shows these parts:
 
-- **Projects**: one card for each TeamOS project that names this client.
-  A project shows here when the **Client** property of its row in the TeamOS projects database names this client.
+- **Projects**: one card for each Notion project that names this client.
+  A project shows here when the **Client** property of its row in the Notion projects database names this client.
   A card shows:
   - The project name, its status, its start date and the date of its last change.
-  - The button **Open in TeamOS**. It opens the project page in a new tab.
+  - The button **Open in Notion**. It opens the project page in a new tab.
   - One button for each link of the project, for example **PRD**, **Figma** or **Board**. Each button opens a new tab.
   - The panels **Overview**, **Success criteria** and **Business value**.
-    A line that starts with a dash in TeamOS shows as a list item.
+    A line that starts with a dash in Notion shows as a list item.
     A long text shows its first five lines. Select **Show more** to read all of it, and **Show less** to shorten it again.
   - The table **Team** with the columns **Role**, **Name** and **Responsibilities**.
 - **Open deals (HubSpot)**: the open deals with the columns **Deal**, **Stage**, **Amount** and **Close date**.
@@ -524,9 +524,9 @@ The card **Uploaded files** on the same page is for Management users (see 7).
 
 ### 8.1 Source cards
 
-The page has one card for each source: **MOCO**, **TeamOS**, **Jira**, **Asana** and **HubSpot**.
+The page has one card for each source: **MOCO**, **Notion**, **Jira**, **Asana** and **HubSpot**.
 Each card shows the logo of the product and the kind of the product.
-**TeamOS** is a Notion workspace, so its card shows the Notion logo.
+The **Notion** card connects the Notion workspace of your company, for example TeamOS.
 
 A card shows one status:
 
@@ -547,7 +547,7 @@ Each card has one button:
 - **Manage**: the source is connected and imported.
 
 If a source has client records to review, the card shows **Review clients (<n>)**.
-The **TeamOS** card also shows **Pages to leave out** (see 9.5).
+The **Notion** card also shows **Pages to leave out** (see 9.5).
 
 The page also has the links **Map clients**, **Map projects** and **Map people**.
 
@@ -561,7 +561,7 @@ A line above a progress bar shows the step, for example **Step 1 of 4: Access**.
 **Step 1: Access.** You connect a source with a sign-in or with an API key.
 
 *Sign-in.* If the sign-in for the source is set up for your environment, step 1 shows the button **Connect with <provider>** first.
-The providers are Notion (for TeamOS), Jira, Asana and HubSpot. MOCO has no sign-in.
+The providers are Notion, Jira, Asana and HubSpot. MOCO has no sign-in.
 
 1. Select **Connect with <provider>**. The page of the provider opens.
 2. Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company.
@@ -576,7 +576,7 @@ For Jira, the Atlassian approval page says that Atlassian did not review the app
 - In the two cases, select **Connect with <provider>** again, or use an API key.
 
 If step 1 does not show the button, the sign-in is not set up for your environment. Use an API key.
-On 2026-12-17, the sign-in is set up for TeamOS only. The sign-in for Jira, Asana and HubSpot follows.
+On 2026-12-17, the sign-in is set up for Notion only. The sign-in for Jira, Asana and HubSpot follows.
 
 *API key.* If step 1 shows the sign-in button, select **Use an API key instead** to see the fields.
 Enter the fields for the source:
@@ -592,7 +592,7 @@ Enter the fields for the source:
   The token has all the rights of its user. The sign-in is the better way when it is available.
 - **HubSpot**: **Access token**.
   The app needs read scopes only.
-- **TeamOS**: **Integration secret**.
+- **Notion**: **Integration secret**.
   Use the secret of an internal Notion integration with read access only.
 
 With an API key, select **Next**.
@@ -627,7 +627,7 @@ If the old connection was for another account, remove it in the settings of the 
   The step shows a list of what AIAD imports.
   For MOCO, this is users, absences and time entries.
   For HubSpot, this is companies, deals and owners.
-- **TeamOS**: select the projects database, or paste a Notion link to the database.
+- **Notion**: select one or more databases that hold your projects, 20 at most. Or paste a Notion link: AIAD adds its database to your selection.
 - **Jira**: select the Jira projects that AIAD imports.
 - **Asana**: if the account has more than one workspace, select the **Workspace** first.
   Then select the projects under **Asana projects**. AIAD imports the tasks of these projects.
@@ -658,7 +658,7 @@ The panel has these buttons:
 
 - **Test again**: tests the stored access.
 - **Replace access**: enters a new access.
-- **Change what to sync**: changes the projects (Jira, Asana) or the database (TeamOS).
+- **Change what to sync**: changes the projects (Jira, Asana) or the databases (Notion).
   If you remove a project, AIAD asks you to confirm. AIAD then removes the project and its records at the next reconciliation.
   MOCO and HubSpot have nothing to choose, so their panels do not have this button.
 - **Pause sync** or **Resume sync**: stops or starts the sync.
@@ -743,15 +743,15 @@ To link a person by hand:
 A save replaces the earlier manual links of the person.
 Enter every ID again, also for a source that is already linked.
 
-### 9.5 Pages to leave out of TeamOS
+### 9.5 Notion pages to leave out
 
 AIAD reads every Notion page that you share with the AIAD integration.
 In Notion, a share of a page also shares every page under it.
 The list **Pages to leave out** keeps a page, and every page under it, out of AIAD.
-The list has no page of its own: the **TeamOS** card on the page **Data sources** opens it.
+The list has no page of its own: the **Notion** card on the page **Data sources** opens it.
 The card shows the list with and without a connection, so that you can fill the list before the first import.
 
-1. On the **TeamOS** card, select **Pages to leave out**.
+1. On the **Notion** card, select **Pages to leave out**.
 2. In Notion, open the page and copy its link.
 3. Paste the link into **Notion page link**.
 4. Select **Leave out**.

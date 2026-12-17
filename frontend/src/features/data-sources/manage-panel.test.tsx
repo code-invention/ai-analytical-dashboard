@@ -201,7 +201,7 @@ it('[REQ-095] [REQ-076] a removal with a warning of the server shows the warning
       return Response.json({ warning });
     },
   });
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

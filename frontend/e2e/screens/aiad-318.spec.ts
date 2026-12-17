@@ -173,7 +173,7 @@ test('[REQ-030] [REQ-076] without a Jira connector the Jira parts are hidden', a
   await saveScreens(page, 'aiad-318-no-jira');
 });
 
-test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hidden and only the TeamOS figures remain', async ({
+test('[REQ-030] [REQ-076] without Jira and HubSpot connectors both parts are hidden and only the Notion figures remain', async ({
   page,
 }) => {
   await mockApi(page, partial, []);

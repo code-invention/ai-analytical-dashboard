@@ -435,6 +435,46 @@ def test_req010_new_config_rejects_a_database_id_that_is_not_a_notion_id(
     assert field in result
 
 
+@pytest.mark.req("REQ-091")
+def test_req091_more_projects_databases_are_normalized_and_stored_once() -> None:
+    dashed = "ABCDEF01-2345-6789-ABCD-EF0123456789"
+    body = ConfigBody(moreProjectsDatabaseIds=[dashed, "b" * 32, dashed.lower()])
+    assert _new_config("notion", body) == {
+        "moreProjectsDatabaseIds": ["abcdef0123456789abcdef0123456789", "b" * 32]
+    }
+    bad = _new_config("notion", ConfigBody(moreProjectsDatabaseIds=["b" * 32, "nope"]))
+    assert isinstance(bad, str) and "moreProjectsDatabaseIds" in bad
+    with pytest.raises(ValueError, match="at most 19"):
+        ConfigBody(moreProjectsDatabaseIds=["b" * 32] * 20)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+async def test_req091_a_new_first_database_keeps_the_client_keys_and_the_overview_hides_them(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    teamos = "/api/admin/connectors/teamos"
+    first, second, third = "a" * 32, "b" * 32, "c" * 32
+    async with _client(_app(app_engine, A)) as client:
+        for body in (
+            {"projectsDatabaseId": first, "moreProjectsDatabaseIds": [second]},
+            {"projectsDatabaseId": second, "moreProjectsDatabaseIds": []},
+            {"projectsDatabaseId": third},
+        ):
+            assert (await client.put(teamos, json=body)).status_code == 200
+        # The key is for the server only.
+        refused = await client.put(teamos, json={"clientKeyDatabaseId": second})
+        assert refused.status_code == 422
+        listed = (await client.get("/api/admin/connectors")).json()
+    assert _stored_config(migrated_url, A, "notion")[1] == {
+        "projectsDatabaseId": third,
+        "moreProjectsDatabaseIds": [],
+        "clientKeyDatabaseId": first,
+    }
+    (filters,) = [c["filters"] for c in listed if c["source"] == "teamos"]
+    assert filters == {"projectsDatabaseId": third, "moreProjectsDatabaseIds": []}
+
+
 @pytest.mark.req("REQ-010")
 def test_req010_new_config_normalizes_a_dashed_upper_case_database_id() -> None:
     dashed = "ABCDEF01-2345-6789-ABCD-EF0123456789"
