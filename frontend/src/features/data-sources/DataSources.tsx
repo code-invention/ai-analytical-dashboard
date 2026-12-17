@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
+import { signInShown } from './connect';
 import { ConnectDialog, type Returned } from './ConnectDialog';
 import { ExcludedPagesDialog } from '@/features/excluded-pages/ExcludedPagesDialog';
 import { useExcludedPages } from '@/features/excluded-pages/api';
@@ -85,24 +86,26 @@ function Connectors({ tenantId }: { tenantId: string }) {
     restore.current = null;
   }, [connecting]);
 
-  // The return from Notion opens the dialog once the cards are there; then the values leave the URL,
-  // so a reload shows nothing again (REQ-096).
+  // The return from a sign-in opens the dialog once the cards are there; then the values leave the URL,
+  // so a reload shows nothing again (REQ-096, REQ-097).
   const [handled, setHandled] = useState(false);
   // Wait for fresh cards: a cached list may not show the access that the callback stored.
-  const fromNotion = connectors.isSuccess && !connectors.isFetching && search.connect === 'teamos';
-  if (fromNotion && !handled) {
-    // A crafted link with step=2 shows success only when the server says the access is stored from Notion.
-    const teamos = cards.find((c) => c.source === 'teamos');
-    const confirmed = teamos?.accessKind === 'oauth' && teamos.status !== 'not_connected';
+  // A link for a source that shows no sign-in opens nothing.
+  const fresh = connectors.isSuccess && !connectors.isFetching;
+  const back = fresh ? cards.find((c) => c.source === search.connect && signInShown(c.source, c.oauthAvailable)) : undefined;
+  const fromSignIn = back !== undefined;
+  if (back && !handled) {
+    // A crafted link with step=2 shows success only when the server says the access is stored from a sign-in.
+    const confirmed = back.accessKind === 'oauth' && back.status !== 'not_connected';
     setHandled(true);
     setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 && confirmed ? 'connected' : undefined);
     setStartAt(undefined);
-    setConnecting('teamos');
+    setConnecting(back.source);
   }
   useEffect(() => {
-    if (!fromNotion || !handled) return;
+    if (!fromSignIn || !handled) return;
     void navigate({ to: '/admin/data-sources', search: {}, replace: true });
-  }, [fromNotion, handled, navigate]);
+  }, [fromSignIn, handled, navigate]);
 
   return (
     <>
@@ -168,7 +171,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
           tenantId={tenantId}
           startAt={startAt}
           returned={returned}
-          oauthAvailable={connecting === 'teamos' && cards.find((c) => c.source === 'teamos')?.oauthAvailable === true}
+          oauthAvailable={cards.find((c) => c.source === connecting)?.oauthAvailable === true}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
             setReturned(undefined);

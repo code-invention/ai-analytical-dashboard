@@ -3,6 +3,8 @@ import { rootRoute } from '../__root';
 import { NoAccessPage } from '@/components/NoAccessPage';
 import { dataSourcesStrings } from '@/features/data-sources/strings';
 import { useMe } from '@/api/me';
+import type { SourceId } from '@/features/data-sources/api';
+import { SIGN_IN_PROVIDER } from '@/features/data-sources/connect';
 import { DataSources } from '@/features/data-sources/DataSources';
 
 // The connector API answers 403 to a non-Admin and the upload API answers 403 to a user without the Management role,
@@ -18,9 +20,9 @@ function DataSourcesPage() {
   return <DataSources tenantId={me.data.activeTenant.id} admin={admin} uploads={management} />;
 }
 
-// The Notion sign-in returns here with these values (the API sets them; nothing else is read from the URL).
+// A sign-in at a provider returns here with these values (the API sets them; nothing else is read from the URL).
 export interface DataSourcesSearch {
-  connect?: 'teamos';
+  connect?: SourceId;
   step?: 1 | 2;
   oauth?: 'stopped' | 'failed';
 }
@@ -28,7 +30,8 @@ export interface DataSourcesSearch {
 export function validateDataSourcesSearch(search: Record<string, unknown>): DataSourcesSearch {
   const step = Number(search.step);
   return {
-    connect: search.connect === 'teamos' ? 'teamos' : undefined,
+    // Only a source with a sign-in (REQ-096, REQ-097); any other value is dropped.
+    connect: (Object.keys(SIGN_IN_PROVIDER) as SourceId[]).find((source) => source === search.connect),
     step: step === 1 || step === 2 ? step : undefined,
     oauth: search.oauth === 'stopped' || search.oauth === 'failed' ? search.oauth : undefined,
   };

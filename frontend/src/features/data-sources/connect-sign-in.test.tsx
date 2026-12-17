@@ -1,0 +1,170 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { makeRouter } from '@/router';
+import type { Connector } from './api';
+import { warmUpApp } from '@/test-warmup';
+
+// The sign-in of each source that is not TeamOS (AIAD-494). The TeamOS tests are in connect-notion.test.tsx.
+warmUpApp('/admin/data-sources');
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
+afterEach(() => vi.unstubAllGlobals());
+
+type Options = { oauth?: string[]; stored?: string[]; url?: string };
+
+const card = (source: string, { oauth = [], stored = [] }: Options) =>
+  ({
+    source,
+    status: stored.includes(source) ? 'connected' : 'not_connected',
+    accessKind: stored.includes(source) ? 'oauth' : null,
+    oauthAvailable: oauth.includes(source),
+    paused: false,
+    lastSuccessAt: null,
+    lastRun: null,
+    counts: {},
+    firstImport: { state: 'none', runAfter: null },
+  }) as Connector;
+
+function setup(options: Options) {
+  const tests: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      if (path === '/api/me') {
+        const t = { id: 't', name: 'T', roles: ['admin'] };
+        return Response.json({ userId: 'u1', activeTenant: t, roles: ['admin'], tenants: [t] });
+      }
+      if (path === '/api/freshness') return Response.json([]);
+      if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
+      if (path === '/api/admin/connectors') return Response.json(['moco', 'teamos', 'jira', 'hubspot'].map((s) => card(s, options)));
+      if (/^\/api\/admin\/connectors\/[a-z]+\/test$/.test(path)) {
+        tests.push(path);
+        return Response.json({ ok: true, failureClass: null, entity: null, message: 'ok', readable: ['companies'] });
+      }
+      return new Response(null, { status: 404 });
+    }),
+  );
+  const history = createMemoryHistory({ initialEntries: [options.url ?? '/admin/data-sources'] });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={makeRouter(history)} />
+    </QueryClientProvider>,
+  );
+  return { history, tests };
+}
+
+const open = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: `Connect ${name}` }));
+  return screen.findByRole('dialog');
+};
+
+// One warm-up pass gives the first render and the first axe run their own hook budget.
+beforeAll(async () => {
+  setup({ oauth: ['hubspot'] });
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect HubSpot' }, { timeout: 50_000 }));
+  await axe(await screen.findByRole('dialog', {}, { timeout: 50_000 }));
+  cleanup();
+  vi.unstubAllGlobals();
+}, 60_000);
+
+const D2 = 'Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company.';
+
+it.each([
+  ['Jira', 'jira', 'Jira site address'],
+  ['HubSpot', 'hubspot', 'Access token'],
+])('[REQ-097] [REQ-089] with the sign-in on, "Connect with %s" comes first and links to the start route of the source', async (name, source, keyLabel) => {
+  setup({ oauth: [source] });
+  const dialog = await open(name);
+  const connect = within(dialog).getByRole('link', { name: `Connect with ${name}` });
+  expect(connect).toHaveAttribute('href', `/api/admin/connectors/${source}/oauth/start`);
+  expect(connect.getAttribute('href')).not.toMatch(/[?&](code|state|token)=/);
+  // Decision D2: the help text names the account for the sign-in.
+  expect(within(dialog).getByText(D2)).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(keyLabel)).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  const useKey = within(dialog).getByRole('button', { name: 'Use an API key instead' });
+  expect(connect.compareDocumentPosition(useKey) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.click(useKey);
+  const field = within(dialog).getByLabelText(keyLabel);
+  await waitFor(() => expect(field).toHaveFocus());
+  expect(within(dialog).getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-089] [REQ-097] with the sign-in off, step 1 for Jira and HubSpot shows the key fields only', async () => {
+  setup({});
+  for (const [name, keyLabel] of [
+    ['Jira', 'Jira site address'],
+    ['HubSpot', 'Access token'],
+  ]) {
+    const dialog = await open(name);
+    expect(within(dialog).getByLabelText(keyLabel)).toBeInTheDocument();
+    expect(within(dialog).queryByText(`Connect with ${name}`)).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Use an API key instead' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/not set up/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+});
+
+it('[REQ-100] MOCO has no sign-in, also when the overview marks one', async () => {
+  setup({ oauth: ['moco'] });
+  const dialog = await open('MOCO');
+  expect(within(dialog).getByLabelText('Account name')).toBeInTheDocument();
+  expect(within(dialog).queryByText(/Connect with/)).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Use an API key instead' })).not.toBeInTheDocument();
+});
+
+it.each([
+  ['jira', 'stopped', 'Jira', 'You stopped the Jira connection.'],
+  ['hubspot', 'failed', 'HubSpot', 'The HubSpot connection did not work.'],
+])('[REQ-097] [REQ-076] the return of %s with oauth=%s names the provider, says that AIAD saved nothing, clears the URL and focuses the heading', async (source, value, name, title) => {
+  const { history } = setup({ oauth: [source], url: `/admin/data-sources?connect=${source}&step=1&oauth=${value}` });
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText(title)).toBeInTheDocument();
+  expect(within(dialog).getByText(`AIAD saved nothing. Connect with ${name} again, or use an API key.`)).toBeInTheDocument();
+  expect(within(dialog).getByRole('link', { name: `Connect with ${name}` })).toBeInTheDocument();
+  expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+  await waitFor(() => expect(history.location.search).toBe(''));
+  expect(history.location.href).not.toMatch(/oauth|step/);
+  expect(screen.getByRole('heading', { level: 2, name: `Connect ${name}: Access` })).toHaveFocus();
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-097] [REQ-090] the return with step=2 runs the access test of that source and sends no value', async () => {
+  const { history, tests } = setup({ oauth: ['hubspot'], stored: ['hubspot'], url: '/admin/data-sources?connect=hubspot&step=2' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(tests).toEqual(['/api/admin/connectors/hubspot/test']);
+  expect(within(dialog).getByText('Step 2 of 4: Test')).toBeInTheDocument();
+  await waitFor(() => expect(history.location.search).toBe(''));
+});
+
+it('[REQ-097] a crafted step=2 link without a stored sign-in access shows no success text', async () => {
+  const { tests } = setup({ oauth: ['jira'], url: '/admin/data-sources?connect=jira&step=2' });
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
+  expect(within(dialog).queryByText(/access works/i)).not.toBeInTheDocument();
+  expect(tests).toHaveLength(0);
+});
+
+it.each([
+  ['a source whose sign-in is off', '/admin/data-sources?connect=jira&step=1&oauth=failed'],
+  ['a source without a sign-in', '/admin/data-sources?connect=moco&step=1&oauth=stopped'],
+])('[REQ-097] a crafted return link for %s opens nothing', async (_case, url) => {
+  setup({ url });
+  await screen.findByRole('button', { name: 'Connect Jira' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});

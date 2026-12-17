@@ -33,6 +33,15 @@ export const SOURCE_FIELDS: Record<SourceId, FieldName[]> = {
   hubspot: ['secret'],
 };
 
+// The provider of the sign-in for each source (REQ-096, REQ-097). MOCO has no sign-in (REQ-100).
+export const SIGN_IN_PROVIDER: Partial<Record<SourceId, string>> = { teamos: 'Notion', jira: 'Jira', hubspot: 'HubSpot' };
+
+// TeamOS always shows the sign-in button, disabled without the settings (REQ-096).
+// Another source shows it only when the server offers the sign-in (REQ-097).
+export function signInShown(source: SourceId, oauthAvailable: boolean | undefined): boolean {
+  return SIGN_IN_PROVIDER[source] !== undefined && (source === 'teamos' || oauthAvailable === true);
+}
+
 const MOCO_HOST = /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i;
 const HOSTS: Partial<Record<SourceId, RegExp>> = {
   jira: /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i,
