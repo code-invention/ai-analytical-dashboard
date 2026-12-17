@@ -3,7 +3,7 @@ key: AIAD-514
 type: task
 title: "Asana: remove the ID and the section name of a deselected project from
   the tasks that stay"
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - backend
@@ -29,3 +29,4 @@ When an Admin deselects an Asana project, a task that is also in another selecte
 - 2026-12-17 (orchestrator): created
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done
