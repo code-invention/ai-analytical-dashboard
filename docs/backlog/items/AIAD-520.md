@@ -2,7 +2,7 @@
 key: AIAD-520
 type: bug
 title: Remove access does not end the Asana sign-in at Asana
-status: in_review
+status: done
 parent: AIAD-489
 labels:
   - backend
@@ -33,3 +33,4 @@ Severity: major
 - 2026-12-17 (orchestrator): created
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done
