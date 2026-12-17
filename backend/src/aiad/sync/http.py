@@ -28,6 +28,11 @@ SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
     "asana": ("app.asana.com",),
 }
 _HOST_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
+# The Atlassian gateway is never an allowed site address. Only the factory passes it, as the
+# `gateway` of a client, and only in these two forms (REQ-097).
+JIRA_GATEWAY = "https://api.atlassian.com"
+CLOUD_ID_RE = re.compile(r"[0-9a-f-]{36}")
+_GATEWAY_RE = re.compile(r"https://api\.atlassian\.com(/ex/jira/[0-9a-f-]{36})?")
 REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")
 MAX_RETRIES = 5
 DEFAULT_RETRY_AFTER = 30.0
@@ -75,6 +80,15 @@ def validate_base_url(source: str, url: str) -> str:
     return f"https://{host}"
 
 
+def jira_gateway_url(cloud_id: str | None = None) -> str:
+    """The gateway root, or the gateway with the prefix of one site; the whole ID must match."""
+    if cloud_id is None:
+        return JIRA_GATEWAY
+    if not CLOUD_ID_RE.fullmatch(cloud_id):
+        raise InvalidBaseUrlError("invalid cloud ID")
+    return f"{JIRA_GATEWAY}/ex/jira/{cloud_id}"
+
+
 def _host_matches(host: str, pattern: str) -> bool:
     if pattern.startswith("*."):
         suffix = pattern[1:]
@@ -105,7 +119,10 @@ class SourceClient:
         headers: Mapping[str, str] | None = None,
         on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
         refresh_bearer: BearerSource | None = None,
+        gateway: str | None = None,
     ) -> None:
+        if gateway is not None and (source != "jira" or not _GATEWAY_RE.fullmatch(gateway)):
+            raise InvalidBaseUrlError("gateway is not allowed for this source")
         self.source = source
         self._refresh_bearer = refresh_bearer
         self._token: str | None = None
@@ -115,7 +132,7 @@ class SourceClient:
         self._post_allowlist = frozenset(post_allowlist)
         self._on_budget = on_budget
         self._http = httpx.AsyncClient(
-            base_url=validate_base_url(source, base_url),
+            base_url=gateway or validate_base_url(source, base_url),
             headers=dict(headers or {}),
             follow_redirects=False,
             timeout=30.0,

@@ -969,6 +969,7 @@ paths:
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
                 workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
+                cloudId: { type: string, pattern: "^[0-9a-f-]{36}$", description: "Jira with a sign-in only: the Atlassian site ID. The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
@@ -1280,8 +1281,28 @@ paths:
                     name: { type: string }
                     selected: { type: boolean }
                     selectable: { type: boolean }
-        "409": { description: 'No credentials saved for Jira, or the stored Jira config is invalid' }
+        "409": { description: 'No credentials saved for Jira, the stored Jira config is invalid, or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
         "502": { description: The project list could not be read }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
+  /api/admin/connectors/jira/sites:
+    get:
+      tags: [admin-connectors]
+      summary: Jira sites of the stored sign-in, read live and not stored; no token, no site name (REQ-097)
+      responses:
+        "200":
+          description: Sites. An expired access refreshes once under the shared lock.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, pattern: "^[0-9a-f-]{36}$", description: The cloud ID }
+                    url: { type: string, description: The site address on atlassian.net }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: 'No Jira sign-in saved (an API token has no site list), or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
+        "502": { description: The site list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/asana/workspaces:
     get:

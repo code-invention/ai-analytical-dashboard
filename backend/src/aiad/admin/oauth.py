@@ -27,6 +27,7 @@ from aiad.auth.session import SESSION_COOKIE, hash_session_id, problem
 from aiad.config import Settings
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
+from aiad.sync.budget import budget_for
 from aiad.sync.credentials import (
     CredentialError,
     load_credentials,
@@ -35,6 +36,7 @@ from aiad.sync.credentials import (
     seal,
     unseal,
 )
+from aiad.sync.factories import DEFAULT_LIMIT, DEFAULT_WINDOW_SECONDS, jira_sites
 from aiad.sync.oauth_providers import PROVIDERS, OAuthProvider
 from aiad.sync.oauth_revoke import revoke_after_replace
 from aiad.sync.oauth_tokens import (
@@ -206,6 +208,8 @@ async def oauth_callback(
         # A database failure shows the same fixed failure as a refused code; nothing is stored.
         log.info("oauth_callback", source=stored_source, result="not_saved")
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
+    if stored_source == "jira":
+        await _store_single_site(request, context, values["access_token"])
     # The new access is saved: end the old grant. A failed revoke keeps the new access
     # (AIAD-469), but the old grant can still be active: a fixed flag tells the page to warn the
     # Admin (ADR-009 item 8). The flag holds no value from the provider.
@@ -264,3 +268,40 @@ async def _store(
             provider.api_name,
         )
     return old
+
+
+async def _store_single_site(request: Request, context: AdminContext, access_token: str) -> None:
+    """After a Jira sign-in, store the site when the access covers exactly one (REQ-097).
+
+    With none or several, nothing is stored: the Admin selects later. A failed read never fails
+    the sign-in, and only the exception class is logged."""
+    state = request.app.state
+    budget = state.budgets.setdefault(
+        (context.tenant_id, "jira"),
+        budget_for(state.settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
+    )
+    try:
+        sites = await jira_sites(budget, token=access_token)
+        if len(sites) != 1:
+            log.info("oauth_sites", source="jira", count=len(sites))
+            return
+        cloud_id, address = sites[0]
+        async with tenant_session(state.engine, context) as session:
+            stored = (
+                await session.execute(
+                    select(ConnectorRow.config).where(
+                        ConnectorRow.tenant_id == context.tenant_id,
+                        ConnectorRow.source == "jira",
+                    )
+                )
+            ).scalar_one_or_none()
+            config = {**(stored or {}), "cloudId": cloud_id, "baseUrl": address}
+            await session.execute(
+                insert(ConnectorRow)
+                .values(tenant_id=context.tenant_id, source="jira", config=config)
+                .on_conflict_do_update(
+                    index_elements=["tenant_id", "source"], set_={"config": config}
+                )
+            )
+    except Exception as exc:  # noqa: BLE001 - the sign-in stays saved; the Admin selects later
+        log.info("oauth_sites", source="jira", result="failed", error_type=type(exc).__name__)

@@ -20,7 +20,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from aiad.admin.access_messages import LINK_FAILURES, message_for
+from aiad.admin.access_messages import ACCESS_ENDED_MESSAGES, LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
 from aiad.admin.sync_overview import (
@@ -53,10 +53,17 @@ from aiad.sync.factories import (
     ConnectorFactory,
     ConnectorSetup,
     fixed_base_url,
+    jira_sites,
     load_excluded_pages,
     oauth_access,
 )
-from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.sync.http import (
+    CLOUD_ID_RE,
+    SOURCE_HOSTS,
+    InvalidBaseUrlError,
+    RateLimitedError,
+    validate_base_url,
+)
 from aiad.sync.oauth_providers import PROVIDERS
 from aiad.sync.oauth_revoke import (
     removal_warning,
@@ -591,7 +598,7 @@ async def confirm_stopped_reconcile(
 # Config keys each source accepts besides `enabled`. MOCO has none: only the aiad_owner CLI
 # sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
 CONFIG_KEYS: dict[str, frozenset[str]] = {
-    "jira": frozenset({"projects", "sprintField"}),
+    "jira": frozenset({"projects", "sprintField", "cloudId"}),
     "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
     "asana": frozenset({"workspaceGid", "projects"}),
 }
@@ -606,6 +613,7 @@ class ConfigBody(BaseModel):
     projects: list[str] | None = Field(None, max_length=500)
     workspaceGid: str | None = Field(None, max_length=64)  # noqa: N815
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
+    cloudId: str | None = Field(None, max_length=64)  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
@@ -622,6 +630,8 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
     if any(value is None for value in values.values()):
         return "A key cannot be null."
     projects = values.get("projects")
+    if "cloudId" in values and not CLOUD_ID_RE.fullmatch(values["cloudId"]):
+        return "The cloud ID is invalid."
     if source == "asana":
         # IDs only: a name never reaches the stored config.
         if "workspaceGid" in values and not _GID.fullmatch(values["workspaceGid"]):
@@ -660,6 +670,15 @@ async def put_config(
     new = _new_config(source, body)
     if isinstance(new, str):
         return problem(422, "Invalid config", new, path)
+    if "cloudId" in new:
+        # The address comes from the live site list of the stored access, never from the request.
+        sites = await _jira_site_list(request, context)
+        if isinstance(sites, Response):
+            return sites
+        address = dict(sites).get(new["cloudId"])
+        if address is None:
+            return problem(422, "Invalid config", "The site is not one of this access.", path)
+        new = {**new, "baseUrl": address}
     tenant = context.tenant_id
     row = (
         await session.execute(
@@ -882,6 +901,41 @@ async def remove_access(
     return response
 
 
+def _access_ended(path: str) -> Response:
+    return problem(409, "Access ended", ACCESS_ENDED_MESSAGES["jira"], path)
+
+
+async def _jira_site_list(
+    request: Request, context: AdminContext
+) -> list[tuple[str, str]] | Response:
+    """The sites of the stored OAuth access, or the problem response to return."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "jira")
+    if isinstance(prepared, Response):
+        return prepared
+    setup = prepared[1]
+    if setup.refresh_bearer is None:
+        return problem(409, "No sign-in", "Jira is not connected with a sign-in.", path)
+    try:
+        return await jira_sites(setup.budget, bearer=setup.refresh_bearer)
+    except SourceAccessEnded:
+        return _access_ended(path)
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("jira_sites_failed", error_type=type(exc).__name__)
+        return problem(502, "Source error", "The site list could not be read.", path)
+
+
+@router.get("/jira/sites")
+async def list_jira_sites(request: Request, context: AdminContext) -> Response:
+    """The Jira sites of the stored sign-in: cloud ID and address, no name (REQ-097)."""
+    sites = await _jira_site_list(request, context)
+    if isinstance(sites, Response):
+        return sites
+    return JSONResponse([{"id": cloud_id, "url": url} for cloud_id, url in sites])
+
+
 @router.get("/jira/projects")
 async def list_jira_projects(request: Request, context: AdminContext) -> Response:
     """Projects of the Jira account; TAL is listed but not selectable (REQ-010)."""
@@ -897,6 +951,8 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
     try:
         async with factory(setup) as connector:
             projects = await connector.list_projects()  # type: ignore[attr-defined]
+    except SourceAccessEnded:
+        return _access_ended(path)
     except RateLimitedError:
         return problem(503, "Rate limited", "The source limits requests. Try later.", path)
     except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail

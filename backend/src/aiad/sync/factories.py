@@ -32,7 +32,13 @@ from aiad.sync.budget import BudgetSnapshot, RequestBudget, budget_for, save_bud
 from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
-from aiad.sync.http import SOURCE_HOSTS, SourceClient
+from aiad.sync.http import (
+    SOURCE_HOSTS,
+    InvalidBaseUrlError,
+    SourceClient,
+    jira_gateway_url,
+    validate_base_url,
+)
 from aiad.sync.oauth_tokens import BearerSource, OAuthAccess, OAuthClient
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
@@ -94,7 +100,11 @@ async def moco_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
 @asynccontextmanager
 async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
     config = parse_config("jira", setup.config)
+    gateway: str | None = None
     if setup.refresh_bearer is not None:  # OAuth access: the client sets the Bearer header
+        if not config.cloudId:  # fail closed: no site chosen yet
+            raise ValueError("jira config needs the cloud ID for an OAuth access")
+        gateway = jira_gateway_url(config.cloudId)
         headers = {"Authorization": f"Bearer {setup.refresh_bearer.held}"}
     else:
         account = setup.credentials.get("account")
@@ -109,8 +119,37 @@ async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         headers=headers,
         on_budget=setup.on_budget,
         refresh_bearer=setup.refresh_bearer,
+        gateway=gateway,
     ) as client:
         yield JiraConnector(client, config.projects, sprint_field=config.sprintField)
+
+
+async def jira_sites(
+    budget: RequestBudget, *, token: str | None = None, bearer: BearerSource | None = None
+) -> list[tuple[str, str]]:
+    """The Jira sites an OAuth access covers: (cloud ID, site address), read live (REQ-097).
+
+    An entry with a bad ID or an address outside `*.atlassian.net` is dropped, so only a value
+    that can go into a path or the config leaves this function. Names and avatars are ignored."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    async with SourceClient(
+        "jira",
+        "",
+        budget,
+        headers=headers,
+        refresh_bearer=bearer,
+        gateway=jira_gateway_url(),
+    ) as client:
+        response = await client.get("/oauth/token/accessible-resources")
+    response.raise_for_status()
+    sites: list[tuple[str, str]] = []
+    for row in response.json():
+        try:
+            jira_gateway_url(row["id"])  # the form check of the whole ID
+            sites.append((row["id"], validate_base_url("jira", row["url"])))
+        except (InvalidBaseUrlError, KeyError, TypeError, AttributeError):
+            continue
+    return list(dict.fromkeys(sites))
 
 
 @asynccontextmanager
