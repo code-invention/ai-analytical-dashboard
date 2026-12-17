@@ -152,6 +152,29 @@ it('[REQ-097] [REQ-090] the return with step=2 runs the access test of that sour
   await waitFor(() => expect(history.location.search).toBe(''));
 });
 
+const OLD_GRANT = 'AIAD saved the new access. HubSpot can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of HubSpot.';
+
+it.each(['failed', 'none'])('[REQ-095] [REQ-097] [REQ-076] the return with revoke=%s tells the Admin to remove the old connection, and the flag leaves the URL', async (flag) => {
+  const { history } = setup({ oauth: ['hubspot'], stored: ['hubspot'], url: `/admin/data-sources?connect=hubspot&step=2&revoke=${flag}` });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  const alert = within(dialog).getByText('The old connection can still be active.').closest('[role="alert"]') as HTMLElement;
+  expect(within(alert).getByText(OLD_GRANT)).toBeInTheDocument();
+  await waitFor(() => expect(history.location.search).toBe(''));
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it.each([
+  ['without the flag', { oauth: ['hubspot'], stored: ['hubspot'], url: '/admin/data-sources?connect=hubspot&step=2' }],
+  ['with a crafted flag and no stored sign-in access', { oauth: ['hubspot'], url: '/admin/data-sources?connect=hubspot&step=2&revoke=failed' }],
+  ['with another value of the flag', { oauth: ['hubspot'], stored: ['hubspot'], url: '/admin/data-sources?connect=hubspot&step=2&revoke=x' }],
+])('[REQ-095] the return %s shows no warning about an old connection', async (_case, options) => {
+  setup(options);
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText(/Step [12] of 4/);
+  expect(within(dialog).queryByText('The old connection can still be active.')).not.toBeInTheDocument();
+});
+
 it('[REQ-097] a crafted step=2 link without a stored sign-in access shows no success text', async () => {
   const { tests } = setup({ oauth: ['jira'], url: '/admin/data-sources?connect=jira&step=2' });
   const dialog = await screen.findByRole('dialog');

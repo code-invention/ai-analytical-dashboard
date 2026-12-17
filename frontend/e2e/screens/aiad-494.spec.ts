@@ -5,30 +5,35 @@ import { checkAxe } from '../support/screens';
 // Synthetic data only (ADR-008): the API is mocked.
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['admin'] };
 const me = { userId: 'u1', name: 'Ada Lovelace', email: 'ada@example.test', roles: ['admin'], activeTenant: tenant, tenants: [tenant] };
-const card = (source: string, oauthAvailable: boolean) => ({
+const card = (source: string, oauthAvailable: boolean, signedIn = false) => ({
   source,
-  enabled: false,
-  hasCredentials: false,
-  accessKind: null,
+  enabled: signedIn,
+  hasCredentials: signedIn,
+  accessKind: signedIn ? 'oauth' : null,
   oauthAvailable,
   filters: {},
   paused: false,
-  status: 'not_connected',
-  lastSuccessAt: null,
+  status: signedIn ? 'connected' : 'not_connected',
+  lastSuccessAt: signedIn ? '2026-12-08T13:05:00Z' : null,
   lastRun: null,
   counts: {},
-  firstImport: { state: 'none', runAfter: null, endedAt: null, counts: {} },
+  // A finished first import: the card of a connected source then offers "Manage".
+  firstImport: { state: signedIn ? 'succeeded' : 'none', runAfter: null, endedAt: signedIn ? '2026-12-08T13:05:00Z' : null, counts: {} },
 });
 
-async function mock(page: Page, signIn: string[]) {
+async function mock(page: Page, signIn: string[], signedIn: string[] = []) {
   await page.route('**/api/me', (r) => r.fulfill({ json: me }));
   await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
   await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
   await page.route('**/api/admin/connectors', (r) =>
-    r.fulfill({ json: ['moco', 'teamos', 'jira', 'hubspot'].map((source) => card(source, signIn.includes(source))) }),
+    r.fulfill({ json: ['moco', 'teamos', 'jira', 'hubspot'].map((source) => card(source, signIn.includes(source), signedIn.includes(source))) }),
   );
 }
+
+const OLD_GRANT = 'AIAD saved the new access. HubSpot can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of HubSpot.';
+const REMOVE_WARNING =
+  'AIAD deleted the stored access, but Notion did not confirm the end of it. Remove the AIAD connection in Notion under Settings, then Connections.';
 
 const sizes = [
   ['1280', { width: 1280, height: 800 }],
@@ -88,6 +93,43 @@ for (const [label, viewport] of sizes) {
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, browserName, 'hubspot-failed');
+    });
+
+    test(`[REQ-095] [REQ-097] [REQ-076] the return with revoke=failed warns about the old connection at ${label}`, async ({ page, browserName }) => {
+      await mock(page, ['hubspot'], ['hubspot']);
+      await page.route('**/api/admin/connectors/hubspot/test', (r) =>
+        r.fulfill({ json: { ok: true, failureClass: null, entity: null, message: 'ok', readable: ['owners', 'companies', 'deals'] } }),
+      );
+      await page.goto('/admin/data-sources?connect=hubspot&step=2&revoke=failed');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('The access works. AIAD stored it.')).toBeVisible();
+      await expect(dialog.getByRole('alert').filter({ hasText: 'The old connection can still be active.' })).toContainText(OLD_GRANT);
+      await expect.poll(() => new URL(page.url()).search).toBe('');
+      if (browserName === 'chromium') await checkAxe(page);
+      await shot(page, browserName, 'hubspot-old-grant');
+    });
+
+    test(`[REQ-095] [REQ-076] "Remove access" with a warning of the server shows it on the page at ${label}`, async ({ page, browserName }) => {
+      await mock(page, ['teamos'], ['teamos']);
+      await page.route('**/api/admin/sync-runs**', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/admin/connectors/teamos/reconcile/stopped', (r) => r.fulfill({ status: 404, json: {} }));
+      await page.route('**/api/admin/excluded-pages**', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/admin/connectors/teamos/credentials', (r) => r.fulfill({ json: { warning: REMOVE_WARNING } }));
+      await page.goto('/admin/data-sources');
+      await page.getByRole('button', { name: 'Manage TeamOS' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Remove access' }).click();
+      await dialog.getByRole('button', { name: 'Remove access' }).click();
+      await expect(dialog).toHaveCount(0);
+      const alert = page.getByRole('alert').filter({ hasText: 'Remove the AIAD connection in the source too.' });
+      await expect(alert).toContainText(REMOVE_WARNING);
+      if (browserName === 'chromium') await checkAxe(page);
+      if (process.env.UPDATE_SCREENS === '1' && browserName === 'chromium') {
+        await alert.screenshot({ path: `../docs/design/screens/aiad-494/remove-warning-${label}.png` });
+      }
+      await alert.getByRole('button', { name: 'Close the message' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(alert).toHaveCount(0);
     });
 
     test(`[REQ-097] [REQ-100] a source without a sign-in shows the key fields only at ${label}`, async ({ page }) => {

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Building2, FolderKanban, Users } from 'lucide-react';
+import { Building2, CircleAlert, FolderKanban, Users, X } from 'lucide-react';
 import { PageHeader } from '@/components/shell/PageHeader';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
@@ -70,8 +71,11 @@ function Connectors({ tenantId }: { tenantId: string }) {
   const excluded = useExcludedPages(tenantId);
   const [startAt, setStartAt] = useState<StartStep>();
   const [returned, setReturned] = useState<Returned>();
+  // The provider did not confirm the end of an access: after a replacement by sign-in, and after "Remove access" (REQ-095).
+  const [oldGrantLeft, setOldGrantLeft] = useState(false);
+  const [removeWarning, setRemoveWarning] = useState<string>();
   const restore = useRef<SourceId | null>(null);
-  const search = useSearch({ strict: false }) as { connect?: string; step?: number; oauth?: string };
+  const search = useSearch({ strict: false }) as { connect?: string; step?: number; oauth?: string; revoke?: string };
   const navigate = useNavigate();
   const cards = ORDER.flatMap((source) => connectors.data?.find((c) => c.source === source) ?? []);
 
@@ -99,6 +103,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
     const confirmed = back.accessKind === 'oauth' && back.status !== 'not_connected';
     setHandled(true);
     setReturned(search.oauth === 'stopped' ? 'stopped' : search.oauth === 'failed' ? 'failed' : search.step === 2 && confirmed ? 'connected' : undefined);
+    setOldGrantLeft((search.revoke === 'failed' || search.revoke === 'none') && search.step === 2 && confirmed && !search.oauth);
     setStartAt(undefined);
     setConnecting(back.source);
   }
@@ -110,6 +115,21 @@ function Connectors({ tenantId }: { tenantId: string }) {
   return (
     <>
       <StandardDashboardsNotice tenantId={tenantId} importDone={importDone} />
+      {removeWarning && (
+        <Alert
+          status="warning"
+          className="mb-4"
+          icon={<CircleAlert className="size-4" />}
+          title={s.removeWarningTitle}
+          action={
+            <Button size="sm" variant="ghost" aria-label={s.closeMessage} onClick={() => setRemoveWarning(undefined)}>
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          }
+        >
+          {removeWarning}
+        </Alert>
+      )}
       {connectors.isPending && (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ORDER.map((source) => (
@@ -152,6 +172,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
           connector={managed}
           tenantId={tenantId}
           onClose={() => setManaging(null)}
+          onRemoved={setRemoveWarning}
           onReplace={() => {
             setManaging(null);
             setStartAt(undefined);
@@ -171,10 +192,12 @@ function Connectors({ tenantId }: { tenantId: string }) {
           tenantId={tenantId}
           startAt={startAt}
           returned={returned}
+          oldGrantLeft={oldGrantLeft}
           oauthAvailable={cards.find((c) => c.source === connecting)?.oauthAvailable === true}
           onClose={(passed) => {
             if (passed) restore.current = connecting;
             setReturned(undefined);
+            setOldGrantLeft(false);
             setConnecting(null);
           }}
         />

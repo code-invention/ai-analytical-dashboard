@@ -25,6 +25,9 @@ export interface DataSourcesSearch {
   connect?: SourceId;
   step?: 1 | 2;
   oauth?: 'stopped' | 'failed';
+  // The access that the new one replaced can still be active at the provider (REQ-095): the revoke call failed
+  // ('failed'), or AIAD has no call that ends it ('none').
+  revoke?: 'failed' | 'none';
 }
 
 export function validateDataSourcesSearch(search: Record<string, unknown>): DataSourcesSearch {
@@ -34,6 +37,7 @@ export function validateDataSourcesSearch(search: Record<string, unknown>): Data
     connect: (Object.keys(SIGN_IN_PROVIDER) as SourceId[]).find((source) => source === search.connect),
     step: step === 1 || step === 2 ? step : undefined,
     oauth: search.oauth === 'stopped' || search.oauth === 'failed' ? search.oauth : undefined,
+    revoke: search.revoke === 'failed' || search.revoke === 'none' ? search.revoke : undefined,
   };
 }
 

@@ -83,6 +83,9 @@ export const dataSourcesStrings = {
   manage: 'Manage',
   cardAction: (action: string, name: string) => `${action} ${name}`,
   loadFailedTitle: 'Could not load the data sources.',
+  // After "Remove access", when the provider can still list the AIAD connection (REQ-095). The server gives the text.
+  removeWarningTitle: 'Remove the AIAD connection in the source too.',
+  closeMessage: 'Close the message',
   loadFailedBody: 'Check your connection and try again.',
   retry: 'Try again',
   standardDashboards: {

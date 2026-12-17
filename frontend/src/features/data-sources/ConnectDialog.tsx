@@ -47,12 +47,14 @@ interface ConnectDialogProps {
   // "Continue setup" opens the dialog at the first open step, with the saved selection.
   startAt?: StartStep;
   returned?: Returned;
+  // The sign-in replaced an access, and the provider did not confirm the end of the old one (REQ-095).
+  oldGrantLeft?: boolean;
   // True when the server has the sign-in settings of the provider of this source.
   oauthAvailable?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oauthAvailable }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -71,6 +73,8 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   // With the sign-in on, the key fields wait behind "Use an API key instead".
   const provider = signInShown(source, oauthAvailable) ? SIGN_IN_PROVIDER[source] : undefined;
   const [keyShown, setKeyShown] = useState(!(provider && oauthAvailable));
+  // The new access is stored in both cases. The server gives the text after a key; the page builds it after a sign-in.
+  const oldGrant = result?.warning ?? (oldGrantLeft && provider ? t.oldGrantLeft(provider) : undefined);
   const name = s.sourceName(source);
   const fields = SOURCE_FIELDS[source];
 
@@ -302,6 +306,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
             {phase === 'passed' && result && (
               <Alert status="success" title={t.passed} icon={<CircleCheck className="size-4" />}>
                 {result.readable.length > 0 && t.canRead(result.readable)}
+              </Alert>
+            )}
+            {oldGrant && (phase === 'testing' || phase === 'passed' || phase === 'failed') && (
+              <Alert status="warning" title={t.oldGrantTitle} icon={<CircleAlert className="size-4" />}>
+                {oldGrant}
               </Alert>
             )}
             {inSteps && (

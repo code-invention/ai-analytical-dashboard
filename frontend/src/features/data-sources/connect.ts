@@ -20,6 +20,8 @@ export interface AccessTestResult {
   entity: string | null;
   message: string;
   readable: string[];
+  // Only after a key replaced a sign-in access whose end the provider did not confirm (REQ-095).
+  warning?: string;
 }
 
 export type ConnectOutcome =
@@ -43,7 +45,8 @@ export function signInShown(source: SourceId, oauthAvailable: boolean | undefine
   return SIGN_IN_PROVIDER[source] !== undefined && (source === 'teamos' || oauthAvailable === true);
 }
 
-const MOCO_HOST = /^[a-z0-9][a-z0-9-]*\.mocoapp\.com$/i;
+// One DNS label: 1 to 63 characters, no hyphen at the start or the end.
+const MOCO_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.mocoapp\.com$/i;
 const HOSTS: Partial<Record<SourceId, RegExp>> = {
   jira: /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i,
 };
@@ -51,12 +54,12 @@ const HOSTS: Partial<Record<SourceId, RegExp>> = {
 // MOCO step 1 asks for the account name only; the page builds the address (REQ-100).
 export const MOCO_SUFFIX = '.mocoapp.com';
 
-// A pasted full address, with or without https:// and a path, becomes the account name.
+// A pasted full address, with or without https://, a port, a path, a query or a fragment, becomes the account name.
 export const mocoAccountName = (value: string): string =>
   value
     .trim()
     .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
+    .replace(/[/?#:].*$/, '')
     .replace(/\.mocoapp\.com$/i, '');
 
 // The address AIAD sends for an account name, or null when the name has the wrong form.

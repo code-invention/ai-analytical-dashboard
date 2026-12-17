@@ -101,6 +101,12 @@ export const connectStrings = {
   signInStoppedTitle: (provider: string) => `You stopped the ${provider} connection.`,
   signInFailedTitle: (provider: string) => `The ${provider} connection did not work.`,
   signInNothingSaved: (provider: string) => `AIAD saved nothing. Connect with ${provider} again, or use an API key.`,
+  // The access that the new one replaced did not end at the provider: the revoke failed, or AIAD has no call that
+  // ends it (REQ-095, ADR-009 items 8 and 10). One text for both cases. AIAD cannot tell if the new sign-in used
+  // the same account, and for the same account the provider lists one connection only: the text names the case.
+  oldGrantTitle: 'The old connection can still be active.',
+  oldGrantLeft: (provider: string) =>
+    `AIAD saved the new access. ${provider} can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of ${provider}.`,
   testing: 'Testing the access…',
   passed: 'The access works. AIAD stored it.',
   canRead: (names: string[]) => `AIAD can read: ${names.join(', ')}.`,
