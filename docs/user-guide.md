@@ -631,7 +631,7 @@ If the old connection was for another account, remove it in the settings of the 
 - **Jira**: select the Jira projects that AIAD imports.
 - **Asana**: if the account has more than one workspace, select the **Workspace** first.
   Then select the projects under **Asana projects**. AIAD imports the tasks of these projects.
-  Use the search field to find a project. **Select all** selects each project in the list.
+  If the list has more than 10 projects, use the search field to find a project. **Select all** selects each project in the list.
   AIAD imports no task name, no description and no comment.
 
 Select **Next**.

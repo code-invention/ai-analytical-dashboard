@@ -121,7 +121,7 @@ One shared module serves each provider (architecture, section 5.4; ADR-009 Amend
 
 | File | Holds |
 | --- | --- |
-| `sync/oauth_providers.py` | The provider table: one entry for Notion, Asana, Jira and HubSpot with the URLs, the scopes, the PKCE flag, the revoke call and the flag `enabled`. No other file has a provider name. |
+| `sync/oauth_providers.py` | The provider table: one entry for Notion, Asana, Jira and HubSpot with the URLs, the scopes, the PKCE flag, the revoke call and the flag `enabled`. No other file of the OAuth module has a provider fact. |
 | `sync/oauth_tokens.py` | The code exchange, the refresh and the one function that gives the access token to each caller. |
 | `sync/oauth_revoke.py` | The revoke call on "Remove access" and after a replacement, and the warning texts. |
 | `admin/oauth.py` | `GET /api/admin/connectors/{source}/oauth/start` and `.../oauth/callback`. |
@@ -179,7 +179,7 @@ The agent tool `live_lookup_<source>` reads one item from a source on demand. It
 | Jira | Comments, attachments, full history, linked issues. |
 | TeamOS | Latest page version. Excluded pages return nothing. |
 | HubSpot | Contacts, notes, emails and activity history. Not available with a sign-in access (section 7). |
-| Asana | Nothing. The lookup answers "not available". |
+| Asana | Nothing. The agent has no Asana lookup tool (decision D1). |
 
 TAL and excluded pages return nothing (REQ-039, REQ-057).
 

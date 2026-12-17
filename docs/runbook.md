@@ -89,6 +89,7 @@ Each provider has three settings in the stack `.env`:
 - A client secret lives in `.env` only (`runbook/deploy.md`, section 8). Do not write it in a ticket, a log or a prompt.
 - After a change, create `api` and `worker` again with the deployed SHA (`runbook/README.md`, "How to run a `docker compose` command on the VM").
 - A provider that does not have all three settings has no sign-in. Its routes answer 404.
+- Wrong client ID or client secret: at the sign-in, the log line `oauth_callback` has the result `invalid_client`. At a later refresh, the sync run stores the error class `SourceAccessRejected`, and the access test shows `access_rejected`. Check the three settings before you ask the Admin to connect again.
 - Check: `GET /api/admin/connectors` as an Admin shows `oauthAvailable: true` for the source. This needs the three settings and an enabled provider.
 - A person adds the nine names to `deploy/.env.example`. A permission rule keeps that file from the agents.
 
@@ -119,7 +120,7 @@ An Atlassian refresh token ends after 90 days without use (documentation of Atla
 - "Remove access" deletes the stored access. For a sign-in access, AIAD also calls the revoke URL of the provider when the provider table has one (Notion, Asana).
 - Jira and HubSpot have no revoke call in the table yet. The Admin removes the AIAD connection in the settings of the provider. The page shows a text with the place.
 - The page shows the same kind of text when a revoke call fails, and when a new access replaced an old sign-in that AIAD could not end.
-- The log line `oauth_revoke` holds the source and the result only (`revoked`, `ended`, `failed` or `not_revoked`).
+- The log line `oauth_revoke` holds the source and the result (`revoked`, `ended`, `not_revoked` or, on a failure, the failure class, for example `unreachable`). After a replacement it also has `on=replace`. It never holds a token.
 
 ### HubSpot: allow-list at onboarding
 
