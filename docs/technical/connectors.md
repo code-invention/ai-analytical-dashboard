@@ -126,7 +126,7 @@ One shared module serves each provider (architecture, section 5.4; ADR-009 Amend
 | `sync/oauth_revoke.py` | The revoke call on "Remove access" and after a replacement, and the warning texts. |
 | `admin/oauth.py` | `GET /api/admin/connectors/{source}/oauth/start` and `.../oauth/callback`. |
 
-**Build status (2026-12-17).** The Notion sign-in is open. The entries of Asana, Jira and HubSpot have `enabled = False`. Their routes answer 404, and `oauthAvailable` in the connectors overview is false. The Tech Lead first registers the app at each provider (AIAD-502, AIAD-504, AIAD-506). The provider task then checks the values marked (C) with the registered app and sets `enabled = True` (AIAD-503, AIAD-505, AIAD-507). Until then, the tests use a fake provider.
+**Build status (2026-12-17).** The Notion sign-in is open. The entries of Asana, Jira and HubSpot have `enabled = False`. Their routes answer 404, and `oauthAvailable` in the connectors overview is false. The Tech Lead registered the apps at Asana (AIAD-502) and Atlassian (AIAD-506) on 2026-12-17; the HubSpot app is not registered (AIAD-504). The provider task then checks the values marked (C) with the registered app and sets `enabled = True` (AIAD-503, AIAD-505, AIAD-507). Until then, the tests use a fake provider.
 
 Rules:
 
@@ -138,8 +138,6 @@ Rules:
 - Revocation: "Remove access" and a replacement call the revoke URL of the provider when the table has one (Notion, Asana). When the call fails, or the table has no call (Jira, HubSpot), the API still removes or replaces the access, and its answer carries a `warning` that tells the Admin where to remove the AIAD connection at the provider. After a sign-in, the redirect carries `revoke=failed` or `revoke=none` for the same purpose.
 
 **Jira.** After the callback, the API reads the sites that the access covers. With one site it stores `cloudId` and `baseUrl`. With more than one, `GET /api/admin/connectors/jira/sites` gives the dialog the ID and the address of each site and the flag `selectionKept`, and `PUT /api/admin/connectors/jira` with `cloudId` stores the choice. The server accepts only an ID from that list. The stored projects and the sprint field belong to one site: a change of the site removes them, and a sign-in that removes them writes the audit row `connector.selection_changed`. Without a `cloudId`, the connector of a sign-in access does not start.
-
-**Jira account report (AIAD-517).** `sync/jira_accounts.py` sends the stored account IDs of a tenant with a sign-in to `POST /app/report-accounts/` on `api.atlassian.com`, one time in 7 days and at most 90 in one call. An account with the answer `closed` leaves `raw.record` and `core.person_identity`, and its issues have no assignee. This is the only POST of the Jira client, and it changes no data in Jira.
 
 **HubSpot.** The agent tool `live_lookup_hubspot` needs scopes that the sign-in does not ask for. For a tenant with a sign-in access it answers "The source is not available."
 
@@ -187,12 +185,13 @@ TAL and excluded pages return nothing (REQ-039, REQ-057).
 
 ## 11. Environment variables used by connectors
 
-The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET` (S) and `NOTION_OAUTH_REDIRECT_URI`. They read the same three settings for each other provider: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET` (S), `ASANA_OAUTH_REDIRECT_URI`, `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` (S), `JIRA_OAUTH_REDIRECT_URI`, `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET` (S) and `HUBSPOT_OAUTH_REDIRECT_URI`. The redirect URI is `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`. These nine settings are empty until the Tech Lead registers the apps. `deploy/compose.yaml` passes them to both services. The worker reads `SYNC_POLL_INTERVAL_MINUTES`, `BACKFILL_QUIET_HOURS`, `SOURCE_QUOTA_SHARE`, `WORKER_CONCURRENCY`, `RECONCILE_MAX_DELETE_PERCENT`, the `SMTP_*` settings (password is S) and `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM`. Values and defaults: `docs/architecture.md`, section 12.
+The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET` (S) and `NOTION_OAUTH_REDIRECT_URI`. They read the same three settings for each other provider: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET` (S), `ASANA_OAUTH_REDIRECT_URI`, `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` (S), `JIRA_OAUTH_REDIRECT_URI`, `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET` (S) and `HUBSPOT_OAUTH_REDIRECT_URI`. The redirect URI is `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`. These nine settings are empty until IT Operations adds the values of the registered apps. `deploy/compose.yaml` passes them to both services. The worker reads `SYNC_POLL_INTERVAL_MINUTES`, `BACKFILL_QUIET_HOURS`, `SOURCE_QUOTA_SHARE`, `WORKER_CONCURRENCY`, `RECONCILE_MAX_DELETE_PERCENT`, the `SMTP_*` settings (password is S) and `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM`. Values and defaults: `docs/architecture.md`, section 12.
 
 ## 12. Open points
 
 - The HubSpot core mapping is not built. `core.company` and `core.deal` stay empty on development.
 - The sign-in for Asana, Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
+- The Atlassian app is not shared: only its owner and its contributors can sign in. It is open if AIAD must report the stored Jira account IDs to Atlassian first (`docs/runbook.md`, "Jira: sharing the app").
 - No sync ran against a real Asana workspace yet (AIAD-501).
 - A person adds the nine setting names to `deploy/.env.example` (a permission rule keeps that file from the agents).
 - `SCHEDULER_TIMEZONE` and `RECONCILE_CRON` are passed by `deploy/compose.yaml`. No code reads them. The reconcile time is fixed in code.

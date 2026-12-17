@@ -448,8 +448,8 @@ Decided on 2026-12-17 (Tech Lead, main session). The decision record is ADR-009 
 | Provider | Sign-in | Open work |
 | --- | --- | --- |
 | Notion (TeamOS) | Open (`enabled = True`), when the environment has the three Notion settings. | None. |
-| Asana | Built, closed (`enabled = False`). | The Tech Lead registers the app (AIAD-502). AIAD-503 then confirms the values marked (C) and the revoke call with it, and enables the provider. |
-| Jira | Built, closed (`enabled = False`). No revoke call in the provider table. | The Tech Lead registers the app (AIAD-506). AIAD-507 then confirms the values marked (C), the scopes and a revoke call, and enables the provider. |
+| Asana | Built, closed (`enabled = False`). | The app is registered (2026-12-17); its settings are not on Dev yet (AIAD-502). AIAD-503 then confirms the values marked (C) and the revoke call with it, and enables the provider. |
+| Jira | Built, closed (`enabled = False`). No revoke call in the provider table. | The app is registered (2026-12-17) and not shared; its settings are not on Dev yet (AIAD-506). AIAD-507 then confirms the values marked (C), the scopes and a revoke call, and enables the provider. |
 | HubSpot | Built, closed (`enabled = False`). No revoke call in the provider table. | The Tech Lead registers the app (AIAD-504). AIAD-505 then confirms the values marked (C) and a revoke call, and enables the provider. |
 
 A closed provider has no sign-in route (404) and `oauthAvailable` false, also when its three settings have values. The page then shows the API key fields only. The tests of a closed provider run against a fake provider. To enable a provider, a task changes `enabled` in `sync/oauth_providers.py`; no setting does this.

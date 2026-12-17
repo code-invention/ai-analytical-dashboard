@@ -55,7 +55,7 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 | --- | --- | --- |
 | Notion (TeamOS) | Registered (ADR-009, item 1) | Open |
 | Asana | Registered by the Tech Lead on 2026-12-17; the settings are not on Dev yet (AIAD-502) | Built, closed in code |
-| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: account report"); the settings are not on Dev yet (AIAD-506) | Built, closed in code |
+| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are not on Dev yet (AIAD-506) | Built, closed in code |
 | HubSpot | Not registered (AIAD-504) | Built, closed in code |
 
 "Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-503, AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
@@ -65,7 +65,7 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 | Provider | Where | Values |
 | --- | --- | --- |
 | Asana | Asana developer console | App type "API app". Scopes `workspaces:read`, `projects:read`, `tasks:read`. Distribution "Any workspace". |
-| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Access type "Resource-level". Classic scopes `read:jira-work`, `read:jira-user`. Granular scopes `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`. `offline_access` is not in the console: AIAD asks for it at the sign-in. Distribution "Sharing with anyone", personal data "Yes". |
+| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Access type "Resource-level". Classic scopes `read:jira-work`, `read:jira-user`. Granular scopes `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`. `offline_access` is not in the console: AIAD asks for it at the sign-in. Distribution "Not sharing" until the open question is answered (see "Jira: sharing the app"). |
 | HubSpot | HubSpot developer platform, OAuth | Scopes `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Private distribution (decision D3, OQ-58). Since June 2026, HubSpot creates a new app only with its command-line tool and a project file. |
 
 - Register one redirect URL for each environment: `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`.
@@ -100,15 +100,15 @@ A sign-in access ends when the provider refuses to refresh it. Possible causes: 
 - The card of the source shows "Sync failed" and the text "The <provider> access ended. Connect <source> again."
 - Response: the Admin selects "Manage", then "Replace access", and signs in again. No operator command is necessary. The stored records stay.
 
-### Jira: account report to Atlassian (AIAD-517)
+### Jira: sharing the app (open question)
 
-Atlassian requires an app that stores personal data to report the stored accounts. The console asks for a confirmation of this before "Sharing with anyone" opens. Without the sharing, only the owner of the app and its contributors can sign in.
+The Atlassian app is not shared. Only its owner and its contributors can sign in. "Sharing with anyone" opens it for the clients.
 
-- The worker job `jira.report_accounts` sends the stored Jira account IDs one time in 7 days. A tick each 6 hours queues it for each tenant with a Jira sign-in.
-- The log line `jira_accounts_reported` holds the counts only: `reported`, `closed` and `records_changed`.
-- A failed job shows `job_failed` with `AccountReportError` or `SourceAccessEnded`. The queue tries again.
-- The log line `jira_report_cycle_period` means that Atlassian sent another period. Tell the Tech Lead: the code keeps 7 days.
-- Before the Tech Lead confirms the report in the console: one report with the registered app has the answer 200 or 204.
+The console asks if the app stores personal data. With "Yes", the Tech Lead must confirm that the app uses the Personal Data Reporting API. AIAD does not use this API. Do not confirm it.
+
+- AIAD stores only the account ID from Jira: no name, no email and no avatar. The Atlassian guide does not say if an account ID alone is personal data. An answer in the developer community from 2021 says that it is not. Nobody confirmed this for 2026.
+- The report needs the scope `report:personal-data`. Atlassian ticket ECO-533 reports that a token with Jira scopes does not get this scope. The ticket is closed as "Not a bug", without a workaround.
+- Next step: the Tech Lead asks Atlassian developer support which answer is correct for AIAD. Do not share the app before the answer.
 
 ### Jira: 90 days without use
 
