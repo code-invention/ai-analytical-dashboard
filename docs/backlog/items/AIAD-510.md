@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-510.md](../../tasks/AIAD-510.md) · Requirements: REQ-06
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): Review of PR 429, for the next update of ADR-009 by the Tech Lead (a Tech Lead merge path). Finding 2: say that a correction of a scope marked (C) before its provider is enabled goes into the table update and needs no new amendment. Finding 5: the sentence on the same client secret in all environments applies only when one app serves all environments (item 2 also allows one app for each environment). Also open: a dated note for Asana in docs/prd.md (Tech Lead).
