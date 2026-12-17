@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CircleAlert, CircleCheck } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -67,6 +67,8 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The message of a stopped or failed return from the provider.
+  const returnRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const run = useRef(0);
@@ -101,8 +103,10 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      // After a return from the provider the heading gets the focus; the message is next in the reading order.
-      (returned ? headingRef.current : formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
+      // After a stopped or failed return the message gets the focus (REQ-076). After a passed return the
+      // heading gets it; the result is next in the reading order.
+      const target = returned === 'stopped' || returned === 'failed' ? (returnRef.current ?? headingRef.current) : returned ? headingRef.current : null;
+      (target ?? formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
     // A server 422 returns to step 1: the first field with an error gets the focus, not the heading.
@@ -286,6 +290,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
                 provider={provider}
                 available={oauthAvailable === true}
                 returned={returned}
+                messageRef={returnRef}
                 keyShown={keyShown}
                 onUseKey={() => {
                   setKeyShown(true);
@@ -358,19 +363,27 @@ interface SignInChoiceProps {
   provider: string;
   available: boolean;
   returned: Returned;
+  // The return message takes the focus from a script only: it is no tab stop.
+  messageRef: RefObject<HTMLDivElement | null>;
   keyShown: boolean;
   onUseKey: () => void;
 }
 
 // Step 1 for a source with a sign-in: "Connect with <provider>" first, a full-page navigation so that
 // the provider sees the browser. The link holds no code, state or token; the API makes them (REQ-096, REQ-097).
-function SignInChoice({ source, provider, available, returned, keyShown, onUseKey }: SignInChoiceProps) {
+function SignInChoice({ source, provider, available, returned, messageRef, keyShown, onUseKey }: SignInChoiceProps) {
   const reasonId = useId();
   const stopped = returned === 'stopped';
   return (
     <div className="space-y-3">
       {(stopped || returned === 'failed') && (
-        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)} icon={<CircleAlert className="size-4" />}>
+        <Alert
+          ref={messageRef}
+          tabIndex={-1}
+          status={stopped ? 'warning' : 'error'}
+          title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)}
+          icon={<CircleAlert className="size-4" />}
+        >
           {t.signInNothingSaved(provider)}
         </Alert>
       )}

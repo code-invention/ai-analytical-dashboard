@@ -78,7 +78,7 @@ for (const [label, viewport] of sizes) {
       await expect(dialog.getByText('You stopped the Jira connection.')).toBeVisible();
       await expect(dialog.getByText('AIAD saved nothing. Connect with Jira again, or use an API key.')).toBeVisible();
       await expect(dialog.getByRole('link', { name: 'Connect with Jira' })).toBeVisible();
-      await expect(dialog.getByRole('heading', { name: /Connect Jira/ })).toBeFocused();
+      await expect(dialog.getByRole('alert').filter({ hasText: 'You stopped the Jira connection.' })).toBeFocused();
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, browserName, 'jira-stopped');
@@ -107,6 +107,30 @@ for (const [label, viewport] of sizes) {
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, browserName, 'hubspot-old-grant');
+    });
+
+    test(`[REQ-076] a dialog body that scrolls and holds no control is a tab stop, and only then, at ${label}`, async ({ page }) => {
+      await mock(page, ['hubspot'], ['hubspot']);
+      await page.route('**/api/admin/connectors/hubspot/test', (r) =>
+        r.fulfill({ json: { ok: true, failureClass: null, entity: null, message: 'ok', readable: ['owners', 'companies', 'deals'] } }),
+      );
+      await page.goto('/admin/data-sources?connect=hubspot&step=2&revoke=failed');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('The old connection can still be active.')).toBeVisible();
+      const stop = dialog.locator('[role="group"][tabindex="0"]');
+      if (label !== '200pct') {
+        // The two messages fit: the body does not scroll, so it is no tab stop.
+        await expect(stop).toHaveCount(0);
+        return;
+      }
+      // At 200% zoom the body scrolls and holds text only: the keyboard reaches it and it has the dialog name.
+      await expect(stop).toHaveCount(1);
+      await expect(stop).toHaveAccessibleName(/Connect HubSpot/);
+      for (let i = 0; i < 4 && !(await stop.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab');
+      await expect(stop).toBeFocused();
+      // A larger window ends the scroll: the tab stop goes away.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(stop).toHaveCount(0);
     });
 
     test(`[REQ-095] [REQ-076] "Remove access" with a warning of the server shows it on the page at ${label}`, async ({ page, browserName }) => {

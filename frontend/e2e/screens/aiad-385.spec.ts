@@ -84,7 +84,7 @@ for (const [label, viewport] of sizes) {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('You stopped the Notion connection.')).toBeVisible();
       await expect(dialog.getByText(/AIAD saved nothing/)).toBeVisible();
-      await expect(dialog.getByRole('heading', { name: /Connect TeamOS/ })).toBeFocused();
+      await expect(dialog.getByRole('alert').filter({ hasText: 'You stopped the Notion connection.' })).toBeFocused();
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, 'stopped', label);

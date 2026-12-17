@@ -135,7 +135,7 @@ it.each([
   ['jira', 'stopped', 'Jira', 'You stopped the Jira connection.'],
   ['asana', 'stopped', 'Asana', 'You stopped the Asana connection.'],
   ['hubspot', 'failed', 'HubSpot', 'The HubSpot connection did not work.'],
-])('[REQ-097] [REQ-099] [REQ-076] the return of %s with oauth=%s names the provider, says that AIAD saved nothing, clears the URL and focuses the heading', async (source, value, name, title) => {
+])('[REQ-097] [REQ-099] [REQ-076] the return of %s with oauth=%s names the provider, says that AIAD saved nothing, clears the URL and focuses the message', async (source, value, name, title) => {
   const { history } = setup({ oauth: [source], url: `/admin/data-sources?connect=${source}&step=1&oauth=${value}` });
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(title)).toBeInTheDocument();
@@ -144,7 +144,8 @@ it.each([
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
   await waitFor(() => expect(history.location.search).toBe(''));
   expect(history.location.href).not.toMatch(/oauth|step/);
-  expect(screen.getByRole('heading', { level: 2, name: `Connect ${name}: Access` })).toHaveFocus();
+  // The focus goes to the return message, not to the heading and not to the close button (REQ-076).
+  expect(within(dialog).getByText(title).closest('[role="alert"]')).toHaveFocus();
   expect((await axe(dialog)).violations).toEqual([]);
 });
 
