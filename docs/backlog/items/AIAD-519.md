@@ -2,7 +2,7 @@
 key: AIAD-519
 type: task
 title: 'Notion: the name "Notion" in the pages, and more than one projects database'
-status: in_review
+status: done
 parent: AIAD-356
 labels:
   - backend
@@ -37,3 +37,5 @@ Brief: [docs/tasks/AIAD-519.md](../../tasks/AIAD-519.md) · Requirements: REQ-09
 - 2026-12-17 (orchestrator): created
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Review 2 (PR 442) approved. Open low findings: (1) a projects database that is added while a full import runs gets no second full import; (2) a save that adds a database to a paused source is not refused, the user guide says to resume first; (3) the removal warning uses the singular when two or more databases without a title leave the selection.
+- 2026-12-17 (orchestrator): in_review -> done
