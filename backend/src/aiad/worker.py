@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from aiad.agent.resume import KIND as AGENT_RESUME
@@ -29,6 +30,13 @@ from aiad.sync.alerts import alert_config, configure_alerts
 from aiad.sync.backfill import BACKFILL, OpenConnector, make_backfill_handler
 from aiad.sync.factories import make_open_connector
 from aiad.sync.incremental import make_incremental_handler
+from aiad.sync.jira_accounts import KIND as JIRA_REPORT
+from aiad.sync.jira_accounts import (
+    TICK_HOURS,
+    TICK_JITTER_SECONDS,
+    enqueue_reports,
+    make_report_handler,
+)
 from aiad.sync.reconcile import make_reconcile_handler
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE, TIMEZONE, build_scheduler, build_schedules
 from aiad.sync.webhook_fetch import KIND as WEBHOOK_FETCH
@@ -79,6 +87,7 @@ def build_registry(
         SEED_DASHBOARDS: handle_seed,
         UPLOAD_CLEANUP: make_cleanup_handler(settings.upload_dir),
         WEBHOOK_FETCH: handle_fetch,
+        JIRA_REPORT: make_report_handler(engine, settings),
         BACKFILL: make_backfill_handler(engine, open_connector),
         INCREMENTAL: make_incremental_handler(engine, open_connector),
         RECONCILE: make_reconcile_handler(
@@ -124,6 +133,15 @@ async def main() -> None:
         id=RETENTION_JOB,
         coalesce=True,
         # A restart or a busy loop at 03:30 must not skip the day: entries would pass 365 days.
+        misfire_grace_time=3600,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        enqueue_reports,
+        IntervalTrigger(hours=TICK_HOURS, jitter=TICK_JITTER_SECONDS, timezone=TIMEZONE),
+        args=(engine,),
+        id=JIRA_REPORT,
+        coalesce=True,
         misfire_grace_time=3600,
         max_instances=1,
     )

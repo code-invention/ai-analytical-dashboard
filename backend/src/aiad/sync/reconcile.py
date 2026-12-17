@@ -250,7 +250,7 @@ async def delete_core_rows(session: AsyncSession, table: str, ids: list[uuid.UUI
     return int(result.rowcount)  # type: ignore[attr-defined]
 
 
-async def _delete_people(session: AsyncSession, source: str, ids: list[str]) -> int:
+async def delete_people(session: AsyncSession, source: str, ids: list[str]) -> int:
     persons = list((await session.execute(_PERSONS, {"s": source, "ids": ids})).scalars())
     orphans = list((await session.execute(_ORPHANS, {"ids": persons})).scalars())
     return await delete_core_rows(session, "core.person", orphans)
@@ -301,7 +301,7 @@ async def _delete(
                 session, table, await _core_ids(session, table, source, ids)
             )
         elif (source, entity) == PERSON_ENTITY:
-            done.core = await _delete_people(session, source, ids)
+            done.core = await delete_people(session, source, ids)
         result = await session.execute(_DELETE_RAW, {"s": source, "e": entity, "ids": ids})
         done.raw = int(result.rowcount)  # type: ignore[attr-defined]
     if any(p.core for p in purged.values()):

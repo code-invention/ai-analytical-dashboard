@@ -1,6 +1,7 @@
 """Read-only HTTP client for connectors (REQ-011, REQ-067, architecture sections 5 and 8).
 
-GET only, plus POST on paths a source documents as read-only search endpoints. Any other
+GET only, plus POST on paths a source documents as read-only search endpoints and on the account
+report that Atlassian requires (AIAD-517); that call changes no data in Jira. Any other
 method raises before a request leaves the process. The base URL is checked against the
 per-source host allow-list (SSRF guard). A 429 waits `Retry-After` and retries.
 """

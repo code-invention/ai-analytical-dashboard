@@ -73,6 +73,7 @@ Functions that write `core` on behalf of an Admin are in section 7.
 | `app.sync_cursor` | Backfill checkpoint per source and entity. | 0008 | No |
 | `app.sync_run` | Run log: kind, status, times, counts, error class. | 0008 | No (error text reviewed) |
 | `app.source_budget` | Request budget per tenant and source. | 0009 | No |
+| `app.jira_account_report` | Time of the last report of each stored Jira account ID to Atlassian. Worker only. | 0064 | Yes (`account_id`) |
 | `app.job` | Job queue (lanes `high` and `low`, dedupe key, run-after time). | 0010 | No (payload reviewed) |
 | `app.connector_credential` | Encrypted source access (`kind` `api_key` or `oauth`). | 0011 | No (encrypted secret) |
 | `app.outbox_event` | Events written with each data change, read by the dispatcher. | 0012 | No (IDs and event type only) |

@@ -41,6 +41,7 @@ def test_build_registry_with_valid_ai_settings_returns_the_job_kinds() -> None:
     registry = build_registry(ENGINE, settings())
     assert INDEX_UPDATE in registry
     assert "dashboards.seed" in registry  # REQ-094
+    assert "jira.report_accounts" in registry  # REQ-097
 
 
 def test_build_registry_without_ai_provider_fails_fast() -> None:
