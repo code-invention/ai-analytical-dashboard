@@ -55,11 +55,11 @@ def _respond(request: httpx.Request) -> httpx.Response:
 
 
 @pytest.mark.req("REQ-099")
-def test_req099_the_asana_entry_asks_for_three_read_scopes_with_pkce_and_stays_closed() -> None:
+def test_req099_the_asana_entry_asks_for_three_read_scopes_with_pkce_and_is_open() -> None:
     entry = provider_for("asana")
     assert entry.scopes == ("workspaces:read", "projects:read", "tasks:read")
     assert entry.pkce is True
-    assert entry.enabled is False  # until the check with the registered app passes
+    assert entry.enabled is True
 
 
 @pytest.mark.req("REQ-099")

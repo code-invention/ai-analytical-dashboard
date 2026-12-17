@@ -1,7 +1,7 @@
 # AIAD-519: Notion: the name "Notion" in the pages, and more than one projects database
 
 **Story:** AIAD-356 · **Requirement IDs:** REQ-091, REQ-005, REQ-030, REQ-088 · **Labels:** backend, frontend · **Estimate:** M
-**Risk:** risk:medium — a change of the selection removes stored projects after a confirmation.
+**Risk:** risk:high — a change of the selection removes stored projects after a confirmation.
 **Depends on:** none
 **Branch:** `feat/AIAD-519-notion-name-and-databases` off `development`
 
@@ -20,5 +20,6 @@ Each page names the source "Notion". In step 3, the Admin selects each Notion da
 - [ ] Given two selected databases, when a sync runs, then the rows of each are projects, and the same client name gives one client.
 - [ ] Given a stored selection of one database, then it works with no change.
 - [ ] Given a database that leaves the selection, then the warning names it, and the save follows the confirmation.
+- [ ] Given a database that the Admin adds after the first import, then AIAD queues a full import, because an incremental run does not read its older rows.
 - [ ] Given a new first database, then the keys of the clients do not change.
 - [ ] Coverage ≥ 80% on the changed lines; lint, types and CI green.

@@ -576,7 +576,8 @@ For Jira, the Atlassian approval page says that Atlassian did not review the app
 - In the two cases, select **Connect with <provider>** again, or use an API key.
 
 If step 1 does not show the button, the sign-in is not set up for your environment. Use an API key.
-On 2026-12-17, the sign-in is set up for Notion only. The sign-in for Jira, Asana and HubSpot follows.
+For Notion, the button is always visible. When the sign-in is not set up, you cannot select it, and a note says so. The key fields show below it.
+The sign-in can be set up for Notion and Asana. The sign-in for Jira and HubSpot follows.
 
 *API key.* If step 1 shows the sign-in button, select **Use an API key instead** to see the fields.
 Enter the fields for the source:
@@ -660,6 +661,9 @@ The panel has these buttons:
 - **Replace access**: enters a new access.
 - **Change what to sync**: changes the projects (Jira, Asana) or the databases (Notion).
   If you remove a project, AIAD asks you to confirm. AIAD then removes the project and its records at the next reconciliation.
+  If you remove a Notion database with many projects, AIAD can stop the cleanup first. See "Confirm a cleanup" below.
+  If you add a Notion database after the first import, AIAD imports all its projects. In business hours, the import waits until they end.
+  If the sync is paused, resume it before you add a database.
   MOCO and HubSpot have nothing to choose, so their panels do not have this button.
 - **Pause sync** or **Resume sync**: stops or starts the sync.
 - **Remove access**: stops the sync and deletes the stored access.

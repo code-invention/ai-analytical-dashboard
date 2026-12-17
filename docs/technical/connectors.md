@@ -14,17 +14,17 @@ This page describes every source connector of AIAD on development, including AIA
 | Jira (`jira`) | `connectors/jira/` | Email (`account`); API token (`secret`); base URL. Or a sign-in (section 7; closed) | Selected projects only. The TAL project is never read. Sprints, issues, status changes. Worklogs are never stored. | `*.atlassian.net` |
 | TeamOS, Notion (`notion`) | `connectors/teamos/` | Integration token (`secret`), or a sign-in (section 7; open) | Projects database; optional clients database; shared pages. Excluded pages are skipped. | `api.notion.com` |
 | HubSpot (`hubspot`) | `connectors/hubspot/` | Private app token (`secret`), or a sign-in (section 7; closed) | Owners, companies and deals. On development the records stay in `raw.record`; the core mapping is not built. Contact details are never stored. | `api.hubapi.com` |
-| Asana (`asana`) | `connectors/asana/` | Personal access token (`secret`), or a sign-in (section 7; closed) | The selected projects of one workspace and their tasks. The task name, the description, the comments and the custom fields are never stored. No user is read. | `app.asana.com` |
+| Asana (`asana`) | `connectors/asana/` | Personal access token (`secret`), or a sign-in (section 7) | The selected projects of one workspace and their tasks. The task name, the description, the comments and the custom fields are never stored. No user is read. | `app.asana.com` |
 
 The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does not match its allow-list fails before any request. A Jira sign-in access calls the Atlassian gateway `https://api.atlassian.com/ex/jira/<cloudId>` (section 7). The gateway is not in the allow-list, so an Admin cannot enter it as a base URL.
 
 **Not built on development:**
 
 - Claude usage connector (REQ-044) and GitHub activity connector (REQ-045), both Could.
-- Webhooks (REQ-014, Could). No webhook route exists.
+- Webhooks (REQ-014, Could). The route is built and off by default (`WEBHOOKS_ENABLED`).
 - Asana tasks and people in `core`, an Asana metric and an Asana live lookup (decision D1, architecture section 5.3).
 
-**Built, and closed until a check with the registered app:** the sign-in for Asana, Jira and HubSpot (section 7).
+**Built, and closed until a check with the registered app:** the sign-in for Jira and HubSpot (section 7).
 
 ## 2. Connector contract
 
@@ -102,7 +102,7 @@ The config of each source is in `app.connector.config`. The keys are top-level (
 | All | `paused` (set by the pause and resume endpoints). `enabled` is not a key. It is the `enabled` column of `app.connector`. |
 | MOCO | `baseUrl`; `areas` (CLI only) |
 | Jira | `baseUrl`; `projects` (list of project keys, never TAL); `sprintField` (default `customfield_10020`); `cloudId` (sign-in access only; the server writes it from the list of sites) |
-| TeamOS (shown as "Notion") | `projectsDatabaseId` (required for a sync); `moreProjectsDatabaseIds` (optional, up to 19); `clientKeyDatabaseId` (the server writes it when the first projects database changes); `clientsDatabaseId` (optional); `clientProperty` (default `Client`) |
+| TeamOS (shown as "Notion") | `projectsDatabaseId` (required for a sync); `moreProjectsDatabaseIds` (optional, up to 19); `clientKeyDatabaseId` (the server writes it when the first projects database changes); `clientsDatabaseId` (optional); `clientProperty` (default `Client`). A projects database that is added after the first import queues a backfill, because an incremental run does not read its older rows |
 | Asana | `workspaceGid` (string of digits); `projects` (list of Asana project IDs, strings of digits). A sync needs both. One `PUT` sends both: the server refuses a new workspace without its projects. |
 
 The credentials are stored encrypted in `app.connector_credential` (AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY`). The column `kind` is `api_key` or `oauth`. A sign-in access stores the access token, the refresh token and the expiry time. For Notion it also stores the ID of the Notion bot. AIAD stores no name and no email of the person who signed in.
@@ -126,7 +126,7 @@ One shared module serves each provider (architecture, section 5.4; ADR-009 Amend
 | `sync/oauth_revoke.py` | The revoke call on "Remove access" and after a replacement, and the warning texts. |
 | `admin/oauth.py` | `GET /api/admin/connectors/{source}/oauth/start` and `.../oauth/callback`. |
 
-**Build status (2026-12-17).** The Notion sign-in is open. The entries of Asana, Jira and HubSpot have `enabled = False`. Their routes answer 404, and `oauthAvailable` in the connectors overview is false. The Tech Lead registered the apps at Asana (AIAD-502) and Atlassian (AIAD-506) on 2026-12-17; the HubSpot app is not registered (AIAD-504). The provider task then checks the values marked (C) with the registered app and sets `enabled = True` (AIAD-503, AIAD-505, AIAD-507). Until then, the tests use a fake provider.
+**Build status (2026-12-17).** The Notion and Asana sign-ins are open when the environment has their settings. The Asana values marked (C) are not confirmed yet: AIAD-503 checks them with the registered app on Dev, and the flag goes back to `False` if the check fails. The entries of Jira and HubSpot have `enabled = False`. Their routes answer 404, and `oauthAvailable` in the connectors overview is false. The Tech Lead registered the apps at Asana (AIAD-502) and Atlassian (AIAD-506) on 2026-12-17; the HubSpot app is not registered (AIAD-504). The provider task then checks the values marked (C) with the registered app and sets `enabled = True` (AIAD-505, AIAD-507). Until then, the tests use a fake provider.
 
 Rules:
 
@@ -190,7 +190,7 @@ The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIE
 ## 12. Open points
 
 - The HubSpot core mapping is not built. `core.company` and `core.deal` stay empty on development.
-- The sign-in for Asana, Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
+- The sign-in for Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
 - The Atlassian app is not shared: only its owner and its contributors can sign in. It is open if AIAD must report the stored Jira account IDs to Atlassian first (`docs/runbook.md`, "Jira: sharing the app").
 - No sync ran against a real Asana workspace yet (AIAD-501).
 - A person adds the nine setting names to `deploy/.env.example` (a permission rule keeps that file from the agents).

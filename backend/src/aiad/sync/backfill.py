@@ -118,6 +118,12 @@ _RUNNING = text(
     " AND status = 'running' LIMIT 1"
 )
 
+
+async def first_import_done(session: AsyncSession, tenant_id: str, source: str) -> bool:
+    done = await session.execute(_FIRST_IMPORT_DONE, {"t": tenant_id, "s": source})
+    return done.first() is not None
+
+
 StartNow = Literal["queued", "moved", "exists", "not_first_import", "running"]
 
 

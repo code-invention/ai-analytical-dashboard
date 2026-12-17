@@ -444,6 +444,8 @@ def test_req091_more_projects_databases_are_normalized_and_stored_once() -> None
     }
     bad = _new_config("notion", ConfigBody(moreProjectsDatabaseIds=["b" * 32, "nope"]))
     assert isinstance(bad, str) and "moreProjectsDatabaseIds" in bad
+    with pytest.raises(ValueError, match="at most 64 characters"):
+        ConfigBody(moreProjectsDatabaseIds=["b" * 65])
     with pytest.raises(ValueError, match="at most 19"):
         ConfigBody(moreProjectsDatabaseIds=["b" * 32] * 20)
 
@@ -473,6 +475,58 @@ async def test_req091_a_new_first_database_keeps_the_client_keys_and_the_overvie
     }
     (filters,) = [c["filters"] for c in listed if c["source"] == "teamos"]
     assert filters == {"projectsDatabaseId": third, "moreProjectsDatabaseIds": []}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+@pytest.mark.req("REQ-007")
+@pytest.mark.parametrize(
+    ("imported", "body", "jobs"),
+    [
+        (True, {"moreProjectsDatabaseIds": ["b" * 32]}, [("backfill:notion",)]),
+        (True, {"projectsDatabaseId": "b" * 32}, [("backfill:notion",)]),
+        (True, {"clientProperty": "Kunde"}, []),
+        # Step 4 of the dialog queues the first import.
+        (False, {"moreProjectsDatabaseIds": ["b" * 32]}, []),
+    ],
+)
+async def test_req091_a_database_added_after_the_first_import_queues_a_full_import(
+    app_engine: AsyncEngine,
+    migrated_url: str,
+    imported: bool,
+    body: dict[str, Any],
+    jobs: list[tuple[str]],
+) -> None:
+    engine = create_engine(migrated_url)
+    runs = text("DELETE FROM app.sync_run WHERE tenant_id = :t AND source = 'notion'")
+    with engine.begin() as conn:
+        conn.execute(runs, {"t": A})
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, enabled, config)"
+                " VALUES (:t, 'notion', true, CAST(:c AS jsonb))"
+            ),
+            {"t": A, "c": json.dumps({"projectsDatabaseId": "a" * 32})},
+        )
+        if imported:
+            conn.execute(
+                text(
+                    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at)"
+                    " VALUES (:t, 'notion', 'backfill', 'success', now())"
+                ),
+                {"t": A},
+            )
+    try:
+        async with _client(_app(app_engine, A)) as client:
+            await seed_credentials(app_engine, A, "notion", {"secret": API_TOKEN}, None)
+            response = await client.put("/api/admin/connectors/teamos", json=body)
+        assert response.json() == {"reconcileQueued": True}
+        queued = "SELECT dedupe_key FROM app.job WHERE kind = 'sync.backfill'"
+        assert _stored(migrated_url, queued) == jobs
+    finally:
+        with engine.begin() as conn:
+            conn.execute(runs, {"t": A})
+        engine.dispose()
 
 
 @pytest.mark.req("REQ-010")

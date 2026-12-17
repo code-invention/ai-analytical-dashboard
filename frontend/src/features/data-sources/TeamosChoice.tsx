@@ -134,7 +134,7 @@ export function TeamosChoice(props: StepProps) {
       </ConfirmPanel>
     );
   } else if (pending === 'removal') {
-    body = <RemovalWarning message={t.removalDatabases(databases.filter((d) => lost.includes(d.id)).map((d) => d.title))} busy={saving} error={error} onConfirm={commit} onCancel={() => setPending(null)} />;
+    body = <RemovalWarning message={t.removalDatabases(databases.filter((d) => lost.includes(d.id)).map((d) => d.title), lost.filter((id) => !listed.has(id)).length)} busy={saving} error={error} onConfirm={commit} onCancel={() => setPending(null)} />;
   } else {
     body = (
       <div className="space-y-4">

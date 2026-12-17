@@ -971,7 +971,7 @@ paths:
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
                 cloudId: { type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "Jira with a sign-in only: the Atlassian site ID (UUID form, lower case). The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing. A call that changes the stored site must also send projects (the stored projects belong to the old site); without them it returns 422. The sprint field of the old site is not kept. To change the site and start the selection again, send projects as an empty list with confirmRemoval true." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database (the first one)." }
-                moreProjectsDatabaseIds: { type: array, maxItems: 19, items: { type: string }, description: "TeamOS only, optional: Notion IDs of the other projects databases. The list replaces the stored one; an empty list removes it. The server stores each ID once. Rows of each projects database are projects, and the same client name in two of them is one client." }
+                moreProjectsDatabaseIds: { type: array, maxItems: 19, items: { type: string, maxLength: 64 }, description: "TeamOS only, optional: Notion IDs of the other projects databases. The list replaces the stored one; an empty list removes it. The server stores each ID once. Rows of each projects database are projects, and the same client name in two of them is one client." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
                 confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the rows of those projects (AIAD-383). Jira: the issues, sprints and status changes of those projects. Asana: the deselected projects and the tasks that are in no other selected project. Every other row stays guarded." }
@@ -982,7 +982,7 @@ paths:
                 writes baseUrl; only the aiad_owner CLI changes areas).
       responses:
         "200":
-          description: "Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued)"
+          description: "Saved; reconcileQueued is true when changed filters queued a reconcile job (false for a paused source: the filters save, no job is queued). TeamOS: a projects database that is added after the first import also queues a backfill."
           content:
             application/json:
               schema:

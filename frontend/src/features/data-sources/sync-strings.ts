@@ -88,10 +88,10 @@ export const syncStrings = {
   removalTitle: 'AIAD removes data',
   removalProjects: (names: string[]) =>
     `AIAD removes the stored data of ${names.join(', ')} at the next reconciliation.`,
-  // No title: the list does not hold the saved database any more.
-  removalDatabases: (titles: string[]) =>
+  // `unlisted`: the saved databases that the list does not hold any more, so they have no title.
+  removalDatabases: (titles: string[], unlisted: number) =>
     titles.length
-      ? `AIAD removes the projects of ${titles.join(', ')} at the next reconciliation.`
+      ? `AIAD removes the projects of ${titles.join(', ')}${unlisted ? ` and of ${unlisted} more ${unlisted === 1 ? 'database' : 'databases'} that the list no longer shows` : ''} at the next reconciliation.`
       : 'AIAD removes the projects of a database that is no longer selected at the next reconciliation.',
   removalConfirm: 'Save and remove',
   keepEditing: 'Keep editing',

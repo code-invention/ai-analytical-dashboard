@@ -353,6 +353,20 @@ it('[REQ-091] a deselected database shows its title in the warning, and the next
   expect(writes()).toEqual([{ key: PUT_TEAMOS, body: { enabled: true, projectsDatabaseId: 'id-1', moreProjectsDatabaseIds: [] } }]);
 });
 
+it('[REQ-091] the warning counts a saved database that the list no longer shows', async () => {
+  setup(
+    [card('teamos', { filters: { projectsDatabaseId: 'id-0', moreProjectsDatabaseIds: ['id-1', OLD] } })],
+    { [LIST]: databases(3) },
+    { source: 'teamos', startAt: 'sync' },
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Database 2/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(
+    within(dialog).getByText('AIAD removes the projects of Database 2 and of 1 more database that the list no longer shows at the next reconciliation.'),
+  ).toBeInTheDocument();
+});
+
 it('[REQ-091] a pasted link adds its database to the selected ones', async () => {
   const { writes } = setup([card('teamos', { filters: { projectsDatabaseId: 'id-0' } })], {
     [LIST]: databases(2),
