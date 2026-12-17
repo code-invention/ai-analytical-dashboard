@@ -31,7 +31,7 @@ from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
 from aiad.sync.http import SOURCE_HOSTS, SourceClient
-from aiad.sync.oauth_tokens import NotionOAuthClient, refresh_stored_token
+from aiad.sync.oauth_tokens import OAuthClient, refresh_stored_token
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
@@ -238,7 +238,7 @@ def make_open_connector(
     settings: Settings,
     *,
     monotonic: Callable[[], float] = time.monotonic,
-    oauth_client: NotionOAuthClient | None = None,
+    oauth_client: OAuthClient | None = None,
 ) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
@@ -265,7 +265,7 @@ def make_open_connector(
         refresh_bearer: Callable[[], Awaitable[str]] | None = None
         if "refresh_token" in credentials:  # OAuth access (AIAD-384)
             in_use = credentials["access_token"]
-            client = oauth_client or NotionOAuthClient(settings)
+            client = oauth_client or OAuthClient(settings, source)
 
             async def refresh() -> str:
                 return await refresh_stored_token(engine, key, client, tenant_id, in_use)

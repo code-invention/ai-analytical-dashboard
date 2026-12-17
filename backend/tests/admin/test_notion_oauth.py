@@ -29,7 +29,7 @@ from aiad.sync.credentials import parse_key, seal, unseal
 from aiad.sync.factories import make_open_connector
 from aiad.sync.http import SourceClient
 from aiad.sync.oauth_tokens import (
-    NotionOAuthClient,
+    OAuthClient,
     OAuthClientRejected,
     SourceAccessEnded,
     TokenSet,
@@ -96,12 +96,12 @@ class FakeNotion:
             },
         )
 
-    def client(self, settings: Settings) -> NotionOAuthClient:
+    def client(self, settings: Settings) -> OAuthClient:
         def handler(request: httpx.Request) -> httpx.Response:
             self.requests.append(request)
             return self._answer(json.loads(request.content))
 
-        return NotionOAuthClient(settings, httpx.MockTransport(handler))
+        return OAuthClient(settings, "notion", httpx.MockTransport(handler))
 
 
 def _app(

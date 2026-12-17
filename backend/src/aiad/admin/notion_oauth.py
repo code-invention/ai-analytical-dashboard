@@ -25,7 +25,7 @@ from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
 from aiad.sync.credentials import CredentialError, parse_key, save_credentials
 from aiad.sync.oauth_tokens import (
-    NotionOAuthClient,
+    OAuthClient,
     OAuthError,
     authorize_url,
     oauth_configured,
@@ -71,7 +71,7 @@ def _safe_redirect(location: str, status_code: int) -> RedirectResponse:
 @router.get("/start")
 async def oauth_start(request: Request, context: AdminContext) -> Response:
     settings: Settings = request.app.state.settings
-    if not oauth_configured(settings):
+    if not oauth_configured(settings, SOURCE):
         return problem(404, "Not found", NOT_AVAILABLE, request.url.path)
     session_hash = hash_session_id(request.cookies.get(SESSION_COOKIE, ""))
     state = secrets.token_urlsafe(32)
@@ -79,7 +79,7 @@ async def oauth_start(request: Request, context: AdminContext) -> Response:
         params = {"s": session_hash, "t": context.tenant_id, "src": SOURCE}
         await session.execute(_PURGE_OLD, params)
         await session.execute(_INSERT, {**params, "h": _state_hash(state)})
-    return _safe_redirect(authorize_url(settings, state), 302)
+    return _safe_redirect(authorize_url(settings, SOURCE, state), 302)
 
 
 @router.get("/callback")
@@ -92,7 +92,7 @@ async def oauth_callback(
 ) -> Response:
     app_state = request.app.state
     settings: Settings = app_state.settings
-    if not oauth_configured(settings):
+    if not oauth_configured(settings, SOURCE):
         return problem(404, "Not found", NOT_AVAILABLE, request.url.path)
     key_value = settings.credentials_encryption_key.get_secret_value()
     if not key_value:
@@ -121,9 +121,7 @@ async def oauth_callback(
         result = "stopped" if error == "access_denied" else "failed"
         log.info("oauth_callback", source=SOURCE, result=result)
         return _safe_redirect(f"{DIALOG}&step=1&oauth={result}", 303)
-    client: NotionOAuthClient = getattr(app_state, "notion_oauth", None) or NotionOAuthClient(
-        settings
-    )
+    client: OAuthClient = getattr(app_state, "notion_oauth", None) or OAuthClient(settings, SOURCE)
     try:
         tokens = await client.exchange_code(code)
     except OAuthError as exc:

@@ -1,34 +1,33 @@
-"""Notion OAuth tokens: the code exchange, the refresh and the single-flight store (REQ-096).
+"""OAuth tokens: the code exchange, the refresh and the single-flight store (REQ-096, REQ-097).
 
-ADR-009, Amendment 2026-12-07. This is the only module that reads or writes the stored OAuth
-tokens. The OAuth client talks to the fixed host `api.notion.com`. No message, log or error
-here holds a token, a code or the client secret: only a result class.
+ADR-009, Amendments 2026-12-07 and 2026-12-17. This is the only module that reads or writes the
+stored OAuth tokens. The client talks to the fixed token URL of its provider
+(`oauth_providers.py`). No message, log or error here holds a token, a code, a verifier or the
+client secret: only a result class.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import httpx
 import structlog
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
 from aiad.sync.credentials import seal, unseal
+from aiad.sync.oauth_providers import ACCOUNT_KEY, OAuthProvider, provider_for
 from aiad.tenancy.worker import run_job
 
 log = structlog.get_logger()
 
-NOTION_API = "https://api.notion.com"
-AUTHORIZE_URL = f"{NOTION_API}/v1/oauth/authorize"
-TOKEN_PATH = "/v1/oauth/token"  # noqa: S105 - a URL path, not a secret
 OAUTH_TIMEOUT_SECONDS = 10.0
 # The lock transaction may outlive the 10 s call, so the database does not end it too early.
 LOCK_TIMEOUT_MS = 30_000
-SOURCE = "notion"
 
 OAuthFailure = Literal["invalid_grant", "invalid_client", "unreachable"]
 
@@ -42,83 +41,106 @@ class OAuthError(Exception):
 
 
 class SourceAccessEnded(Exception):  # noqa: N818 - the class name is stored in the run log
-    """The Notion access ended and AIAD cannot refresh it. The Admin must connect again."""
+    """The access ended and AIAD cannot refresh it. The Admin must connect again."""
 
 
 class OAuthClientRejected(Exception):  # noqa: N818 - the class name is stored in the run log
-    """Notion refused the client ID or the client secret of the environment."""
+    """The provider refused the client ID or the client secret of the environment."""
 
 
 @dataclass(frozen=True)
 class TokenSet:
     access_token: str
     refresh_token: str
-    bot_id: str
+    account_id: str = ""
     expires_in: int | None = None
 
 
-def oauth_configured(settings: Settings) -> bool:
-    return all(
-        (
-            settings.notion_oauth_client_id,
-            settings.notion_oauth_client_secret.get_secret_value(),
-            settings.notion_oauth_redirect_uri,
-        )
+def _setting(settings: Settings, source: str, name: str) -> str:
+    value = getattr(settings, f"{provider_for(source).source}_oauth_{name}")
+    return str(value.get_secret_value() if isinstance(value, SecretStr) else value)
+
+
+def oauth_configured(settings: Settings, source: str) -> bool:
+    """True only for an enabled provider with its three settings set; others do not matter."""
+    return provider_for(source).enabled and all(
+        _setting(settings, source, n) for n in ("client_id", "client_secret", "redirect_uri")
     )
 
 
-def authorize_url(settings: Settings, state: str) -> str:
+def authorize_url(settings: Settings, source: str, state: str) -> str:
     """The redirect URI comes from the setting only, never from the request."""
-    query = httpx.QueryParams(
-        {
-            "client_id": settings.notion_oauth_client_id,
-            "redirect_uri": settings.notion_oauth_redirect_uri,
-            "response_type": "code",
-            "owner": "user",
-            "state": state,
-        }
-    )
-    return f"{AUTHORIZE_URL}?{query}"
+    provider = provider_for(source)
+    params = {
+        "client_id": _setting(settings, source, "client_id"),
+        "redirect_uri": _setting(settings, source, "redirect_uri"),
+        "response_type": "code",
+        **provider.authorize_params,
+        "state": state,
+    }
+    if provider.scopes:
+        params["scope"] = " ".join(provider.scopes)
+    return f"{provider.authorize_url}?{httpx.QueryParams(params)}"
 
 
-class NotionOAuthClient:
-    """Small client of the Notion token endpoint; the transport is a seam for the tests."""
+class OAuthClient:
+    """Small client of the token endpoint of one provider; the transport is a seam for tests."""
 
-    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self, settings: Settings, source: str, transport: httpx.AsyncBaseTransport | None = None
+    ):
         self._settings = settings
+        self.source = source
+        self._provider = provider_for(source)
         self._transport = transport
 
-    async def exchange_code(self, code: str) -> TokenSet:
-        return await self._post(
-            {
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": self._settings.notion_oauth_redirect_uri,
-            }
-        )
+    async def exchange_code(self, code: str, code_verifier: str | None = None) -> TokenSet:
+        body = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": _setting(self._settings, self.source, "redirect_uri"),
+        }
+        if code_verifier:
+            body["code_verifier"] = code_verifier
+        tokens = await self._post(body)
+        if not tokens.refresh_token:
+            raise OAuthError("invalid_grant")  # AIAD cannot keep the access without one
+        return tokens
 
     async def refresh(self, refresh_token: str) -> TokenSet:
-        return await self._post({"grant_type": "refresh_token", "refresh_token": refresh_token})
+        tokens = await self._post({"grant_type": "refresh_token", "refresh_token": refresh_token})
+        # A provider that does not rotate sends no new refresh token: the stored one stays.
+        return replace(tokens, refresh_token=tokens.refresh_token or refresh_token)
 
     async def _post(self, body: Mapping[str, str]) -> TokenSet:
-        auth = httpx.BasicAuth(
-            self._settings.notion_oauth_client_id,
-            self._settings.notion_oauth_client_secret.get_secret_value(),
-        )
+        client_id = _setting(self._settings, self.source, "client_id")
+        secret = _setting(self._settings, self.source, "client_secret")
+        data = dict(body)
+        auth: httpx.Auth | None = None
+        if self._provider.client_auth == "basic":
+            auth = httpx.BasicAuth(client_id, secret)
+        else:
+            data |= {"client_id": client_id, "client_secret": secret}
+        form = self._provider.body_encoding == "form"
         try:
             async with httpx.AsyncClient(
-                base_url=NOTION_API,
+                auth=auth,
                 timeout=OAUTH_TIMEOUT_SECONDS,
                 follow_redirects=False,
                 transport=self._transport,
             ) as http:
-                response = await http.post(TOKEN_PATH, json=dict(body), auth=auth)
+                response = await http.post(
+                    self._provider.token_url,
+                    data=data if form else None,
+                    json=None if form else data,
+                )
         except httpx.HTTPError:
             raise OAuthError("unreachable") from None
-        return _parse(response)
+        return _parse(response, self._provider)
 
 
-def _parse(response: httpx.Response) -> TokenSet:
+def _parse(response: httpx.Response, provider: OAuthProvider) -> TokenSet:
+    """Reads the named fields only: the identity of the approving user is never picked up."""
     if response.status_code >= 500 or response.status_code == 429:
         raise OAuthError("unreachable")
     try:
@@ -128,28 +150,29 @@ def _parse(response: httpx.Response) -> TokenSet:
     if response.status_code != 200 or not isinstance(data, dict):
         error = data.get("error") if isinstance(data, dict) else None
         raise OAuthError("invalid_client" if error == "invalid_client" else "invalid_grant")
-    try:
-        access, refresh = str(data["access_token"]), str(data["refresh_token"])
-    except KeyError:
-        raise OAuthError("invalid_grant") from None
+    access = data.get("access_token")
+    if not access:
+        raise OAuthError("invalid_grant")
     expires = data.get("expires_in")
+    account = data.get(provider.account_field) if provider.account_field else None
     return TokenSet(
-        access,
-        refresh,
-        str(data.get("bot_id", "")),
+        str(access),
+        str(data.get("refresh_token") or ""),
+        str(account or ""),
         expires if isinstance(expires, int) and expires > 0 else None,
     )
 
 
 def token_values(tokens: TokenSet, now: datetime | None = None) -> dict[str, str]:
-    """The values to seal. Owner, workspace name and icon are never stored (REQ-077)."""
+    """The values to seal. The approving user and each name or icon are never stored (REQ-077)."""
     now = now or datetime.now(UTC)
     values = {
         "access_token": tokens.access_token,
         "refresh_token": tokens.refresh_token,
-        "bot_id": tokens.bot_id,
         "obtained_at": now.isoformat(),
     }
+    if tokens.account_id:
+        values[ACCOUNT_KEY] = tokens.account_id
     if tokens.expires_in is not None:
         values["expires_at"] = (now + timedelta(seconds=tokens.expires_in)).isoformat()
     return values
@@ -157,46 +180,48 @@ def token_values(tokens: TokenSet, now: datetime | None = None) -> dict[str, str
 
 _LOCK = text(
     "SELECT pg_advisory_xact_lock(hashtext('aiad.oauth.refresh:'"
-    " || current_setting('app.tenant_id') || '\\:notion'))"
+    " || current_setting('app.tenant_id') || ':' || CAST(:source AS text)))"
 )
 _TIMEOUTS = text(
     "SELECT set_config('statement_timeout', :ms, true),"
     " set_config('idle_in_transaction_session_timeout', :ms, true)"
 )
 _READ = text(
-    "SELECT ciphertext FROM app.connector_credential WHERE source = 'notion' AND kind = 'oauth'"
+    "SELECT ciphertext FROM app.connector_credential WHERE source = :source AND kind = 'oauth'"
 )
-_STORE = text("SELECT app.store_refreshed_token('notion', :old, :new)")
+_STORE = text("SELECT app.store_refreshed_token(:source, :old, :new)")
 
 
 async def refresh_stored_token(
     engine: AsyncEngine,
     key: bytes,
-    client: NotionOAuthClient,
+    client: OAuthClient,
     tenant_id: str,
     token_in_use: str,
 ) -> str:
-    """Give a new access token to a caller whose token `token_in_use` Notion refused.
+    """Give a new access token to a caller whose token `token_in_use` the provider refused.
 
     One transaction holds an advisory lock, so two processes do not refresh together. When the
     stored token is no longer `token_in_use`, another process refreshed: use that one.
-    Raises SourceAccessEnded when Notion refuses the refresh token, OAuthClientRejected when it
-    refuses the client, and OAuthError("unreachable") for a network failure.
+    The lock is per tenant and source. Raises SourceAccessEnded when the provider refuses the
+    refresh token, OAuthClientRejected when it refuses the client, and OAuthError("unreachable")
+    for a network failure.
     """
 
+    source = client.source
     outcome = "refreshed"
-    notion_answered = False
+    provider_answered = False
 
     async def job(session: AsyncSession) -> str:
-        nonlocal outcome, notion_answered
+        nonlocal outcome, provider_answered
         await session.execute(_TIMEOUTS, {"ms": str(LOCK_TIMEOUT_MS)})
-        await session.execute(_LOCK)
-        blob = (await session.execute(_READ)).scalar_one_or_none()
+        await session.execute(_LOCK, {"source": source})
+        blob = (await session.execute(_READ, {"source": source})).scalar_one_or_none()
         # No OAuth row: an Admin removed the access or replaced it with an API key during the
         # run. The run cannot go on with this access, so it ends as an ended access.
         if blob is None:
             raise SourceAccessEnded("no stored OAuth access")
-        stored = unseal(key, tenant_id, SOURCE, bytes(blob))
+        stored = unseal(key, tenant_id, source, bytes(blob))
         if "refresh_token" not in stored:
             raise SourceAccessEnded("no stored refresh token")
         if stored.get("access_token") not in (None, token_in_use):
@@ -210,22 +235,24 @@ async def refresh_stored_token(
             if exc.failure == "invalid_client":
                 raise OAuthClientRejected("the client was refused") from None
             raise
-        notion_answered = True
-        new_blob = seal(key, tenant_id, SOURCE, token_values(tokens))
-        stored_ok = (await session.execute(_STORE, {"old": blob, "new": new_blob})).scalar_one()
+        provider_answered = True
+        new_blob = seal(key, tenant_id, source, token_values(tokens))
+        stored_ok = (
+            await session.execute(_STORE, {"source": source, "old": blob, "new": new_blob})
+        ).scalar_one()
         if not stored_ok:
             outcome = "refresh_not_saved"
-            log.warning("oauth_refresh", source=SOURCE, result=outcome)
+            log.warning("oauth_refresh", source=source, result=outcome)
         return tokens.access_token
 
     try:
         # The commit runs when run_job leaves its transaction, so it is inside this try.
         result = await run_job(engine, tenant_id, job)
     except SQLAlchemyError:
-        if notion_answered:
-            # Notion rotated the tokens and the database did not keep them (ADR-009, item 4).
-            log.warning("oauth_refresh", source=SOURCE, result="refresh_not_saved")
+        if provider_answered:
+            # The provider rotated the tokens and the database did not keep them (ADR-009, item 4).
+            log.warning("oauth_refresh", source=source, result="refresh_not_saved")
         raise
     if outcome != "refresh_not_saved":
-        log.info("oauth_refresh", source=SOURCE, result=outcome)
+        log.info("oauth_refresh", source=source, result=outcome)
     return result

@@ -105,7 +105,7 @@ async def list_connectors(
             )
         ).all()
     )
-    oauth_available = oauth_configured(request.app.state.settings)
+    oauth_available = oauth_configured(request.app.state.settings, "notion")
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
