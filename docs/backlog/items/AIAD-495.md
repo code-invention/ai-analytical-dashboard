@@ -36,3 +36,5 @@ Brief: [docs/tasks/AIAD-495.md](../../tasks/AIAD-495.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
 - 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-495, 496, 497 and 498 (one commit for each task, PR 432), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): Review of PR 432 (finding 6): the pass text says "Asana accepted the token." and not "the access". The word is the credential word of the source, which the failure texts also use ("Copy the whole token again from Asana."). AIAD-503 sets the word for a connection by sign-in.
