@@ -206,10 +206,13 @@ async def oauth_callback(
         # A database failure shows the same fixed failure as a refused code; nothing is stored.
         log.info("oauth_callback", source=stored_source, result="not_saved")
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
-    # The new access is saved: end the old grant. A failed revoke changes nothing (AIAD-469).
-    await revoke_after_replace(provider, client, old, values)
+    # The new access is saved: end the old grant. A failed revoke keeps the new access
+    # (AIAD-469), but the old grant can still be active: a fixed flag tells the page to warn the
+    # Admin (ADR-009 item 8). The flag holds no value from the provider.
+    revoked = await revoke_after_replace(provider, client, old, values)
     log.info("oauth_callback", source=stored_source, result="saved")
-    return _safe_redirect(f"{dialog}&step=2", 303)
+    flag = "&revoke=failed" if revoked == "failed" else ""
+    return _safe_redirect(f"{dialog}&step=2{flag}", 303)
 
 
 async def _store(

@@ -38,3 +38,5 @@ Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
 - 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-495, 496, 497 and 498 (one commit for each task, PR 432), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): Review of PR 432 (finding 1), open for the Tech Lead: Asana projects in core.project are extra rows in curated.v_project_risk. The figures on the pages do not change (api/risk.py reads flagged rows only), but aiad_ai can read the view. Decision needed: accept the deviation, or a follow-up migration adds a source filter to the view.

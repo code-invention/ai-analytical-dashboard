@@ -122,7 +122,7 @@ async def test_req016_a_second_import_updates_the_project_and_keeps_its_client_l
         conn.execute(
             text(
                 "INSERT INTO core.client (id, tenant_id, source, source_id, name)"
-                " VALUES (:c, :t, 'aiad', :c, 'Synthetic Client')"
+                " VALUES (:c, :t, 'aiad', 'synthetic-client', 'Synthetic Client')"
             ),
             {"c": CLIENT, "t": TENANT},
         )
@@ -162,5 +162,7 @@ def test_req017_asana_feeds_the_link_suggestions_and_the_core_mapping() -> None:
 @pytest.mark.integration
 @pytest.mark.req("REQ-098")
 async def test_req098_an_undeclared_entity_is_an_error(worker_engine: AsyncEngine) -> None:
+    # Not through `write_raw`: it refuses the entity before the mapping sees it.
+    records = [RawRecord("user", "1", {})]
     with pytest.raises(ValueError, match="does not map"):
-        await _page(worker_engine, [RawRecord("user", "1", {})])
+        await run_job(worker_engine, TENANT, lambda s: map_asana(s, TENANT, records))

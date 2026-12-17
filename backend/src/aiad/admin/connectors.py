@@ -58,7 +58,12 @@ from aiad.sync.factories import (
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
 from aiad.sync.oauth_providers import PROVIDERS
-from aiad.sync.oauth_revoke import removal_warning, revoke_after_replace, revoke_stored
+from aiad.sync.oauth_revoke import (
+    removal_warning,
+    replace_warning,
+    revoke_after_replace,
+    revoke_stored,
+)
 from aiad.sync.oauth_tokens import (
     OAuthClient,
     OAuthClientRejected,
@@ -217,7 +222,9 @@ async def _connector_setup(
 TEST_TIMEOUT_SECONDS = 20
 
 
-def _result(source: str, check: AccessCheck, error_type: str | None = None) -> JSONResponse:
+def _result(
+    source: str, check: AccessCheck, error_type: str | None = None, warning: str | None = None
+) -> JSONResponse:
     # One event per test: the source and the class, plus the exception class if one was raised.
     log.info(
         "connector_test", source=source, failure_class=check.failure_class, error_type=error_type
@@ -229,6 +236,8 @@ def _result(source: str, check: AccessCheck, error_type: str | None = None) -> J
             "entity": check.entity,
             "message": message_for(INTERNAL_TO_API.get(source, source), check),
             "readable": list(check.readable),
+            # Only after a replacement whose revoke of the old OAuth grant failed (AIAD-469).
+            **({"warning": warning} if warning else {}),
         }
     )
 
@@ -369,12 +378,16 @@ async def connect_connector(
             "connector.access_replaced" if had_access else "connector.access_saved",
             INTERNAL_TO_API.get(source, source),
         )
+    warning = None
     if old_access:
-        # The new key is saved: end the old OAuth grant at the provider. A failure changes nothing.
-        await revoke_after_replace(
-            PROVIDERS[source], _oauth_client(state, source), old_access, None
+        # The new key is saved: end the old OAuth grant at the provider. A failed revoke keeps
+        # the key, and the answer tells the Admin to remove the old connection (ADR-009 item 8).
+        provider = PROVIDERS[source]
+        revoked = await revoke_after_replace(
+            provider, _oauth_client(state, source), old_access, None
         )
-    return _result(source, check)
+        warning = replace_warning(provider, revoked)
+    return _result(source, check, warning=warning)
 
 
 class SyncBody(BaseModel):
@@ -657,6 +670,16 @@ async def put_config(
     ).scalar_one_or_none()
     # Merge into the stored config: `areas` and `baseUrl` stay as they are.
     stored: dict[str, Any] = dict(row.config) if row else {}
+    if (
+        source == "asana"
+        and stored.get("projects")
+        and "projects" not in new
+        and new.get("workspaceGid", stored.get("workspaceGid")) != stored.get("workspaceGid")
+    ):
+        # The stored projects belong to the old workspace: the sync must not go on reading them.
+        return problem(
+            422, "Invalid config", "Send the projects of the new workspace with it.", path
+        )
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:

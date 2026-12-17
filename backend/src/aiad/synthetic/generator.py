@@ -173,6 +173,7 @@ def generate(
             status="active",
             billable=rng.random() < 0.8,
             start_date=start,
+            end_date=None,
         )
         for i in range(size.projects)
     ]
@@ -366,6 +367,7 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
         gid = f"70{i:04d}"
         archived = i % 5 == 4
         first = _day(rng, start, days)
+        due = first + timedelta(days=rng.randrange(30, 120))
         project = b.row(
             "project",
             "asana",
@@ -375,8 +377,8 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
             status="inactive" if archived else "active",
             billable=True,
             start_date=first,
+            end_date=due,  # as `map_asana` maps `due_on`
         )
-        due = first + timedelta(days=rng.randrange(30, 120))
         projects.append(project)
         b.raw(
             "asana",

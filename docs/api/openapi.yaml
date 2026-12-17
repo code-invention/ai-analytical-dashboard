@@ -967,12 +967,12 @@ paths:
                   type: array
                   items: { type: string }
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
-                workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored." }
+                workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
-                confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
+                confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the rows of those projects (AIAD-383). Jira: the issues, sprints and status changes of those projects. Asana: the deselected projects and the tasks that are in no other selected project. Every other row stays guarded." }
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
@@ -1051,7 +1051,10 @@ paths:
         Checks the form, runs the access test (20 s limit) with the unsaved access and, only
         after a pass, stores it encrypted, saves baseUrl in the connector config, ends a pause
         and writes the audit row (connector.access_saved, or connector.access_replaced on a
-        connected source). A failed test stores and changes nothing.
+        connected source). A failed test stores and changes nothing. When the saved key
+        replaces an OAuth access, the API ends the old grant at the provider. If the provider
+        does not confirm that, the key stays saved and the answer has a `warning` for the Admin
+        (ADR-009 item 8).
       requestBody:
         required: true
         content:
@@ -1133,7 +1136,11 @@ paths:
         `state` row without a verifier does the same. With a valid `state` the API exchanges the
         code (and the verifier) on the server, stores the tokens encrypted (`kind = oauth`),
         writes the audit row `connector.access_saved` or `connector.access_replaced` and
-        redirects to `/admin/data-sources?connect=<source>&step=2`. After `error` (for example
+        redirects to `/admin/data-sources?connect=<source>&step=2`. When the new access replaces
+        an access of another account and the provider does not confirm the end of the old grant,
+        the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
+        page then tells the Admin to remove the old AIAD connection in the settings of the
+        provider (ADR-009 item 8). After `error` (for example
         `access_denied`) or a refused code it saves nothing and redirects to step 1 with
         `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer` and
         `Cache-Control: no-store`. No redirect holds a value from the provider.
@@ -1144,7 +1151,6 @@ paths:
       responses:
         "303": { description: 'Redirect to the dialog (step 2 on success, step 1 otherwise)' }
         "404": { description: Unknown source, a provider that is not enabled, or one of its three OAUTH settings is empty (problem) }
-        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1283,7 +1289,7 @@ paths:
       summary: Asana workspaces of the stored access, read live and not stored (REQ-098)
       responses:
         "200":
-          description: Workspaces
+          description: Workspaces. The list stops at 2,000 rows.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
@@ -1299,7 +1305,7 @@ paths:
         - { name: workspace, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,32}$" }, description: The workspace ID }
       responses:
         "200":
-          description: Projects
+          description: Projects. The list stops at 2,000 rows.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
@@ -2045,6 +2051,9 @@ components:
           type: array
           items: { type: string }
           description: Display names of the entity types that AIAD can read.
+        warning:
+          type: string
+          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access whose end the provider did not confirm. It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
     Problem:
       type: object
       properties:

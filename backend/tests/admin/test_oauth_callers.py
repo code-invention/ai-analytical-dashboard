@@ -10,6 +10,7 @@ import httpx
 import pytest
 import respx
 import structlog
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -17,6 +18,8 @@ from admin.test_credentials import KEY, A, _client
 from admin.test_notion_oauth import (
     ACCESS,
     ACCESS_2,
+    CLIENT_ID,
+    CLIENT_PW,
     REFRESH,
     REFRESH_2,
     FakeNotion,
@@ -28,12 +31,14 @@ from admin.test_notion_oauth import (
 from aiad.agent.tools.live_lookup import UNAVAILABLE, ConnectorLiveSource, _lookup
 from aiad.sync.credentials import parse_key, seal
 from aiad.sync.factories import make_agent_open_connector
-from aiad.sync.oauth_tokens import OAuthAccess, SourceAccessEnded
+from aiad.sync.oauth_tokens import OAuthAccess, OAuthClient, SourceAccessEnded
 from aiad.tenancy.context import TenantContext
 
 NOTION = "https://api.notion.com"
 TEST = "/api/admin/connectors/teamos/test"
 DATABASES = "/api/admin/connectors/teamos/databases"
+JIRA_SITE = "https://synthetic.atlassian.net"
+JIRA_PROJECTS = "/api/admin/connectors/jira/projects"
 MANAGEMENT = TenantContext(A, "u-2", ("management",))
 SECRETS = (ACCESS, ACCESS_2, REFRESH, REFRESH_2)
 
@@ -73,9 +78,10 @@ async def test_req096_the_connection_test_refreshes_once_after_a_401_and_passes(
 ) -> None:
     await _seed_oauth(app_engine, migrated_url)
     notion = FakeNotion()
+    app = _app(app_engine, notion)  # before the capture: create_app configures structlog again
     with respx.mock(base_url=NOTION) as router, structlog.testing.capture_logs() as logs:
         route = _search(router, 401)
-        response = await _post(_app(app_engine, notion), TEST)
+        response = await _post(app, TEST)
     assert response.json()["ok"] is True
     assert route.calls.last.request.headers["authorization"] == f"Bearer {ACCESS_2}"
     assert len(notion.requests) == 1
@@ -142,6 +148,61 @@ async def test_req096_the_database_list_loads_after_one_refresh(
     assert response.json()["databases"] == []
     assert route.call_count == 2
     assert len(notion.requests) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-096")
+@pytest.mark.req("REQ-097")
+async def test_req096_the_jira_project_list_loads_after_one_refresh(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    values = {"access_token": ACCESS, "refresh_token": REFRESH}
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.connector_credential (tenant_id, source, ciphertext, kind)"
+                " VALUES (:t, 'jira', :b, 'oauth')"
+            ),
+            {"t": A, "b": seal(parse_key(KEY), A, "jira", values)},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, config)"
+                " VALUES (:t, 'jira', CAST(:c AS jsonb))"
+            ),
+            {"t": A, "c": json.dumps({"baseUrl": JIRA_SITE})},
+        )
+    owner.dispose()
+    app = _app(
+        app_engine,
+        jira_oauth_client_id=CLIENT_ID,
+        jira_oauth_client_secret=SecretStr(CLIENT_PW),
+        jira_oauth_redirect_uri="https://dev.example.test/api/admin/connectors/jira/oauth/callback",
+    )
+    refreshes: list[dict[str, str]] = []
+
+    def token_endpoint(request: httpx.Request) -> httpx.Response:
+        refreshes.append(json.loads(request.content))
+        return httpx.Response(200, json={"access_token": ACCESS_2, "refresh_token": REFRESH_2})
+
+    app.state.oauth_clients = {
+        "jira": OAuthClient(app.state.settings, "jira", httpx.MockTransport(token_endpoint))
+    }
+    listed = {"values": [{"key": "SYN", "name": "Synthetic Project"}], "isLast": True}
+    with respx.mock(base_url=JIRA_SITE) as router:
+        route = router.get("/rest/api/3/project/search")
+        route.side_effect = [httpx.Response(401), httpx.Response(200, json=listed)]
+        async with _client(app) as client:
+            response = await client.get(JIRA_PROJECTS)
+    assert response.status_code == 200
+    assert response.json() == [
+        {"key": "SYN", "name": "Synthetic Project", "selected": False, "selectable": True}
+    ]
+    sent = [call.request.headers["authorization"] for call in route.calls]
+    assert sent == [f"Bearer {ACCESS}", f"Bearer {ACCESS_2}"]
+    assert [body["refresh_token"] for body in refreshes] == [REFRESH]
+    assert not any(v in response.text for v in SECRETS)
 
 
 @pytest.mark.integration

@@ -16,7 +16,12 @@ from pydantic import SecretStr
 from aiad.config import Settings
 from aiad.sync import oauth_tokens
 from aiad.sync.oauth_providers import PROVIDERS
-from aiad.sync.oauth_revoke import removal_warning, revoke_after_replace, revoke_stored
+from aiad.sync.oauth_revoke import (
+    removal_warning,
+    replace_warning,
+    revoke_after_replace,
+    revoke_stored,
+)
 from aiad.sync.oauth_tokens import OAuthClient, OAuthError, SourceAccessEnded
 
 ACCESS = "-".join(("test", "access", "1"))
@@ -231,6 +236,17 @@ def test_req095_a_failed_revoke_warns_and_a_revoked_or_ended_grant_does_not() ->
     assert warning and notion.connection_place in warning
     assert removal_warning(notion, "revoked") is None
     assert removal_warning(notion, "ended") is None
+
+
+@pytest.mark.req("REQ-095")
+def test_req095_a_failed_revoke_in_a_replacement_warns_and_every_other_result_does_not() -> None:
+    notion = PROVIDERS["notion"]
+    warning = replace_warning(notion, "failed")
+    assert warning == (
+        "AIAD saved the new access, but Notion did not confirm the end of the old one. "
+        f"Remove the old AIAD connection {notion.connection_place}."
+    )
+    assert all(replace_warning(notion, result) is None for result in ("revoked", "ended", None))
 
 
 @pytest.mark.req("REQ-097")
