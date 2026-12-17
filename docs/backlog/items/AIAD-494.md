@@ -2,7 +2,7 @@
 key: AIAD-494
 type: task
 title: Show "Connect with <provider>" in step 1 for every source with OAuth
-status: in_progress
+status: in_review
 parent: AIAD-362
 labels:
   - frontend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-494.md](../../tasks/AIAD-494.md) · Requirements: REQ-08
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review

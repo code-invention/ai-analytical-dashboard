@@ -3,7 +3,7 @@ key: AIAD-513
 type: task
 title: "Data sources page: show the warning of the provider after a removal or a
   replacement of a sign-in access"
-status: backlog
+status: in_review
 parent: AIAD-361
 labels:
   - frontend
@@ -28,3 +28,5 @@ AIAD-469, AIAD-494
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
