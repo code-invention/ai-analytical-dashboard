@@ -2,12 +2,13 @@
 key: AIAD-494
 type: task
 title: Show "Connect with <provider>" in step 1 for every source with OAuth
-status: backlog
+status: in_review
 parent: AIAD-362
 labels:
   - frontend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 Step 1 of the connect dialog offers "Connect with <provider>" first and "Use an API key instead" second, for each source that the overview marks with `oauthAvailable`. The link, the texts and the return states come from the source.
@@ -30,3 +31,6 @@ Brief: [docs/tasks/AIAD-494.md](../../tasks/AIAD-494.md) · Requirements: REQ-08
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Review of PR 434: APPROVE with four non-blocking findings. Finding 2: after a return with oauth=stopped or oauth=failed the focus goes to the dialog heading, not to the return text (Done-when item 4). The message has the role alert. The fix (focus on the return text) and findings 1, 3 and 4 (the tab stop of the shared Dialog follows content changes, a Playwright check for it, an encoded workspace ID) are in the next frontend pull request (branch feat/AIAD-508-connect-with-jira). AIAD-494 stays in review until that pull request merges.

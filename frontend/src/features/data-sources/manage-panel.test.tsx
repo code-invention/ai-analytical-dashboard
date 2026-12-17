@@ -193,6 +193,39 @@ it('[REQ-095] "Remove access" warns that the data stays, then the card shows "No
   expect(api.calls.filter((c) => c.key.startsWith('DELETE'))).toHaveLength(1);
 });
 
+it('[REQ-095] [REQ-076] a removal with a warning of the server shows the warning on the page until the Admin closes it', async () => {
+  const warning = 'AIAD deleted the stored access, but Notion did not confirm the end of it. Remove the AIAD connection in Notion under Settings, then Connections.';
+  const api = setup([card('teamos')], {
+    'DELETE /api/admin/connectors/teamos/credentials': () => {
+      api.setCards([card('teamos', { status: 'not_connected' })]);
+      return Response.json({ warning });
+    },
+  });
+  const { dialog } = await open('TeamOS');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const alert = (await screen.findByText('Remove the AIAD connection in the source too.')).closest('[role="alert"]') as HTMLElement;
+  expect(within(alert).getByText(warning)).toBeInTheDocument();
+  expect((await axe(alert)).violations).toEqual([]);
+  await userEvent.click(within(alert).getByRole('button', { name: 'Close the message' }));
+  expect(screen.queryByText(warning)).not.toBeInTheDocument();
+});
+
+it('[REQ-095] a removal without a warning shows no message on the page', async () => {
+  const api = setup([card('moco')], {
+    'DELETE /api/admin/connectors/moco/credentials': () => {
+      api.setCards([card('moco', { status: 'not_connected' })]);
+      return noContent();
+    },
+  });
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.queryByText('Remove the AIAD connection in the source too.')).not.toBeInTheDocument();
+});
+
 it('[REQ-095] [REQ-009] a stopped cleanup shows the counts per type and "Confirm the cleanup" calls the API once with the run ID', async () => {
   const api = setup([card('moco')], {
     'GET /api/admin/connectors/moco/reconcile/stopped': Response.json({

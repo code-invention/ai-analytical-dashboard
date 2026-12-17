@@ -2,12 +2,13 @@
 key: AIAD-499
 type: task
 title: Asana workspace and project choice for step 3 of the connect dialog
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - frontend
   - risk:medium
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 Step 3 of the connect dialog has an Asana choice: it shows the workspace, lists the projects of the workspace, and saves the selection. The step is not reachable from the page until AIAD-500 adds the Asana card.
@@ -31,3 +32,6 @@ Brief: [docs/tasks/AIAD-499.md](../../tasks/AIAD-499.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done

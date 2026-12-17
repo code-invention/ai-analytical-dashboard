@@ -32,6 +32,7 @@ interface Options {
     links: { source: string; sourceId: string; name: string }[];
   }[];
   unlinkedFails?: boolean;
+  unlinked?: { source: string; sourceId: string; name: string }[];
   decide?: number;
 }
 
@@ -63,7 +64,7 @@ function fakeApi(o: Options = {}) {
       links: [{ source: 'jira', sourceId: 'j-1', name: 'PORTAL' }],
     },
   ];
-  let unlinked = [
+  let unlinked = o.unlinked ?? [
     { source: 'moco', sourceId: 'm-9', name: 'Intranet Demo' },
     { source: 'jira', sourceId: 'j-9', name: 'Mobile Demo' },
   ];
@@ -150,6 +151,16 @@ it('[REQ-017] [REQ-076] lists project suggestions only, with the three sections 
     }),
   ).toBeInTheDocument();
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-017] an Asana project shows the source tag "Asana" with the Asana mark as decoration', async () => {
+  fakeApi({ unlinked: [{ source: 'asana', sourceId: '1001', name: 'Website relaunch' }] });
+  renderPage();
+  const table = await screen.findByRole('table', { name: 'Source projects that no AIAD project links' });
+  const tag = within(table).getByText('Asana');
+  expect(tag.querySelector('img')).toHaveAttribute('alt', '');
+  expect(tag.querySelector('img')).toHaveAttribute('src', expect.stringContaining('M18.78'));
+  expect(within(table).getByText('Website relaunch')).toBeInTheDocument();
 });
 
 it('[REQ-017] confirming a project suggestion removes it, says it is linked and moves the focus to the heading', async () => {
