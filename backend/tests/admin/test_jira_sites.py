@@ -42,6 +42,7 @@ GONE = "5e5e5e5e-1111-2222-3333-444455556666"
 SITES_API = "https://api.atlassian.com/oauth/token/accessible-resources"
 JIRA = "/api/admin/connectors/jira"
 CONFIG = "SELECT config FROM app.connector WHERE tenant_id = 'code-invention' AND source = 'jira'"
+AUDIT = "SELECT tool_name FROM app.audit_event WHERE step_type = 'admin_change' ORDER BY tool_name"
 SECRETS = (CODE, ACCESS, ACCESS_2, REFRESH, REFRESH_2)
 
 
@@ -186,6 +187,11 @@ async def test_req097_a_sign_in_for_another_site_removes_the_projects_of_the_old
     _token_client(app)
     await _sign_in(app, ONE)
     assert _stored(migrated_url, CONFIG) == [({"cloudId": CLOUD, "baseUrl": SITE},)]
+    # The audit trail shows the removed selection, not only the replaced access (REQ-055).
+    assert _stored(migrated_url, AUDIT) == [
+        ("connector.access_replaced",),
+        ("connector.selection_changed",),
+    ]
 
 
 @pytest.mark.integration
@@ -199,6 +205,8 @@ async def test_req097_a_sign_in_with_several_sites_removes_a_site_that_the_acces
     _token_client(app)
     await _sign_in(app, TWO)
     assert _stored(migrated_url, CONFIG) == [({"projects": ["SYN"], "baseUrl": SITE},)]
+    # The selection stays, so no selection change is in the audit trail.
+    assert _stored(migrated_url, AUDIT) == [("connector.access_replaced",)]
 
 
 @pytest.mark.integration
@@ -268,7 +276,10 @@ async def test_req097_the_site_list_refreshes_once_after_a_401_and_shows_no_toke
         async with _client(app) as client:
             response = await client.get(f"{JIRA}/sites")
     assert response.status_code == 200
-    assert response.json() == [{"id": CLOUD, "url": SITE}, {"id": OTHER, "url": OTHER_SITE}]
+    assert response.json() == [
+        {"id": CLOUD, "url": SITE, "selectionKept": True},
+        {"id": OTHER, "url": OTHER_SITE, "selectionKept": True},
+    ]
     sent = [c.request.headers["authorization"] for c in route.calls]
     assert sent == [f"Bearer {ACCESS}", f"Bearer {ACCESS_2}"]
     assert not any(v in response.text for v in SECRETS)
@@ -321,6 +332,34 @@ async def test_req097_a_refused_refresh_gives_the_access_ended_text_on_each_jira
     assert response.status_code == 409
     assert response.json()["detail"] == "The Jira access ended. Connect Jira again."
     assert not any(v in response.text for v in SECRETS)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-097")
+@pytest.mark.parametrize(
+    ("config", "kept"),
+    [
+        # The stored projects belong to SITE: only that site keeps them.
+        ({"projects": ["SYN"], "baseUrl": SITE}, {CLOUD: True, OTHER: False}),
+        # No project is selected, or no site is stored: nothing can be lost.
+        ({"projects": [], "baseUrl": SITE}, {CLOUD: True, OTHER: True}),
+        ({"projects": ["SYN"]}, {CLOUD: True, OTHER: True}),
+    ],
+)
+async def test_req097_the_site_list_says_which_site_keeps_the_project_selection(
+    app_engine: AsyncEngine,
+    migrated_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    config: dict[str, Any],
+    kept: dict[str, bool],
+) -> None:
+    _seed_access(migrated_url, config)
+    app = _sites_app(app_engine, monkeypatch)
+    with respx.mock() as router:
+        router.get(SITES_API).respond(200, json=TWO)
+        async with _client(app) as client:
+            response = await client.get(f"{JIRA}/sites")
+    assert {row["id"]: row["selectionKept"] for row in response.json()} == kept
 
 
 async def _put(app: Any, body: dict[str, Any]) -> httpx.Response:

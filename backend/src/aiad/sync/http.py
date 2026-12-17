@@ -31,8 +31,10 @@ _HOST_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
 # The Atlassian gateway is never an allowed site address. Only the factory passes it, as the
 # `gateway` of a client, and only in these two forms (REQ-097).
 JIRA_GATEWAY = "https://api.atlassian.com"
-CLOUD_ID_RE = re.compile(r"[0-9a-f-]{36}")
-_GATEWAY_RE = re.compile(r"https://api\.atlassian\.com(/ex/jira/[0-9a-f-]{36})?")
+# An Atlassian cloud ID has the UUID form, in lower case.
+_CLOUD_ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+CLOUD_ID_RE = re.compile(_CLOUD_ID)
+_GATEWAY_RE = re.compile(rf"https://api\.atlassian\.com(/ex/jira/{_CLOUD_ID})?")
 REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")
 MAX_RETRIES = 5
 DEFAULT_RETRY_AFTER = 30.0

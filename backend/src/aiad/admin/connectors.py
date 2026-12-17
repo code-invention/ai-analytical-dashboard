@@ -8,6 +8,7 @@ message from `access_messages`: an exception text could echo a request and with 
 import asyncio
 import re
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -45,7 +46,12 @@ from aiad.sync.backfill import (
     start_backfill_now,
 )
 from aiad.sync.budget import RequestBudget, budget_for
-from aiad.sync.connector_config import PAUSED_KEY, parse_config, source_paused
+from aiad.sync.connector_config import (
+    PAUSED_KEY,
+    jira_site_changes,
+    parse_config,
+    source_paused,
+)
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -670,10 +676,10 @@ async def put_config(
         # The address comes from the live site list of the stored access, never from the request.
         # No session dependency: this network call must hold no database connection (ADR-009
         # item 4). The session opens after it.
-        sites = await _jira_site_list(request, context)
-        if isinstance(sites, Response):
-            return sites
-        address = dict(sites).get(new["cloudId"])
+        listed = await _jira_site_list(request, context)
+        if isinstance(listed, Response):
+            return listed
+        address = dict(listed[0]).get(new["cloudId"])
         if address is None:
             return problem(422, "Invalid config", "The site is not one of this access.", path)
         new = {**new, "baseUrl": address}
@@ -710,7 +716,7 @@ async def _save_config(
         return problem(
             422, "Invalid config", "Send the projects of the new workspace with it.", path
         )
-    if "cloudId" in new and stored.get("baseUrl") not in (None, new["baseUrl"]):
+    if "cloudId" in new and jira_site_changes(stored, new["baseUrl"]):
         # Another Jira site: the stored projects and the sprint field belong to the old one.
         if stored.get("projects") and "projects" not in new:
             return problem(
@@ -926,8 +932,8 @@ def _access_ended(path: str, source: str = "jira") -> Response:
 
 async def _jira_site_list(
     request: Request, context: AdminContext
-) -> list[tuple[str, str]] | Response:
-    """The sites of the stored OAuth access, or the problem response to return."""
+) -> tuple[list[tuple[str, str]], Mapping[str, Any]] | Response:
+    """The sites of the stored OAuth access and the stored config, or the problem response."""
     path = request.url.path
     prepared = await _connector_setup(request, context, "jira")
     if isinstance(prepared, Response):
@@ -936,7 +942,7 @@ async def _jira_site_list(
     if setup.refresh_bearer is None:
         return problem(409, "No sign-in", "Jira is not connected with a sign-in.", path)
     try:
-        return await jira_sites(setup.budget, bearer=setup.refresh_bearer)
+        return await jira_sites(setup.budget, bearer=setup.refresh_bearer), setup.config
     except SourceAccessEnded:
         return _access_ended(path)
     except RateLimitedError:
@@ -948,11 +954,25 @@ async def _jira_site_list(
 
 @router.get("/jira/sites")
 async def list_jira_sites(request: Request, context: AdminContext) -> Response:
-    """The Jira sites of the stored sign-in: cloud ID and address, no name (REQ-097)."""
-    sites = await _jira_site_list(request, context)
-    if isinstance(sites, Response):
-        return sites
-    return JSONResponse([{"id": cloud_id, "url": url} for cloud_id, url in sites])
+    """The Jira sites of the stored sign-in: cloud ID and address, no name (REQ-097).
+
+    `selectionKept` is false for a site that is not the site of the stored project selection:
+    a `PUT` for that site must send the new `projects`, so the page tells the Admin first.
+    """
+    listed = await _jira_site_list(request, context)
+    if isinstance(listed, Response):
+        return listed
+    sites, config = listed
+    return JSONResponse(
+        [
+            {
+                "id": cloud_id,
+                "url": url,
+                "selectionKept": not (config.get("projects") and jira_site_changes(config, url)),
+            }
+            for cloud_id, url in sites
+        ]
+    )
 
 
 @router.get("/jira/projects")

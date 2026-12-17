@@ -969,7 +969,7 @@ paths:
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
                 workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
-                cloudId: { type: string, pattern: "^[0-9a-f-]{36}$", description: "Jira with a sign-in only: the Atlassian site ID. The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing. A call that changes the stored site must also send projects (the stored projects belong to the old site); without them it returns 422. The sprint field of the old site is not kept." }
+                cloudId: { type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "Jira with a sign-in only: the Atlassian site ID (UUID form, lower case). The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing. A call that changes the stored site must also send projects (the stored projects belong to the old site); without them it returns 422. The sprint field of the old site is not kept. To change the site and start the selection again, send projects as an empty list with confirmRemoval true." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
@@ -989,7 +989,11 @@ paths:
                 properties:
                   reconcileQueued: { type: boolean }
         "404": { description: Unknown source }
-        "422": { description: 'A key is invalid for this source, a project key is TAL or malformed, or an Asana ID is not a string of digits or the Asana project list is empty' }
+        "409": { description: 'Only with cloudId (the call reads the Jira site list): no access is saved, Jira is not connected with a sign-in, or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
+        "422": { description: 'A key is invalid for this source, a project key is TAL or malformed, or an Asana ID is not a string of digits or the Asana project list is empty. Jira with cloudId: the cloud ID has the wrong form ("The cloud ID is invalid."), the site is not in the site list of the stored access ("The site is not one of this access."), or the call changes the site and sends no projects ("Send the projects of the new site with it."). Asana: the call changes the workspace and sends no projects ("Send the projects of the new workspace with it.").' }
+        "501": { description: Only with cloudId. No connector exists for the source }
+        "502": { description: Only with cloudId. The Jira site list could not be read }
+        "503": { description: 'Only with cloudId. Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     delete:
@@ -1307,8 +1311,9 @@ paths:
                 items:
                   type: object
                   properties:
-                    id: { type: string, pattern: "^[0-9a-f-]{36}$", description: The cloud ID }
+                    id: { type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: The cloud ID }
                     url: { type: string, description: The site address on atlassian.net }
+                    selectionKept: { type: boolean, description: "False when the stored project selection belongs to another site. The PUT for such a site must send projects (422 without them), so the page tells the Admin before the choice." }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { description: 'No Jira sign-in saved (an API token has no site list), or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
         "502": { description: The site list could not be read }
