@@ -51,6 +51,7 @@ from aiad.sync.factories import (
     load_excluded_pages,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
+from aiad.sync.oauth_providers import PROVIDERS
 from aiad.sync.oauth_tokens import oauth_configured
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
@@ -105,7 +106,7 @@ async def list_connectors(
             )
         ).all()
     )
-    oauth_available = oauth_configured(request.app.state.settings, "notion")
+    settings = request.app.state.settings
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
@@ -115,7 +116,7 @@ async def list_connectors(
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in access_kind,
             "accessKind": access_kind.get(source),
-            "oauthAvailable": source == "notion" and oauth_available,
+            "oauthAvailable": source in PROVIDERS and oauth_configured(settings, source),
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
             "paused": paused.get(source, False),
             **overview[source],

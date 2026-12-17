@@ -2,7 +2,7 @@
 key: AIAD-492
 type: task
 title: "Shared OAuth module: start and callback routes for every provider, with PKCE"
-status: backlog
+status: in_progress
 parent: AIAD-362
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-492.md](../../tasks/AIAD-492.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress

@@ -18,7 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from admin.test_credentials import KEY, A, _client, _stored
-from aiad.admin import notion_oauth
+from aiad.admin import oauth as notion_oauth
 from aiad.admin.access_messages import run_failure
 from aiad.auth.session import SessionInfo, hash_session_id
 from aiad.config import Settings
@@ -114,7 +114,7 @@ def _app(
 
     app = create_app(settings, engine=engine, session_lookup=lookup)
     if notion is not None:
-        app.state.notion_oauth = notion.client(settings)
+        app.state.oauth_clients = {"notion": notion.client(settings)}
     return app
 
 
