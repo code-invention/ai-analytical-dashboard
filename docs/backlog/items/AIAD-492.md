@@ -2,12 +2,13 @@
 key: AIAD-492
 type: task
 title: "Shared OAuth module: start and callback routes for every provider, with PKCE"
-status: in_progress
+status: in_review
 parent: AIAD-362
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/431
 ---
 ## Goal
 `GET /api/admin/connectors/{source}/oauth/start` and `…/oauth/callback` serve each provider of the table. The TeamOS paths and their behaviour do not change. The request uses PKCE for a provider that documents it. The overview says `oauthAvailable` for each source.
@@ -34,3 +35,4 @@ Brief: [docs/tasks/AIAD-492.md](../../tasks/AIAD-492.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
