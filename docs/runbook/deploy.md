@@ -147,7 +147,7 @@ Rules (ADR-009):
 
 Owners:
 - IT Operations owns the `.env` files and the host backup settings (ADR-009; `backup-restore.md`).
-- The Tech Lead owns the GitHub repository secrets and the Notion integration (ADR-009; ADR-010).
+- The Tech Lead owns the GitHub repository secrets, the Notion integration and the apps at Asana, Atlassian and HubSpot (ADR-009; ADR-010).
 - The repository names no persons. Write the names in `docs/handover.md` at handover.
 
 | Name | Where it lives | Used by | Who rotates | Effect of a change |
@@ -160,6 +160,7 @@ Owners:
 | `SESSION_SECRET` | Stack `.env` | `api` | IT Operations | Signs the login-flow cookie and the CSRF tokens (`config.py`). Logins in progress fail. Signed-in users keep their session, and the app gets a new CSRF token by itself. Recreate `api`. |
 | `CREDENTIALS_ENCRYPTION_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Encrypts the stored source credentials and the webhook secrets (AES-256-GCM, ADR-009). No re-encryption code exists in the repository. A new key makes both unreadable. Do not change it without a re-encryption plan. Open item. |
 | `NOTION_OAUTH_CLIENT_SECRET` | Stack `.env` | `api`, `worker` | Tech Lead (integration), IT Operations (`.env`) | ADR-009, item 8: make a new secret in Notion. Update `.env` in every environment. Recreate `api` and `worker`. |
+| `ASANA_OAUTH_CLIENT_SECRET`, `JIRA_OAUTH_CLIENT_SECRET`, `HUBSPOT_OAUTH_CLIENT_SECRET` | Stack `.env` | `api`, `worker` | Tech Lead (app at the provider), IT Operations (`.env`) | Empty until IT Operations adds the values. The apps at Asana and Atlassian are registered; the HubSpot app is not (`../runbook.md`, "Sign-in connections"). To rotate: make a new secret in the app of the provider. Update `.env` in every environment. Recreate `api` and `worker`. Not tested with a registered app. |
 | `OPENAI_API_KEY`, `AZURE_OPENAI_API_KEY` | Stack `.env` | `api`, `worker` | IT Operations | Recreate `api` and `worker`. |
 | Webhook secret of a tenant and source | Database, encrypted with `CREDENTIALS_ENCRYPTION_KEY` | `api` | IT Operations, with the Admin of the source | Run `aiad webhook-secret set <tenant> <jira\|hubspot>` as in `deploy/README.md`, "Webhooks". Change the secret in the source at the same time. Until both match, webhooks get 401 and the hourly sync still runs. |
 | `SMTP_PASSWORD` | Stack `.env` | `worker` | IT Operations | Recreate `worker`. |

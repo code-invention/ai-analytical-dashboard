@@ -1,8 +1,8 @@
 # Connectors
 
-This page describes every source connector of AIAD on development, including AIAD-211 (migration 0056) and AIAD-227 (migration 0057).
+This page describes every source connector of AIAD on development, including AIAD-211 (migration 0056), AIAD-227 (migration 0057), and Asana and the sign-in connections of 2026-12-17 (migrations 0062 and 0063).
 
-- **Design:** `docs/architecture.md`, sections 5, 5.0, 5.1 and 5.2. ADR-007 holds the queue design. ADR-009 holds the credential design.
+- **Design:** `docs/architecture.md`, sections 5 and 5.0 to 5.4. ADR-007 holds the queue design. ADR-009 holds the credential design and, in its Amendment 2026-12-17, the sign-in design.
 - **Code:** `backend/src/aiad/connectors/` (one folder per source) and `backend/src/aiad/sync/` (the shared core).
 - **Hosts and regions:** `docs/architecture.md`, section 17.
 
@@ -11,18 +11,20 @@ This page describes every source connector of AIAD on development, including AIA
 | Source (name in the app) | Code | Access stored | Read scope | Host allow-list |
 | --- | --- | --- | --- | --- |
 | MOCO (`moco`) | `connectors/moco/` | API key (`secret`); base URL | Areas set per tenant. On by default: users, absences, time entries. Off by default: employments, clients, projects, invoices, planned billing, cost rates. | `*.mocoapp.com` |
-| Jira (`jira`) | `connectors/jira/` | Email (`account`); API token (`secret`); base URL | Selected projects only. The TAL project is never read. Sprints, issues, status changes. Worklogs are never stored. | `*.atlassian.net` |
-| TeamOS, Notion (`notion`) | `connectors/teamos/` | Integration token (`secret`), or OAuth (AIAD-384) | Projects database; optional clients database; shared pages. Excluded pages are skipped. | `api.notion.com` |
-| HubSpot (`hubspot`) | `connectors/hubspot/` | Private app token (`secret`) | Owners, companies and deals. On development the records stay in `raw.record`; the core mapping is not built. Contact details are never stored. | `api.hubapi.com` |
+| Jira (`jira`) | `connectors/jira/` | Email (`account`); API token (`secret`); base URL. Or a sign-in (section 7; closed) | Selected projects only. The TAL project is never read. Sprints, issues, status changes. Worklogs are never stored. | `*.atlassian.net` |
+| TeamOS, Notion (`notion`) | `connectors/teamos/` | Integration token (`secret`), or a sign-in (section 7; open) | Projects database; optional clients database; shared pages. Excluded pages are skipped. | `api.notion.com` |
+| HubSpot (`hubspot`) | `connectors/hubspot/` | Private app token (`secret`), or a sign-in (section 7; closed) | Owners, companies and deals. On development the records stay in `raw.record`; the core mapping is not built. Contact details are never stored. | `api.hubapi.com` |
+| Asana (`asana`) | `connectors/asana/` | Personal access token (`secret`), or a sign-in (section 7; closed) | The selected projects of one workspace and their tasks. The task name, the description, the comments and the custom fields are never stored. No user is read. | `app.asana.com` |
 
-The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does not match its allow-list fails before any request.
+The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does not match its allow-list fails before any request. A Jira sign-in access calls the Atlassian gateway `https://api.atlassian.com/ex/jira/<cloudId>` (section 7). The gateway is not in the allow-list, so an Admin cannot enter it as a base URL.
 
 **Not built on development:**
 
 - Claude usage connector (REQ-044) and GitHub activity connector (REQ-045), both Could.
 - Webhooks (REQ-014, Could). No webhook route exists.
-- Jira and HubSpot OAuth (REQ-097), Asana (REQ-098, REQ-099) and the MOCO guided key step (REQ-100): planned on 2026-12-17, not built (`docs/architecture.md` §5.3 and §5.4, `docs/plan.md`).
-- For Notion OAuth: the refresh in the connection test and in the live lookup, the refresh before the token expires, and token revocation (architecture, section 5.2; ADR-009 item 8).
+- Asana tasks and people in `core`, an Asana metric and an Asana live lookup (decision D1, architecture section 5.3).
+
+**Built, and closed until a check with the registered app:** the sign-in for Asana, Jira and HubSpot (section 7).
 
 ## 2. Connector contract
 
@@ -41,7 +43,7 @@ The source client (`backend/src/aiad/sync/http.py`) allows GET, plus POST only o
 
 - TeamOS (Notion): `POST /v1/search`.
 - HubSpot: `POST /crm/v3/objects/companies/search` and `POST /crm/v3/objects/deals/search`.
-- MOCO and Jira: GET only.
+- MOCO, Jira and Asana: GET only.
 
 Any other method or path raises `ForbiddenMethodError` before the request is sent. A test records every request and fails on any other write.
 
@@ -72,7 +74,26 @@ Rules (architecture, section 5.1):
 - Switching an area off deletes nothing.
 - The CLI `aiad moco-areas set` changes the areas. The Admin API does not expose them.
 
-## 4. Stored configuration
+## 4. Asana entities
+
+The Asana connector reads two entities (architecture, section 5.3). Each request names its fields with `opt_fields`, so Asana returns no other field.
+
+| Entity | Stored fields | Goes to |
+| --- | --- | --- |
+| `project` | ID, name, archived flag, start date, due date, created and modified time | `raw.record` and `core.project` (`source = 'asana'`) |
+| `task` | ID, the IDs of its selected projects, the section name in each of them, assignee ID, subtype, completed flag, completed time, created and modified time, due date | `raw.record` only |
+
+Rules:
+
+- A tenant has one Asana workspace. The Admin selects the projects in step 3 of the connect dialog.
+- A task in two selected projects is one record. The record lists only the selected projects.
+- When the Admin deselects a project, or Asana deletes it, the reconcile removes that project from each stored task that stays in another selected project: the project ID and the section name of that project leave the record (AIAD-514). The reconcile does not do this when its delete guard stops the run.
+- A backfill reads, for each selected project, the open tasks and the tasks that were completed in the last 24 months. An incremental run reads the project again and then the tasks that changed.
+- A project that Asana deleted (answer 404) is skipped, and the reconcile removes it with its tasks. An answer 403 fails the run, and nothing is removed.
+- A sync run fails when Asana returns none of the selected projects.
+- The access test reads the workspaces, then one project and one task. It calls no user endpoint.
+
+## 5. Stored configuration
 
 The config of each source is in `app.connector.config`. The keys are top-level (architecture, section 5.0):
 
@@ -80,20 +101,49 @@ The config of each source is in `app.connector.config`. The keys are top-level (
 | --- | --- |
 | All | `paused` (set by the pause and resume endpoints). `enabled` is not a key. It is the `enabled` column of `app.connector`. |
 | MOCO | `baseUrl`; `areas` (CLI only) |
-| Jira | `baseUrl`; `projects` (list of project keys, never TAL); `sprintField` (default `customfield_10020`) |
+| Jira | `baseUrl`; `projects` (list of project keys, never TAL); `sprintField` (default `customfield_10020`); `cloudId` (sign-in access only; the server writes it from the list of sites) |
 | TeamOS | `projectsDatabaseId` (required for a sync); `clientsDatabaseId` (optional); `clientProperty` (default `Client`) |
+| Asana | `workspaceGid` (string of digits); `projects` (list of Asana project IDs, strings of digits). A sync needs both. One `PUT` sends both: the server refuses a new workspace without its projects. |
 
-The credentials are stored encrypted in `app.connector_credential` (AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY`).
+The credentials are stored encrypted in `app.connector_credential` (AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY`). The column `kind` is `api_key` or `oauth`. A sign-in access stores the access token, the refresh token and the expiry time. For Notion it also stores the ID of the Notion bot. AIAD stores no name and no email of the person who signed in.
 
-## 5. Access test
+## 6. Access test
 
 `POST /api/admin/connectors/{source}/connect` and `POST /api/admin/connectors/{source}/test` run the access test. The test returns one of these failure classes:
 
-`access_rejected`, `permission_missing`, `address_not_found`, `rate_limited`, `unreachable`, `timeout`, `not_a_database` (TeamOS) and `access_ended` (TeamOS OAuth).
+`access_rejected`, `permission_missing`, `address_not_found`, `rate_limited`, `unreachable`, `timeout`, `not_a_database` (TeamOS) and `access_ended` (a sign-in access that the provider ended).
 
 The plain-language messages are in `backend/src/aiad/admin/access_messages.py`. A message holds no secret, no source ID and no stack trace. The total time limit of the test is 20 seconds.
 
-## 6. Schedules and limits
+## 7. Sign-in connections (OAuth)
+
+One shared module serves each provider (architecture, section 5.4; ADR-009 Amendment 2026-12-17).
+
+| File | Holds |
+| --- | --- |
+| `sync/oauth_providers.py` | The provider table: one entry for Notion, Asana, Jira and HubSpot with the URLs, the scopes, the PKCE flag, the revoke call and the flag `enabled`. No other file of the OAuth module has a provider fact. |
+| `sync/oauth_tokens.py` | The code exchange, the refresh and the one function that gives the access token to each caller. |
+| `sync/oauth_revoke.py` | The revoke call on "Remove access" and after a replacement, and the warning texts. |
+| `admin/oauth.py` | `GET /api/admin/connectors/{source}/oauth/start` and `.../oauth/callback`. |
+
+**Build status (2026-12-17).** The Notion sign-in is open. The entries of Asana, Jira and HubSpot have `enabled = False`. Their routes answer 404, and `oauthAvailable` in the connectors overview is false. The Tech Lead registered the apps at Asana (AIAD-502) and Atlassian (AIAD-506) on 2026-12-17; the HubSpot app is not registered (AIAD-504). The provider task then checks the values marked (C) with the registered app and sets `enabled = True` (AIAD-503, AIAD-505, AIAD-507). Until then, the tests use a fake provider.
+
+Rules:
+
+- A sign-in is available for a source when its provider is enabled and the environment has the three settings of the provider (section 11).
+- The `state` value is single-use, lasts 10 minutes and works only on the callback of its own source (`app.oauth_state`, hashed). Asana also uses PKCE; the code verifier is stored sealed in the same row (migration 0063).
+- AIAD asks for read scopes only. Asana: `workspaces:read`, `projects:read`, `tasks:read`. HubSpot: `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Jira: `read:jira-work`, `read:jira-user`, `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`, `offline_access`.
+- Each caller refreshes: the worker, the access test, the lists in the dialog and the agent lookup. The module refreshes when the token expires in less than 5 minutes, and one time after a 401. A provider that refuses the refresh ends the access: the run stores `SourceAccessEnded`, and the card shows "The <provider> access ended. Connect <source> again."
+- A refresh stores the new token set through `app.store_refreshed_token` (allow-list of sources in migration 0062).
+- Revocation: "Remove access" and a replacement call the revoke URL of the provider when the table has one (Notion, Asana). When the call fails, or the table has no call (Jira, HubSpot), the API still removes or replaces the access, and its answer carries a `warning` that tells the Admin where to remove the AIAD connection at the provider. After a sign-in, the redirect carries `revoke=failed` or `revoke=none` for the same purpose.
+
+**Jira.** After the callback, the API reads the sites that the access covers. With one site it stores `cloudId` and `baseUrl`. With more than one, `GET /api/admin/connectors/jira/sites` gives the dialog the ID and the address of each site and the flag `selectionKept`, and `PUT /api/admin/connectors/jira` with `cloudId` stores the choice. The server accepts only an ID from that list. The stored projects and the sprint field belong to one site: a change of the site removes them, and a sign-in that removes them writes the audit row `connector.selection_changed`. Without a `cloudId`, the connector of a sign-in access does not start.
+
+**HubSpot.** The agent tool `live_lookup_hubspot` needs scopes that the sign-in does not ask for. For a tenant with a sign-in access it answers "The source is not available."
+
+**MOCO.** MOCO has no sign-in for other apps. Step 1 of the dialog asks for the account name, builds `<name>.mocoapp.com` and shows three steps to the API key (REQ-100). This is frontend only; the connect call did not change.
+
+## 8. Schedules and limits
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -106,20 +156,20 @@ The plain-language messages are in `backend/src/aiad/admin/access_messages.py`. 
 
 Queue lanes: `high` for incremental, reconcile and index update jobs. `low` for backfill and re-embed jobs. The dequeue order is in `backend/src/aiad/sync/queue.py` and ADR-007.
 
-Rate budget for MOCO: at most 60 of 120 requests in two minutes (architecture, section 5).
+Rate budget for MOCO: at most 60 of 120 requests in two minutes (architecture, section 5). Asana uses the default budget (60 requests in a minute, half of it used), which is under the Asana limit of 150 requests in a minute for a free workspace.
 
 A failed sync run sends one alert per connector per hour by email to IT Operations. The alert holds the tenant, the source and the error class only. See `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` and the `SMTP_*` settings.
 
 Every change of access, selection, pause state and first import writes one `admin_change` row to `app.audit_event`. The row holds the action and the source only.
 
-## 7. Data flow after a sync
+## 9. Data flow after a sync
 
 1. The connector writes allowlisted fields to `raw.record`.
-2. The core mapping writes the canonical rows in `core` (MOCO, Jira, TeamOS). HubSpot stops at `raw.record` on development.
+2. The core mapping writes the canonical rows in `core` (MOCO, Jira, TeamOS, and the projects of Asana). HubSpot and the Asana tasks stop at `raw.record` on development.
 3. The worker refreshes the curated aggregates (`aggregate.refresh`).
 4. The worker indexes changed TeamOS pages (`index.update`). See `knowledge-index.md`.
 
-## 8. Live lookups (agent tools)
+## 10. Live lookups (agent tools)
 
 The agent tool `live_lookup_<source>` reads one item from a source on demand. It stores nothing.
 
@@ -128,15 +178,20 @@ The agent tool `live_lookup_<source>` reads one item from a source on demand. It
 | MOCO | Time entry descriptions and contact details. |
 | Jira | Comments, attachments, full history, linked issues. |
 | TeamOS | Latest page version. Excluded pages return nothing. |
-| HubSpot | Contacts, notes, emails and activity history. |
+| HubSpot | Contacts, notes, emails and activity history. Not available with a sign-in access (section 7). |
+| Asana | Nothing. The agent has no Asana lookup tool (decision D1). |
 
 TAL and excluded pages return nothing (REQ-039, REQ-057).
 
-## 9. Environment variables used by connectors
+## 11. Environment variables used by connectors
 
-The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET` (S) and `NOTION_OAUTH_REDIRECT_URI`. The worker reads `SYNC_POLL_INTERVAL_MINUTES`, `BACKFILL_QUIET_HOURS`, `SOURCE_QUOTA_SHARE`, `WORKER_CONCURRENCY`, `RECONCILE_MAX_DELETE_PERCENT`, the `SMTP_*` settings (password is S) and `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM`. Values and defaults: `docs/architecture.md`, section 12.
+The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET` (S) and `NOTION_OAUTH_REDIRECT_URI`. They read the same three settings for each other provider: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET` (S), `ASANA_OAUTH_REDIRECT_URI`, `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` (S), `JIRA_OAUTH_REDIRECT_URI`, `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET` (S) and `HUBSPOT_OAUTH_REDIRECT_URI`. The redirect URI is `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`. These nine settings are empty until IT Operations adds the values of the registered apps. `deploy/compose.yaml` passes them to both services. The worker reads `SYNC_POLL_INTERVAL_MINUTES`, `BACKFILL_QUIET_HOURS`, `SOURCE_QUOTA_SHARE`, `WORKER_CONCURRENCY`, `RECONCILE_MAX_DELETE_PERCENT`, the `SMTP_*` settings (password is S) and `ALERT_EMAIL_TO` and `ALERT_EMAIL_FROM`. Values and defaults: `docs/architecture.md`, section 12.
 
-## 10. Open points
+## 12. Open points
 
 - The HubSpot core mapping is not built. `core.company` and `core.deal` stay empty on development.
+- The sign-in for Asana, Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
+- The Atlassian app is not shared: only its owner and its contributors can sign in. It is open if AIAD must report the stored Jira account IDs to Atlassian first (`docs/runbook.md`, "Jira: sharing the app").
+- No sync ran against a real Asana workspace yet (AIAD-501).
+- A person adds the nine setting names to `deploy/.env.example` (a permission rule keeps that file from the agents).
 - `SCHEDULER_TIMEZONE` and `RECONCILE_CRON` are passed by `deploy/compose.yaml`. No code reads them. The reconcile time is fixed in code.

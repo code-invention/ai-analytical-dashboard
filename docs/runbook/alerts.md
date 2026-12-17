@@ -43,6 +43,7 @@ Error classes:
 | Class | Meaning | Response |
 |---|---|---|
 | `SourceAccessRejected` | The source answered 401 or 403 (`runs.py`) | The Admin stores the access again on the Data sources page |
+| `SourceAccessEnded` | The provider ended a sign-in access and refused the refresh (`sync/oauth_tokens.py`) | The Admin selects "Manage", then "Replace access", and signs in again. See `../runbook.md`, "An access that ended" |
 | `MassDeleteStopped` | A reconcile would delete more than `RECONCILE_MAX_DELETE_PERCENT` of the rows | Check the source first: a wrong database ID, lost integration access or a deselected Jira project. Then see `../runbook.md`, "Mass-delete guard" |
 | Other class name | The exception class of the failed run | Follow the steps below |
 
