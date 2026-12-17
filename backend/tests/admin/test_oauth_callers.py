@@ -38,6 +38,8 @@ NOTION = "https://api.notion.com"
 TEST = "/api/admin/connectors/teamos/test"
 DATABASES = "/api/admin/connectors/teamos/databases"
 JIRA_SITE = "https://synthetic.atlassian.net"
+JIRA_CLOUD = "0a1b2c3d-1111-2222-3333-444455556666"
+JIRA_GATEWAY = f"https://api.atlassian.com/ex/jira/{JIRA_CLOUD}"
 JIRA_PROJECTS = "/api/admin/connectors/jira/projects"
 MANAGEMENT = TenantContext(A, "u-2", ("management",))
 SECRETS = (ACCESS, ACCESS_2, REFRESH, REFRESH_2)
@@ -171,7 +173,7 @@ async def test_req096_the_jira_project_list_loads_after_one_refresh(
                 "INSERT INTO app.connector (tenant_id, source, config)"
                 " VALUES (:t, 'jira', CAST(:c AS jsonb))"
             ),
-            {"t": A, "c": json.dumps({"baseUrl": JIRA_SITE})},
+            {"t": A, "c": json.dumps({"baseUrl": JIRA_SITE, "cloudId": JIRA_CLOUD})},
         )
     owner.dispose()
     app = _app(
@@ -190,7 +192,7 @@ async def test_req096_the_jira_project_list_loads_after_one_refresh(
         "jira": OAuthClient(app.state.settings, "jira", httpx.MockTransport(token_endpoint))
     }
     listed = {"values": [{"key": "SYN", "name": "Synthetic Project"}], "isLast": True}
-    with respx.mock(base_url=JIRA_SITE) as router:
+    with respx.mock(base_url=JIRA_GATEWAY) as router:
         route = router.get("/rest/api/3/project/search")
         route.side_effect = [httpx.Response(401), httpx.Response(200, json=listed)]
         async with _client(app) as client:

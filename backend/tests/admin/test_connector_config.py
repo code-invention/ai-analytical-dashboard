@@ -330,17 +330,20 @@ def _put(monkeypatch: pytest.MonkeyPatch, row: Any, credentials: Any, body: dict
     async def no_audit(*_args: Any, **_kwargs: Any) -> None:
         return None
 
+    @asynccontextmanager
+    async def fake_session(_engine: object, _context: object) -> AsyncIterator[_Session]:
+        yield _Session(row, credentials)
+
     monkeypatch.setattr("aiad.admin.connectors.enqueue", fake_enqueue)
     monkeypatch.setattr("aiad.admin.connectors.record_admin_change", no_audit)
-    request: Any = SimpleNamespace(url=SimpleNamespace(path="/api/admin/connectors/jira"))
-    context: Any = SimpleNamespace(tenant_id=A)
-    return put_config(
-        "jira",
-        ConfigBody(**body),
-        request,
-        context,
-        _Session(row, credentials),  # type: ignore[arg-type]
+    # The route opens its own session after the checks (no session dependency).
+    monkeypatch.setattr("aiad.admin.connectors.tenant_session", fake_session)
+    request: Any = SimpleNamespace(
+        url=SimpleNamespace(path="/api/admin/connectors/jira"),
+        app=SimpleNamespace(state=SimpleNamespace(engine=None)),
     )
+    context: Any = SimpleNamespace(tenant_id=A)
+    return put_config("jira", ConfigBody(**body), request, context)
 
 
 @pytest.mark.req("REQ-010")

@@ -26,7 +26,10 @@ from sync.bearer import FakeBearer
 
 OLD = "-".join(("test", "access", "old"))
 NEW = "-".join(("test", "access", "new"))
-HOSTS = {"jira": "https://acme.atlassian.net", "hubspot": "https://api.hubapi.com"}
+# Jira with an OAuth access calls the gateway under the prefix of its site (AIAD-507).
+CLOUD = "0a1b2c3d-1111-2222-3333-444455556666"
+JIRA_SITE = "https://acme.atlassian.net"
+HOSTS = {"jira": "https://api.atlassian.com", "hubspot": "https://api.hubapi.com"}
 ENDED = {
     "teamos": "The Notion access ended. Connect TeamOS again.",
     "asana": "The Asana access ended. Connect Asana again.",
@@ -41,7 +44,7 @@ def _setup(source: str, bearer: FakeBearer) -> ConnectorSetup:
         HOSTS[source],
         {"access_token": OLD, "refresh_token": "-".join(("test", "refresh"))},
         RequestBudget(limit=10_000, window_seconds=60),
-        {},
+        {"cloudId": CLOUD} if source == "jira" else {},
         for_sync=False,
         refresh_bearer=bearer,
     )
@@ -85,10 +88,12 @@ async def test_req097_an_expiring_token_is_refreshed_before_the_first_call(sourc
 async def test_req097_a_stored_api_key_still_sends_basic_auth_and_needs_no_refresh() -> None:
     setup = replace(
         _setup("jira", FakeBearer(OLD, [])),
+        base_url=JIRA_SITE,
+        config={},
         credentials={"secret": "synthetic-key", "account": "svc"},
         refresh_bearer=None,
     )
-    with respx.mock(base_url=HOSTS["jira"], assert_all_called=False) as router:
+    with respx.mock(base_url=JIRA_SITE, assert_all_called=False) as router:
         route = router.route().respond(200, json={})
         async with FACTORIES["jira"](setup) as connector:
             await connector.check_access()

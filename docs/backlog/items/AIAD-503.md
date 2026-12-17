@@ -2,13 +2,14 @@
 key: AIAD-503
 type: task
 title: "Asana OAuth: provider entry, read scopes and sign-in texts"
-status: backlog
+status: in_review
 parent: AIAD-489
 labels:
   - backend
   - frontend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/433
 ---
 ## Goal
 An Admin connects Asana with "Connect with Asana": sign in, approve, done. The Admin types no token, and AIAD finds the workspace. The values marked (C) for Asana are confirmed with the registered app.
@@ -42,3 +43,6 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake Asana. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-502), the test workspace (AIAD-501) and the frontend part.

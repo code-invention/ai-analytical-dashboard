@@ -969,6 +969,7 @@ paths:
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
                 workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
+                cloudId: { type: string, pattern: "^[0-9a-f-]{36}$", description: "Jira with a sign-in only: the Atlassian site ID. The server reads the site list of the stored access again, accepts only an ID of that list and stores the site address from the list as baseUrl; a baseUrl in the request is not a key. An ID that is not in the list, or of the wrong form, returns 422 and stores nothing. A call that changes the stored site must also send projects (the stored projects belong to the old site); without them it returns 422. The sprint field of the old site is not kept." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
@@ -1143,7 +1144,13 @@ paths:
         end of the old grant,
         the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
         page then tells the Admin to remove the old AIAD connection in the settings of the
-        provider (ADR-009 item 8). After `error` (for example
+        provider (ADR-009 item 8). When AIAD has no call that ends the old grant (the provider
+        has no revoke call, or AIAD does not revoke on a replacement for it), the flag is
+        `revoke=none` and the page shows the same message (ADR-009 item 10). For Jira the
+        callback also reads the sites of the new access. Exactly one site: it stores the site ID
+        and the site address, and it removes the stored projects and the sprint field when they
+        belong to another site. No site or several: it removes a stored site ID that the new
+        access does not cover, and the Admin selects a site. After `error` (for example
         `access_denied`) or a refused code it saves nothing and redirects to step 1 with
         `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer` and
         `Cache-Control: no-store`. No redirect holds a value from the provider.
@@ -1283,8 +1290,28 @@ paths:
                     name: { type: string }
                     selected: { type: boolean }
                     selectable: { type: boolean }
-        "409": { description: 'No credentials saved for Jira, or the stored Jira config is invalid' }
+        "409": { description: 'No credentials saved for Jira, the stored Jira config is invalid, or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
         "502": { description: The project list could not be read }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
+  /api/admin/connectors/jira/sites:
+    get:
+      tags: [admin-connectors]
+      summary: Jira sites of the stored sign-in, read live and not stored; no token, no site name (REQ-097)
+      responses:
+        "200":
+          description: Sites. An expired access refreshes once under the shared lock.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, pattern: "^[0-9a-f-]{36}$", description: The cloud ID }
+                    url: { type: string, description: The site address on atlassian.net }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: 'No Jira sign-in saved (an API token has no site list), or the Jira access ended ("The Jira access ended. Connect Jira again.")' }
+        "502": { description: The site list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/asana/workspaces:
     get:
@@ -1297,7 +1324,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
         "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
+        "409": { description: 'No credentials saved for Asana, or the Asana access ended ("The Asana access ended. Connect Asana again.")' }
         "502": { description: The workspace list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/asana/projects:
@@ -1313,7 +1340,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
         "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
+        "409": { description: 'No credentials saved for Asana, or the Asana access ended ("The Asana access ended. Connect Asana again.")' }
         "422": { description: 'The workspace is not a string of digits; no request left the process' }
         "502": { description: The project list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
@@ -2056,7 +2083,7 @@ components:
           description: Display names of the entity types that AIAD can read.
         warning:
           type: string
-          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access whose end the provider did not confirm. It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
+          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access that can still be active (the provider did not confirm its end, or it has no revoke call). It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
     Problem:
       type: object
       properties:
