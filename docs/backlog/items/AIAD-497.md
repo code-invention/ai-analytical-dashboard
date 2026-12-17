@@ -3,12 +3,13 @@ key: AIAD-497
 type: task
 title: "Asana in the Admin API: connect with a token, workspace, project list
   and saved selection"
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 An Admin connects Asana through the Admin API with a personal access token, reads the workspaces and the projects of the account, and saves the selection. The overview lists Asana.
@@ -36,3 +37,8 @@ Brief: [docs/tasks/AIAD-497.md](../../tasks/AIAD-497.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-495, 496, 497 and 498 (one commit for each task, PR 432), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): Review of PR 432 (findings 4 and 8): a PUT that changes the stored workspace must also send the projects (422 without them). The two Admin lists stop at 2,000 rows; the API description says so. A truncated flag is not built.

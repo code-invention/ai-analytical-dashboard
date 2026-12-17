@@ -286,3 +286,34 @@ async def test_req009_an_admin_confirmation_deletes_through_the_worker_and_ends_
         " ORDER BY started_at, id",
     )
     assert [r[0] for r in runs] == ["failed", "success"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-098")
+async def test_req009_a_stopped_asana_reconcile_shows_the_counts_of_projects_and_tasks(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    ids = [f"80{n:02d}" for n in range(30)]
+    for task in ids:
+        engine = create_engine(migrated_url)
+        with engine.begin() as conn:
+            conn.execute(
+                text(RAW_INSERT.replace(":s", "'asana'").replace(":e", "'task'")),
+                {"t": A, "i": task},
+            )
+        engine.dispose()
+    worker = create_async_engine(role_url(migrated_url, "aiad_worker"), pool_size=1)
+    try:
+        listing = Listing("asana", ("project", "task"), {"project": set(), "task": set(ids[9:])})
+        with pytest.raises(MassDeleteStopped):
+            await run_reconcile(worker, A, "asana", opened(listing), max_delete_percent=20)
+    finally:
+        await worker.dispose()
+    async with _client(_app(app_engine, A)) as client:
+        response = await client.get("/api/admin/connectors/asana/reconcile/stopped")
+    assert response.status_code == 200
+    assert response.json()["entities"] == {
+        "project": {"stored": 0, "toDelete": 0},
+        "task": {"stored": 30, "toDelete": 9},
+    }

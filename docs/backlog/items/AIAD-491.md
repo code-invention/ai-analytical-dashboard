@@ -2,12 +2,13 @@
 key: AIAD-491
 type: task
 title: "Shared OAuth module: provider table, token client and token storage by source"
-status: backlog
+status: done
 parent: AIAD-362
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/431
 ---
 ## Goal
 The OAuth token code has no Notion name in it. One provider table describes Notion, Asana, Jira and HubSpot. One token client talks to the token endpoint of each provider in its format. The refresh and the storage take the source as a parameter. Notion works as before.
@@ -34,3 +35,9 @@ Brief: [docs/tasks/AIAD-491.md](../../tasks/AIAD-491.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): done -> in_review
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-491, 492, 493, 468 and 469 (one commit for each task, PR 431), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): in_review -> done

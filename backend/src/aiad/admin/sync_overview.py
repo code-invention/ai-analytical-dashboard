@@ -20,6 +20,7 @@ from aiad.sync.http import SOURCE_HOSTS
 from aiad.tenancy.deps import TenantSession
 
 API_TO_INTERNAL = {"teamos": "notion"}
+OFFERED_SOURCES = tuple(SOURCE_HOSTS)
 INTERNAL_TO_API = {v: k for k, v in API_TO_INTERNAL.items()}
 
 router = APIRouter(prefix="/api/admin/sync-runs", tags=["admin-connectors"])
@@ -124,7 +125,7 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
         ).all()
     }
     result: dict[str, dict[str, Any]] = {}
-    for source in SOURCE_HOSTS:
+    for source in OFFERED_SOURCES:
         last, finished = newest.get(source), finished_by_source.get(source)
         if source not in with_access:
             status = "not_connected"

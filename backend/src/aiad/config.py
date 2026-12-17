@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     notion_oauth_client_id: str = ""
     notion_oauth_client_secret: SecretStr = SecretStr("")
     notion_oauth_redirect_uri: str = ""
+    # The same three names for Asana, Jira and HubSpot (ADR-009, Amendment 2026-12-17).
+    asana_oauth_client_id: str = ""
+    asana_oauth_client_secret: SecretStr = SecretStr("")
+    asana_oauth_redirect_uri: str = ""
+    jira_oauth_client_id: str = ""
+    jira_oauth_client_secret: SecretStr = SecretStr("")
+    jira_oauth_redirect_uri: str = ""
+    hubspot_oauth_client_id: str = ""
+    hubspot_oauth_client_secret: SecretStr = SecretStr("")
+    hubspot_oauth_redirect_uri: str = ""
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_redirect_uri: str = ""
