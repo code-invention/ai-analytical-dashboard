@@ -2,7 +2,7 @@
 key: AIAD-508
 type: task
 title: "Jira OAuth in the dialog: site choice and sign-in texts"
-status: backlog
+status: in_review
 parent: AIAD-362
 labels:
   - frontend
@@ -31,3 +31,5 @@ Brief: [docs/tasks/AIAD-508.md](../../tasks/AIAD-508.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
