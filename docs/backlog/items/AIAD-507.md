@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-507.md](../../tasks/AIAD-507.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): Review of PR 429 (finding 1, security): allow the host api.atlassian.com only for the URL that the factory builds for an access of kind oauth. The check of a site address that an Admin enters (API token path) must still refuse that host. Add a test: connect and PUT reject api.atlassian.com as the site address.
