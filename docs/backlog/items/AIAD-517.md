@@ -1,8 +1,9 @@
 ---
 key: AIAD-517
 type: task
-title: "Jira sign-in: report the stored account IDs to Atlassian and erase closed accounts"
-status: in_progress
+title: "Jira sign-in: report the stored account IDs to Atlassian and erase
+  closed accounts"
+status: in_review
 labels:
   - backend
   - risk:high
@@ -24,3 +25,4 @@ Brief: [docs/tasks/AIAD-517.md](../../tasks/AIAD-517.md) · Requirements: REQ-07
 
 ## Log
 - 2026-12-17 (orchestrator): created. The Tech Lead asked for it ("do whatever is needed for jira").
+- 2026-12-17 (orchestrator): in_progress -> in_review
