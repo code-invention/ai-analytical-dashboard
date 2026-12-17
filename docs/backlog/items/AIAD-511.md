@@ -3,7 +3,7 @@ key: AIAD-511
 type: task
 title: "Specification: Asana as a data source and sign-in connections
   (requirements, ADR-009 amendment, design, tasks)"
-status: in_review
+status: done
 parent: AIAD-363
 labels:
   - docs
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-511.md](../../tasks/AIAD-511.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done

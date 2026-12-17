@@ -23,6 +23,7 @@ Brief: [docs/tasks/AIAD-496.md](../../tasks/AIAD-496.md) · Requirements: REQ-09
 - Given a stored offset token that Asana refuses, when the backfill continues, then it reads that project again from its first page, ends with success and creates no second record (REQ-007).
 - Given a task in two selected projects and in one project that is not selected, when AIAD stores it, then there is one record with the two selected projects and their section names (REQ-098).
 - Given a task that changed or that a user completed after the last run, when the incremental sync runs, then the record has the new values (REQ-008).
+- Given a selected project that a user renamed or archived after the last run, when the incremental sync runs, then the project record has the new values, and the run sends one project request for each selected project (REQ-098, REQ-008).
 - Given a project that the config does not list, then the connector sends no request for it (REQ-098).
 - Given a 429 from Asana, then the connector waits `Retry-After` and continues inside the budget (REQ-011).
 - End-to-end check: `cd backend && uv run pytest -q tests/connectors/asana`

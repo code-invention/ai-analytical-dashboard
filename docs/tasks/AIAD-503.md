@@ -2,7 +2,7 @@
 
 **Story:** AIAD-489 · **Requirement IDs:** REQ-099, REQ-068, REQ-070, REQ-076 · **Labels:** backend, frontend · **Estimate:** S
 **Risk:** risk:high — OAuth sign-in of a new provider (auth). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-500, AIAD-502
+**Depends on:** AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-500, AIAD-502
 **Branch:** `feat/AIAD-503-connect-with-asana` off `development` · **Approx. changed lines:** 150
 **Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. No build task starts before the Tech Lead merges the specification PR.
 
@@ -12,9 +12,9 @@ An Admin connects Asana with "Connect with Asana": sign in, approve, done. The A
 ## Context
 - The provider entry `asana` is in the table since AIAD-491, and the dialog shows the button for a source with `oauthAvailable` since AIAD-494. This task adds the Asana texts, the tests of the whole path, and the check with the real app.
 - Scopes: `workspaces:read projects:read tasks:read`. PKCE with S256.
-- Check with the registered app (AIAD-502): the authorize and token formats, if the refresh token rotates, the revoke call, and that the three scopes cover each call of the connector, of the access test and of the dialog lists (no 403). Write the results into the PR body for the provider table of ADR-009.
+- Check with the registered app (AIAD-502): the authorize and token formats, if the refresh token rotates, the revoke call (does it accept the refresh token, and does the revoke of the first refresh token leave the access of a second sign-in with the same account in use), and that the three scopes cover each call of the connector, of the access test and of the dialog lists (no 403). Write the results into the PR body for the provider table of ADR-009.
 - Texts: "Connect with Asana", the help text of decision D2, "You stopped the Asana connection. AIAD saved nothing.", the failed text, and "The Asana access ended. Connect Asana again."
-- The Tech Lead can decide to build with fake transports before AIAD-502 is done, as for Notion (AIAD-384). The check with the real app then stays open on AIAD-502.
+- The Tech Lead can decide to build with fake transports before AIAD-502 is done, as for Notion (AIAD-384). The check with the real app then stays open on AIAD-502. In that case the flag `enabled` of `asana` stays false (ADR-009 Amendment 2026-12-17, item 1): the first "Done when" item stays open, and a second, small change sets the flag to true after the check with the real app passes.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-099`, `### REQ-068`, `### REQ-070`, `### REQ-076`, and the section "Data sources page" before `### REQ-087`. Decisions: OQ-58 and OQ-59 in `docs/open-questions.md`.
 - Design: `docs/architecture.md` §5.3 (Asana source) and §5.4 (sign-in connections); ADR-009 Amendment 2026-12-17. The ADR wins over this brief where they differ. Research and provider facts: `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md`.
 - Repository layout: `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/`, `docs/api/openapi.yaml`.
@@ -36,6 +36,7 @@ An Admin connects Asana with "Connect with Asana": sign in, approve, done. The A
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] Given the provider entry `asana` and a passed check with the registered app, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before the check passes it is false also with the settings (REQ-099).
 - [ ] Given an environment with the Asana app settings, then step 1 for Asana offers "Connect with Asana" first and "Use an API key instead" (REQ-099).
 - [ ] Given `start` for Asana, then the request asks for `workspaces:read`, `projects:read` and `tasks:read` only and uses PKCE with S256 (REQ-099).
 - [ ] Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
@@ -43,6 +44,7 @@ An Admin connects Asana with "Connect with Asana": sign in, approve, done. The A
 - [ ] Given an Asana access token that is older than one hour (moved clock), then a connection test and a first import work without an action of the Admin (REQ-099).
 - [ ] Given the workspace list and the project list of step 3, when the stored Asana access is older than one hour or Asana answers 401, then AIAD refreshes once under the lock, the list loads, and no token value is in the response (REQ-099, REQ-070).
 - [ ] Given a refresh that Asana refuses, then the card says "The Asana access ended. Connect Asana again." (REQ-099).
+- [ ] Given the check with the registered app, then the PR body says if the revoke call accepts the refresh token, and if the revoke of the first refresh token leaves the access of a second sign-in with the same account in use. When it does not, the provider table says that AIAD does not revoke on a replacement for Asana (REQ-099, REQ-095).
 - [ ] Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-099")`), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines. Each test proves behaviour at the API, the connector contract or the database, not an internal detail.
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, with a short list of the differences to the design system and why.

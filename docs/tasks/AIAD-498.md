@@ -1,7 +1,7 @@
 # AIAD-498: Asana projects in core.project, link suggestions, reconciliation and synthetic data
 
 **Story:** AIAD-488 · **Requirement IDs:** REQ-098, REQ-009, REQ-016, REQ-017, REQ-078 · **Labels:** backend · **Estimate:** M
-**Risk:** risk:medium — Writes into the shared model and removes records at the reconciliation; no auth and no migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — Removes records from `raw` and `core` at the reconciliation in the shared `sync/reconcile.py`; the records hold the assignee ID (personal data). No auth and no migration. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-496
 **Branch:** `feat/AIAD-498-asana-core-projects-reconcile` off `development` · **Approx. changed lines:** 380
 **Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. No build task starts before the Tech Lead merges the specification PR.
