@@ -3,7 +3,7 @@ key: AIAD-497
 type: task
 title: "Asana in the Admin API: connect with a token, workspace, project list
   and saved selection"
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - backend
@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-497.md](../../tasks/AIAD-497.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
