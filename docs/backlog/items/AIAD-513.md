@@ -3,7 +3,7 @@ key: AIAD-513
 type: task
 title: "Data sources page: show the warning of the provider after a removal or a
   replacement of a sign-in access"
-status: in_review
+status: done
 parent: AIAD-361
 labels:
   - frontend
@@ -32,3 +32,4 @@ AIAD-469, AIAD-494
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
 - 2026-12-17 (orchestrator): Built in PR 434 with AIAD-494, 499 and 500 (batch approval of the Tech Lead, 2026-12-17). The page also accepts the flag revoke=none (PR 433): one text for both flag values. It names the case of another account, because AIAD cannot tell if the new sign-in used the same account.
+- 2026-12-17 (orchestrator): in_review -> done
