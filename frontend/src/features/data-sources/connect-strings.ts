@@ -96,6 +96,9 @@ export const connectStrings = {
     source === 'teamos'
       ? 'You sign in to Notion. You select only the pages that AIAD needs. AIAD reads them and changes nothing.'
       : 'Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company.',
+  // Jira only: the Atlassian approval page warns about an app that Atlassian did not review.
+  signInNote: (source: SourceId) =>
+    source === 'jira' ? 'The Atlassian approval page says that Atlassian did not review the app. This is normal for an app of one company.' : undefined,
   signInOff: (provider: string) => `${provider} sign-in is not set up for this environment. Use an API key instead.`,
   useKey: 'Use an API key instead',
   signInStoppedTitle: (provider: string) => `You stopped the ${provider} connection.`,
@@ -107,6 +110,16 @@ export const connectStrings = {
   oldGrantTitle: 'The old connection can still be active.',
   oldGrantLeft: (provider: string) =>
     `AIAD saved the new access. ${provider} can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of ${provider}.`,
+  // Jira site of a sign-in access (REQ-097).
+  siteShown: (url: string) => `Jira site: ${url}`,
+  siteLegend: 'Jira site',
+  siteHelp: 'Select the site that AIAD reads.',
+  siteRestart: 'AIAD starts the project selection again for this site.',
+  siteSelect: 'Select a Jira site.',
+  siteSave: 'Use this site',
+  siteSaveFailed: 'AIAD could not save the site. Try again.',
+  siteNone: 'This Atlassian account has no Jira site. Go back and sign in with an account that has one.',
+  sitesWhat: 'the sites',
   testing: 'Testing the access…',
   passed: 'The access works. AIAD stored it.',
   canRead: (names: string[]) => `AIAD can read: ${names.join(', ')}.`,

@@ -25,6 +25,7 @@ import {
 } from './connect';
 import { connectStrings as t } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
+import { JiraSiteStep } from './JiraSiteStep';
 import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
 import { SourceLogo } from './SourceLogo';
@@ -35,7 +36,7 @@ import { testAccess } from './manage';
 // How the browser came back from the provider; the page reads it from the URL and clears it (REQ-096, REQ-097).
 export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
 
-type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
+type Phase = 'access' | 'site' | 'testing' | 'passed' | 'failed' | StartStep;
 
 const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
 
@@ -58,7 +59,10 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'testing' : 'access'));
+  // After a Jira sign-in the site of the access comes first (REQ-097).
+  const siteFirst = source === 'jira' && returned === 'connected';
+  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? (siteFirst ? 'site' : 'testing') : 'access'));
+  const [siteUrl, setSiteUrl] = useState<string>();
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -166,7 +170,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   };
 
   useEffect(() => {
-    if (returned === 'connected') void Promise.resolve().then(test);
+    if (returned === 'connected' && !siteFirst) void Promise.resolve().then(test);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from the provider
   }, []);
 
@@ -193,6 +197,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   const back = () => {
     run.current++;
     stored.current = false;
+    setSiteUrl(undefined);
     setPhase('access');
   };
 
@@ -231,6 +236,12 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
           </Button>
         )}
       </>
+    );
+  } else if (phase === 'site') {
+    footer = (
+      <Button key="back" variant="secondary" onClick={back}>
+        {t.back}
+      </Button>
     );
   } else if (phase === 'failed') {
     footer = (
@@ -298,6 +309,17 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
                 ))}
               </form>
             )}
+            {phase === 'site' && (
+              <JiraSiteStep
+                tenantId={tenantId}
+                headingRef={headingRef}
+                onResolved={(url) => {
+                  setSiteUrl(url);
+                  void test();
+                }}
+              />
+            )}
+            {siteUrl && (phase === 'testing' || phase === 'passed' || phase === 'failed') && <p className="text-body text-text-primary">{t.siteShown(siteUrl)}</p>}
             {phase === 'testing' && (
               <p role="status" aria-busy="true" className="text-body text-text-secondary">
                 {t.testing}
@@ -365,6 +387,7 @@ function SignInChoice({ source, provider, available, returned, keyShown, onUseKe
         <p id={available ? undefined : reasonId} className="text-caption text-text-secondary">
           {available ? t.signInHelp(source) : t.signInOff(provider)}
         </p>
+        {available && t.signInNote(source) && <p className="text-caption text-text-secondary">{t.signInNote(source)}</p>}
       </div>
       {available && !keyShown && (
         <Button variant="secondary" onClick={onUseKey}>
