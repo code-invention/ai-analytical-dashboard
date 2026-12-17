@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch, apiJson } from '@/api/client';
 
-export type SourceId = 'moco' | 'teamos' | 'jira' | 'hubspot';
+export type SourceId = 'moco' | 'teamos' | 'jira' | 'asana' | 'hubspot';
 export type ConnectorStatus = 'not_connected' | 'connected' | 'sync_failed';
 export type FirstImportState = 'none' | 'scheduled' | 'running' | 'succeeded' | 'failed';
 
@@ -10,7 +10,7 @@ export interface Connector {
   // The scheduler queues sync runs for enabled sources only; the step 3 save turns a source on.
   enabled: boolean;
   status: ConnectorStatus;
-  // The saved selection per source (Jira projects, the TeamOS projects database).
+  // The saved selection per source (Jira and Asana projects, the TeamOS projects database).
   filters?: Record<string, unknown>;
   // True only for TeamOS, when the server has the Notion sign-in settings (ADR-009).
   oauthAvailable?: boolean;

@@ -7,6 +7,7 @@ the colour of a mark.
 | File | Product | Origin |
 | --- | --- | --- |
 | `jira.svg` | Jira | `simple-icons` 16.41.0 (icon data under CC0 1.0), brand colour added |
+| `asana.svg` | Asana | `simple-icons` 16.41.0 (icon data under CC0 1.0), brand colour added |
 | `hubspot.svg` | HubSpot | `simple-icons` 16.41.0 (icon data under CC0 1.0), brand colour added |
 | `notion.svg` | Notion (TeamOS) | `simple-icons` 16.41.0 (icon data under CC0 1.0), brand colour added |
 | `moco.svg` | MOCO | The eye mark of the logo on the public MOCO website (`www.mocoapp.com`) |

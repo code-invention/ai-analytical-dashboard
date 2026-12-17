@@ -3,12 +3,13 @@ key: AIAD-500
 type: task
 title: Asana card, connect with an access token, Manage and the Asana name on
   the mapping screens
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - frontend
   - risk:medium
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 The Data sources page shows the Asana card. An Admin connects Asana with a personal access token, selects the projects, starts the first import and manages the source. The mapping screens show the name "Asana".
@@ -33,3 +34,6 @@ Brief: [docs/tasks/AIAD-500.md](../../tasks/AIAD-500.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done

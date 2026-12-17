@@ -21,6 +21,8 @@ interface DialogProps {
   initialFocus?: RefObject<HTMLElement | null>;
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 // The heading gets its focus from a script. After a click the browser can still draw the focus ring there,
 // and the heading then looks like a field. The ring shows only when the last input was a key (AIAD-418).
 let pointerInput = false;
@@ -66,6 +68,26 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
     },
     [],
   );
+
+  // A body that scrolls and holds nothing to focus (text only, for example at 200% zoom) gets a tab stop,
+  // so the keyboard can scroll it (WCAG 2.1.1). The check runs after each render and on a resize.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const check = () => {
+      const scrollOnly = body.scrollHeight > body.clientHeight && !body.querySelector(FOCUSABLE);
+      if (scrollOnly === body.hasAttribute('tabindex')) return;
+      if (scrollOnly) {
+        body.setAttribute('tabindex', '0');
+        body.setAttribute('role', 'group');
+        body.setAttribute('aria-labelledby', titleId);
+      } else for (const name of ['tabindex', 'role', 'aria-labelledby']) body.removeAttribute(name);
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== 'Escape') return;
@@ -119,7 +141,9 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
           </svg>
         </button>
       </div>
-      <div className="min-h-0 overflow-y-auto p-5 text-body">{children}</div>
+      <div ref={bodyRef} className="min-h-0 overflow-y-auto p-5 text-body">
+        {children}
+      </div>
       {footer && (
         <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-bg-subtle px-5 py-3">{footer}</div>
       )}
