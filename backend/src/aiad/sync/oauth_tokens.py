@@ -32,7 +32,7 @@ LOCK_TIMEOUT_MS = 30_000
 # A token that ends within this margin is refreshed before the request.
 EXPIRY_MARGIN = timedelta(minutes=5)
 
-OAuthFailure = Literal["invalid_grant", "invalid_client", "unreachable"]
+OAuthFailure = Literal["invalid_grant", "invalid_client", "unreachable", "unauthorized"]
 
 
 class OAuthError(Exception):
@@ -115,7 +115,26 @@ class OAuthClient:
         # A provider that does not rotate sends no new refresh token: the stored one stays.
         return replace(tokens, refresh_token=tokens.refresh_token or refresh_token)
 
+    async def revoke(self, token: str) -> None:
+        """Ask the provider to end one grant (RFC 7009). Raises OAuthError with the class only.
+
+        "unauthorized" is a 401: the token in hand is no longer valid, so a refresh may help.
+        """
+        url = self._provider.revoke_url
+        if url is None:
+            raise ValueError("no revoke call for this provider")
+        response = await self._send(url, {"token": token})
+        if response.status_code == 401:
+            raise OAuthError("unauthorized")
+        if response.status_code >= 500 or response.status_code == 429:
+            raise OAuthError("unreachable")
+        if not 200 <= response.status_code < 300:
+            raise OAuthError("invalid_grant")
+
     async def _post(self, body: Mapping[str, str]) -> TokenSet:
+        return _parse(await self._send(self._provider.token_url, body), self._provider)
+
+    async def _send(self, url: str, body: Mapping[str, str]) -> httpx.Response:
         client_id = _setting(self._settings, self.source, "client_id")
         secret = _setting(self._settings, self.source, "client_secret")
         data = dict(body)
@@ -132,14 +151,13 @@ class OAuthClient:
                 follow_redirects=False,
                 transport=self._transport,
             ) as http:
-                response = await http.post(
-                    self._provider.token_url,
+                return await http.post(
+                    url,
                     data=data if form else None,
                     json=None if form else data,
                 )
         except httpx.HTTPError:
             raise OAuthError("unreachable") from None
-        return _parse(response, self._provider)
 
 
 def _parse(response: httpx.Response, provider: OAuthProvider) -> TokenSet:

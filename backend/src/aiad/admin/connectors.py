@@ -53,7 +53,14 @@ from aiad.sync.factories import (
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
 from aiad.sync.oauth_providers import PROVIDERS
-from aiad.sync.oauth_tokens import OAuthClientRejected, SourceAccessEnded, oauth_configured
+from aiad.sync.oauth_revoke import removal_warning, revoke_after_replace, revoke_stored
+from aiad.sync.oauth_tokens import (
+    OAuthClient,
+    OAuthClientRejected,
+    SourceAccessEnded,
+    oauth_configured,
+    refresh_stored_access,
+)
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -339,12 +346,23 @@ async def connect_connector(
                 )
             )
         ).first()
+        old_access = None
+        if had_access and source in PROVIDERS:
+            try:
+                old_access = await load_credentials(session, key, context.tenant_id, source)
+            except CredentialError:
+                old_access = None
         await save_credentials(session, key, context.tenant_id, source, credentials)
         await record_admin_change(
             session,
             context,
             "connector.access_replaced" if had_access else "connector.access_saved",
             INTERNAL_TO_API.get(source, source),
+        )
+    if old_access:
+        # The new key is saved: end the old OAuth grant at the provider. A failure changes nothing.
+        await revoke_after_replace(
+            PROVIDERS[source], _oauth_client(state, source), old_access, None
         )
     return _result(source, check)
 
@@ -769,11 +787,55 @@ async def resume_connector(
     return await _manage(request, context, session, source, "connector.resumed")
 
 
-@router.delete("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
+def _oauth_client(state: Any, source: str) -> OAuthClient:
+    return getattr(state, "oauth_clients", {}).get(source) or OAuthClient(state.settings, source)
+
+
+async def _revoke_for_removal(request: Request, context: AdminContext, source: str) -> str | None:
+    """End a stored OAuth grant at the provider; the warning for the Admin, or None (AIAD-469).
+
+    It runs before the delete, because the 401 path refreshes the stored token under the lock.
+    A failure never stops the removal.
+    """
+    provider = PROVIDERS.get(source)
+    state = request.app.state
+    key = _key(state.settings)
+    if provider is None or key is None:
+        return None
+    async with tenant_session(state.engine, context) as session:
+        try:
+            stored = await load_credentials(session, key, context.tenant_id, source)
+        except CredentialError:
+            return None
+    if not stored or "refresh_token" not in stored:
+        return None
+    client = _oauth_client(state, source)
+    result = None
+    if provider.revoke_url:
+
+        async def refresh(refused: str) -> str:
+            fresh = await refresh_stored_access(
+                state.engine, key, client, context.tenant_id, refused, context=context
+            )
+            return fresh.access_token
+
+        result = await revoke_stored(client, stored, refresh)
+    return removal_warning(provider, result)
+
+
+@router.delete(
+    "/{source}/credentials",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={200: {"description": "Access removed; the body holds a warning"}},
+)
 async def remove_access(
     source: str, request: Request, context: AdminContext, session: TenantSession
 ) -> Response:
-    return await _manage(request, context, session, source, "connector.access_removed")
+    warning = await _revoke_for_removal(request, context, _known_source(source))
+    response = await _manage(request, context, session, source, "connector.access_removed")
+    if warning and response.status_code == status.HTTP_204_NO_CONTENT:
+        return JSONResponse({"warning": warning})
+    return response
 
 
 @router.get("/jira/projects")

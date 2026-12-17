@@ -998,7 +998,20 @@ paths:
         Deletes the credential row and sets paused, so the scheduler queues no more runs and no
         hourly failed run follows. Every stored record stays; enabled does not change. Connect
         again to end the pause. Writes the audit row connector.access_removed (no secret).
+        For a stored OAuth access, the API first calls the revoke endpoint of the provider (timeout
+        10 s; one refresh under the lock after a 401). A failed revoke does not stop the removal.
+        For a provider without a revoke call, the answer holds the warning to remove the AIAD
+        connection in the settings of the provider (AIAD-469).
       responses:
+        "200":
+          description: Access removed and the source paused; the provider may still list the connection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [warning]
+                properties:
+                  warning: { type: string }
         "204": { description: Access removed and the source paused }
         "404": { description: Unknown source }
         "409": { description: The source has no stored access }

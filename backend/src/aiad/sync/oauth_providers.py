@@ -25,6 +25,12 @@ class OAuthProvider:
     authorize_params: Mapping[str, str] = field(default_factory=dict)
     pkce: bool = False
     revoke_url: str | None = None
+    # Whether AIAD revokes the old grant after a replacement by a new sign-in. A provider task sets
+    # False when its check shows that the revoke ends the new access too (item 10 of the ADR).
+    revoke_on_replace: bool = True
+    # The name and the place in the provider settings that the Admin sees in a warning.
+    label: str = ""
+    connection_place: str = ""
     # The only response field kept besides the tokens (an account ID, not a person).
     account_field: str | None = None
     # False until the provider task confirms each (C) value; the sign-in stays closed until then.
@@ -43,6 +49,8 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
             body_encoding="json",
             authorize_params={"owner": "user"},
             revoke_url="https://api.notion.com/v1/oauth/revoke",
+            label="Notion",
+            connection_place="in Notion under Settings, then Connections",
             account_field="bot_id",
             enabled=True,
         ),
@@ -56,6 +64,8 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
             scopes=("workspaces:read", "projects:read", "tasks:read"),
             pkce=True,
             revoke_url="https://app.asana.com/-/oauth_revoke",
+            label="Asana",
+            connection_place="in Asana under My settings, then Apps",
         ),
         # (C) values: AIAD-503 (Asana), AIAD-505 (HubSpot), AIAD-507 (Jira) confirm, then enable.
         # Jira and HubSpot: PKCE False and no revoke call until those tasks confirm them.
@@ -75,6 +85,8 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
                 "offline_access",
             ),
             authorize_params={"audience": "api.atlassian.com", "prompt": "consent"},
+            label="Jira",
+            connection_place="in your Atlassian account under Connected apps",
         ),
         OAuthProvider(
             source="hubspot",
@@ -89,6 +101,8 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
                 "crm.objects.companies.read",
                 "crm.objects.deals.read",
             ),
+            label="HubSpot",
+            connection_place="in HubSpot under Settings, then Integrations, then Connected apps",
         ),
     )
 }

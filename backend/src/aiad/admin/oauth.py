@@ -27,8 +27,16 @@ from aiad.auth.session import SESSION_COOKIE, hash_session_id, problem
 from aiad.config import Settings
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
-from aiad.sync.credentials import CredentialError, parse_key, save_credentials, seal, unseal
+from aiad.sync.credentials import (
+    CredentialError,
+    load_credentials,
+    parse_key,
+    save_credentials,
+    seal,
+    unseal,
+)
 from aiad.sync.oauth_providers import PROVIDERS, OAuthProvider
+from aiad.sync.oauth_revoke import revoke_after_replace
 from aiad.sync.oauth_tokens import (
     OAuthClient,
     OAuthError,
@@ -192,11 +200,14 @@ async def oauth_callback(
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
     try:
         key = parse_key(key_value)
-        await _store(app_state.engine, key, context, provider, token_values(tokens))
+        values = token_values(tokens)
+        old = await _store(app_state.engine, key, context, provider, values)
     except (CredentialError, ValueError, SQLAlchemyError):
         # A database failure shows the same fixed failure as a refused code; nothing is stored.
         log.info("oauth_callback", source=stored_source, result="not_saved")
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
+    # The new access is saved: end the old grant. A failed revoke changes nothing (AIAD-469).
+    await revoke_after_replace(provider, client, old, values)
     log.info("oauth_callback", source=stored_source, result="saved")
     return _safe_redirect(f"{dialog}&step=2", 303)
 
@@ -207,7 +218,8 @@ async def _store(
     context: TenantContext,
     provider: OAuthProvider,
     values: dict[str, str],
-) -> None:
+) -> dict[str, str] | None:
+    """Save the access; return the old stored values (for the revoke), or None."""
     source = provider.source
     async with tenant_session(engine, context) as session:
         had_access = (
@@ -218,6 +230,12 @@ async def _store(
                 )
             )
         ).first()
+        old: dict[str, str] | None = None
+        if had_access:
+            try:
+                old = await load_credentials(session, key, context.tenant_id, source)
+            except CredentialError:
+                old = None
         await save_credentials(session, key, context.tenant_id, source, values, kind="oauth")
         # A new access ends a pause, as the key path does.
         row_config = (
@@ -242,3 +260,4 @@ async def _store(
             "connector.access_replaced" if had_access else "connector.access_saved",
             provider.api_name,
         )
+    return old
