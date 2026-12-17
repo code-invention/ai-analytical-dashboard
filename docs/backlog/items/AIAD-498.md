@@ -33,4 +33,5 @@ Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): Review of PR 429 (finding 4, GDPR): the PII inventory in docs/architecture.md section 9 does not list the Asana section names, which are free text. Add the row in the pull request of the Asana backend.
 - 2026-12-17 (main-session): backlog -> in_progress

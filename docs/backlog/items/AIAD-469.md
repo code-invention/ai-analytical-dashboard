@@ -39,3 +39,4 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 ## Log
 - 2026-12-09 (backend-engineer): created
 - 2026-12-17 (main-session): Widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 10). New title, goal, checks, dependency AIAD-491 and a brief.
+- 2026-12-17 (main-session): Review of PR 429 (finding 8): this item depends on AIAD-384, AIAD-468, AIAD-491 and AIAD-492. The log line of 2026-12-17 names AIAD-491 only.

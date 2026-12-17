@@ -41,3 +41,4 @@ Brief: [docs/tasks/AIAD-505.md](../../tasks/AIAD-505.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): Review of PR 429 (findings 3 and 7): HubSpot documents DELETE /oauth/v1/refresh-tokens/{token}. Check it as the revoke call with the registered app (the token client sends it). The permission label "HubSpot Marketplace access" in REQ-097 is the expected label: confirm it with the registered app, and correct the requirement text if HubSpot shows another label.
