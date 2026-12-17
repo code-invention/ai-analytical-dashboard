@@ -4,20 +4,27 @@ Entities: `project` and `task`, with the field allow-list of `mapping`. Every re
 to `app.asana.com` under `/api/1.0` and names its fields with `opt_fields`, so Asana returns no
 field outside the allow-list. The access test reads `/workspaces` and calls no user endpoint:
 the sign-in asks for no user scope. It keeps nothing of an answer except a workspace or
-project ID in memory, for the next probe. The backfill and the incremental sync come with
-AIAD-496; there is no live lookup (decision D1).
+project ID in memory, for the next probe. There is no live lookup (decision D1).
+
+Sync (REQ-098, REQ-007, REQ-008): one project after the other, in the order of the config. The
+cursor is `<project gid>:<offset token>`; an empty token means the first page of that project,
+whose page also carries the project record (a resume with a token does not read the project
+again). Asana refuses an expired offset token with a 400: the project then starts again from
+its first page, and the idempotent upsert absorbs the overlap. A backfill reads tasks with
+`completed_since` = 24 months ago (every open task and each task completed in the window); an
+incremental run reads the project again first, then its tasks with `modified_since`.
 """
 
 import re
-from collections.abc import AsyncIterator, Collection, Mapping
-from datetime import datetime
+from collections.abc import AsyncIterator, Callable, Collection, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 
 from aiad.connectors.asana import mapping
 from aiad.sync.access_check import AccessCheck, NotTestedError, run_probes
-from aiad.sync.contract import ConnectorDescription, SyncPage
+from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
 SOURCE = "asana"
@@ -26,6 +33,9 @@ WORKSPACES = f"{API}/workspaces"
 PROJECTS = f"{API}/projects"
 TASKS = f"{API}/tasks"
 _GID = re.compile(r"[0-9]+")
+PAGE_SIZE = 100
+BACKFILL_MONTHS = 24
+INCREMENTAL_WINDOW = timedelta(hours=2)
 
 
 class AsanaConnector:
@@ -35,10 +45,14 @@ class AsanaConnector:
         *,
         workspace_gid: str | None = None,
         projects: Collection[str] = (),
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._client = client
+        self._clock = clock
         self._workspace_gid = workspace_gid
-        self._projects = tuple(projects)
+        self._projects = tuple(dict.fromkeys(projects))
+        if not all(_GID.fullmatch(gid) for gid in self._projects):
+            raise ValueError("invalid Asana project gid")
 
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
@@ -80,13 +94,83 @@ class AsanaConnector:
         return await run_probes([("projects", projects), ("tasks", tasks)])
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
-        raise NotImplementedError("the Asana backfill comes with AIAD-496")
+        since = _months_back(self._clock(), BACKFILL_MONTHS)
+        return self._run(cursor, "completed_since", since)
 
     def incremental(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
-        raise NotImplementedError("the Asana incremental sync comes with AIAD-496")
+        start = require_utc(since) or self._clock() - INCREMENTAL_WINDOW
+        return self._run(cursor, "modified_since", start)
+
+    def _position(self, cursor: str | None) -> tuple[int, str]:
+        """Index of the project and the offset token; a project no longer selected restarts."""
+        if cursor is None:
+            return 0, ""
+        gid, sep, token = cursor.partition(":")
+        if not sep or not _GID.fullmatch(gid):
+            raise ValueError("invalid cursor")
+        return (self._projects.index(gid), token) if gid in self._projects else (0, "")
+
+    async def _run(
+        self, cursor: str | None, window_param: str, since: datetime
+    ) -> AsyncIterator[SyncPage]:
+        if not self._projects:
+            yield SyncPage([], None)
+            return
+        stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ")
+        first, token = self._position(cursor)
+        for index in range(first, len(self._projects)):
+            gid = self._projects[index]
+            records: list[RawRecord] = []
+            if not token:
+                records.append(await self._project_record(gid))
+            restarted = False
+            while True:
+                params = {"project": gid, "limit": PAGE_SIZE, window_param: stamp}
+                response = await self._get(
+                    TASKS, mapping.TASK_OPT_FIELDS, **params, **_offset(token)
+                )
+                if response.status_code == 400 and token and not restarted:
+                    # An expired offset token: read the project again from its first page.
+                    token, restarted = "", True
+                    continue
+                response.raise_for_status()
+                body = response.json()
+                records.extend(
+                    RawRecord("task", str(raw["gid"]), mapping.map_task(raw, self._projects))
+                    for raw in body.get("data") or []
+                )
+                offset = (body.get("next_page") or {}).get("offset")
+                if offset:
+                    yield SyncPage(records, f"{gid}:{offset}")
+                    records, token = [], str(offset)
+                    continue
+                last = index + 1 == len(self._projects)
+                yield SyncPage(records, None if last else f"{self._projects[index + 1]}:")
+                token = ""
+                break
+
+    async def _project_record(self, gid: str) -> RawRecord:
+        response = await self._get(f"{PROJECTS}/{gid}", mapping.PROJECT_OPT_FIELDS)
+        response.raise_for_status()
+        return RawRecord("project", gid, mapping.map_project(response.json().get("data") or {}))
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         raise NotImplementedError("the Asana reconcile comes with AIAD-498")
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         raise ValueError("a live lookup is not available for Asana")
+
+
+def _offset(token: str) -> dict[str, str]:
+    return {"offset": token} if token else {}
+
+
+def _months_back(now: datetime, months: int) -> datetime:
+    total = now.year * 12 + now.month - 1 - months
+    year, month = divmod(total, 12)
+    for day in (now.day, 28):  # 29 to 31 of a shorter month clamp to 28
+        try:
+            return now.replace(year=year, month=month + 1, day=day)
+        except ValueError:
+            continue
+    raise AssertionError("unreachable")

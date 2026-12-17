@@ -2,7 +2,7 @@
 key: AIAD-496
 type: task
 title: "Asana connector: backfill and incremental sync of projects and tasks"
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - backend
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-496.md](../../tasks/AIAD-496.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
