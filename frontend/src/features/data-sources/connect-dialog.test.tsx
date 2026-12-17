@@ -350,10 +350,51 @@ it('[REQ-100] Enter in the account field sends the address also when the field s
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByLabelText('Account name'));
   await userEvent.paste('https://example.mocoapp.com/');
-  // Enter submits the form with no blur before it.
+  // Enter submits the form with no blur before it. The "Next" button is outside the form element (form attribute),
+  // and user-event does not submit through it, so the test sends the submit event of the Enter key.
   fireEvent.submit(dialog.querySelector('form')!);
   expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
   expect(posts[0].body).toEqual({ baseUrl: 'example.mocoapp.com', secret: 'key' });
+});
+
+it.each(['https://example.mocoapp.com:443/users?tab=1#top', 'example.mocoapp.com?tab=1', 'example.mocoapp.com#top', 'EXAMPLE.mocoapp.com:443'])(
+  '[REQ-100] a pasted address with a port, a query or a fragment (%s) becomes the account name',
+  async (pasted) => {
+    const { posts } = setup([pass]);
+    const { dialog } = await open('MOCO');
+    await userEvent.click(within(dialog).getByLabelText('API key'));
+    await userEvent.paste('key');
+    await userEvent.click(within(dialog).getByLabelText('Account name'));
+    await userEvent.paste(pasted);
+    fireEvent.submit(dialog.querySelector('form')!);
+    expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+    expect(posts[0].body.baseUrl.toLowerCase()).toBe('example.mocoapp.com');
+  },
+);
+
+it.each(['example-', `${'a'.repeat(64)}`])('[REQ-100] [REQ-089] an account name that is not a DNS label (%s) shows the form message and sends nothing', async (name) => {
+  const { posts } = setup([pass]);
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByLabelText('API key'));
+  await userEvent.paste('key');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste(name);
+  fireEvent.submit(dialog.querySelector('form')!);
+  expect(within(dialog).getByLabelText('Account name')).toHaveAttribute('aria-invalid', 'true');
+  expect(posts).toHaveLength(0);
+});
+
+it('[REQ-095] [REQ-076] a pass with a warning of the server shows the warning under the result', async () => {
+  const warning = 'AIAD saved the new access, but Notion did not confirm the end of the old one. Remove the old AIAD connection in Notion under Settings, then Connections.';
+  setup([{ ...pass, body: { ...(pass.body as object), warning } }]);
+  const { dialog } = await open('TeamOS');
+  await userEvent.click(within(dialog).getByLabelText('Integration secret'));
+  await userEvent.paste('key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  const alert = within(dialog).getByText('The old connection can still be active.').closest('[role="alert"]') as HTMLElement;
+  expect(within(alert).getByText(warning)).toBeInTheDocument();
+  expect((await axe(dialog)).violations).toEqual([]);
 });
 
 it('[REQ-100] [REQ-076] step 1 for MOCO shows the suffix after the account name, three numbered steps and no address field', async () => {

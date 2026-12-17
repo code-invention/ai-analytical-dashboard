@@ -43,7 +43,8 @@ export const useStopped = (tenantId: string, source: SourceId) =>
 export const testAccess = (source: SourceId) => call<AccessTestResult>(`${base(source)}/test`, { method: 'POST' });
 export const pause = (source: SourceId) => call<unknown>(`${base(source)}/pause`, { method: 'POST' });
 export const resume = (source: SourceId) => call<unknown>(`${base(source)}/resume`, { method: 'POST' });
-export const removeAccess = (source: SourceId) => call<unknown>(`${base(source)}/credentials`, { method: 'DELETE' });
+// 204, or 200 with a warning when the provider can still list the AIAD connection (REQ-095).
+export const removeAccess = (source: SourceId) => call<{ warning?: string }>(`${base(source)}/credentials`, { method: 'DELETE' });
 export const confirmCleanup = (source: SourceId, runId: string) =>
   call<{ queued: boolean }>(`${base(source)}/reconcile/confirm`, {
     method: 'POST',

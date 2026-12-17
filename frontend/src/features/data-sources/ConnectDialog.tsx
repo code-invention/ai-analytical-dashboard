@@ -13,6 +13,8 @@ import {
   MOCO_SUFFIX,
   mocoAccountName,
   mocoAddress,
+  SIGN_IN_PROVIDER,
+  signInShown,
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
@@ -30,7 +32,7 @@ import type { StartStep } from './sync';
 import { SyncStep } from './SyncStep';
 import { testAccess } from './manage';
 
-// How the browser came back from Notion; the page reads it from the URL and clears it (REQ-096).
+// How the browser came back from the provider; the page reads it from the URL and clears it (REQ-096, REQ-097).
 export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
 
 type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
@@ -45,12 +47,14 @@ interface ConnectDialogProps {
   // "Continue setup" opens the dialog at the first open step, with the saved selection.
   startAt?: StartStep;
   returned?: Returned;
-  // True for TeamOS when the server has the Notion sign-in settings.
+  // The sign-in replaced an access, and the provider did not confirm the end of the old one (REQ-095).
+  oldGrantLeft?: boolean;
+  // True when the server has the sign-in settings of the provider of this source.
   oauthAvailable?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oauthAvailable }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -66,9 +70,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   const finished = useRef(false);
   const [footerEl, setFooterEl] = useState<HTMLElement | null>(null);
   const mounted = useRef(true);
-  // With the Notion sign-in on, the key fields wait behind "Use an API key instead".
-  const notion = source === 'teamos';
-  const [keyShown, setKeyShown] = useState(!(notion && oauthAvailable));
+  // With the sign-in on, the key fields wait behind "Use an API key instead".
+  const provider = signInShown(source, oauthAvailable) ? SIGN_IN_PROVIDER[source] : undefined;
+  const [keyShown, setKeyShown] = useState(!(provider && oauthAvailable));
+  // The new access is stored in both cases. The server gives the text after a key; the page builds it after a sign-in.
+  const oldGrant = result?.warning ?? (oldGrantLeft && provider ? t.oldGrantLeft(provider) : undefined);
   const name = s.sourceName(source);
   const fields = SOURCE_FIELDS[source];
 
@@ -91,7 +97,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      // After a return from Notion the heading gets the focus; the message is next in the reading order.
+      // After a return from the provider the heading gets the focus; the message is next in the reading order.
       (returned ? headingRef.current : formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
@@ -127,7 +133,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     else setConfirming(true);
   };
 
-  // After a Notion return the access is stored already: the test reads it, and no value is sent.
+  // After a return from the provider the access is stored already: the test reads it, and no value is sent.
   const stored = useRef(returned === 'connected');
   const test = async () => {
     const id = ++run.current;
@@ -161,7 +167,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
 
   useEffect(() => {
     if (returned === 'connected') void Promise.resolve().then(test);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from Notion
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from the provider
   }, []);
 
   const submit = (event: FormEvent) => {
@@ -263,8 +269,10 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
           </Alert>
         ) : (
           <>
-            {phase === 'access' && notion && (
-              <NotionChoice
+            {phase === 'access' && provider && (
+              <SignInChoice
+                source={source}
+                provider={provider}
                 available={oauthAvailable === true}
                 returned={returned}
                 keyShown={keyShown}
@@ -300,6 +308,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
                 {result.readable.length > 0 && t.canRead(result.readable)}
               </Alert>
             )}
+            {oldGrant && (phase === 'testing' || phase === 'passed' || phase === 'failed') && (
+              <Alert status="warning" title={t.oldGrantTitle} icon={<CircleAlert className="size-4" />}>
+                {oldGrant}
+              </Alert>
+            )}
             {inSteps && (
               <StepBody
                 phase={phase}
@@ -318,30 +331,39 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   );
 }
 
-// Step 1 for TeamOS: "Connect with Notion" first, a full-page navigation so that Notion sees the browser.
-// The link holds no code, state or token; the API makes them (REQ-096).
-function NotionChoice({ available, returned, keyShown, onUseKey }: { available: boolean; returned: Returned; keyShown: boolean; onUseKey: () => void }) {
+interface SignInChoiceProps {
+  source: SourceId;
+  provider: string;
+  available: boolean;
+  returned: Returned;
+  keyShown: boolean;
+  onUseKey: () => void;
+}
+
+// Step 1 for a source with a sign-in: "Connect with <provider>" first, a full-page navigation so that
+// the provider sees the browser. The link holds no code, state or token; the API makes them (REQ-096, REQ-097).
+function SignInChoice({ source, provider, available, returned, keyShown, onUseKey }: SignInChoiceProps) {
   const reasonId = useId();
   const stopped = returned === 'stopped';
   return (
     <div className="space-y-3">
       {(stopped || returned === 'failed') && (
-        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.notionStoppedTitle : t.notionFailedTitle} icon={<CircleAlert className="size-4" />}>
-          {t.notionNothingSaved}
+        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)} icon={<CircleAlert className="size-4" />}>
+          {t.signInNothingSaved(provider)}
         </Alert>
       )}
       <div className="space-y-1">
         {available ? (
           <Button asChild>
-            <a href="/api/admin/connectors/teamos/oauth/start">{t.notionConnect}</a>
+            <a href={`/api/admin/connectors/${source}/oauth/start`}>{t.signInConnect(provider)}</a>
           </Button>
         ) : (
           <Button disabled aria-describedby={reasonId}>
-            {t.notionConnect}
+            {t.signInConnect(provider)}
           </Button>
         )}
         <p id={available ? undefined : reasonId} className="text-caption text-text-secondary">
-          {available ? t.notionHelp : t.notionOff}
+          {available ? t.signInHelp(source) : t.signInOff(provider)}
         </p>
       </div>
       {available && !keyShown && (

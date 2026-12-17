@@ -2,6 +2,7 @@ const sourceNames: Record<string, string> = {
   notion: 'TeamOS',
   hubspot: 'HubSpot',
   jira: 'Jira',
+  asana: 'Asana',
   moco: 'MOCO',
 };
 

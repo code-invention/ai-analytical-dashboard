@@ -45,6 +45,13 @@ const fields: Record<SourceId, Partial<Record<FieldName, FieldText>>> = {
       example: 'Paste the token. AIAD hides it.',
     },
   },
+  asana: {
+    secret: {
+      label: 'Personal access token',
+      help: 'Create the token in the developer console of Asana. Use the AIAD service user. The token has all the rights of its user. "Connect with Asana" is the better way when it is available.',
+      example: 'Paste the token. AIAD hides it.',
+    },
+  },
   hubspot: {
     secret: {
       label: 'Access token',
@@ -83,13 +90,23 @@ export const connectStrings = {
   openMocoLabel: 'Open MOCO (new tab)',
   openMocoHelp: 'MOCO opens in a new tab.',
   openMocoOff: 'Enter the account name first.',
-  notionConnect: 'Connect with Notion',
-  notionHelp: 'You sign in to Notion. You select only the pages that AIAD needs. AIAD reads them and changes nothing.',
-  notionOff: 'Notion sign-in is not set up for this environment. Use an API key instead.',
+  signInConnect: (provider: string) => `Connect with ${provider}`,
+  // TeamOS keeps its text (REQ-096). Each other source says which account signs in (decision D2, REQ-097).
+  signInHelp: (source: SourceId) =>
+    source === 'teamos'
+      ? 'You sign in to Notion. You select only the pages that AIAD needs. AIAD reads them and changes nothing.'
+      : 'Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company.',
+  signInOff: (provider: string) => `${provider} sign-in is not set up for this environment. Use an API key instead.`,
   useKey: 'Use an API key instead',
-  notionStoppedTitle: 'You stopped the Notion connection.',
-  notionFailedTitle: 'The Notion connection did not work.',
-  notionNothingSaved: 'AIAD saved nothing. Connect with Notion again, or use an API key.',
+  signInStoppedTitle: (provider: string) => `You stopped the ${provider} connection.`,
+  signInFailedTitle: (provider: string) => `The ${provider} connection did not work.`,
+  signInNothingSaved: (provider: string) => `AIAD saved nothing. Connect with ${provider} again, or use an API key.`,
+  // The access that the new one replaced did not end at the provider: the revoke failed, or AIAD has no call that
+  // ends it (REQ-095, ADR-009 items 8 and 10). One text for both cases. AIAD cannot tell if the new sign-in used
+  // the same account, and for the same account the provider lists one connection only: the text names the case.
+  oldGrantTitle: 'The old connection can still be active.',
+  oldGrantLeft: (provider: string) =>
+    `AIAD saved the new access. ${provider} can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of ${provider}.`,
   testing: 'Testing the access…',
   passed: 'The access works. AIAD stored it.',
   canRead: (names: string[]) => `AIAD can read: ${names.join(', ')}.`,
