@@ -44,7 +44,7 @@ sudo -u deploy-dev env IMAGE_TAG=<deployed sha> docker compose <command>
 6. Restore into a live Production stack: no script and no tested procedure. `restore.sh` is a test only. See `backup-restore.md`.
 7. Secret rotation owners: name them at handover. See `deploy.md`.
 8. Alerts not in code: disk, container restart, monthly uptime report, AI usage and cap alerts. See `alerts.md`.
-9. Added 2026-12-17: the Tech Lead registered the sign-in apps at Asana (AIAD-502) and Atlassian (AIAD-506); the HubSpot app is not registered (AIAD-504). The sign-in for these sources is closed, and the nine settings are empty. See `../runbook.md`, "Sign-in connections".
+9. Added 2026-12-17: the Tech Lead registered the sign-in apps at Asana (AIAD-502) and Atlassian (AIAD-506); the HubSpot app is not registered (AIAD-504). The Asana sign-in is open when its three settings are set. The sign-in for Jira and HubSpot is closed in code. See `../runbook.md`, "Sign-in connections".
 
 ## Names not checked against the example env file
 

@@ -1,7 +1,7 @@
 """Asana sign-in through the API: the approved path to step 2, the test and the lists (AIAD-503).
 
-The token endpoint is a fake (see test_oauth_routes) and Asana is a respx mock. The provider
-entry is enabled by the test. All values are synthetic. This test needs the database.
+The token endpoint is a fake (see test_oauth_routes) and Asana is a respx mock.
+All values are synthetic. This test needs the database.
 """
 
 import json
@@ -19,7 +19,6 @@ from admin.test_oauth_routes import (
     FakeAsana,
     _app,
     _callback,
-    _enable,
     _settings,
     _start,
 )
@@ -38,9 +37,7 @@ async def test_req099_an_approved_asana_sign_in_passes_the_test_and_lists_worksp
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     app = _app(app_engine, _settings("asana"), FakeAsana())
     state = (await _start(app)).params["state"]
     with structlog.testing.capture_logs() as logs:

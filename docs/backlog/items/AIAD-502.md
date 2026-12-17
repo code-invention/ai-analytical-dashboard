@@ -27,3 +27,4 @@ Brief: [docs/tasks/AIAD-502.md](../../tasks/AIAD-502.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): 2026-12-17: IT Operations added the ASANA_OAUTH lines to .env on Dev. The compose.yaml on the VM does not name them yet, so the containers do not get them until IT Operations copies the new file.

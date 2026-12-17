@@ -576,7 +576,8 @@ For Jira, the Atlassian approval page says that Atlassian did not review the app
 - In the two cases, select **Connect with <provider>** again, or use an API key.
 
 If step 1 does not show the button, the sign-in is not set up for your environment. Use an API key.
-On 2026-12-17, the sign-in is set up for TeamOS only. The sign-in for Jira, Asana and HubSpot follows.
+For TeamOS, the button is always visible. When the sign-in is not set up, you cannot select it, and a note says so. The key fields show below it.
+The sign-in can be set up for TeamOS and Asana. The sign-in for Jira and HubSpot follows.
 
 *API key.* If step 1 shows the sign-in button, select **Use an API key instead** to see the fields.
 Enter the fields for the source:

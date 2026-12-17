@@ -1083,7 +1083,7 @@ The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and 
 - Open: the priority of REQ-097 to REQ-100. Proposed: Should (OQ-59).
 - The estimate rule splits each package of size L. The 12 build packages of the design document are 20 new items (AIAD-491 to AIAD-510) and two widened follow-ups of AIAD-384 (AIAD-468, AIAD-469).
 - The items have no sprint label and no rank. The Tech Lead decides when each one starts. The order below is the dependency order.
-- The provider values marked (C) in ADR-009 Amendment 2026-12-17 are confirmed by AIAD-503 (Asana), AIAD-505 (HubSpot) and AIAD-507 (Jira) with the registered apps, the revoke call and the replacement check included. AIAD-469 builds the revoke code for the provider table and needs no registered app of these three providers. A provider is not enabled before its task confirms its values. The Tech Lead adds the confirmed values to the ADR.
+- The provider values marked (C) in ADR-009 Amendment 2026-12-17 are confirmed by AIAD-503 (Asana), AIAD-505 (HubSpot) and AIAD-507 (Jira) with the registered apps, the revoke call and the replacement check included. AIAD-469 builds the revoke code for the provider table and needs no registered app of these three providers. A provider is not enabled before its task confirms its values. Exception: for Asana, the check follows the flag (ADR-009, note of 2026-12-17). The Tech Lead adds the confirmed values to the ADR.
 
 ### Items in dependency order
 

@@ -27,3 +27,4 @@ Brief: [docs/tasks/AIAD-506.md](../../tasks/AIAD-506.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (orchestrator): 2026-12-17: the Tech Lead registered the Atlassian app. IT Operations reported to the Tech Lead that the three JIRA_OAUTH lines are in .env on Dev (names only). The compose.yaml on the VM does not name them yet. The app is not shared.

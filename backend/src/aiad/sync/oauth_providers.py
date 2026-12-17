@@ -34,6 +34,7 @@ class OAuthProvider:
     # The only response field kept besides the tokens (an account ID, not a person).
     account_field: str | None = None
     # False until the provider task confirms each (C) value; the sign-in stays closed until then.
+    # Exception: Asana (ADR-009, note of 2026-12-17).
     enabled: bool = False
 
 
@@ -66,8 +67,10 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
             revoke_url="https://app.asana.com/-/oauth_revoke",
             label="Asana",
             connection_place="in Asana under My settings, then Apps",
+            # Open for the check with the registered app on Dev (AIAD-503); False again if it fails.
+            enabled=True,
         ),
-        # (C) values: AIAD-503 (Asana), AIAD-505 (HubSpot), AIAD-507 (Jira) confirm, then enable.
+        # (C) values: AIAD-505 (HubSpot) and AIAD-507 (Jira) confirm, then enable.
         # Jira and HubSpot: PKCE False and no revoke call until those tasks confirm them.
         OAuthProvider(
             source="jira",

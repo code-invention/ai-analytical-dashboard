@@ -239,3 +239,11 @@ Provider facts (developer documentation of each provider, read on 2026-12-17). *
 - `frontend/nginx.conf` logs the callback path of each source without the query string (a Tech Lead check path).
 - The client secret of each provider is the same in all environments, as for Notion. A leak on Dev needs a new secret in every environment.
 - Tests: each Notion test of AIAD-384 unchanged; the code exchange and the refresh in each of the three body formats; a refresh response with and without a new refresh token; a refresh before `expires_at`; two refreshes in one run; a 401 after a refresh gives `access_ended`; a `state` of one source on the callback of another source; an unknown `{source}`; a missing, wrong or reused PKCE verifier; no token, code, verifier or approver identity in a response, a log or an audit row (REQ-068, REQ-070, REQ-077).
+
+### Note 2026-12-17 (AIAD-503): for Asana, the flag goes on before the check with the registered app
+- **Status:** accepted by the Tech Lead on 2026-12-17 (main session). The Tech Lead's merge of this PR records the decision (Tech Lead merge path).
+- **Why:** the amendment asks for the check with the registered app before `enabled` is true (the paragraph on the provider facts, and item 10). The check needs a real sign-in on Dev. The sign-in routes answer 404 while the flag is false, so this order is not possible.
+- **Decision:** for Asana only, AIAD-503 sets `enabled` to true first. The check on Dev follows at once, with synthetic projects only. Only Dev exists, and the scopes are read-only.
+- **If the check fails:** `enabled` goes back to false. If only the revoke rule of item 10 fails, `revoke_on_replace` of Asana goes to false.
+- **Before a release to `main`:** the check has passed, or the flag is false again.
+- HubSpot (AIAD-505) and Jira (AIAD-507) keep the order of the amendment until the Tech Lead decides.
