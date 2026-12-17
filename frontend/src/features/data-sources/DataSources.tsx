@@ -136,29 +136,25 @@ function Connectors({ tenantId, extra }: { tenantId: string; extra?: ReactNode }
           {removeWarning}
         </Alert>
       )}
-      {connectors.isPending && (
-        <div className={GRID}>
-          <div role="status" className="contents">
-            {ORDER.map((source) => (
-              <SkeletonCard key={source} lines={3} />
-            ))}
-          </div>
-          {extra}
-        </div>
-      )}
       {connectors.isError && (
-        <>
-          <ErrorState
-            title={s.loadFailedTitle}
-            description={s.loadFailedBody}
-            retryLabel={s.retry}
-            onRetry={() => void connectors.refetch()}
-          />
-          {extra && <div className={cn(GRID, 'mt-5')}>{extra}</div>}
-        </>
+        <ErrorState
+          title={s.loadFailedTitle}
+          description={s.loadFailedBody}
+          retryLabel={s.retry}
+          onRetry={() => void connectors.refetch()}
+        />
       )}
-      {connectors.isSuccess && (
-        <div className={GRID}>
+      {/* One grid element through every state of the list, with the upload card always its last child: a remount of
+          that card would close an open upload dialog and drop its state (review of pull request 444). */}
+      {(extra || !connectors.isError) && (
+        <div className={cn(GRID, connectors.isError && 'mt-5')}>
+          {connectors.isPending && (
+            <div role="status" className="contents">
+              {ORDER.map((source) => (
+                <SkeletonCard key={source} lines={3} />
+              ))}
+            </div>
+          )}
           {cards.map((connector) => (
             <ConnectedCard
               key={connector.source}
