@@ -9,6 +9,7 @@ labels:
   - frontend
   - risk:medium
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/442
 ---
 ## Goal
 Each page names the source "Notion", not "TeamOS". In step 3 of the connection, the Admin selects each Notion database that holds projects, not one only.
