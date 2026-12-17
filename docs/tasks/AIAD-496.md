@@ -11,7 +11,7 @@ The Asana connector imports the selected projects and their tasks into `raw.reco
 
 ## Context
 - Design: `docs/architecture.md` §5.3 "Sync".
-- Backfill: for each selected project, the project record, then `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns each open task and each task completed in the window. Incremental: `GET /tasks` with `project` and `modified_since`.
+- Backfill: for each selected project, the project record, then `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns each open task and each task completed in the window. Incremental: for each selected project, first `GET /projects/{gid}` again, so that a new name, new dates or the archive flag reach the project record, then `GET /tasks` with `project` and `modified_since`. A project that Asana no longer returns is a case of the reconciliation (AIAD-498).
 - Pages: `limit=100` and the `offset` token of Asana. The cursor has the project and the offset token, so a resume continues in the same project. An offset token expires: when Asana refuses a stored token, the connector starts that project again from its first page. The upserts are idempotent.
 - One record for each task. The record lists the selected projects of the task with the section name in each of them (from the memberships of the task). A project that is not selected is not listed.
 - The default rate budget applies (60 requests in a minute, half of it used). The Asana limit of a free workspace is 150 requests in a minute.
@@ -39,6 +39,7 @@ The Asana connector imports the selected projects and their tasks into `raw.reco
 - [ ] Given a stored offset token that Asana refuses, when the backfill continues, then it reads that project again from its first page, ends with success and creates no second record (REQ-007).
 - [ ] Given a task in two selected projects and in one project that is not selected, when AIAD stores it, then there is one record with the two selected projects and their section names (REQ-098).
 - [ ] Given a task that changed or that a user completed after the last run, when the incremental sync runs, then the record has the new values (REQ-008).
+- [ ] Given a selected project that a user renamed or archived after the last run, when the incremental sync runs, then the project record has the new values, and the run sends one project request for each selected project (REQ-098, REQ-008).
 - [ ] Given a project that the config does not list, then the connector sends no request for it (REQ-098).
 - [ ] Given a 429 from Asana, then the connector waits `Retry-After` and continues inside the budget (REQ-011).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-098")`), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines. Each test proves behaviour at the API, the connector contract or the database, not an internal detail.

@@ -11,10 +11,10 @@ An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, compa
 
 ## Context
 - `docs/architecture.md` §5.4 "HubSpot with OAuth"; ADR-009 Amendment 2026-12-17, item 3.
-- Check with the registered app (AIAD-504): the host of the token path `/oauth/v3/token`, if HubSpot documents PKCE, if the refresh token rotates, and the revoke call. Write the results into the PR body for the provider table of ADR-009.
+- Check with the registered app (AIAD-504): the host of the token path `/oauth/v3/token`, if HubSpot documents PKCE, if the refresh token rotates, the revoke call, and the label of the user permission that an install needs. Write the results into the PR body for the provider table of ADR-009.
 - The access token lives 30 minutes. AIAD-493 and AIAD-468 give the refresh.
 - Agent tool `live_lookup_hubspot` (`backend/src/aiad/agent/tools/live_lookup.py`, `live_lookup` in `backend/src/aiad/connectors/hubspot/connector.py`): with `kind = 'oauth'` it returns "The source is not available." and sends no request, because the three scopes do not cover contacts, notes, emails, meetings and calls (decision D6).
-- Help text: the text of decision D2, and the HubSpot role that the Admin needs (super admin, or a user with "HubSpot Marketplace access").
+- Help text: the text of decision D2. It also names the HubSpot role that the Admin needs, with the label that HubSpot shows. The check with the registered app confirms that label first (expected: a super admin, or a user with the permission to install apps). The text does not ship with a label that is not confirmed.
 - Requirement text and full acceptance criteria: `docs/requirements.md`, `### REQ-097`, `### REQ-006`, `### REQ-039`, `### REQ-068`, `### REQ-070`, and the section "Data sources page" before `### REQ-087`. Decisions: OQ-58 and OQ-59 in `docs/open-questions.md`.
 - Design: `docs/architecture.md` §5.3 (Asana source) and §5.4 (sign-in connections); ADR-009 Amendment 2026-12-17. The ADR wins over this brief where they differ. Research and provider facts: `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md`.
 - Repository layout: `backend/` (uv project, package `backend/src/aiad/`, tests `backend/tests/`, Alembic `backend/migrations/`), `frontend/` (Vite React TS, unit tests `*.test.tsx`, E2E `frontend/e2e/*.spec.ts`), `deploy/`, `docs/api/openapi.yaml`.
@@ -37,12 +37,13 @@ An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, compa
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] Given the provider entry `hubspot`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-097).
 - [ ] Given an environment with the HubSpot app settings, then step 1 for HubSpot offers "Connect with HubSpot" first and "Use an API key instead" (REQ-097).
 - [ ] Given `start` for HubSpot, then the request asks for the four scopes of decision D6 only (REQ-097, REQ-006).
 - [ ] Given an approved sign-in (fake HubSpot), then AIAD stores the tokens encrypted, the Admin returns to step 2, and the test names owners, companies and deals (REQ-097, REQ-068).
 - [ ] Given a HubSpot source with an OAuth access, when the sync runs for longer than 30 minutes (moved clock), then it ends with success (REQ-097).
 - [ ] Given a HubSpot source with an OAuth access, when the agent calls `live_lookup_hubspot`, then the answer is "The source is not available." and no request goes to HubSpot. With an API key access the lookup works as before (REQ-039).
-- [ ] Given step 1 for HubSpot, then the help text names the HubSpot role (REQ-097).
+- [ ] Given step 1 for HubSpot, then the help text names the HubSpot role with the label that the check with the registered app confirmed (REQ-097).
 - [ ] Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-097")`), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines. Each test proves behaviour at the API, the connector contract or the database, not an internal detail.
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, with a short list of the differences to the design system and why.

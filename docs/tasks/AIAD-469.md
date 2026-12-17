@@ -2,7 +2,7 @@
 
 **Story:** AIAD-361 · **Requirement IDs:** REQ-096, REQ-097, REQ-099, REQ-002, REQ-070, REQ-095 · **Labels:** backend · **Estimate:** M
 **Risk:** risk:high — Token revocation at the provider (auth, secrets). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-384, AIAD-468, AIAD-491
+**Depends on:** AIAD-384, AIAD-468, AIAD-491, AIAD-492
 **Branch:** `feat/AIAD-469-oauth-revoke-per-provider` off `development` · **Approx. changed lines:** 350
 **Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. No build task starts before the Tech Lead merges the specification PR.
 

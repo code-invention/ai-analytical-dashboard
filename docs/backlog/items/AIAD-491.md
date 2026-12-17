@@ -25,6 +25,7 @@ Brief: [docs/tasks/AIAD-491.md](../../tasks/AIAD-491.md) · Requirements: REQ-09
 - Given two parallel refreshes of one tenant and one source, then one call goes to the provider, and a refresh of another source of the same tenant does not wait for it (REQ-097).
 - Given a token response with the identity of the approving user, then no stored value and no log line holds it (REQ-077, REQ-070).
 - Given a provider whose three settings are not all set, then `oauth_configured` is false for that source only (REQ-097).
+- Given a provider that is not enabled, when its three settings are set, then `oauth_configured` is false (REQ-097).
 - Given the code of the OAuth module outside `oauth_providers.py`, then it has no provider name, no provider host and no provider-specific branch.
 - End-to-end check: `cd backend && uv run pytest -q tests/admin/test_notion_oauth.py tests/sync tests/db`
 

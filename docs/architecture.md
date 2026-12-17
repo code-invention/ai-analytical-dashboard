@@ -417,7 +417,7 @@ Planned on 2026-12-17 (Tech Lead, main session). Not built. Asana is the fifth s
 **Sync**
 
 - Backfill (REQ-007): for each selected project, `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns all open tasks and the tasks completed in the window.
-- Incremental (REQ-008): for each selected project, `GET /tasks` with `project` and `modified_since`.
+- Incremental (REQ-008): for each selected project, first `GET /projects/{gid}` (one request: a new name, new dates or the archive flag reach the project record), then `GET /tasks` with `project` and `modified_since`.
 - Reconcile (REQ-009): the IDs of the selected projects, and the IDs of the tasks in them. A task that left all selected projects goes. The mass-delete guard applies.
 - Pages: `limit=100` and the `offset` token of Asana. An offset token expires. When Asana refuses a stored token, the connector starts that project again from its first page; the upserts are idempotent.
 - Access test: `GET /workspaces`, then the smallest read of each entity type. `GET /workspaces` proves the access and needs the scope `workspaces:read` only. The test calls no user endpoint, because the sign-in asks for no user scope (`GET /users/me` would return 403). AIAD keeps nothing of the answer.
@@ -445,7 +445,7 @@ Planned on 2026-12-17 (Tech Lead, main session). Not built. The decision record 
 
 **Connection rule (step 1 of the connect dialog)**
 
-1. OAuth first: "Connect with <provider>" is the main action for each source whose provider has OAuth and whose environment has the three app settings (`oauthAvailable` in the overview).
+1. OAuth first: "Connect with <provider>" is the main action for each source whose provider has OAuth, whose sign-in is enabled in the provider table and whose environment has the three app settings (`oauthAvailable` in the overview).
 2. API key second: "Use an API key instead" stays under it (REQ-089).
 3. Guided key for a source without OAuth (MOCO).
 

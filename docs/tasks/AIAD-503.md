@@ -36,6 +36,7 @@ An Admin connects Asana with "Connect with Asana": sign in, approve, done. The A
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
+- [ ] Given the provider entry `asana`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-099).
 - [ ] Given an environment with the Asana app settings, then step 1 for Asana offers "Connect with Asana" first and "Use an API key instead" (REQ-099).
 - [ ] Given `start` for Asana, then the request asks for `workspaces:read`, `projects:read` and `tasks:read` only and uses PKCE with S256 (REQ-099).
 - [ ] Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
