@@ -210,6 +210,21 @@ async def asana_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         yield AsanaConnector(client, workspace_gid=config.workspaceGid, projects=config.projects)
 
 
+@asynccontextmanager
+async def asana_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
+    config = parse_config("asana", setup.config)
+    headers = {"Authorization": f"Bearer {_secret(setup)}"}
+    async with SourceClient(
+        "asana",
+        setup.base_url,
+        setup.budget,
+        headers=headers,
+        on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
+    ) as client:
+        yield AsanaConnector(client, workspace_gid=config.workspaceGid, projects=config.projects)
+
+
 FACTORIES: Mapping[str, ConnectorFactory] = {
     "moco": moco_factory,
     "jira": jira_factory,
