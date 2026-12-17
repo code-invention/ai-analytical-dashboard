@@ -22,17 +22,19 @@ beforeAll(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-type Options = { oauth?: string[]; stored?: string[]; url?: string };
+type Options = { oauth?: string[]; stored?: string[]; url?: string; failedCard?: string };
 
-const card = (source: string, { oauth = [], stored = [] }: Options) =>
+const ENDED = 'The Asana access ended. Connect Asana again.';
+
+const card = (source: string, { oauth = [], stored = [], failedCard }: Options) =>
   ({
     source,
-    status: stored.includes(source) ? 'connected' : 'not_connected',
+    status: failedCard === source ? 'sync_failed' : stored.includes(source) ? 'connected' : 'not_connected',
     accessKind: stored.includes(source) ? 'oauth' : null,
     oauthAvailable: oauth.includes(source),
     paused: false,
     lastSuccessAt: null,
-    lastRun: null,
+    lastRun: failedCard === source ? { status: 'failed', message: ENDED } : null,
     counts: {},
     firstImport: { state: 'none', runAfter: null },
   }) as Connector;
@@ -48,7 +50,7 @@ function setup(options: Options) {
       }
       if (path === '/api/freshness') return Response.json([]);
       if (path === '/api/auth/csrf') return Response.json({ token: 'x' });
-      if (path === '/api/admin/connectors') return Response.json(['moco', 'teamos', 'jira', 'hubspot'].map((s) => card(s, options)));
+      if (path === '/api/admin/connectors') return Response.json(['moco', 'teamos', 'jira', 'asana', 'hubspot'].map((s) => card(s, options)));
       if (/^\/api\/admin\/connectors\/[a-z]+\/test$/.test(path)) {
         tests.push(path);
         return Response.json({ ok: true, failureClass: null, entity: null, message: 'ok', readable: ['companies'] });
@@ -83,8 +85,9 @@ const D2 = 'Sign in with the AIAD service user if your company has one. If not, 
 
 it.each([
   ['Jira', 'jira', 'Jira site address'],
+  ['Asana', 'asana', 'Personal access token'],
   ['HubSpot', 'hubspot', 'Access token'],
-])('[REQ-097] [REQ-089] with the sign-in on, "Connect with %s" comes first and links to the start route of the source', async (name, source, keyLabel) => {
+])('[REQ-097] [REQ-099] [REQ-089] with the sign-in on, "Connect with %s" comes first and links to the start route of the source', async (name, source, keyLabel) => {
   setup({ oauth: [source] });
   const dialog = await open(name);
   const connect = within(dialog).getByRole('link', { name: `Connect with ${name}` });
@@ -103,10 +106,11 @@ it.each([
   expect((await axe(dialog)).violations).toEqual([]);
 });
 
-it('[REQ-089] [REQ-097] with the sign-in off, step 1 for Jira and HubSpot shows the key fields only', async () => {
+it('[REQ-089] [REQ-097] [REQ-099] with the sign-in off, step 1 for Jira, Asana and HubSpot shows the key fields only', async () => {
   setup({});
   for (const [name, keyLabel] of [
     ['Jira', 'Jira site address'],
+    ['Asana', 'Personal access token'],
     ['HubSpot', 'Access token'],
   ]) {
     const dialog = await open(name);
@@ -129,8 +133,9 @@ it('[REQ-100] MOCO has no sign-in, also when the overview marks one', async () =
 
 it.each([
   ['jira', 'stopped', 'Jira', 'You stopped the Jira connection.'],
+  ['asana', 'stopped', 'Asana', 'You stopped the Asana connection.'],
   ['hubspot', 'failed', 'HubSpot', 'The HubSpot connection did not work.'],
-])('[REQ-097] [REQ-076] the return of %s with oauth=%s names the provider, says that AIAD saved nothing, clears the URL and focuses the heading', async (source, value, name, title) => {
+])('[REQ-097] [REQ-099] [REQ-076] the return of %s with oauth=%s names the provider, says that AIAD saved nothing, clears the URL and focuses the heading', async (source, value, name, title) => {
   const { history } = setup({ oauth: [source], url: `/admin/data-sources?connect=${source}&step=1&oauth=${value}` });
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(title)).toBeInTheDocument();
@@ -150,6 +155,18 @@ it('[REQ-097] [REQ-090] the return with step=2 runs the access test of that sour
   expect(tests).toEqual(['/api/admin/connectors/hubspot/test']);
   expect(within(dialog).getByText('Step 2 of 4: Test')).toBeInTheDocument();
   await waitFor(() => expect(history.location.search).toBe(''));
+});
+
+it('[REQ-099] [REQ-090] the return of Asana with step=2 runs the access test of Asana and sends no value', async () => {
+  const { tests } = setup({ oauth: ['asana'], stored: ['asana'], url: '/admin/data-sources?connect=asana&step=2' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(tests).toEqual(['/api/admin/connectors/asana/test']);
+});
+
+it('[REQ-099] the Asana card shows the text of the server when the refresh of the access failed', async () => {
+  setup({ oauth: ['asana'], stored: ['asana'], failedCard: 'asana' });
+  expect(await screen.findByText(ENDED)).toBeInTheDocument();
 });
 
 const OLD_GRANT = 'AIAD saved the new access. HubSpot can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of HubSpot.';
