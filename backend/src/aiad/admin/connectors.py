@@ -23,7 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.admin.access_messages import LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
-from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
+from aiad.admin.sync_overview import (
+    API_TO_INTERNAL,
+    INTERNAL_TO_API,
+    OFFERED_SOURCES,
+    source_overview,
+)
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
@@ -81,7 +86,7 @@ router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
 
 
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
-API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
+API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in OFFERED_SOURCES)
 
 
 def _known_source(source: str) -> str:
@@ -134,7 +139,7 @@ async def list_connectors(
             "paused": paused.get(source, False),
             **overview[source],
         }
-        for source in SOURCE_HOSTS
+        for source in OFFERED_SOURCES
     ]
 
 
@@ -297,6 +302,11 @@ def _form_errors(source: str, body: ConnectBody) -> tuple[list[dict[str, str]], 
         except InvalidBaseUrlError:
             suffix = SOURCE_HOSTS[source][0][1:]
             errors.append({"field": "baseUrl", "message": f"Enter the address as <name>{suffix}."})
+    if source == "asana":
+        # Asana has one fixed host and a token that names its own account.
+        for field, label in (("baseUrl", "an address"), ("account", "an account")):
+            if getattr(body, field) is not None:
+                errors.append({"field": field, "message": f"Asana needs {label}: remove it."})
     if source == "jira" and not _EMAIL.fullmatch((body.account or "").strip()):
         errors.append({"field": "account", "message": "Enter the email of the service user."})
     return errors, base_url
@@ -583,8 +593,10 @@ async def confirm_stopped_reconcile(
 CONFIG_KEYS: dict[str, frozenset[str]] = {
     "jira": frozenset({"projects", "sprintField"}),
     "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
+    "asana": frozenset({"workspaceGid", "projects"}),
 }
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
+_GID = re.compile(r"[0-9]{1,32}")
 
 
 class ConfigBody(BaseModel):
@@ -592,6 +604,7 @@ class ConfigBody(BaseModel):
 
     enabled: bool | None = None
     projects: list[str] | None = Field(None, max_length=500)
+    workspaceGid: str | None = Field(None, max_length=64)  # noqa: N815
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
@@ -609,7 +622,15 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
     if any(value is None for value in values.values()):
         return "A key cannot be null."
     projects = values.get("projects")
-    if projects is not None:
+    if source == "asana":
+        # IDs only: a name never reaches the stored config.
+        if "workspaceGid" in values and not _GID.fullmatch(values["workspaceGid"]):
+            return "The workspace ID must be a string of digits."
+        if projects is not None:
+            if not projects or not all(_GID.fullmatch(gid) for gid in projects):
+                return "Select at least one project. A project ID must be a string of digits."
+            values["projects"] = list(dict.fromkeys(projects))
+    elif projects is not None:
         if any(is_excluded(key) for key in projects):
             return "The TAL project cannot be selected."
         if not all(_PROJECT_KEY.fullmatch(key) for key in projects):
@@ -649,6 +670,16 @@ async def put_config(
     ).scalar_one_or_none()
     # Merge into the stored config: `areas` and `baseUrl` stay as they are.
     stored: dict[str, Any] = dict(row.config) if row else {}
+    if (
+        source == "asana"
+        and stored.get("projects")
+        and "projects" not in new
+        and new.get("workspaceGid", stored.get("workspaceGid")) != stored.get("workspaceGid")
+    ):
+        # The stored projects belong to the old workspace: the sync must not go on reading them.
+        return problem(
+            422, "Invalid config", "Send the projects of the new workspace with it.", path
+        )
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:
@@ -666,10 +697,10 @@ async def put_config(
             set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
         )
     )
-    # Only a confirmed removal of Jira projects lets the reconcile skip the guard for them.
+    # Only a confirmed removal of projects lets the reconcile skip the guard for them.
     deselected = (
         sorted(set(stored.get("projects") or []) - set(new.get("projects") or []))
-        if source == "jira" and body.confirmRemoval and "projects" in new
+        if source in ("jira", "asana") and body.confirmRemoval and "projects" in new
         else []
     )
     if changed:
@@ -882,6 +913,47 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
             for key, name in projects
         ]
     )
+
+
+async def _asana_list(
+    request: Request, context: AdminContext, call: str, what: str, *args: str
+) -> Response:
+    """Read a live list with the stored Asana access; the list is returned, never stored."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "asana")
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
+    try:
+        async with factory(setup) as connector:
+            rows = await getattr(connector, call)(*args)
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("asana_list_failed", what=what, error_type=type(exc).__name__)
+        return problem(502, "Source error", f"The {what} list could not be read.", path)
+    return JSONResponse([{"id": gid, "name": name} for gid, name in rows])
+
+
+@router.get("/asana/workspaces")
+async def list_asana_workspaces(request: Request, context: AdminContext) -> Response:
+    """The workspaces of the Asana account: ID and name (REQ-098)."""
+    return await _asana_list(request, context, "list_workspaces", "workspace")
+
+
+@router.get("/asana/projects")
+async def list_asana_projects(
+    request: Request, context: AdminContext, workspace: str = ""
+) -> Response:
+    """The projects of one workspace that are not archived: ID and name (REQ-098, REQ-091)."""
+    if not _GID.fullmatch(workspace):  # before any request leaves the process
+        return problem(
+            422,
+            "Invalid workspace",
+            "The workspace ID must be a string of digits.",
+            request.url.path,
+        )
+    return await _asana_list(request, context, "list_projects", "project", workspace)
 
 
 @router.get("/teamos/databases")
