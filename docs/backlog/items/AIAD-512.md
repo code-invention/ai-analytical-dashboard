@@ -7,6 +7,7 @@ status: in_review
 labels:
   - devops
   - risk:high
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/438
 ---
 Environment: dev; commit `321d01bd` on `development` (workflow `deploy-dev`, run of 2026-12-17 10:03 UTC)
 
