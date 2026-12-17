@@ -154,6 +154,37 @@ it('[REQ-097] a site with no selection flag removes nothing: no note, and the sa
   expect(calls[0]).toEqual({ key: 'PUT /api/admin/connectors/jira', body: { cloudId: BETA.id } });
 });
 
+it('[REQ-097] "Back" during the save of the site stays on step 1: no test and no connect call follow', async () => {
+  const { calls } = setup({ status: 200, body: [ALPHA, BETA] });
+  // The save waits until the test lets it go.
+  const answer = globalThis.fetch;
+  const keys: string[] = [];
+  let release = () => {};
+  const gate = new Promise<void>((open) => (release = open));
+  let saved: Promise<Response> | undefined;
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+    keys.push(`${init?.method ?? 'GET'} ${path}`);
+    if (init?.method !== 'PUT') return answer(path, init);
+    saved = gate.then(() => answer(path, init));
+    return saved;
+  });
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: ALPHA.url }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Use this site' }));
+  await waitFor(() => expect(saved).toBeDefined());
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+  expect(within(dialog).getByText(/Step 1 of 4/)).toBeInTheDocument();
+  const before = keys.filter((k) => k === 'GET /api/admin/connectors').length;
+  release();
+  await saved;
+  // The page reads the stored config again after the save: from then on, a wrong call would be out.
+  await waitFor(() => expect(keys.filter((k) => k === 'GET /api/admin/connectors').length).toBeGreaterThan(before));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(calls.map((c) => c.key)).toEqual(['PUT /api/admin/connectors/jira']);
+  expect(keys.filter((k) => k.startsWith('POST'))).toEqual([]);
+  expect(within(dialog).getByText(/Step 1 of 4/)).toBeInTheDocument();
+});
+
 it('[REQ-097] "Continue setup" for a sign-in with no stored site shows the site choice first, then the test', async () => {
   const { calls } = setup({ status: 200, body: [ALPHA, BETA] }, undefined, '/admin/data-sources');
   await userEvent.click(await screen.findByRole('button', { name: 'Continue setup of Jira' }));

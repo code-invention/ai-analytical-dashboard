@@ -53,8 +53,16 @@ export function JiraSiteStep({ tenantId, headingRef, onResolved }: Props) {
 
   // The save also makes the site known: the dialog hears of it once.
   const resolved = useRef(false);
+  // "Back" or a close during the save removes this step: the answer of the save must not go on to the test.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const resolve = (url: string) => {
-    if (resolved.current) return;
+    if (resolved.current || !mounted.current) return;
     resolved.current = true;
     onResolved(url);
   };
