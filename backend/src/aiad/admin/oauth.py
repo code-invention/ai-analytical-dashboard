@@ -89,7 +89,7 @@ def _provider(request: Request, api_name: str) -> OAuthProvider | None:
 
 def _not_available(request: Request, api_name: str) -> Response:
     known = next((p for p in PROVIDERS.values() if p.api_name == api_name), None)
-    label = known.source.capitalize() if known else "This"
+    label = known.label if known else "This"
     return problem(
         404, "Not found", f"{label} sign-in is not set up for this environment.", request.url.path
     )
@@ -121,7 +121,7 @@ async def oauth_start(request: Request, context: AdminContext, source: str) -> R
     location = authorize_url(settings, provider.source, state)
     sealed: bytes | None = None
     if key is not None:
-        verifier = secrets.token_urlsafe(48)
+        verifier = secrets.token_urlsafe(32)  # ADR-009 item 5; 43 characters (RFC 7636)
         sealed = seal(
             key, context.tenant_id, _verifier_aad(provider.source), {"code_verifier": verifier}
         )
