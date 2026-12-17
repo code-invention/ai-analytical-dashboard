@@ -3,7 +3,7 @@ key: AIAD-502
 type: task
 title: "External: register the Asana app and set its app secrets in each
   environment (Tech Lead and IT Operations)"
-status: backlog
+status: done
 parent: AIAD-489
 labels:
   - devops
@@ -28,3 +28,5 @@ Brief: [docs/tasks/AIAD-502.md](../../tasks/AIAD-502.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (orchestrator): 2026-12-17: IT Operations added the ASANA_OAUTH lines to .env on Dev. The compose.yaml on the VM does not name them yet, so the containers do not get them until IT Operations copies the new file.
+- 2026-12-17 (orchestrator): The settings are on Dev and the Tech Lead signed in with the registered app.
+- 2026-12-17 (orchestrator): backlog -> done

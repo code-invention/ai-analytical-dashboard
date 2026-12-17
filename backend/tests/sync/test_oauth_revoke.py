@@ -133,15 +133,25 @@ async def test_req096_a_network_error_is_the_class_unreachable_with_no_token_in_
 # --- remove ---
 
 
-@pytest.mark.req("REQ-096")
-@pytest.mark.req("REQ-002")
-@pytest.mark.parametrize("source", ["notion", "asana"])
-async def test_req096_a_remove_revokes_the_access_token_of_a_provider_with_a_revoke_call(
-    source: str,
+@pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-099")
+@pytest.mark.parametrize(("source", "token"), [("notion", ACCESS), ("asana", REFRESH)])
+async def test_req095_remove_sends_the_token_that_the_provider_accepts(
+    source: str, token: str
 ) -> None:
     client, seen, _ = _client(source)
-    assert await revoke_stored(client, OLD, _no_refresh) == "revoked"
-    assert [_token_of(r) for r in seen] == [ACCESS]
+    assert await revoke_stored(PROVIDERS[source], client, OLD, _no_refresh) == "revoked"
+    assert [_token_of(r) for r in seen] == [token]
+
+
+@pytest.mark.req("REQ-099")
+@pytest.mark.parametrize("status", [400, 401])
+async def test_req099_a_refused_asana_refresh_token_is_a_failed_revoke_with_no_refresh(
+    status: int,
+) -> None:
+    client, seen, _ = _client("asana", lambda _: httpx.Response(status))
+    assert await revoke_stored(PROVIDERS["asana"], client, OLD, _no_refresh) == "failed"
+    assert len(seen) == 1
 
 
 @pytest.mark.req("REQ-095")
@@ -156,7 +166,7 @@ async def test_req095_a_failed_revoke_is_a_result_and_the_log_holds_the_class_on
 
     client, _, _ = _client("notion", respond)
     with structlog.testing.capture_logs() as logs:
-        result = await revoke_stored(client, OLD, _no_refresh)
+        result = await revoke_stored(PROVIDERS["notion"], client, OLD, _no_refresh)
     assert result == "failed"
     assert [(e["event"], e["result"]) for e in logs] == [("oauth_revoke", "unreachable")]
     assert not any(t in repr(logs) for t in TOKENS)
@@ -174,7 +184,7 @@ async def test_req096_a_401_refreshes_once_and_revokes_again_with_the_new_token(
         refused.append(token)
         return ACCESS_2
 
-    assert await revoke_stored(client, OLD, refresh) == "revoked"
+    assert await revoke_stored(PROVIDERS["notion"], client, OLD, refresh) == "revoked"
     assert refused == [ACCESS]
     assert [_token_of(r) for r in seen] == [ACCESS, ACCESS_2]
 
@@ -188,7 +198,7 @@ async def test_req096_a_second_401_does_not_refresh_again() -> None:
         calls.append(token)
         return ACCESS_2
 
-    assert await revoke_stored(client, OLD, refresh) == "failed"
+    assert await revoke_stored(PROVIDERS["notion"], client, OLD, refresh) == "failed"
     assert len(calls) == 1 and len(seen) == 2
 
 
@@ -199,7 +209,7 @@ async def test_req096_a_refresh_with_invalid_grant_sends_no_second_revoke() -> N
     async def ended(_: str) -> str:
         raise SourceAccessEnded("the refresh token ended")
 
-    assert await revoke_stored(client, OLD, ended) == "ended"
+    assert await revoke_stored(PROVIDERS["notion"], client, OLD, ended) == "ended"
     assert len(seen) == 1
 
 
@@ -213,7 +223,7 @@ async def test_req095_a_refresh_that_fails_otherwise_is_a_failed_revoke_with_the
         raise OAuthError("unreachable")
 
     with structlog.testing.capture_logs() as logs:
-        assert await revoke_stored(client, OLD, down) == "failed"
+        assert await revoke_stored(PROVIDERS["notion"], client, OLD, down) == "failed"
     assert logs[-1]["result"] == "OAuthError"
 
 

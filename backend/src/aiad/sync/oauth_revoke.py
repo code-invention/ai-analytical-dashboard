@@ -22,18 +22,21 @@ RevokeResult = Literal["revoked", "ended", "failed", "not_revoked"]
 
 
 async def revoke_stored(
+    provider: OAuthProvider,
     client: OAuthClient,
     stored: Mapping[str, str],
     refresh: Callable[[str], Awaitable[str]],
 ) -> RevokeResult:
-    """Revoke the access token. After a 401, refresh once (`refresh` gives the new token)."""
+    """Revoke the token that the provider takes. After a 401 on an access token, refresh once
+    (`refresh` gives the new token). A refused refresh token cannot refresh."""
     source = client.source
-    token = stored["access_token"]
+    token = stored[provider.revoke_token]
+    can_refresh = provider.revoke_token == "access_token"  # noqa: S105 - a name
     for attempt in (1, 2):
         try:
             await client.revoke(token)
         except OAuthError as exc:
-            if exc.failure != "unauthorized" or attempt == 2:
+            if exc.failure != "unauthorized" or attempt == 2 or not can_refresh:
                 log.warning("oauth_revoke", source=source, result=exc.failure)
                 return "failed"
             try:
