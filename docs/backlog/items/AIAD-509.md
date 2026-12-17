@@ -2,7 +2,7 @@
 key: AIAD-509
 type: task
 title: "MOCO guided key: account name, three steps and a button that opens MOCO"
-status: in_review
+status: done
 parent: AIAD-490
 labels:
   - frontend
@@ -34,3 +34,4 @@ Brief: [docs/tasks/AIAD-509.md](../../tasks/AIAD-509.md) · Requirements: REQ-10
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
