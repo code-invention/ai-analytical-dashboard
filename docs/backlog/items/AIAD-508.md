@@ -8,6 +8,7 @@ labels:
   - frontend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/436
 ---
 ## Goal
 An Admin connects Jira with "Connect with Jira": sign in, approve the site, done. When the access covers two or more sites, step 2 asks for the site first. The Admin types no site address, no email and no token.
