@@ -255,6 +255,9 @@ function PagesPalette({ user, onClose }: { user: Me; onClose: () => void }) {
   return <Palette items={pages} text={text} onText={setText} onClose={onClose} />;
 }
 
+// An open modal: a native dialog (this search too) or a dialog box that marks itself as modal.
+const MODAL = 'dialog[open], [role="dialog"][aria-modal="true"]';
+
 // The search of the top bar: Ctrl K (or the button) opens a list of pages, dashboards and clients to jump to.
 export function CommandPalette({ user }: { user: Me }) {
   const [open, setOpen] = useState(false);
@@ -264,7 +267,8 @@ export function CommandPalette({ user }: { user: Me }) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen(true);
+        // Not over another modal: on close, the focus would go to the Search button behind that modal.
+        if (!document.querySelector(MODAL)) setOpen(true);
       }
     };
     document.addEventListener('keydown', onKey);
