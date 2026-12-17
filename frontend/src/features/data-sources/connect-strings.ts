@@ -11,13 +11,13 @@ interface FieldText {
 const fields: Record<SourceId, Partial<Record<FieldName, FieldText>>> = {
   moco: {
     baseUrl: {
-      label: 'MOCO address',
-      help: 'The address you use to sign in to MOCO.',
-      example: 'Example: example.mocoapp.com',
+      label: 'Account name',
+      help: 'The first part of the address you use to sign in to MOCO.',
+      example: 'Example: example',
     },
     secret: {
       label: 'API key',
-      help: 'In MOCO, open Profile, then Integrations. Use an account API key with read-only access.',
+      help: 'Use a key with read-only access.',
       example: 'Paste the key. AIAD hides it.',
     },
   },
@@ -69,9 +69,20 @@ export const connectStrings = {
   required: (label: string) => `Enter the ${label.toLowerCase()}.`,
   badAddress: (source: SourceId) =>
     source === 'moco'
-      ? 'Enter the address in this form: name.mocoapp.com.'
+      ? 'Enter the account name only. Use letters, numbers and hyphens.'
       : 'Enter the address in this form: name.atlassian.net.',
   badEmail: 'Enter a valid email address.',
+  // MOCO has no sign-in for other apps: three steps show where the key is (REQ-100).
+  mocoStepsTitle: 'How to get the API key',
+  mocoSteps: [
+    'Open "Settings > Extensions > API & Webhooks" in MOCO.',
+    'Create an account API key with read-only access.',
+    'Paste the key in the field below.',
+  ],
+  openMoco: 'Open MOCO',
+  openMocoLabel: 'Open MOCO (new tab)',
+  openMocoHelp: 'MOCO opens in a new tab.',
+  openMocoOff: 'Enter the account name first.',
   notionConnect: 'Connect with Notion',
   notionHelp: 'You sign in to Notion. You select only the pages that AIAD needs. AIAD reads them and changes nothing.',
   notionOff: 'Notion sign-in is not set up for this environment. Use an API key instead.',

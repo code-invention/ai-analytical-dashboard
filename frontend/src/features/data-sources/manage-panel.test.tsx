@@ -154,7 +154,7 @@ it('[REQ-095] "Replace access" with a failing key keeps the old access and shows
   const { dialog } = await open('MOCO');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Replace access' }));
   const connect = await screen.findByRole('dialog', { name: /Connect MOCO/ });
-  await userEvent.type(within(connect).getByLabelText('MOCO address'), 'example.mocoapp.com');
+  await userEvent.type(within(connect).getByLabelText('Account name'), 'example');
   await userEvent.type(within(connect).getByLabelText('API key'), 'new-key');
   await userEvent.click(within(connect).getByRole('button', { name: 'Next' }));
   expect(await within(connect).findByText('MOCO rejected the key.')).toBeInTheDocument();
