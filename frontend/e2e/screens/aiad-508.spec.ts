@@ -98,18 +98,24 @@ for (const [label, viewport] of sizes) {
   });
 }
 
-test('[REQ-097] [REQ-089] step 1 for Jira shows the Atlassian note under the text of decision D2', async ({ page, browserName }) => {
-  await page.route('**/api/me', (r) => r.fulfill({ json: me }));
-  await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
-  await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
-  await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
-  await page.route('**/api/admin/connectors', (r) => r.fulfill({ json: [{ ...jira(), status: 'not_connected', accessKind: null }] }));
-  await page.goto('/admin/data-sources');
-  await page.getByRole('button', { name: 'Connect Jira' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('The Atlassian approval page says that Atlassian did not review the app.')).toBeVisible();
-  if (browserName === 'chromium') await checkAxe(page);
-  if (process.env.UPDATE_SCREENS === '1' && browserName === 'chromium') {
-    await dialog.screenshot({ path: '../docs/design/screens/aiad-508/step1-jira-1280.png' });
-  }
-});
+for (const [label, viewport] of sizes) {
+  test.describe(`step 1 at ${label}`, () => {
+    test.use({ viewport, deviceScaleFactor: label === '200pct' ? 2 : 1 });
+
+    test(`[REQ-097] [REQ-089] step 1 for Jira shows the Atlassian note under the text of decision D2 at ${label}`, async ({ page, browserName }) => {
+      await page.route('**/api/me', (r) => r.fulfill({ json: me }));
+      await page.route('**/api/freshness', (r) => r.fulfill({ json: [] }));
+      await page.route('**/api/auth/csrf', (r) => r.fulfill({ json: { token: 'x' } }));
+      await page.route('**/api/admin/prebuilt-dashboards', (r) => r.fulfill({ json: { state: 'none' } }));
+      await page.route('**/api/admin/connectors', (r) => r.fulfill({ json: [{ ...jira(), status: 'not_connected', accessKind: null }] }));
+      await page.goto('/admin/data-sources');
+      await page.getByRole('button', { name: 'Connect Jira' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('The Atlassian approval page says that Atlassian did not review the app.')).toBeVisible();
+      if (browserName === 'chromium') await checkAxe(page);
+      if (process.env.UPDATE_SCREENS === '1' && browserName === 'chromium') {
+        await dialog.screenshot({ path: `../docs/design/screens/aiad-508/step1-jira-${label}.png` });
+      }
+    });
+  });
+}
