@@ -20,4 +20,4 @@
 - [ ] Given a stored Notion sign-in, then the revoke call gets the access token, and a 401 refreshes once, as before.
 - [ ] Given a refused Asana refresh token, then AIAD sends no second call, and the page says where to remove the connection.
 - [ ] Coverage ≥ 80% on the changed lines; lint, types and CI green.
-- [ ] After the merge, on Dev: "Remove access" for Asana shows no warning, and AIAD is no longer in the app list of the Asana account. The result goes into the AIAD-503 log.
+- [ ] After the merge, on Dev: "Remove access" for Asana shows no warning, and AIAD is no longer under "Authorized integrations" in the Asana settings. The result goes into the AIAD-503 log.

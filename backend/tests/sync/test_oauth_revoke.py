@@ -133,7 +133,9 @@ async def test_req096_a_network_error_is_the_class_unreachable_with_no_token_in_
 # --- remove ---
 
 
+@pytest.mark.req("REQ-002")
 @pytest.mark.req("REQ-095")
+@pytest.mark.req("REQ-096")
 @pytest.mark.req("REQ-099")
 @pytest.mark.parametrize(("source", "token"), [("notion", ACCESS), ("asana", REFRESH)])
 async def test_req095_remove_sends_the_token_that_the_provider_accepts(
@@ -150,8 +152,10 @@ async def test_req099_a_refused_asana_refresh_token_is_a_failed_revoke_with_no_r
     status: int,
 ) -> None:
     client, seen, _ = _client("asana", lambda _: httpx.Response(status))
-    assert await revoke_stored(PROVIDERS["asana"], client, OLD, _no_refresh) == "failed"
-    assert len(seen) == 1
+    result = await revoke_stored(PROVIDERS["asana"], client, OLD, _no_refresh)
+    assert (result, len(seen)) == ("failed", 1)
+    warning = removal_warning(PROVIDERS["asana"], result)
+    assert warning and "in Asana under Settings, then Integrations" in warning
 
 
 @pytest.mark.req("REQ-095")

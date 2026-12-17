@@ -69,7 +69,7 @@ PROVIDERS: Mapping[str, OAuthProvider] = {
             revoke_url="https://app.asana.com/-/oauth_revoke",
             revoke_token="refresh_token",  # noqa: S106 - a name
             label="Asana",
-            connection_place="in Asana under My settings, then Apps",
+            connection_place="in Asana under Settings, then Integrations",
             # Open for the check with the registered app on Dev (AIAD-503); False again if it fails.
             enabled=True,
         ),
