@@ -24,6 +24,8 @@ An Admin stores the access on the Data sources page (connect dialog). The dialog
 - **MOCO:** `secret` is the API key. The worker sends `Authorization: Token token=<secret>`.
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
 - **TeamOS (Notion):** `secret` is the integration token. The worker sends `Authorization: Bearer <secret>` and `Notion-Version`.
+- **Asana:** `secret` is a personal access token. The worker sends `Authorization: Bearer <secret>`. The token has all the rights of its user, so use the AIAD service user.
+- **Sign-in access (`kind = 'oauth'`):** the dialog does not call `connect`. The callback of the sign-in stores the access token, the refresh token and the expiry time, encrypted in the same table. See "Sign-in connections" below.
 
 ## Failed-sync alert mail (AIAD-209)
 
@@ -42,6 +44,74 @@ An Admin manages a source with three calls. Each writes one audit row without a 
 - While a source is paused, `POST .../sync` and `POST .../reconcile/confirm` answer 409, a filter save queues no reconcile (`reconcileQueued: false`), and the TeamOS page indexing job ends without a Notion request. That job is not retried and is not shown as failed. A paused TeamOS source still removes the chunks of deleted and excluded pages. Its reconcile still purges the excluded pages from local data. Neither step sends a source request (REQ-057, REQ-077).
 - `PUT /api/admin/connectors/{source}` rejects `paused` with 422.
 - To find paused sources, read `paused` in `GET /api/admin/connectors`.
+
+## Sign-in connections: provider apps and settings (AIAD-510)
+
+An Admin can connect a source with a sign-in ("Connect with <provider>"). Code Invention owns one app at each provider. Design: `docs/architecture.md`, section 5.4, and ADR-009 Amendment 2026-12-17. Code: `docs/technical/connectors.md`, section 7.
+
+### State on 2026-12-17
+
+| Provider | App of Code Invention | Sign-in in AIAD |
+| --- | --- | --- |
+| Notion (TeamOS) | Registered (ADR-009, item 1) | Open |
+| Asana | Not registered (AIAD-502) | Built, closed in code |
+| Atlassian (Jira) | Not registered (AIAD-506) | Built, closed in code |
+| HubSpot | Not registered (AIAD-504) | Built, closed in code |
+
+"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-503, AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
+
+### Register an app (Tech Lead)
+
+| Provider | Where | Values |
+| --- | --- | --- |
+| Asana | Asana developer console | Scopes `workspaces:read`, `projects:read`, `tasks:read`. Distribution "Any workspace". |
+| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Scopes `read:jira-work`, `read:jira-user`, `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`, `offline_access`. Sharing enabled. |
+| HubSpot | HubSpot developer platform, OAuth | Scopes `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Private distribution (decision D3, OQ-58). |
+
+- Register one redirect URL for each environment: `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`.
+- If a provider allows only one redirect URL for an app, register one app for each environment.
+- These values come from the documentation of each provider. No registered app confirmed them yet. The provider task confirms them and records the result in its PR.
+
+### The nine settings (IT Operations)
+
+Each provider has three settings in the stack `.env`:
+
+| Provider | Client ID | Client secret (S) | Redirect URI |
+| --- | --- | --- | --- |
+| Asana | `ASANA_OAUTH_CLIENT_ID` | `ASANA_OAUTH_CLIENT_SECRET` | `ASANA_OAUTH_REDIRECT_URI` |
+| Jira | `JIRA_OAUTH_CLIENT_ID` | `JIRA_OAUTH_CLIENT_SECRET` | `JIRA_OAUTH_REDIRECT_URI` |
+| HubSpot | `HUBSPOT_OAUTH_CLIENT_ID` | `HUBSPOT_OAUTH_CLIENT_SECRET` | `HUBSPOT_OAUTH_REDIRECT_URI` |
+
+- `deploy/compose.yaml` passes the nine settings to `api` and `worker`. The two services need them: the worker refreshes a token with the client secret.
+- The redirect URI must be the same as the URL that is registered at the provider.
+- A client secret lives in `.env` only (`runbook/deploy.md`, section 8). Do not write it in a ticket, a log or a prompt.
+- After a change, create `api` and `worker` again with the deployed SHA (`runbook/README.md`, "How to run a `docker compose` command on the VM").
+- A provider that does not have all three settings has no sign-in. Its routes answer 404.
+- Check: `GET /api/admin/connectors` as an Admin shows `oauthAvailable: true` for the source. This needs the three settings and an enabled provider.
+- A person adds the nine names to `deploy/.env.example`. A permission rule keeps that file from the agents.
+
+### An access that ended
+
+A sign-in access ends when the provider refuses to refresh it. Possible causes: a person removed the AIAD connection at the provider, the account that signed in lost its access, or the refresh token expired.
+
+- The sync run fails with the error class `SourceAccessEnded`. IT Operations gets the failed-sync mail (`runbook/alerts.md`, section 2).
+- The card of the source shows "Sync failed" and the text "The <provider> access ended. Connect <source> again."
+- Response: the Admin selects "Manage", then "Replace access", and signs in again. No operator command is necessary. The stored records stay.
+
+### Jira: 90 days without use
+
+An Atlassian refresh token ends after 90 days without use (documentation of Atlassian; not confirmed with a registered app). AIAD uses the token at each sync, so a source that runs keeps its access. A Jira source that stays paused for more than 90 days loses its access. The Admin then connects again. Tell the Admin before a long pause.
+
+### Remove access and replace access
+
+- "Remove access" deletes the stored access. For a sign-in access, AIAD also calls the revoke URL of the provider when the provider table has one (Notion, Asana).
+- Jira and HubSpot have no revoke call in the table yet. The Admin removes the AIAD connection in the settings of the provider. The page shows a text with the place.
+- The page shows the same kind of text when a revoke call fails, and when a new access replaced an old sign-in that AIAD could not end.
+- The log line `oauth_revoke` holds the source and the result only (`revoked`, `ended`, `failed` or `not_revoked`).
+
+### HubSpot: allow-list at onboarding
+
+The HubSpot app uses private distribution (decision D3). Code Invention adds the HubSpot account ID of each tenant to the allow-list of the app before the Admin signs in (`runbook/onboarding.md`). The limit is 10 accounts.
 
 ## Worker start-up settings (AIAD-276)
 
