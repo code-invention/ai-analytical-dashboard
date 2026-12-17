@@ -1,6 +1,7 @@
 """Nightly reconciliation (AIAD-154, REQ-009, REQ-010, REQ-057, REQ-075). Synthetic data only."""
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import asynccontextmanager
@@ -8,6 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+import respx
 import structlog.testing
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -888,3 +890,159 @@ async def test_req009_the_handler_reads_the_deselected_projects_of_the_job_paylo
     _seed_project(migrated_url, "CCC", 8)
     await handler(AsyncMock(), _job({"source": "jira", "deselectedProjects": "CCC"}))
     assert _runs_of(migrated_url, "jira")[-1] == "failed:MassDeleteStopped"
+
+
+def _asana_task(url: str, gid: str, *projects: str) -> None:
+    sql = (
+        "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash,"
+        " synced_at) VALUES (:t, 'asana', 'task', :i, CAST(:p AS jsonb), 'h',"
+        " now() - interval '1 hour')"
+    )
+    _exec(url, sql, t=T, i=gid, p=json.dumps({"project_gids": list(projects)}))
+
+
+def _seed_asana_project(url: str, gid: str, *tasks: str) -> None:
+    """A synthetic Asana project in raw and core, with raw tasks that list only this project."""
+    sql = (
+        "INSERT INTO core.project (tenant_id, source, source_id, name) VALUES (:t, 'asana', :g, :g)"
+    )
+    _exec(url, sql, t=T, g=gid)
+    _raw(url, "asana", "project", gid)
+    for task in tasks:
+        _asana_task(url, task, gid)
+
+
+def _asana_listing(projects: set[str], tasks: set[str]) -> Listing:
+    return Listing("asana", ("project", "task"), {"project": projects, "task": tasks})
+
+
+def _core_asana(url: str) -> list[str]:
+    sql = "SELECT source_id FROM core.project WHERE tenant_id = :t AND source = 'asana' ORDER BY 1"
+    return _col(url, sql, t=T)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_asana_a_task_that_left_every_selected_project_or_was_deleted_is_removed(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_asana_project(migrated_url, "1001", "t1", "t2", "t3")
+    # t2 left the selection, t3 was deleted in Asana: neither is in the listing any more.
+    await _reconcile(worker_engine, "asana", _asana_listing({"1001"}, {"t1"}))
+    assert _raw_ids(migrated_url, "asana", "task") == ["t1"]
+    assert _raw_ids(migrated_url, "asana", "project") == ["1001"]
+    assert _core_asana(migrated_url) == ["1001"]
+    assert _runs_of(migrated_url, "asana") == ["success:"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-017")
+async def test_req009_asana_a_deselected_project_leaves_raw_and_core_with_its_own_tasks(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_asana_project(migrated_url, "1001", "t1")
+    _seed_asana_project(migrated_url, "1002", "t2")
+    _asana_task(migrated_url, "t3", "1001", "1002")  # in both: the selected project keeps it
+    registry = "00000000-0000-0000-0000-0000000000aa"
+    _exec(
+        migrated_url,
+        "INSERT INTO core.source_ref (tenant_id, entity_type, entity_id, source, source_id)"
+        " VALUES (:t, 'project', :r, 'asana', '1002');"
+        "INSERT INTO core.link_suggestion (tenant_id, entity_type, entity_id, source, source_id,"
+        " confidence, reason) VALUES (:t, 'project', :r, 'asana', '1002', 0.9, 'Synthetic')",
+        t=T,
+        r=registry,
+    )
+    await _reconcile(worker_engine, "asana", _asana_listing({"1001"}, {"t1", "t3"}))
+    assert _raw_ids(migrated_url, "asana", "project") == ["1001"]
+    assert _core_asana(migrated_url) == ["1001"]
+    assert _raw_ids(migrated_url, "asana", "task") == ["t1", "t3"]
+    for table in ("source_ref", "link_suggestion"):
+        sql = f"SELECT count(*) FROM core.{table} WHERE tenant_id = :t"  # noqa: S608
+        assert _col(migrated_url, sql, t=T) == [0]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-058")
+async def test_req009_asana_the_guard_stops_a_large_loss_and_records_the_counts(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    ids = _ids("t", 30)
+    _seed_asana_project(migrated_url, "1001", *ids)
+    await _stopped(worker_engine, "asana", _asana_listing({"1001"}, set(ids[9:])))
+    assert len(_raw_ids(migrated_url, "asana", "task")) == 30
+    assert _core_asana(migrated_url) == ["1001"]
+    assert _runs_of(migrated_url, "asana") == ["failed:MassDeleteStopped"]
+    counts = "SELECT counts FROM app.sync_run WHERE tenant_id = :t AND source = 'asana'"
+    (found,) = _col(migrated_url, counts, t=T)
+    assert found["task"] == {"stored": 30, "toDelete": 9, "deleted": 0}
+    assert found["project"] == {"stored": 1, "toDelete": 0, "deleted": 0}
+
+
+def _seed_deselect(url: str) -> list[str]:
+    _seed_asana_project(url, "1001", *_ids("d", 10))  # deselected, 10 tasks only in it
+    kept = _ids("k", 12)
+    _seed_asana_project(url, "1002", *kept)
+    _asana_task(url, "both", "1001", "1002")
+    return [*kept, "both"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_asana_a_confirmed_deselect_skips_the_guard_for_its_rows_only_with_the_payload(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    kept = _seed_deselect(migrated_url)
+    listing = _asana_listing({"1002"}, set(kept))
+    handler = make_reconcile_handler(worker_engine, opened(listing), 20)
+    await handler(AsyncMock(), _job({"source": "asana"}))
+    assert _runs_of(migrated_url, "asana") == ["failed:MassDeleteStopped"]
+    assert len(_raw_ids(migrated_url, "asana", "task")) == 23
+    await handler(AsyncMock(), _job({"source": "asana", "deselectedProjects": ["1001"]}))
+    assert _runs_of(migrated_url, "asana")[-1] == "success:"
+    assert _raw_ids(migrated_url, "asana", "task") == sorted(kept)
+    assert _raw_ids(migrated_url, "asana", "project") == ["1002"]
+    assert _core_asana(migrated_url) == ["1002"]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_asana_a_confirmed_deselect_does_not_hide_a_loss_in_a_selected_project(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    kept = _seed_deselect(migrated_url)
+    # Besides the deselected project, 8 of the 13 tasks of the selected one are gone.
+    listing = _asana_listing({"1002"}, set(kept[8:]))
+    await _stopped(worker_engine, "asana", listing, deselected_projects=frozenset({"1001"}))
+    assert len(_raw_ids(migrated_url, "asana", "task")) == 23
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-098")
+async def test_req009_asana_a_project_that_is_gone_goes_with_its_tasks_and_the_others_stay(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    from connectors.asana.test_asana_reconcile import GoneAsana
+    from connectors.asana.test_asana_sync import BASE, P1, P2
+
+    fake = GoneAsana({P1: 3, P2: 3})
+    fake.gone = {P2: 404}
+    _seed_asana_project(migrated_url, P1, *(f"{P1}{n:04d}" for n in range(3)))
+    _seed_asana_project(migrated_url, P2, *(f"{P2}{n:04d}" for n in range(3)))
+    with respx.mock(base_url=BASE) as router:
+        fake.calls.install(router)
+        await run_reconcile(
+            worker_engine, T, "asana", opened(fake.connector([P1, P2])), max_delete_percent=100
+        )
+    assert _raw_ids(migrated_url, "asana", "project") == [P1]
+    assert _core_asana(migrated_url) == [P1]
+    assert _raw_ids(migrated_url, "asana", "task") == [f"{P1}{n:04d}" for n in range(3)]

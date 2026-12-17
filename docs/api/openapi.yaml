@@ -966,12 +966,13 @@ paths:
                 projects:
                   type: array
                   items: { type: string }
-                  description: "Jira only: the selected project keys. TAL is never accepted (REQ-004)."
+                  description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
+                workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
-                confirmRemoval: { type: boolean, default: false, description: "Jira only: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
+                confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
@@ -987,7 +988,7 @@ paths:
                 properties:
                   reconcileQueued: { type: boolean }
         "404": { description: Unknown source }
-        "422": { description: 'A key is invalid for this source, or a project key is TAL or malformed' }
+        "422": { description: 'A key is invalid for this source, a project key is TAL or malformed, or an Asana ID is not a string of digits or the Asana project list is empty' }
   /api/admin/connectors/{source}/credentials:
     parameters: [{ $ref: "#/components/parameters/Source" }]
     delete:
@@ -1058,9 +1059,9 @@ paths:
             schema:
               type: object
               properties:
-                baseUrl: { type: string, description: "MOCO <name>.mocoapp.com, Jira <name>.atlassian.net; ignored for TeamOS and HubSpot." }
+                baseUrl: { type: string, description: "MOCO <name>.mocoapp.com, Jira <name>.atlassian.net; ignored for TeamOS and HubSpot; 422 for Asana." }
                 secret: { type: string, writeOnly: true }
-                account: { type: string, description: "Jira: the email of the service user." }
+                account: { type: string, description: "Jira: the email of the service user; 422 for Asana (the token only)." }
               required: [secret]
       responses:
         "200":
@@ -1274,6 +1275,37 @@ paths:
                     selected: { type: boolean }
                     selectable: { type: boolean }
         "409": { description: 'No credentials saved for Jira, or the stored Jira config is invalid' }
+        "502": { description: The project list could not be read }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
+  /api/admin/connectors/asana/workspaces:
+    get:
+      tags: [admin-connectors]
+      summary: Asana workspaces of the stored access, read live and not stored (REQ-098)
+      responses:
+        "200":
+          description: Workspaces
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AsanaList" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: No credentials saved for Asana }
+        "502": { description: The workspace list could not be read }
+        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
+  /api/admin/connectors/asana/projects:
+    get:
+      tags: [admin-connectors]
+      summary: Projects of one Asana workspace that are not archived, read live and not stored (REQ-098, REQ-091)
+      parameters:
+        - { name: workspace, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,32}$" }, description: The workspace ID }
+      responses:
+        "200":
+          description: Projects
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AsanaList" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: No credentials saved for Asana }
+        "422": { description: 'The workspace is not a string of digits; no request left the process' }
         "502": { description: The project list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/teamos/databases:
@@ -2021,9 +2053,17 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+    AsanaList:
+      type: array
+      items:
+        type: object
+        required: [id, name]
+        properties:
+          id: { type: string, description: A string of digits }
+          name: { type: string }
     SourceName:
       type: string
-      enum: [moco, jira, teamos, hubspot, claude, github]
+      enum: [moco, jira, teamos, hubspot, asana, claude, github]
     WebhookSource:
       type: string
       description: Sources that can send webhooks (REQ-014, REQ-015).

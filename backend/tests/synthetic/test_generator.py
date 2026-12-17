@@ -227,3 +227,27 @@ async def test_req069_a_reseed_refreshes_the_planted_chunk_and_then_changes_noth
         assert (await session.execute(read)).scalar_one() == planted
         rows = generate(tenants[2], 3)
         assert await refresh_planted_chunk(session, tenants[2], rows) == 0
+
+
+@pytest.mark.req("REQ-098")
+def test_req098_asana_projects_and_tasks_have_invented_names_and_allow_listed_fields() -> None:
+    from aiad.connectors.asana.mapping import ALLOWLISTS
+
+    rows = generate("tenant-a", 6, "small", with_never_store=True)
+    projects = [p for p in rows["project"] if p["source"] == "asana"]
+    raw = [r for r in rows["record"] if r["source"] == "asana"]
+    assert len(projects) == SCALES["small"].asana_projects
+    # Tasks stay in raw: no Asana row in issue, sprint or task.
+    other = [r for table in ("issue", "sprint", "task") for r in rows[table]]
+    assert all(r["source"] != "asana" for r in other)
+    assert all(p["name"].startswith("Synthetic Asana Project ") for p in projects)
+    assert {r["entity"] for r in raw} == {"project", "task"}
+    by_entity = {e: [r for r in raw if r["entity"] == e] for e in ("project", "task")}
+    assert len(by_entity["project"]) == len(projects)
+    selected = {p["source_id"] for p in projects}
+    for record in by_entity["task"]:
+        assert set(record["payload"]["project_gids"]) <= selected
+        assert len(record["payload"]["section_names"]) == len(record["payload"]["project_gids"])
+    for entity, records in by_entity.items():
+        allowed = ALLOWLISTS[entity] | set(NEVER_STORE_KEYS)
+        assert all(set(r["payload"]) <= allowed for r in records)

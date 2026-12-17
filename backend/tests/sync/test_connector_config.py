@@ -2,7 +2,13 @@ from typing import Any
 
 import pytest
 
-from aiad.sync.connector_config import JiraConfig, MocoConfig, TeamOsConfig, parse_config
+from aiad.sync.connector_config import (
+    AsanaConfig,
+    JiraConfig,
+    MocoConfig,
+    TeamOsConfig,
+    parse_config,
+)
 
 pytestmark = pytest.mark.req("REQ-010")
 
@@ -47,3 +53,30 @@ def test_req010_moco_delegates_areas() -> None:
 def test_req010_unknown_source_raises() -> None:
     with pytest.raises(ValueError):
         parse_config("hubspot", {})
+
+
+@pytest.mark.req("REQ-098")
+def test_req098_asana_accepts_workspace_and_projects_as_digit_strings() -> None:
+    config = parse_config("asana", {"workspaceGid": "123", "projects": ["1", "22"]})
+    assert isinstance(config, AsanaConfig)
+    assert (config.workspaceGid, config.projects) == ("123", ["1", "22"])
+    assert parse_config("asana", {}).projects == []
+
+
+@pytest.mark.req("REQ-098")
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"workspaceGid": 123},
+        {"workspaceGid": "12a"},
+        {"workspaceGid": ""},
+        {"workspaceGid": "12\n"},
+        {"projects": "1"},
+        {"projects": [1]},
+        {"projects": ["1", "x"]},
+        {"projects": [""]},
+    ],
+)
+def test_req098_asana_rejects_every_other_form(raw: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="invalid asana config"):
+        parse_config("asana", raw)

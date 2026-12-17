@@ -2,12 +2,13 @@
 key: AIAD-496
 type: task
 title: "Asana connector: backfill and incremental sync of projects and tasks"
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 The Asana connector imports the selected projects and their tasks into `raw.record` and keeps them current: a first import of 24 months with resume, and an hourly sync of the changes.
@@ -33,3 +34,6 @@ Brief: [docs/tasks/AIAD-496.md](../../tasks/AIAD-496.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done

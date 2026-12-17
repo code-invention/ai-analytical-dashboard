@@ -2,12 +2,13 @@
 key: AIAD-495
 type: task
 title: "Asana connector: contract, field allow-list and access test"
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 The Asana connector exists on the connector contract: it describes its two entities with the field allow-list, it tests an access, and it stores no field outside the allow-list. The Admin API does not offer Asana yet.
@@ -32,3 +33,6 @@ Brief: [docs/tasks/AIAD-495.md](../../tasks/AIAD-495.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
