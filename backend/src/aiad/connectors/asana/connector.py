@@ -14,9 +14,11 @@ its first page, and the idempotent upsert absorbs the overlap. A backfill reads 
 `completed_since` = 24 months ago (every open task and each task completed in the window); an
 incremental run reads the project again first, then its tasks with `modified_since`.
 
-A project that Asana no longer returns (404 deleted, 403 access lost) is skipped by a sync run, so
-it cannot fail the run for the projects after it. The reconciliation does not list it, so the
-guarded purge removes its record and the tasks that are in no other selected project (REQ-009).
+A project that Asana deleted (404) is skipped by a sync run, so it cannot fail the run for the
+projects after it. The reconciliation does not list it, so the guarded purge removes its record
+and the tasks that are in no other selected project (REQ-009). A 403 is not "deleted": the access
+to the project can come back, so a 403 fails the run and the reconciliation, and nothing is
+removed. A run also fails when Asana returns none of the selected projects.
 """
 
 import re
@@ -25,6 +27,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import structlog
 
 from aiad.connectors.asana import mapping
 from aiad.sync.access_check import AccessCheck, NotTestedError, run_probes
@@ -41,7 +44,13 @@ PAGE_SIZE = 100
 MAX_LIST_PAGES = 20  # 2000 rows: more is not a list an Admin can choose from
 BACKFILL_MONTHS = 24
 INCREMENTAL_WINDOW = timedelta(hours=2)
-GONE = (403, 404)  # Asana: no access to the project, or it is deleted
+GONE = (404,)  # Asana deleted the project; a 403 (no access) fails the run and purges nothing
+
+logger = structlog.get_logger()
+
+
+class NoProjectLeftError(Exception):
+    """Asana returns none of the selected projects: the run must not end as a success."""
 
 
 class AsanaConnector:
@@ -168,6 +177,7 @@ class AsanaConnector:
             return
         stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         first, token = self._position(cursor)
+        skipped = 0
         for index in range(first, len(self._projects)):
             gid = self._projects[index]
             last = index + 1 == len(self._projects)
@@ -176,8 +186,13 @@ class AsanaConnector:
             if not token:
                 project = await self._project_record(gid)
                 if project is None:
-                    yield SyncPage([], after)
-                    continue
+                    skipped += 1
+                    if not last:
+                        continue  # no page: the cursor does not move past a skipped project
+                    if skipped == len(self._projects):
+                        raise NoProjectLeftError
+                    yield SyncPage([], None)
+                    break
                 records.append(project)
             restarted = False
             while True:
@@ -205,6 +220,8 @@ class AsanaConnector:
                 break
             yield SyncPage(records, after)
             token = ""
+        if skipped:
+            logger.warning("asana_projects_skipped", count=skipped)  # the count only, no ID
 
     async def _project_record(self, gid: str) -> RawRecord | None:
         """The project record, or None when Asana no longer returns the project."""
@@ -217,8 +234,9 @@ class AsanaConnector:
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
         """The selected projects that Asana still returns, and the tasks in them (REQ-009).
 
-        A deselected project is not in the config, so it is not listed; a project that is gone
-        (404 or 403) is not listed either. Their tasks are listed only through another project.
+        A deselected project is not in the config, so it is not listed; a deleted project (404)
+        is not listed either. Their tasks are listed only through another project. A 403 fails
+        the listing, so a pause in the access removes nothing.
         """
         projects: set[str] = set()
         tasks: set[str] = set()

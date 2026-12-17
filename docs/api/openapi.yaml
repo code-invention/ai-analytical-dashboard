@@ -967,12 +967,12 @@ paths:
                   type: array
                   items: { type: string }
                   description: "Jira: the selected project keys; TAL is never accepted (REQ-004). Asana: the selected project IDs, strings of digits, at least one."
-                workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored." }
+                workspaceGid: { type: string, pattern: "^[0-9]{1,32}$", description: "Asana only: the ID of the workspace. IDs only: a workspace or project name is never stored. A call that changes the stored workspace must also send projects (the projects of the new workspace); without them the server returns 422." }
                 sprintField: { type: string, pattern: "^customfield_[0-9]{1,10}$", description: "Jira only: the sprint custom field. Default customfield_10020." }
                 projectsDatabaseId: { type: string, description: "TeamOS only: Notion ID of the projects database." }
                 clientsDatabaseId: { type: string, description: "TeamOS only, optional: Notion ID of a clients database. Without it, clients come from the client property of the project rows." }
                 clientProperty: { type: string, minLength: 1, maxLength: 100, default: Client, description: "TeamOS only: name of the project property that holds the client (relation, select, multi-select or text)." }
-                confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the issues, sprints and status changes of those projects (AIAD-383). Every other row stays guarded." }
+                confirmRemoval: { type: boolean, default: false, description: "Jira and Asana: the Admin confirmed the removal warning for the projects that this call deselects. The reconcile that follows does not stop at the mass-delete guard for the rows of those projects (AIAD-383). Jira: the issues, sprints and status changes of those projects. Asana: the deselected projects and the tasks that are in no other selected project. Every other row stays guarded." }
               additionalProperties: false
               description: >-
                 Keys the body does not name stay unchanged. The server returns 422 for a key that
@@ -1262,7 +1262,7 @@ paths:
       summary: Asana workspaces of the stored access, read live and not stored (REQ-098)
       responses:
         "200":
-          description: Workspaces
+          description: Workspaces. The list stops at 2,000 rows.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
@@ -1278,7 +1278,7 @@ paths:
         - { name: workspace, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,32}$" }, description: The workspace ID }
       responses:
         "200":
-          description: Projects
+          description: Projects. The list stops at 2,000 rows.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }

@@ -6,8 +6,9 @@ Fake transport, synthetic data only.
 import httpx
 import pytest
 import respx
+import structlog
 
-from aiad.connectors.asana.connector import MAX_LIST_PAGES, PAGE_SIZE
+from aiad.connectors.asana.connector import MAX_LIST_PAGES, PAGE_SIZE, NoProjectLeftError
 from connectors.asana.test_asana_sync import BASE, P1, P2, P3, FakeAsana, _collect, _ids
 
 
@@ -53,14 +54,28 @@ async def test_req009_reconcile_lists_every_page_with_no_cap() -> None:
 
 
 @pytest.mark.req("REQ-009")
-async def test_req009_a_deleted_or_forbidden_project_is_not_listed_and_does_not_fail() -> None:
+async def test_req009_a_deleted_project_is_not_listed_and_does_not_fail() -> None:
     fake = GoneAsana({P1: 2, P2: 2, P3: 2})
-    fake.gone = {P2: 404, P3: 403}
+    fake.gone = {P2: 404}
     with respx.mock(base_url=BASE) as router:
         fake.calls.install(router)
         listed = await fake.connector([P1, P2, P3]).reconcile()
-    assert listed["project"] == {P1}
-    assert listed["task"] == {f"{P1}0000", f"{P1}0001"}
+    assert listed["project"] == {P1, P3}
+    assert listed["task"] == {f"{P}{n:04d}" for P in (P1, P3) for n in range(2)}
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.parametrize("gone", ["gone", "tasks_gone"])
+async def test_req009_a_forbidden_project_fails_the_listing_so_nothing_is_deleted(
+    gone: str,
+) -> None:
+    # A 403 can be a pause in the access: it must not read as "deleted".
+    fake = GoneAsana({P1: 2, P2: 2})
+    setattr(fake, gone, {P2: 403})
+    with respx.mock(base_url=BASE) as router:
+        fake.calls.install(router)
+        with pytest.raises(httpx.HTTPStatusError):
+            await fake.connector([P1, P2]).reconcile()
 
 
 @pytest.mark.req("REQ-009")
@@ -92,12 +107,63 @@ async def test_req009_a_sync_run_skips_a_project_that_is_gone_and_goes_on() -> N
 @pytest.mark.req("REQ-007")
 async def test_req009_the_last_project_gone_still_ends_the_run() -> None:
     fake = GoneAsana({P1: 1, P2: 1})
-    fake.gone = {P2: 403}
+    fake.gone = {P2: 404}
     with respx.mock(base_url=BASE) as router:
         fake.calls.install(router)
         pages = await _collect(fake.connector([P1, P2]).backfill(None))
     assert _ids(pages, "project") == [P1]
     assert pages[-1].next_cursor is None
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-007")
+@pytest.mark.parametrize("gone", ["gone", "tasks_gone"])
+async def test_req009_a_forbidden_project_fails_the_sync_run(gone: str) -> None:
+    fake = GoneAsana({P1: 1, P2: 1})
+    setattr(fake, gone, {P2: 403})
+    with respx.mock(base_url=BASE) as router:
+        fake.calls.install(router)
+        with pytest.raises(httpx.HTTPStatusError) as raised:
+            await _collect(fake.connector([P1, P2]).backfill(None))
+    assert raised.value.response.status_code == 403
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-007")
+async def test_req009_a_run_fails_when_every_selected_project_is_gone() -> None:
+    fake = GoneAsana({P1: 1, P2: 1})
+    fake.gone = {P1: 404, P2: 404}
+    with respx.mock(base_url=BASE) as router:
+        fake.calls.install(router)
+        pages: list[object] = []
+        with pytest.raises(NoProjectLeftError):
+            async for page in fake.connector([P1, P2]).backfill(None):
+                pages.append(page)
+    # No page, so no cursor moves: the next run starts at the first project and fails again.
+    assert pages == []
+
+
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-007")
+async def test_req009_a_resumed_run_with_only_gone_projects_left_ends_normally() -> None:
+    # P1 was read before the resume, so the source still has a project.
+    fake = GoneAsana({P1: 1, P2: 1, P3: 1})
+    fake.gone = {P2: 404, P3: 404}
+    with respx.mock(base_url=BASE) as router:
+        fake.calls.install(router)
+        pages = await _collect(fake.connector([P1, P2, P3]).backfill(f"{P2}:"))
+    assert _ids(pages, "project") == []
+    assert pages[-1].next_cursor is None
+
+
+@pytest.mark.req("REQ-009")
+async def test_req009_a_run_logs_the_count_of_skipped_projects_and_no_id() -> None:
+    fake = GoneAsana({P1: 1, P2: 1, P3: 1})
+    fake.gone = {P2: 404}
+    with respx.mock(base_url=BASE) as router, structlog.testing.capture_logs() as logs:
+        fake.calls.install(router)
+        await _collect(fake.connector([P1, P2, P3]).backfill(None))
+    assert logs == [{"event": "asana_projects_skipped", "log_level": "warning", "count": 1}]
 
 
 @pytest.mark.req("REQ-009")

@@ -26,7 +26,7 @@ from aiad.sync.http import SOURCE_HOSTS, RateLimitedError, SourceClient
 from sync.fake import FakeConnector
 
 ASANA = "/api/admin/connectors/asana"
-WORKSPACE, P1, P2, P3 = "9001", "1001", "1002", "1003"
+WORKSPACE, OTHER_WORKSPACE, P1, P2, P3 = "9001", "9002", "1001", "1002", "1003"
 AUDIT = "SELECT tool_name FROM app.audit_event WHERE step_type = 'admin_change' ORDER BY tool_name"
 JOBS = "SELECT payload FROM app.job WHERE kind = 'sync.reconcile'"
 CONFIG = "SELECT config FROM app.connector WHERE tenant_id = '{t}' AND source = 'asana'"
@@ -332,6 +332,39 @@ async def test_req091_a_confirmed_removal_carries_the_deselected_project_ids(
     assert _stored(migrated_url, JOBS) == [(expected,)]
     [(config,)] = _stored(migrated_url, CONFIG.format(t=A))
     assert config == {"workspaceGid": WORKSPACE, "projects": [P2, P3]}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+async def test_req091_a_new_workspace_without_its_projects_is_422_and_stores_nothing(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _seed_selection(migrated_url)
+    await seed_credentials(app_engine, A, "asana", {"secret": API_TOKEN})
+    response = await _put(app_engine, {"workspaceGid": OTHER_WORKSPACE})
+    assert response.status_code == 422
+    [(config,)] = _stored(migrated_url, CONFIG.format(t=A))
+    assert config == {"workspaceGid": WORKSPACE, "projects": [P1, P2]}
+    assert _stored(migrated_url, AUDIT) == []
+    assert _stored(migrated_url, JOBS) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"workspaceGid": OTHER_WORKSPACE, "projects": [P3]},
+        {"workspaceGid": WORKSPACE},  # the stored workspace again: the projects stay
+    ],
+)
+async def test_req091_a_workspace_is_saved_with_its_projects_or_when_it_does_not_change(
+    app_engine: AsyncEngine, migrated_url: str, body: dict[str, Any]
+) -> None:
+    _seed_selection(migrated_url)
+    assert (await _put(app_engine, body)).status_code == 200
+    [(config,)] = _stored(migrated_url, CONFIG.format(t=A))
+    assert config == {"workspaceGid": WORKSPACE, "projects": [P1, P2], **body}
 
 
 @pytest.mark.integration

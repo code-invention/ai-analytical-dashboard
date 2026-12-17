@@ -620,6 +620,16 @@ async def put_config(
     ).scalar_one_or_none()
     # Merge into the stored config: `areas` and `baseUrl` stay as they are.
     stored: dict[str, Any] = dict(row.config) if row else {}
+    if (
+        source == "asana"
+        and stored.get("projects")
+        and "projects" not in new
+        and new.get("workspaceGid", stored.get("workspaceGid")) != stored.get("workspaceGid")
+    ):
+        # The stored projects belong to the old workspace: the sync must not go on reading them.
+        return problem(
+            422, "Invalid config", "Send the projects of the new workspace with it.", path
+        )
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:
