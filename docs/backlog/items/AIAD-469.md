@@ -3,12 +3,13 @@ key: AIAD-469
 type: task
 title: Revoke the OAuth access at the provider on remove and replace, for every
   provider
-status: in_progress
+status: in_review
 parent: AIAD-361
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/431
 ---
 ## Goal
 "Remove access" and a replacement end the old OAuth access at the provider, for each provider that has a revoke call. For a provider without one, the warning tells the Admin where to remove the AIAD connection. Follow-up of AIAD-384 (PR 387, finding 12), widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 10, and item 8 of the Amendment 2026-12-07).
@@ -41,3 +42,4 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): Widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 10). New title, goal, checks, dependency AIAD-491 and a brief.
 - 2026-12-17 (main-session): Review of PR 429 (finding 8): this item depends on AIAD-384, AIAD-468, AIAD-491 and AIAD-492. The log line of 2026-12-17 names AIAD-491 only.
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
