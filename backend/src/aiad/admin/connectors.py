@@ -901,8 +901,8 @@ async def remove_access(
     return response
 
 
-def _access_ended(path: str) -> Response:
-    return problem(409, "Access ended", ACCESS_ENDED_MESSAGES["jira"], path)
+def _access_ended(path: str, source: str = "jira") -> Response:
+    return problem(409, "Access ended", ACCESS_ENDED_MESSAGES[source], path)
 
 
 async def _jira_site_list(
@@ -983,6 +983,8 @@ async def _asana_list(
     try:
         async with factory(setup) as connector:
             rows = await getattr(connector, call)(*args)
+    except SourceAccessEnded:
+        return _access_ended(path, "asana")
     except RateLimitedError:
         return problem(503, "Rate limited", "The source limits requests. Try later.", path)
     except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail

@@ -1315,7 +1315,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
         "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
+        "409": { description: 'No credentials saved for Asana, or the Asana access ended ("The Asana access ended. Connect Asana again.")' }
         "502": { description: The workspace list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/asana/projects:
@@ -1331,7 +1331,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AsanaList" }
         "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
+        "409": { description: 'No credentials saved for Asana, or the Asana access ended ("The Asana access ended. Connect Asana again.")' }
         "422": { description: 'The workspace is not a string of digits; no request left the process' }
         "502": { description: The project list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
