@@ -129,25 +129,21 @@ def test_req099_the_s256_challenge_matches_the_rfc_7636_example() -> None:
 @pytest.mark.req("REQ-097")
 @pytest.mark.parametrize("leaf", ["start", "callback"])
 @pytest.mark.parametrize(
-    "source, enable, settings",
+    "source, settings",
     [
-        ("unknown", None, _settings("notion", "asana", "jira", "hubspot")),
-        ("notion", None, _settings("notion", "asana", "jira", "hubspot")),  # not an API name
-        ("jira", None, _settings("jira")),  # all three settings, provider not enabled
-        ("asana", None, _settings()),  # enabled, no settings
-        ("asana", None, _settings("asana", asana_oauth_redirect_uri="")),
-        ("teamos", None, _settings()),
+        ("unknown", _settings("notion", "asana", "jira", "hubspot")),
+        ("notion", _settings("notion", "asana", "jira", "hubspot")),  # not an API name
+        ("jira", _settings("jira")),  # all three settings, provider not enabled
+        ("asana", _settings()),  # enabled, no settings
+        ("asana", _settings("asana", asana_oauth_redirect_uri="")),
+        ("teamos", _settings()),
     ],
 )
 async def test_req097_a_source_that_is_not_available_is_a_404_before_any_state_access(
-    monkeypatch: pytest.MonkeyPatch,
     leaf: str,
     source: str,
-    enable: str | None,
     settings: Settings,
 ) -> None:
-    if enable:
-        _enable(monkeypatch, enable)
     # No server listens here: a read or a write of a state would fail with another status.
     engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
     async with _client(_app(engine, settings)) as client:
