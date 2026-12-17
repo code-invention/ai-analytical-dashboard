@@ -8,6 +8,7 @@ labels:
   - backend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/443
 ---
 Environment: dev; `3ebe3db9`. Found in the check of the Asana sign-in by the Tech Lead, 2026-12-17.
 
