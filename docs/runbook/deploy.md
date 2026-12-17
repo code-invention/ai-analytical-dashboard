@@ -173,6 +173,8 @@ Owners:
 
 Names not in this table are out of scope for this runbook.
 
+A deploy does not copy `deploy/compose.yaml` to the VM. It only pulls the images and runs `docker compose up -d`. When a commit changes `deploy/compose.yaml`, IT Operations copies the new file to the stack folder before the next deploy. A setting that the file on the VM does not name does not reach a container, also when `.env` has it. On 2026-12-17, the file on Dev was behind the repository.
+
 How to apply a change in `.env`: run `docker compose up -d <service>` with the deployed SHA, as the deploy user (`README.md`, "How to run a `docker compose` command on the VM"). This creates the container again with the new values. `docker compose restart` does not read `.env` again, so the old value stays active.
 
 Database passwords: the repository has no tested procedure. A new password needs two changes at the same time: the role in PostgreSQL (`\password <role>` in `psql` as the superuser, which keeps the value out of the shell history) and the `.env` value. Then recreate `db`, `api` and `worker`. Test it on Dev first. Open item.

@@ -53,9 +53,9 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 
 | Provider | App of Code Invention | Sign-in in AIAD |
 | --- | --- | --- |
-| Notion (TeamOS) | Registered (ADR-009, item 1) | Open |
+| Notion (TeamOS) | Not confirmed as registered (AIAD-380 is open). On Dev, the page shows "Notion sign-in is not set up for this environment" | Open in the code; needs the app and the three settings |
 | Asana | Registered by the Tech Lead on 2026-12-17; check with a real sign-in on Dev is open (AIAD-502, AIAD-503) | Open when the three settings are set |
-| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are not on Dev yet (AIAD-506) | Built, closed in code |
+| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are in `.env` on Dev (AIAD-506) | Built, closed in code |
 | HubSpot | Not registered (AIAD-504) | Built, closed in code |
 
 "Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
@@ -86,6 +86,7 @@ Each provider has three settings in the stack `.env`:
 
 - `deploy/compose.yaml` passes the nine settings to `api` and `worker`. The two services need them: the worker refreshes a token with the client secret.
 - The redirect URI must be the same as the URL that is registered at the provider.
+- The stack folder on the VM needs a `compose.yaml` that names these settings. A deploy does not copy this file (`runbook/deploy.md`, section 8).
 - A client secret lives in `.env` only (`runbook/deploy.md`, section 8). Do not write it in a ticket, a log or a prompt.
 - After a change, create `api` and `worker` again with the deployed SHA (`runbook/README.md`, "How to run a `docker compose` command on the VM").
 - A provider that does not have all three settings has no sign-in. Its routes answer 404.
