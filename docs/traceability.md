@@ -5,7 +5,7 @@
 | REQ | Title | Design | Tasks | Tests | Status |
 | --- | --- | --- | --- | --- | --- |
 | REQ-001 | Define one connector contract for all sources | adr-001-application-stack, adr-007-sync-job-queue-and-outbox, architecture | AIAD-127, AIAD-128, AIAD-129 +4 | backend/tests/connectors/asana/test_asana.py, backend/tests/sync/test_contract.py, backend/tests/sync/test_outbox.py +3 | ok |
-| REQ-002 | Connect tenant source accounts with read-only service accounts | adr-009-app-secrets-on-the-vm, architecture | AIAD-102, AIAD-130, AIAD-131 +27 | backend/tests/admin/test_asana_admin.py, backend/tests/admin/test_connector_audit.py, backend/tests/admin/test_connector_connect.py +11 | ok |
+| REQ-002 | Connect tenant source accounts with read-only service accounts | adr-009-app-secrets-on-the-vm, architecture | AIAD-102, AIAD-130, AIAD-131 +27 | backend/tests/admin/test_asana_admin.py, backend/tests/admin/test_connector_audit.py, backend/tests/admin/test_connector_connect.py +12 | ok |
 | REQ-003 | Sync MOCO users, absences and time entries | architecture | AIAD-102, AIAD-132, AIAD-133 +5 | backend/tests/compliance/test_never_store.py, backend/tests/connectors/moco/conftest.py, backend/tests/connectors/moco/test_areas.py +2 | ok |
 | REQ-004 | Sync Jira issues and sprints for selected projects | architecture | AIAD-102, AIAD-134, AIAD-186 +7 | backend/tests/compliance/test_never_store.py, backend/tests/connectors/jira/test_core_mapping.py, backend/tests/connectors/jira/test_jira.py +2 | ok |
 | REQ-005 | Sync TeamOS project and client page properties | architecture | AIAD-102, AIAD-135, AIAD-136 +14 | backend/tests/admin/test_connector_config.py, backend/tests/compliance/test_never_store.py, backend/tests/connectors/teamos/test_core_mapping.py +7 | ok |
