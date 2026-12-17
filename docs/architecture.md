@@ -453,14 +453,14 @@ After the sign-in, AIAD finds what it can (the Asana workspace, the Jira site) a
 
 **Shared module**
 
-- `sync/oauth_providers.py`: one table with one entry for each provider (Notion, Asana, Jira, HubSpot): the stored source name, the name in the API path, the authorize and token URLs, how the client ID and secret go, the scopes, the extra authorize parameters, the PKCE flag and the revoke call. No other OAuth code has a provider name.
+- `sync/oauth_providers.py`: one table with one entry for each provider (Notion, Asana, Jira, HubSpot): the stored source name, the name in the API path, the authorize and token URLs, how the client ID and secret go, the scopes, the extra authorize parameters, the PKCE flag, the revoke call and the flag `enabled` (false until the provider task confirms the values marked (C)). No other OAuth code has a provider name.
 - `sync/oauth_tokens.py`: the token client (code exchange and refresh in the format of the provider, fixed token host, timeout 10 s), the refresh under the advisory lock with the source as a parameter, and the one function that gives the access token to each caller.
-- `admin/oauth.py` replaces `admin/notion_oauth.py`: `GET /api/admin/connectors/{source}/oauth/start` and `…/callback`. The `teamos` paths stay. An unknown `{source}`, or a source whose three settings are not all set, returns 404.
+- `admin/oauth.py` replaces `admin/notion_oauth.py`: `GET /api/admin/connectors/{source}/oauth/start` and `…/callback`. The `teamos` paths stay. An unknown `{source}`, a provider that is not enabled, or a source whose three settings are not all set, returns 404. `oauthAvailable` in the overview is true only for an enabled provider with its three settings.
 - Settings: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET`, `ASANA_OAUTH_REDIRECT_URI`, and the same with `JIRA_` and `HUBSPOT_` (§12).
 - A migration adds `asana`, `jira` and `hubspot` to the allow-list of `app.store_refreshed_token`. A second migration adds the nullable column `code_verifier` to `app.oauth_state` (PKCE, sealed).
 - Expiry: the source client asks the module for the token before a request. The module refreshes when `expires_at` is less than 5 minutes away. A 401 leads to one refresh for that token; a 401 on a token that a refresh just returned ends the access (`access_ended`). A client can refresh more than one time in a run.
 - All callers refresh (AIAD-468): the worker, the connection test, the lists in the dialog and the agent lookup.
-- Revocation (AIAD-469): for each provider with a revoke call, on "Remove access" and on a replacement. On a replacement, Notion compares the `bot_id`. For Asana, Jira and HubSpot, AIAD saves the new access and then revokes the old grant when the old and the new refresh token differ (ADR-009 Amendment 2026-12-17, item 10).
+- Revocation (AIAD-469): for each provider with a revoke call, on "Remove access" and on a replacement. On a replacement, Notion compares the `bot_id`. For Asana, Jira and HubSpot, AIAD saves the new access and then revokes the old grant when the old and the new refresh token differ (ADR-009 Amendment 2026-12-17, item 10). Each provider task confirms the revoke call and this rule with the registered app before it enables its provider (AIAD-503, AIAD-505, AIAD-507).
 - Unchanged: the `state` table and its rules, the encrypted storage, `kind = 'oauth'`, the audit rows, the `access_ended` class, the log rules and the callback headers. The Notion tests of AIAD-384 stay and pass without a change in their expectations.
 
 **Jira with OAuth (REQ-097)**

@@ -2,7 +2,7 @@
 
 **Story:** AIAD-362 · **Requirement IDs:** REQ-097, REQ-006, REQ-039, REQ-068, REQ-070 · **Labels:** backend, frontend · **Estimate:** M
 **Risk:** risk:high — OAuth sign-in of a new provider (auth). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** AIAD-492, AIAD-493, AIAD-468, AIAD-494, AIAD-504
+**Depends on:** AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-504
 **Branch:** `feat/AIAD-505-connect-with-hubspot` off `development` · **Approx. changed lines:** 250
 **Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. No build task starts before the Tech Lead merges the specification PR.
 
@@ -11,7 +11,7 @@ An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, compa
 
 ## Context
 - `docs/architecture.md` §5.4 "HubSpot with OAuth"; ADR-009 Amendment 2026-12-17, item 3.
-- Check with the registered app (AIAD-504): the host of the token path `/oauth/v3/token`, if HubSpot documents PKCE, if the refresh token rotates, the revoke call, and the label of the user permission that an install needs. Write the results into the PR body for the provider table of ADR-009.
+- Check with the registered app (AIAD-504): the host of the token path `/oauth/v3/token`, if HubSpot documents PKCE, if the refresh token rotates, if a revoke call exists (then: does it accept the refresh token, and does the revoke of the first refresh token leave the access of a second sign-in with the same account in use), and the label of the user permission that an install needs. Write the results into the PR body for the provider table of ADR-009.
 - The access token lives 30 minutes. AIAD-493 and AIAD-468 give the refresh.
 - Agent tool `live_lookup_hubspot` (`backend/src/aiad/agent/tools/live_lookup.py`, `live_lookup` in `backend/src/aiad/connectors/hubspot/connector.py`): with `kind = 'oauth'` it returns "The source is not available." and sends no request, because the three scopes do not cover contacts, notes, emails, meetings and calls (decision D6).
 - Help text: the text of decision D2. It also names the HubSpot role that the Admin needs, with the label that HubSpot shows. The check with the registered app confirms that label first (expected: a super admin, or a user with the permission to install apps). The text does not ship with a label that is not confirmed.
@@ -37,13 +37,14 @@ An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, compa
 - Anything not named in the Goal; note it as a comment on the item instead.
 
 ## Done when
-- [ ] Given the provider entry `hubspot`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-097).
+- [ ] Given the provider entry `hubspot` and a passed check with the registered app, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before the check passes it is false also with the settings (REQ-097).
 - [ ] Given an environment with the HubSpot app settings, then step 1 for HubSpot offers "Connect with HubSpot" first and "Use an API key instead" (REQ-097).
-- [ ] Given `start` for HubSpot, then the request asks for the four scopes of decision D6 only (REQ-097, REQ-006).
+- [ ] Given `start` for HubSpot, then the request asks for these four scopes only: `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read` and `crm.objects.deals.read` (`oauth` and the three scopes of the sync, decision D6) (REQ-097, REQ-006).
 - [ ] Given an approved sign-in (fake HubSpot), then AIAD stores the tokens encrypted, the Admin returns to step 2, and the test names owners, companies and deals (REQ-097, REQ-068).
 - [ ] Given a HubSpot source with an OAuth access, when the sync runs for longer than 30 minutes (moved clock), then it ends with success (REQ-097).
 - [ ] Given a HubSpot source with an OAuth access, when the agent calls `live_lookup_hubspot`, then the answer is "The source is not available." and no request goes to HubSpot. With an API key access the lookup works as before (REQ-039).
 - [ ] Given step 1 for HubSpot, then the help text names the HubSpot role with the label that the check with the registered app confirmed (REQ-097).
+- [ ] Given the check with the registered app, then the PR body says if HubSpot has a revoke call. With a revoke call, the provider table gets it, and the PR body says if the call accepts the refresh token and if the revoke of the first refresh token leaves the access of a second sign-in with the same account in use. When it does not, the provider table says that AIAD does not revoke on a replacement for HubSpot (REQ-097, REQ-095).
 - [ ] Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-097")`), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines. Each test proves behaviour at the API, the connector contract or the database, not an internal detail.
 - [ ] Screenshots in the PR body of every new state at 1280 px width and at 200% browser zoom, with a short list of the differences to the design system and why.
