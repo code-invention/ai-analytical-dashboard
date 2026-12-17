@@ -43,6 +43,11 @@ SITES_API = "https://api.atlassian.com/oauth/token/accessible-resources"
 JIRA = "/api/admin/connectors/jira"
 CONFIG = "SELECT config FROM app.connector WHERE tenant_id = 'code-invention' AND source = 'jira'"
 AUDIT = "SELECT tool_name FROM app.audit_event WHERE step_type = 'admin_change' ORDER BY tool_name"
+PAYLOADS = "SELECT payload FROM app.job WHERE kind = 'sync.reconcile'"
+SUMMARY = (
+    "SELECT input_summary FROM app.audit_event WHERE step_type = 'admin_change'"
+    " AND tool_name = 'connector.selection_changed'"
+)
 SECRETS = (CODE, ACCESS, ACCESS_2, REFRESH, REFRESH_2)
 
 
@@ -411,6 +416,32 @@ async def test_req097_put_for_another_site_needs_the_projects_of_that_site(
     assert _stored(migrated_url, CONFIG) == [
         ({"projects": ["NEW"], "cloudId": OTHER, "baseUrl": OTHER_SITE},)
     ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-097")
+@pytest.mark.req("REQ-010")
+async def test_req097_put_for_another_site_with_no_projects_removes_the_old_selection(
+    app_engine: AsyncEngine, migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The call of the site step when `selectionKept` is false (AIAD-508)."""
+    stored = {
+        "projects": ["SYN"],
+        "sprintField": "customfield_1",
+        "cloudId": CLOUD,
+        "baseUrl": SITE,
+    }
+    _seed_access(migrated_url, stored)
+    app = _sites_app(app_engine, monkeypatch)
+    with respx.mock() as router:
+        router.get(SITES_API).respond(200, json=TWO)
+        moved = await _put(app, {"cloudId": OTHER, "projects": [], "confirmRemoval": True})
+    assert moved.status_code == 200
+    assert _stored(migrated_url, CONFIG) == [
+        ({"projects": [], "cloudId": OTHER, "baseUrl": OTHER_SITE},)
+    ]
+    assert _stored(migrated_url, PAYLOADS) == [({"source": "jira", "deselectedProjects": ["SYN"]},)]
+    assert _stored(migrated_url, SUMMARY) == [("source=jira removal_confirmed=true",)]
 
 
 @pytest.mark.integration

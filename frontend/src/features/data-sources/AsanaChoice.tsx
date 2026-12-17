@@ -44,7 +44,7 @@ export function AsanaChoice(props: StepProps) {
   const workspace = spaces.length === 1 ? spaces[0].id : (chosen ?? (spaces.some((w) => w.id === savedWorkspace) ? savedWorkspace : undefined));
   const list = useQuery({
     queryKey: ['admin', 'source-lists', tenantId, 'asana-projects', workspace],
-    queryFn: () => apiJson<AsanaItem[]>(`${base}/projects?workspace=${workspace}`),
+    queryFn: () => apiJson<AsanaItem[]>(`${base}/projects?workspace=${encodeURIComponent(workspace ?? '')}`),
     enabled: !!workspace,
     retry: false,
     gcTime: 0,
