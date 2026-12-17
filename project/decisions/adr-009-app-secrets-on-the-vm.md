@@ -154,30 +154,31 @@ sequenceDiagram
 ### Context
 The Tech Lead decided on 2026-12-17 that each source connects in the easiest way that its provider has, and that Asana is a source. Asana, Atlassian and HubSpot have OAuth for their data API. MOCO has API keys only. The OAuth code is for Notion only today: `sync/oauth_tokens.py` has the Notion host, the settings names, the lock key and the SQL with `'notion'`; `admin/notion_oauth.py` has fixed routes; `app.store_refreshed_token` accepts `'notion'` only (migration 0052). `sync/http.py` refreshes one time in the life of a client. This is correct for Notion, which documents no token expiry. It is wrong for a token that lives 30 or 60 minutes when a first import runs longer. Only the worker refreshes; the connection test, the lists in the dialog and the agent lookup do not (AIAD-468).
 
-Provider facts (developer documentation of each provider, read on 2026-12-17). **(C)** marks a value that the build task confirms with a test app before the code relies on it. The task writes the confirmed value into its PR, and the Tech Lead adds it to this table.
+Provider facts (developer documentation of each provider, read on 2026-12-17). **(C)** marks a value that the build task confirms with a test app before the code relies on it. The task writes the confirmed value into its PR, and the Tech Lead adds it to this table. Until then the code holds the value of this table, and the provider is not enabled (decision item 1), so a value that is not confirmed cannot reach a sign-in.
 
 | | Notion | Asana | Jira (Atlassian) | HubSpot |
 | --- | --- | --- | --- | --- |
 | Stored source name | `notion` | `asana` | `jira` | `hubspot` |
 | Name in the API path | `teamos` | `asana` | `jira` | `hubspot` |
 | Authorize URL | `https://api.notion.com/v1/oauth/authorize` | `https://app.asana.com/-/oauth_authorize` | `https://auth.atlassian.com/authorize` (C) | `https://app.hubspot.com/oauth/authorize` |
-| Token URL | `https://api.notion.com/v1/oauth/token` | `https://app.asana.com/-/oauth_token` | `https://auth.atlassian.com/oauth/token` | path `/oauth/v3/token`, host (C) |
+| Token URL | `https://api.notion.com/v1/oauth/token` | `https://app.asana.com/-/oauth_token` | `https://auth.atlassian.com/oauth/token` | `https://api.hubapi.com/oauth/v3/token` (C) |
 | Client ID and secret | HTTP Basic, JSON body | In the body, form-encoded | In the body, JSON | In the body, form-encoded |
 | Scopes | None: capabilities are a setting of the integration | `workspaces:read projects:read tasks:read` | `read:jira-work read:jira-user read:board-scope:jira-software read:sprint:jira-software read:project:jira offline_access` (C) | `oauth crm.objects.owners.read crm.objects.companies.read crm.objects.deals.read` |
 | Extra authorize parameters | `owner=user` | None | `audience=api.atlassian.com`, `prompt=consent` (C) | None |
-| PKCE (S256) | Not documented: not used | Documented and recommended: used | (C) | (C) |
+| PKCE (S256) | Not documented: not used | Documented and recommended: used | Not used until confirmed (C) | Not used until confirmed (C) |
 | Access token life | Not documented | 1 hour | From `expires_in` (1 hour expected, C) | 30 minutes |
 | Refresh token | Rotates at each refresh | Long-lived; rotation not documented | Rotates; ends after 90 days without use | Long-lived; rotation not documented |
-| Revoke call | `POST https://api.notion.com/v1/oauth/revoke` | `POST https://app.asana.com/-/oauth_revoke` | (C); none known | (C) |
+| Revoke call | `POST https://api.notion.com/v1/oauth/revoke` | `POST https://app.asana.com/-/oauth_revoke` | None until confirmed (C); none known | None until confirmed (C) |
 | A replacement keeps the old grant when | The `bot_id` is the same | The refresh token value is the same (C) | The refresh token value is the same (C) | The refresh token value is the same (C) |
 | Identity of the approving user in a response | `owner` | `data` (ID, name, email) | None in the token response | None in the token response |
 
 ### Decision
 1. **One module, one provider table.** One table in code (`sync/oauth_providers.py`) has one entry for each provider with the values of the table above. No other part of the OAuth code has a provider name, a provider host or a provider-specific branch. A new provider is one new entry and its three settings.
+   - Each entry has a flag `enabled`. It is true only when the sign-in path of that provider is complete in the code: Notion from the start, Asana with AIAD-503, HubSpot with AIAD-505, Jira with AIAD-507. A provider that is not enabled has no sign-in, also when IT Operations already entered its three settings: `oauthAvailable` is false, and `oauth/start` and `oauth/callback` return a 404 problem. So an early setting cannot open a path that is not complete (Jira: a stored token without a site; HubSpot: before the lookup rule of item 3).
 2. **Registration and app secrets (changes item 1 of 2026-12-07).** Code Invention registers one app at each provider. The Tech Lead does this (AIAD-502 Asana, AIAD-504 HubSpot, AIAD-506 Atlassian), as for Notion.
    - Redirect URI: `https://<environment host>/api/admin/connectors/{asana|jira|hubspot}/oauth/callback`. Each environment registers one exact URI. No wildcard. If a provider allows only one redirect URL for an app, the Tech Lead registers one app for each environment, and the registration item records it.
    - App secrets in `/opt/stacks/aiad-<env>/.env` (IT Operations, read by `api` and `worker`): `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET` (secret), `ASANA_OAUTH_REDIRECT_URI`, and the same three names with `JIRA_` and with `HUBSPOT_`. `deploy/compose.yaml` passes them, empty by default. A person adds the names to `deploy/.env.example` (agents cannot read `.env` files).
-   - When one of the three values of a provider is empty, `oauthAvailable` of its source is false, the dialog offers the API key path only, and `oauth/start` and `oauth/callback` of that source return a 404 problem.
+   - When a provider is not enabled (item 1) or one of its three values is empty, `oauthAvailable` of its source is false, the dialog offers the API key path only, and `oauth/start` and `oauth/callback` of that source return a 404 problem.
    - The API sends the redirect URI of the setting as it is. It never builds the URI from the request.
    - Asana: distribution "Any workspace". Atlassian: sharing on. HubSpot: private distribution with the HubSpot account ID of each tenant on the allow-list of the app (decision D3, OQ-58).
 3. **Scopes.** Read scopes only, and only the scopes that the calls of the connector need (REQ-002, REQ-067). The scope lists of the table are the full lists. A change of a scope list needs a new amendment, because each tenant must then approve again.

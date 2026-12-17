@@ -18,6 +18,7 @@ Brief: [docs/tasks/AIAD-507.md](../../tasks/AIAD-507.md) · Requirements: REQ-09
 - `backend/src/aiad/admin/oauth.py`, `backend/src/aiad/admin/connectors.py`, `backend/src/aiad/connectors/jira/connector.py`, `backend/src/aiad/sync/http.py`, `backend/src/aiad/sync/factories.py`, `backend/src/aiad/sync/connector_config.py`, `backend/src/aiad/sync/oauth_providers.py` (confirmed values), `docs/api/openapi.yaml`, `backend/tests/connectors/jira/`, `backend/tests/admin/`.
 
 ## Acceptance checks
+- Given the provider entry `jira`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-097).
 - Given the Jira tests of the API token path (`backend/tests/connectors/jira/`), when the suite runs, then they pass with no change in their expectations (REQ-004).
 - Given an approved sign-in that covers one site (fake Atlassian), then the config holds the `cloudId` and the address of that site, and no site name (REQ-097).
 - Given an approved sign-in that covers two sites, then `sites` returns both, and `PUT` with the `cloudId` of one of them stores it with the address from the list (REQ-097).

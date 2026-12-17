@@ -19,6 +19,7 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - `backend/src/aiad/sync/oauth_providers.py` (confirmed values), `backend/src/aiad/admin/access_messages.py`, `backend/tests/admin/` (Asana sign-in path), `frontend/src/features/data-sources/connect-strings.ts`, `frontend/src/features/data-sources/` tests, `frontend/e2e/`.
 
 ## Acceptance checks
+- Given the provider entry `asana`, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before this task it is false also with the settings (REQ-099).
 - Given an environment with the Asana app settings, then step 1 for Asana offers "Connect with Asana" first and "Use an API key instead" (REQ-099).
 - Given `start` for Asana, then the request asks for `workspaces:read`, `projects:read` and `tasks:read` only and uses PKCE with S256 (REQ-099).
 - Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
