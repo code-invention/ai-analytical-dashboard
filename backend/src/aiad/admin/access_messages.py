@@ -12,7 +12,7 @@ SOURCES: dict[str, tuple[str, str]] = {
     "jira": ("Jira", "API token"),
     "teamos": ("TeamOS", "token"),
     "hubspot": ("HubSpot", "token"),
-    "asana": ("Asana", "access"),
+    "asana": ("Asana", "token"),
 }
 
 PASSED = "{source} accepted the {credential}. AIAD can read {readable}."

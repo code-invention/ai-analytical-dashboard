@@ -114,7 +114,7 @@ async def test_req090_a_pass_calls_workspaces_and_no_user_endpoint() -> None:
         check = await _connector().check_access()
     assert check == AccessCheck(True, None, None, ("projects", "tasks"))
     assert message_for("asana", check) == (
-        "Asana accepted the access. AIAD can read projects and tasks."
+        "Asana accepted the token. AIAD can read projects and tasks."
     )
     paths = [call.url.path for call in recorder.calls]
     assert paths[0] == "/api/1.0/workspaces"

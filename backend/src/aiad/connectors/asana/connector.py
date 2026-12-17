@@ -34,6 +34,7 @@ PROJECTS = f"{API}/projects"
 TASKS = f"{API}/tasks"
 _GID = re.compile(r"[0-9]+")
 PAGE_SIZE = 100
+MAX_LIST_PAGES = 20  # 2000 rows: more is not a list an Admin can choose from
 BACKFILL_MONTHS = 24
 INCREMENTAL_WINDOW = timedelta(hours=2)
 
@@ -92,6 +93,42 @@ class AsanaConnector:
             return await self._get(TASKS, ("gid",), project=project, limit=1)
 
         return await run_probes([("projects", projects), ("tasks", tasks)])
+
+    async def _listing(
+        self, path: str, opt_fields: tuple[str, ...], **params: Any
+    ) -> list[dict[str, Any]]:
+        """Every page of a list, up to `MAX_LIST_PAGES`; only the named fields come back."""
+        rows: list[dict[str, Any]] = []
+        offset = ""
+        for _ in range(MAX_LIST_PAGES):
+            response = await self._get(
+                path, opt_fields, limit=PAGE_SIZE, **params, **_offset(offset)
+            )
+            response.raise_for_status()
+            body = response.json()
+            rows.extend(
+                row for row in body.get("data") or [] if _GID.fullmatch(str(row.get("gid")))
+            )
+            offset = str((body.get("next_page") or {}).get("offset") or "")
+            if not offset:
+                break
+        return rows
+
+    async def list_workspaces(self) -> list[tuple[str, str]]:
+        """(gid, name) of each workspace of the account, for the Admin selection (REQ-098)."""
+        rows = await self._listing(WORKSPACES, ("gid", "name"))
+        return [(str(r["gid"]), str(r.get("name") or r["gid"])) for r in rows]
+
+    async def list_projects(self, workspace: str) -> list[tuple[str, str]]:
+        """(gid, name) of each project in a workspace that is not archived (REQ-098, REQ-091)."""
+        if not _GID.fullmatch(workspace):
+            raise ValueError("invalid Asana workspace gid")
+        rows = await self._listing(
+            PROJECTS, ("gid", "name", "archived"), workspace=workspace, archived="false"
+        )
+        return [
+            (str(r["gid"]), str(r.get("name") or r["gid"])) for r in rows if not r.get("archived")
+        ]
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         since = _months_back(self._clock(), BACKFILL_MONTHS)
