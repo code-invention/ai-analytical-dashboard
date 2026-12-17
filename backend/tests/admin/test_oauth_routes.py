@@ -1,7 +1,7 @@
 """OAuth start and callback for each provider, with PKCE (AIAD-492, REQ-097, REQ-099).
 
-The token endpoints are fakes (httpx mock transport). Asana, Jira and HubSpot are not enabled in
-the table, so a test replaces the entry. The test values are plainly fake.
+The token endpoints are fakes (httpx mock transport). Jira and HubSpot are not enabled in the
+table, so a test replaces the entry. The test values are plainly fake.
 """
 
 import dataclasses

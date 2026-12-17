@@ -193,13 +193,21 @@ def test_req097_oauth_is_configured_only_for_the_provider_with_all_three_setting
 
 
 @pytest.mark.req("REQ-097")
-@pytest.mark.parametrize("source", ["asana", "jira", "hubspot"])
+@pytest.mark.parametrize("source", ["jira", "hubspot"])
 def test_req097_a_provider_that_is_not_enabled_is_not_configured_with_all_settings(
     source: str,
 ) -> None:
     assert PROVIDERS[source].enabled is False
     assert oauth_configured(_settings(source), source) is False
     assert PROVIDERS["notion"].enabled is True
+
+
+@pytest.mark.req("REQ-099")
+def test_req099_the_asana_sign_in_is_open_only_with_its_three_settings() -> None:
+    assert oauth_configured(_settings("asana"), "asana") is True
+    assert oauth_configured(_settings("notion"), "asana") is False
+    partial = _settings("asana").model_copy(update={"asana_oauth_client_secret": SecretStr("")})
+    assert oauth_configured(partial, "asana") is False
 
 
 @pytest.mark.req("REQ-097")

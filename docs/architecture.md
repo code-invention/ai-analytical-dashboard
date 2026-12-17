@@ -191,7 +191,7 @@ The contract is `docs/api/openapi.yaml` (OpenAPI 3.1, skeleton). All paths are u
 | Admin: mapping | `GET /api/admin/link-suggestions`, `POST /api/admin/link-suggestions/{id}/confirm`, `POST …/reject`, `GET`/`POST /api/admin/registry/{clients or projects}`, `GET …/unlinked-records`, `PATCH`/`DELETE …/{id}`, `POST /api/admin/registry/{entityType}/{recordId}/links`, `GET /api/admin/people/unmatched`, `PUT /api/admin/people/{id}/identities` | Admin | REQ-017, REQ-018 |
 | Admin: excluded pages | `GET/POST /api/admin/teamos/excluded-pages`, `DELETE …/{pageId}` | Admin | REQ-057 |
 | Admin: AI usage, caps, audit | `GET /api/admin/ai-usage`, `GET/PUT /api/admin/ai-caps`, `GET /api/admin/audit`, `GET /api/admin/audit/filters` (one page in the app: `/admin/ai`) | Admin (audit content per OQ-05) | REQ-055, REQ-056, REQ-059, REQ-060 |
-| Webhooks (Could; not built on development) | `POST /api/webhooks/{source}/{tenantKey}` | signature | REQ-014, REQ-015 |
+| Webhooks (Could; built, off by default: `WEBHOOKS_ENABLED`) | `POST /api/webhooks/{source}/{tenantKey}` | signature | REQ-014, REQ-015 |
 
 **Errors:** RFC 9457 problem details. 401 without session, 403 for a wrong role, 422 for validation errors, 429 at the AI cap or fair-share limit.
 
@@ -388,7 +388,7 @@ The Tech Lead answered OQ-51 to OQ-57 on 2026-12-07, all with option (a). A non-
 
 ### 5.3 Asana source (REQ-098)
 
-Decided on 2026-12-17 (Tech Lead, main session). Built on 2026-12-17 (AIAD-495 to AIAD-500). The personal access token path is open. The sign-in path is built and closed until the check with the registered Asana app (§5.4, "Build status"). No sync ran against a real Asana workspace yet (AIAD-501). Asana is the fifth source, because a tenant will probably use it. No information on how a tenant works in Asana is available, so the first scope is small (decision D1, OQ-58).
+Decided on 2026-12-17 (Tech Lead, main session). Built on 2026-12-17 (AIAD-495 to AIAD-500). The personal access token path is open. The sign-in path is open in the code when the environment has the three Asana settings (§5.4, "Build status"). No sync ran against a real Asana workspace yet (AIAD-501). Asana is the fifth source, because a tenant will probably use it. No information on how a tenant works in Asana is available, so the first scope is small (decision D1, OQ-58).
 
 **Access**
 
@@ -441,14 +441,14 @@ Decided on 2026-12-17 (Tech Lead, main session). Built on 2026-12-17 (AIAD-495 t
 
 ### 5.4 Sign-in connections: the shared OAuth module (REQ-096, REQ-097, REQ-099) and the MOCO guided key (REQ-100)
 
-Decided on 2026-12-17 (Tech Lead, main session). The decision record is ADR-009 Amendment 2026-12-17. Built on 2026-12-17 (AIAD-468, AIAD-469, AIAD-491 to AIAD-494, AIAD-503, AIAD-505, AIAD-507 to AIAD-509, AIAD-513).
+Decided on 2026-12-17 (Tech Lead, main session). The decision record is ADR-009 Amendment 2026-12-17. Built on 2026-12-17 (AIAD-468, AIAD-469, AIAD-491 to AIAD-494, AIAD-508, AIAD-509, AIAD-513). Built, with an open check with the registered app: AIAD-503, AIAD-505, AIAD-507.
 
 **Build status (2026-12-17)**
 
 | Provider | Sign-in | Open work |
 | --- | --- | --- |
 | Notion (TeamOS) | Open (`enabled = True`), when the environment has the three Notion settings. | None. |
-| Asana | Built, closed (`enabled = False`). | The app is registered (2026-12-17); its settings are not on Dev yet (AIAD-502). AIAD-503 then confirms the values marked (C) and the revoke call with it, and enables the provider. |
+| Asana | Open (`enabled = True`), when the environment has the three Asana settings. | AIAD-503 confirms the values marked (C) and the revoke call with the registered app on Dev. If the check fails, the flag goes back to `False`. |
 | Jira | Built, closed (`enabled = False`). No revoke call in the provider table. | The app is registered (2026-12-17) and not shared; its settings are not on Dev yet (AIAD-506). AIAD-507 then confirms the values marked (C), the scopes and a revoke call, and enables the provider. |
 | HubSpot | Built, closed (`enabled = False`). No revoke call in the provider table. | The Tech Lead registers the app (AIAD-504). AIAD-505 then confirms the values marked (C) and a revoke call, and enables the provider. |
 

@@ -54,11 +54,11 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 | Provider | App of Code Invention | Sign-in in AIAD |
 | --- | --- | --- |
 | Notion (TeamOS) | Registered (ADR-009, item 1) | Open |
-| Asana | Registered by the Tech Lead on 2026-12-17; the settings are not on Dev yet (AIAD-502) | Built, closed in code |
+| Asana | Registered by the Tech Lead on 2026-12-17; check with a real sign-in on Dev is open (AIAD-502, AIAD-503) | Open when the three settings are set |
 | Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are not on Dev yet (AIAD-506) | Built, closed in code |
 | HubSpot | Not registered (AIAD-504) | Built, closed in code |
 
-"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-503, AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
+"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
 
 ### Register an app (Tech Lead)
 
