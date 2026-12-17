@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from aiad.sync.access_check import AccessCheck
 from aiad.sync.contract import ConnectorDescription, SyncPage
 from aiad.sync.queue import Job
+from aiad.sync.raw_writer import payload_hash
 from aiad.sync.reconcile import MassDeleteStopped, make_reconcile_handler, run_reconcile
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from sync.conftest import opened
@@ -892,13 +893,26 @@ async def test_req009_the_handler_reads_the_deselected_projects_of_the_job_paylo
     assert _runs_of(migrated_url, "jira")[-1] == "failed:MassDeleteStopped"
 
 
-def _asana_task(url: str, gid: str, *projects: str) -> None:
+def _asana_task(
+    url: str, gid: str, *projects: str, sections: tuple[str, ...] | None = None
+) -> None:
     sql = (
         "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash,"
         " synced_at) VALUES (:t, 'asana', 'task', :i, CAST(:p AS jsonb), 'h',"
         " now() - interval '1 hour')"
     )
-    _exec(url, sql, t=T, i=gid, p=json.dumps({"project_gids": list(projects)}))
+    payload: dict[str, Any] = {"project_gids": list(projects)}
+    if sections is not None:
+        payload["section_names"] = list(sections)
+    _exec(url, sql, t=T, i=gid, p=json.dumps(payload))
+
+
+def _asana_stored(url: str, gid: str) -> tuple[dict[str, Any], str]:
+    """The stored payload and hash of one Asana task."""
+    where = "tenant_id = :t AND source = 'asana' AND entity = 'task' AND source_id = :i"
+    (payload,) = _col(url, f"SELECT payload FROM raw.record WHERE {where}", t=T, i=gid)  # noqa: S608
+    (stored,) = _col(url, f"SELECT payload_hash FROM raw.record WHERE {where}", t=T, i=gid)  # noqa: S608
+    return payload, stored
 
 
 def _seed_asana_project(url: str, gid: str, *tasks: str) -> None:
@@ -1046,3 +1060,65 @@ async def test_req009_asana_a_project_that_is_gone_goes_with_its_tasks_and_the_o
     assert _raw_ids(migrated_url, "asana", "project") == [P1]
     assert _core_asana(migrated_url) == [P1]
     assert _raw_ids(migrated_url, "asana", "task") == [f"{P1}{n:04d}" for n in range(3)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-077")
+async def test_req098_asana_a_task_that_stays_loses_the_id_and_section_of_a_deselected_project(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_asana_project(migrated_url, "1001", "t1")
+    _seed_asana_project(migrated_url, "1002", "t2")
+    _asana_task(migrated_url, "t3", "1002", "1001", sections=("Synthetic gone", "Synthetic kept"))
+    with structlog.testing.capture_logs() as logs:
+        await _reconcile(worker_engine, "asana", _asana_listing({"1001"}, {"t1", "t3"}))
+    assert _raw_ids(migrated_url, "asana", "task") == ["t1", "t3"]
+    payload, stored = _asana_stored(migrated_url, "t3")
+    assert payload == {"project_gids": ["1001"], "section_names": ["Synthetic kept"]}
+    # The hash follows the payload, so the next sync of the same task writes nothing.
+    assert stored == payload_hash(payload)
+    # A task that lists kept projects only is not touched.
+    assert _asana_stored(migrated_url, "t1") == ({"project_gids": ["1001"]}, "h")
+    trimmed = [entry for entry in logs if entry["event"] == "asana_tasks_trimmed"]
+    assert trimmed == [{"event": "asana_tasks_trimmed", "log_level": "info", "count": 1}]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-009")
+async def test_req098_asana_a_stopped_run_changes_no_task_and_the_confirmed_run_does(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    kept = _seed_deselect(migrated_url)
+    handler = make_reconcile_handler(worker_engine, opened(_asana_listing({"1002"}, set(kept))), 20)
+    await handler(AsyncMock(), _job({"source": "asana"}))
+    assert _runs_of(migrated_url, "asana") == ["failed:MassDeleteStopped"]
+    assert _asana_stored(migrated_url, "both") == ({"project_gids": ["1001", "1002"]}, "h")
+    await handler(AsyncMock(), _job({"source": "asana", "deselectedProjects": ["1001"]}))
+    assert _runs_of(migrated_url, "asana")[-1] == "success:"
+    payload, stored = _asana_stored(migrated_url, "both")
+    assert payload == {"project_gids": ["1002"]}
+    assert stored == payload_hash(payload)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+async def test_req098_asana_a_task_synced_during_the_listing_keeps_its_projects(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _seed_asana_project(migrated_url, "1001", "t1")
+    listing = _asana_listing({"1001"}, {"t1", "fresh"})
+    # A sync wrote this task while the listing ran, with a project that was selected just then.
+    listing.on_reconcile = lambda: _exec(
+        migrated_url,
+        "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash)"
+        " VALUES (:t, 'asana', 'task', 'fresh', CAST(:p AS jsonb), 'h')",
+        t=T,
+        p=json.dumps({"project_gids": ["1001", "1003"]}),
+    )
+    await _reconcile(worker_engine, "asana", listing)
+    assert _asana_stored(migrated_url, "fresh") == ({"project_gids": ["1001", "1003"]}, "h")
