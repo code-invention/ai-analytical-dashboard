@@ -2,12 +2,13 @@
 key: AIAD-507
 type: task
 title: "Jira OAuth: site discovery, cloud ID and API calls through api.atlassian.com"
-status: backlog
+status: in_review
 parent: AIAD-362
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/433
 ---
 ## Goal
 With a Jira OAuth access, AIAD finds the Jira site of the access, stores its ID and address, and the Jira connector reads the same data through `api.atlassian.com`. The API token path does not change.
@@ -42,3 +43,6 @@ Brief: [docs/tasks/AIAD-507.md](../../tasks/AIAD-507.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): Review of PR 429 (finding 1, security): allow the host api.atlassian.com only for the URL that the factory builds for an access of kind oauth. The check of a site address that an Admin enters (API token path) must still refuse that host. Add a test: connect and PUT reject api.atlassian.com as the site address.
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Backend built in PR 433 against a fake Atlassian. The provider entry stays closed (enabled = False). Open: the checks with the registered app (confirmed values, revoke call, the enable flag). They wait for the app registration (AIAD-506). Added after the third review of PR 431: a replacement tells the Admin where to remove the old connection, because Atlassian has no confirmed revoke call (ADR-009 item 10). Added site rules: the projects and the sprint field belong to the stored site; a PUT that changes the site needs the projects of the new site.

@@ -11,6 +11,8 @@ a code, a verifier or a secret: the redirects carry fixed values only (REQ-068, 
 import base64
 import hashlib
 import secrets
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 import httpx
 import structlog
@@ -27,6 +29,7 @@ from aiad.auth.session import SESSION_COOKIE, hash_session_id, problem
 from aiad.config import Settings
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
+from aiad.sync.budget import budget_for
 from aiad.sync.credentials import (
     CredentialError,
     load_credentials,
@@ -35,6 +38,7 @@ from aiad.sync.credentials import (
     seal,
     unseal,
 )
+from aiad.sync.factories import DEFAULT_LIMIT, DEFAULT_WINDOW_SECONDS, jira_sites
 from aiad.sync.oauth_providers import PROVIDERS, OAuthProvider
 from aiad.sync.oauth_revoke import revoke_after_replace
 from aiad.sync.oauth_tokens import (
@@ -206,13 +210,42 @@ async def oauth_callback(
         # A database failure shows the same fixed failure as a refused code; nothing is stored.
         log.info("oauth_callback", source=stored_source, result="not_saved")
         return _safe_redirect(f"{dialog}&step=1&oauth=failed", 303)
+    if stored_source == "jira":
+        await _store_site(request, context, values["access_token"])
     # The new access is saved: end the old grant. A failed revoke keeps the new access
-    # (AIAD-469), but the old grant can still be active: a fixed flag tells the page to warn the
-    # Admin (ADR-009 item 8). The flag holds no value from the provider.
+    # (AIAD-469), but the old grant can still be active, as it is for a provider without a
+    # revoke call: a fixed flag tells the page to warn the Admin (ADR-009 items 8 and 10). The
+    # flag holds no value from the provider.
     revoked = await revoke_after_replace(provider, client, old, values)
     log.info("oauth_callback", source=stored_source, result="saved")
-    flag = "&revoke=failed" if revoked == "failed" else ""
+    flag = _REVOKE_FLAGS.get(revoked or "", "")
     return _safe_redirect(f"{dialog}&step=2{flag}", 303)
+
+
+# The old grant can still be active: the revoke call failed, or AIAD has no call to end it.
+_REVOKE_FLAGS = {"failed": "&revoke=failed", "not_revoked": "&revoke=none"}
+
+
+def jira_config_after_sign_in(
+    stored: Mapping[str, Any], sites: Sequence[tuple[str, str]]
+) -> dict[str, Any]:
+    """The Jira config after a sign-in whose access covers `sites` (REQ-097).
+
+    Exactly one site is stored. The selected projects and the sprint field belong to the stored
+    site address: for another site they are removed, so the sync reads nothing until the Admin
+    selects again. With no site or several, a stored site ID stays only when the new access
+    covers it. Without a site ID the connector does not start, and the Admin selects a site.
+    """
+    config = dict(stored)
+    if len(sites) == 1:
+        cloud_id, address = sites[0]
+        if config.get("baseUrl") not in (None, address):
+            config.pop("projects", None)
+            config.pop("sprintField", None)
+        config.update(cloudId=cloud_id, baseUrl=address)
+    elif config.get("cloudId") not in dict(sites):
+        config.pop("cloudId", None)
+    return config
 
 
 async def _store(
@@ -264,3 +297,42 @@ async def _store(
             provider.api_name,
         )
     return old
+
+
+async def _store_site(request: Request, context: AdminContext, access_token: str) -> None:
+    """After a Jira sign-in, make the stored site agree with the new access (REQ-097).
+
+    The rules are in `jira_config_after_sign_in`. A failed read never fails the sign-in, and
+    only the exception class is logged: a site ID that the access does not cover gets no data,
+    because the Atlassian gateway refuses the call."""
+    state = request.app.state
+    budget = state.budgets.setdefault(
+        (context.tenant_id, "jira"),
+        budget_for(state.settings, limit=DEFAULT_LIMIT, window_seconds=DEFAULT_WINDOW_SECONDS),
+    )
+    try:
+        sites = await jira_sites(budget, token=access_token)
+        log.info("oauth_sites", source="jira", count=len(sites))
+        async with tenant_session(state.engine, context) as session:
+            stored = (
+                await session.execute(
+                    select(ConnectorRow.config)
+                    .where(
+                        ConnectorRow.tenant_id == context.tenant_id,
+                        ConnectorRow.source == "jira",
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            config = jira_config_after_sign_in(stored or {}, sites)
+            if config == (stored or {}):
+                return
+            await session.execute(
+                insert(ConnectorRow)
+                .values(tenant_id=context.tenant_id, source="jira", config=config)
+                .on_conflict_do_update(
+                    index_elements=["tenant_id", "source"], set_={"config": config}
+                )
+            )
+    except Exception as exc:  # noqa: BLE001 - the sign-in stays saved; the Admin selects later
+        log.info("oauth_sites", source="jira", result="failed", error_type=type(exc).__name__)

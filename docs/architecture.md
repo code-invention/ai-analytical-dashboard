@@ -466,7 +466,8 @@ After the sign-in, AIAD finds what it can (the Asana workspace, the Jira site) a
 **Jira with OAuth (REQ-097)**
 
 - After the callback, the API reads `GET https://api.atlassian.com/oauth/token/accessible-resources`. One site: the API stores `cloudId` and `baseUrl` (§5.0). More than one: `GET /api/admin/connectors/jira/sites` gives the dialog the ID and the address of each site, the Admin selects one in step 2, and `PUT /api/admin/connectors/jira` with `cloudId` stores it. The server accepts only a `cloudId` of that list and takes the address from the list, never from the request.
-- The connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…` (path prefix). `SOURCE_HOSTS["jira"]` gets `api.atlassian.com`. With an API token, the connector calls the site address as today.
+- The selected projects and the sprint field belong to the stored site address. A sign-in whose one site is another site removes them. A `PUT` that changes the site must send the projects of the new site (422 without them), and it does not keep the sprint field. After a sign-in with no site or several sites, a stored `cloudId` stays only when the new access covers it. Without a `cloudId`, the connector of an OAuth access does not start.
+- The connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…` (path prefix). The gateway address is a separate argument of the HTTP client (`gateway`). The client accepts it for Jira only, and only as `https://api.atlassian.com` or with the path prefix of one `cloudId`. `SOURCE_HOSTS` does not change, so an Admin cannot enter `api.atlassian.com` as a base URL. With an API token, the connector calls the site address as today.
 - Scopes: classic scopes for the platform API and three granular scopes for the Jira Software API (boards and sprints); ADR-009 Amendment 2026-12-17, item 3.
 - A source that stays paused for more than 90 days loses its Jira access. The card then says that the Admin must connect again.
 

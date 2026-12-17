@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiad.connectors.jira.connector import DEFAULT_SPRINT_FIELD
 from aiad.connectors.jira.mapping import is_excluded
 from aiad.connectors.moco.areas import parse_areas
+from aiad.sync.http import CLOUD_ID_RE
 
 # Set by the Manage API (AIAD-381), never by `PUT /{source}`; the scheduler and the job
 # handlers stop a paused source. `enabled` does not change, so widget visibility stays.
@@ -37,6 +38,14 @@ class JiraConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     projects: list[StrictStr] = []
     sprintField: StrictStr = DEFAULT_SPRINT_FIELD
+    cloudId: StrictStr | None = None  # the Atlassian site of an OAuth access (REQ-097)
+
+    @field_validator("cloudId")
+    @classmethod
+    def _cloud_id_form(cls, value: str | None) -> str | None:
+        if value is not None and not CLOUD_ID_RE.fullmatch(value):
+            raise ValueError("invalid cloud ID")
+        return value
 
     @field_validator("projects")
     @classmethod
