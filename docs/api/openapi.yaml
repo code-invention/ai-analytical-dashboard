@@ -1050,7 +1050,10 @@ paths:
         Checks the form, runs the access test (20 s limit) with the unsaved access and, only
         after a pass, stores it encrypted, saves baseUrl in the connector config, ends a pause
         and writes the audit row (connector.access_saved, or connector.access_replaced on a
-        connected source). A failed test stores and changes nothing.
+        connected source). A failed test stores and changes nothing. When the saved key
+        replaces an OAuth access, the API ends the old grant at the provider. If the provider
+        does not confirm that, the key stays saved and the answer has a `warning` for the Admin
+        (ADR-009 item 8).
       requestBody:
         required: true
         content:
@@ -1132,7 +1135,11 @@ paths:
         `state` row without a verifier does the same. With a valid `state` the API exchanges the
         code (and the verifier) on the server, stores the tokens encrypted (`kind = oauth`),
         writes the audit row `connector.access_saved` or `connector.access_replaced` and
-        redirects to `/admin/data-sources?connect=<source>&step=2`. After `error` (for example
+        redirects to `/admin/data-sources?connect=<source>&step=2`. When the new access replaces
+        an access of another account and the provider does not confirm the end of the old grant,
+        the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
+        page then tells the Admin to remove the old AIAD connection in the settings of the
+        provider (ADR-009 item 8). After `error` (for example
         `access_denied`) or a refused code it saves nothing and redirects to step 1 with
         `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer` and
         `Cache-Control: no-store`. No redirect holds a value from the provider.
@@ -1143,7 +1150,6 @@ paths:
       responses:
         "303": { description: 'Redirect to the dialog (step 2 on success, step 1 otherwise)' }
         "404": { description: Unknown source, a provider that is not enabled, or one of its three OAUTH settings is empty (problem) }
-        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -2013,6 +2019,9 @@ components:
           type: array
           items: { type: string }
           description: Display names of the entity types that AIAD can read.
+        warning:
+          type: string
+          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access whose end the provider did not confirm. It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
     Problem:
       type: object
       properties:

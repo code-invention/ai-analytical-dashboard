@@ -106,8 +106,9 @@ async def test_req095_a_failed_revoke_still_deletes_and_returns_the_warning(
 ) -> None:
     _seed(migrated_url, "notion", OLD)
     notion = RevokingNotion(status)
+    app = _app(app_engine, notion)  # before the capture: create_app configures structlog again
     with structlog.testing.capture_logs() as logs:
-        async with _client(_app(app_engine, notion)) as client:
+        async with _client(app) as client:
             response = await client.delete(CREDS)
     assert response.status_code == 200
     assert "Remove the AIAD connection in Notion under Settings" in response.json()["warning"]
@@ -209,7 +210,7 @@ async def test_req096_a_replacement_revokes_the_old_grant_of_another_notion_acco
     notion = RevokingNotion()
     app = _app(app_engine, notion)
     response = await _callback(app, code=CODE, state=await _start(app))
-    assert response.headers["location"].endswith("step=2")
+    assert response.headers["location"] == "/admin/data-sources?connect=teamos&step=2"
     assert _revoked(notion) == revoked
     [(_, blob)] = _stored(migrated_url, STORED)
     assert unseal(parse_key(KEY), A, "notion", bytes(blob))["bot_id"] == "bot-1"
@@ -227,7 +228,9 @@ async def test_req095_a_failed_revoke_in_a_replacement_keeps_the_new_access(
     app = _app(app_engine, notion)
     with structlog.testing.capture_logs() as logs:
         response = await _callback(app, code=CODE, state=await _start(app))
-    assert response.headers["location"].endswith("step=2")
+    # The fixed flag makes the page warn the Admin: the old grant can still be active.
+    location = response.headers["location"]
+    assert location == "/admin/data-sources?connect=teamos&step=2&revoke=failed"
     [(_, blob)] = _stored(migrated_url, STORED)
     assert unseal(parse_key(KEY), A, "notion", bytes(blob))["refresh_token"] == REFRESH
     assert any(e["event"] == "oauth_revoke" and e["result"] == "unreachable" for e in logs)
@@ -272,8 +275,15 @@ async def test_req095_an_api_key_replacement_ends_the_old_oauth_access_and_still
         response = await client.post(
             "/api/admin/connectors/teamos/connect", json={"secret": "synthetic-api-token-0001"}
         )
-    assert response.json()["ok"] is True
+    body = response.json()
+    assert body["ok"] is True
     assert _revoked(notion) == [REFRESH]
+    if status == 200:
+        assert "warning" not in body
+    else:  # the old grant can still be active: the answer says where to remove it
+        assert body["warning"].startswith("AIAD saved the new access, but Notion did not confirm")
+        assert "Remove the old AIAD connection in Notion under Settings" in body["warning"]
+        assert REFRESH not in response.text
     [(kind, blob)] = _stored(migrated_url, STORED)
     assert kind == "api_key"
     assert unseal(parse_key(KEY), A, "notion", bytes(blob)) == {

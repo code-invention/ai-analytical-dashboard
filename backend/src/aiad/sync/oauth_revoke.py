@@ -81,6 +81,17 @@ async def revoke_after_replace(
     return "revoked"
 
 
+def replace_warning(provider: OAuthProvider, result: RevokeResult | None) -> str | None:
+    """The text for the Admin when the old grant may still be active after a replacement
+    (ADR-009 item 8). None when the revoke passed or no call was due."""
+    if result != "failed":
+        return None
+    return (
+        f"AIAD saved the new access, but {provider.label} did not confirm the end of the old "
+        f"one. Remove the old AIAD connection {provider.connection_place}."
+    )
+
+
 def removal_warning(provider: OAuthProvider, result: RevokeResult | None) -> str | None:
     """The text for the Admin when the provider may still list the AIAD connection."""
     if result in ("revoked", "ended"):
