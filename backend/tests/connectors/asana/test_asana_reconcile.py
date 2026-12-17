@@ -3,12 +3,16 @@
 Fake transport, synthetic data only.
 """
 
+import json
+from typing import Any
+
 import httpx
 import pytest
 import respx
 import structlog
 
 from aiad.connectors.asana.connector import MAX_LIST_PAGES, PAGE_SIZE, NoProjectLeftError
+from aiad.sync.reconcile import _only_kept_projects
 from connectors.asana.test_asana_sync import BASE, P1, P2, P3, FakeAsana, _collect, _ids
 
 
@@ -177,3 +181,37 @@ async def test_req009_a_project_that_goes_after_its_record_was_read_keeps_the_ru
     assert _ids(pages, "project") == [P1, P2]
     assert _ids(pages, "task") == [f"{P2}0000"]
     assert pages[-1].next_cursor is None
+
+
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    ("payload", "kept", "expected"),
+    [
+        # The project that left goes with its section name; the order of the others stays.
+        (
+            {"project_gids": ["1", "2", "3"], "section_names": ["A", "B", "C"], "completed": False},
+            {"1", "3"},
+            {"project_gids": ["1", "3"], "section_names": ["A", "C"], "completed": False},
+        ),
+        ({"project_gids": ["1", "2"], "section_names": ["", "B"]}, {"2"}, ["2", "B"]),
+        # A short section list does not fail the change.
+        ({"project_gids": ["1", "2"], "section_names": ["A"]}, {"2"}, ["2", ""]),
+        ({"project_gids": ["1", "2"]}, {"1"}, {"project_gids": ["1"]}),
+        # Nothing changes: no new payload.
+        ({"project_gids": ["1", "2"], "section_names": ["A", "B"]}, {"1", "2", "9"}, None),
+        # No project stays: the task belongs to the guarded delete.
+        ({"project_gids": ["1", "2"], "section_names": ["A", "B"]}, {"9"}, None),
+        ({"project_gids": [], "section_names": []}, {"1"}, None),
+        ({"project_gids": None}, {"1"}, None),
+        ({}, {"1"}, None),
+    ],
+)
+def test_req098_a_task_payload_keeps_only_the_projects_that_stay(
+    payload: dict[str, Any], kept: set[str], expected: Any
+) -> None:
+    if isinstance(expected, list):
+        expected = {"project_gids": [expected[0]], "section_names": [expected[1]]}
+    before = json.dumps(payload)
+    assert _only_kept_projects(payload, frozenset(kept)) == expected
+    assert json.dumps(payload) == before  # the stored payload object is not changed in place
