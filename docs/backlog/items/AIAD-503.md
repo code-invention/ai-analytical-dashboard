@@ -19,6 +19,7 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - `backend/src/aiad/sync/oauth_providers.py` (confirmed values), `backend/src/aiad/admin/access_messages.py`, `backend/tests/admin/` (Asana sign-in path), `frontend/src/features/data-sources/connect-strings.ts`, `frontend/src/features/data-sources/` tests, `frontend/e2e/`.
 
 ## Acceptance checks
+- Given the provider entry `asana` and a passed check with the registered app, then this task sets its flag `enabled` to true, and with the three settings the overview then has `oauthAvailable` true for it. Before the check passes it is false also with the settings (REQ-099).
 - Given an environment with the Asana app settings, then step 1 for Asana offers "Connect with Asana" first and "Use an API key instead" (REQ-099).
 - Given `start` for Asana, then the request asks for `workspaces:read`, `projects:read` and `tasks:read` only and uses PKCE with S256 (REQ-099).
 - Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
@@ -26,6 +27,7 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - Given an Asana access token that is older than one hour (moved clock), then a connection test and a first import work without an action of the Admin (REQ-099).
 - Given the workspace list and the project list of step 3, when the stored Asana access is older than one hour or Asana answers 401, then AIAD refreshes once under the lock, the list loads, and no token value is in the response (REQ-099, REQ-070).
 - Given a refresh that Asana refuses, then the card says "The Asana access ended. Connect Asana again." (REQ-099).
+- Given the check with the registered app, then the PR body says if the revoke call accepts the refresh token, and if the revoke of the first refresh token leaves the access of a second sign-in with the same account in use. When it does not, the provider table says that AIAD does not revoke on a replacement for Asana (REQ-099, REQ-095).
 - Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
 - End-to-end check: `cd backend && uv run pytest -q tests/admin && cd ../frontend && npm test -- src/features/data-sources`
 
@@ -33,6 +35,7 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - AIAD-492
 - AIAD-493
 - AIAD-468
+- AIAD-469
 - AIAD-494
 - AIAD-500
 - AIAD-502

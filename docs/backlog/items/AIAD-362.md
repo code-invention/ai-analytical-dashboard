@@ -19,6 +19,7 @@ As an Admin, I want to connect Jira and HubSpot when I sign in to the provider, 
 - Given an approved Jira sign-in that covers one Jira site, when the Admin returns to the dialog, then AIAD uses that site and shows its address. The Admin types no site address, no email and no token.
 - Given an approved Jira sign-in that covers two or more Jira sites, when the Admin returns to the dialog, then step 2 asks the Admin to select one site before the test runs.
 - Given a Jira source with an OAuth access, when the sync runs, then it brings the same data as with an API token: issues, status changes, sprints and the selected projects (REQ-004, REQ-010).
+- Given a Jira source with an OAuth access, when the AI agent calls the Jira live lookup, then the lookup answers as with an API token (REQ-039).
 - Given step 1 for Jira, when the dialog shows the sign-in button, then the help text says that the Atlassian page shows a note that Atlassian did not review the app.
 - Given a Jira access that AIAD did not use for 90 days (for example a paused source), when the next run starts, then the card shows "Sync failed" with the text "The Jira access ended. Connect Jira again."
 - Given step 1 for HubSpot, when the dialog shows the sign-in button, then the help text names the HubSpot role that the Admin needs (super admin, or a user with "HubSpot Marketplace access").

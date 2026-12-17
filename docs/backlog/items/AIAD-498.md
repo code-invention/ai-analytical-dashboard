@@ -7,13 +7,13 @@ status: backlog
 parent: AIAD-488
 labels:
   - backend
-  - risk:medium
+  - risk:high
 estimate: M
 ---
 ## Goal
 Asana projects are in `core.project`, so an Admin links them to clients on the mapping screen. The nightly reconciliation removes Asana records that left the selection. The synthetic data set has Asana data.
 
-Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-098, REQ-009, REQ-016, REQ-017, REQ-078 · Risk: risk:medium · Estimate: M · Branch: `feat/AIAD-498-asana-core-projects-reconcile` · Approx. lines: 380
+Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-098, REQ-009, REQ-016, REQ-017, REQ-078 · Risk: risk:high · Estimate: M · Branch: `feat/AIAD-498-asana-core-projects-reconcile` · Approx. lines: 380
 
 ## Areas likely touched
 - `backend/src/aiad/connectors/asana/core_mapping.py` (new), `backend/src/aiad/connectors/asana/connector.py`, `backend/src/aiad/sync/hooks.py`, `backend/src/aiad/sync/reconcile.py`, `backend/src/aiad/synthetic/generator.py`, `backend/tests/connectors/asana/`, `backend/tests/sync/test_reconcile.py`.
@@ -33,3 +33,4 @@ Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): Review of PR 429 (finding 4, GDPR): the PII inventory in docs/architecture.md section 9 does not list the Asana section names, which are free text. Add the row in the pull request of the Asana backend.

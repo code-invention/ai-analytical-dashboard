@@ -146,7 +146,7 @@ The rule for each scope list: only read scopes, and only those that the calls of
 
 1. **Routes.** `GET /api/admin/connectors/{source}/oauth/start` and `…/callback` replace the fixed TeamOS routes. The path for `teamos` stays the same, so the redirect URI that is registered at Notion stays valid.
 2. **Settings.** Three settings for each provider, as ADR-009 item 9 says: `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET`, `ASANA_OAUTH_REDIRECT_URI`, and the same for `JIRA_` and `HUBSPOT_`. When one of the three is empty, the dialog offers the API key path only, and `oauth/start` returns 404. `deploy/compose.yaml` passes them to `api` and `worker`.
-3. **Overview.** `oauthAvailable` in the connector overview is true for each source whose provider has its three settings.
+3. **Overview.** `oauthAvailable` in the connector overview is true for each source whose provider is enabled in the provider table and has its three settings.
 4. **Token client.** One client sends the code exchange and the refresh in the format of the provider (6.1). It talks to the fixed token host of the provider only.
 5. **Refresh token.** When a refresh response has a new refresh token, AIAD stores it. When it has none, AIAD keeps the stored one. This covers the providers that rotate and those that do not.
 6. **Lock and storage.** The advisory lock key and the SQL take the source as a parameter. A migration adds `asana`, `jira` and `hubspot` to the allow-list of `app.store_refreshed_token`.
@@ -195,7 +195,7 @@ OQ-52 (a) says that the Admin signs in as the read-only service user of the tena
 ### 7.4 Sync
 
 - **Backfill:** for each selected project, `GET /tasks` with `project` and `completed_since` = 24 months ago. Asana then returns all open tasks and the tasks completed in the window.
-- **Incremental:** for each selected project, `GET /tasks` with `project` and `modified_since`.
+- **Incremental:** for each selected project, first `GET /projects/{gid}` (one request: a new name, new dates or the archive flag reach the project record), then `GET /tasks` with `project` and `modified_since`. (Changed in the review of PR 429: without the project request, a renamed or archived project stays as the backfill stored it.)
 - **Reconcile:** the IDs of the selected projects, and the IDs of the tasks in them. A task that left all selected projects goes. The mass-delete guard applies.
 - **Pages:** `limit=100` and the `offset` token of Asana. An offset token expires. When Asana refuses a stored token, the connector starts the project again from its first page.
 - **Access test:** `GET /workspaces`, then the smallest read of each entity type. (Changed in the review of PR 429: `GET /users/me` needs a user scope that AIAD does not ask for.)
