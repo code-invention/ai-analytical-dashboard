@@ -22,6 +22,7 @@ FailureClass = Literal[
     "unreachable",
     "timeout",
     "not_a_database",
+    "access_ended",
 ]
 
 

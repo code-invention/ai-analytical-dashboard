@@ -54,9 +54,23 @@ from aiad.sync.factories import (
     ConnectorSetup,
     fixed_base_url,
     load_excluded_pages,
+    oauth_access,
 )
 from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
-from aiad.sync.oauth_tokens import oauth_configured
+from aiad.sync.oauth_providers import PROVIDERS
+from aiad.sync.oauth_revoke import (
+    removal_warning,
+    replace_warning,
+    revoke_after_replace,
+    revoke_stored,
+)
+from aiad.sync.oauth_tokens import (
+    OAuthClient,
+    OAuthClientRejected,
+    SourceAccessEnded,
+    oauth_configured,
+    refresh_stored_access,
+)
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -110,7 +124,7 @@ async def list_connectors(
             )
         ).all()
     )
-    oauth_available = oauth_configured(request.app.state.settings)
+    settings = request.app.state.settings
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
@@ -120,7 +134,7 @@ async def list_connectors(
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in access_kind,
             "accessKind": access_kind.get(source),
-            "oauthAvailable": source == "notion" and oauth_available,
+            "oauthAvailable": source in PROVIDERS and oauth_configured(settings, source),
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
             "paused": paused.get(source, False),
             **overview[source],
@@ -187,6 +201,19 @@ async def _connector_setup(
         config or {},
         lambda: load_excluded_pages(engine, context.tenant_id),
         for_sync=False,
+        # A stored OAuth access refreshes under the shared lock; a pasted key never does.
+        refresh_bearer=None
+        if unsaved is not None
+        else oauth_access(
+            engine,
+            settings,
+            key,
+            context.tenant_id,
+            source,
+            credentials,
+            oauth_client=getattr(state, "oauth_clients", {}).get(source),
+            context=context,
+        ),
     )
     return factory, setup
 
@@ -195,7 +222,9 @@ async def _connector_setup(
 TEST_TIMEOUT_SECONDS = 20
 
 
-def _result(source: str, check: AccessCheck, error_type: str | None = None) -> JSONResponse:
+def _result(
+    source: str, check: AccessCheck, error_type: str | None = None, warning: str | None = None
+) -> JSONResponse:
     # One event per test: the source and the class, plus the exception class if one was raised.
     log.info(
         "connector_test", source=source, failure_class=check.failure_class, error_type=error_type
@@ -207,6 +236,8 @@ def _result(source: str, check: AccessCheck, error_type: str | None = None) -> J
             "entity": check.entity,
             "message": message_for(INTERNAL_TO_API.get(source, source), check),
             "readable": list(check.readable),
+            # Only after a replacement whose revoke of the old OAuth grant failed (AIAD-469).
+            **({"warning": warning} if warning else {}),
         }
     )
 
@@ -232,6 +263,10 @@ async def _run_check(
         return AccessCheck(False, "timeout", None, ()), None
     except InvalidBaseUrlError:  # the SSRF guard refused the address
         return AccessCheck(False, "address_not_found", None, ()), None
+    except SourceAccessEnded:  # the refresh failed: the Admin must connect again (REQ-090)
+        return AccessCheck(False, "access_ended", None, ()), None
+    except OAuthClientRejected:
+        return AccessCheck(False, "access_rejected", None, ()), None
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
         return AccessCheck(False, "unreachable", None, ()), type(exc).__name__
 
@@ -330,6 +365,12 @@ async def connect_connector(
                 )
             )
         ).first()
+        old_access = None
+        if had_access and source in PROVIDERS:
+            try:
+                old_access = await load_credentials(session, key, context.tenant_id, source)
+            except CredentialError:
+                old_access = None
         await save_credentials(session, key, context.tenant_id, source, credentials)
         await record_admin_change(
             session,
@@ -337,7 +378,16 @@ async def connect_connector(
             "connector.access_replaced" if had_access else "connector.access_saved",
             INTERNAL_TO_API.get(source, source),
         )
-    return _result(source, check)
+    warning = None
+    if old_access:
+        # The new key is saved: end the old OAuth grant at the provider. A failed revoke keeps
+        # the key, and the answer tells the Admin to remove the old connection (ADR-009 item 8).
+        provider = PROVIDERS[source]
+        revoked = await revoke_after_replace(
+            provider, _oauth_client(state, source), old_access, None
+        )
+        warning = replace_warning(provider, revoked)
+    return _result(source, check, warning=warning)
 
 
 class SyncBody(BaseModel):
@@ -781,11 +831,56 @@ async def resume_connector(
     return await _manage(request, context, session, source, "connector.resumed")
 
 
-@router.delete("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_access(
-    source: str, request: Request, context: AdminContext, session: TenantSession
-) -> Response:
-    return await _manage(request, context, session, source, "connector.access_removed")
+def _oauth_client(state: Any, source: str) -> OAuthClient:
+    return getattr(state, "oauth_clients", {}).get(source) or OAuthClient(state.settings, source)
+
+
+async def _revoke_for_removal(request: Request, context: AdminContext, source: str) -> str | None:
+    """End a stored OAuth grant at the provider; the warning for the Admin, or None (AIAD-469).
+
+    It runs before the delete, because the 401 path refreshes the stored token under the lock.
+    A failure never stops the removal.
+    """
+    provider = PROVIDERS.get(source)
+    state = request.app.state
+    key = _key(state.settings)
+    if provider is None or key is None:
+        return None
+    async with tenant_session(state.engine, context) as session:
+        try:
+            stored = await load_credentials(session, key, context.tenant_id, source)
+        except CredentialError:
+            return None
+    if not stored or "refresh_token" not in stored:
+        return None
+    client = _oauth_client(state, source)
+    result = None
+    if provider.revoke_url:
+
+        async def refresh(refused: str) -> str:
+            fresh = await refresh_stored_access(
+                state.engine, key, client, context.tenant_id, refused, context=context
+            )
+            return fresh.access_token
+
+        result = await revoke_stored(client, stored, refresh)
+    return removal_warning(provider, result)
+
+
+@router.delete(
+    "/{source}/credentials",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={200: {"description": "Access removed; the body holds a warning"}},
+)
+async def remove_access(source: str, request: Request, context: AdminContext) -> Response:
+    # No session dependency: the revoke calls the provider (up to three calls of 10 s), and a
+    # network call must hold no database connection (ADR-009 item 4). The session opens after it.
+    warning = await _revoke_for_removal(request, context, _known_source(source))
+    async with tenant_session(request.app.state.engine, context) as session:
+        response = await _manage(request, context, session, source, "connector.access_removed")
+    if warning and response.status_code == status.HTTP_204_NO_CONTENT:
+        return JSONResponse({"warning": warning})
+    return response
 
 
 @router.get("/jira/projects")

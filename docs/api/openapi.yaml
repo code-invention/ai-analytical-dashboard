@@ -999,7 +999,21 @@ paths:
         Deletes the credential row and sets paused, so the scheduler queues no more runs and no
         hourly failed run follows. Every stored record stays; enabled does not change. Connect
         again to end the pause. Writes the audit row connector.access_removed (no secret).
+        For a stored OAuth access, the API first calls the revoke endpoint of the provider (timeout
+        10 s; one refresh under the lock after a 401). A failed revoke does not stop the removal.
+        When the revoke fails, and for a provider without a revoke call, the answer is 200 and
+        holds the warning to remove the AIAD connection in the settings of the provider
+        (AIAD-469). The revoke runs before the API opens its database transaction.
       responses:
+        "200":
+          description: Access removed and the source paused; the provider did not confirm the end of the access, or it has no revoke call, so it may still list the connection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [warning]
+                properties:
+                  warning: { type: string }
         "204": { description: Access removed and the source paused }
         "404": { description: Unknown source }
         "409": { description: The source has no stored access }
@@ -1038,7 +1052,10 @@ paths:
         Checks the form, runs the access test (20 s limit) with the unsaved access and, only
         after a pass, stores it encrypted, saves baseUrl in the connector config, ends a pause
         and writes the audit row (connector.access_saved, or connector.access_replaced on a
-        connected source). A failed test stores and changes nothing.
+        connected source). A failed test stores and changes nothing. When the saved key
+        replaces an OAuth access, the API ends the old grant at the provider. If the provider
+        does not confirm that, the key stays saved and the answer has a `warning` for the Admin
+        (ADR-009 item 8).
       requestBody:
         required: true
         content:
@@ -1093,37 +1110,50 @@ paths:
         "409": { description: No credentials saved for this source }
         "501": { description: No connector exists for this source yet }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
-  /api/admin/connectors/teamos/oauth/start:
+  /api/admin/connectors/{source}/oauth/start:
+    parameters: [{ $ref: "#/components/parameters/OAuthSource" }]
     get:
       tags: [admin-connectors]
-      summary: Start the Notion sign-in for TeamOS (REQ-096)
+      summary: Start the sign-in with a provider (REQ-096, REQ-097, REQ-099)
       description: >
         Makes a single-use `state` (10 minutes, bound to the session and the tenant) and redirects
-        to Notion. Asks for read content only. The redirect URI comes from the environment
-        setting, never from the request. The browser never receives a token.
+        to the provider (scopes and extra parameters from the provider table). For a provider with
+        PKCE it adds `code_challenge` and `code_challenge_method=S256` and stores the sealed code
+        verifier in the `state` row. The redirect URI comes from the environment setting, never
+        from the request. The browser never receives a token.
       responses:
-        "302": { description: Redirect to the Notion authorize page }
-        "404": { description: 'One of the three NOTION_OAUTH settings is empty (problem, fixed text "Notion sign-in is not set up for this environment.")' }
-  /api/admin/connectors/teamos/oauth/callback:
+        "302": { description: Redirect to the authorize page of the provider }
+        "404": { description: 'Unknown source, a provider that is not enabled, or one of its three OAUTH settings is empty (problem; no `state` is read or written)' }
+        "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured (PKCE providers only) }
+  /api/admin/connectors/{source}/oauth/callback:
+    parameters: [{ $ref: "#/components/parameters/OAuthSource" }]
     get:
       tags: [admin-connectors]
-      summary: Finish the Notion sign-in for TeamOS (REQ-096)
+      summary: Finish the sign-in with a provider (REQ-096, REQ-097, REQ-099)
       description: >
-        Notion sends the browser here. A missing, wrong, used, expired or foreign `state` saves
-        nothing, calls no Notion endpoint and redirects to step 1 with `oauth=failed` (ADR-009
-        item 6; no problem body). With a valid `state` the API exchanges the code on the server,
-        stores the tokens encrypted (`kind = oauth`), writes the audit row `connector.access_saved`
-        or `connector.access_replaced` and redirects to the dialog at step 2. After `error`
-        (for example `access_denied`) or a refused code it saves nothing and redirects to step 1
-        with `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer`
-        and `Cache-Control: no-store`. No redirect holds a value from Notion.
+        The provider sends the browser here. A missing, wrong, used, expired or foreign `state`
+        (also a `state` of another source) saves nothing, calls no provider endpoint and redirects
+        to step 1 with `oauth=failed` (ADR-009 item 6; no problem body). For a PKCE provider a
+        `state` row without a verifier does the same. With a valid `state` the API exchanges the
+        code (and the verifier) on the server, stores the tokens encrypted (`kind = oauth`),
+        writes the audit row `connector.access_saved` or `connector.access_replaced` and
+        redirects to `/admin/data-sources?connect=<source>&step=2`. When the new access replaces
+        an access whose grant AIAD must end (Notion: an access of another account; Asana, Jira
+        and HubSpot: an access with another refresh token) and the provider does not confirm the
+        end of the old grant,
+        the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
+        page then tells the Admin to remove the old AIAD connection in the settings of the
+        provider (ADR-009 item 8). After `error` (for example
+        `access_denied`) or a refused code it saves nothing and redirects to step 1 with
+        `oauth=stopped` or `oauth=failed`. The response has `Referrer-Policy: no-referrer` and
+        `Cache-Control: no-store`. No redirect holds a value from the provider.
       parameters:
         - { name: state, in: query, schema: { type: string } }
         - { name: code, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
         "303": { description: 'Redirect to the dialog (step 2 on success, step 1 otherwise)' }
-        "404": { description: One of the three NOTION_OAUTH settings is empty (problem) }
+        "404": { description: Unknown source, a provider that is not enabled, or one of its three OAUTH settings is empty (problem) }
         "503": { description: CREDENTIALS_ENCRYPTION_KEY is not configured }
   /api/admin/connectors/{source}/sync:
     parameters: [{ $ref: "#/components/parameters/Source" }]
@@ -1984,6 +2014,12 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/SourceName" }
+    OAuthSource:
+      name: source
+      in: path
+      required: true
+      description: The name in the API path of a provider of the OAuth table.
+      schema: { type: string, enum: [teamos, asana, jira, hubspot] }
     SourceQuery:
       name: source
       in: query
@@ -2006,7 +2042,7 @@ components:
         ok: { type: boolean }
         failureClass:
           type: [string, "null"]
-          enum: [access_rejected, permission_missing, address_not_found, rate_limited, unreachable, timeout, not_a_database, null]
+          enum: [access_rejected, permission_missing, address_not_found, rate_limited, unreachable, timeout, not_a_database, access_ended, null]
           description: Null when ok is true.
         entity:
           type: [string, "null"]
@@ -2018,6 +2054,9 @@ components:
           type: array
           items: { type: string }
           description: Display names of the entity types that AIAD can read.
+        warning:
+          type: string
+          description: Only in the answer of the connect call, and only when the saved key replaced an OAuth access whose end the provider did not confirm. It tells the Admin where to remove the old AIAD connection. It holds no secret and no source ID.
     Problem:
       type: object
       properties:
@@ -2466,7 +2505,7 @@ components:
           type: [string, "null"]
           enum: [api_key, oauth, null]
           description: "How the stored access was made; null when no access is stored. Never a secret value."
-        oauthAvailable: { type: boolean, description: "True only for TeamOS, and only when the three NOTION_OAUTH settings are set (ADR-009 item 1)." }
+        oauthAvailable: { type: boolean, description: "True only for a source whose provider is enabled in the OAuth table and has its three <PROVIDER>_OAUTH settings set (ADR-009 item 1, Amendment 2026-12-17)." }
         filters: { type: object, additionalProperties: true }
         paused: { type: boolean }
         status: { type: string, enum: [not_connected, sync_failed, connected] }
