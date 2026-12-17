@@ -10,8 +10,9 @@ import { syncStrings as sync } from './sync-strings';
 interface JiraSite {
   id: string;
   url: string;
-  // False when the stored project selection belongs to another site.
-  selectionKept: boolean;
+  // False when the stored project selection belongs to another site. Only an explicit `false` removes
+  // it: with no value the save sends the ID only, and the server refuses a removal that nobody confirmed.
+  selectionKept?: boolean;
 }
 
 // A 409 carries a plain `detail` text that the Admin must read (no sign-in, or an ended access).
@@ -78,7 +79,7 @@ export function JiraSiteStep({ tenantId, headingRef, onResolved }: Props) {
     setSaving(true);
     setError(undefined);
     // A site whose selection is not kept drops the stored projects: the server wants the removal confirmed.
-    const body = site.selectionKept ? { cloudId: site.id } : { cloudId: site.id, projects: [], confirmRemoval: true };
+    const body = site.selectionKept === false ? { cloudId: site.id, projects: [], confirmRemoval: true } : { cloudId: site.id };
     const outcome = await call('/api/admin/connectors/jira', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -129,7 +130,7 @@ export function JiraSiteStep({ tenantId, headingRef, onResolved }: Props) {
                 name="jira-site"
                 className="mt-1"
                 checked={picked === site.id}
-                aria-describedby={site.selectionKept ? undefined : `jira-site-${site.id}-note`}
+                aria-describedby={site.selectionKept === false ? `jira-site-${site.id}-note` : undefined}
                 onChange={() => {
                   setPicked(site.id);
                   setMessage(undefined);
@@ -137,7 +138,7 @@ export function JiraSiteStep({ tenantId, headingRef, onResolved }: Props) {
               />
               {site.url}
             </label>
-            {!site.selectionKept && (
+            {site.selectionKept === false && (
               <p id={`jira-site-${site.id}-note`} className="pl-6 text-caption text-text-secondary">
                 {t.siteRestart}
               </p>

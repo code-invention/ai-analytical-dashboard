@@ -143,6 +143,17 @@ it('[REQ-097] a site whose selection is not kept has a note, and the save confir
   expect(calls[0]).toEqual({ key: 'PUT /api/admin/connectors/jira', body: { cloudId: BETA.id, projects: [], confirmRemoval: true } });
 });
 
+it('[REQ-097] a site with no selection flag removes nothing: no note, and the save sends the ID only', async () => {
+  const { calls } = setup({ status: 200, body: [ALPHA, { id: BETA.id, url: BETA.url }] });
+  const dialog = await screen.findByRole('dialog');
+  const beta = await within(dialog).findByRole('radio', { name: BETA.url });
+  expect(within(dialog).queryByText('AIAD starts the project selection again for this site.')).not.toBeInTheDocument();
+  await userEvent.click(beta);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Use this site' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(calls[0]).toEqual({ key: 'PUT /api/admin/connectors/jira', body: { cloudId: BETA.id } });
+});
+
 it('[REQ-097] "Continue setup" for a sign-in with no stored site shows the site choice first, then the test', async () => {
   const { calls } = setup({ status: 200, body: [ALPHA, BETA] }, undefined, '/admin/data-sources');
   await userEvent.click(await screen.findByRole('button', { name: 'Continue setup of Jira' }));
