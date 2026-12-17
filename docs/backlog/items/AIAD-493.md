@@ -2,12 +2,13 @@
 key: AIAD-493
 type: task
 title: Refresh an OAuth access before it expires and more than one time in a run
-status: in_progress
+status: in_review
 parent: AIAD-362
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/431
 ---
 ## Goal
 A worker run with an OAuth access does not fail because an access token ended. The source client refreshes before `expires_at`, and it can refresh more than one time in a run.
@@ -33,3 +34,4 @@ Brief: [docs/tasks/AIAD-493.md](../../tasks/AIAD-493.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
