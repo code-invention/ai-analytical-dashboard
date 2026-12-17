@@ -87,6 +87,7 @@ Rules:
 
 - A tenant has one Asana workspace. The Admin selects the projects in step 3 of the connect dialog.
 - A task in two selected projects is one record. The record lists only the selected projects.
+- When the Admin deselects a project, or Asana deletes it, the reconcile removes that project from each stored task that stays in another selected project: the project ID and the section name of that project leave the record (AIAD-514). The reconcile does not do this when its delete guard stops the run.
 - A backfill reads, for each selected project, the open tasks and the tasks that were completed in the last 24 months. An incremental run reads the project again and then the tasks that changed.
 - A project that Asana deleted (answer 404) is skipped, and the reconcile removes it with its tasks. An answer 403 fails the run, and nothing is removed.
 - A sync run fails when Asana returns none of the selected projects.
@@ -191,7 +192,5 @@ The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIE
 - The HubSpot core mapping is not built. `core.company` and `core.deal` stay empty on development.
 - The sign-in for Asana, Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
 - No sync ran against a real Asana workspace yet (AIAD-501).
-- A task that stays in a selected Asana project keeps the ID and the section name of a project that the Admin deselected, until the task changes (AIAD-514).
-- Asana is not yet in the never-store compliance test and in the overview counts test (AIAD-515).
 - A person adds the nine setting names to `deploy/.env.example` (a permission rule keeps that file from the agents).
 - `SCHEDULER_TIMEZONE` and `RECONCILE_CRON` are passed by `deploy/compose.yaml`. No code reads them. The reconcile time is fixed in code.
