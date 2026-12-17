@@ -1002,11 +1002,12 @@ paths:
         again to end the pause. Writes the audit row connector.access_removed (no secret).
         For a stored OAuth access, the API first calls the revoke endpoint of the provider (timeout
         10 s; one refresh under the lock after a 401). A failed revoke does not stop the removal.
-        For a provider without a revoke call, the answer holds the warning to remove the AIAD
-        connection in the settings of the provider (AIAD-469).
+        When the revoke fails, and for a provider without a revoke call, the answer is 200 and
+        holds the warning to remove the AIAD connection in the settings of the provider
+        (AIAD-469). The revoke runs before the API opens its database transaction.
       responses:
         "200":
-          description: Access removed and the source paused; the provider may still list the connection
+          description: Access removed and the source paused; the provider did not confirm the end of the access, or it has no revoke call, so it may still list the connection
           content:
             application/json:
               schema:
@@ -1138,7 +1139,9 @@ paths:
         code (and the verifier) on the server, stores the tokens encrypted (`kind = oauth`),
         writes the audit row `connector.access_saved` or `connector.access_replaced` and
         redirects to `/admin/data-sources?connect=<source>&step=2`. When the new access replaces
-        an access of another account and the provider does not confirm the end of the old grant,
+        an access whose grant AIAD must end (Notion: an access of another account; Asana, Jira
+        and HubSpot: an access with another refresh token) and the provider does not confirm the
+        end of the old grant,
         the new access stays saved and the redirect also has the fixed flag `revoke=failed`: the
         page then tells the Admin to remove the old AIAD connection in the settings of the
         provider (ADR-009 item 8). After `error` (for example

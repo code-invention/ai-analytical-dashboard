@@ -891,11 +891,12 @@ async def _revoke_for_removal(request: Request, context: AdminContext, source: s
     status_code=status.HTTP_204_NO_CONTENT,
     responses={200: {"description": "Access removed; the body holds a warning"}},
 )
-async def remove_access(
-    source: str, request: Request, context: AdminContext, session: TenantSession
-) -> Response:
+async def remove_access(source: str, request: Request, context: AdminContext) -> Response:
+    # No session dependency: the revoke calls the provider (up to three calls of 10 s), and a
+    # network call must hold no database connection (ADR-009 item 4). The session opens after it.
     warning = await _revoke_for_removal(request, context, _known_source(source))
-    response = await _manage(request, context, session, source, "connector.access_removed")
+    async with tenant_session(request.app.state.engine, context) as session:
+        response = await _manage(request, context, session, source, "connector.access_removed")
     if warning and response.status_code == status.HTTP_204_NO_CONTENT:
         return JSONResponse({"warning": warning})
     return response

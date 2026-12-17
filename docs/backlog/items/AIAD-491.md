@@ -2,7 +2,7 @@
 key: AIAD-491
 type: task
 title: "Shared OAuth module: provider table, token client and token storage by source"
-status: done
+status: in_review
 parent: AIAD-362
 labels:
   - backend
@@ -38,3 +38,5 @@ Brief: [docs/tasks/AIAD-491.md](../../tasks/AIAD-491.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
 - 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): done -> in_review
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-491, 492, 493, 468 and 469 (one commit for each task, PR 431), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.

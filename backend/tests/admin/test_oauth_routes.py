@@ -17,7 +17,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from admin.test_credentials import KEY, A, _client, _stored
+from admin.test_credentials import KEY, A, B, _client, _stored
 from admin.test_notion_oauth import (
     ACCESS,
     CLIENT_ID,
@@ -33,7 +33,7 @@ from aiad.auth.session import SessionInfo
 from aiad.config import Settings
 from aiad.main import create_app
 from aiad.sync import oauth_providers
-from aiad.sync.credentials import parse_key, unseal
+from aiad.sync.credentials import parse_key, seal, unseal
 from aiad.sync.oauth_tokens import OAuthClient
 
 __all__ = ["web_session"]  # the fixture of the Notion tests, used by name
@@ -155,6 +155,16 @@ async def test_req097_a_source_that_is_not_available_is_a_404_before_any_state_a
     await engine.dispose()
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.req("REQ-097")
+async def test_req097_the_404_text_names_the_provider_with_its_label() -> None:
+    engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
+    async with _client(_app(engine, _settings("hubspot"))) as client:  # settings, not enabled
+        response = await client.get(_path("hubspot", "start"), follow_redirects=False)
+    await engine.dispose()
+    assert response.status_code == 404
+    assert response.json()["detail"] == "HubSpot sign-in is not set up for this environment."
 
 
 # --- start ---
@@ -301,6 +311,60 @@ async def test_req099_a_state_row_without_a_verifier_saves_nothing_for_a_pkce_pr
     assert response.headers["location"] == ASANA_FAILED
     assert fake.bodies == []
     assert _stored(migrated_url, ASANA_STORED) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-099")
+@pytest.mark.req("REQ-068")
+@pytest.mark.parametrize(
+    ("tenant", "aad"),
+    [(A, "oauth_state:notion"), (B, "oauth_state:asana")],  # another source, another tenant
+)
+async def test_req099_a_verifier_sealed_for_another_source_or_tenant_saves_nothing(
+    app_engine: AsyncEngine,
+    migrated_url: str,
+    web_session: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tenant: str,
+    aad: str,
+) -> None:
+    _enable(monkeypatch, "asana")
+    fake = FakeAsana()
+    app = _app(app_engine, _settings("asana"), fake)
+    state = (await _start(app)).params["state"]
+    wrong = seal(parse_key(KEY), tenant, aad, {"code_verifier": "v" * 43})
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE app.oauth_state SET code_verifier = :v"), {"v": wrong})
+    engine.dispose()
+    response = await _callback(app, code=CODE, state=state)
+    assert response.status_code == 303
+    assert response.headers["location"] == ASANA_FAILED
+    assert fake.bodies == []
+    assert _stored(migrated_url, ASANA_STORED) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-099")
+@pytest.mark.req("REQ-068")
+async def test_req099_a_used_state_of_a_pkce_provider_sends_no_second_token_request(
+    app_engine: AsyncEngine,
+    migrated_url: str,
+    web_session: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _enable(monkeypatch, "asana")
+    fake = FakeAsana()
+    app = _app(app_engine, _settings("asana"), fake)
+    state = (await _start(app)).params["state"]
+    first = await _callback(app, code=CODE, state=state)
+    assert first.headers["location"] == "/admin/data-sources?connect=asana&step=2"
+    [(_, stored)] = _stored(migrated_url, ASANA_STORED)
+    again = await _callback(app, code=CODE, state=state)
+    assert again.status_code == 303
+    assert again.headers["location"] == ASANA_FAILED
+    assert len(fake.bodies) == 1  # the verifier went with its state row: no second exchange
+    assert [bytes(b) for _, b in _stored(migrated_url, ASANA_STORED)] == [bytes(stored)]
 
 
 @pytest.mark.integration
