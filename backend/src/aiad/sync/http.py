@@ -25,6 +25,7 @@ SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
     "jira": ("*.atlassian.net",),
     "notion": ("api.notion.com",),
     "hubspot": ("api.hubapi.com",),
+    "asana": ("app.asana.com",),
 }
 _HOST_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
 REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")

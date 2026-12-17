@@ -6,9 +6,9 @@ fields: `areas` is parsed by `parse_areas`, `baseUrl` is read by the factory set
 """
 
 from collections.abc import Mapping
-from typing import Any, Literal, overload
+from typing import Annotated, Any, Literal, overload
 
-from pydantic import BaseModel, ConfigDict, StrictStr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,7 +52,16 @@ class TeamOsConfig(BaseModel):
     clientProperty: StrictStr = "Client"
 
 
-SourceConfig = MocoConfig | JiraConfig | TeamOsConfig
+_DIGITS = r"^[0-9]+$"
+
+
+class AsanaConfig(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    workspaceGid: StrictStr | None = Field(default=None, pattern=_DIGITS)
+    projects: list[Annotated[StrictStr, Field(pattern=_DIGITS)]] = []
+
+
+SourceConfig = MocoConfig | JiraConfig | TeamOsConfig | AsanaConfig
 
 
 @overload
@@ -62,16 +71,20 @@ def parse_config(source: Literal["jira"], raw: Mapping[str, Any]) -> JiraConfig:
 @overload
 def parse_config(source: Literal["notion"], raw: Mapping[str, Any]) -> TeamOsConfig: ...
 @overload
+def parse_config(source: Literal["asana"], raw: Mapping[str, Any]) -> AsanaConfig: ...
+@overload
 def parse_config(source: str, raw: Mapping[str, Any]) -> SourceConfig: ...
 def parse_config(source: str, raw: Mapping[str, Any]) -> SourceConfig:
     """Typed config for a source; ValueError on a bad shape or an unknown source."""
     if source == "moco":
         return MocoConfig(areas=parse_areas(raw))
-    model: type[JiraConfig] | type[TeamOsConfig]
+    model: type[JiraConfig] | type[TeamOsConfig] | type[AsanaConfig]
     if source == "jira":
         model = JiraConfig
     elif source == "notion":
         model = TeamOsConfig
+    elif source == "asana":
+        model = AsanaConfig
     else:
         raise ValueError("no connector config for this source")
     try:

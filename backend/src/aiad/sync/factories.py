@@ -18,6 +18,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
+from aiad.connectors.asana.connector import AsanaConnector
 from aiad.connectors.hubspot.connector import POST_ALLOWLIST as HUBSPOT_POSTS
 from aiad.connectors.hubspot.connector import HubSpotConnector
 from aiad.connectors.jira.connector import JiraConnector
@@ -148,11 +149,27 @@ async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         yield HubSpotConnector(client)
 
 
+@asynccontextmanager
+async def asana_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
+    config = parse_config("asana", setup.config)
+    headers = {"Authorization": f"Bearer {_secret(setup)}"}
+    async with SourceClient(
+        "asana",
+        setup.base_url,
+        setup.budget,
+        headers=headers,
+        on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
+    ) as client:
+        yield AsanaConnector(client, workspace_gid=config.workspaceGid, projects=config.projects)
+
+
 FACTORIES: Mapping[str, ConnectorFactory] = {
     "moco": moco_factory,
     "jira": jira_factory,
     "notion": notion_factory,
     "hubspot": hubspot_factory,
+    "asana": asana_factory,
 }
 
 

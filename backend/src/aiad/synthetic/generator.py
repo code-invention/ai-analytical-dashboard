@@ -9,6 +9,7 @@ import hashlib
 import json
 import random
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -50,11 +51,13 @@ class Scale:
     chunks_per_page: int
     deals: int
     invoices: int
+    asana_projects: int
+    asana_tasks: int
 
 
 SCALES: dict[ScaleName, Scale] = {
-    "small": Scale(8, 2, 5, 10, 600, 300, 20, 3, 20, 60),
-    "perf": Scale(60, 8, 40, 120, 75_000, 50_000, 2_000, 10, 300, 1_500),
+    "small": Scale(8, 2, 5, 10, 600, 300, 20, 3, 20, 60, 3, 30),
+    "perf": Scale(60, 8, 40, 120, 75_000, 50_000, 2_000, 10, 300, 1_500, 30, 3_000),
 }
 
 # Insert order follows the foreign keys.
@@ -170,6 +173,7 @@ def generate(
             status="active",
             billable=rng.random() < 0.8,
             start_date=start,
+            end_date=None,
         )
         for i in range(size.projects)
     ]
@@ -349,7 +353,66 @@ def generate(
                 client_id=client["id"],
                 doc_date=page_day,
             )
+    _asana(b, size, count, start, days)
     return b.rows
+
+
+def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, days: int) -> None:
+    """Asana projects (in core and raw) and tasks (raw only; REQ-098). It runs last, so the rows
+    of the other sources keep their values."""
+    rng = b.rng
+    section_names = ("To do", "In progress", "In review", "Done")
+    projects = []
+    for i in range(size.asana_projects):
+        gid = f"70{i:04d}"
+        archived = i % 5 == 4
+        first = _day(rng, start, days)
+        due = first + timedelta(days=rng.randrange(30, 120))
+        project = b.row(
+            "project",
+            "asana",
+            gid,
+            client_id=None,  # same keys as the MOCO rows: the seed inserts the rows in one batch
+            name=f"Synthetic Asana Project {i:03d}",
+            status="inactive" if archived else "active",
+            billable=True,
+            start_date=first,
+            end_date=due,  # as `map_asana` maps `due_on`
+        )
+        projects.append(project)
+        b.raw(
+            "asana",
+            "project",
+            gid,
+            {
+                "name": project["name"],
+                "archived": archived,
+                "start_on": project["start_date"].isoformat(),
+                "due_on": due.isoformat(),
+                "created_at": _at(first).isoformat(),
+                "modified_at": _at(first).isoformat(),
+            },
+        )
+    for i in range(count(size.asana_tasks)):
+        chosen = rng.sample(projects, 2 if rng.random() < 0.1 else 1)
+        created = _day(rng, start, days)
+        done = rng.random() < 0.6
+        b.raw(
+            "asana",
+            "task",
+            f"80{i:06d}",
+            {
+                "project_gids": [p["source_id"] for p in chosen],
+                "section_names": [rng.choice(section_names) for _ in chosen],
+                "assignee_gid": f"90{rng.randrange(8):04d}",
+                "resource_subtype": "default_task",
+                "completed": done,
+                "completed_at": _at(created + timedelta(days=3)).isoformat() if done else None,
+                "created_at": _at(created).isoformat(),
+                "modified_at": _at(created).isoformat(),
+                "due_on": (created + timedelta(days=14)).isoformat(),
+            },
+        )
 
 
 async def seed_synthetic(

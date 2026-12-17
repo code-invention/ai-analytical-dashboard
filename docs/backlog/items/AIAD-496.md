@@ -2,12 +2,13 @@
 key: AIAD-496
 type: task
 title: "Asana connector: backfill and incremental sync of projects and tasks"
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 The Asana connector imports the selected projects and their tasks into `raw.record` and keeps them current: a first import of 24 months with resume, and an hourly sync of the changes.
@@ -33,3 +34,8 @@ Brief: [docs/tasks/AIAD-496.md](../../tasks/AIAD-496.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-495, 496, 497 and 498 (one commit for each task, PR 432), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): Review of PR 432 (findings 2 and 3): only a 404 counts as a deleted project. A 403 fails the sync run and the reconcile, so a pause in the access purges nothing. A run fails when Asana returns none of the selected projects, and it logs the count of skipped projects.

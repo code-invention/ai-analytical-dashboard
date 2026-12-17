@@ -3,12 +3,13 @@ key: AIAD-498
 type: task
 title: Asana projects in core.project, link suggestions, reconciliation and
   synthetic data
-status: backlog
+status: done
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 Asana projects are in `core.project`, so an Admin links them to clients on the mapping screen. The nightly reconciliation removes Asana records that left the selection. The synthetic data set has Asana data.
@@ -34,3 +35,8 @@ Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): Review of PR 429 (finding 4, GDPR): the PII inventory in docs/architecture.md section 9 does not list the Asana section names, which are free text. Add the row in the pull request of the Asana backend.
+- 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
+- 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-495, 496, 497 and 498 (one commit for each task, PR 432), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
+- 2026-12-17 (main-session): Review of PR 432 (finding 1), open for the Tech Lead: Asana projects in core.project are extra rows in curated.v_project_risk. The figures on the pages do not change (api/risk.py reads flagged rows only), but aiad_ai can read the view. Decision needed: accept the deviation, or a follow-up migration adds a source filter to the view.
