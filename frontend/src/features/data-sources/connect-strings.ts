@@ -45,6 +45,7 @@ const fields: Record<SourceId, Partial<Record<FieldName, FieldText>>> = {
       example: 'Paste the token. AIAD hides it.',
     },
   },
+  asana: {},
   hubspot: {
     secret: {
       label: 'Access token',

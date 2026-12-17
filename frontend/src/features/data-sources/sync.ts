@@ -16,6 +16,11 @@ export interface JiraProject {
   selected: boolean;
   selectable: boolean;
 }
+// A workspace or a project of Asana. The ID is a string of digits that the page never shows.
+export interface AsanaItem {
+  id: string;
+  name: string;
+}
 export interface ImportWindow {
   insideBusinessHours: boolean;
   startsAt: string;
@@ -64,6 +69,6 @@ export function firstOpenStep(connector: Connector): StartStep {
   // Step 3 is the step that saves and enables: a source that is not enabled starts there.
   if (!connector.enabled) return 'sync';
   if (source === 'teamos' && !filters.projectsDatabaseId) return 'sync';
-  if (source === 'jira' && !(Array.isArray(filters.projects) && filters.projects.length)) return 'sync';
+  if ((source === 'jira' || source === 'asana') && !(Array.isArray(filters.projects) && filters.projects.length)) return 'sync';
   return 'import';
 }

@@ -2,7 +2,7 @@
 key: AIAD-499
 type: task
 title: Asana workspace and project choice for step 3 of the connect dialog
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - frontend
@@ -31,3 +31,4 @@ Brief: [docs/tasks/AIAD-499.md](../../tasks/AIAD-499.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress

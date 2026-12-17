@@ -59,6 +59,21 @@ export const syncStrings = {
   projectsHelp: 'Select the projects that AIAD imports.',
   excludedReason: 'AIAD never imports this project.',
   selectOne: 'Select at least one project.',
+  // Asana (REQ-098)
+  workspacesWhat: 'the workspaces',
+  workspaceLabel: 'Workspace',
+  workspacePlaceholder: 'Select a workspace',
+  selectWorkspace: 'Select a workspace.',
+  noWorkspace: 'AIAD found no workspace for this access.',
+  asanaProjectsLegend: 'Asana projects',
+  asanaProjectsHelp: 'Select the projects that AIAD imports. AIAD imports the tasks of these projects.',
+  noProject: 'AIAD found no project in this workspace.',
+  selectAll: 'Select all',
+  searchProjects: 'Search by name',
+  projectCount: (shown: number, total: number) => (shown === total ? `${total} projects` : `${shown} of ${total} projects`),
+  noProjectMatch: 'No project has this name.',
+  removalAsana: (names: string[]) => `AIAD removes the projects ${names.join(', ')} and their tasks at the next reconciliation.`,
+  removalWorkspace: 'AIAD removes the saved projects of the old workspace and their tasks at the next reconciliation.',
   // Save
   saveFailed: (status: number) =>
     status === 403

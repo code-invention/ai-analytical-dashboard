@@ -1,11 +1,12 @@
 import type { SourceId } from './api';
 
-const sourceNames: Record<SourceId, string> = { moco: 'MOCO', teamos: 'TeamOS', jira: 'Jira', hubspot: 'HubSpot' };
+const sourceNames: Record<SourceId, string> = { moco: 'MOCO', teamos: 'TeamOS', jira: 'Jira', asana: 'Asana', hubspot: 'HubSpot' };
 // One short line under the name: what the product is.
 const sourceKinds: Record<SourceId, string> = {
   moco: 'Time tracking',
   teamos: 'Notion workspace',
   jira: 'Issue tracking',
+  asana: 'Work management',
   hubspot: 'CRM',
 };
 // A card without access says what the source brings.
@@ -13,6 +14,7 @@ const sourceImports: Record<SourceId, string> = {
   moco: 'Imports users, absences and time entries.',
   teamos: 'Imports the projects and the shared pages.',
   jira: 'Imports projects, issues and sprints.',
+  asana: 'Imports projects and tasks.',
   hubspot: 'Imports companies, deals and owners.',
 };
 // [singular, plural] per entity key that the backend counts.
@@ -25,6 +27,7 @@ const entityNames: Record<string, [string, string]> = {
   issue: ['issue', 'issues'],
   issue_status_change: ['issue status change', 'issue status changes'],
   sprint: ['sprint', 'sprints'],
+  task: ['task', 'tasks'],
   company: ['company', 'companies'],
   deal: ['deal', 'deals'],
   deal_company: ['deal-company link', 'deal-company links'],

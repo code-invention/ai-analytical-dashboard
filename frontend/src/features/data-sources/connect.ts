@@ -30,6 +30,7 @@ export const SOURCE_FIELDS: Record<SourceId, FieldName[]> = {
   moco: ['baseUrl', 'secret'],
   teamos: ['secret'],
   jira: ['baseUrl', 'account', 'secret'],
+  asana: ['secret'],
   hubspot: ['secret'],
 };
 
