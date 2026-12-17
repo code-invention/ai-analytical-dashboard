@@ -77,7 +77,7 @@ const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h
 it('[REQ-098] [REQ-088] the Asana card sits between Jira and HubSpot with its mark, its kind and what it imports', async () => {
   setup(() => ['moco', 'teamos', 'jira', 'asana', 'hubspot'].map((s) => card(s)));
   const heading = await screen.findByRole('heading', { level: 2, name: 'Asana' }, { timeout: 10_000 });
-  expect(headings()).toEqual(['MOCO', 'TeamOS', 'Jira', 'Asana', 'HubSpot']);
+  expect(headings()).toEqual(['MOCO', 'Notion', 'Jira', 'Asana', 'HubSpot']);
   const asana = within(heading.closest('div.rounded-lg') as HTMLElement);
   expect(asana.getByText('Work management')).toBeInTheDocument();
   expect(asana.getByText('Imports projects and tasks.')).toBeInTheDocument();

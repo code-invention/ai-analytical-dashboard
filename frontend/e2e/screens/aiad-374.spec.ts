@@ -89,26 +89,26 @@ for (const [label, viewport, scale] of [
   ['200pct', { width: 640, height: 400 }, 2],
 ] as const) {
   const STATES: [string, string, Mock, (page: Page) => Promise<void>][] = [
-    ['card', 'TeamOS', {}, async () => {}],
-    ['teamos-list', 'TeamOS', {}, async (p) => void (await expect(p.getByRole('radio').first()).toBeVisible())],
+    ['card', 'Notion', {}, async () => {}],
+    ['teamos-list', 'Notion', {}, async (p) => void (await expect(p.getByRole('checkbox').first()).toBeVisible())],
     [
       'teamos-search',
-      'TeamOS',
+      'Notion',
       {},
       async (p) => {
         await p.getByRole('searchbox').fill('database 12');
-        await expect(p.getByRole('radio')).toHaveCount(1);
+        await expect(p.getByRole('checkbox')).toHaveCount(1);
       },
     ],
     [
       'teamos-empty',
-      'TeamOS',
+      'Notion',
       { databases: { databases: [], truncated: false } },
       async (p) => void (await expect(p.getByText('AIAD cannot see a database.')).toBeVisible()),
     ],
     [
       'teamos-link-error',
-      'TeamOS',
+      'Notion',
       {
         link: {
           status: 422,
@@ -123,7 +123,7 @@ for (const [label, viewport, scale] of [
     ],
     [
       'teamos-link-confirm',
-      'TeamOS',
+      'Notion',
       {},
       async (p) => {
         await p.getByLabel('Or paste a Notion link').fill('https://example.test/database');
@@ -180,19 +180,19 @@ for (const [label, viewport, scale] of [
   }
 }
 
-test('[REQ-091] [REQ-092] [REQ-076] TeamOS by keyboard: search, list choice, Next, "Start now" with its confirmation, "Finish", focus on the card heading', async ({
+test('[REQ-091] [REQ-092] [REQ-076] Notion by keyboard: search, list choice, Next, "Start now" with its confirmation, "Finish", focus on the card heading', async ({
   page,
   browserName,
 }) => {
   await mockApi(page);
   await page.goto('/admin/data-sources');
-  const opener = page.getByRole('button', { name: 'Continue setup of TeamOS' });
+  const opener = page.getByRole('button', { name: 'Continue setup of Notion' });
   for (let i = 0; i < 40 && !(await opener.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
   }
   await expect(opener).toBeFocused();
   await page.keyboard.press('Enter');
-  const step3 = page.getByRole('heading', { level: 2, name: 'Connect TeamOS: Choose what to sync' });
+  const step3 = page.getByRole('heading', { level: 2, name: 'Connect Notion: Choose what to sync' });
   await expect(step3).toBeFocused();
   if (browserName !== 'firefox') await checkAxe(page);
 
@@ -202,14 +202,20 @@ test('[REQ-091] [REQ-092] [REQ-076] TeamOS by keyboard: search, list choice, Nex
   await expect(page.getByRole('searchbox')).toBeFocused();
   await page.keyboard.type('database 1');
   await expect(page.getByRole('status').filter({ hasText: 'of 12 databases' })).toBeVisible();
-  await expect(page.getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('checkbox')).toHaveCount(4);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('radio').first()).toBeFocused();
+  await expect(page.getByRole('checkbox').first()).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('radio').first()).toBeChecked();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('radio').nth(1)).toBeChecked();
-  // Radio group, link field, "Close", "Next".
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('checkbox').nth(1)).toBeFocused();
+  await page.keyboard.press('Space');
+  // A second choice does not replace the first one.
+  await expect(page.getByRole('checkbox').nth(1)).toBeChecked();
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  // The two other checkboxes, link field, "Close", "Next".
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Or paste a Notion link')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -217,7 +223,7 @@ test('[REQ-091] [REQ-092] [REQ-076] TeamOS by keyboard: search, list choice, Nex
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
   await page.keyboard.press('Enter');
-  const step4 = page.getByRole('heading', { level: 2, name: 'Connect TeamOS: First import' });
+  const step4 = page.getByRole('heading', { level: 2, name: 'Connect Notion: First import' });
   await expect(step4).toBeFocused();
   await expect(page.getByText('The first import starts today at 18:00 (Europe/Berlin), after business hours.')).toBeVisible();
   // "Finish" turns from disabled to enabled with a colour transition: wait for the end of it before axe reads the colours.
@@ -244,7 +250,7 @@ test('[REQ-091] [REQ-092] [REQ-076] TeamOS by keyboard: search, list choice, Nex
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
   // "Continue setup" is gone: the focus is on the card heading.
-  await expect(page.getByRole('heading', { level: 2, name: 'TeamOS' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'Notion' })).toBeFocused();
   await expect(page.getByText('First import running').first()).toBeVisible();
 });
 
@@ -252,11 +258,11 @@ test('[REQ-091] [REQ-076] a pasted link by keyboard: the confirmation shows the 
   page,
 }) => {
   await mockApi(page);
-  await resume(page, 'TeamOS');
-  await expect(page.getByRole('radio').first()).toBeVisible();
-  // Heading, close button, search field, the radios, link field. Firefox adds the scrolling list as a stop: press Tab until the field.
+  await resume(page, 'Notion');
+  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  // Heading, close button, search field, the checkboxes, link field. Firefox adds the scrolling list as a stop: press Tab until the field.
   const link = page.getByLabel('Or paste a Notion link');
-  for (let i = 0; i < 8 && !(await link.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 30 && !(await link.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(page.getByLabel('Or paste a Notion link')).toBeFocused();
   await page.keyboard.type('https://example.test/database');
   await page.keyboard.press('Tab');

@@ -91,7 +91,7 @@ export const connectStrings = {
   openMocoHelp: 'MOCO opens in a new tab.',
   openMocoOff: 'Enter the account name first.',
   signInConnect: (provider: string) => `Connect with ${provider}`,
-  // TeamOS keeps its text (REQ-096). Each other source says which account signs in (decision D2, REQ-097).
+  // Notion keeps its text (REQ-096). Each other source says which account signs in (decision D2, REQ-097).
   signInHelp: (source: SourceId) =>
     source === 'teamos'
       ? 'You sign in to Notion. You select only the pages that AIAD needs. AIAD reads them and changes nothing.'

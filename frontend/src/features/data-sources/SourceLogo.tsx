@@ -5,7 +5,7 @@ import moco from '@/assets/sources/moco.svg';
 import notion from '@/assets/sources/notion.svg';
 import type { SourceId } from './api';
 
-// TeamOS is a Notion workspace: it shows the Notion mark.
+// The connector `teamos` reads a Notion workspace: it shows the Notion mark.
 const LOGO: Record<SourceId, string> = { moco, teamos: notion, jira, asana, hubspot };
 
 const sizes = {

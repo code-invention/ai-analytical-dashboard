@@ -23,14 +23,14 @@ interface SourceCardProps {
   // A button shows only when the page passes its handler.
   onConnect?: (source: Connector['source']) => void;
   onManage?: (source: Connector['source']) => void;
-  // The page passes these: the unlinked client records of TeamOS or HubSpot, and the retry of a failed import.
+  // The page passes these: the unlinked client records of Notion or HubSpot, and the retry of a failed import.
   reviewCount?: number;
   onRetry?: () => void;
   retryPending?: boolean;
   retryFailed?: boolean;
   // A source with access and no first import offers "Continue setup" (REQ-089).
   onContinue?: (connector: Connector) => void;
-  // TeamOS only: opens the list of the pages that stay out (REQ-057). It shows with and without access,
+  // Notion only: opens the list of the pages that stay out (REQ-057). It shows with and without access,
   // because the list must be ready before the first import. The count shows when the list has loaded.
   onExcluded?: () => void;
   excludedCount?: number;

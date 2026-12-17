@@ -92,7 +92,7 @@ for (const [label, viewport] of sizes) {
     test(`[REQ-098] [REQ-088] [REQ-089] [REQ-076] an Admin goes from "Connect" to "First import running" for Asana by keyboard at ${label}`, async ({ page, browserName }) => {
       const api = await mock(page, 'none');
       await page.goto('/admin/data-sources');
-      await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'TeamOS', 'Jira', 'Asana', 'HubSpot']);
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'Notion', 'Jira', 'Asana', 'HubSpot']);
       await expect(cardOf(page).getByText('Work management')).toBeVisible();
       await expect(cardOf(page).getByText('Imports projects and tasks.')).toBeVisible();
       await axe(page, browserName);

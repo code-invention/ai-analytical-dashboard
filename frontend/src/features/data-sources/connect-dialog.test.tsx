@@ -116,7 +116,7 @@ it('[REQ-089] step 1 shows only the fields of the source, each with help text an
   setup([]);
   const expected: Record<string, string[]> = {
     MOCO: ['Account name', 'API key'],
-    TeamOS: ['Integration secret'],
+    Notion: ['Integration secret'],
     Jira: ['Jira site address', 'Service user email', 'API token'],
     HubSpot: ['Access token'],
   };
@@ -234,7 +234,7 @@ it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test
 
 it('[REQ-090] a network failure shows a plain message with "Back" and "Test again"', async () => {
   setup([{ status: 503, body: {} }]);
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByLabelText('Integration secret'));
   await userEvent.paste('secret');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -283,7 +283,7 @@ it('[REQ-076] Escape with unsaved values asks for a confirmation, and the focus 
 
 it('[REQ-076] Escape on an untouched step 1 closes without a question', async () => {
   setup([]);
-  await open('TeamOS');
+  await open('Notion');
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
@@ -312,7 +312,7 @@ it('[REQ-089] a 422 with no error for a field shows the plain failure message', 
       },
     },
   ]);
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByLabelText('Integration secret'));
   await userEvent.paste('abc');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -387,7 +387,7 @@ it.each(['example-', `${'a'.repeat(64)}`])('[REQ-100] [REQ-089] an account name 
 it('[REQ-095] [REQ-076] a pass with a warning of the server shows the warning under the result', async () => {
   const warning = 'AIAD saved the new access, but Notion did not confirm the end of the old one. Remove the old AIAD connection in Notion under Settings, then Connections.';
   setup([{ ...pass, body: { ...(pass.body as object), warning } }]);
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByLabelText('Integration secret'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));

@@ -136,7 +136,7 @@ const fact = (label: string) => within(facts()).getByText(label).parentElement a
 it('[REQ-030] [REQ-076] a fully linked client shows the key figures and every section, and passes axe', async () => {
   const { container } = open(full);
   expect(await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' })).toBeInTheDocument();
-  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1', 'Jira: linked', 'HubSpot: linked']);
+  expect(sourceBadges()).toEqual(['Notion: linked · t-1', 'Jira: linked', 'HubSpot: linked']);
   expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals', 'Delivery health']);
   expect(fact('Projects')).toHaveTextContent('Projects21 Active · 1 Planned');
   expect(fact('Last update')).toHaveTextContent('Last update20 Nov 2026Portal');
@@ -146,10 +146,10 @@ it('[REQ-030] [REQ-076] a fully linked client shows the key figures and every se
   expect(screen.getByText('22%')).toBeInTheDocument();
   const projects = screen.getByRole('region', { name: 'Projects' });
   expect(within(projects).getByRole('heading', { level: 2, name: 'Projects' })).toBeInTheDocument();
-  expect(within(projects).getByText('2 from TeamOS')).toBeInTheDocument();
+  expect(within(projects).getByText('2 from Notion')).toBeInTheDocument();
   expect(within(projects).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Portal', 'Mobile App']);
-  const teamos = within(projects).getByRole('link', { name: 'Open in TeamOS: Portal (new tab)' });
-  expect(teamos).toHaveTextContent('Open in TeamOS');
+  const teamos = within(projects).getByRole('link', { name: 'Open in Notion: Portal (new tab)' });
+  expect(teamos).toHaveTextContent('Open in Notion');
   expect(teamos).toHaveAttribute('href', 'https://www.notion.so/example-portal');
   expect(teamos).toHaveAttribute('target', '_blank');
   expect(teamos).toHaveAttribute('rel', 'noopener noreferrer');
@@ -180,7 +180,7 @@ it('[REQ-030] [REQ-076] a section without a linked record says "no linked record
     links: [],
   });
   expect(await screen.findByText('No source record is linked to this client yet.')).toBeInTheDocument();
-  expect(sourceBadges()).toEqual(['TeamOS: no linked record', 'Jira: no linked record', 'HubSpot: no linked record']);
+  expect(sourceBadges()).toEqual(['Notion: no linked record', 'Jira: no linked record', 'HubSpot: no linked record']);
   expect(fact('Projects')).toHaveTextContent('Projects–No linked record');
   for (const title of ['Projects', 'Open deals (HubSpot)', 'Jira delivery health']) {
     const section = screen.getByRole('region', { name: title });
@@ -213,15 +213,15 @@ it('[REQ-030] without an enabled HubSpot connector the page hides every Deals pa
   await screen.findByRole('region', { name: 'Jira delivery health' });
   expect(screen.queryByText(/HubSpot/)).not.toBeInTheDocument();
   expect(screen.queryByText('Open deals')).not.toBeInTheDocument();
-  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1', 'Jira: linked']);
+  expect(sourceBadges()).toEqual(['Notion: linked · t-1', 'Jira: linked']);
 });
 
-it('[REQ-030] without Jira and HubSpot the header shows only the TeamOS badge and the TeamOS figures', async () => {
+it('[REQ-030] without Jira and HubSpot the header shows only the Notion badge and the Notion figures', async () => {
   const links = [...full.links, { source: 'hubspot', sourceId: 'h-1', name: 'Acme HS' }];
   open({ ...full, links }, 200, on('moco'));
   await screen.findByRole('region', { name: 'Projects' });
   expect(factLabels()).toEqual(['Projects', 'Last update']);
-  expect(sourceBadges()).toEqual(['TeamOS: linked · t-1']);
+  expect(sourceBadges()).toEqual(['Notion: linked · t-1']);
 });
 
 it('[REQ-030] several records per source: the badge counts them', async () => {
@@ -232,7 +232,7 @@ it('[REQ-030] several records per source: the badge counts them', async () => {
   ];
   open({ ...full, links });
   await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
-  expect(sourceBadges()).toEqual(['TeamOS: linked · 2 records', 'Jira: linked · ACME', 'HubSpot: linked']);
+  expect(sourceBadges()).toEqual(['Notion: linked · 2 records', 'Jira: linked · ACME', 'HubSpot: linked']);
 });
 
 it('[REQ-030] the People figure counts each team member once across the projects', async () => {
@@ -327,11 +327,11 @@ it('[REQ-030] a 422 for the client id shows the not-found message', async () => 
   expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent('This client does not exist.');
 });
 
-it('[REQ-030] a linked TeamOS client without projects shows the empty-state text', async () => {
+it('[REQ-030] a linked Notion client without projects shows the empty-state text', async () => {
   const { container } = open({ ...full, teamos: { status: 'ok', projects: [] } });
   const card = await screen.findByRole('region', { name: 'Projects' });
   expect(card).toHaveTextContent(
-    'No TeamOS project names this client yet. A project shows here when the Client property of its row in the TeamOS projects database names this client.',
+    'No Notion project names this client yet. A project shows here when the Client property of its row in the Notion projects database names this client.',
   );
   expect(within(card).queryByRole('list')).toBeNull();
   expect(fact('Projects')).toHaveTextContent('Projects0No projects yet');
@@ -346,15 +346,15 @@ it('[REQ-030] the Projects figure counts per status, sorted by count then name, 
   expect(fact('Projects')).toHaveTextContent('Projects42 Planned · 1 Active · 1 No status');
 });
 
-it('[REQ-030] one project reads "1 from TeamOS" and a project without status shows no badge', async () => {
+it('[REQ-030] one project reads "1 from Notion" and a project without status shows no badge', async () => {
   const solo = { projectId: 'a', name: 'Solo', status: null, url: null, lastEditedAt: null, startDate: null, links: {} };
   open({ ...full, teamos: { status: 'ok', projects: [solo] } });
   const projects = await screen.findByRole('region', { name: 'Projects' });
-  expect(within(projects).getByText('1 from TeamOS')).toBeInTheDocument();
+  expect(within(projects).getByText('1 from Notion')).toBeInTheDocument();
   expect(projects).not.toHaveTextContent(/Status:/);
 });
 
-it('[REQ-030] the status badge keeps the status word of TeamOS', async () => {
+it('[REQ-030] the status badge keeps the status word of Notion', async () => {
   const p = (status: string) => ({ projectId: status, name: status, status, url: null, lastEditedAt: null });
   const statuses = ['In progress', 'Done', 'On hold', 'Backlog'];
   open({ ...full, teamos: { status: 'ok', projects: statuses.map(p) } });
@@ -363,7 +363,7 @@ it('[REQ-030] the status badge keeps the status word of TeamOS', async () => {
     expect(within(projects).getByText(status, { selector: 'span' })).toHaveTextContent(`Status: ${status}`);
 });
 
-it('[REQ-030] a TeamOS project with a non-http URL shows the plain name, not a link', async () => {
+it('[REQ-030] a Notion project with a non-http URL shows the plain name, not a link', async () => {
   open({
     ...full,
     teamos: {

@@ -90,7 +90,7 @@ test('[REQ-095] [REQ-076] Manage by keyboard: open, axe, every action reachable,
   await expect(dialog).toBeVisible();
   if (browserName !== 'firefox') await checkAxe(page);
 
-  // MOCO has nothing to choose: "Change what to sync" shows for TeamOS and Jira only.
+  // MOCO has nothing to choose: "Change what to sync" shows for Notion and Jira only.
   await expect(dialog.getByRole('button', { name: 'Change what to sync' })).toHaveCount(0);
   for (const name of ['Confirm the cleanup', 'Test again', 'Replace access', 'Pause sync', 'Remove access']) {
     const button = dialog.getByRole('button', { name });

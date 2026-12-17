@@ -494,7 +494,7 @@ async def test_req096_a_failed_refresh_ends_the_access_and_the_overview_says_so(
     assert stored == "SourceAccessEnded"
     failure_class, message = run_failure("teamos", stored)
     assert failure_class == "access_ended"
-    assert message == "The Notion access ended. Connect TeamOS again."
+    assert message == "The Notion access ended. Connect Notion again."
     assert _current(migrated_url)["refresh_token"] == REFRESH  # the stored tokens stay
 
 

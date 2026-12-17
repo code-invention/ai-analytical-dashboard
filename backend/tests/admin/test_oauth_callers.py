@@ -103,7 +103,7 @@ async def test_req090_a_refresh_that_ends_with_invalid_grant_is_access_ended(
         response = await _post(_app(app_engine, notion), TEST)
     body = response.json()
     assert body["failureClass"] == "access_ended"
-    assert body["message"] == "The Notion access ended. Connect TeamOS again."
+    assert body["message"] == "The Notion access ended. Connect Notion again."
     assert not any(v in response.text for v in SECRETS)
 
 

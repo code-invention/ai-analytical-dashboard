@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { checkAxe } from '../support/screens';
 
-// The sign-in of a source that is not TeamOS (AIAD-494). The TeamOS states are in aiad-385.spec.ts.
+// The sign-in of a source that is not Notion (AIAD-494). The Notion states are in aiad-385.spec.ts.
 // Synthetic data only (ADR-008): the API is mocked.
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['admin'] };
 const me = { userId: 'u1', name: 'Ada Lovelace', email: 'ada@example.test', roles: ['admin'], activeTenant: tenant, tenants: [tenant] };
@@ -140,7 +140,7 @@ for (const [label, viewport] of sizes) {
       await page.route('**/api/admin/excluded-pages**', (r) => r.fulfill({ json: [] }));
       await page.route('**/api/admin/connectors/teamos/credentials', (r) => r.fulfill({ json: { warning: REMOVE_WARNING } }));
       await page.goto('/admin/data-sources');
-      await page.getByRole('button', { name: 'Manage TeamOS' }).click();
+      await page.getByRole('button', { name: 'Manage Notion' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Remove access' }).click();
       await dialog.getByRole('button', { name: 'Remove access' }).click();

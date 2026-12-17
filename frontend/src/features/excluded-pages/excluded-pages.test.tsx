@@ -88,7 +88,7 @@ it('[REQ-057] an ID with 33 hex characters is refused, not cut to its last 32', 
 it('[REQ-057] [REQ-077] [REQ-076] the list names a page by its number, shows no page ID, links to Notion in a new tab, and has no axe violation', async () => {
   fakeApi();
   const { container } = renderDialog();
-  const dialog = await screen.findByRole('dialog', { name: 'Pages to leave out of TeamOS' });
+  const dialog = await screen.findByRole('dialog', { name: 'Notion pages to leave out' });
   expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus();
   expect(await within(dialog).findByRole('rowheader', { name: 'Page 1' })).toBeInTheDocument();
   expect(within(dialog).getByText('1 Dec 2026')).toBeInTheDocument();

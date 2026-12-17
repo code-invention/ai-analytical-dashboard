@@ -218,10 +218,10 @@ test('[REQ-030] [REQ-076] the project links of Client 360 are reachable with the
   await mockApi(page);
   await page.goto('/clients/c1');
   const section = page.getByRole('region', { name: 'Projects', exact: true });
-  const first = section.getByRole('link', { name: 'Open in TeamOS: Portal (new tab)' });
-  const second = section.getByRole('link', { name: 'Open in TeamOS: Mobile App (new tab)' });
+  const first = section.getByRole('link', { name: 'Open in Notion: Portal (new tab)' });
+  const second = section.getByRole('link', { name: 'Open in Notion: Mobile App (new tab)' });
   await expect(first).toBeVisible();
-  // Start at the top of the page and Tab: the TeamOS button of the first project, then its links in page order.
+  // Start at the top of the page and Tab: the Notion button of the first project, then its links in page order.
   await page.locator('body').click({ position: { x: 0, y: 0 } });
   for (let i = 0; i < 80 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
