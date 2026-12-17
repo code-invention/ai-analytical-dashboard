@@ -3,7 +3,7 @@ key: AIAD-469
 type: task
 title: Revoke the OAuth access at the provider on remove and replace, for every
   provider
-status: in_review
+status: done
 parent: AIAD-361
 labels:
   - backend
@@ -43,3 +43,4 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): Review of PR 429 (finding 8): this item depends on AIAD-384, AIAD-468, AIAD-491 and AIAD-492. The log line of 2026-12-17 names AIAD-491 only.
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done

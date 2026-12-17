@@ -2,7 +2,7 @@
 key: AIAD-493
 type: task
 title: Refresh an OAuth access before it expires and more than one time in a run
-status: in_review
+status: done
 parent: AIAD-362
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-493.md](../../tasks/AIAD-493.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done

@@ -2,7 +2,7 @@
 key: AIAD-491
 type: task
 title: "Shared OAuth module: provider table, token client and token storage by source"
-status: in_review
+status: done
 parent: AIAD-362
 labels:
   - backend
@@ -37,3 +37,4 @@ Brief: [docs/tasks/AIAD-491.md](../../tasks/AIAD-491.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done

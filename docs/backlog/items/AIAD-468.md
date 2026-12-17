@@ -3,7 +3,7 @@ key: AIAD-468
 type: task
 title: Refresh the OAuth access in the connection test, the dialog lists and the
   live lookup, for every provider
-status: in_review
+status: done
 parent: AIAD-361
 labels:
   - backend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-468.md](../../tasks/AIAD-468.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): Widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 8). New title, goal, checks, dependency AIAD-493 and a brief. The refresh before expires_at in the worker moved to AIAD-493.
 - 2026-12-17 (main-session): backlog -> in_progress
 - 2026-12-17 (main-session): in_progress -> in_review
+- 2026-12-17 (main-session): in_review -> done
