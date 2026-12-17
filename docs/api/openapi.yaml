@@ -1338,37 +1338,6 @@ paths:
         "422": { description: 'The workspace is not a string of digits; no request left the process' }
         "502": { description: The project list could not be read }
         "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
-  /api/admin/connectors/asana/workspaces:
-    get:
-      tags: [admin-connectors]
-      summary: Asana workspaces of the stored access, read live and not stored (REQ-098)
-      responses:
-        "200":
-          description: Workspaces. The list stops at 2,000 rows.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AsanaList" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
-        "502": { description: The workspace list could not be read }
-        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
-  /api/admin/connectors/asana/projects:
-    get:
-      tags: [admin-connectors]
-      summary: Projects of one Asana workspace that are not archived, read live and not stored (REQ-098, REQ-091)
-      parameters:
-        - { name: workspace, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,32}$" }, description: The workspace ID }
-      responses:
-        "200":
-          description: Projects. The list stops at 2,000 rows.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AsanaList" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "409": { description: No credentials saved for Asana }
-        "422": { description: 'The workspace is not a string of digits; no request left the process' }
-        "502": { description: The project list could not be read }
-        "503": { description: 'Rate limited by the source, or CREDENTIALS_ENCRYPTION_KEY is not configured' }
   /api/admin/connectors/teamos/databases:
     get:
       tags: [admin-connectors]
