@@ -22,7 +22,7 @@ Brief: [docs/tasks/AIAD-495.md](../../tasks/AIAD-495.md) · Requirements: REQ-09
 - Given an Asana payload with a task name, notes, comments, custom fields, an assignee name and email, and a membership in a project that is not selected, when the mapping runs, then the record holds only the allow-list fields and only the selected projects (REQ-077).
 - Given any call of the connector, then it is a GET to `app.asana.com` with `opt_fields`; a write method raises before a request leaves the process (REQ-002, REQ-067).
 - Given the access test, then a 401 gives `access_rejected`, a 403 `permission_missing`, a 429 `rate_limited`, a network error `unreachable`, and a pass gives the text "Asana accepted the access. AIAD can read projects and tasks." (REQ-090).
-- Given the `/users/me` answer, then no stored value and no log line holds a part of it (REQ-077, REQ-070).
+- Given the access test, then it calls `GET /workspaces` and no user endpoint, and no stored value and no log line holds a workspace name or another part of an answer (REQ-077, REQ-070).
 - Given `parse_config("asana", …)`, then it accepts `workspaceGid` and `projects` as strings of digits and rejects each other form.
 - Given the Admin API and the overview after this task, then they do not list `asana`.
 - End-to-end check: `cd backend && uv run pytest -q tests/connectors/asana tests/connectors/test_check_access.py tests/compliance/test_never_store.py`

@@ -3,7 +3,7 @@
 **Story:** AIAD-363 · **Requirement IDs:** REQ-096, REQ-097, REQ-098, REQ-099, REQ-100 · **Labels:** docs · **Estimate:** M
 **Risk:** risk:high — Decision path: an ADR amendment for OAuth tokens and new requirements. The Tech Lead merges this PR in person (Tech Lead merge path `project/decisions/`). The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** none
-**Branch:** `docs/AIAD-511-asana-oauth-specification` off `development` · **Approx. changed lines:** 1900
+**Branch:** `docs/AIAD-511-asana-oauth-specification` off `development` · **Approx. changed lines:** 2900 (documents only; the Tech Lead decides on the size with the merge)
 **Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. No build task starts before the Tech Lead merges the specification PR.
 
 ## Goal
@@ -30,7 +30,7 @@ The requirements, the decision record, the design and the tasks for Asana as a d
 
 ## Done when
 - [ ] `docs/requirements.md` has REQ-098, REQ-099 and REQ-100, REQ-097 without its deferral, and the change notes on REQ-088, REQ-089, REQ-091, REQ-095 and REQ-096.
-- [ ] `project/decisions/adr-009-app-secrets-on-the-vm.md` has the Amendment 2026-12-17, status proposed. The Tech Lead's merge records the decision.
+- [ ] `project/decisions/adr-009-app-secrets-on-the-vm.md` has the Amendment 2026-12-17, status accepted, with the same wording as the Amendment 2026-12-07. The Tech Lead's merge records the decision.
 - [ ] `docs/architecture.md` has §5.3 and §5.4, the API rows, the config keys, the PII rows, the setting names, the mapping rows and the endpoint rows.
 - [ ] Each build task has an item and a brief with acceptance checks, dependencies, requirement IDs and a risk label.
 - [ ] `node scripts/trace.mjs --phase 3` shows no gap, and `node scripts/backlog.mjs check` passes.

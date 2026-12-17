@@ -198,7 +198,7 @@ OQ-52 (a) says that the Admin signs in as the read-only service user of the tena
 - **Incremental:** for each selected project, `GET /tasks` with `project` and `modified_since`.
 - **Reconcile:** the IDs of the selected projects, and the IDs of the tasks in them. A task that left all selected projects goes. The mass-delete guard applies.
 - **Pages:** `limit=100` and the `offset` token of Asana. An offset token expires. When Asana refuses a stored token, the connector starts the project again from its first page.
-- **Access test:** `GET /users/me`, then the smallest read of each entity type.
+- **Access test:** `GET /workspaces`, then the smallest read of each entity type. (Changed in the review of PR 429: `GET /users/me` needs a user scope that AIAD does not ask for.)
 - **Rate budget:** the default budget (60 requests in a minute, half of it used) is under the Asana limit of 150 requests in a minute for a free workspace.
 
 ### 7.5 Mapping into `core`

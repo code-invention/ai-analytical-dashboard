@@ -1090,7 +1090,7 @@ The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and 
 | Step | Key | Title (short) | Lane | Risk | Est. | Depends on | Package |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | [AIAD-511](tasks/AIAD-511.md) | Specification: requirements, ADR-009 amendment, design, tasks | docs | high | M | — | 0 |
-| 1 | [AIAD-509](tasks/AIAD-509.md) | MOCO guided key | frontend | low | S | — | 10 |
+| 1 | [AIAD-509](tasks/AIAD-509.md) | MOCO guided key | frontend | low | S | AIAD-511 | 10 |
 | 1 | [AIAD-491](tasks/AIAD-491.md) | Shared OAuth module: provider table, token client, storage by source | backend | high | M | AIAD-511 | 1 |
 | 1 | [AIAD-495](tasks/AIAD-495.md) | Asana connector: contract, field allow-list, access test | backend | high | M | AIAD-511 | 4 |
 | 2 | [AIAD-492](tasks/AIAD-492.md) | Shared OAuth module: routes for each provider, PKCE | backend | high | M | AIAD-491 | 1 |

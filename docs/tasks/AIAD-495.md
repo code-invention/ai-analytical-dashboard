@@ -14,7 +14,7 @@ The Asana connector exists on the connector contract: it describes its two entit
 - New folder `backend/src/aiad/connectors/asana/`: `connector.py` and `mapping.py` (the field allow-list of the table in §5.3).
 - Access: `Authorization: Bearer <token>` (a personal access token now; OAuth tokens later use the same header). Host allow-list in `backend/src/aiad/sync/http.py`: `"asana": ("app.asana.com",)`. The paths start with `/api/1.0`. GET only; no POST allow-list.
 - Each request names its fields with `opt_fields`, so Asana returns no field outside the allow-list.
-- Access test: `GET /users/me`, then the smallest read that proves that the access can read projects and tasks. AIAD keeps and logs nothing of the `/users/me` answer. A workspace without a project passes the test.
+- Access test: `GET /workspaces`, then the smallest read that proves that the access can read projects and tasks. The test calls no user endpoint: the sign-in asks for no user scope, so `GET /users/me` would return 403 (ADR-009 Amendment 2026-12-17, item 3). AIAD keeps and logs nothing of an answer, also no workspace name. A workspace without a project passes the test.
 - `parse_config` in `backend/src/aiad/sync/connector_config.py`: `workspaceGid` (string of digits) and `projects` (list of strings of digits).
 - `live_lookup` returns "not available". `backfill`, `incremental` and `reconcile` come with AIAD-496 and AIAD-498.
 - `API_SOURCES` in `backend/src/aiad/admin/connectors.py` and the overview in `backend/src/aiad/admin/sync_overview.py` come from `SOURCE_HOSTS`. Until AIAD-497, a guard keeps `asana` out of the Admin API and the overview, so no Admin connects a source that cannot import yet. AIAD-497 removes the guard.
@@ -43,7 +43,7 @@ The Asana connector exists on the connector contract: it describes its two entit
 - [ ] Given an Asana payload with a task name, notes, comments, custom fields, an assignee name and email, and a membership in a project that is not selected, when the mapping runs, then the record holds only the allow-list fields and only the selected projects (REQ-077).
 - [ ] Given any call of the connector, then it is a GET to `app.asana.com` with `opt_fields`; a write method raises before a request leaves the process (REQ-002, REQ-067).
 - [ ] Given the access test, then a 401 gives `access_rejected`, a 403 `permission_missing`, a 429 `rate_limited`, a network error `unreachable`, and a pass gives the text "Asana accepted the access. AIAD can read projects and tasks." (REQ-090).
-- [ ] Given the `/users/me` answer, then no stored value and no log line holds a part of it (REQ-077, REQ-070).
+- [ ] Given the access test, then it calls `GET /workspaces` and no user endpoint, and no stored value and no log line holds a workspace name or another part of an answer (REQ-077, REQ-070).
 - [ ] Given `parse_config("asana", …)`, then it accepts `workspaceGid` and `projects` as strings of digits and rejects each other form.
 - [ ] Given the Admin API and the overview after this task, then they do not list `asana`.
 - [ ] Tests: every new test carries its requirement ID (for example `@pytest.mark.req("REQ-098")`), so `node scripts/trace.mjs` links it. Coverage >= 80% on changed lines. Each test proves behaviour at the API, the connector contract or the database, not an internal detail.

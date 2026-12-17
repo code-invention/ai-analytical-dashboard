@@ -30,6 +30,7 @@ An OAuth access also works in the API connection test, in the lists of the conne
 ## Out of scope
 - The worker path (AIAD-493).
 - Revocation (AIAD-469).
+- The Asana workspace and project lists (AIAD-503) and the Jira site list (AIAD-507): these lists do not exist yet, and each of the two tasks has its own refresh check.
 - The HubSpot lookup scopes (decision D6): the HubSpot lookup with an OAuth access answers "not available" (AIAD-505).
 - Anything not named in the Goal; note it as a comment on the item instead.
 

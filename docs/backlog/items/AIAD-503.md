@@ -24,6 +24,7 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
 - Given an error return from Asana, then AIAD saves nothing, step 1 says so, and "Use an API key instead" stays available (REQ-099).
 - Given an Asana access token that is older than one hour (moved clock), then a connection test and a first import work without an action of the Admin (REQ-099).
+- Given the workspace list and the project list of step 3, when the stored Asana access is older than one hour or Asana answers 401, then AIAD refreshes once under the lock, the list loads, and no token value is in the response (REQ-099, REQ-070).
 - Given a refresh that Asana refuses, then the card says "The Asana access ended. Connect Asana again." (REQ-099).
 - Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
 - End-to-end check: `cd backend && uv run pytest -q tests/admin && cd ../frontend && npm test -- src/features/data-sources`

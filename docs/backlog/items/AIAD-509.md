@@ -27,7 +27,7 @@ Brief: [docs/tasks/AIAD-509.md](../../tasks/AIAD-509.md) · Requirements: REQ-10
 - End-to-end check: `cd frontend && npm test -- src/features/data-sources`
 
 ## Dependencies
-- None.
+- AIAD-511
 
 ## Log
 - 2026-12-17 (main-session): created

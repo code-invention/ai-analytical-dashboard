@@ -11,7 +11,7 @@ labels:
 estimate: M
 ---
 ## Goal
-"Remove access" and a replacement with another account end the OAuth access at the provider, for each provider that has a revoke call. For a provider without one, the warning tells the Admin where to remove the AIAD connection. Follow-up of AIAD-384 (PR 387, finding 12), widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 10, and item 8 of the Amendment 2026-12-07).
+"Remove access" and a replacement end the old OAuth access at the provider, for each provider that has a revoke call. For a provider without one, the warning tells the Admin where to remove the AIAD connection. Follow-up of AIAD-384 (PR 387, finding 12), widened on 2026-12-17 to each provider (ADR-009 Amendment 2026-12-17, item 10, and item 8 of the Amendment 2026-12-07).
 
 Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-096, REQ-097, REQ-099, REQ-002, REQ-070, REQ-095 · Risk: risk:high · Estimate: M · Branch: `feat/AIAD-469-oauth-revoke-per-provider` · Approx. lines: 350
 
@@ -22,7 +22,10 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 - Given a stored OAuth access of a provider with a revoke call, when an Admin removes the access, then AIAD calls the revoke endpoint, deletes the row and pauses the source (REQ-096, REQ-097, REQ-099, REQ-002).
 - Given a revoke that fails (network error or 5xx), when an Admin removes the access, then the row is still deleted, the log holds the failure class only, and the Admin sees the warning to remove the AIAD connection in the settings of the provider (REQ-095).
 - Given a revoke that returns 401, when the refresh works, then AIAD refreshes once under the lock and revokes again with the new token; given a refresh that returns `invalid_grant`, then AIAD does not revoke again and deletes the row (REQ-096).
-- Given an Admin who replaces an OAuth access with an access of another account or with an API key, then AIAD ends the old OAuth access at the provider, and a revoke failure does not stop the replacement (REQ-095).
+- Given an Admin who replaces an OAuth access of Asana, Jira or HubSpot with a new sign-in, when the new refresh token differs from the old one, then AIAD saves the new access and then revokes the old grant with the old refresh token; when the two values are equal, then AIAD does not revoke (REQ-095, REQ-097, REQ-099).
+- Given an Admin who replaces an OAuth access with an API key, then AIAD ends the old OAuth access at the provider. Given a revoke that fails in a replacement, then the replacement still works and the log holds the failure class only (REQ-095).
+- Given a replacement of a Notion access, then the `bot_id` rule holds, and its tests of AIAD-384 pass with no change in their expectations (REQ-096).
+- Given the check with the registered app of each provider, then the PR body says if the revoke of an old refresh token leaves a new access of the same account in use. For a provider where it does not, AIAD does not revoke on a replacement (REQ-097, REQ-099).
 - Given a provider without a revoke call, when an Admin removes the access, then AIAD deletes the row, and the warning names the place in the provider settings where the Admin removes the connection (REQ-097).
 - Given the build-time checks, then the PR body has the result for each provider (a Tech Lead merge path holds the table: the Tech Lead adds the result to ADR-009).
 - End-to-end check: `cd backend && uv run pytest -q tests/admin/test_connector_manage.py tests/admin/test_notion_oauth.py`

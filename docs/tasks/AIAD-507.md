@@ -12,7 +12,7 @@ With a Jira OAuth access, AIAD finds the Jira site of the access, stores its ID 
 ## Context
 - `docs/architecture.md` §5.4 "Jira with OAuth"; ADR-009 Amendment 2026-12-17, items 3 and 11.
 - After the callback, the API reads `GET https://api.atlassian.com/oauth/token/accessible-resources`. One site: store `cloudId` and `baseUrl` in `app.connector.config`. More than one: `GET /api/admin/connectors/jira/sites` returns the ID and the address of each site; `PUT /api/admin/connectors/jira` with `cloudId` stores the selected site. The server accepts only a `cloudId` of that list and takes the address from the list, never from the request. AIAD stores no site name and no avatar.
-- The connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…` with an OAuth access: `SOURCE_HOSTS["jira"]` in `backend/src/aiad/sync/http.py` gets `api.atlassian.com`, and the connector gets a path prefix (the base URL check keeps the host only). `cloudId` must match `[0-9a-f-]{36}` before it goes into a path. Boards and sprints use the same prefix (`/rest/agile/1.0/…`).
+- The connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…` with an OAuth access: `SOURCE_HOSTS["jira"]` in `backend/src/aiad/sync/http.py` gets `api.atlassian.com`, and the connector gets a path prefix (the base URL check keeps the host only). The whole `cloudId` must match `^[0-9a-f-]{36}$` (`re.fullmatch`) before it goes into a path. Boards and sprints use the same prefix (`/rest/agile/1.0/…`).
 - `backend/src/aiad/sync/factories.py` selects the base by the access kind: the site address for an API token, the gateway and the prefix for OAuth.
 - Check with the registered app (AIAD-506): the authorize parameters (`audience`, `prompt`), `expires_in`, if one app can hold classic and granular scopes, if Atlassian documents PKCE, and if a revoke call exists. Write the results into the PR body for the provider table of ADR-009.
 - The site address stays in `baseUrl`, because Client 360 builds its Jira links from it. TAL stays excluded in code (REQ-004).
@@ -41,6 +41,7 @@ With a Jira OAuth access, AIAD finds the Jira site of the access, stores its ID 
 - [ ] Given an approved sign-in that covers two sites, then `sites` returns both, and `PUT` with the `cloudId` of one of them stores it with the address from the list (REQ-097).
 - [ ] Given a `cloudId` that is not in the list or that has the wrong form, then the answer is 422 and nothing is stored (REQ-068).
 - [ ] Given a Jira source with an OAuth access, when the sync runs, then each request goes to `api.atlassian.com` under `/ex/jira/<cloudId>/`, and the stored issues, status changes, sprints and projects are equal to those of the API token path for the same fake data (REQ-004, REQ-010).
+- [ ] Given `GET /api/admin/connectors/jira/sites` or the Jira project list of the dialog, when the stored access is expired or Atlassian answers 401, then AIAD refreshes once under the lock, the list loads, and no token value is in the response (REQ-097, REQ-070).
 - [ ] Given a refresh that Atlassian refuses, then the card says "The Jira access ended. Connect Jira again." (REQ-097).
 - [ ] Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR or a log (REQ-070).
 - [ ] `docs/api/openapi.yaml` has the `sites` route and the `cloudId` key.

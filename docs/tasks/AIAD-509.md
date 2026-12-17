@@ -2,9 +2,9 @@
 
 **Story:** AIAD-490 · **Requirement IDs:** REQ-100, REQ-089, REQ-076 · **Labels:** frontend · **Estimate:** S
 **Risk:** risk:low — Texts and one form field in the connect dialog; the API and the stored access do not change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
-**Depends on:** none
+**Depends on:** AIAD-511
 **Branch:** `feat/AIAD-509-moco-guided-key` off `development` · **Approx. changed lines:** 150
-**Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. This task needs no decision of ADR-009 and has no dependency, so the main session builds it at once. Its PR opens after the Tech Lead merges the specification PR.
+**Planned:** 2026-12-17 (main session), Asana and sign-in connections, specification AIAD-511. This task needs no decision of ADR-009. Its PR opens only after the Tech Lead merges the specification PR (AIAD-511), because REQ-100 and this item exist only there and the priority of REQ-100 is open (OQ-59).
 
 ## Goal
 Step 1 for MOCO asks for the account name only, shows three numbered steps with the menu names of MOCO, and has a button that opens the MOCO account in a new tab.
