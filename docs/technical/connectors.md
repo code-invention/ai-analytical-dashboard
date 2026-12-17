@@ -139,6 +139,8 @@ Rules:
 
 **Jira.** After the callback, the API reads the sites that the access covers. With one site it stores `cloudId` and `baseUrl`. With more than one, `GET /api/admin/connectors/jira/sites` gives the dialog the ID and the address of each site and the flag `selectionKept`, and `PUT /api/admin/connectors/jira` with `cloudId` stores the choice. The server accepts only an ID from that list. The stored projects and the sprint field belong to one site: a change of the site removes them, and a sign-in that removes them writes the audit row `connector.selection_changed`. Without a `cloudId`, the connector of a sign-in access does not start.
 
+**Jira account report (AIAD-517).** `sync/jira_accounts.py` sends the stored account IDs of a tenant with a sign-in to `POST /app/report-accounts/` on `api.atlassian.com`, one time in 7 days and at most 90 in one call. An account with the answer `closed` leaves `raw.record` and `core.person_identity`, and its issues have no assignee. This is the only POST of the Jira client, and it changes no data in Jira.
+
 **HubSpot.** The agent tool `live_lookup_hubspot` needs scopes that the sign-in does not ask for. For a tenant with a sign-in access it answers "The source is not available."
 
 **MOCO.** MOCO has no sign-in for other apps. Step 1 of the dialog asks for the account name, builds `<name>.mocoapp.com` and shows three steps to the API key (REQ-100). This is frontend only; the connect call did not change.

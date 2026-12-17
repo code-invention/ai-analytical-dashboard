@@ -66,7 +66,7 @@ def _record(url: str, tenant: str, entity: str, n: int, source: str = "moco") ->
 def _clean(migrated_url: str) -> Iterator[None]:
     yield
     _exec(migrated_url, "DELETE FROM app.sync_run WHERE source IN ('moco', 'notion')")
-    _exec(migrated_url, "DELETE FROM raw.record WHERE source IN ('moco', 'notion')")
+    _exec(migrated_url, "DELETE FROM raw.record WHERE source IN ('moco', 'notion', 'asana')")
 
 
 async def _card(client: Any, source: str = "moco") -> dict[str, Any]:
@@ -113,6 +113,23 @@ async def test_req088_counts_hold_the_rows_of_the_tenant_only(
         assert (await _moco(client))["counts"] == {"time_entry": 3, "person": 2}
     async with _client(_app(app_engine, B)) as client:
         assert (await _moco(client))["counts"] == {"time_entry": 7}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-098")
+async def test_req088_the_asana_card_counts_the_projects_and_the_tasks_of_the_tenant(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # Another test file can leave Asana rows: the counts start from none.
+    _exec(migrated_url, "DELETE FROM raw.record WHERE source = 'asana'")
+    _record(migrated_url, A, "project", 2, source="asana")
+    _record(migrated_url, A, "task", 5, source="asana")
+    _record(migrated_url, B, "task", 4, source="asana")
+    async with _client(_app(app_engine, A)) as client:
+        assert (await _card(client, "asana"))["counts"] == {"project": 2, "task": 5}
+    async with _client(_app(app_engine, B)) as client:
+        assert (await _card(client, "asana"))["counts"] == {"task": 4}
 
 
 @pytest.mark.integration

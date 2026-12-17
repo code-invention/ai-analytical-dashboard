@@ -54,8 +54,8 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 | Provider | App of Code Invention | Sign-in in AIAD |
 | --- | --- | --- |
 | Notion (TeamOS) | Registered (ADR-009, item 1) | Open |
-| Asana | Not registered (AIAD-502) | Built, closed in code |
-| Atlassian (Jira) | Not registered (AIAD-506) | Built, closed in code |
+| Asana | Registered by the Tech Lead on 2026-12-17; the settings are not on Dev yet (AIAD-502) | Built, closed in code |
+| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: account report"); the settings are not on Dev yet (AIAD-506) | Built, closed in code |
 | HubSpot | Not registered (AIAD-504) | Built, closed in code |
 
 "Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-503, AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
@@ -64,13 +64,15 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 
 | Provider | Where | Values |
 | --- | --- | --- |
-| Asana | Asana developer console | Scopes `workspaces:read`, `projects:read`, `tasks:read`. Distribution "Any workspace". |
-| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Scopes `read:jira-work`, `read:jira-user`, `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`, `offline_access`. Sharing enabled. |
-| HubSpot | HubSpot developer platform, OAuth | Scopes `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Private distribution (decision D3, OQ-58). |
+| Asana | Asana developer console | App type "API app". Scopes `workspaces:read`, `projects:read`, `tasks:read`. Distribution "Any workspace". |
+| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Access type "Resource-level". Classic scopes `read:jira-work`, `read:jira-user`. Granular scopes `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`. `offline_access` is not in the console: AIAD asks for it at the sign-in. Distribution "Sharing with anyone", personal data "Yes". |
+| HubSpot | HubSpot developer platform, OAuth | Scopes `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Private distribution (decision D3, OQ-58). Since June 2026, HubSpot creates a new app only with its command-line tool and a project file. |
 
 - Register one redirect URL for each environment: `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`.
-- If a provider allows only one redirect URL for an app, register one app for each environment.
-- These values come from the documentation of each provider. No registered app confirmed them yet. The provider task confirms them and records the result in its PR.
+- If a provider allows only one redirect URL for an app, register one app for each environment. One Atlassian app takes up to 30 callback URLs.
+- The app belongs to the account that registered it. Use a company account that stays. Clients sign in with their own accounts.
+- HubSpot: the documentation says that the allow-list of a private app offers the accounts that the HubSpot user can access. Check decision D3 before the registration.
+- These values come from the documentation of each provider and, for Asana and Atlassian, from the consoles. No sign-in with a registered app confirmed them yet. The provider task confirms them and records the result in its PR.
 
 ### The nine settings (IT Operations)
 
@@ -97,6 +99,16 @@ A sign-in access ends when the provider refuses to refresh it. Possible causes: 
 - The sync run fails with the error class `SourceAccessEnded`. IT Operations gets the failed-sync mail (`runbook/alerts.md`, section 2).
 - The card of the source shows "Sync failed" and the text "The <provider> access ended. Connect <source> again."
 - Response: the Admin selects "Manage", then "Replace access", and signs in again. No operator command is necessary. The stored records stay.
+
+### Jira: account report to Atlassian (AIAD-517)
+
+Atlassian requires an app that stores personal data to report the stored accounts. The console asks for a confirmation of this before "Sharing with anyone" opens. Without the sharing, only the owner of the app and its contributors can sign in.
+
+- The worker job `jira.report_accounts` sends the stored Jira account IDs one time in 7 days. A tick each 6 hours queues it for each tenant with a Jira sign-in.
+- The log line `jira_accounts_reported` holds the counts only: `reported`, `closed` and `records_changed`.
+- A failed job shows `job_failed` with `AccountReportError` or `SourceAccessEnded`. The queue tries again.
+- The log line `jira_report_cycle_period` means that Atlassian sent another period. Tell the Tech Lead: the code keeps 7 days.
+- Before the Tech Lead confirms the report in the console: one report with the registered app has the answer 200 or 204.
 
 ### Jira: 90 days without use
 
@@ -165,7 +177,9 @@ An entry covers a finding only when `id`, `package` and `image` all match. `expi
 
 Each run reads the allowlist from the commit it deploys. Dev reads it at `development`. Staging reads it at `main`. A new or changed entry unblocks Staging only after a release PR brings it to `main`. The job shows each covered finding as a warning with its expiry date.
 
-The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". The allowlist is empty and no CVE is accepted.
+The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". AIAD-292 accepted no CVE.
+
+Accepted findings on 2026-12-17 (ADR-017): CVE-2026-151128 and CVE-2026-151129 in `perl-base` of the `api` image, up to and including 2026-12-31. Debian has no fixed package for trixie (Debian bug 1157740), and the pinned base image digest is the newest one. The `api`, `worker` and `migrate` containers (one image) run Python only and start no Perl process. From 2027-01-01 the two entries fail each deploy, also when Debian has a fix. Before that day, remove the entries, or the Tech Lead sets a new date (AIAD-516).
 
 ## Nightly reconciliation (AIAD-154)
 
