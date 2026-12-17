@@ -8,6 +8,7 @@ labels:
   - frontend
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 Step 1 of the connect dialog offers "Connect with <provider>" first and "Use an API key instead" second, for each source that the overview marks with `oauthAvailable`. The link, the texts and the return states come from the source.

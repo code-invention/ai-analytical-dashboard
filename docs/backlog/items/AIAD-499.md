@@ -8,6 +8,7 @@ labels:
   - frontend
   - risk:medium
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 Step 3 of the connect dialog has an Asana choice: it shows the workspace, lists the projects of the workspace, and saves the selection. The step is not reachable from the page until AIAD-500 adds the Asana card.

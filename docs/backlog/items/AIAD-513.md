@@ -9,6 +9,7 @@ labels:
   - frontend
   - risk:medium
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 When a provider does not confirm the end of a sign-in access, the Admin sees a warning that says where to remove the AIAD connection in the settings of the provider. Brief: `docs/tasks/AIAD-513.md`.
@@ -30,3 +31,4 @@ AIAD-469, AIAD-494
 - 2026-12-17 (main-session): created
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Built in PR 434 with AIAD-494, 499 and 500 (batch approval of the Tech Lead, 2026-12-17). The page also accepts the flag revoke=none (PR 433): one text for both flag values. It names the case of another account, because AIAD cannot tell if the new sign-in used the same account.

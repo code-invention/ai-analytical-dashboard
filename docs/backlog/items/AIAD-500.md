@@ -9,6 +9,7 @@ labels:
   - frontend
   - risk:medium
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/434
 ---
 ## Goal
 The Data sources page shows the Asana card. An Admin connects Asana with a personal access token, selects the projects, starts the first import and manages the source. The mapping screens show the name "Asana".
