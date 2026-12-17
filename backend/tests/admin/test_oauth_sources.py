@@ -4,6 +4,7 @@ The token endpoints are fakes (httpx mock transport). The test values are plainl
 """
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -15,7 +16,7 @@ from admin import test_notion_oauth
 from admin.test_credentials import KEY, A, _stored
 from aiad.config import Settings
 from aiad.sync.credentials import parse_key, seal, unseal
-from aiad.sync.oauth_tokens import OAuthClient, refresh_stored_token
+from aiad.sync.oauth_tokens import OAuthAccess, OAuthClient, refresh_stored_token
 
 worker_engine = test_notion_oauth.worker_engine
 ACCESS = "-".join(("test", "access", "1"))
@@ -120,3 +121,40 @@ async def test_req097_a_refresh_of_another_source_does_not_wait_for_a_running_on
         gate.set()
     assert await slow == ACCESS_2
     assert len(asana_requests) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-097")
+async def test_req097_two_workers_near_expiry_call_the_provider_once_and_both_use_its_token(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+) -> None:
+    now = datetime(2030, 1, 1, tzinfo=UTC)
+    stored = {
+        "access_token": ACCESS,
+        "refresh_token": REFRESH,
+        "expires_at": (now + timedelta(minutes=2)).isoformat(),
+    }
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.connector_credential (tenant_id, source, ciphertext, kind)"
+                " VALUES (:t, 'asana', :b, 'oauth')"
+            ),
+            {"t": A, "b": seal(parse_key(KEY), A, "asana", stored)},
+        )
+    engine.dispose()
+    requests: list[httpx.Request] = []
+    key = parse_key(KEY)
+    workers = [
+        OAuthAccess(worker_engine, key, _client("asana", requests), A, stored, lambda: now)
+        for _ in range(2)
+    ]
+    tokens = await asyncio.gather(*(w.token() for w in workers))
+    assert tokens == [ACCESS_2, ACCESS_2]
+    assert len(requests) == 1
+    assert _current(migrated_url, "asana")["access_token"] == ACCESS_2
+    # The provider sent no expires_in: the stored value has no expiry, and a later call is quiet.
+    assert [await w.token() for w in workers] == [ACCESS_2, ACCESS_2]
+    assert len(requests) == 1

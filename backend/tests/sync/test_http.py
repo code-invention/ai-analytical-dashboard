@@ -14,6 +14,8 @@ from aiad.sync.http import (
     SourceClient,
     validate_base_url,
 )
+from aiad.sync.oauth_tokens import SourceAccessEnded
+from sync.bearer import FakeBearer
 from sync.recorder import CallRecorder, WriteMethodError
 
 BASE = "https://acme.mocoapp.com"
@@ -287,3 +289,106 @@ def test_req011_budget_for_uses_the_configured_quota_share() -> None:
     budget = budget_for(settings, limit=120, window_seconds=120)
     assert budget.quota_share == 0.25
     assert budget._cap == 30
+
+
+T1, T2, T3 = ("-".join(("test", "token", str(n))) for n in (1, 2, 3))
+
+
+def _auths(router: respx.MockRouter) -> list[str]:
+    return [call.request.headers["authorization"] for call in router.calls]
+
+
+@pytest.mark.req("REQ-097")
+async def test_req097_a_token_near_expiry_is_refreshed_before_the_request(
+    router: respx.MockRouter,
+) -> None:
+    router.get("/a").mock(side_effect=_ok)
+    bearer = FakeBearer(T1, [T2])
+    bearer.expiring = True
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        assert (await client.get("/a")).status_code == 200
+    assert _auths(router) == [f"Bearer {T2}"]
+    assert bearer.refused == [T1]
+
+
+@pytest.mark.req("REQ-007")
+async def test_req007_two_refusals_at_two_moments_lead_to_two_refreshes_and_the_run_goes_on(
+    router: respx.MockRouter,
+) -> None:
+    route = router.get("/a")
+    route.side_effect = [
+        httpx.Response(401),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={}),
+        httpx.Response(401),
+        httpx.Response(200, json={}),
+    ]
+    bearer = FakeBearer(T1, [T2, T3])
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        statuses = [(await client.get("/a")).status_code for _ in range(3)]
+    assert statuses == [200, 200, 200]
+    assert bearer.refused == [T1, T2]
+    assert _auths(router) == [f"Bearer {t}" for t in (T1, T2, T2, T2, T3)]
+
+
+@pytest.mark.req("REQ-096")
+async def test_req096_a_401_on_a_token_that_a_refresh_just_returned_ends_the_access(
+    router: respx.MockRouter,
+) -> None:
+    router.get("/a").respond(401)
+    bearer = FakeBearer(T1, [T2, T3])
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        with pytest.raises(SourceAccessEnded):
+            await client.get("/a")
+    assert bearer.refused == [T1]
+
+
+@pytest.mark.req("REQ-096")
+async def test_req096_a_401_after_a_proactive_refresh_ends_the_access(
+    router: respx.MockRouter,
+) -> None:
+    router.get("/a").respond(401)
+    bearer = FakeBearer(T1, [T2, T3])
+    bearer.expiring = True
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        with pytest.raises(SourceAccessEnded):
+            await client.get("/a")
+    assert bearer.refused == [T1]
+
+
+@pytest.mark.req("REQ-096")
+async def test_req096_without_an_expiry_the_token_is_never_sent_again_before_a_401(
+    router: respx.MockRouter,
+) -> None:
+    router.get("/a").mock(side_effect=_ok)
+    bearer = FakeBearer(T1, [T2])
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        for _ in range(3):
+            await client.get("/a")
+    assert bearer.refused == []
+    assert _auths(router) == [f"Bearer {T1}"] * 3
+
+
+@pytest.mark.req("REQ-096")
+async def test_req096_an_api_key_access_keeps_its_header_and_a_401_is_returned(
+    router: respx.MockRouter,
+) -> None:
+    router.get("/a").respond(401)
+    headers = {"Authorization": "Bearer test-key"}
+    async with SourceClient("moco", BASE, _budget(FakeClock()), headers=headers) as client:
+        assert (await client.get("/a")).status_code == 401
+    assert _auths(router) == ["Bearer test-key"]
+
+
+@pytest.mark.req("REQ-007")
+async def test_req007_a_refresh_uses_none_of_the_429_attempts(router: respx.MockRouter) -> None:
+    route = router.get("/a")
+    route.side_effect = (
+        [httpx.Response(429, headers={"Retry-After": "0"})] * MAX_RETRIES
+        + [httpx.Response(401)]
+        + [httpx.Response(200, json={})]
+    )
+    bearer = FakeBearer(T1, [T2])
+    async with SourceClient("moco", BASE, _budget(FakeClock()), refresh_bearer=bearer) as client:
+        assert (await client.get("/a")).status_code == 200
+    assert route.call_count == MAX_RETRIES + 2

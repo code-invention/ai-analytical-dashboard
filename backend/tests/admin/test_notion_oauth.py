@@ -6,6 +6,7 @@ The Notion token endpoint is a fake (httpx mock transport). The test values are 
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -39,6 +40,7 @@ from aiad.sync.oauth_tokens import (
 from aiad.sync.runs import error_class
 from aiad.tenancy.worker import run_job
 from isolation.support import role_url
+from sync.bearer import FakeBearer
 
 START = "/api/admin/connectors/teamos/oauth/start"
 CALLBACK = "/api/admin/connectors/teamos/oauth/callback"
@@ -533,23 +535,21 @@ async def test_req096_the_store_function_writes_only_when_the_old_value_matches(
 
 @pytest.mark.req("REQ-096")
 async def test_req096_a_401_refreshes_once_and_a_second_401_ends_the_access() -> None:
-    calls: list[str] = []
-
-    async def refresh() -> str:
-        calls.append("refresh")
-        return ACCESS_2
+    bearer = FakeBearer(ACCESS, [ACCESS_2])
+    calls = bearer.refused
 
     base = "https://api.notion.com"
     budget = RequestBudget(limit=100, window_seconds=60)
     with respx.mock(base_url=base) as router:
         route = router.get("/v1/users/me")
         route.side_effect = [httpx.Response(401), httpx.Response(200, json={})]
-        async with SourceClient("notion", base, budget, refresh_bearer=refresh) as client:
+        async with SourceClient("notion", base, budget, refresh_bearer=bearer) as client:
             assert (await client.get("/v1/users/me")).status_code == 200
-        assert calls == ["refresh"]
+        assert calls == [ACCESS]
         assert route.calls.last.request.headers["authorization"] == f"Bearer {ACCESS_2}"
         route.side_effect = [httpx.Response(401), httpx.Response(401)]
-        async with SourceClient("notion", base, budget, refresh_bearer=refresh) as client:
+        again = FakeBearer(ACCESS, [ACCESS_2])
+        async with SourceClient("notion", base, budget, refresh_bearer=again) as client:
             with pytest.raises(SourceAccessEnded):
                 await client.get("/v1/users/me")
 
@@ -762,11 +762,51 @@ async def test_req096_the_worker_factory_wires_the_refresh_for_oauth_access(
     assert _current(migrated_url)["access_token"] == ACCESS_2
 
 
+@pytest.mark.integration
+@pytest.mark.req("REQ-097")
+async def test_req097_the_worker_factory_refreshes_an_expiring_token_before_the_first_call(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    now = datetime(2030, 1, 1, tzinfo=UTC)
+    values = {
+        "access_token": ACCESS,
+        "refresh_token": REFRESH,
+        "expires_at": (now + timedelta(minutes=1)).isoformat(),
+    }
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app.connector_credential (tenant_id, source, ciphertext, kind)"
+                " VALUES (:t, 'notion', :b, 'oauth')"
+            ),
+            {"t": A, "b": seal(parse_key(KEY), A, "notion", values)},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, config)"
+                " VALUES (:t, 'notion', CAST(:c AS jsonb))"
+            ),
+            {"t": A, "c": json.dumps({"projectsDatabaseId": "a" * 32})},
+        )
+    owner.dispose()
+    notion = FakeNotion()
+    settings = _settings()
+    open_connector = make_open_connector(
+        worker_engine, settings, oauth_client=notion.client(settings), now=lambda: now
+    )
+    with respx.mock(base_url="https://api.notion.com") as router:
+        route = router.post("/v1/search").respond(200, json={"results": []})
+        router.get(url__regex=r"/v1/databases/.*").respond(200, json={"object": "database"})
+        async with open_connector(A, "notion") as connector:
+            assert (await connector.check_access()).ok
+    assert {c.request.headers["authorization"] for c in route.calls} == {f"Bearer {ACCESS_2}"}
+    assert len(notion.requests) == 1
+
+
 @pytest.mark.req("REQ-096")
 async def test_req096_the_refresh_does_not_use_a_429_retry() -> None:
-    async def refresh() -> str:
-        return ACCESS_2
-
+    bearer = FakeBearer(ACCESS, [ACCESS_2])
     answers = [httpx.Response(429, headers={"Retry-After": "0"})] * 5
     answers += [httpx.Response(401), httpx.Response(200, json={})]
     with respx.mock(base_url="https://api.notion.com") as router:
@@ -774,7 +814,7 @@ async def test_req096_the_refresh_does_not_use_a_429_retry() -> None:
         route.side_effect = answers
         budget = RequestBudget(limit=100, window_seconds=60)
         async with SourceClient(
-            "notion", "https://api.notion.com", budget, refresh_bearer=refresh
+            "notion", "https://api.notion.com", budget, refresh_bearer=bearer
         ) as client:
             assert (await client.get("/v1/users/me")).status_code == 200
         assert route.call_count == 7

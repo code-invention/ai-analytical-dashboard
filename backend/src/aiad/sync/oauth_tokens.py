@@ -6,10 +6,10 @@ stored OAuth tokens. The client talks to the fixed token URL of its provider
 client secret: only a result class.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Literal, Protocol
 
 import httpx
 import structlog
@@ -28,6 +28,8 @@ log = structlog.get_logger()
 OAUTH_TIMEOUT_SECONDS = 10.0
 # The lock transaction may outlive the 10 s call, so the database does not end it too early.
 LOCK_TIMEOUT_MS = 30_000
+# A token that ends within this margin is refreshed before the request.
+EXPIRY_MARGIN = timedelta(minutes=5)
 
 OAuthFailure = Literal["invalid_grant", "invalid_client", "unreachable"]
 
@@ -192,6 +194,24 @@ _READ = text(
 _STORE = text("SELECT app.store_refreshed_token(:source, :old, :new)")
 
 
+@dataclass(frozen=True)
+class StoredAccess:
+    access_token: str
+    expires_at: datetime | None = None
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def _parse_expiry(value: str | None) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+    return parsed if parsed is None or parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 async def refresh_stored_token(
     engine: AsyncEngine,
     key: bytes,
@@ -199,6 +219,18 @@ async def refresh_stored_token(
     tenant_id: str,
     token_in_use: str,
 ) -> str:
+    """The access token of `refresh_stored_access`, for a caller that needs no expiry."""
+    return (await refresh_stored_access(engine, key, client, tenant_id, token_in_use)).access_token
+
+
+async def refresh_stored_access(
+    engine: AsyncEngine,
+    key: bytes,
+    client: OAuthClient,
+    tenant_id: str,
+    token_in_use: str,
+    now: Callable[[], datetime] = _utcnow,
+) -> StoredAccess:
     """Give a new access token to a caller whose token `token_in_use` the provider refused.
 
     One transaction holds an advisory lock, so two processes do not refresh together. When the
@@ -212,7 +244,7 @@ async def refresh_stored_token(
     outcome = "refreshed"
     provider_answered = False
 
-    async def job(session: AsyncSession) -> str:
+    async def job(session: AsyncSession) -> StoredAccess:
         nonlocal outcome, provider_answered
         await session.execute(_TIMEOUTS, {"ms": str(LOCK_TIMEOUT_MS)})
         await session.execute(_LOCK, {"source": source})
@@ -226,7 +258,7 @@ async def refresh_stored_token(
             raise SourceAccessEnded("no stored refresh token")
         if stored.get("access_token") not in (None, token_in_use):
             outcome = "reused"
-            return stored["access_token"]
+            return StoredAccess(stored["access_token"], _parse_expiry(stored.get("expires_at")))
         try:
             tokens = await client.refresh(stored["refresh_token"])
         except OAuthError as exc:
@@ -236,14 +268,15 @@ async def refresh_stored_token(
                 raise OAuthClientRejected("the client was refused") from None
             raise
         provider_answered = True
-        new_blob = seal(key, tenant_id, source, token_values(tokens))
+        values = token_values(tokens, now())
+        new_blob = seal(key, tenant_id, source, values)
         stored_ok = (
             await session.execute(_STORE, {"source": source, "old": blob, "new": new_blob})
         ).scalar_one()
         if not stored_ok:
             outcome = "refresh_not_saved"
             log.warning("oauth_refresh", source=source, result=outcome)
-        return tokens.access_token
+        return StoredAccess(tokens.access_token, _parse_expiry(values.get("expires_at")))
 
     try:
         # The commit runs when run_job leaves its transaction, so it is inside this try.
@@ -256,3 +289,52 @@ async def refresh_stored_token(
     if outcome != "refresh_not_saved":
         log.info("oauth_refresh", source=source, result=outcome)
     return result
+
+
+class BearerSource(Protocol):
+    """What a source client needs from an OAuth access (AIAD-493)."""
+
+    @property
+    def held(self) -> str:
+        """The token in hand, with no refresh."""
+        ...
+
+    async def token(self) -> str: ...
+
+    async def refresh(self, refused: str) -> str: ...
+
+
+class OAuthAccess:
+    """The one way to get a valid access token of one tenant and source.
+
+    `token()` refreshes under the lock when `expires_at` is less than 5 minutes away; an access
+    without `expires_at` never refreshes here. `refresh(refused)` answers a 401 for the
+    token that the provider refused. A caller needs no other refresh code.
+    """
+
+    def __init__(
+        self,
+        engine: AsyncEngine,
+        key: bytes,
+        client: OAuthClient,
+        tenant_id: str,
+        stored: Mapping[str, str],
+        now: Callable[[], datetime] = _utcnow,
+    ) -> None:
+        self._args = (engine, key, client, tenant_id)
+        self._now = now
+        self._access = StoredAccess(stored["access_token"], _parse_expiry(stored.get("expires_at")))
+
+    @property
+    def held(self) -> str:
+        return self._access.access_token
+
+    async def token(self) -> str:
+        expires = self._access.expires_at
+        if expires is not None and self._now() >= expires - EXPIRY_MARGIN:
+            return await self.refresh(self._access.access_token)
+        return self._access.access_token
+
+    async def refresh(self, refused: str) -> str:
+        self._access = await refresh_stored_access(*self._args, refused, self._now)
+        return self._access.access_token

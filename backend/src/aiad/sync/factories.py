@@ -11,6 +11,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -31,7 +32,7 @@ from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
 from aiad.sync.http import SOURCE_HOSTS, SourceClient
-from aiad.sync.oauth_tokens import OAuthClient, refresh_stored_token
+from aiad.sync.oauth_tokens import BearerSource, OAuthAccess, OAuthClient
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
@@ -59,7 +60,7 @@ class ConnectorSetup:
     for_sync: bool = True
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None
     # OAuth access: gives a new bearer token after a 401 (AIAD-384).
-    refresh_bearer: Callable[[], Awaitable[str]] | None = None
+    refresh_bearer: BearerSource | None = None
 
 
 # A connector module registers one factory per source; the context manager closes its client.
@@ -180,7 +181,7 @@ async def _open(
     setup: tuple[str, str, Mapping[str, str], Mapping[str, Any]],
     load_excluded: Callable[[], Awaitable[Collection[str]]],
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
-    refresh_bearer: Callable[[], Awaitable[str]] | None = None,
+    refresh_bearer: BearerSource | None = None,
 ) -> AsyncIterator[Connector]:
     """The build step after the credential read; the worker and the agent share it."""
     tenant_id, source, credentials, config = setup
@@ -239,6 +240,7 @@ def make_open_connector(
     *,
     monotonic: Callable[[], float] = time.monotonic,
     oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
@@ -262,15 +264,10 @@ def make_open_connector(
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
         setup = (tenant_id, source, credentials, config)
-        refresh_bearer: Callable[[], Awaitable[str]] | None = None
+        refresh_bearer: BearerSource | None = None
         if "refresh_token" in credentials:  # OAuth access (AIAD-384)
-            in_use = credentials["access_token"]
             client = oauth_client or OAuthClient(settings, source)
-
-            async def refresh() -> str:
-                return await refresh_stored_token(engine, key, client, tenant_id, in_use)
-
-            refresh_bearer = refresh
+            refresh_bearer = OAuthAccess(engine, key, client, tenant_id, credentials, now)
         saver = _BudgetSaver(engine, tenant_id, source, monotonic)
         try:
             async with _open(
