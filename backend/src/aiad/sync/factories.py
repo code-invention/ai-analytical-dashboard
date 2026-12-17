@@ -192,7 +192,7 @@ async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         on_budget=setup.on_budget,
         refresh_bearer=setup.refresh_bearer,
     ) as client:
-        yield HubSpotConnector(client)
+        yield HubSpotConnector(client, oauth=setup.refresh_bearer is not None)
 
 
 @asynccontextmanager
