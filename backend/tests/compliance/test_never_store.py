@@ -1,4 +1,4 @@
-"""Never-store scan after a full synthetic sync of all four connectors (REQ-077, REQ-070).
+"""Never-store scan after a full synthetic sync of all five connectors (REQ-077, REQ-070).
 
 Every source answers with payloads that carry the never-store values. After the real backfill
 run (connector, `write_raw`, mapping hooks) the scan looks for those values in `raw`, `core`
@@ -7,6 +7,7 @@ run (connector, `write_raw`, mapping hooks) the scan looks for those values in `
 
 import base64
 import json
+import re
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -28,7 +29,13 @@ from aiad.logging import configure_logging
 from aiad.sync.backfill import run_backfill
 from aiad.sync.budget import RequestBudget
 from aiad.sync.contract import Connector
-from aiad.sync.factories import ConnectorSetup, jira_factory, moco_factory, notion_factory
+from aiad.sync.factories import (
+    ConnectorSetup,
+    asana_factory,
+    jira_factory,
+    moco_factory,
+    notion_factory,
+)
 from aiad.sync.http import SourceClient
 from connectors.hubspot.test_hubspot import respond as hubspot_respond
 from connectors.jira.test_jira import issue as jira_issue
@@ -55,6 +62,7 @@ HOSTS = {
     "jira": "synthetic.atlassian.net",
     "notion": "api.notion.com",
     "hubspot": "api.hubapi.com",
+    "asana": "app.asana.com",
 }
 SECRETS = {name: f"SYN-SECRET-{name}-186" for name in HOSTS}
 JIRA_ACCOUNT = "syn-account-186"
@@ -71,7 +79,18 @@ TEAMOS_VALUES = (
     "SYN-NOTES-186", "SYN-NOTION-PERSON-186", "SYN-HR-186", HR_PLAIN, TEAM_EMAIL, TEAM_WRONG_CELL,
     "SYN-NOTION-USER-399", "sam.mention@example.com",
 )  # fmt: skip
-NEVER_STORE = (*MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES)
+# Asana: the task name, the notes, the comments, the custom fields and each detail of a person.
+ASANA_PROJECT, ASANA_OTHER_PROJECT = "515001", "515002"
+ASANA_SECTION = "SYN-ASANA-SECTION-515"  # stored: the section name of a selected project
+# The ID of the project that is not selected is digits only, so the scan cannot look for it: a
+# hash or a time can hold the same digits. The control of the scan test checks the stored list.
+ASANA_VALUES = (
+    "SYN-ASANA-TASK-NAME-515", "SYN-ASANA-NOTES-515", "SYN-ASANA-CUSTOM-515",
+    "SYN-ASANA-PERSON-515", "asana.person@example.test", "SYN-ASANA-OTHER-SECTION-515",
+)  # fmt: skip
+NEVER_STORE = (
+    *MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES, *ASANA_VALUES,
+)  # fmt: skip
 CREDENTIALS = (*SECRETS.values(), JIRA_BASIC, OPENAI_KEY)
 
 PURGED_APP = ("job", "sync_run", "sync_cursor", "outbox_event", "source_budget", "connector")
@@ -205,6 +224,37 @@ async def _hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         yield HubSpotConnector(client)
 
 
+def _asana_respond(request: httpx.Request) -> httpx.Response:
+    """A fake Asana that ignores `opt_fields` and returns every field, so the test proves the
+    mapping of the connector and not only its request."""
+    person = {"gid": "515900", "name": ASANA_VALUES[3], "email": ASANA_VALUES[4]}
+    extra = {
+        "notes": ASANA_VALUES[1],
+        "html_notes": f"<body>{ASANA_VALUES[1]}</body>",
+        "custom_fields": [{"gid": "515800", "name": "Field", "text_value": ASANA_VALUES[2]}],
+        "followers": [person],
+    }
+    path = request.url.path
+    if path == f"/api/1.0/projects/{ASANA_PROJECT}":
+        project = {"gid": ASANA_PROJECT, "name": "SYN-ASANA-PROJECT-515", "archived": False}
+        return httpx.Response(200, json={"data": {**project, **extra, "owner": person}})
+    if path == "/api/1.0/tasks" and request.url.params.get("project") == ASANA_PROJECT:
+        task = {
+            "gid": "515100",
+            "name": ASANA_VALUES[0],
+            "completed": False,
+            "assignee": person,
+            "memberships": [
+                {"project": {"gid": ASANA_PROJECT}, "section": {"name": ASANA_SECTION}},
+                # A project that is not selected: its ID and its section name are not stored.
+                {"project": {"gid": ASANA_OTHER_PROJECT}, "section": {"name": ASANA_VALUES[5]}},
+            ],
+            **extra,
+        }
+        return httpx.Response(200, json={"data": [task], "next_page": None})
+    return httpx.Response(404, json={"errors": [{"message": "not found"}]})
+
+
 def _setups() -> dict[str, ConnectorSetup]:
     async def excluded() -> list[str]:
         return [HR]
@@ -223,6 +273,7 @@ def _setups() -> dict[str, ConnectorSetup]:
             "notion", {"projectsDatabaseId": PROJECTS_DB, "clientsDatabaseId": CLIENTS_DB}
         ),
         "hubspot": setup("hubspot", {}),
+        "asana": setup("asana", {"workspaceGid": "515000", "projects": [ASANA_PROJECT]}),
     }
 
 
@@ -239,19 +290,21 @@ async def synced(
     worker_engine: AsyncEngine,
     capsys: pytest.CaptureFixture[str],
 ) -> Synced:
-    """A full backfill of the four sources; the logs are captured at DEBUG level."""
+    """A full backfill of the five sources; the logs are captured at DEBUG level."""
     configure_logging("DEBUG")
     responders: dict[str, Callable[[httpx.Request], httpx.Response]] = {
         "moco": moco_respond,
         "jira": jira_responder(_jira_data()),
         "notion": teamos_responder(_teamos_pages(), children=_team_blocks()),
         "hubspot": hubspot_respond,
+        "asana": _asana_respond,
     }
     factories = {
         "moco": moco_factory,
         "jira": jira_factory,
         "notion": notion_factory,
         "hubspot": _hubspot_factory,
+        "asana": asana_factory,
     }
     setups = _setups()
     recorders = {
@@ -286,6 +339,7 @@ async def synced(
 @pytest.mark.req("REQ-004")
 @pytest.mark.req("REQ-005")
 @pytest.mark.req("REQ-006")
+@pytest.mark.req("REQ-098")
 def test_req077_scan_finds_no_never_store_value_after_a_full_sync(
     synced: Synced,
     migrated_url: str,
@@ -296,6 +350,9 @@ def test_req077_scan_finds_no_never_store_value_after_a_full_sync(
     for source in HOSTS:
         assert f'"source":"{source}"' in raw
     assert dumped["core.person"] and dumped["core.time_entry"]
+    # Asana: the task is stored with its selected project and that section name only.
+    assert re.search(rf'"project_gids":\s*\["{ASANA_PROJECT}"\]', raw)
+    assert re.search(rf'"section_names":\s*\["{ASANA_SECTION}"\]', raw)
     assert _scan(dumped) == []
 
 
