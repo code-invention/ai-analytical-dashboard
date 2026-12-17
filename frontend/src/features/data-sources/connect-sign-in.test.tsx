@@ -53,7 +53,7 @@ function setup(options: Options) {
       if (path === '/api/admin/connectors') return Response.json(['moco', 'teamos', 'jira', 'asana', 'hubspot'].map((s) => card(s, options)));
       if (/^\/api\/admin\/connectors\/[a-z]+\/test$/.test(path)) {
         tests.push(path);
-        return Response.json({ ok: true, failureClass: null, entity: null, message: 'ok', readable: ['companies'] });
+        return Response.json({ ok: true, failureClass: null, entity: null, message: 'ok', readable: path.includes('/hubspot/') ? ['owners', 'companies', 'deals'] : ['companies'] });
       }
       return new Response(null, { status: 404 });
     }),
@@ -167,6 +167,21 @@ it('[REQ-099] [REQ-090] the return of Asana with step=2 runs the access test of 
 it('[REQ-099] the Asana card shows the text of the server when the refresh of the access failed', async () => {
   setup({ oauth: ['asana'], stored: ['asana'], failedCard: 'asana' });
   expect(await screen.findByText(ENDED)).toBeInTheDocument();
+});
+
+it('[REQ-097] step 1 for HubSpot has the text of decision D2 only, with no role label', async () => {
+  setup({ oauth: ['hubspot'] });
+  const dialog = await open('HubSpot');
+  const help = within(dialog).getByText(D2);
+  expect(help.textContent).toBe(D2);
+  expect(help.nextElementSibling).toBeNull();
+  expect(within(dialog).queryByText(/super admin|permission to install/i)).not.toBeInTheDocument();
+});
+
+it('[REQ-097] [REQ-006] the return of HubSpot with step=2 shows that AIAD can read owners, companies and deals', async () => {
+  setup({ oauth: ['hubspot'], stored: ['hubspot'], url: '/admin/data-sources?connect=hubspot&step=2' });
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('AIAD can read: owners, companies, deals.')).toBeInTheDocument();
 });
 
 const OLD_GRANT = 'AIAD saved the new access. HubSpot can still list the old AIAD connection. If the old connection was for another account, remove it in the settings of HubSpot.';
