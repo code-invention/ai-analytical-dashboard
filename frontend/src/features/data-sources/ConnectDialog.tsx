@@ -52,16 +52,18 @@ interface ConnectDialogProps {
   oldGrantLeft?: boolean;
   // True when the server has the sign-in settings of the provider of this source.
   oauthAvailable?: boolean;
+  // A Jira sign-in is stored and its site is not: the Admin left the dialog before the choice (REQ-097).
+  siteMissing?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable, siteMissing }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  // After a Jira sign-in the site of the access comes first (REQ-097).
-  const siteFirst = source === 'jira' && returned === 'connected';
-  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? (siteFirst ? 'site' : 'testing') : 'access'));
+  // After a Jira sign-in the site of the access comes first, also when the Admin continues later (REQ-097).
+  const siteFirst = source === 'jira' && (returned === 'connected' || siteMissing === true);
+  const [phase, setPhase] = useState<Phase>(siteMissing ? 'site' : (startAt ?? (returned === 'connected' ? (siteFirst ? 'site' : 'testing') : 'access')));
   const [siteUrl, setSiteUrl] = useState<string>();
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -142,7 +144,8 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, ol
   };
 
   // After a return from the provider the access is stored already: the test reads it, and no value is sent.
-  const stored = useRef(returned === 'connected');
+  // The same holds for a stored sign-in that waits for its site.
+  const stored = useRef(returned === 'connected' || siteMissing === true);
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');

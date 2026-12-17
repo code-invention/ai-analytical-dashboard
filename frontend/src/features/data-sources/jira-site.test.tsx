@@ -143,6 +143,24 @@ it('[REQ-097] a site whose selection is not kept has a note, and the save confir
   expect(calls[0]).toEqual({ key: 'PUT /api/admin/connectors/jira', body: { cloudId: BETA.id, projects: [], confirmRemoval: true } });
 });
 
+it('[REQ-097] "Continue setup" for a sign-in with no stored site shows the site choice first, then the test', async () => {
+  const { calls } = setup({ status: 200, body: [ALPHA, BETA] }, undefined, '/admin/data-sources');
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue setup of Jira' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(await within(dialog).findByRole('radio', { name: ALPHA.url }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Use this site' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(calls.map((c) => c.key)).toEqual(['PUT /api/admin/connectors/jira', 'POST /api/admin/connectors/jira/test']);
+});
+
+it('[REQ-097] "Continue setup" with a stored site goes to step 3 and asks for no site', async () => {
+  setup({ status: 200, body: [ALPHA, BETA] }, ALPHA.id, '/admin/data-sources');
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue setup of Jira' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(/Step 3 of 4/)).toBeInTheDocument();
+  expect(within(dialog).queryByRole('group', { name: 'Jira site' })).not.toBeInTheDocument();
+});
+
 it('[REQ-097] an empty list says that the account has no Jira site', async () => {
   setup({ status: 200, body: [] });
   const dialog = await screen.findByRole('dialog');

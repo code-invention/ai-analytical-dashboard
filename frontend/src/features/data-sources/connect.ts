@@ -1,5 +1,5 @@
 import { apiFetch } from '@/api/client';
-import type { SourceId } from './api';
+import type { Connector, SourceId } from './api';
 
 export type FieldName = 'baseUrl' | 'account' | 'secret';
 export type FormValues = Record<FieldName, string>;
@@ -43,6 +43,11 @@ export const SIGN_IN_PROVIDER: Partial<Record<SourceId, string>> = { teamos: 'No
 // Another source shows it only when the server offers the sign-in (REQ-097).
 export function signInShown(source: SourceId, oauthAvailable: boolean | undefined): boolean {
   return SIGN_IN_PROVIDER[source] !== undefined && (source === 'teamos' || oauthAvailable === true);
+}
+
+// A Jira sign-in with no stored site: the access covers two or more sites and the Admin made no choice yet (REQ-097).
+export function siteMissing(connector: Connector | undefined): boolean {
+  return connector?.source === 'jira' && connector.accessKind === 'oauth' && typeof connector.filters?.cloudId !== 'string';
 }
 
 // One DNS label: 1 to 63 characters, no hyphen at the start or the end.
