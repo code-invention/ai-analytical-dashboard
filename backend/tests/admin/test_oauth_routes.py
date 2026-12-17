@@ -134,8 +134,8 @@ def test_req099_the_s256_challenge_matches_the_rfc_7636_example() -> None:
         ("unknown", None, _settings("notion", "asana", "jira", "hubspot")),
         ("notion", None, _settings("notion", "asana", "jira", "hubspot")),  # not an API name
         ("jira", None, _settings("jira")),  # all three settings, provider not enabled
-        ("asana", "asana", _settings()),  # enabled, no settings
-        ("asana", "asana", _settings("asana", asana_oauth_redirect_uri="")),
+        ("asana", None, _settings()),  # enabled, no settings
+        ("asana", None, _settings("asana", asana_oauth_redirect_uri="")),
         ("teamos", None, _settings()),
     ],
 )
@@ -177,9 +177,7 @@ async def test_req099_start_redirects_with_scopes_and_a_pkce_challenge_and_seals
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     location = await _start(_app(app_engine, _settings("asana")))
     assert (location.host, location.path) == ("app.asana.com", "/-/oauth_authorize")
     params = location.params
@@ -245,8 +243,9 @@ async def test_req097_the_overview_shows_oauth_available_for_each_source(
 
     on = await overview(_settings("notion", "jira", "hubspot"))
     assert (on["teamos"], on["jira"], on["hubspot"], on["moco"]) == (True, True, False, False)
-    off = await overview(_settings("notion", "hubspot"))  # jira has no settings
-    assert (off["teamos"], off["jira"]) == (True, False)
+    off = await overview(_settings("notion", "hubspot"))  # jira and asana have no settings
+    assert (off["teamos"], off["jira"], off["asana"]) == (True, False, False)
+    assert (await overview(_settings("asana")))["asana"] is True
 
 
 # --- callback ---
@@ -260,9 +259,7 @@ async def test_req099_the_callback_sends_the_verifier_of_its_own_start_and_saves
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     settings, fake = _settings("asana"), FakeAsana()
     app = _app(app_engine, settings, fake)
     params = (await _start(app)).params
@@ -296,9 +293,7 @@ async def test_req099_a_state_row_without_a_verifier_saves_nothing_for_a_pkce_pr
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     fake = FakeAsana()
     app = _app(app_engine, _settings("asana"), fake)
     state = (await _start(app)).params["state"]
@@ -324,11 +319,9 @@ async def test_req099_a_verifier_sealed_for_another_source_or_tenant_saves_nothi
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
     tenant: str,
     aad: str,
 ) -> None:
-    _enable(monkeypatch, "asana")
     fake = FakeAsana()
     app = _app(app_engine, _settings("asana"), fake)
     state = (await _start(app)).params["state"]
@@ -351,9 +344,7 @@ async def test_req099_a_used_state_of_a_pkce_provider_sends_no_second_token_requ
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     fake = FakeAsana()
     app = _app(app_engine, _settings("asana"), fake)
     state = (await _start(app)).params["state"]
@@ -373,9 +364,7 @@ async def test_req068_a_state_of_one_source_at_the_callback_of_another_saves_not
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "asana")
     fake = FakeAsana()
     settings = _settings("asana", "notion", notion_oauth_redirect_uri="https://dev.example.test/n")
     app = _app(app_engine, settings, fake)

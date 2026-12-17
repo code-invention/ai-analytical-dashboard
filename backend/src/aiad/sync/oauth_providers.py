@@ -34,6 +34,7 @@ class OAuthProvider:
     # The only response field kept besides the tokens (an account ID, not a person).
     account_field: str | None = None
     # False until the provider task confirms each (C) value; the sign-in stays closed until then.
+    # Exception: Asana (ADR-009, note of 2026-12-17).
     enabled: bool = False
 
 
