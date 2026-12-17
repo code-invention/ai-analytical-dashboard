@@ -20,6 +20,9 @@ from aiad.sync.http import SOURCE_HOSTS
 from aiad.tenancy.deps import TenantSession
 
 API_TO_INTERNAL = {"teamos": "notion"}
+# Sources with a connector that the Admin API does not offer yet. AIAD-497 removes Asana here.
+NOT_OFFERED = frozenset({"asana"})
+OFFERED_SOURCES = tuple(s for s in SOURCE_HOSTS if s not in NOT_OFFERED)
 INTERNAL_TO_API = {v: k for k, v in API_TO_INTERNAL.items()}
 
 router = APIRouter(prefix="/api/admin/sync-runs", tags=["admin-connectors"])
@@ -124,7 +127,7 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
         ).all()
     }
     result: dict[str, dict[str, Any]] = {}
-    for source in SOURCE_HOSTS:
+    for source in OFFERED_SOURCES:
         last, finished = newest.get(source), finished_by_source.get(source)
         if source not in with_access:
             status = "not_connected"

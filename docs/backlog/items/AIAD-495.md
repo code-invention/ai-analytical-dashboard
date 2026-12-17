@@ -2,7 +2,7 @@
 key: AIAD-495
 type: task
 title: "Asana connector: contract, field allow-list and access test"
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - backend
@@ -32,3 +32,4 @@ Brief: [docs/tasks/AIAD-495.md](../../tasks/AIAD-495.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-17 (main-session): backlog -> in_progress

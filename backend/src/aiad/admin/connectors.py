@@ -23,7 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from aiad.admin.access_messages import LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
-from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
+from aiad.admin.sync_overview import (
+    API_TO_INTERNAL,
+    INTERNAL_TO_API,
+    OFFERED_SOURCES,
+    source_overview,
+)
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
@@ -67,7 +72,7 @@ router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
 
 
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
-API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
+API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in OFFERED_SOURCES)
 
 
 def _known_source(source: str) -> str:
@@ -120,7 +125,7 @@ async def list_connectors(
             "paused": paused.get(source, False),
             **overview[source],
         }
-        for source in SOURCE_HOSTS
+        for source in OFFERED_SOURCES
     ]
 
 
