@@ -3,12 +3,13 @@ key: AIAD-497
 type: task
 title: "Asana in the Admin API: connect with a token, workspace, project list
   and saved selection"
-status: in_progress
+status: in_review
 parent: AIAD-488
 labels:
   - backend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/432
 ---
 ## Goal
 An Admin connects Asana through the Admin API with a personal access token, reads the workspaces and the projects of the account, and saves the selection. The overview lists Asana.
@@ -37,3 +38,4 @@ Brief: [docs/tasks/AIAD-497.md](../../tasks/AIAD-497.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (main-session): in_progress -> in_review
