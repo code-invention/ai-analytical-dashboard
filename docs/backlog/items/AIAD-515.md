@@ -2,7 +2,7 @@
 key: AIAD-515
 type: task
 title: "Asana: never-store compliance test and overview counts test"
-status: backlog
+status: in_review
 parent: AIAD-488
 labels:
   - backend
@@ -25,3 +25,5 @@ Two test gaps of the Asana source. `backend/tests/compliance/test_never_store.py
 
 ## Log
 - 2026-12-17 (orchestrator): created
+- 2026-12-17 (orchestrator): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
