@@ -1,0 +1,38 @@
+---
+key: AIAD-507
+type: task
+title: "Jira OAuth: site discovery, cloud ID and API calls through api.atlassian.com"
+status: backlog
+parent: AIAD-362
+labels:
+  - backend
+  - risk:high
+estimate: M
+---
+## Goal
+With a Jira OAuth access, AIAD finds the Jira site of the access, stores its ID and address, and the Jira connector reads the same data through `api.atlassian.com`. The API token path does not change.
+
+Brief: [docs/tasks/AIAD-507.md](../../tasks/AIAD-507.md) · Requirements: REQ-097, REQ-004, REQ-010, REQ-068, REQ-070 · Risk: risk:high · Estimate: M · Branch: `feat/AIAD-507-jira-oauth-site-and-gateway` · Approx. lines: 390
+
+## Areas likely touched
+- `backend/src/aiad/admin/oauth.py`, `backend/src/aiad/admin/connectors.py`, `backend/src/aiad/connectors/jira/connector.py`, `backend/src/aiad/sync/http.py`, `backend/src/aiad/sync/factories.py`, `backend/src/aiad/sync/connector_config.py`, `backend/src/aiad/sync/oauth_providers.py` (confirmed values), `docs/api/openapi.yaml`, `backend/tests/connectors/jira/`, `backend/tests/admin/`.
+
+## Acceptance checks
+- Given the Jira tests of the API token path (`backend/tests/connectors/jira/`), when the suite runs, then they pass with no change in their expectations (REQ-004).
+- Given an approved sign-in that covers one site (fake Atlassian), then the config holds the `cloudId` and the address of that site, and no site name (REQ-097).
+- Given an approved sign-in that covers two sites, then `sites` returns both, and `PUT` with the `cloudId` of one of them stores it with the address from the list (REQ-097).
+- Given a `cloudId` that is not in the list or that has the wrong form, then the answer is 422 and nothing is stored (REQ-068).
+- Given a Jira source with an OAuth access, when the sync runs, then each request goes to `api.atlassian.com` under `/ex/jira/<cloudId>/`, and the stored issues, status changes, sprints and projects are equal to those of the API token path for the same fake data (REQ-004, REQ-010).
+- Given a refresh that Atlassian refuses, then the card says "The Jira access ended. Connect Jira again." (REQ-097).
+- Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR or a log (REQ-070).
+- `docs/api/openapi.yaml` has the `sites` route and the `cloudId` key.
+- End-to-end check: `cd backend && uv run pytest -q tests/connectors/jira tests/admin tests/sync/test_http.py`
+
+## Dependencies
+- AIAD-492
+- AIAD-493
+- AIAD-468
+- AIAD-506
+
+## Log
+- 2026-12-17 (main-session): created

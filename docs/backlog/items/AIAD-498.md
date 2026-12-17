@@ -1,0 +1,35 @@
+---
+key: AIAD-498
+type: task
+title: Asana projects in core.project, link suggestions, reconciliation and
+  synthetic data
+status: backlog
+parent: AIAD-488
+labels:
+  - backend
+  - risk:medium
+estimate: M
+---
+## Goal
+Asana projects are in `core.project`, so an Admin links them to clients on the mapping screen. The nightly reconciliation removes Asana records that left the selection. The synthetic data set has Asana data.
+
+Brief: [docs/tasks/AIAD-498.md](../../tasks/AIAD-498.md) · Requirements: REQ-098, REQ-009, REQ-016, REQ-017, REQ-078 · Risk: risk:medium · Estimate: M · Branch: `feat/AIAD-498-asana-core-projects-reconcile` · Approx. lines: 380
+
+## Areas likely touched
+- `backend/src/aiad/connectors/asana/core_mapping.py` (new), `backend/src/aiad/connectors/asana/connector.py`, `backend/src/aiad/sync/hooks.py`, `backend/src/aiad/sync/reconcile.py`, `backend/src/aiad/synthetic/generator.py`, `backend/tests/connectors/asana/`, `backend/tests/sync/test_reconcile.py`.
+
+## Acceptance checks
+- Given an imported Asana project, then `core.project` has it with `source = 'asana'`, its name, its status and its dates (REQ-098, REQ-016).
+- Given a tenant with Jira issues, when an Asana import with tasks runs, then `core.issue`, the issue aggregate and `curated.v_project_risk` hold the same rows and figures as before the import (REQ-098).
+- Given Asana projects in `core.project`, when the link suggestion run starts, then it includes them, and the mapping API returns them with the source `asana` (REQ-017).
+- Given a task that left all selected projects or that Asana deleted, when the reconciliation runs, then AIAD removes its record (REQ-009).
+- Given a project that the Admin deselected, when the reconciliation runs, then AIAD removes the project from `raw` and `core` and the tasks that are in no other selected project (REQ-009).
+- Given a reconciliation that removes more records than the limit of the mass-delete guard, then the guard stops it and "Manage" can show the counts (REQ-009).
+- Given the synthetic generator, then it creates Asana projects and tasks without a real name, and the never-store test passes (REQ-078).
+- End-to-end check: `cd backend && uv run pytest -q tests/connectors/asana tests/sync/test_reconcile.py tests/metrics`
+
+## Dependencies
+- AIAD-496
+
+## Log
+- 2026-12-17 (main-session): created

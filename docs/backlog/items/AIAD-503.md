@@ -1,0 +1,40 @@
+---
+key: AIAD-503
+type: task
+title: "Asana OAuth: provider entry, read scopes and sign-in texts"
+status: backlog
+parent: AIAD-489
+labels:
+  - backend
+  - frontend
+  - risk:high
+estimate: S
+---
+## Goal
+An Admin connects Asana with "Connect with Asana": sign in, approve, done. The Admin types no token, and AIAD finds the workspace. The values marked (C) for Asana are confirmed with the registered app.
+
+Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-099, REQ-068, REQ-070, REQ-076 · Risk: risk:high · Estimate: S · Branch: `feat/AIAD-503-connect-with-asana` · Approx. lines: 150
+
+## Areas likely touched
+- `backend/src/aiad/sync/oauth_providers.py` (confirmed values), `backend/src/aiad/admin/access_messages.py`, `backend/tests/admin/` (Asana sign-in path), `frontend/src/features/data-sources/connect-strings.ts`, `frontend/src/features/data-sources/` tests, `frontend/e2e/`.
+
+## Acceptance checks
+- Given an environment with the Asana app settings, then step 1 for Asana offers "Connect with Asana" first and "Use an API key instead" (REQ-099).
+- Given `start` for Asana, then the request asks for `workspaces:read`, `projects:read` and `tasks:read` only and uses PKCE with S256 (REQ-099).
+- Given an approved sign-in (fake Asana), then AIAD stores the tokens encrypted, the Admin returns to step 2, the test passes, and step 3 shows the workspace without a typed value (REQ-099, REQ-068).
+- Given an error return from Asana, then AIAD saves nothing, step 1 says so, and "Use an API key instead" stays available (REQ-099).
+- Given an Asana access token that is older than one hour (moved clock), then a connection test and a first import work without an action of the Admin (REQ-099).
+- Given a refresh that Asana refuses, then the card says "The Asana access ended. Connect Asana again." (REQ-099).
+- Given the check with the registered app on Dev, then the PR body has the confirmed values, and no token, code or client secret is in the PR, a log or a screenshot (REQ-070).
+- End-to-end check: `cd backend && uv run pytest -q tests/admin && cd ../frontend && npm test -- src/features/data-sources`
+
+## Dependencies
+- AIAD-492
+- AIAD-493
+- AIAD-468
+- AIAD-494
+- AIAD-500
+- AIAD-502
+
+## Log
+- 2026-12-17 (main-session): created

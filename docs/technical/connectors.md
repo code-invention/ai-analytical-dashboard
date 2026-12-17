@@ -21,7 +21,7 @@ The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does 
 
 - Claude usage connector (REQ-044) and GitHub activity connector (REQ-045), both Could.
 - Webhooks (REQ-014, Could). No webhook route exists.
-- Jira and HubSpot OAuth (REQ-097, deferred).
+- Jira and HubSpot OAuth (REQ-097), Asana (REQ-098, REQ-099) and the MOCO guided key step (REQ-100): planned on 2026-12-17, not built (`docs/architecture.md` §5.3 and §5.4, `docs/plan.md`).
 - For Notion OAuth: the refresh in the connection test and in the live lookup, the refresh before the token expires, and token revocation (architecture, section 5.2; ADR-009 item 8).
 
 ## 2. Connector contract
