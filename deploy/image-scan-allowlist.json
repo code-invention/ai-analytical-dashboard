@@ -1,1 +1,4 @@
-[]
+[
+  {"id": "CVE-2026-151128", "package": "perl-base", "image": "api", "expires": "2026-12-31", "decision": "AIAD-512 (Tech Lead, 2026-12-17)"},
+  {"id": "CVE-2026-151129", "package": "perl-base", "image": "api", "expires": "2026-12-31", "decision": "AIAD-512 (Tech Lead, 2026-12-17)"}
+]
