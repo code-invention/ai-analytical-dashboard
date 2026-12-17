@@ -17,7 +17,7 @@ import { UploadSection } from '@/features/uploads/UploadSection';
 import { dataSourcesStrings as s } from './strings';
 import { firstOpenStep, type StartStep } from './sync';
 
-const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'hubspot'];
+const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'asana', 'hubspot'];
 
 function ConnectedCard({
   connector,

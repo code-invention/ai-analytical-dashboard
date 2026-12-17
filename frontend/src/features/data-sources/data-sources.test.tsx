@@ -305,7 +305,7 @@ it('[REQ-088] skeleton cards show while the overview loads', async () => {
   );
   const { container } = renderPage();
   await screen.findByRole('heading', { level: 1, name: 'Data sources' });
-  expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(4);
+  expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(5);
 });
 
 const waiting = 'AIAD creates the standard dashboard after the first import.';

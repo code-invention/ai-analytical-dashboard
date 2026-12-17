@@ -45,7 +45,13 @@ const fields: Record<SourceId, Partial<Record<FieldName, FieldText>>> = {
       example: 'Paste the token. AIAD hides it.',
     },
   },
-  asana: {},
+  asana: {
+    secret: {
+      label: 'Personal access token',
+      help: 'Create the token in the developer console of Asana. Use the AIAD service user. The token has all the rights of its user. "Connect with Asana" is the better way when it is available.',
+      example: 'Paste the token. AIAD hides it.',
+    },
+  },
   hubspot: {
     secret: {
       label: 'Access token',
