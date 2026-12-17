@@ -250,11 +250,16 @@ test('[REQ-087] [REQ-046] an Admin with the Management role sees the source card
   );
   await page.goto('/admin/data-sources');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'Notion', 'Jira', 'HubSpot', 'Uploaded files']);
-  const table = page.getByRole('table', { name: 'Datasets from uploaded files' });
-  await expect(table.getByRole('row', { name: /budget 2027/ })).toContainText('86');
+  // The upload card is the last cell of the grid, with figures like a source card; its list opens in a dialog.
+  await expect(page.getByText('2 files', { exact: true })).toBeVisible();
+  await expect(page.getByText('Last upload: 11 Dec 2026, 16:30')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Upload data' })).toHaveCount(0);
   if (browserName !== 'firefox') await checkAxe(page);
   await page.screenshot({ path: 'test-results/screens/data-sources-with-uploads.png', fullPage: true });
+  await page.getByRole('button', { name: 'View files (2)' }).click();
+  const table = page.getByRole('table', { name: 'Datasets from uploaded files' });
+  await expect(table.getByRole('row', { name: /budget 2027/ })).toContainText('86');
+  if (browserName !== 'firefox') await checkAxe(page);
 });
 
 test('[REQ-087] [REQ-076] a user without the Admin and the Management role has no sidebar entry and sees the no-access page', async ({ page, browserName }) => {

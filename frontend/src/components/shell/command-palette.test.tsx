@@ -110,6 +110,26 @@ describe('search palette of the top bar', () => {
     expect(screen.getByRole('button', { name: /^Search/ })).toHaveFocus();
   });
 
+  it('[REQ-076] Ctrl K does not open the search over another modal dialog', async () => {
+    await renderApp();
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.append(modal);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(screen.queryByRole('dialog', { name: 'Search and jump to' })).not.toBeInTheDocument();
+    modal.remove();
+    // The shared Dialog is a native modal <dialog>.
+    const native = document.createElement('dialog');
+    native.setAttribute('open', '');
+    document.body.append(native);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(screen.queryByRole('dialog', { name: 'Search and jump to' })).not.toBeInTheDocument();
+    native.remove();
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('dialog', { name: 'Search and jump to' })).toBeInTheDocument();
+  });
+
   it('[REQ-083] opens a result on a click and closes on a click outside the box', async () => {
     const router = await renderApp();
     let dialog = await openPalette();

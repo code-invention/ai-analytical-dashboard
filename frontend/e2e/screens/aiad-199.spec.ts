@@ -62,7 +62,7 @@ test('[REQ-046] [REQ-047] [REQ-049] [REQ-076] upload, edit, confirm, then pick t
   // The upload is a card of the Data sources page (Tech Lead, 2026-12-15).
   await page.goto('/admin/data-sources');
   await expect(page.getByRole('heading', { level: 2, name: 'Uploaded files' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No uploaded files yet' })).toBeVisible();
+  await expect(page.getByText('No files', { exact: true })).toBeVisible();
   await checkAxe(page);
   await page.getByRole('button', { name: 'Upload a file' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a file' })).toBeFocused();
@@ -96,12 +96,16 @@ test('[REQ-046] [REQ-047] [REQ-049] [REQ-076] upload, edit, confirm, then pick t
   await expect(page.getByText('42 rows saved.')).toBeVisible();
   await checkAxe(page);
 
-  // Close shows the list again, with the new dataset.
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  // Close (the footer button; the X of the dialog has the same name) shows the card again, with the figures of the new dataset; its list opens in a dialog.
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click();
   await expect(page.getByRole('button', { name: 'Upload a file' })).toBeFocused();
+  await expect(page.getByText('1 file', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'View files (1)' }).click();
   await expect(page.getByRole('table', { name: 'Datasets from uploaded files' }).getByRole('row', { name: /orders \(11111111\)/ })).toContainText('42');
   await checkAxe(page);
   await page.screenshot({ path: 'test-results/screens/aiad-199-list.png' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'View files (1)' })).toBeFocused();
 
   await page.goto('/dashboards/d1');
   await page.getByRole('button', { name: 'Add widget' }).click();

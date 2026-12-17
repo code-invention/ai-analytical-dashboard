@@ -1,10 +1,19 @@
 // Upload and mapping screens (AIAD-199). All UI text is English (REQ-083).
 export const uploadStrings = {
-  // The section of the Data sources page (Tech Lead, 2026-12-15: no page of its own).
+  // The card of the Data sources page (Tech Lead, 2026-12-15: no page of its own). It stands in the grid with the
+  // source cards, so it has the same parts: a tile, a kind line, a status badge, figures and a footer.
   sectionTitle: 'Uploaded files',
-  sectionMeta: 'CSV or XLSX, up to 20 MB for each file',
-  sectionIntro:
-    'Upload a file to use data that is not in a connected tool. The application saves the rows as a dataset. Use a dataset as the source of a custom widget, or ask about it in the chat.',
+  sectionMeta: 'CSV and XLSX files',
+  // The card without a dataset says what an upload brings, like a source card without access.
+  sectionIntro: 'Upload a file to use data that is not in a connected tool. Each file becomes a dataset for your widgets and the chat.',
+  fileCount: (n: number) => (n === 0 ? 'No files' : `${n} ${n === 1 ? 'file' : 'files'}`),
+  figureDatasets: (n: number) => (n === 1 ? 'dataset' : 'datasets'),
+  figureRows: (n: number) => (n === 1 ? 'row' : 'rows'),
+  lastUpload: (time: string) => `Last upload: ${time}`,
+  viewFiles: (n: number) => `View files (${n})`,
+  filesTitle: 'Uploaded files',
+  filesIntro: 'Each file is a dataset. Choose a dataset as the source when you add a widget to a dashboard, or ask about it in the chat.',
+  uploadTitle: 'Upload a file',
   startUpload: 'Upload a file',
   cancel: 'Cancel',
   close: 'Close',
@@ -13,8 +22,6 @@ export const uploadStrings = {
   colRows: 'Rows',
   colColumns: 'Columns',
   colUploaded: 'Uploaded',
-  noFilesTitle: 'No uploaded files yet',
-  noFilesBody: 'Upload a CSV or XLSX file to make the first dataset.',
   steps: ['Upload', 'Check columns', 'Done'],
   uploadHeading: 'Choose a file',
   dropHere: 'Drag a CSV or XLSX file here',

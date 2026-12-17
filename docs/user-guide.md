@@ -451,13 +451,14 @@ Select **Data sources** in the menu.
 The card **Uploaded files** is on this page.
 The upload has no page of its own.
 
-The card shows a table of your datasets.
+The card shows the number of your files, the number of datasets and rows, and the time of the last upload.
+Select **View files** to open the list of your datasets.
 Each row shows the name of the dataset, the number of rows, the number of columns and the upload time.
-If you have no dataset, the card shows **No uploaded files yet**.
+If you have no dataset, the card shows **No files** and tells you what an upload brings.
 
 Select **Upload a file** to start.
-The card then shows three steps: **Upload**, **Check columns** and **Done**.
-Select **Cancel** to go back to the table.
+A dialog then shows three steps: **Upload**, **Check columns** and **Done**.
+Select **Cancel** to close the dialog and go back to the card.
 
 A user with the Management role and without the Admin role sees only this card on the page.
 
@@ -502,7 +503,7 @@ Select one of these:
 
 - **Go to dashboards**
 - **Upload another file**
-- **Close**: the card shows the table again, with the new dataset.
+- **Close**: the dialog closes, and the card counts the new dataset.
 
 To use the dataset, add a widget to a dashboard.
 Choose **Uploaded dataset** as the data source (see 3.8).
@@ -525,7 +526,8 @@ The card **Uploaded files** on the same page is for Management users (see 7).
 ### 8.1 Source cards
 
 The page has one card for each source: **MOCO**, **Notion**, **Jira**, **Asana** and **HubSpot**.
-Each card shows the logo of the product and the kind of the product.
+The card **Uploaded files** is the last card of the same grid, and every card has the same height.
+Each source card shows the logo of the product and the kind of the product.
 The **Notion** card connects the Notion workspace of your company, for example TeamOS.
 
 A card shows one status:
