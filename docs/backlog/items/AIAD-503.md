@@ -9,7 +9,7 @@ labels:
   - frontend
   - risk:high
 estimate: S
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/433
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/441
 ---
 ## Goal
 An Admin connects Asana with "Connect with Asana": sign in, approve, done. The Admin types no token, and AIAD finds the workspace. The values marked (C) for Asana are confirmed with the registered app.
@@ -48,3 +48,4 @@ Brief: [docs/tasks/AIAD-503.md](../../tasks/AIAD-503.md) · Requirements: REQ-09
 - 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake Asana. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-502), the test workspace (AIAD-501) and the frontend part.
 - 2026-12-17 (orchestrator): The frontend part is in the pull request of AIAD-508: Asana shows the button "Connect with Asana" and the sign-in texts. The item stays in_review until the check with the registered Asana app (AIAD-502).
 - 2026-12-17 (orchestrator): From the review of PR 440, for the switch-on PR: (1) docs/user-guide.md section 8.2: for TeamOS the button is always visible and is disabled with a note when the sign-in is not set up; update also the dated sentence on 2026-12-17. (2) docs/architecture.md 5.4: AIAD-503, 505 and 507 are in the 'Built' list, but their check with the registered app is open. (3) docs/technical/connectors.md line 24 and docs/architecture.md line 194 say that no webhook route exists; it is built and off by default (WEBHOOKS_ENABLED).
+- 2026-12-17 (orchestrator): 2026-12-17: the Tech Lead accepted that the flag goes on before the check with the registered app, because the check needs an open sign-in on Dev. PR 441 sets the flag; PR 433 has the build. Merge only after the Tech Lead says that the Asana settings are on Dev. The check follows at once; if it fails, the flag goes back to False.
