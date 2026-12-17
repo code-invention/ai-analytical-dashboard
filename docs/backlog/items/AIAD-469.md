@@ -3,7 +3,7 @@ key: AIAD-469
 type: task
 title: Revoke the OAuth access at the provider on remove and replace, for every
   provider
-status: in_review
+status: done
 parent: AIAD-361
 labels:
   - backend
@@ -48,3 +48,5 @@ Brief: [docs/tasks/AIAD-469.md](../../tasks/AIAD-469.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): Batch approval: on 2026-12-17 the Tech Lead approved one batch pull request for AIAD-491, 492, 493, 468 and 469 (one commit for each task, PR 431), so the 400-line aim and the one-branch-per-task rule do not apply to this pull request.
 - 2026-12-17 (main-session): Review of PR 431 (finding 1): the page does not show the warning yet. AIAD-513 builds it in the frontend pull request. AIAD-469 moves to done with AIAD-513, not before. Open for the Tech Lead: the build-time check for Notion (does the revoke call accept a refresh token) is not done; until then a Notion replacement can end with the warning.
 - 2026-12-17 (main-session): Review of PR 431 (third review, finding 1): after a replacement, revoke_after_replace returns no result for a provider without a revoke call (Jira, HubSpot) and for an entry with revoke_on_replace = False, so no warning shows. ADR-009 asks for the warning in both cases. It cannot occur while only Notion is enabled. The provider pull request (AIAD-507, 505, 503) builds it before a provider is enabled.
+- 2026-12-17 (orchestrator): in_review -> done
+- 2026-12-17 (orchestrator): Done with AIAD-513 (PR 434): the page shows the three warnings. The warning for a provider without a revoke call is in PR 433 (not_revoked, flag revoke=none).

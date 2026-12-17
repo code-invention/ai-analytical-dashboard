@@ -3,7 +3,7 @@ key: AIAD-500
 type: task
 title: Asana card, connect with an access token, Manage and the Asana name on
   the mapping screens
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - frontend
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-500.md](../../tasks/AIAD-500.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (orchestrator): backlog -> in_progress
 - 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): in_review -> done
