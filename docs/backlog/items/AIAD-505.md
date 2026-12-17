@@ -3,13 +3,14 @@ key: AIAD-505
 type: task
 title: "HubSpot OAuth: provider entry, read scopes, sign-in texts and the lookup
   answer"
-status: in_progress
+status: in_review
 parent: AIAD-362
 labels:
   - backend
   - frontend
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/433
 ---
 ## Goal
 An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, companies and deals works with the OAuth access. The agent lookup answers "The source is not available." for an OAuth access. The values marked (C) for HubSpot are confirmed.
@@ -43,3 +44,5 @@ Brief: [docs/tasks/AIAD-505.md](../../tasks/AIAD-505.md) · Requirements: REQ-09
 - 2026-12-17 (main-session): created
 - 2026-12-17 (main-session): Review of PR 429 (findings 3 and 7): HubSpot documents DELETE /oauth/v1/refresh-tokens/{token}. Check it as the revoke call with the registered app (the token client sends it). The permission label "HubSpot Marketplace access" in REQ-097 is the expected label: confirm it with the registered app, and correct the requirement text if HubSpot shows another label.
 - 2026-12-17 (main-session): backlog -> in_progress
+- 2026-12-17 (orchestrator): in_progress -> in_review
+- 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake HubSpot. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-504) and the frontend part. A replacement tells the Admin where to remove the old connection, because HubSpot has no confirmed revoke call (ADR-009 item 10).
