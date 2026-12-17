@@ -30,6 +30,7 @@ from aiad.config import Settings
 from aiad.model.sync import Connector as ConnectorRow
 from aiad.model.sync import ConnectorCredential
 from aiad.sync.budget import budget_for
+from aiad.sync.connector_config import jira_site_changes
 from aiad.sync.credentials import (
     CredentialError,
     load_credentials,
@@ -239,7 +240,7 @@ def jira_config_after_sign_in(
     config = dict(stored)
     if len(sites) == 1:
         cloud_id, address = sites[0]
-        if config.get("baseUrl") not in (None, address):
+        if jira_site_changes(config, address):
             config.pop("projects", None)
             config.pop("sprintField", None)
         config.update(cloudId=cloud_id, baseUrl=address)
@@ -334,5 +335,9 @@ async def _store_site(request: Request, context: AdminContext, access_token: str
                     index_elements=["tenant_id", "source"], set_={"config": config}
                 )
             )
+            if (stored or {}).get("projects") and "projects" not in config:
+                # The sign-in removed the project selection of the old site: the audit trail
+                # shows it, as it does for a change through `PUT /{source}`.
+                await record_admin_change(session, context, "connector.selection_changed", "jira")
     except Exception as exc:  # noqa: BLE001 - the sign-in stays saved; the Admin selects later
         log.info("oauth_sites", source="jira", result="failed", error_type=type(exc).__name__)

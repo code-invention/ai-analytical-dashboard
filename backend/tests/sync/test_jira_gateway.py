@@ -221,6 +221,7 @@ def test_req068_a_request_supplied_address_never_allows_the_gateway(url: str) ->
         f"http://api.atlassian.com{PREFIX}",
         "https://api.atlassian.com.evil.example",
         f"{GATEWAY}/ex/jira/{CLOUD}\n",
+        f"{GATEWAY}/ex/jira/{'-' * 36}",
     ],
 )
 def test_req068_the_client_takes_only_the_two_gateway_forms(gateway: str) -> None:
@@ -244,7 +245,19 @@ def test_req068_a_well_formed_cloud_id_passes_the_form_check(cloud_id: str) -> N
 @pytest.mark.req("REQ-068")
 @pytest.mark.parametrize(
     "cloud_id",
-    ["", "x", CLOUD.upper(), CLOUD + "\n", CLOUD + "0", "../" + CLOUD[3:], CLOUD[:-1] + "/"],
+    [
+        "",
+        "x",
+        CLOUD.upper(),
+        CLOUD + "\n",
+        CLOUD + "0",
+        "../" + CLOUD[3:],
+        CLOUD[:-1] + "/",
+        # 36 characters of the right set that are not a UUID.
+        "-" * 36,
+        CLOUD.replace("-", "0"),
+        CLOUD[:8] + "0" + CLOUD[9:13] + "-" + CLOUD[14:],
+    ],
 )
 def test_req068_a_cloud_id_of_the_wrong_form_is_refused_before_a_path_or_the_config(
     cloud_id: str,

@@ -29,6 +29,15 @@ async def source_paused(session: AsyncSession, source: str) -> bool:
     return bool(config and config.get(PAUSED_KEY) is True)
 
 
+def jira_site_changes(config: Mapping[str, Any], address: str) -> bool:
+    """True when `address` is not the Jira site of the stored config (REQ-097).
+
+    The selected projects and the sprint field belong to the stored site address. For another
+    site they are not kept: the callback and `PUT /{source}` apply this one rule.
+    """
+    return config.get("baseUrl") not in (None, address)
+
+
 class MocoConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     areas: frozenset[str]
