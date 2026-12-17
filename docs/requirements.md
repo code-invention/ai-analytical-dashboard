@@ -788,6 +788,8 @@ PRD feature 4.9. Priority: Must. Let management users upload CSV/XLSX data for t
 
 **Changed 2026-12-15 (Tech Lead, page review):** The upload has no page and no menu item of its own. It is the card "Uploaded files" on the Data sources page (REQ-087). The card lists the datasets of the tenant (name, rows, columns, upload time) and opens the three steps (upload, check columns, done) in place. The file control is a box with a "Browse files" button; the user can also drag a file onto the box, and the page shows the name and the size of the chosen file. The four criteria above apply without change.
 
+**Changed 2026-12-17 (Tech Lead, page review):** The card "Uploaded files" stands in the grid of the source cards, with the same parts: a tile, a status badge (the number of files), the figures (datasets, rows), the time of the last upload and one button. Every card of the grid has the same height. The three steps open in a dialog, like the connect steps of a source; the list of the datasets opens in a dialog from the button "View files". The four criteria above apply without change.
+
 ### REQ-047: Confirm the AI-proposed column mapping of an upload
 
 - **Tracker:** AIAD-59 · **Priority:** Must · **PRD:** 4.9 · **Labels:** ai, frontend, backend

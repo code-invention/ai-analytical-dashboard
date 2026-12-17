@@ -3,10 +3,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { makeRouter } from '@/router';
 import { fileSize } from './UploadStep';
 
+// jsdom has no showModal and close.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
+});
 afterEach(() => vi.unstubAllGlobals());
 
 const UPLOAD_ID = '11111111-1111-4111-8111-111111111111';
@@ -33,7 +43,7 @@ interface Plan {
 
 const saved = { id: 'd1', name: 'orders (11111111)', uploadedAt: '2026-12-09T10:00:00Z', rowCount: 1042, columns: [{ name: 'order_id', type: 'integer' }, { name: 'total', type: 'number' }] };
 
-// The upload is a card of the Data sources page; `open` starts the three steps.
+// The upload is a card of the Data sources page; `open` starts the three steps in their dialog.
 async function setup(plan: Plan = {}, open = true) {
   const confirms: { columns: Record<string, unknown>[] }[] = [];
   let uploads = 0;
@@ -293,17 +303,33 @@ it('[REQ-047] a Management user without the Admin role gets the upload card and 
   expect((await axe(document.body)).violations).toEqual([]);
 });
 
-it('[REQ-048] the card lists each dataset with its rows, columns and upload time', async () => {
-  await setup({ datasets: [saved] }, false);
-  const row = within(await screen.findByRole('table', { name: 'Datasets from uploaded files' })).getByRole('row', { name: /orders \(11111111\)/ });
+it('[REQ-048] the card shows the figures of the datasets and the last upload, and its list shows each dataset with its rows, columns and upload time', async () => {
+  await setup({ datasets: [saved, { ...saved, id: 'd2', name: 'budget (22222222)', uploadedAt: '2026-12-11T15:30:00Z', rowCount: 86 }] }, false);
+  // The card stands in one grid with the source cards: the same badge, figures and footer line.
+  expect(await screen.findByText('2 files')).toBeInTheDocument();
+  expect(screen.getByText('datasets').nextElementSibling).toHaveTextContent('2');
+  expect(screen.getByText('rows').nextElementSibling).toHaveTextContent('1,128');
+  expect(screen.getByText('Last upload: 11 Dec 2026, 16:30')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'View files (2)' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('heading', { name: 'Uploaded files' })).toBeInTheDocument();
+  const row = within(dialog.getByRole('table', { name: 'Datasets from uploaded files' })).getByRole('row', { name: /orders \(11111111\)/ });
   expect(within(row).getByText('1,042')).toBeInTheDocument();
   expect(within(row).getByText('2')).toBeInTheDocument();
   expect(within(row).getByText('9 Dec 2026, 11:00')).toBeInTheDocument();
+  expect((await axe(document.body)).violations).toEqual([]);
+  // The X button of the dialog is also named Close: the footer button is the last one.
+  await userEvent.click(dialog.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'View files (2)' })).toHaveFocus();
 });
 
 it('[REQ-048] the card tells a user without a dataset how to start, and a failed load offers a retry', async () => {
   const empty = await setup({}, false);
-  expect(await screen.findByRole('heading', { name: 'No uploaded files yet' })).toBeInTheDocument();
+  expect(await screen.findByText('No files')).toBeInTheDocument();
+  expect(screen.getByText(/Upload a file to use data that is not in a connected tool/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /View files/ })).not.toBeInTheDocument();
   empty.unmount();
   await setup({ datasets: 'fail' }, false);
   expect(await screen.findByText('Could not load the datasets.')).toBeInTheDocument();
@@ -332,9 +358,11 @@ it('[REQ-046] a file dropped on the zone is chosen, and a dropped wrong type sho
   expect(await screen.findByText(/not supported/)).toBeInTheDocument();
 });
 
-it('[REQ-076] Cancel closes the steps and gives the focus back to the button', async () => {
+it('[REQ-076] the steps open in a dialog with the focus on the step heading; Cancel closes it and gives the focus back to the button', async () => {
   await setup();
+  expect(screen.getByRole('dialog', { name: 'Upload a file' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Choose a file' })).toHaveFocus();
+  expect((await axe(document.body)).violations).toEqual([]);
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('heading', { name: 'Choose a file' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Upload a file' })).toHaveFocus();

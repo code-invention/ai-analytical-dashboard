@@ -13,8 +13,8 @@ interface DialogProps {
   footer?: ReactNode;
   // A tile before the heading, for example a logo (the dialog pattern of the design system).
   icon?: ReactNode;
-  // `lg` is for a dialog that shows a table.
-  size?: 'md' | 'lg';
+  // `lg` is for a dialog that shows a table; `xl` for a table with fields in its cells, so it fits without a sideways scroll.
+  size?: 'md' | 'lg' | 'xl';
   // Lets the caller move the focus to the heading, for example on a step change.
   headingRef?: Ref<HTMLHeadingElement>;
   // The control that gets the first focus. Default: the heading, not the close button the browser would pick.
@@ -124,7 +124,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
       }}
       className={cn(
         'm-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg',
-        size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
+        size === 'xl' ? 'w-[56rem]' : size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
       )}
     >
       <div className={cn('flex shrink-0 gap-3 p-5 pb-0', icon ? 'items-center' : 'items-start')}>

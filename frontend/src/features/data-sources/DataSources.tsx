@@ -5,7 +5,8 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonCard } from '@/components/ui/skeleton';
-import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isReviewSource, useClientReview, useConnectors, useRetryImport, type Connector, type SourceId } from './api';
 import { signInShown, siteMissing } from './connect';
 import { ConnectDialog, type Returned } from './ConnectDialog';
@@ -14,11 +15,16 @@ import { useExcludedPages } from '@/features/excluded-pages/api';
 import { ManagePanel } from './ManagePanel';
 import { SourceCard } from './SourceCard';
 import { StandardDashboardsNotice } from './StandardDashboardsNotice';
-import { UploadSection } from '@/features/uploads/UploadSection';
+import { UploadCard } from '@/features/uploads/UploadCard';
 import { dataSourcesStrings as s } from './strings';
 import { firstOpenStep, type StartStep } from './sync';
 
 const ORDER: SourceId[] = ['moco', 'teamos', 'jira', 'asana', 'hubspot'];
+
+// One grid for every card, the upload card included: the rows take the height of the tallest card, so a card
+// without access is as tall as a card with figures. Three columns from 1536 px: the content next to the sidebar
+// is wide enough for three cards there; two columns below.
+const GRID = 'grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 2xl:grid-cols-3';
 
 function ConnectedCard({
   connector,
@@ -61,8 +67,8 @@ function ConnectedCard({
   );
 }
 
-// The Admin part of the page: the connector cards with their dialogs.
-function Connectors({ tenantId }: { tenantId: string }) {
+// The Admin part of the page: the connector cards with their dialogs. `extra` is the upload card, the last cell of the grid.
+function Connectors({ tenantId, extra }: { tenantId: string; extra?: ReactNode }) {
   const connectors = useConnectors(tenantId);
   const [connecting, setConnecting] = useState<SourceId | null>(null);
   const [managing, setManaging] = useState<SourceId | null>(null);
@@ -131,22 +137,28 @@ function Connectors({ tenantId }: { tenantId: string }) {
         </Alert>
       )}
       {connectors.isPending && (
-        <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {ORDER.map((source) => (
-            <SkeletonCard key={source} lines={3} />
-          ))}
+        <div className={GRID}>
+          <div role="status" className="contents">
+            {ORDER.map((source) => (
+              <SkeletonCard key={source} lines={3} />
+            ))}
+          </div>
+          {extra}
         </div>
       )}
       {connectors.isError && (
-        <ErrorState
-          title={s.loadFailedTitle}
-          description={s.loadFailedBody}
-          retryLabel={s.retry}
-          onRetry={() => void connectors.refetch()}
-        />
+        <>
+          <ErrorState
+            title={s.loadFailedTitle}
+            description={s.loadFailedBody}
+            retryLabel={s.retry}
+            onRetry={() => void connectors.refetch()}
+          />
+          {extra && <div className={cn(GRID, 'mt-5')}>{extra}</div>}
+        </>
       )}
       {connectors.isSuccess && (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className={GRID}>
           {cards.map((connector) => (
             <ConnectedCard
               key={connector.source}
@@ -165,6 +177,7 @@ function Connectors({ tenantId }: { tenantId: string }) {
               }}
             />
           ))}
+          {extra}
         </div>
       )}
       {managing && managed && (
@@ -240,8 +253,7 @@ export function DataSources({ tenantId, admin = true, uploads = false }: { tenan
           )
         }
       />
-      {admin && <Connectors tenantId={tenantId} />}
-      {uploads && <UploadSection className={admin ? 'mt-5' : undefined} />}
+      {admin ? <Connectors tenantId={tenantId} extra={uploads && <UploadCard />} /> : uploads && <div className={GRID}><UploadCard /></div>}
     </>
   );
 }
