@@ -89,7 +89,7 @@ async def _decide(db_url: str, verb: str) -> None:
     # A factory is needed: without one the approvals list is empty.
     async with chat_as(db_url, OWNER, pg_turns(db_url, model(AIMessage("unused")))) as http:
         item = await _pending(http)
-        body = {"specHash": item["specHash"]} if verb == "approve" else None
+        body = {"hash": item["hash"]} if verb == "approve" else None
         await http.post(f"/api/approvals/{item['id']}/{verb}", json=body)
 
 

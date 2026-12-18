@@ -755,9 +755,10 @@ paths:
                   type: string
                   format: uuid
                   description: |
-                    The dashboard the chat was opened from. When the user owns it, the turn has the
-                    `propose_widget` tool; when it is only shared, the turn runs without it. 404 when
-                    the dashboard does not exist or is not visible; 422 when it is not a UUID (REQ-042, REQ-043).
+                    The dashboard the chat was opened from. When the user owns it, it is a hint for the
+                    `propose_changes` tool; a shared dashboard gives no hint. Every turn has the tool.
+                    404 when the dashboard does not exist or is not visible; 422 when it is not a UUID
+                    (REQ-042, REQ-043).
               required: [text]
       responses:
         "200":
@@ -784,7 +785,7 @@ paths:
   /api/approvals:
     get:
       tags: [approvals]
-      summary: Pending widget proposals of the current user (REQ-040, REQ-042)
+      summary: Pending proposals of the current user (REQ-040, REQ-042)
       responses:
         "200":
           description: Proposals
@@ -793,11 +794,37 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/WidgetProposal" }
+  /api/approvals/{proposalId}/preview:
+    parameters: [{ $ref: "#/components/parameters/ProposalId" }]
+    get:
+      tags: [approvals]
+      summary: The dashboard as it will be after a pending proposal; nothing is saved (REQ-042)
+      parameters:
+        - name: sessionId
+          in: query
+          description: The chat session of the proposal. Without it the server looks in the latest sessions.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalPreview" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The proposal is decided, or the dashboard changed after the proposal.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/approvals/{proposalId}/approve:
     parameters: [{ $ref: "#/components/parameters/ProposalId" }]
     post:
       tags: [approvals]
-      summary: Approve a proposal; the server applies the widget (REQ-043)
+      summary: Apply a proposal; the server writes every step or nothing (REQ-043)
+      description: |
+        Only for the proposing user and with the hash of the proposal. 409 when the proposal is decided,
+        when the hash does not match, or when the dashboard changed after the proposal.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -805,16 +832,18 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                specHash: { type: string }
-                dashboardId: { type: string, format: uuid }
-              required: [specHash]
+                hash: { type: string }
+              required: [hash]
       responses:
         "200":
-          description: Applied
+          description: Applied; the dashboard after the change (a new dashboard for a proposal that creates one)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Widget" }
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /api/approvals/{proposalId}/reject:
     parameters: [{ $ref: "#/components/parameters/ProposalId" }]
@@ -2421,6 +2450,10 @@ components:
         text: { type: string }
         widgets: { type: array, items: { $ref: "#/components/schemas/WidgetSpec" } }
         sources: { $ref: "#/components/schemas/AnswerSources" }
+        proposals:
+          type: array
+          description: The proposals of this answer, each with its state now (REQ-040, REQ-042).
+          items: { $ref: "#/components/schemas/WidgetProposal" }
         createdAt: { type: string, format: date-time }
     AnswerSources:
       type: object
@@ -2455,15 +2488,85 @@ components:
       required: [event]
     WidgetProposal:
       type: object
+      description: A change set that the AI proposes for one dashboard, or for a new dashboard (REQ-042).
+      required: [id, sessionId, status, hash, dashboardId, dashboardTitle, isNewDashboard, steps, current]
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
-        current: { oneOf: [{ $ref: "#/components/schemas/WidgetSpec" }, { type: "null" }] }
-        proposed: { $ref: "#/components/schemas/WidgetSpec" }
-        specHash: { type: string }
-        status: { type: string, enum: [pending, approved, rejected] }
-        dashboardId: { type: string, format: uuid }
-        targetWidgetId: { type: [string, "null"], format: uuid }
+        status:
+          type: string
+          enum: [pending, approved, rejected, ended]
+          description: "`ended`: a new message of the user, or a deleted dashboard, closed the proposal without a decision."
+        hash: { type: [string, "null"], description: Send it back to approve. Null when the proposal is not pending. }
+        dashboardId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for a new dashboard that is not created yet, and for a dashboard that is gone.
+        dashboardTitle: { type: string }
+        isNewDashboard: { type: boolean }
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ProposalStep" }
+        current:
+          type: object
+          description: The specs that the steps change, remove or move, by widget ID. Empty when not pending.
+          additionalProperties: { $ref: "#/components/schemas/WidgetSpec" }
+    ProposalStep:
+      oneOf:
+        - type: object
+          required: [op, spec]
+          properties:
+            op: { type: string, const: add }
+            spec: { $ref: "#/components/schemas/WidgetSpec" }
+        - type: object
+          required: [op, widget_id, spec]
+          properties:
+            op: { type: string, const: change }
+            widget_id: { type: string, format: uuid }
+            spec: { $ref: "#/components/schemas/WidgetSpec" }
+        - type: object
+          required: [op, widget_id]
+          properties:
+            op: { type: string, const: remove }
+            widget_id: { type: string, format: uuid }
+        - type: object
+          required: [op, widget_id, x, y, w, h]
+          properties:
+            op: { type: string, const: move }
+            widget_id: { type: string, format: uuid }
+            x: { type: integer, minimum: 0, maximum: 11 }
+            y: { type: integer, minimum: 0 }
+            w: { type: integer, minimum: 1, maximum: 12 }
+            h: { type: integer, minimum: 1, maximum: 24 }
+    ProposalPreview:
+      allOf:
+        - $ref: "#/components/schemas/WidgetProposal"
+        - type: object
+          required: [widgets, removed]
+          properties:
+            widgets:
+              type: array
+              description: The widgets of the dashboard after the change set, in their positions.
+              items:
+                type: object
+                required: [id, spec, sources, x, y, mark]
+                properties:
+                  id: { type: [string, "null"], format: uuid, description: Null for a widget that the change set adds. }
+                  spec: { $ref: "#/components/schemas/WidgetSpec" }
+                  sources: { type: array, items: { type: string } }
+                  x: { type: integer }
+                  y: { type: integer }
+                  mark: { type: string, enum: [new, changed, moved, unchanged] }
+            removed:
+              type: array
+              items:
+                type: object
+                required: [id, spec]
+                properties:
+                  id: { type: string, format: uuid }
+                  spec: { $ref: "#/components/schemas/WidgetSpec" }
     Upload:
       type: object
       properties:

@@ -117,6 +117,15 @@ async def get(session: AsyncSession, who: Caller, dashboard_id: UUID) -> dict[st
     return {**_summary(row), "widgets": [_widget_json(w) for w in widgets]}
 
 
+async def own_widgets(
+    session: AsyncSession, who: Caller, dashboard_id: UUID
+) -> tuple[str, list[Any]]:
+    """The title and the widget rows (id, spec, x, y) of a dashboard that the caller owns."""
+    row = await _owned(session, who, dashboard_id)
+    widgets = (await session.execute(_WIDGETS, {"id": dashboard_id})).all()
+    return row.title, list(widgets)
+
+
 async def create(session: AsyncSession, who: Caller, title: str) -> dict[str, Any]:
     result = await session.execute(
         text(

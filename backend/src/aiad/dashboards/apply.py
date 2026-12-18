@@ -1,11 +1,11 @@
-"""Widget proposals: store, list and decide them; apply an approved widget (AIAD-176, REQ-043).
+"""Proposals: store, list, preview and decide them; apply an approved change set (REQ-043).
 
-The agent only proposes (it has no write path). The API writes the widget as aiad_app, and only
-when the signed-in user is the proposing user and the approval carries the stored spec hash.
-Approve and reject each write one audit row in the same transaction as the decision.
+The agent only proposes (it has no write path). The API writes as aiad_app, and only when the
+signed-in user is the proposing user, the approval carries the stored hash, and the dashboard is
+still in the state of the preview. Apply writes every step or nothing. Approve and reject each
+write one audit row in the same transaction as the decision.
 """
 
-from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -13,13 +13,25 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent import resume
-from aiad.agent.tools.propose_widget import spec_hash
 from aiad.audit.writer import safe_request_id
 from aiad.dashboards import service
-from aiad.dashboards.service import Caller, NotFoundError
+from aiad.dashboards.changeset import (
+    ChangeSet,
+    Current,
+    Plan,
+    UnknownWidgetError,
+    changes_hash,
+    plan,
+    state_hash,
+)
+from aiad.dashboards.proposal import Pending, payload
+from aiad.dashboards.service import Caller, LayoutItem
 from aiad.dashboards.spec import WidgetSpec
 from aiad.logging import get_request_id
 from aiad.sync.queue import enqueue
+
+OLD_KIND = "This proposal can no longer be decided. Ask the AI for a new proposal."
+STALE = "The dashboard changed after the preview. Ask the AI for a new preview."
 
 
 class NotYourProposalError(Exception):
@@ -27,23 +39,11 @@ class NotYourProposalError(Exception):
 
 
 class ProposalStateError(Exception):
-    """The proposal cannot be decided now (already decided or the spec hash does not match)."""
-
-
-@dataclass(frozen=True)
-class Pending:
-    """A proposal read from the agent checkpoint of the signed-in user."""
-
-    id: UUID
-    session_id: UUID
-    dashboard_id: UUID
-    target_widget_id: UUID | None
-    spec: WidgetSpec
-    spec_hash: str
+    """The proposal cannot be decided now (already decided, or it no longer fits the preview)."""
 
 
 _COLUMNS = (
-    "id, session_id, user_id, dashboard_id, target_widget_id, spec, spec_hash, status"
+    "id, session_id, user_id, dashboard_id, changes, base_hash, spec_hash, status"
     " FROM app.widget_proposal"
 )
 
@@ -53,9 +53,10 @@ async def register(session: AsyncSession, who: Caller, item: Pending) -> None:
     await session.execute(
         text(
             "INSERT INTO app.widget_proposal (id, tenant_id, user_id, session_id,"
-            " dashboard_id, target_widget_id, spec, spec_hash)"
-            " SELECT :id, d.tenant_id, :u, :s, d.id, :w, CAST(:spec AS jsonb), :h"
-            " FROM app.dashboard d WHERE d.id = :d AND d.tenant_id = :t"
+            " dashboard_id, changes, base_hash, spec_hash)"
+            " SELECT :id, :t, :u, :s, CAST(:d AS uuid), CAST(:changes AS jsonb), :base, :h"
+            " WHERE CAST(:d AS uuid) IS NULL OR EXISTS (SELECT 1 FROM app.dashboard d"
+            " WHERE d.id = CAST(:d AS uuid) AND d.tenant_id = :t)"
             " ON CONFLICT (id) DO NOTHING"
         ),
         {
@@ -63,10 +64,10 @@ async def register(session: AsyncSession, who: Caller, item: Pending) -> None:
             "t": who.tenant_id,
             "u": who.user_id,
             "s": item.session_id,
-            "d": item.dashboard_id,
-            "w": item.target_widget_id,
-            "spec": item.spec.model_dump_json(),
-            "h": item.spec_hash,
+            "d": item.changes.dashboard_id,
+            "changes": item.changes.model_dump_json(),
+            "base": item.base,
+            "h": item.digest,
         },
     )
 
@@ -78,15 +79,6 @@ async def find(session: AsyncSession, proposal_id: UUID) -> Any:
         {"id": proposal_id},
     )
     return result.one_or_none()
-
-
-async def _current_specs(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Any]:
-    if not ids:
-        return {}
-    rows = await session.execute(
-        text("SELECT id, spec FROM app.widget WHERE id = ANY(:ids)"), {"ids": ids}
-    )
-    return {row.id: row.spec for row in rows}
 
 
 async def list_pending(
@@ -101,38 +93,61 @@ async def list_pending(
     )
     done = {row.id for row in decided}
     # Only dashboards that still exist and that the caller owns: a deleted dashboard or a lost
-    # write right hides the proposal.
+    # write right hides the proposal. A proposal for a new dashboard needs neither.
+    targets = [c.changes.dashboard_id for c in candidates if c.changes.dashboard_id]
     owned = await session.execute(
         text("SELECT id FROM app.dashboard WHERE id = ANY(:ids) AND owner_id::text = :u"),
-        {"ids": [c.dashboard_id for c in candidates], "u": who.user_id},
+        {"ids": targets, "u": who.user_id},
     )
     mine = {row.id for row in owned}
-    open_items = [c for c in candidates if c.id not in done and c.dashboard_id in mine]
-    current = await _current_specs(
-        session, [c.target_widget_id for c in open_items if c.target_widget_id]
-    )
     return [
-        {
-            "id": str(c.id),
-            "sessionId": str(c.session_id),
-            "dashboardId": str(c.dashboard_id),
-            "targetWidgetId": str(c.target_widget_id) if c.target_widget_id else None,
-            "current": current.get(c.target_widget_id) if c.target_widget_id else None,
-            "proposed": c.spec.model_dump(mode="json"),
-            "specHash": c.spec_hash,
-            "status": "pending",
-        }
-        for c in open_items
+        payload(c)
+        for c in candidates
+        if c.id not in done and (c.changes.dashboard_id is None or c.changes.dashboard_id in mine)
     ]
 
 
+async def _planned(session: AsyncSession, who: Caller, changes: ChangeSet, base: str) -> Plan:
+    """The plan on the dashboard as it is now; refused when it is not the state of the preview."""
+    rows: list[Any] = []
+    if changes.dashboard_id is not None:
+        _, rows = await service.own_widgets(session, who, changes.dashboard_id)
+    current = [Current(row.id, row.spec, row.x, row.y) for row in rows]
+    if state_hash(current) != base:
+        raise ProposalStateError(STALE)
+    try:
+        return plan(current, changes)
+    except UnknownWidgetError as error:
+        raise ProposalStateError(STALE) from error
+
+
+async def preview(session: AsyncSession, who: Caller, item: Pending) -> dict[str, Any]:
+    """The dashboard after the change set, with a mark per widget. Reads only (REQ-042)."""
+    result = await _planned(session, who, item.changes, item.base)
+    return {
+        **payload(item),
+        "widgets": [
+            {
+                "id": str(w.id) if w.id else None,
+                "spec": w.spec,
+                "sources": service._sources(w.spec),  # noqa: SLF001
+                "x": w.x,
+                "y": w.y,
+                "mark": w.mark,
+            }
+            for w in result.widgets
+        ],
+        "removed": [{"id": str(w.id), "spec": w.spec} for w in result.removed],
+    }
+
+
 async def _audit(
-    session: AsyncSession, who: Caller, row: Any, decision: str, widget_id: str | None = None
+    session: AsyncSession, who: Caller, row: Any, decision: str, dashboard_id: UUID | None = None
 ) -> None:
     await session.execute(
         text(
             "INSERT INTO app.audit_event (tenant_id, user_id, request_id, step_type, tool_name,"
-            " input_summary, status) VALUES (:t, :u, :request_id, 'approval', 'propose_widget',"
+            " input_summary, status) VALUES (:t, :u, :request_id, 'approval', 'propose_changes',"
             " :summary, 'ok')"
         ),
         {
@@ -143,8 +158,8 @@ async def _audit(
                 part
                 for part in (
                     f"proposal {row.id} {decision}",
-                    f"spec {row.spec_hash}",
-                    f"widget {widget_id}" if widget_id else "",
+                    f"hash {row.spec_hash}",
+                    f"dashboard {dashboard_id}" if dashboard_id else "",
                 )
                 if part
             ),
@@ -184,39 +199,54 @@ def _pending_own(who: Caller, row: Any) -> None:
         raise ProposalStateError("The proposal was already decided.")
 
 
+async def _write(session: AsyncSession, who: Caller, row: Any, changes: ChangeSet) -> UUID:
+    """Write every step of the change set; the caller's savepoint undoes all of it on a refusal."""
+    result = await _planned(session, who, changes, row.base_hash)
+    dashboard_id = changes.dashboard_id
+    if dashboard_id is None:
+        created = await service.create(session, who, changes.new_title or "")
+        dashboard_id = UUID(created["id"])
+        await session.execute(
+            text("UPDATE app.widget_proposal SET dashboard_id = :d WHERE id = :id"),
+            {"d": dashboard_id, "id": row.id},
+        )
+    for gone in result.removed:
+        await service.delete_widget(session, who, gone.id)
+    layout: list[LayoutItem] = []
+    for w in result.widgets:
+        if w.mark == "unchanged":
+            continue
+        spec = WidgetSpec.model_validate(w.spec)
+        widget_id = w.id
+        if widget_id is None:
+            added = await service.add_widget(session, who, dashboard_id, spec, "ai_approved")
+            widget_id = UUID(added["id"])
+        elif w.mark == "changed":
+            await service.replace_widget(session, who, widget_id, spec, "ai_approved")
+        layout.append(LayoutItem(widget_id, w.x, w.y, spec.layout.w, spec.layout.h))
+    if layout:
+        await service.save_layout(session, who, dashboard_id, layout)
+    return dashboard_id
+
+
 async def approve(
-    session: AsyncSession, who: Caller, row: Any, approved_hash: str, dashboard_id: UUID | None
+    session: AsyncSession, who: Caller, row: Any, approved_hash: str
 ) -> dict[str, Any]:
-    """Apply the widget of a pending proposal after the same user approved the same spec."""
+    """Apply a pending proposal after its user approved the same hash; returns the dashboard."""
     _pending_own(who, row)
-    spec = WidgetSpec.model_validate(row.spec)
-    # Both compares: the client saw this hash, and the stored spec still produces it.
-    if approved_hash != row.spec_hash or spec_hash(spec) != row.spec_hash:
-        raise ProposalStateError("The spec changed after the preview; approve the new preview.")
-    if dashboard_id is not None and dashboard_id != row.dashboard_id:
-        raise ProposalStateError("The proposal belongs to another dashboard.")
+    if row.changes is None:
+        raise ProposalStateError(OLD_KIND)
+    changes = ChangeSet.model_validate(row.changes)
+    # Both compares: the client saw this hash, and the stored change set still produces it.
+    if approved_hash != row.spec_hash or changes_hash(changes, row.base_hash) != row.spec_hash:
+        raise ProposalStateError("The proposal changed after the preview; approve the new preview.")
     # A savepoint: a refusal after the claim undoes the claim, and the caller still commits.
     async with session.begin_nested():
         await _claim(session, who, row, "approved")
-        if row.target_widget_id is None:
-            widget = await service.add_widget(session, who, row.dashboard_id, spec, "ai_approved")
-        else:
-            widget = await _replace(session, who, row, spec)
-        await _audit(session, who, row, "approved", widget["id"])
+        dashboard_id = await _write(session, who, row, changes)
+        await _audit(session, who, row, "approved", dashboard_id)
         await _enqueue_resume(session, who, row)
-    return widget
-
-
-async def _replace(
-    session: AsyncSession, who: Caller, row: Any, spec: WidgetSpec
-) -> dict[str, Any]:
-    on_dashboard = await session.execute(
-        text("SELECT 1 FROM app.widget WHERE id = :w AND dashboard_id = :d"),
-        {"w": row.target_widget_id, "d": row.dashboard_id},
-    )
-    if on_dashboard.one_or_none() is None:
-        raise NotFoundError
-    return await service.replace_widget(session, who, row.target_widget_id, spec, "ai_approved")
+    return await service.get(session, who, dashboard_id)
 
 
 async def reject(session: AsyncSession, who: Caller, row: Any) -> None:

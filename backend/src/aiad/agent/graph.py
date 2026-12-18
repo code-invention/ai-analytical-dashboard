@@ -52,9 +52,13 @@ TOOL_REFUSED_EVENT = "aiad_tool_refused"
 
 # Returns a refusal text to end the turn (a cap is reached), or None to go on (REQ-060).
 GuardCheck = Callable[[], Awaitable[str | None]]
+# The result text for a tool call that a stopped turn left without a result, or None when the
+# call means nothing without its result.
+CloseCall = Callable[[Any], Awaitable[str | None]]
+NOT_RUN = "This call did not run: the turn stopped first."
 
 
-def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+def _dangling_calls(messages: Sequence[AnyMessage]) -> list[AIMessage]:
     """AI messages whose tool calls got no result, left by a stopped turn."""
     answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
     return [
@@ -90,6 +94,7 @@ def build_graph(
     *,
     max_tool_calls: int = 8,
     guard_check: GuardCheck | None = None,
+    close_call: CloseCall | None = None,
     before_model: Callable[[], Awaitable[None]] | None = None,
     before_provider: Callable[[Sequence[BaseMessage]], Awaitable[None]] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -110,12 +115,33 @@ def build_graph(
         sql = c["args"].get("sql") if c["name"] == "run_curated_sql" else None
         return "sensitive_sql" if isinstance(sql, str) and names_sensitive_data(sql) else None
 
+    async def closed(message: AIMessage, answered: set[str]) -> list[ToolMessage]:
+        """The results that close the open calls of `message`; empty when none can be closed."""
+        calls = [c for c in message.tool_calls if c["id"] not in answered]
+        texts = [await close_call(c) if close_call else None for c in calls]
+        if all(t is None for t in texts):
+            return []
+        return [
+            ToolMessage(t or NOT_RUN, tool_call_id=c["id"], name=c["name"])
+            for c, t in zip(calls, texts, strict=True)
+        ]
+
     async def guard(state: AgentState) -> dict[str, Any]:
         # A stopped turn can leave a tool call without result; the provider rejects such history.
-        update: dict[str, Any] = {
-            "tool_calls": 0,
-            "messages": [RemoveMessage(id=str(m.id)) for m in _dangling_calls(state["messages"])],
-        }
+        messages = state["messages"]
+        answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+        changes: list[Any] = []
+        for m in _dangling_calls(messages):
+            # Only the message directly before the question: a result must follow its call.
+            last_before_question = len(messages) > 1 and messages[-2] is m
+            results = await closed(m, answered) if last_before_question else []
+            if results and isinstance(question := messages[-1], HumanMessage):
+                # The question moves behind the results, so the provider accepts the order.
+                again = HumanMessage(question.content)
+                changes += [*results, RemoveMessage(id=str(question.id)), again]
+            else:
+                changes.append(RemoveMessage(id=str(m.id)))
+        update: dict[str, Any] = {"tool_calls": 0, "messages": changes}
         refusal = await guard_check() if guard_check else None
         if refusal is not None:
             update["messages"].append(AIMessage(refusal))

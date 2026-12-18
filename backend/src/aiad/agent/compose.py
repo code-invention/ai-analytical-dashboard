@@ -26,8 +26,14 @@ from aiad.agent.tools.live_lookup import (
     build_live_lookup_tools,
     build_moco_hubspot_tools,
 )
-from aiad.agent.tools.propose_widget import make_propose_widget
+from aiad.agent.tools.propose_changes import (
+    Board,
+    DecisionLookup,
+    make_close_call,
+    make_propose_changes,
+)
 from aiad.agent.tools.query_dataset import build_query_dataset_tool
+from aiad.agent.tools.read_dashboards import build_read_dashboards_tool
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
@@ -37,6 +43,7 @@ from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
 from aiad.dashboards import service as dashboards
+from aiad.dashboards.changeset import Current
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.factories import make_agent_open_connector
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -46,6 +53,59 @@ from aiad.tenancy.context import TenantContext, tenant_session
 CheckpointerFactory = Callable[
     [TenantContext], AbstractAsyncContextManager[BaseCheckpointSaver[Any]]
 ]
+
+
+def proposal_decision(
+    open_session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
+) -> DecisionLookup:
+    """Reads the decision on a proposal: "approved", "rejected", or None while it is open."""
+
+    async def decision(proposal_id: UUID) -> str | None:
+        async with open_session() as session:
+            row = (
+                await session.execute(
+                    text("SELECT status FROM app.widget_proposal WHERE id = :id"),
+                    {"id": proposal_id},
+                )
+            ).one_or_none()
+        return None if row is None or row.status == "pending" else str(row.status)
+
+    return decision
+
+
+def build_dashboard_tools(
+    open_session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
+    context: TenantContext,
+    dashboard_id: UUID | None,
+) -> list[BaseTool]:
+    """`read_dashboards` and `propose_changes` of one turn; they see only own dashboards."""
+    who = dashboards.Caller(context.tenant_id, context.user_id)
+
+    async def load_board(board_id: UUID) -> Board | None:
+        async with open_session() as session:
+            try:
+                title, rows = await dashboards.own_widgets(session, who, board_id)
+            except (dashboards.NotFoundError, dashboards.ReadOnlyError):
+                return None
+        return Board(title, [Current(row.id, row.spec, row.x, row.y) for row in rows])
+
+    async def list_boards() -> list[tuple[UUID, str]]:
+        async with open_session() as session:
+            found = await dashboards.list_dashboards(session, who)
+        return [(UUID(d["id"]), d["title"]) for d in found if d["kind"] == "own"]
+
+    decision = proposal_decision(open_session)
+
+    async def is_decided(proposal_id: UUID) -> bool:
+        return await decision(proposal_id) is not None
+
+    propose = make_propose_changes(
+        user_id=context.user_id, load_board=load_board, is_decided=is_decided
+    )
+    if dashboard_id is not None:
+        # The dashboard that the user asks from: a hint, the tool still checks the owner.
+        propose.description += f" The user asks from the dashboard with the ID {dashboard_id}."
+    return [build_read_dashboards_tool(list_boards, load_board), propose]
 
 
 def build_turn_factory(
@@ -110,32 +170,7 @@ def build_turn_factory(
 
         tools += build_live_lookup_tools(source("jira"), source("notion"))
         tools += build_moco_hubspot_tools(source("moco"), source("hubspot"))
-        if dashboard_id is not None:
-
-            async def load_current(widget_id: str) -> dict[str, Any] | None:
-                try:
-                    widget = UUID(widget_id)
-                except ValueError:
-                    return None
-                async with open_session() as session:
-                    row = (
-                        await session.execute(
-                            text(
-                                "SELECT id, spec, x, y, created_by FROM app.widget"
-                                " WHERE dashboard_id = :d AND id = :w"
-                            ),
-                            {"d": dashboard_id, "w": widget},
-                        )
-                    ).one_or_none()
-                return None if row is None else dashboards._widget_json(row)  # noqa: SLF001
-
-            tools.append(
-                make_propose_widget(
-                    user_id=context.user_id,
-                    dashboard_id=str(dashboard_id),
-                    load_current=load_current,
-                )
-            )
+        tools += build_dashboard_tools(open_session, context, dashboard_id)
         return tools
 
     @asynccontextmanager
@@ -155,6 +190,9 @@ def build_turn_factory(
                 saver,
                 max_tool_calls=settings.ai_max_tool_calls,
                 guard_check=cap_guard.guard_check(context),
+                close_call=make_close_call(
+                    proposal_decision(lambda: tenant_session(engine, context))
+                ),
                 before_model=check_cap if cap_each_model_call else None,
                 before_provider=(
                     ProviderGate(fair_share, str(context.tenant_id)) if fair_share else None

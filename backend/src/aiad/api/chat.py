@@ -15,7 +15,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from starlette.background import BackgroundTask
@@ -24,9 +24,12 @@ from aiad.agent.checkpointer import thread_id
 from aiad.agent.provider_gate import FIRST_CALL
 from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
+from aiad.agent.tools.propose_changes import TOOL_NAME, call_changes, proposal_id
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
+from aiad.dashboards import proposal
 from aiad.dashboards import service as dashboards
+from aiad.dashboards.changeset import ChangeSet
 from aiad.tenancy.context import TenantContext
 from aiad.tenancy.deps import TenantSession
 
@@ -47,7 +50,7 @@ class Turn:
 
 # Set as app.state.chat_turns by the composition root; tests pass a fake model graph. The call is
 # `factory(context)`, plus `dashboard_id=` only when the user owns the dashboard of the chat
-# (it turns on `propose_widget`); a factory without the keyword keeps working.
+# (the dashboard that the user asks from); a factory without the keyword keeps working.
 TurnFactory = Callable[..., AbstractAsyncContextManager[Turn]]
 
 
@@ -57,45 +60,31 @@ class MessageBody(BaseModel):
     dashboard_id: Annotated[UUID | None, Field(alias="dashboardId")] = None
 
 
-def _proposal_payload(session_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
-    """The internal interrupt value as the `WidgetProposal` of the API (no user ID)."""
-    current = raw.get("current_spec")
-    return {
-        "id": raw["id"],
-        "sessionId": str(session_id),
-        "current": current["spec"] if isinstance(current, dict) else None,
-        "proposed": raw["spec"],
-        "specHash": raw["spec_hash"],
-        "status": "pending",
-        "dashboardId": raw["dashboard_id"],
-        "targetWidgetId": raw["target_widget_id"],
-    }
-
-
 async def _with_proposals(
-    graph: Graph, thread: str, session_id: UUID, events: AsyncIterator[dict[str, Any]]
+    graph: Graph,
+    thread: str,
+    session_id: UUID,
+    user_id: str,
+    events: AsyncIterator[dict[str, Any]],
 ) -> AsyncIterator[dict[str, Any]]:
-    """Add the `proposal` event for a turn that paused in propose_widget, before `done`.
+    """Add the `proposal` event for a turn that paused in propose_changes, before `done`.
 
     The tool pauses the graph with interrupt(), so it returns no result the stream could
     forward; the pending proposal is in the checkpoint (REQ-040, REQ-042). The state is read
-    only when this turn started propose_widget, so a later text-only turn on the same thread
+    only when this turn started propose_changes, so a later text-only turn on the same thread
     does not repeat an old proposal.
     """
     proposed = False
     async for event in events:
-        if event["event"] == "status" and event.get("text") == "propose_widget":
+        if event["event"] == "status" and event.get("text") == TOOL_NAME:
             proposed = True
         if event["event"] == "done" and proposed:
             try:
                 config: Any = {"configurable": {"thread_id": thread}}
                 for pending in (await graph.aget_state(config)).interrupts:
-                    value = pending.value
-                    if isinstance(value, dict) and "proposal" in value:
-                        yield {
-                            "event": "proposal",
-                            "proposal": _proposal_payload(session_id, value["proposal"]),
-                        }
+                    parsed = proposal.parse(session_id, user_id, pending.value)
+                    if parsed is not None:
+                        yield {"event": "proposal", "proposal": proposal.payload(parsed)}
             except Exception as error:  # noqa: BLE001  # the stream must still end with done
                 logger.error("reading the pending proposal failed: %s", type(error).__name__)
         yield event
@@ -229,6 +218,63 @@ async def create_session(context: ManagementContext, session: TenantSession) -> 
     return JSONResponse(_json(row), status_code=201)
 
 
+async def _proposals(
+    session: Any, context: TenantContext, session_id: UUID, state: Any
+) -> dict[str, dict[str, Any]]:
+    """The proposal of each propose_changes call of the thread, by call ID (REQ-040, REQ-042).
+
+    A proposal is `pending` while the checkpoint holds it and its dashboard is still the user's;
+    `approved` or `rejected` after the decision; otherwise `ended`. A call that the tool refused
+    never was a proposal.
+    """
+    thread = state.values.get("messages", [])
+    refused = {m.tool_call_id for m in thread if isinstance(m, ToolMessage) and m.status == "error"}
+    calls: dict[str, ChangeSet] = {
+        str(call["id"]): changes
+        for message in thread
+        if isinstance(message, AIMessage)
+        for call in message.tool_calls
+        if call["name"] == TOOL_NAME
+        and call["id"] not in refused
+        and (changes := call_changes(call["args"])) is not None
+    }
+    if not calls:
+        return {}
+    parsed = (proposal.parse(session_id, context.user_id, i.value) for i in state.interrupts)
+    pending = {item.id: item for item in parsed if item is not None}
+    rows = await session.execute(
+        text("SELECT id, status, dashboard_id FROM app.widget_proposal WHERE session_id = :s"),
+        {"s": session_id},
+    )
+    stored = {row.id: row for row in rows}
+    targets = {c.dashboard_id for c in calls.values()} | {r.dashboard_id for r in stored.values()}
+    owned = await session.execute(
+        text("SELECT id, title FROM app.dashboard WHERE id = ANY(:ids) AND owner_id::text = :u"),
+        {"ids": [t for t in targets if t is not None], "u": context.user_id},
+    )
+    titles = {row.id: row.title for row in owned}
+    found: dict[str, dict[str, Any]] = {}
+    for call_id, changes in calls.items():
+        key = proposal_id(call_id, changes)
+        row = stored.get(key)
+        decision = row.status if row is not None and row.status != "pending" else None
+        target = changes.dashboard_id
+        if key in pending and decision is None and (target is None or target in titles):
+            found[call_id] = proposal.payload(pending[key])
+            continue
+        # An approved proposal for a new dashboard names the dashboard that Apply created.
+        board = (row.dashboard_id if row is not None else None) or target
+        found[call_id] = proposal.closed_payload(
+            key,
+            session_id,
+            changes,
+            status=decision or "ended",
+            dashboard_id=board if board in titles else None,
+            title=titles.get(board) or changes.new_title or "",
+        )
+    return found
+
+
 @router.get("/api/chat/sessions/{session_id}", response_model=None)
 async def get_session(
     session_id: UUID, request: Request, context: ManagementContext, session: TenantSession
@@ -243,12 +289,27 @@ async def get_session(
     config: Any = {"configurable": {"thread_id": _thread(context, session_id)}}
     async with factory(context) as turn:
         state = await turn.graph.aget_state(config)
+    proposals = await _proposals(session, context, session_id, state)
     messages: list[dict[str, Any]] = []
     current: list[Any] = []  # the messages of the current turn, from its question on
 
     def close_turn() -> None:
+        cards = [
+            proposals[call["id"]]
+            for message in current
+            if isinstance(message, AIMessage)
+            for call in message.tool_calls
+            if call["id"] in proposals
+        ]
+        answered = bool(messages) and messages[-1]["role"] == "assistant"
+        if cards and not answered:
+            # A turn that paused on its proposal has no answer text yet.
+            messages.append({"role": "assistant", "text": ""})
+            answered = True
+        if cards:
+            messages[-1]["proposals"] = cards
         sources = turn_sources(current)
-        if sources is not None and messages and messages[-1]["role"] == "assistant":
+        if sources is not None and answered:
             messages[-1]["sources"] = sources
         current.clear()
 
@@ -293,7 +354,7 @@ async def post_message(
     factory = _factory(request)
     if factory is None:
         return _unavailable(path)
-    # A dashboard the user owns turns on propose_widget; a shared one runs without it.
+    # A dashboard the user owns is the hint for propose_changes; a shared one gives no hint.
     proposing: UUID | None = None
     if body.dashboard_id is not None:
         who = dashboards.Caller(context.tenant_id, context.user_id)
@@ -339,7 +400,8 @@ async def post_message(
             events = run_events(
                 turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
             )
-            async for chunk in sse_frames(_with_proposals(turn.graph, thread, session_id, events)):
+            framed = _with_proposals(turn.graph, thread, session_id, context.user_id, events)
+            async for chunk in sse_frames(framed):
                 yield chunk
 
     async def stream() -> AsyncIterator[str]:
