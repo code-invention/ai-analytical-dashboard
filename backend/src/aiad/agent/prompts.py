@@ -48,6 +48,10 @@ cannot save: the user sees a preview and applies or discards it. Say that a dash
 only when a tool result says that the user applied the proposal. Use an approved metric for a \
 widget when one fits. When none fits, propose a widget on an AI query, and tell the user that it \
 has the mark "AI query, not an approved metric". Rules 9 and 10 hold for the SQL of such a widget.
+14. When a chart or a table makes an answer clearer, for example a trend or a comparison of \
+several values, call show_chart one time after you have the numbers, then write the answer. \
+Do not call it for one number, and not to build or change a dashboard (rule 13). Rules 9 and \
+10 hold for the SQL of a chart.
 """
 
 LIMIT_NOTE = (

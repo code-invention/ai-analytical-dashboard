@@ -40,6 +40,7 @@ TOOLS = {
     "live_lookup_teamos",
     "live_lookup_moco",
     "live_lookup_hubspot",
+    "show_chart",
     "read_dashboards",
     "propose_changes",
 }

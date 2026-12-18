@@ -1,8 +1,8 @@
 import { Check, Copy, Loader2, Sparkles } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { AnswerChart } from './AnswerChart';
 import { AnswerSources } from './AnswerSources';
-import { ChatWidget } from './ChatWidget';
 import { Markdown } from './Markdown';
 import { asProposal } from './proposal';
 import { ProposalCard } from './ProposalCard';
@@ -73,9 +73,7 @@ export function MessageItem({
       )}
       {message.text && <Markdown>{message.text}</Markdown>}
       {message.widgets.map((widget, i) => (
-        <div key={i} className="mt-2">
-          <ChatWidget spec={widget} />
-        </div>
+        <AnswerChart key={i} chart={widget} />
       ))}
       {(message.proposals ?? []).map((raw, i) => {
         const proposal = asProposal(raw);

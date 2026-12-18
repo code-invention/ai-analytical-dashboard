@@ -753,6 +753,82 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/chat/sessions/{sessionId}/charts/{chartId}/ai-query:
+    parameters:
+      - { $ref: "#/components/parameters/SessionId" }
+      - { $ref: "#/components/parameters/ChartId" }
+    get:
+      tags: [chat]
+      summary: The rows of a chart on an AI query in a chat answer, read with the access of the caller (REQ-035, REQ-037)
+      description: >
+        The SQL comes from the chat thread of the caller on the server, never from the request.
+        The run has the controls of `/api/widgets/{widgetId}/ai-query`. Nothing is saved.
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "404":
+          description: No such session or chart for the caller, or the chart has no AI query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/chat/sessions/{sessionId}/charts/{chartId}/add:
+    parameters:
+      - { $ref: "#/components/parameters/SessionId" }
+      - { $ref: "#/components/parameters/ChartId" }
+    post:
+      tags: [chat]
+      summary: Add the chart of a chat answer to an own dashboard, or to a new one (REQ-035, REQ-043)
+      description: >
+        The request names the chart and the target only. The spec and the SQL of the chart come from
+        the chat thread of the caller on the server. The click of the user is the approval, so no
+        proposal is necessary. The new widget goes below the widgets of the dashboard and has
+        `createdBy` `ai_approved`. The SQL of a chart on an AI query passes the SQL checks again.
+        The server writes one audit row.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: Exactly one of `dashboardId` and `title`.
+              properties:
+                dashboardId: { type: string, format: uuid, description: An own dashboard }
+                title: { type: string, minLength: 1, maxLength: 200, description: The title of a new dashboard }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dashboardId: { type: string, format: uuid }
+                  title: { type: string, description: The title of the dashboard }
+                  widget: { $ref: "#/components/schemas/Widget" }
+        "403":
+          description: The dashboard is shared with the caller view-only.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: No such session, chart or dashboard for the caller.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: >
+            The body is not valid, the SQL of the chart is no longer allowed, or the dashboard already
+            holds 6 widgets on an AI query. Nothing is written.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/chat/sessions/{sessionId}/messages:
     parameters: [{ $ref: "#/components/parameters/SessionId" }]
     post:
@@ -760,6 +836,7 @@ paths:
       summary: Ask a question; the answer streams as server-sent events (REQ-035, REQ-036, REQ-072)
       description: |
         Event types: `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done`.
+        A `widget` event is a chart that the AI shows under the answer (tool `show_chart`, see AnswerChart).
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
         The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
         Fair share (REQ-081): when `AI_PROVIDER_TPM_LIMIT` is set and the tenant is over its share of the provider budget,
@@ -2126,6 +2203,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ChartId:
+      name: chartId
+      in: path
+      required: true
+      description: The ID of a chart in a chat answer (AnswerChart `id`).
+      schema: { type: string, minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_.:-]+$" }
     ProposalId:
       name: proposalId
       in: path
@@ -2539,7 +2622,10 @@ components:
       properties:
         role: { type: string, enum: [user, assistant] }
         text: { type: string }
-        widgets: { type: array, items: { $ref: "#/components/schemas/WidgetSpec" } }
+        widgets:
+          type: array
+          description: The charts that the AI showed under this answer (REQ-035). Absent when there is none.
+          items: { $ref: "#/components/schemas/AnswerChart" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
         proposals:
           type: array
@@ -2565,6 +2651,19 @@ components:
             properties:
               title: { type: string }
               url: { type: string }
+    AnswerChart:
+      type: object
+      description: >
+        A chart or table that the AI shows under an answer (tool `show_chart`). Nothing is saved for it.
+        The page names it by `sessionId` and `id` to read the rows of an AI query and to add it to a dashboard.
+      properties:
+        id: { type: string, description: The ID of the chart inside its chat session }
+        sessionId: { type: string, format: uuid }
+        spec: { $ref: "#/components/schemas/WidgetSpec" }
+        sql:
+          type: [string, "null"]
+          description: The SELECT of a chart on an AI query, to show it to the user. Null for every other chart.
+      required: [id, sessionId, spec]
     ChatEvent:
       type: object
       description: Payload of one SSE `data` line.
@@ -2573,7 +2672,7 @@ components:
         text: { type: string }
         code: { type: string, const: fair_share_exceeded, description: "On an `error` event: the fair-share limiter refused a provider call (REQ-081)." }
         retryAfter: { type: integer, minimum: 1, description: "On that `error` event: seconds to wait." }
-        widget: { $ref: "#/components/schemas/WidgetSpec" }
+        widget: { $ref: "#/components/schemas/AnswerChart" }
         proposal: { $ref: "#/components/schemas/WidgetProposal" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
       required: [event]

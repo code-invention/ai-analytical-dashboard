@@ -13,12 +13,18 @@ import { aiQueryStrings as s, filterStrings as fs } from './strings';
 // The API sends at most this number of rows for a widget on an AI query.
 const ROW_LIMIT = 500;
 
-// Where the rows come from. The browser never sends the SQL: it names a saved widget, or a step of
-// a pending proposal, and the server runs the SQL that it holds for that reference (REQ-037).
-export type AiQuerySource = { widgetId: string } | { proposalId: string; sessionId?: string; step: number };
+// Where the rows come from. The browser never sends the SQL: it names a saved widget, a step of a
+// pending proposal, or a chart of a chat answer, and the server runs the SQL that it holds for that
+// reference (REQ-037).
+export type AiQuerySource =
+  | { widgetId: string }
+  | { proposalId: string; sessionId?: string; step: number }
+  | { chartId: string; sessionId: string };
 
 export function aiQueryPath(source: AiQuerySource): string {
   if ('widgetId' in source) return `/api/widgets/${encodeURIComponent(source.widgetId)}/ai-query`;
+  if ('chartId' in source)
+    return `/api/chat/sessions/${encodeURIComponent(source.sessionId)}/charts/${encodeURIComponent(source.chartId)}/ai-query`;
   const session = source.sessionId ? `?sessionId=${encodeURIComponent(source.sessionId)}` : '';
   return `/api/approvals/${encodeURIComponent(source.proposalId)}/steps/${source.step}/ai-query${session}`;
 }
@@ -76,7 +82,8 @@ export function AiQueryWidget({ spec, source, sql, hideTitle = false, filtered =
         // A grid item has a CSS transform, which would hold a fixed dialog inside the widget.
         createPortal(
           <Dialog title={s.queryTitle(spec.title)} onClose={() => setOpen(false)} size="lg">
-            <p className="text-body text-text-secondary">{s.queryText}</p>
+            {/* Only a saved widget passed an approval. */}
+            <p className="text-body text-text-secondary">{'widgetId' in source ? s.queryText : s.queryTextNew}</p>
             {/* The text wraps and the dialog scrolls: no second scroll region inside it. */}
             <pre className="mt-4 whitespace-pre-wrap break-words rounded-md border border-border-default bg-bg-subtle p-3 font-mono text-caption text-text-primary">
               {sql}

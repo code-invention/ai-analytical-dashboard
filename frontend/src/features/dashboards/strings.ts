@@ -135,6 +135,8 @@ export const aiQueryStrings = {
   queryTitle: (title: string) => `Query of "${title}"`,
   queryText:
     'The AI wrote this query, and a user approved it. It is not an approved metric: check the figures before you use them. The query reads the data with your access. The filters of the dashboard do not change it.',
+  queryTextNew:
+    'The AI wrote this query. It is not an approved metric: check the figures before you use them. The query reads the data with your access. The filters of a dashboard do not change it.',
   truncated: (limit: number) => `The widget shows the first ${limit} rows of the query.`,
   close: 'Close',
 };

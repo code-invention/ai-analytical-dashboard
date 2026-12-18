@@ -2,6 +2,9 @@
 
 Management only. Sessions are private: row-level security hides another user's session, so
 every foreign ID is a 404. The questions and answers live in the agent checkpointer.
+
+A chart of an answer (the tool show_chart) lives there too. The Chat page names it by session
+and chart ID: to read the rows of a chart on an AI query, and to add the chart to a dashboard.
 """
 
 import asyncio
@@ -9,14 +12,14 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Path, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from starlette.background import BackgroundTask
 
@@ -24,13 +27,15 @@ from aiad.agent.checkpointer import thread_id
 from aiad.agent.provider_gate import FIRST_CALL
 from aiad.agent.stream import Graph, run_events, sse_frames, turn_sources
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
+from aiad.agent.tools import show_chart
 from aiad.agent.tools.propose_changes import TOOL_NAME, call_changes, proposal_id
+from aiad.api.ai_query import answer
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
-from aiad.dashboards import proposal
+from aiad.dashboards import answer_chart, proposal
 from aiad.dashboards import service as dashboards
-from aiad.dashboards.changeset import ChangeSet
-from aiad.tenancy.context import TenantContext
+from aiad.dashboards.changeset import AddStep, ChangeSet
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.deps import TenantSession
 
 logger = logging.getLogger(__name__)
@@ -58,6 +63,36 @@ class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     text: Annotated[str, Field(min_length=1, max_length=4000)]
     dashboard_id: Annotated[UUID | None, Field(alias="dashboardId")] = None
+
+
+# The ID of a chart is the ID that the provider gave the tool call.
+ChartId = Annotated[str, Path(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")]
+
+
+class AddChartBody(BaseModel):
+    """Where the chart goes: an own dashboard, or a new dashboard with `title`."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, str_strip_whitespace=True)
+    dashboard_id: Annotated[UUID | None, Field(alias="dashboardId")] = None
+    title: Annotated[str | None, Field(min_length=1, max_length=200)] = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        if (self.dashboard_id is None) == (self.title is None):
+            raise ValueError("set exactly one of dashboardId or title")
+        return self
+
+
+async def _with_session(
+    session_id: UUID, events: AsyncIterator[dict[str, Any]]
+) -> AsyncIterator[dict[str, Any]]:
+    """Name the chat session in each `widget` event: the Chat page asks for a chart by session
+    and chart ID."""
+    async for event in events:
+        if event["event"] == "widget" and isinstance(event.get("widget"), dict):
+            yield {**event, "widget": {**event["widget"], "sessionId": str(session_id)}}
+        else:
+            yield event
 
 
 async def _with_proposals(
@@ -290,6 +325,7 @@ async def get_session(
     async with factory(context) as turn:
         state = await turn.graph.aget_state(config)
     proposals = await _proposals(session, context, session_id, state)
+    shown = show_chart.charts(state.values.get("messages", []))
     messages: list[dict[str, Any]] = []
     current: list[Any] = []  # the messages of the current turn, from its question on
 
@@ -301,13 +337,22 @@ async def get_session(
             for call in message.tool_calls
             if call["id"] in proposals
         ]
+        widgets = [
+            {**show_chart.payload(call["id"], shown[call["id"]]), "sessionId": str(session_id)}
+            for message in current
+            if isinstance(message, AIMessage)
+            for call in message.tool_calls
+            if call["id"] in shown
+        ]
         answered = bool(messages) and messages[-1]["role"] == "assistant"
-        if cards and not answered:
-            # A turn that paused on its proposal has no answer text yet.
+        if (cards or widgets) and not answered:
+            # A turn that paused on its proposal, or that stopped, has no answer text yet.
             messages.append({"role": "assistant", "text": ""})
             answered = True
         if cards:
             messages[-1]["proposals"] = cards
+        if widgets:
+            messages[-1]["widgets"] = widgets
         sources = turn_sources(current)
         if sources is not None and answered:
             messages[-1]["sources"] = sources
@@ -323,6 +368,83 @@ async def get_session(
                 messages.append({"role": "assistant", "text": str(message.content)})
     close_turn()
     return JSONResponse({"session": _json(row), "messages": messages})
+
+
+async def _chart(
+    request: Request,
+    context: TenantContext,
+    session: Any,
+    session_id: UUID,
+    chart_id: str,
+) -> AddStep | Response:
+    """The chart of an answer in this chat of the caller, or the answer that refuses."""
+    path = request.url.path
+    if await _find(session, session_id) is None:
+        return _not_found(path)
+    factory = _factory(request)
+    if factory is None:
+        return _unavailable(path)
+    config: Any = {"configurable": {"thread_id": _thread(context, session_id)}}
+    async with factory(context) as turn:
+        state = await turn.graph.aget_state(config)
+    chart = show_chart.charts(state.values.get("messages", [])).get(chart_id)
+    if chart is None:
+        return problem(404, "Not found", "The chart does not exist.", path)
+    return chart
+
+
+@router.get("/api/chat/sessions/{session_id}/charts/{chart_id}/ai-query", response_model=None)
+async def chart_ai_query(
+    session_id: UUID, chart_id: ChartId, request: Request, context: ManagementContext
+) -> Response:
+    """The rows of a chart on an AI query, read with the access of the caller (REQ-037).
+
+    The SQL comes from the checkpoint of the caller, never from the request. The session that
+    finds the chart ends before the query runs.
+    """
+    async with tenant_session(request.app.state.engine, context) as session:
+        chart = await _chart(request, context, session, session_id, chart_id)
+    if isinstance(chart, Response):
+        return chart
+    if chart.sql is None:
+        return problem(404, "Not found", "The chart has no AI query.", request.url.path)
+    return await answer(request, context, chart.sql)
+
+
+@router.post(
+    "/api/chat/sessions/{session_id}/charts/{chart_id}/add",
+    status_code=status.HTTP_201_CREATED,
+    response_model=None,
+)
+async def add_chart(
+    session_id: UUID,
+    chart_id: ChartId,
+    body: AddChartBody,
+    request: Request,
+    context: ManagementContext,
+    session: TenantSession,
+) -> Response:
+    """Add the chart of an answer to an own dashboard, or to a new one (REQ-035, REQ-043).
+
+    The request names the chart and the target only. The spec and the SQL come from the
+    checkpoint of the caller.
+    """
+    path = request.url.path
+    chart = await _chart(request, context, session, session_id, chart_id)
+    if isinstance(chart, Response):
+        return chart
+    who = dashboards.Caller(context.tenant_id, context.user_id)
+    try:
+        added = await answer_chart.add_to_dashboard(
+            session, who, chart_id, chart, dashboard_id=body.dashboard_id, title=body.title
+        )
+    except dashboards.NotFoundError:
+        return problem(404, "Not found", "The dashboard does not exist.", path)
+    except dashboards.ReadOnlyError:
+        return problem(403, "Forbidden", "This dashboard is shared with you view-only.", path)
+    except dashboards.InvalidInputError as error:
+        return problem(422, "Unprocessable content", str(error), path)
+    return JSONResponse(added, status_code=201)
 
 
 @router.delete("/api/chat/sessions/{session_id}", response_model=None)
@@ -400,7 +522,8 @@ async def post_message(
             events = run_events(
                 turn.graph, body.text, thread, callbacks=turn.callbacks, timeout_seconds=timeout
             )
-            framed = _with_proposals(turn.graph, thread, session_id, context.user_id, events)
+            charted = _with_session(session_id, events)
+            framed = _with_proposals(turn.graph, thread, session_id, context.user_id, charted)
             async for chunk in sse_frames(framed):
                 yield chunk
 

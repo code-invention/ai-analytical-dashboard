@@ -38,6 +38,7 @@ from aiad.agent.tools.read_dashboards import build_read_dashboards_tool
 from aiad.agent.tools.resolve_entity import build_resolve_entity_tool
 from aiad.agent.tools.run_curated_sql import build_run_curated_sql_tool
 from aiad.agent.tools.search_knowledge import build_search_knowledge_tool
+from aiad.agent.tools.show_chart import make_show_chart
 from aiad.ai_provider import ModelProvider, PriceTable, build_provider
 from aiad.api.chat import Turn, TurnFactory
 from aiad.audit.callback import AuditCallback
@@ -183,6 +184,7 @@ def build_turn_factory(
                 engine, context, sql, kind, timeout_ms=settings.ai_sql_timeout_ms
             )
 
+        tools.append(make_show_chart(sql_problem=sql_problem))
         tools += build_dashboard_tools(open_session, context, dashboard_id, sql_problem)
         return tools
 

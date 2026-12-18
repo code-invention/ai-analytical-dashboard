@@ -88,10 +88,11 @@ async def turn_config(thread: str, callbacks: Sequence[BaseCallbackHandler]) -> 
 
 
 def _call_sql(call: Any) -> list[str]:
-    """The SQL texts of a tool call: the query of run_curated_sql, and the AI queries in the
-    steps of propose_changes. Model SQL of any tool passes the same check for sensitive names."""
+    """The SQL texts of a tool call: the query of run_curated_sql, the AI query of show_chart,
+    and the AI queries in the steps of propose_changes. Model SQL of any tool passes the same
+    check for sensitive names."""
     args = call["args"]
-    found = [args.get("sql")] if call["name"] == "run_curated_sql" else []
+    found = [args.get("sql")] if call["name"] in ("run_curated_sql", "show_chart") else []
     steps = args.get("steps") if call["name"] == "propose_changes" else None
     if isinstance(steps, list):
         found += [step.get("sql") for step in steps if isinstance(step, dict)]

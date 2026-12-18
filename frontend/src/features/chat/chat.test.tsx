@@ -132,7 +132,12 @@ describe('chat panel', () => {
     api.controller().enqueue(
       frame({
         event: 'widget',
-        widget: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
+        widget: {
+          id: 'c0',
+          sessionId: 's1',
+          spec: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
+          sql: null,
+        },
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Hours by team' })).toBeInTheDocument();
@@ -164,9 +169,8 @@ describe('chat panel', () => {
     await user.type(input, 'Show hours{Enter}');
     api.controller().enqueue(frame({ event: 'widget', widget: { type: 'pie' } }));
     expect(await screen.findByText('The answer contained a chart that could not be shown.')).toBeInTheDocument();
-    api
-      .controller()
-      .enqueue(frame({ event: 'widget', widget: { spec_version: 1, type: 'bar', title: 'Hours', query: {} } }));
+    const spec = { spec_version: 1, type: 'bar', title: 'Hours', query: {} };
+    api.controller().enqueue(frame({ event: 'widget', widget: { id: 'c1', sessionId: 's1', spec, sql: null } }));
     expect(await screen.findByText('The chart data could not be loaded.')).toBeInTheDocument();
     api.controller().enqueue(frame({ event: 'done' }));
     api.controller().close();
