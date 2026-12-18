@@ -1,7 +1,7 @@
 ---
 status: accepted   # proposed | accepted | superseded
 date: 2026-11-10
-amended: 2026-12-04 (the queue worker, not the API, resumes the graph after a widget decision); 2026-12-07 (one widget proposal per agent turn, AIAD-309)
+amended: 2026-12-04 (the queue worker, not the API, resumes the graph after a widget decision); 2026-12-07 (one widget proposal per agent turn, AIAD-309); 2026-12-18 (change sets, charts in answers and "Add to dashboard", AIAD-521)
 ---
 # ADR-006: LangGraph agent with the Postgres checkpointer and a read-only AI database role
 
@@ -107,3 +107,24 @@ PRD 4.6 and 4.7 fix a LangGraph agent with the Postgres checkpointer, server-sen
   - A user who asks for two widgets in one message gets one proposal and asks again for the next one.
   - AIAD-309 is delivered in two PRs (Tech Lead, 2026-12-07). PR 1 implements the refusal and its tests and updates the `propose_widget` row in `docs/architecture.md`; it merges after this amendment. PR 2 carries the resume handler, the updated AIAD-309 brief and Log, and the new item AIAD-341.
   - Follow-up: the user-visible limit ("one widget proposal per message") goes into the user guide with the chat widget proposals (tech-writer, end of sprint). REQ-042 does not change.
+
+## Amendment 2026-12-18 (AIAD-521): change sets, charts in answers and "Add to dashboard"
+- **Status:** proposed. Tech Lead decisions of 2026-12-18 in the main session: the chat builds dashboards from the Chat page (no chat panel on the dashboard page); a preview comes first, then Apply saves. The Tech Lead's merge of this PR records the decision, and with it the rule for "Add to dashboard" below, which the main session proposed. The code is in PR #445.
+- **Context.** One proposal held one widget for one existing dashboard, and only in a chat that the user opened from that dashboard. The user could not ask for a new dashboard or for several changes in one answer. An answer was text only: no tool sent a chart.
+- **Decision.**
+  - **`propose_changes` replaces `propose_widget`.** A proposal is a change set: 1 to 12 steps (add, change, remove, move) for one own dashboard of the user, or for a new dashboard with a title. The tool `read_dashboards` gives the model the dashboards and widgets of the user with their IDs. Every chat has both tools. The rule of the Amendment 2026-12-07 stays: one proposal for each agent turn.
+  - **Preview, then Apply.** A change set with one step shows its widget on the card in the chat. A change set with several steps links to a preview page, which shows the dashboard after the change set with live data. `GET /api/approvals/{id}/preview` computes it and stores nothing.
+  - **Apply writes every step or nothing.** The API (role `aiad_app`) writes only when the user is the user who got the proposal, the approval carries the stored hash, and the dashboard is still in the state of the preview (a hash over its widgets). Apply holds the row of the dashboard for its transaction, and so does every other write to the widgets of a dashboard. The write rule of REQ-043 does not change: the model has no write tool.
+  - **A new message closes an open proposal.** The call then stays in the thread with a result, so the model changes its draft and does not start from nothing.
+  - **`show_chart`.** The model can show a chart or a table below its answer, from a widget spec on a metric or on an AI query (ADR-012, Amendment 2026-12-18). Nothing is saved. The record of the chart is the tool result in the checkpoint; its ID is the ID of the tool call.
+  - **"Add to dashboard" needs no proposal.** The user selects the button under a chart and a dashboard. That action of the user is the approval. The request names the chart only. The server reads the spec and the SQL from the checkpoint of the user's own thread, runs the SQL checks again, writes the widget as `aiad_app` and writes one audit row in the same transaction.
+- **Reasons.** A change set fits the request "build me a dashboard for X": one decision for one result that the user sees first. The state hash gives the user exactly the dashboard of the preview, or a refusal. For "Add to dashboard", a proposal would ask the user to confirm an action that the user started a moment before, for a chart that is already on the screen.
+- **Alternatives considered.**
+  - One proposal for each widget: rejected. A dashboard with six widgets needs six turns.
+  - Apply at once with an Undo: rejected by the Tech Lead (2026-12-18). Nothing changes without the OK of the user.
+  - "Add to dashboard" through a change-set proposal: rejected for the reason above. It stays possible: the user can ask the AI to add the chart, and gets a proposal.
+- **Consequences.**
+  - A pending proposal of the kind before can no longer be decided. Migration 0064 closes it as rejected, with an audit row.
+  - `apply_widget` in the Context and the Decision above now reads: the server-side apply of a change set. `propose_widget` in the Amendments 2026-12-04 and 2026-12-07 now reads `propose_changes`.
+  - REQ-042 and REQ-043 changed with this amendment (`docs/requirements.md`, notes of 2026-12-18).
+  - Open: the evaluation set did not run with the real model for the prompt rules 13 and 14 and the new tool descriptions.
