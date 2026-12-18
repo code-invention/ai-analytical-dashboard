@@ -216,7 +216,9 @@
         "kpi",
         "line",
         "bar",
-        "table"
+        "table",
+        "area",
+        "donut"
       ],
       "title": "Type",
       "type": "string"

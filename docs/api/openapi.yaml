@@ -2504,11 +2504,14 @@ components:
       additionalProperties: false
       properties:
         spec_version: { type: integer, const: 1 }
-        type: { type: string, enum: [kpi, line, bar, table] }
+        type: { type: string, enum: [kpi, line, bar, table, area, donut] }
         title: { type: string, minLength: 1, maxLength: 200 }
         query: { $ref: "#/components/schemas/WidgetQuery" }
         options:
           type: object
+          description: >
+            Free options of the widget. A bar chart with two or more series reads `stacked` and
+            `horizontal`; each must be true or false.
           propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
           additionalProperties: { $ref: "#/components/schemas/WidgetScalar" }
         layout:

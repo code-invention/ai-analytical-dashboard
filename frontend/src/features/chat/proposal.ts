@@ -68,7 +68,7 @@ const MARKS: Record<ProposalStep['op'], StepMark> = {
   move: 'moved',
 };
 
-const TYPES: WidgetSpec['type'][] = ['kpi', 'line', 'bar', 'table'];
+const TYPES: WidgetSpec['type'][] = ['kpi', 'line', 'bar', 'table', 'area', 'donut'];
 
 // True for the spec of a widget on a query of the AI (`query.ai_query`), not on an approved metric.
 export function isAiQuery(spec: unknown): boolean {

@@ -18,7 +18,7 @@ export interface WidgetQuery {
 
 export interface WidgetSpec {
   spec_version: 1;
-  type: "kpi" | "line" | "bar" | "table";
+  type: "kpi" | "line" | "bar" | "table" | "area" | "donut";
   title: string;
   query: WidgetQuery;
   options?: Record<string, string | number | boolean | null>;

@@ -45,7 +45,7 @@ def test_valid_spec_is_accepted() -> None:
 
 
 @pytest.mark.req("REQ-024")
-@pytest.mark.parametrize("kind", ["kpi", "line", "bar", "table"])
+@pytest.mark.parametrize("kind", ["kpi", "line", "bar", "table", "area", "donut"])
 def test_every_widget_type_is_accepted(kind: str) -> None:
     query = {"dataset": "123e4567-e89b-12d3-a456-426614174000", "dimensions": ["month"]}
     assert WidgetSpec.model_validate(_with(type=kind, query=query)).type == kind
@@ -80,6 +80,8 @@ def test_every_widget_type_is_accepted(kind: str) -> None:
         _with(query={"ai_query": True, "filters": {"client": "acme"}}),
         _with(query={"ai_query": True, "time_range": "last_30_days"}),
         _with(query={"ai_query": True, "target": 5}),
+        _with(type="bar", query={"metric": "m"}, options={"stacked": "yes"}),
+        _with(type="bar", query={"metric": "m"}, options={"horizontal": 1}),
     ],
 )
 def test_invalid_spec_is_rejected(bad: dict[str, Any]) -> None:
@@ -88,11 +90,19 @@ def test_invalid_spec_is_rejected(bad: dict[str, Any]) -> None:
 
 
 @pytest.mark.req("REQ-024")
-@pytest.mark.parametrize("kind", ["kpi", "line", "bar", "table"])
+@pytest.mark.parametrize("kind", ["kpi", "line", "bar", "table", "area", "donut"])
 def test_a_widget_on_an_ai_query_holds_only_the_marker(kind: str) -> None:
     spec = WidgetSpec.model_validate(_with(type=kind, query={"ai_query": True}))
 
     assert spec.query.model_dump(exclude_defaults=True) == {"ai_query": True}
+
+
+@pytest.mark.req("REQ-024")
+def test_a_bar_takes_the_stacked_and_horizontal_options() -> None:
+    options = {"stacked": True, "horizontal": False}
+    spec = WidgetSpec.model_validate(_with(type="bar", query={"metric": "m"}, options=options))
+
+    assert spec.options == options
 
 
 @pytest.mark.req("REQ-034")

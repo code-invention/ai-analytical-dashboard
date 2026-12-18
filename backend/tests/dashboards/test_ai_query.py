@@ -7,7 +7,15 @@ from typing import Any
 import pytest
 
 from aiad.agent.sql_guard import SqlRejectedError
-from aiad.dashboards.ai_query import CHART_SHAPE, KPI_SHAPE, SENSITIVE, _cell, check, shape_problem
+from aiad.dashboards.ai_query import (
+    CHART_SHAPE,
+    DONUT_SHAPE,
+    KPI_SHAPE,
+    SENSITIVE,
+    _cell,
+    check,
+    shape_problem,
+)
 
 
 @pytest.mark.req("REQ-037")
@@ -46,6 +54,14 @@ def test_req037_the_checks_of_the_chat_tool_hold_for_a_widget(sql: str, reason: 
         ("line", ["month", "deals"], [date(2026, 11, 1), 3], None),
         ("bar", ["deals"], [3], CHART_SHAPE),
         ("line", ["month", "stage"], ["2026-11", "Won"], CHART_SHAPE),
+        ("area", ["month", "won", "lost"], [date(2026, 11, 1), 3, 1], None),
+        ("area", ["deals"], [3], CHART_SHAPE),
+        ("donut", ["stage", "deals"], ["Won", 3], None),
+        ("donut", ["stage", "deals"], None, None),
+        # A ring shows one total: a second number column has no place in it.
+        ("donut", ["stage", "deals", "amount"], ["Won", 3, 4], DONUT_SHAPE),
+        ("donut", ["stage", "owner"], ["Won", "Synthetic"], DONUT_SHAPE),
+        ("donut", ["deals"], [3], DONUT_SHAPE),
         ("table", ["stage", "owner"], ["Won", "Synthetic"], None),
         ("table", [], None, "the query returns no column"),
     ],

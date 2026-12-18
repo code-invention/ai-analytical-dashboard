@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from aiad.agent.data_blocks import block_bodies
 from aiad.agent.tools.propose_changes import SqlProblem
 from aiad.dashboards.changeset import AddStep
-from aiad.metrics.compiler import CompileError, compile_query
+from aiad.metrics.compiler import CompileError, check_spec
 
 TOOL_NAME = "show_chart"
 
@@ -73,9 +73,10 @@ def make_show_chart(*, sql_problem: SqlProblem) -> BaseTool:
         time_range of the numbers in your answer. Use a metric query when a metric gives the
         figures. When none does, set "query": {"ai_query": true} alone in the spec and pass
         sql: one SELECT on the curated views that you tested with run_curated_sql. A kpi needs
-        one row with one number column. A line or bar needs a label column, then one number
-        column for each series. A table takes any columns. A chart on an AI query shows at most
-        500 rows and has the mark "AI query, not an approved metric".
+        one row with one number column. A line, bar or area needs a label column, then one
+        number column for each series. A donut needs a label column, then one number column. A
+        table takes any columns. A chart on an AI query shows at most 500 rows and has the mark
+        "AI query, not an approved metric".
         """
         try:
             chart = AddStep.model_validate({"op": "add", "spec": spec, "sql": sql})
@@ -85,11 +86,10 @@ def make_show_chart(*, sql_problem: SqlProblem) -> BaseTool:
                 f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
             )
             raise ToolException(f"Invalid chart: {problems}") from error
-        if chart.spec.query.metric is not None:
-            try:
-                compile_query(chart.spec.query, "")  # no query runs here, so no tenant
-            except CompileError as error:
-                raise ToolException(f"Invalid chart: spec.query: {error}") from error
+        try:
+            check_spec(chart.spec)
+        except CompileError as error:
+            raise ToolException(f"Invalid chart: spec.query: {error}") from error
         if chart.sql is not None:
             found = await sql_problem(chart.sql, chart.spec.type)
             if found is not None:

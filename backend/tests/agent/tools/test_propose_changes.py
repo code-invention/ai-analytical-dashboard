@@ -424,7 +424,9 @@ async def test_req042_a_query_that_the_compiler_refuses_is_an_error_for_each_ste
         "type": "bar",
         "query": {"metric": "hours", "dimensions": ["team", "person"]},
     }
-    steps = [ADD, {"op": "add", "spec": unknown}, {"op": "add", "spec": two_dimensions}]
+    ratio = {"metric": "billable_ratio", "dimensions": ["team"]}
+    ring = {**SPEC, "type": "donut", "query": ratio}
+    steps = [ADD, *({"op": "add", "spec": s} for s in (unknown, two_dimensions, ring))]
     graph = graph_for(propose({"new_title": "T", "steps": steps}), AIMessage("Sorry."))
 
     result = await graph.ainvoke(ask(), config())
@@ -434,6 +436,7 @@ async def test_req042_a_query_that_the_compiler_refuses_is_an_error_for_each_ste
     assert error.status == "error"
     assert "steps.1.spec.query: unknown metric happiness" in str(error.content)
     assert "steps.2.spec.query: one dimension per query" in str(error.content)
+    assert "steps.3.spec.query: metric billable_ratio has no parts" in str(error.content)
     assert "steps.0" not in str(error.content)
 
 

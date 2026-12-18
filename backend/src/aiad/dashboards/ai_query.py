@@ -22,7 +22,10 @@ from aiad.tenancy.context import TenantContext
 ROW_CAP = 500  # a widget shows a chart or a short table, not an export
 SENSITIVE = "the SQL names data that is not available to the AI"
 KPI_SHAPE = "a kpi needs one row with one number column"
-CHART_SHAPE = "a line or bar widget needs a label column, then one number column for each series"
+CHART_SHAPE = (
+    "a line, bar or area widget needs a label column, then one number column for each series"
+)
+DONUT_SHAPE = "a donut needs a label column, then one number column"
 
 
 def check(sql: str) -> None:
@@ -44,10 +47,12 @@ def shape_problem(kind: str, columns: Sequence[str], first: Sequence[Any] | None
         return "the query returns no column"
     if kind == "kpi" and (len(columns) != 1 or not _is_number((first or [None])[0])):
         return KPI_SHAPE
-    if kind in ("line", "bar") and (
-        len(columns) < 2 or not all(_is_number(value) for value in (first or [])[1:])
-    ):
+    numbers = all(_is_number(value) for value in (first or [])[1:])
+    if kind in ("line", "bar", "area") and (len(columns) < 2 or not numbers):
         return CHART_SHAPE
+    # A ring shows the parts of one total: a second number column has no place in it.
+    if kind == "donut" and (len(columns) != 2 or not numbers):
+        return DONUT_SHAPE
     return None
 
 

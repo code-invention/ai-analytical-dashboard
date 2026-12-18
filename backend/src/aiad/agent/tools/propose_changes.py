@@ -27,7 +27,7 @@ from aiad.dashboards.changeset import (
     plan,
     state_hash,
 )
-from aiad.metrics.compiler import CompileError, compile_query
+from aiad.metrics.compiler import CompileError, check_spec
 
 TOOL_NAME = "propose_changes"
 ONE_PER_TURN = (
@@ -131,15 +131,16 @@ def _turn_has_proposal(messages: list[AnyMessage], call_id: str) -> bool:
 
 
 def _query_problems(changes: ChangeSet) -> list[str]:
-    """The metric queries that the query compiler refuses, so the model can correct all of them
-    in one call. A dataset query needs its dataset and is checked when the widget loads."""
+    """The metric queries that the query compiler refuses or that do not fit the widget type, so
+    the model can correct all of them in one call. A dataset query needs its dataset and is
+    checked when the widget loads."""
     problems: list[str] = []
     for index, step in enumerate(changes.steps):
         spec = getattr(step, "spec", None)
-        if spec is None or spec.query.metric is None:
+        if spec is None:
             continue
         try:
-            compile_query(spec.query, "")  # no query runs here, so no tenant is necessary
+            check_spec(spec)
         except CompileError as error:
             problems.append(f"steps.{index}.spec.query: {error}")
     return problems
@@ -177,9 +178,10 @@ def make_propose_changes(
         {"op": "change", "widget_id": "<id>", "spec": <the full new widget spec>}
         {"op": "remove", "widget_id": "<id>"}
         {"op": "move", "widget_id": "<id>", "x": 0-11, "y": 0 or more, "w": 1-12, "h": 1-24}
-        A widget spec: {"spec_version": 1, "type": "kpi" | "line" | "bar" | "table",
-        "title": "...", "query": {"metric": "...", "dimensions": [at most one], "filters":
-        {"<dimension>": "<id>" or ["<id>"]}, "time_range": "YYYY-MM" or "YYYY-MM/YYYY-MM"},
+        A widget spec: {"spec_version": 1, "type": "kpi" | "line" | "bar" | "area" | "donut" |
+        "table", "title": "...", "query": {"metric": "...", "dimensions": [at most one],
+        "filters": {"<dimension>": "<id>" or ["<id>"]}, "time_range": "YYYY-MM" or
+        "YYYY-MM/YYYY-MM"},
         "layout": {"w": 1-12, "h": 1-24}}. The metrics: hours and billable_ratio (dimension
         person, team, client or project, or none), pipeline (no dimension, filter or
         time_range), delivery_health (dimension project or none; no filter or time_range). A kpi
@@ -188,13 +190,23 @@ def make_propose_changes(
         grid has 12 columns; added widgets fill rows in the order of the steps. Keep the layout
         of a widget that you change, unless the user asks for another size.
 
+        The chart types: a line shows a trend. An area is a line with a filled area; with two
+        or more series it is a stack, so use it only when the series add up to one total. A
+        bar compares things. A bar with two or more series takes "options": {"stacked": true}
+        when the series add up to one total, and "options": {"horizontal": true} when the
+        names are long. A donut shows the parts of one total; with more than 6 parts, the
+        smallest show as one part "Other". Use a donut only when the user asks for shares, and
+        only for values that add up, never for a ratio. On a metric, a donut needs the metric
+        hours with one dimension.
+
         When no metric gives the figure, a widget can use an AI query: set "query":
         {"ai_query": true} alone in the spec, and add "sql": "<one SELECT on the curated views>"
         to its add or change step. Test the SELECT with run_curated_sql first. A kpi needs one
-        row with one number column. A line or bar needs a label column, then one number column
-        for each series. A table takes any columns. Such a widget shows at most 500 rows, the
-        filters of the dashboard do not change it, and it has the mark "AI query, not an
-        approved metric". A dashboard holds at most 6 of them. Use a metric when one fits.
+        row with one number column. A line, bar or area needs a label column, then one number
+        column for each series. A donut needs a label column, then one number column. A table
+        takes any columns. Such a widget shows at most 500 rows, the filters of the dashboard
+        do not change it, and it has the mark "AI query, not an approved metric". A dashboard
+        holds at most 6 of them. Use a metric when one fits.
         """
         if _turn_has_proposal(state["messages"], tool_call_id):
             raise ToolException(ONE_PER_TURN)

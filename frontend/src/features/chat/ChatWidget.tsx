@@ -5,7 +5,7 @@ import { toQueryResult, type ApiQueryResult } from '@/widgets/query-result';
 import { WidgetRenderer } from '@/widgets/WidgetRenderer';
 import { chatStrings as s } from './strings';
 
-const TYPES = ['kpi', 'line', 'bar', 'table'];
+const TYPES = ['kpi', 'line', 'bar', 'table', 'area', 'donut'];
 
 // The stream event is untrusted: a bad spec must show a message, not crash the panel.
 export function asSpec(value: unknown): WidgetSpec | null {

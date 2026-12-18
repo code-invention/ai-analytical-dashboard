@@ -55,8 +55,10 @@ export function AiQueryWidget({ spec, source, sql, hideTitle = false, filtered =
   const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+    // In a dashboard frame the mark takes its height first, and the widget fills what is left:
+    // a chart that took the full height of the frame would end below it.
+    <div className={hideTitle ? 'flex min-h-full flex-col' : undefined}>
+      <p className="mb-2 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
         <Badge kind="tag" status="warning">
           {s.mark}
         </Badge>
@@ -69,14 +71,19 @@ export function AiQueryWidget({ spec, source, sql, hideTitle = false, filtered =
           </Button>
         )}
       </p>
-      <WidgetRenderer
-        spec={spec}
-        data={result.data?.data ?? { columns: [], rows: [] }}
-        hideTitle={hideTitle}
-        status={result.isPending ? 'loading' : result.isError ? 'error' : 'ready'}
-        onRetry={() => void result.refetch()}
-      />
-      {result.data?.truncated && <p className="mt-2 text-caption text-text-secondary">{s.truncated(ROW_LIMIT)}</p>}
+      {/* A grid stretches its one item, so the widget gets a height that a chart can fill. */}
+      <div className={hideTitle ? 'grid min-h-0 flex-1' : undefined}>
+        <WidgetRenderer
+          spec={spec}
+          data={result.data?.data ?? { columns: [], rows: [] }}
+          hideTitle={hideTitle}
+          status={result.isPending ? 'loading' : result.isError ? 'error' : 'ready'}
+          onRetry={() => void result.refetch()}
+        />
+      </div>
+      {result.data?.truncated && (
+        <p className="mt-2 shrink-0 text-caption text-text-secondary">{s.truncated(ROW_LIMIT)}</p>
+      )}
       {open &&
         sql &&
         // A grid item has a CSS transform, which would hold a fixed dialog inside the widget.
@@ -96,6 +103,6 @@ export function AiQueryWidget({ spec, source, sql, hideTitle = false, filtered =
           </Dialog>,
           document.body,
         )}
-    </>
+    </div>
   );
 }

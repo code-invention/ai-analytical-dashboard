@@ -67,7 +67,7 @@ class WidgetLayout(_Strict):
 
 class WidgetSpec(_Strict):
     spec_version: Literal[1]
-    type: Literal["kpi", "line", "bar", "table"]
+    type: Literal["kpi", "line", "bar", "table", "area", "donut"]
     title: str = Field(min_length=1, max_length=200)
     query: WidgetQuery
     options: dict[Name, Scalar] = Field(default_factory=dict)
@@ -79,4 +79,12 @@ class WidgetSpec(_Strict):
             self.query.compare_to is not None or self.query.target is not None
         ):
             raise ValueError("compare_to and target apply to kpi widgets only")
+        return self
+
+    @model_validator(mode="after")
+    def _chart_options(self) -> Self:
+        # The chart reads these two as flags: a text or a number would do nothing, silently.
+        for name in ("stacked", "horizontal"):
+            if name in self.options and not isinstance(self.options[name], bool):
+                raise ValueError(f"options.{name} must be true or false")
         return self

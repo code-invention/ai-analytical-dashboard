@@ -88,6 +88,7 @@ async def test_req037_a_chart_on_an_ai_query_keeps_its_sql_and_the_tool_tries_it
     [
         ({"spec": {**SPEC, "type": "pie"}}, "Invalid chart: spec.type"),
         ({"spec": {**SPEC, "query": {"metric": "happiness"}}}, "unknown metric happiness"),
+        ({"spec": {**SPEC, "type": "donut"}}, "spec.query: a donut needs one dimension"),
         ({"spec": SPEC, "sql": SQL}, "set sql exactly when"),
         ({"spec": AI_SPEC}, "set sql exactly when"),
     ],
