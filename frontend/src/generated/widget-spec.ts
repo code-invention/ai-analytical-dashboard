@@ -8,6 +8,7 @@ export interface WidgetLayout {
 export interface WidgetQuery {
   metric?: string | null;
   dataset?: string | null;
+  ai_query?: true | null;
   dimensions?: string[];
   filters?: Record<string, string | number | boolean | (string | number | boolean | null)[] | null>;
   time_range?: string | null;

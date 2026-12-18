@@ -132,6 +132,10 @@ async def _undecided(_: Any) -> bool:
     return False
 
 
+async def _no_problem(_sql: str, _kind: str) -> None:
+    return None
+
+
 def turns(
     saver: Any, scripted: Scripted, *, cap: Callable[[], Any] | None = None, callbacks: Any = ()
 ) -> Any:
@@ -143,7 +147,12 @@ def turns(
     ) -> AsyncIterator[Turn]:
         tools = [
             lookup,
-            make_propose_changes(user_id=context.user_id, load_board=_none, is_decided=_undecided),
+            make_propose_changes(
+                user_id=context.user_id,
+                load_board=_none,
+                is_decided=_undecided,
+                sql_problem=_no_problem,
+            ),
         ]
         before = cap if cap_each_model_call else None
         yield Turn(build_graph(scripted, tools, saver, before_model=before), tuple(callbacks))

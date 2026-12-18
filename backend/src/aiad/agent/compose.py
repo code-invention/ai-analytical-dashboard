@@ -29,6 +29,7 @@ from aiad.agent.tools.live_lookup import (
 from aiad.agent.tools.propose_changes import (
     Board,
     DecisionLookup,
+    SqlProblem,
     make_close_call,
     make_propose_changes,
 )
@@ -42,6 +43,7 @@ from aiad.api.chat import Turn, TurnFactory
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditWriter
 from aiad.config import Settings
+from aiad.dashboards import ai_query
 from aiad.dashboards import service as dashboards
 from aiad.dashboards.changeset import Current
 from aiad.sync.backfill import OpenConnector
@@ -77,6 +79,7 @@ def build_dashboard_tools(
     open_session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
     context: TenantContext,
     dashboard_id: UUID | None,
+    sql_problem: SqlProblem,
 ) -> list[BaseTool]:
     """`read_dashboards` and `propose_changes` of one turn; they see only own dashboards."""
     who = dashboards.Caller(context.tenant_id, context.user_id)
@@ -87,7 +90,8 @@ def build_dashboard_tools(
                 title, rows = await dashboards.own_widgets(session, who, board_id)
             except (dashboards.NotFoundError, dashboards.ReadOnlyError):
                 return None
-        return Board(title, [Current(row.id, row.spec, row.x, row.y) for row in rows])
+        widgets = [Current(row.id, row.spec, row.x, row.y, row.ai_sql) for row in rows]
+        return Board(title, widgets)
 
     async def list_boards() -> list[tuple[UUID, str]]:
         async with open_session() as session:
@@ -100,7 +104,10 @@ def build_dashboard_tools(
         return await decision(proposal_id) is not None
 
     propose = make_propose_changes(
-        user_id=context.user_id, load_board=load_board, is_decided=is_decided
+        user_id=context.user_id,
+        load_board=load_board,
+        is_decided=is_decided,
+        sql_problem=sql_problem,
     )
     if dashboard_id is not None:
         # The dashboard that the user asks from: a hint, the tool still checks the owner.
@@ -170,7 +177,13 @@ def build_turn_factory(
 
         tools += build_live_lookup_tools(source("jira"), source("notion"))
         tools += build_moco_hubspot_tools(source("moco"), source("hubspot"))
-        tools += build_dashboard_tools(open_session, context, dashboard_id)
+
+        async def sql_problem(sql: str, kind: str) -> str | None:
+            return await ai_query.problem(
+                engine, context, sql, kind, timeout_ms=settings.ai_sql_timeout_ms
+            )
+
+        tools += build_dashboard_tools(open_session, context, dashboard_id, sql_problem)
         return tools
 
     @asynccontextmanager

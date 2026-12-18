@@ -8,7 +8,7 @@ import { chatStrings as s } from './strings';
 const TYPES = ['kpi', 'line', 'bar', 'table'];
 
 // The stream event is untrusted: a bad spec must show a message, not crash the panel.
-function asSpec(value: unknown): WidgetSpec | null {
+export function asSpec(value: unknown): WidgetSpec | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
   const validQuery = typeof v.query === 'object' && v.query !== null;

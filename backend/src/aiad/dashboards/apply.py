@@ -4,6 +4,9 @@ The agent only proposes (it has no write path). The API writes as aiad_app, and 
 signed-in user is the proposing user, the approval carries the stored hash, and the dashboard is
 still in the state of the preview. Apply writes every step or nothing. Approve and reject each
 write one audit row in the same transaction as the decision.
+
+The SQL of a widget on an AI query passes the SQL checks again at Apply, then goes into the widget
+row. It never comes from the request: only from the stored change set.
 """
 
 from typing import Any
@@ -13,8 +16,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent import resume
+from aiad.agent.sql_guard import SqlRejectedError
 from aiad.audit.writer import safe_request_id
-from aiad.dashboards import service
+from aiad.dashboards import ai_query, service
 from aiad.dashboards.changeset import (
     ChangeSet,
     Current,
@@ -32,6 +36,7 @@ from aiad.sync.queue import enqueue
 
 OLD_KIND = "This proposal can no longer be decided. Ask the AI for a new proposal."
 STALE = "The dashboard changed after the preview. Ask the AI for a new preview."
+BAD_SQL = "An AI query of this proposal is not allowed. Ask the AI for a new proposal."
 
 
 class NotYourProposalError(Exception):
@@ -112,7 +117,7 @@ async def _planned(session: AsyncSession, who: Caller, changes: ChangeSet, base:
     rows: list[Any] = []
     if changes.dashboard_id is not None:
         _, rows = await service.own_widgets(session, who, changes.dashboard_id)
-    current = [Current(row.id, row.spec, row.x, row.y) for row in rows]
+    current = [Current(row.id, row.spec, row.x, row.y, row.ai_sql) for row in rows]
     if state_hash(current) != base:
         raise ProposalStateError(STALE)
     try:
@@ -134,6 +139,10 @@ async def preview(session: AsyncSession, who: Caller, item: Pending) -> dict[str
                 "x": w.x,
                 "y": w.y,
                 "mark": w.mark,
+                # A widget on an AI query: its SQL, and the step that gives it (null when the
+                # dashboard has it already). The preview reads the rows by that reference.
+                "sql": w.sql,
+                "step": w.step,
             }
             for w in result.widgets
         ],
@@ -202,6 +211,12 @@ def _pending_own(who: Caller, row: Any) -> None:
 async def _write(session: AsyncSession, who: Caller, row: Any, changes: ChangeSet) -> UUID:
     """Write every step of the change set; the caller's savepoint undoes all of it on a refusal."""
     result = await _planned(session, who, changes, row.base_hash)
+    for step in changes.steps:
+        if (sql := getattr(step, "sql", None)) is not None:
+            try:
+                ai_query.check(sql)
+            except SqlRejectedError as error:
+                raise ProposalStateError(BAD_SQL) from error
     dashboard_id = changes.dashboard_id
     if dashboard_id is None:
         created = await service.create(session, who, changes.new_title or "")
@@ -219,10 +234,10 @@ async def _write(session: AsyncSession, who: Caller, row: Any, changes: ChangeSe
         spec = WidgetSpec.model_validate(w.spec)
         widget_id = w.id
         if widget_id is None:
-            added = await service.add_widget(session, who, dashboard_id, spec, "ai_approved")
+            added = await service.add_widget(session, who, dashboard_id, spec, "ai_approved", w.sql)
             widget_id = UUID(added["id"])
         elif w.mark == "changed":
-            await service.replace_widget(session, who, widget_id, spec, "ai_approved")
+            await service.replace_widget(session, who, widget_id, spec, "ai_approved", w.sql)
         layout.append(LayoutItem(widget_id, w.x, w.y, spec.layout.w, spec.layout.h))
     if layout:
         await service.save_layout(session, who, dashboard_id, layout)

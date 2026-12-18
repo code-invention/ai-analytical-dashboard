@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
@@ -22,8 +22,8 @@ from aiad.agent import stream as agent_stream
 from aiad.agent.checkpointer import thread_id
 from aiad.agent.fair_share import FairShareLimiter
 from aiad.agent.graph import build_graph
-from aiad.agent.prompts import STOP_MESSAGE
-from aiad.agent.provider_gate import ProviderGate
+from aiad.agent.prompts import LANGUAGE_NOTE, STOP_MESSAGE, SYSTEM_PROMPT
+from aiad.agent.provider_gate import ProviderGate, estimate_tokens
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.api.chat import Turn, TurnFactory
 from aiad.auth.csrf import CSRF_COOKIE, CSRF_HEADER
@@ -503,6 +503,13 @@ def limited_turns(limiter: FairShareLimiter, *script: AIMessage) -> TurnFactory:
     return factory
 
 
+# The estimate of the first provider call of the question "Hi". The limits of the tests
+# below follow it, so a longer system prompt does not change what they check.
+FIRST_CALL_TOKENS = estimate_tokens(
+    [SystemMessage(SYSTEM_PROMPT), HumanMessage("Hi"), SystemMessage(LANGUAGE_NOTE)]
+)
+
+
 async def _ask(http: httpx.AsyncClient, text_: str = "Hi") -> httpx.Response:
     sid = await _create(http)
     return await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": text_})
@@ -512,11 +519,13 @@ async def _ask(http: httpx.AsyncClient, text_: str = "Hi") -> httpx.Response:
 async def test_req081_a_tenant_over_its_share_gets_429_with_retry_after_and_the_other_is_served(
     db: str,  # noqa: F811
 ) -> None:
-    limiter = FairShareLimiter(6000, clock=lambda: 0.0)
+    # Room for four calls: with two active tenants the share is two calls.
+    limit = 4 * FIRST_CALL_TOKENS
+    limiter = FairShareLimiter(limit, clock=lambda: 0.0)
     factory = limited_turns(limiter, AIMessage("Hello."))
     async with (
-        chat_as(db, OWNER, factory, tpm_limit=6000) as mine,
-        chat_as(db, STRANGER, factory, tenant="ew-tec", tpm_limit=6000) as other,
+        chat_as(db, OWNER, factory, tpm_limit=limit) as mine,
+        chat_as(db, STRANGER, factory, tenant="ew-tec", tpm_limit=limit) as other,
     ):
         assert (await _ask(mine)).status_code == 200
         assert (await _ask(mine)).status_code == 200
@@ -533,10 +542,12 @@ async def test_req081_a_tenant_over_its_share_gets_429_with_retry_after_and_the_
 async def test_req081_a_refusal_after_the_stream_started_ends_the_turn_with_an_error_event(
     db: str,  # noqa: F811
 ) -> None:
-    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    # The share of two active tenants holds the first call, not the second one too.
+    limit = 3 * FIRST_CALL_TOKENS
+    limiter = FairShareLimiter(limit, clock=lambda: 0.0)
     limiter.acquire("ew-tec", 1010)  # a second tenant is active
     factory = limited_turns(limiter, call("revenue"), AIMessage("Revenue is 42."))
-    async with chat_as(db, OWNER, factory, tpm_limit=4000) as http:
+    async with chat_as(db, OWNER, factory, tpm_limit=limit) as http:
         response = await _ask(http)
     assert response.status_code == 200
     events = parse(response.text)
@@ -656,11 +667,12 @@ async def test_req081_the_response_starts_when_the_first_call_is_granted_not_at_
 async def test_req081_a_granted_first_call_with_refused_tools_then_a_refused_second_call_is_200(
     db: str,  # noqa: F811
 ) -> None:
-    limiter = FairShareLimiter(4000, clock=lambda: 0.0)
+    limit = 3 * FIRST_CALL_TOKENS  # the share holds the first call, not the second one too
+    limiter = FairShareLimiter(limit, clock=lambda: 0.0)
     limiter.acquire("ew-tec", 1010)  # a second tenant is active
     unknown = AIMessage("", tool_calls=[{"name": "not_a_tool", "args": {}, "id": "x"}])
     async with chat_as(
-        db, OWNER, limited_turns(limiter, unknown, AIMessage("Hello.")), tpm_limit=4000
+        db, OWNER, limited_turns(limiter, unknown, AIMessage("Hello.")), tpm_limit=limit
     ) as http:
         response = await _ask(http)
     assert response.status_code == 200

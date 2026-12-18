@@ -1,4 +1,4 @@
-import { Activity, Clock, Database, Handshake, Percent, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Database, Handshake, Percent, Sparkles, type LucideIcon } from 'lucide-react';
 import { IconTile, type Tone } from '@/components/ui/icon-tile';
 
 // What a figure measures, as a small tile before its name: one icon and one tone per metric on every page.
@@ -10,9 +10,19 @@ const METRIC_MARKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
 };
 // A widget on an uploaded file, or a metric without its own mark.
 const DATASET_MARK = { icon: Database, tone: 'neutral' as Tone };
+// A widget on a query of the AI: no metric colour, because it is not an approved metric.
+const AI_QUERY_MARK = { icon: Sparkles, tone: 'neutral' as Tone };
 
-export function MetricMark({ metric, size = 'sm' }: { metric?: string | null; size?: 'sm' | 'md' }) {
-  const { icon: Icon, tone } = (metric && METRIC_MARKS[metric]) || DATASET_MARK;
+export function MetricMark({
+  metric,
+  aiQuery = false,
+  size = 'sm',
+}: {
+  metric?: string | null;
+  aiQuery?: boolean;
+  size?: 'sm' | 'md';
+}) {
+  const { icon: Icon, tone } = aiQuery ? AI_QUERY_MARK : (metric && METRIC_MARKS[metric]) || DATASET_MARK;
   return (
     <IconTile tone={tone} size={size}>
       <Icon strokeWidth={1.75} />

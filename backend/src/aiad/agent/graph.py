@@ -87,6 +87,17 @@ async def turn_config(thread: str, callbacks: Sequence[BaseCallbackHandler]) -> 
         forget_results(run)
 
 
+def _call_sql(call: Any) -> list[str]:
+    """The SQL texts of a tool call: the query of run_curated_sql, and the AI queries in the
+    steps of propose_changes. Model SQL of any tool passes the same check for sensitive names."""
+    args = call["args"]
+    found = [args.get("sql")] if call["name"] == "run_curated_sql" else []
+    steps = args.get("steps") if call["name"] == "propose_changes" else None
+    if isinstance(steps, list):
+        found += [step.get("sql") for step in steps if isinstance(step, dict)]
+    return [sql for sql in found if isinstance(sql, str)]
+
+
 def build_graph(
     model: BaseChatModel,
     tools: Sequence[BaseTool],
@@ -112,8 +123,7 @@ def build_graph(
         """The reason the guard refuses a call, or None when the call may run."""
         if c["name"] not in names:
             return "not_in_allowlist"
-        sql = c["args"].get("sql") if c["name"] == "run_curated_sql" else None
-        return "sensitive_sql" if isinstance(sql, str) and names_sensitive_data(sql) else None
+        return "sensitive_sql" if any(map(names_sensitive_data, _call_sql(c))) else None
 
     async def closed(message: AIMessage, answered: set[str]) -> list[ToolMessage]:
         """The results that close the open calls of `message`; empty when none can be closed."""

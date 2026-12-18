@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { MARK_STATUS } from '@/features/chat/ProposalCard';
 import { asProposal, countText, decideProposal } from '@/features/chat/proposal';
+import { AiQueryWidget } from '@/features/dashboards/AiQueryWidget';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
 import { FilterBar, rangeText } from '@/features/dashboards/FilterBar';
 import type { DashboardWidget } from '@/features/dashboards/api';
@@ -29,7 +30,17 @@ type Mark = 'new' | 'changed' | 'moved' | 'unchanged';
 
 // The API ProposalPreview: the proposal, plus the dashboard as it will be after Apply.
 interface Preview {
-  widgets: { id: string | null; spec: WidgetSpec; sources?: string[]; x: number; y: number; mark: Mark }[];
+  widgets: {
+    id: string | null;
+    spec: WidgetSpec;
+    sources?: string[];
+    x: number;
+    y: number;
+    mark: Mark;
+    // A widget on an AI query: its SQL, and the step that gives it (null: the dashboard has it already).
+    sql?: string | null;
+    step?: number | null;
+  }[];
   removed: { id: string; spec: WidgetSpec }[];
 }
 
@@ -72,6 +83,7 @@ export function ProposalPreview({ proposalId, sessionId }: { proposalId: string;
   );
   const widgets: DashboardWidget[] = placed;
   const marks = useMemo(() => new Map(placed.map((w) => [w.id, w.mark])), [placed]);
+  const steps = useMemo(() => new Map(placed.map((w) => [w.id, w.step ?? null])), [placed]);
   const data = useDashboardQuery(`preview-${proposalId}`, widgets, filters);
   const period = filters.dateFrom && filters.dateTo ? rangeText({ from: filters.dateFrom, to: filters.dateTo }) : fs.periodAll;
 
@@ -186,6 +198,12 @@ export function ProposalPreview({ proposalId, sessionId }: { proposalId: string;
           ) : null;
         }}
         renderWidget={(widget) => {
+          if (widget.spec.query.ai_query) {
+            // The rows of a new or changed AI query come from its step of the proposal: nothing is saved yet.
+            const step = steps.get(widget.id) ?? null;
+            const source = step === null ? { widgetId: widget.id } : { proposalId, sessionId, step };
+            return <AiQueryWidget spec={widget.spec} source={source} sql={widget.sql} hideTitle />;
+          }
           const result = data.data?.[widget.id];
           // A missing result after a successful query is a failure, not an endless loading state.
           const status = data.isPending || (data.isFetching && !result) ? 'loading' : !result ? 'error' : 'ready';

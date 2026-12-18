@@ -77,6 +77,8 @@ function open(options: Options = {}) {
           })),
         });
       }
+      if (path.includes('/ai-query'))
+        return Response.json({ columns: [{ name: 'stage' }, { name: 'deals' }], rows: [['won', 2]], truncated: false });
       if (path === '/api/dashboards/d9')
         return Response.json({ id: 'd9', title: 'Team board', kind: 'own', editable: true, widgets: [] });
       if (path === '/api/chat/sessions') return Response.json([]);
@@ -114,6 +116,41 @@ it('[REQ-042] the preview shows the dashboard after the change set, with a mark 
   expect(calls.some((c) => c.path === `${PATH}/preview?sessionId=${SESSION}`)).toBe(true);
   // Read-only: the user arranges widgets on the dashboard, after Apply.
   expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
+});
+
+it('[REQ-042] the preview reads a new AI query from its step, and a kept one from its widget', async () => {
+  const sql = 'SELECT stage, sum(deal_count) AS deals FROM v_pipeline GROUP BY stage';
+  const ai = (id: string | null, title: string, mark: string, step: number | null, x: number) => ({
+    id,
+    spec: { spec_version: 1, type: 'table', title, query: { ai_query: true }, layout: { w: 4, h: 3 } },
+    sources: [],
+    x,
+    y: 0,
+    mark,
+    sql,
+    step,
+  });
+  const added = ai(null, 'New deals', 'new', 0, 8);
+  const body = preview({
+    steps: [{ op: 'add', spec: added.spec, sql }],
+    widgets: [widget('w1', 'Hours this year', 'unchanged', 0), ai('w5', 'Kept deals', 'unchanged', null, 4), added],
+    removed: [],
+  });
+  const { calls } = open({ preview: Response.json(body) });
+  for (const title of ['Kept deals', 'New deals']) {
+    const frame = await screen.findByRole('article', { name: title });
+    expect(await within(frame).findByText('won')).toBeInTheDocument();
+    expect(within(frame).getByText('AI query, not an approved metric')).toBeInTheDocument();
+  }
+  const paths = calls.map((c) => c.path);
+  expect(paths).toContain('/api/widgets/w5/ai-query');
+  expect(paths).toContain(`${PATH}/steps/0/ai-query?sessionId=${SESSION}`);
+  // Only the metric widget is in the batch, and no request sends the SQL.
+  const batched = calls
+    .filter((c) => c.path === '/api/query')
+    .flatMap((c) => (JSON.parse(c.body!) as { items: { widgetId: string }[] }).items.map((item) => item.widgetId));
+  expect(new Set(batched)).toEqual(new Set(['w1']));
+  expect(calls.some((c) => c.body?.includes('SELECT'))).toBe(false);
 });
 
 it('[REQ-043] Apply posts the hash of the preview and opens the dashboard', async () => {

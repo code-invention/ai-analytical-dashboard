@@ -17,7 +17,8 @@ MAX_DASHBOARDS = 50
 DESCRIPTION = (
     "Read the dashboards that the user owns. Without dashboard_id: the ID and the title of each"
     " dashboard. With dashboard_id: the widgets of that dashboard, each with its ID, its spec and"
-    " its position. Call it before propose_changes when the user wants to change a dashboard."
+    " its position, and with its SQL when it is on an AI query. Call it before propose_changes"
+    " when the user wants to change a dashboard."
 )
 
 # The own dashboards of the user as (ID, title).
@@ -49,7 +50,11 @@ def build_read_dashboards_tool(list_boards: BoardLister, load_board: BoardLoader
             board = None
         if board is None:
             raise ToolException(UNKNOWN_DASHBOARD)
-        widgets = [{"id": str(w.id), "spec": w.spec, "x": w.x, "y": w.y} for w in board.widgets]
+        widgets = [
+            {"id": str(w.id), "spec": w.spec, "x": w.x, "y": w.y}
+            | ({} if w.sql is None else {"sql": w.sql})
+            for w in board.widgets
+        ]
         return json.dumps({"id": dashboard_id, "title": board.title, "widgets": widgets})
 
     return StructuredTool.from_function(

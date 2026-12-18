@@ -7,21 +7,23 @@ decision (claim, writes as aiad_app, audit row, `agent.resume` job) in one trans
 They do not run the graph; the worker resumes the paused turn from the job (AIAD-309, AIAD-312).
 """
 
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Path, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent.checkpointer import thread_id
+from aiad.api.ai_query import answer
 from aiad.api.chat import TurnFactory
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards import apply, proposal, service
-from aiad.tenancy.context import TenantContext
+from aiad.dashboards.changeset import MAX_STEPS
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.deps import TenantSession
 
 router = APIRouter(tags=["approvals"])
@@ -119,6 +121,28 @@ _REFUSALS = (
 )
 
 
+async def _pending(
+    request: Request,
+    context: TenantContext,
+    session: AsyncSession,
+    proposal_id: UUID,
+    session_id: UUID | None,
+) -> proposal.Pending | Response:
+    """The pending proposal of the caller from the checkpoint, or the answer that refuses it."""
+    path = request.url.path
+    factory = _factory(request)
+    found = [] if factory is None else await _scan(factory, context, session, session_id)
+    item = next((c for c in found if c.id == proposal_id), None)
+    row = await apply.find(session, proposal_id)
+    if row is not None and str(row.user_id) != context.user_id:
+        return _refused(path, apply.NotYourProposalError())
+    if row is not None and row.status != "pending":
+        return problem(409, "Conflict", "The proposal was already decided.", path)
+    if item is None:
+        return problem(404, "Not found", "The proposal does not exist.", path)
+    return item
+
+
 @router.get("/api/approvals/{proposal_id}/preview", response_model=None)
 async def preview(
     proposal_id: UUID,
@@ -128,21 +152,37 @@ async def preview(
     sessionId: UUID | None = None,  # noqa: N803
 ) -> Response:
     """The dashboard as the pending proposal will make it. This changes no state (REQ-042)."""
-    path = request.url.path
-    factory = _factory(request)
-    found = [] if factory is None else await _scan(factory, context, session, sessionId)
-    item = next((c for c in found if c.id == proposal_id), None)
-    row = await apply.find(session, proposal_id)
-    if row is not None and str(row.user_id) != context.user_id:
-        return _refused(path, apply.NotYourProposalError())
-    if row is not None and row.status != "pending":
-        return problem(409, "Conflict", "The proposal was already decided.", path)
-    if item is None:
-        return problem(404, "Not found", "The proposal does not exist.", path)
+    item = await _pending(request, context, session, proposal_id, sessionId)
+    if isinstance(item, Response):
+        return item
     try:
         return JSONResponse(await apply.preview(session, _who(context), item))
     except _REFUSALS as error:
-        return _refused(path, error)
+        return _refused(request.url.path, error)
+
+
+@router.get("/api/approvals/{proposal_id}/steps/{index}/ai-query", response_model=None)
+async def step_ai_query(
+    proposal_id: UUID,
+    index: Annotated[int, Path(ge=0, lt=MAX_STEPS)],
+    request: Request,
+    context: ManagementContext,
+    sessionId: UUID | None = None,  # noqa: N803
+) -> Response:
+    """The rows of the AI query of one step of a pending proposal, for the preview (REQ-042).
+
+    The SQL comes from the checkpoint of the caller, never from the request. The session that
+    finds the proposal ends before the query runs.
+    """
+    async with tenant_session(request.app.state.engine, context) as session:
+        item = await _pending(request, context, session, proposal_id, sessionId)
+    if isinstance(item, Response):
+        return item
+    steps = item.changes.steps
+    sql = getattr(steps[index], "sql", None) if index < len(steps) else None
+    if sql is None:
+        return problem(404, "Not found", "The step has no AI query.", request.url.path)
+    return await answer(request, context, sql)
 
 
 @router.post("/api/approvals/{proposal_id}/approve", response_model=None)

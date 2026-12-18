@@ -1,5 +1,6 @@
 """propose_changes pauses the graph with a pending change set and writes nothing (REQ-042)."""
 
+import json
 from typing import Any
 from uuid import UUID
 
@@ -11,19 +12,26 @@ from sqlalchemy import create_engine, text
 
 from agent.test_graph import model
 from aiad.agent.checkpointer import open_checkpointer, thread_id
-from aiad.agent.graph import NOT_RUN, build_graph
+from aiad.agent.graph import NOT_ALLOWED, NOT_RUN, build_graph
 from aiad.agent.tools.propose_changes import (
     APPLIED,
     DISCARDED,
     ENDED,
     ONE_PER_TURN,
+    TOO_MANY_AI_QUERIES,
     UNKNOWN_DASHBOARD,
     Board,
     make_close_call,
     make_propose_changes,
     proposal_id,
 )
-from aiad.dashboards.changeset import ChangeSet, Current, changes_hash, state_hash
+from aiad.dashboards.changeset import (
+    MAX_AI_QUERIES,
+    ChangeSet,
+    Current,
+    changes_hash,
+    state_hash,
+)
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from isolation.support import role_url
 
@@ -40,6 +48,14 @@ SPEC: dict[str, Any] = {
 OLD: dict[str, Any] = {**SPEC, "title": "Old hours", "layout": {"w": 4, "h": 3}}
 WIDGETS = [Current(W1, OLD, 0, 0), Current(W2, {**OLD, "title": "Other"}, 4, 0)]
 ADD = {"op": "add", "spec": SPEC}
+AI_SPEC: dict[str, Any] = {
+    "spec_version": 1,
+    "type": "bar",
+    "title": "Deals by stage",
+    "query": {"ai_query": True},
+}
+SQL = "SELECT stage, sum(deal_count) AS deals FROM v_pipeline GROUP BY stage"
+AI_ADD = {"op": "add", "spec": AI_SPEC, "sql": SQL}
 
 
 class Fakes:
@@ -48,6 +64,12 @@ class Fakes:
     def __init__(self) -> None:
         self.decided = False
         self.widgets = list(WIDGETS)
+        self.sql_tried: list[tuple[str, str]] = []
+        self.sql_refused: dict[str, str] = {}
+
+    async def sql_problem(self, sql: str, kind: str) -> str | None:
+        self.sql_tried.append((sql, kind))
+        return self.sql_refused.get(sql)
 
     async def load_board(self, dashboard_id: UUID) -> Board | None:
         return Board("Team board", self.widgets) if str(dashboard_id) == BOARD_ID else None
@@ -60,9 +82,18 @@ def propose(args: dict[str, Any], call_id: str = "x") -> AIMessage:
     return AIMessage("", tool_calls=[{"name": "propose_changes", "args": args, "id": call_id}])
 
 
+def tool_of(f: Fakes) -> Any:
+    return make_propose_changes(
+        user_id="user-a",
+        load_board=f.load_board,
+        is_decided=f.is_decided,
+        sql_problem=f.sql_problem,
+    )
+
+
 def graph_for(*script: AIMessage, fakes: Fakes | None = None) -> Any:
     f = fakes or Fakes()
-    tool = make_propose_changes(user_id="user-a", load_board=f.load_board, is_decided=f.is_decided)
+    tool = tool_of(f)
     return build_graph(model(*script), [tool], InMemorySaver())
 
 
@@ -195,10 +226,99 @@ async def test_req043_resume_returns_the_decision_also_when_apply_removed_the_wi
     assert result["messages"][-1].content == "Done."
 
 
+@pytest.mark.req("REQ-042")
+async def test_req042_an_ai_query_is_tried_and_its_sql_travels_with_the_step() -> None:
+    fakes = Fakes()
+    graph = graph_for(
+        propose({"new_title": "Deals", "steps": [ADD, AI_ADD]}), AIMessage("Done."), fakes=fakes
+    )
+
+    result = await graph.ainvoke(ask(), config())
+
+    step = result["__interrupt__"][0].value["proposal"]["changes"]["steps"][1]
+    assert fakes.sql_tried == [(SQL, "bar")]
+    assert step["sql"] == SQL
+    assert step["spec"]["query"]["ai_query"] is True
+    assert "SELECT" not in json.dumps(step["spec"])  # the spec never holds the SQL
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_an_ai_query_that_the_checks_refuse_gives_no_proposal() -> None:
+    fakes = Fakes()
+    fakes.sql_refused[SQL] = "the database rejected the query: column stage does not exist"
+    kpi = {"op": "add", "spec": {**AI_SPEC, "type": "kpi"}, "sql": "SELECT 1 AS deals"}
+    graph = graph_for(
+        propose({"new_title": "Deals", "steps": [AI_ADD, kpi]}), AIMessage("Sorry."), fakes=fakes
+    )
+
+    result = await graph.ainvoke(ask(), config())
+
+    assert "__interrupt__" not in result
+    (message,) = tool_results(result)
+    assert message.status == "error"
+    assert "steps.0.sql: the database rejected the query" in str(message.content)
+    # Every query is tried, so one answer names all problems.
+    assert fakes.sql_tried == [(SQL, "bar"), ("SELECT 1 AS deals", "kpi")]
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_the_guard_refuses_a_proposal_whose_sql_names_sensitive_data() -> None:
+    fakes = Fakes()
+    step = {**AI_ADD, "sql": "SELECT name, salary FROM v_people"}
+    graph = graph_for(
+        propose({"new_title": "Pay", "steps": [ADD, step]}), AIMessage("Sorry."), fakes=fakes
+    )
+
+    result = await graph.ainvoke(ask(), config())
+
+    assert "__interrupt__" not in result
+    (message,) = tool_results(result)
+    assert (message.status, message.content) == ("error", NOT_ALLOWED)
+    assert fakes.sql_tried == []  # as for run_curated_sql: the tool does not run at all
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.parametrize(("added", "pauses"), [(1, True), (2, False)])
+async def test_req042_a_dashboard_holds_a_limited_number_of_ai_queries(
+    added: int, pauses: bool
+) -> None:
+    fakes = Fakes()
+    fakes.widgets = [
+        Current(UUID(int=n + 1), {**AI_SPEC, "layout": {"w": 4, "h": 3}}, 0, 3 * n, "SELECT 1 AS n")
+        for n in range(MAX_AI_QUERIES - 1)
+    ]
+    steps = [AI_ADD] * added
+    graph = graph_for(
+        propose({"dashboard_id": BOARD_ID, "steps": steps}), AIMessage("Sorry."), fakes=fakes
+    )
+
+    result = await graph.ainvoke(ask(), config())
+
+    assert ("__interrupt__" in result) is pauses
+    if not pauses:
+        assert TOO_MANY_AI_QUERIES in str(tool_results(result)[0].content)
+        assert fakes.sql_tried == []  # refused before any query runs
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_the_resume_after_a_decision_does_not_run_the_sql_again() -> None:
+    fakes, cfg = Fakes(), config()
+    graph = graph_for(
+        propose({"new_title": "Deals", "steps": [AI_ADD]}), AIMessage("Done."), fakes=fakes
+    )
+    pending = (await graph.ainvoke(ask(), cfg))["__interrupt__"][0]
+    fakes.decided = True
+
+    result = await graph.ainvoke(Command(resume={pending.id: {"approved": True}}), cfg)
+
+    assert result["messages"][-1].content == "Done."
+    assert fakes.sql_tried == [(SQL, "bar")]
+
+
 def closing_graph(m: Any, decision: str | None = None) -> Any:
     """A graph as the composition root builds it: a closed proposal keeps its call."""
     f = Fakes()
-    tool = make_propose_changes(user_id="user-a", load_board=f.load_board, is_decided=f.is_decided)
+    tool = tool_of(f)
     seen: list[UUID] = []
 
     async def lookup(pid: UUID) -> str | None:
@@ -340,22 +460,24 @@ async def test_req042_req040_proposal_stays_pending_after_restart_and_writes_no_
             return sorted(counts)
 
     def graph_on(saver: Any, *script: AIMessage) -> Any:
-        f = Fakes()
-        tool = make_propose_changes(
-            user_id="user-a", load_board=f.load_board, is_decided=f.is_decided
-        )
-        return build_graph(model(*script), [tool], saver)
+        return build_graph(model(*script), [tool_of(Fakes())], saver)
 
     before = app_rows()
-    async with open_checkpointer(conninfo, "tenant-one", "user-a") as saver:
-        await graph_on(saver, propose(args)).ainvoke(ask(), config(thread))
-    # A new connection and a new graph stand for the restarted API.
-    async with open_checkpointer(conninfo, "tenant-one", "user-a") as saver:
-        graph = graph_on(saver, AIMessage("Done."))
-        (pending,) = (await graph.aget_state(config(thread))).interrupts
-        changes = ChangeSet.model_validate(args)
-        assert pending.value["proposal"]["hash"] == changes_hash(changes, state_hash([]))
-        result = await graph.ainvoke(Command(resume={"approved": True}), config(thread))
-    assert '"status": "approved"' in str(tool_results(result)[0].content)
-    assert app_rows() == before
-    engine.dispose()
+    try:
+        async with open_checkpointer(conninfo, "tenant-one", "user-a") as saver:
+            await graph_on(saver, propose(args)).ainvoke(ask(), config(thread))
+        # A new connection and a new graph stand for the restarted API.
+        async with open_checkpointer(conninfo, "tenant-one", "user-a") as saver:
+            graph = graph_on(saver, AIMessage("Done."))
+            (pending,) = (await graph.aget_state(config(thread))).interrupts
+            changes = ChangeSet.model_validate(args)
+            assert pending.value["proposal"]["hash"] == changes_hash(changes, state_hash([]))
+            result = await graph.ainvoke(Command(resume={"approved": True}), config(thread))
+        assert '"status": "approved"' in str(tool_results(result)[0].content)
+        assert app_rows() == before
+    finally:
+        # test_live_lookup scans every checkpoint row for data blocks, so leave none behind.
+        with engine.begin() as conn:
+            for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes"):
+                conn.execute(text(f"DELETE FROM agent.{table} WHERE thread_id = :t"), {"t": thread})  # noqa: S608
+        engine.dispose()

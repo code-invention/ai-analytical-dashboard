@@ -4,14 +4,16 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiad.api.ai_query import answer
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
 from aiad.dashboards import service
 from aiad.dashboards.spec import WidgetSpec
+from aiad.tenancy.context import tenant_session
 from aiad.tenancy.deps import TenantSession
 
 router = APIRouter(tags=["dashboards"])
@@ -155,6 +157,21 @@ async def replace_widget(
     return await _run(
         path, lambda: service.replace_widget(session, _who(context), widget_id, spec), _json(200)
     )
+
+
+@router.get("/api/widgets/{widget_id}/ai-query", response_model=None)
+async def run_ai_query(widget_id: UUID, request: Request, context: ManagementContext) -> Response:
+    """The rows of a widget on an AI query, read with the access of the caller (REQ-037).
+
+    The SQL is the one that Apply saved with the widget. The session that reads it ends before
+    the query runs.
+    """
+    async with tenant_session(request.app.state.engine, context) as session:
+        sql = await service.widget_sql(session, widget_id)
+    if sql is None:
+        path = f"/api/widgets/{widget_id}/ai-query"
+        return problem(404, "Not found", "The widget does not exist or has no AI query.", path)
+    return await answer(request, context, sql)
 
 
 @router.delete("/api/widgets/{widget_id}", response_model=None)

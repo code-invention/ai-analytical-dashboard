@@ -6,9 +6,10 @@ import { chatStrings as s } from './strings';
 // a new dashboard. The stream event and the history are untrusted: asProposal checks the fields.
 export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'ended';
 
+// `sql`: the SELECT of a widget on an AI query; null for a widget on a metric or a dataset.
 export type ProposalStep =
-  | { op: 'add'; spec: unknown }
-  | { op: 'change'; widgetId: string; spec: unknown }
+  | { op: 'add'; spec: unknown; sql: string | null }
+  | { op: 'change'; widgetId: string; spec: unknown; sql: string | null }
   | { op: 'remove' | 'move'; widgetId: string };
 
 export interface Proposal {
@@ -32,8 +33,9 @@ function asStep(value: unknown): ProposalStep | null {
   const v = value as Record<string, unknown>;
   const spec = typeof v.spec === 'object' && v.spec !== null ? v.spec : null;
   const widgetId = typeof v.widget_id === 'string' ? v.widget_id : null;
-  if (v.op === 'add') return spec && { op: 'add', spec };
-  if (v.op === 'change') return spec && widgetId ? { op: 'change', widgetId, spec } : null;
+  const sql = typeof v.sql === 'string' ? v.sql : null;
+  if (v.op === 'add') return spec && { op: 'add', spec, sql };
+  if (v.op === 'change') return spec && widgetId ? { op: 'change', widgetId, spec, sql } : null;
   if (v.op === 'remove' || v.op === 'move') return widgetId ? { op: v.op, widgetId } : null;
   return null;
 }
@@ -68,6 +70,12 @@ const MARKS: Record<ProposalStep['op'], StepMark> = {
 
 const TYPES: WidgetSpec['type'][] = ['kpi', 'line', 'bar', 'table'];
 
+// True for the spec of a widget on a query of the AI (`query.ai_query`), not on an approved metric.
+export function isAiQuery(spec: unknown): boolean {
+  const query = (spec as { query?: unknown } | null | undefined)?.query;
+  return typeof query === 'object' && query !== null && (query as { ai_query?: unknown }).ai_query === true;
+}
+
 // What one step shows in a list: the title and the form of its widget. A remove or move step
 // names a widget of the dashboard, so its title comes from `current`.
 export function stepView(step: ProposalStep, current: Record<string, unknown>) {
@@ -78,6 +86,7 @@ export function stepView(step: ProposalStep, current: Record<string, unknown>) {
     mark: MARKS[step.op],
     title: typeof spec?.title === 'string' ? spec.title : '',
     type: TYPES.find((t) => t === spec?.type) ?? null,
+    aiQuery: isAiQuery(spec),
   };
 }
 

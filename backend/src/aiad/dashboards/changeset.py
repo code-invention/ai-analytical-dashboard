@@ -13,10 +13,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from aiad.agent.sql_guard import MAX_SQL_LENGTH
 from aiad.dashboards.spec import WidgetLayout, WidgetSpec
 
 GRID_COLUMNS = 12
 MAX_STEPS = 12
+# Each widget on an AI query is its own request and its own query when the dashboard opens.
+MAX_AI_QUERIES = 6
 
 Mark = Literal["new", "changed", "moved", "unchanged"]
 
@@ -29,15 +32,27 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-class AddStep(_Strict):
-    op: Literal["add"]
+class _SpecStep(_Strict):
+    """A step that gives a widget its spec. `sql` is the SELECT of a widget on an AI query: the
+    spec holds only the marker, and Apply saves the SQL with the widget row."""
+
     spec: WidgetSpec
+    sql: str | None = Field(default=None, min_length=1, max_length=MAX_SQL_LENGTH)
+
+    @model_validator(mode="after")
+    def _sql_with_marker(self) -> Self:
+        if (self.sql is not None) != (self.spec.query.ai_query is True):
+            raise ValueError('set sql exactly when the query of the spec is {"ai_query": true}')
+        return self
 
 
-class ChangeStep(_Strict):
+class AddStep(_SpecStep):
+    op: Literal["add"]
+
+
+class ChangeStep(_SpecStep):
     op: Literal["change"]
     widget_id: UUID
-    spec: WidgetSpec
 
 
 class RemoveStep(_Strict):
@@ -99,6 +114,7 @@ class Current:
     spec: dict[str, Any]
     x: int
     y: int
+    sql: str | None = None  # the SELECT of a widget on an AI query
 
 
 @dataclass(frozen=True)
@@ -110,6 +126,9 @@ class Planned:
     x: int
     y: int
     mark: Mark
+    sql: str | None = None
+    # The index of the step that gives the widget its spec; None when the steps keep the spec.
+    step: int | None = None
 
 
 @dataclass(frozen=True)
@@ -125,7 +144,7 @@ def _canonical(value: Any) -> str:
 def state_hash(current: Sequence[Current]) -> str:
     """SHA-256 of the widgets of a dashboard; any change after a proposal gives another hash."""
     ordered = sorted(current, key=lambda w: str(w.id))
-    rows = [[str(w.id), w.spec, w.x, w.y] for w in ordered]
+    rows = [[str(w.id), w.spec, w.x, w.y, w.sql] for w in ordered]
     return hashlib.sha256(_canonical(rows).encode()).hexdigest()
 
 
@@ -148,9 +167,9 @@ def plan(current: Sequence[Current], changes: ChangeSet) -> Plan:
             raise UnknownWidgetError(f"widget {step.widget_id} is not on the dashboard")
 
     removed = {step.widget_id for step in changes.steps if step.op == "remove"}
-    new_specs = {
-        step.widget_id: step.spec.model_dump(mode="json")
-        for step in changes.steps
+    changed = {
+        step.widget_id: (index, step)
+        for index, step in enumerate(changes.steps)
         if step.op == "change"
     }
     moves = {step.widget_id: step for step in changes.steps if step.op == "move"}
@@ -159,25 +178,28 @@ def plan(current: Sequence[Current], changes: ChangeSet) -> Plan:
     for w in current:
         if w.id in removed:
             continue
-        spec = new_specs.get(w.id, w.spec)
-        x, y = w.x, w.y
-        mark: Mark = "changed" if w.id in new_specs else "unchanged"
+        spec, sql, x, y = w.spec, w.sql, w.x, w.y
+        mark: Mark = "unchanged"
+        index: int | None = None
+        if (new := changed.get(w.id)) is not None:
+            index, mark = new[0], "changed"
+            spec, sql = new[1].spec.model_dump(mode="json"), new[1].sql
         if (move := moves.get(w.id)) is not None:
             spec = {**spec, "layout": {"w": move.w, "h": move.h}}
             x, y = move.x, move.y
-            mark = "changed" if w.id in new_specs else "moved"
-        widgets.append(Planned(w.id, spec, x, y, mark))
+            mark = "changed" if new is not None else "moved"
+        widgets.append(Planned(w.id, spec, x, y, mark, sql, index))
 
     row_y = max((w.y + _size(w.spec)[1] for w in widgets), default=0)
     row_x = row_height = 0
-    for step in changes.steps:
+    for index, step in enumerate(changes.steps):
         if step.op != "add":
             continue
         spec = step.spec.model_dump(mode="json")
         width, height = _size(spec)
         if row_x + width > GRID_COLUMNS:
             row_y, row_x, row_height = row_y + row_height, 0, 0
-        widgets.append(Planned(None, spec, row_x, row_y, "new"))
+        widgets.append(Planned(None, spec, row_x, row_y, "new", step.sql, index))
         row_x, row_height = row_x + width, max(row_height, height)
 
     return Plan(widgets, [w for w in current if w.id in removed])

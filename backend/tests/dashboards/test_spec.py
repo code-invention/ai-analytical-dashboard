@@ -73,11 +73,26 @@ def test_every_widget_type_is_accepted(kind: str) -> None:
         _with(options={"a": float("inf")}),
         _with(type="bar", query={"metric": "m", "target": 5}),
         _with(type="line", query={"metric": "m", "compare_to": "previous_period"}),
+        _with(query={"ai_query": True, "sql": "SELECT 1"}),
+        _with(query={"ai_query": True, "metric": "m"}),
+        _with(query={"ai_query": False}),
+        _with(query={"ai_query": True, "dimensions": ["client"]}),
+        _with(query={"ai_query": True, "filters": {"client": "acme"}}),
+        _with(query={"ai_query": True, "time_range": "last_30_days"}),
+        _with(query={"ai_query": True, "target": 5}),
     ],
 )
 def test_invalid_spec_is_rejected(bad: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         WidgetSpec.model_validate(bad)
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.parametrize("kind", ["kpi", "line", "bar", "table"])
+def test_a_widget_on_an_ai_query_holds_only_the_marker(kind: str) -> None:
+    spec = WidgetSpec.model_validate(_with(type=kind, query={"ai_query": True}))
+
+    assert spec.query.model_dump(exclude_defaults=True) == {"ai_query": True}
 
 
 @pytest.mark.req("REQ-034")

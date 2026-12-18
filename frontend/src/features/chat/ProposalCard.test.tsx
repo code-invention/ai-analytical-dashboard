@@ -63,6 +63,8 @@ function stub(decision = 200) {
       if (path === '/api/auth/csrf') return json({ token: 't' });
       if (path === '/api/query')
         return json({ results: [{ widgetId: 'chat', columns: [{ name: 'v', type: 'number' }], rows: [[7]] }] });
+      if (path.includes('/ai-query'))
+        return json({ columns: [{ name: 'stage' }, { name: 'deals' }], rows: [['won', 2]], truncated: false });
       if (path === '/api/chat/sessions') return json([{ id: SESSION, title: 'Build it', createdAt: '2026-12-18T10:00:00Z' }]);
       if (path === `/api/chat/sessions/${SESSION}`)
         return json({
@@ -101,6 +103,32 @@ function show(value: unknown, superseded = false) {
 
 beforeEach(() => setCsrfToken('t'));
 afterEach(() => vi.unstubAllGlobals());
+
+const AI_ADD = {
+  op: 'add',
+  spec: { spec_version: 1, type: 'table', title: 'Deals by stage', query: { ai_query: true } },
+  sql: 'SELECT stage, sum(deal_count) AS deals FROM v_pipeline GROUP BY stage',
+};
+
+it('[REQ-042] a proposed widget on an AI query shows live with the mark, read from its step', async () => {
+  const calls = stub();
+  show(raw({ steps: [AI_ADD] }));
+  expect(await screen.findByText('won')).toBeInTheDocument();
+  expect(screen.getByText('AI query, not an approved metric')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Show query' })).toBeInTheDocument();
+  expect(calls.map((c) => c.path)).toContain(`/api/approvals/p1/steps/0/ai-query?sessionId=${SESSION}`);
+  // The server runs its own copy of the SQL: the browser sends none, and no metric query.
+  expect(calls.some((c) => c.path === '/api/query' || c.body?.includes('SELECT'))).toBe(false);
+});
+
+it('[REQ-042] a closed proposal with an AI query lists the step with the mark and asks for no rows', async () => {
+  const calls = stub();
+  show(raw({ status: 'approved', hash: null, steps: [AI_ADD] }));
+  const steps = await screen.findByRole('list', { name: 'Proposed changes' });
+  expect(within(steps).getByText('Deals by stage')).toBeInTheDocument();
+  expect(within(steps).getByText('AI query')).toBeInTheDocument();
+  expect(calls.some((c) => c.path.includes('/ai-query'))).toBe(false);
+});
 
 describe('proposal card', () => {
   it('[REQ-042] a change set with several steps lists each step with its mark, and the counts', async () => {

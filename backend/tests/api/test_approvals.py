@@ -19,6 +19,7 @@ from aiad.agent.compose import build_dashboard_tools, proposal_decision
 from aiad.agent.graph import build_graph
 from aiad.agent.tools.propose_changes import make_close_call
 from aiad.api.chat import Turn, TurnFactory
+from aiad.dashboards import ai_query
 from aiad.dashboards.apply import OLD_KIND, STALE
 from aiad.dashboards.changeset import ChangeSet, changes_hash, state_hash
 from aiad.dashboards.proposal import parse
@@ -52,7 +53,10 @@ def factory(db_url: str, saver: InMemorySaver, *script: AIMessage) -> TurnFactor
         def open_session() -> Any:
             return tenant_session(engine, context)
 
-        tools = build_dashboard_tools(open_session, context, dashboard_id)
+        async def sql_problem(sql: str, kind: str) -> str | None:
+            return await ai_query.problem(engine, context, sql, kind, timeout_ms=10_000)
+
+        tools = build_dashboard_tools(open_session, context, dashboard_id, sql_problem)
         close = make_close_call(proposal_decision(open_session))
         try:
             yield Turn(build_graph(model(*script), [get_metric, *tools], saver, close_call=close))

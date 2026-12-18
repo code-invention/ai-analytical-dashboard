@@ -7,10 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { IconTile } from '@/components/ui/icon-tile';
+import { AiQueryWidget, type AiQuerySource } from '@/features/dashboards/AiQueryWidget';
+import { aiQueryStrings } from '@/features/dashboards/strings';
 import { dashboardStrings } from '@/strings';
 import { WidgetTypeIcon } from '@/widgets/WidgetTypeIcon';
-import { ChatWidget } from './ChatWidget';
-import { countText, decideProposal, stepView, type Proposal, type StepMark } from './proposal';
+import { asSpec, ChatWidget } from './ChatWidget';
+import { countText, decideProposal, isAiQuery, stepView, type Proposal, type StepMark } from './proposal';
 import { chatStrings as s } from './strings';
 
 // What the user did on this card: `retry` after a server error, `final` after an answer that a
@@ -32,12 +34,17 @@ function Steps({ proposal }: { proposal: Proposal }) {
         className="divide-y divide-border-subtle rounded-md border border-border-default bg-bg-surface"
       >
         {proposal.steps.map((step, i) => {
-          const { mark, title, type } = stepView(step, proposal.current);
+          const { mark, title, type, aiQuery } = stepView(step, proposal.current);
           return (
             <li key={i} className="flex items-center gap-3 px-3 py-2">
               {type && <WidgetTypeIcon type={type} className="size-4 shrink-0 text-text-muted" />}
               <span className="min-w-0 flex-1 truncate text-body text-text-primary">{title || s.unnamedWidget}</span>
               {type && <span className="shrink-0 text-caption text-text-muted">{dashboardStrings.types[type]}</span>}
+              {aiQuery && (
+                <Badge kind="tag" status="warning" className="shrink-0" title={aiQueryStrings.mark}>
+                  {aiQueryStrings.short}
+                </Badge>
+              )}
               <Badge kind="tag" status={MARK_STATUS[mark]} className="shrink-0">
                 {s.marks[mark]}
               </Badge>
@@ -47,6 +54,17 @@ function Steps({ proposal }: { proposal: Proposal }) {
       </ul>
       <p className="mt-2 text-caption text-text-secondary">{countText(proposal.steps)}</p>
     </>
+  );
+}
+
+// One widget of a proposal with one step. A widget on an AI query reads its rows by reference
+// (`source`): the browser has the SQL only to show it, the server runs its own copy.
+function StepWidget({ spec, source, sql }: { spec: unknown; source: AiQuerySource; sql?: string | null }) {
+  const valid = asSpec(spec);
+  return valid && isAiQuery(valid) ? (
+    <AiQueryWidget spec={valid} source={source} sql={sql} />
+  ) : (
+    <ChatWidget spec={spec} />
   );
 }
 
@@ -61,8 +79,12 @@ export function ProposalCard({ proposal, superseded = false }: { proposal: Propo
   const status = acted ? phase : proposal.status === 'pending' && superseded ? 'ended' : proposal.status;
   // A change set with one step shows its widget live and takes the decision on the card.
   const only = proposal.steps.length === 1 ? proposal.steps[0]! : null;
-  const live = only && (only.op === 'add' || only.op === 'change') ? only : null;
-  const before = live?.op === 'change' ? proposal.current[live.widgetId] : undefined;
+  const pending = status === 'pending';
+  // The server gives the rows of a proposed AI query only while the proposal is pending: after
+  // that the card lists the step.
+  const live = only && (only.op === 'add' || only.op === 'change') && (pending || !isAiQuery(only.spec)) ? only : null;
+  const current = live?.op === 'change' ? proposal.current[live.widgetId] : undefined;
+  const before = pending || !isAiQuery(current) ? current : undefined;
 
   // The buttons disappear after a decision: move focus to the result (WCAG 2.4.3).
   useEffect(() => {
@@ -118,12 +140,16 @@ export function ProposalCard({ proposal, superseded = false }: { proposal: Propo
             {before !== undefined && (
               <section aria-label={s.proposalCurrent}>
                 <p className="mb-2 font-mono text-overline uppercase text-text-secondary">{s.proposalCurrent}</p>
-                <ChatWidget spec={before} />
+                {live.op === 'change' && <StepWidget spec={before} source={{ widgetId: live.widgetId }} />}
               </section>
             )}
             <section aria-label={s.proposalProposed}>
               <p className="mb-2 font-mono text-overline uppercase text-text-secondary">{s.proposalProposed}</p>
-              <ChatWidget spec={live.spec} />
+              <StepWidget
+                spec={live.spec}
+                source={{ proposalId: proposal.id, sessionId: proposal.sessionId || undefined, step: 0 }}
+                sql={live.sql}
+              />
             </section>
           </div>
         ) : (

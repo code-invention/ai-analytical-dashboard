@@ -100,7 +100,7 @@ export function DashboardGrid({
           <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
             <WidgetFrame
               title={widget.spec.title}
-              icon={<MetricMark metric={widget.spec.query.metric} />}
+              icon={<MetricMark metric={widget.spec.query.metric} aiQuery={widget.spec.query.ai_query === true} />}
               badge={renderBadge?.(widget)}
               draggable={editable}
               onAction={editable && arrange ? onAction(widget.id) : undefined}

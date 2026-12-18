@@ -148,3 +148,63 @@ def test_the_hash_follows_the_change_set_and_the_dashboard_state() -> None:
     assert changes_hash(changes, base) == changes_hash(_changes(_add()), base)
     assert changes_hash(_changes(_add("Other title")), base) != changes_hash(changes, base)
     assert changes_hash(changes, state_hash([])) != changes_hash(changes, base)
+
+
+AI_SPEC: dict[str, Any] = {**_spec("Deals by owner", kind="bar"), "query": {"ai_query": True}}
+SQL = "SELECT owner_name, count(*) AS deals FROM v_deal GROUP BY owner_name"
+
+
+@pytest.mark.req("REQ-042")
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"op": "add", "spec": AI_SPEC},
+        {"op": "add", "spec": _spec(), "sql": SQL},
+        {"op": "add", "spec": AI_SPEC, "sql": "  "},
+        {"op": "add", "spec": AI_SPEC, "sql": "SELECT 1 -- " + "x" * 10_000},
+        {"op": "change", "widget_id": str(A), "spec": AI_SPEC},
+        {"op": "remove", "widget_id": str(A), "sql": SQL},
+    ],
+    ids=[
+        "marker without SQL",
+        "SQL on a metric widget",
+        "blank SQL",
+        "SQL too long",
+        "change to an AI query without SQL",
+        "SQL on a remove step",
+    ],
+)
+def test_the_sql_of_an_ai_query_comes_only_with_its_marker(step: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        _changes(step)
+
+
+@pytest.mark.req("REQ-042")
+def test_the_plan_carries_the_sql_and_the_step_of_each_widget() -> None:
+    current = [
+        Current(A, AI_SPEC, 0, 0, "SELECT 1 AS kept"),
+        Current(B, AI_SPEC, 4, 0, "SELECT 1 AS dropped"),
+    ]
+    changes = _changes(
+        {"op": "move", "widget_id": str(A), "x": 0, "y": 3, "w": 6, "h": 3},
+        {"op": "change", "widget_id": str(B), "spec": _spec("Hours again")},
+        {"op": "add", "spec": AI_SPEC, "sql": SQL},
+    )
+
+    result = plan(current, changes)
+
+    assert [(w.mark, w.sql, w.step) for w in result.widgets] == [
+        ("moved", "SELECT 1 AS kept", None),
+        ("changed", None, 1),  # a metric widget now: the old SQL goes away
+        ("new", SQL, 2),
+    ]
+
+
+@pytest.mark.req("REQ-043")
+def test_the_state_hash_follows_the_sql_of_a_widget() -> None:
+    one = state_hash([Current(A, AI_SPEC, 0, 0, "SELECT 1 AS n")])
+
+    assert state_hash([Current(A, AI_SPEC, 0, 0, "SELECT 2 AS n")]) != one
+    assert changes_hash(_changes({"op": "add", "spec": AI_SPEC, "sql": SQL}), one) != changes_hash(
+        _changes({"op": "add", "spec": AI_SPEC, "sql": SQL + " LIMIT 5"}), one
+    )

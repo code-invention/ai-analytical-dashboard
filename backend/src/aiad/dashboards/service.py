@@ -2,6 +2,9 @@
 
 Row-level security limits every query to the tenant and to dashboards the user owns or that
 are shared with the user. The owner checks here turn a visible, not-owned dashboard into a 403.
+
+A widget on an AI query keeps its SQL in `ai_sql`, next to the spec. Only the Apply of an approved
+AI proposal passes `sql`; a spec from the browser can keep the SQL of its widget or drop it.
 """
 
 from dataclasses import dataclass
@@ -28,6 +31,9 @@ class InvalidInputError(Exception):
     """The request is well formed but cannot be applied; nothing was saved."""
 
 
+NO_AI_QUERY = "A widget on an AI query comes only from an approved AI proposal."
+
+
 @dataclass(frozen=True)
 class LayoutItem:
     widget_id: UUID
@@ -51,7 +57,7 @@ _ROW = (
     " FROM app.dashboard d WHERE d.tenant_id = :tenant_id"
 )
 _WIDGETS = text(
-    "SELECT id, spec, x, y, created_by FROM app.widget WHERE dashboard_id = :id"
+    "SELECT id, spec, x, y, created_by, ai_sql FROM app.widget WHERE dashboard_id = :id"
     " ORDER BY y, x, created_at, id"
 )
 
@@ -72,6 +78,8 @@ def _widget_json(row: Any) -> dict[str, Any]:
         "x": row.x,
         "y": row.y,
         "createdBy": row.created_by,
+        # The SELECT of a widget on an AI query, for "Show query"; null for every other widget.
+        "sql": row.ai_sql,
     }
 
 
@@ -120,7 +128,7 @@ async def get(session: AsyncSession, who: Caller, dashboard_id: UUID) -> dict[st
 async def own_widgets(
     session: AsyncSession, who: Caller, dashboard_id: UUID
 ) -> tuple[str, list[Any]]:
-    """The title and the widget rows (id, spec, x, y) of a dashboard that the caller owns."""
+    """The title and the widget rows (id, spec, x, y, ai_sql) of a dashboard of the caller."""
     row = await _owned(session, who, dashboard_id)
     widgets = (await session.execute(_WIDGETS, {"id": dashboard_id})).all()
     return row.title, list(widgets)
@@ -159,30 +167,41 @@ async def add_widget(
     dashboard_id: UUID,
     spec: WidgetSpec,
     created_by: str = "user",
+    sql: str | None = None,
 ) -> dict[str, Any]:
     await _owned(session, who, dashboard_id)
+    if (sql is not None) != (spec.query.ai_query is True):
+        raise InvalidInputError(NO_AI_QUERY)
     # A new widget goes below the existing ones in the 12-column grid.
     result = await session.execute(
         text(
-            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, created_by)"
+            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, created_by, ai_sql)"
             " SELECT :t, :id, CAST(:spec AS jsonb), 0,"
-            " coalesce(max(y + (spec->'layout'->>'h')::int), 0), :by"
-            " FROM app.widget WHERE dashboard_id = :id RETURNING id, spec, x, y, created_by"
+            " coalesce(max(y + (spec->'layout'->>'h')::int), 0), :by, :sql"
+            " FROM app.widget WHERE dashboard_id = :id"
+            " RETURNING id, spec, x, y, created_by, ai_sql"
         ),
-        {"t": who.tenant_id, "id": dashboard_id, "spec": spec.model_dump_json(), "by": created_by},
+        {
+            "t": who.tenant_id,
+            "id": dashboard_id,
+            "spec": spec.model_dump_json(),
+            "by": created_by,
+            "sql": sql,
+        },
     )
     return _widget_json(result.one())
 
 
-async def _owned_widget(session: AsyncSession, who: Caller, widget_id: UUID) -> None:
+async def _owned_widget(session: AsyncSession, who: Caller, widget_id: UUID) -> Any:
     row = (
         await session.execute(
-            text("SELECT dashboard_id FROM app.widget WHERE id = :id"), {"id": widget_id}
+            text("SELECT dashboard_id, ai_sql FROM app.widget WHERE id = :id"), {"id": widget_id}
         )
     ).one_or_none()
     if row is None:
         raise NotFoundError
     await _owned(session, who, row.dashboard_id)
+    return row
 
 
 async def replace_widget(
@@ -191,17 +210,32 @@ async def replace_widget(
     widget_id: UUID,
     spec: WidgetSpec,
     created_by: str | None = None,
+    sql: str | None = None,
 ) -> dict[str, Any]:
-    await _owned_widget(session, who, widget_id)
+    """`sql` is the new SQL of a widget on an AI query. Without it the widget keeps the SQL it
+    has; a spec without the marker drops the SQL."""
+    row = await _owned_widget(session, who, widget_id)
+    marked = spec.query.ai_query is True
+    kept = (sql or row.ai_sql) if marked else None
+    if (sql is not None and not marked) or (marked and kept is None):
+        raise InvalidInputError(NO_AI_QUERY)
     result = await session.execute(
         text(
             "UPDATE app.widget SET spec = CAST(:spec AS jsonb), updated_at = now(),"
-            " created_by = coalesce(:by, created_by)"
-            " WHERE id = :id RETURNING id, spec, x, y, created_by"
+            " created_by = coalesce(:by, created_by), ai_sql = :sql"
+            " WHERE id = :id RETURNING id, spec, x, y, created_by, ai_sql"
         ),
-        {"spec": spec.model_dump_json(), "id": widget_id, "by": created_by},
+        {"spec": spec.model_dump_json(), "id": widget_id, "by": created_by, "sql": kept},
     )
     return _widget_json(result.one())
+
+
+async def widget_sql(session: AsyncSession, widget_id: UUID) -> str | None:
+    """The SQL of a widget on an AI query that the caller can see; None for any other widget."""
+    result = await session.execute(
+        text("SELECT ai_sql FROM app.widget WHERE id = :id"), {"id": widget_id}
+    )
+    return result.scalar_one_or_none()
 
 
 async def delete_widget(session: AsyncSession, who: Caller, widget_id: UUID) -> None:
@@ -275,8 +309,8 @@ async def copy(session: AsyncSession, who: Caller, dashboard_id: UUID) -> dict[s
     new_id = UUID(created["id"])
     await session.execute(
         text(
-            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y)"
-            " SELECT tenant_id, :new, spec, x, y FROM app.widget WHERE dashboard_id = :old"
+            "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, ai_sql)"
+            " SELECT tenant_id, :new, spec, x, y, ai_sql FROM app.widget WHERE dashboard_id = :old"
         ),
         {"new": new_id, "old": dashboard_id},
     )

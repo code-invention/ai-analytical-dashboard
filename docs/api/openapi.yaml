@@ -547,6 +547,33 @@ paths:
         "204": { description: Removed }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/widgets/{widgetId}/ai-query:
+    parameters: [{ name: widgetId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [dashboards]
+      summary: The rows of a widget on an AI query, read with the access of the caller (REQ-037)
+      description: >
+        The server runs the SQL that Apply saved with the widget: read-only, as the role of the AI,
+        with the SQL checks, a timeout and a row limit. No request sends SQL. The filters of the
+        dashboard do not apply.
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422":
+          description: The SQL checks or the database refuse the saved query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "504":
+          description: The query ran longer than the time limit.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/widgets/validate:
     post:
       tags: [dashboards]
@@ -814,6 +841,44 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409":
           description: The proposal is decided, or the dashboard changed after the proposal.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /api/approvals/{proposalId}/steps/{index}/ai-query:
+    parameters:
+      - { $ref: "#/components/parameters/ProposalId" }
+      - { name: index, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 11 } }
+    get:
+      tags: [approvals]
+      summary: The rows of the AI query of one step of a pending proposal, for the preview (REQ-042)
+      description: >
+        The SQL comes from the pending proposal of the caller on the server, never from the request.
+        The run has the controls of `/api/widgets/{widgetId}/ai-query`. Nothing is saved.
+      parameters:
+        - name: sessionId
+          in: query
+          description: The chat session of the proposal. Without it the server looks in the latest sessions.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The proposal is decided.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: The SQL checks or the database refuse the query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "504":
+          description: The query ran longer than the time limit.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -2318,12 +2383,14 @@ components:
     WidgetQuery:
       type: object
       description: >
-        No SQL. Metric or dataset plus allowlisted dimensions and filters.
+        No SQL. Metric or dataset plus allowlisted dimensions and filters, or the marker `ai_query`
+        alone: the rows then come from the SQL that an approved AI proposal saved with the widget.
         Generated schema: docs/api/widget-spec.schema.json.
       additionalProperties: false
       properties:
         metric: { type: [string, "null"], pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
         dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", description: Dataset UUID }
+        ai_query: { type: [boolean, "null"], enum: [true, null], description: The rows come from the AI query saved with the widget }
         dimensions:
           type: array
           maxItems: 8
@@ -2344,6 +2411,8 @@ components:
           properties: { metric: { type: string } }
         - required: [dataset]
           properties: { dataset: { type: string } }
+        - required: [ai_query]
+          properties: { ai_query: { type: boolean, const: true } }
     WidgetScalar:
       type: [string, number, boolean, "null"]
     WidgetSpec:
@@ -2379,6 +2448,28 @@ components:
           items: { type: string }
           readOnly: true
           description: Data source names of the widget metric from the metric catalog; empty for a dataset widget.
+        sql:
+          type: [string, "null"]
+          readOnly: true
+          description: The SELECT of a widget on an AI query, to show it to the user. Null for every other widget.
+    AiQueryRows:
+      type: object
+      description: The result of the AI query of a widget. At most 500 rows.
+      required: [columns, rows, truncated]
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: [string, number, "null"] }
+        truncated: { type: boolean, description: True when the query has more rows than the limit. }
     DashboardSummary:
       type: object
       properties:
@@ -2520,12 +2611,14 @@ components:
           properties:
             op: { type: string, const: add }
             spec: { $ref: "#/components/schemas/WidgetSpec" }
+            sql: { $ref: "#/components/schemas/StepSql" }
         - type: object
           required: [op, widget_id, spec]
           properties:
             op: { type: string, const: change }
             widget_id: { type: string, format: uuid }
             spec: { $ref: "#/components/schemas/WidgetSpec" }
+            sql: { $ref: "#/components/schemas/StepSql" }
         - type: object
           required: [op, widget_id]
           properties:
@@ -2540,6 +2633,12 @@ components:
             y: { type: integer, minimum: 0 }
             w: { type: integer, minimum: 1, maximum: 12 }
             h: { type: integer, minimum: 1, maximum: 24 }
+    StepSql:
+      type: [string, "null"]
+      maxLength: 10000
+      description: >
+        The SELECT of a widget on an AI query; set exactly when the query of the spec is
+        `{"ai_query": true}`. Apply saves it with the widget.
     ProposalPreview:
       allOf:
         - $ref: "#/components/schemas/WidgetProposal"
@@ -2559,6 +2658,13 @@ components:
                   x: { type: integer }
                   y: { type: integer }
                   mark: { type: string, enum: [new, changed, moved, unchanged] }
+                  sql: { type: [string, "null"], description: The SELECT of a widget on an AI query. }
+                  step:
+                    type: [integer, "null"]
+                    description: >
+                      The index of the step that gives the widget its spec. With `sql`, read the rows
+                      from `/api/approvals/{proposalId}/steps/{index}/ai-query`. Null when the
+                      dashboard has the widget already: read its rows by the widget ID.
             removed:
               type: array
               items:

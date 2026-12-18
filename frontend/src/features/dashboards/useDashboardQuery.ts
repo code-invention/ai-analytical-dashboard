@@ -40,7 +40,9 @@ export const toGlobalFilters = (filters: DashboardFilters) => ({
 });
 
 // One batched POST for all widgets; empty filter fields are left out of the body.
-export function useDashboardQuery(dashboardId: string, widgets: DashboardWidget[], filters: DashboardFilters) {
+// A widget on an AI query is not in the batch: it has its own request (AiQueryWidget).
+export function useDashboardQuery(dashboardId: string, all: DashboardWidget[], filters: DashboardFilters) {
+  const widgets = all.filter((w) => !w.spec.query.ai_query);
   return useQuery({
     queryKey: ['dashboards', dashboardId, 'data', widgets.map((w) => [w.id, w.spec.query]), filters],
     enabled: widgets.length > 0,

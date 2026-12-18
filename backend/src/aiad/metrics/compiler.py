@@ -268,6 +268,9 @@ def compile_query(
 ) -> Compiled:
     """`dataset_columns` is the mapping of the dataset of a dataset query, read by the caller."""
     g = global_filters or GlobalFilters()
+    if query.ai_query:
+        # Its SQL is with the widget row; only the AI-query endpoints run it (as aiad_ai).
+        raise CompileError("an AI query does not compile; it has its own endpoint")
     if query.metric is None:
         return _compile_dataset(query, tenant_id, g, dataset_columns)
     if query.metric in DEFERRED:

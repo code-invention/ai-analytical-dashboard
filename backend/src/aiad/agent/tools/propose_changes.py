@@ -19,6 +19,7 @@ from langgraph.types import interrupt
 from pydantic import ValidationError
 
 from aiad.dashboards.changeset import (
+    MAX_AI_QUERIES,
     ChangeSet,
     Current,
     UnknownWidgetError,
@@ -44,6 +45,10 @@ ENDED = (
 )
 APPLIED = "The user applied this proposal. The dashboard has these changes now."
 DISCARDED = "The user discarded this proposal. Nothing changed."
+TOO_MANY_AI_QUERIES = (
+    f"A dashboard holds at most {MAX_AI_QUERIES} widgets on an AI query. Use a metric where one"
+    " fits, or remove such a widget in the same change set."
+)
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,9 @@ BoardLoader = Callable[[UUID], Awaitable[Board | None]]
 DecidedCheck = Callable[[UUID], Awaitable[bool]]
 # The decision on a proposal: "approved" or "rejected"; None while nobody decided it.
 DecisionLookup = Callable[[UUID], Awaitable[str | None]]
+# Why the SQL cannot be the AI query of a widget of the given type; None when it can. It runs
+# the query one time with the access of the user.
+SqlProblem = Callable[[str, str], Awaitable[str | None]]
 
 
 def proposal_id(tool_call_id: str, changes: ChangeSet) -> UUID:
@@ -137,8 +145,19 @@ def _query_problems(changes: ChangeSet) -> list[str]:
     return problems
 
 
+async def _sql_problems(changes: ChangeSet, sql_problem: SqlProblem) -> list[str]:
+    """The AI queries that the SQL checks or the database refuse, one text for each."""
+    problems: list[str] = []
+    for index, step in enumerate(changes.steps):
+        if step.op not in ("add", "change") or step.sql is None:
+            continue
+        if (found := await sql_problem(step.sql, step.spec.type)) is not None:
+            problems.append(f"steps.{index}.sql: {found}")
+    return problems
+
+
 def make_propose_changes(
-    *, user_id: str, load_board: BoardLoader, is_decided: DecidedCheck
+    *, user_id: str, load_board: BoardLoader, is_decided: DecidedCheck, sql_problem: SqlProblem
 ) -> BaseTool:
     @tool
     async def propose_changes(
@@ -168,6 +187,14 @@ def make_propose_changes(
         dashboard. For an uploaded dataset use "query": {"dataset": "<dataset ID>"} alone. The
         grid has 12 columns; added widgets fill rows in the order of the steps. Keep the layout
         of a widget that you change, unless the user asks for another size.
+
+        When no metric gives the figure, a widget can use an AI query: set "query":
+        {"ai_query": true} alone in the spec, and add "sql": "<one SELECT on the curated views>"
+        to its add or change step. Test the SELECT with run_curated_sql first. A kpi needs one
+        row with one number column. A line or bar needs a label column, then one number column
+        for each series. A table takes any columns. Such a widget shows at most 500 rows, the
+        filters of the dashboard do not change it, and it has the mark "AI query, not an
+        approved metric". A dashboard holds at most 6 of them. Use a metric when one fits.
         """
         if _turn_has_proposal(state["messages"], tool_call_id):
             raise ToolException(ONE_PER_TURN)
@@ -197,9 +224,13 @@ def make_propose_changes(
                     raise ToolException(UNKNOWN_DASHBOARD)
                 board = found
             try:
-                plan(board.widgets, changes)
+                planned = plan(board.widgets, changes)
             except UnknownWidgetError as error:
                 raise ToolException(f"Unknown widget: {error}.") from error
+            if sum(w.sql is not None for w in planned.widgets) > MAX_AI_QUERIES:
+                raise ToolException(TOO_MANY_AI_QUERIES)
+            if refused := await _sql_problems(changes, sql_problem):
+                raise ToolException(f"Invalid change set: {'; '.join(refused)}")
             base = state_hash(board.widgets)
             targets = {str(step.widget_id) for step in changes.steps if step.op != "add"}
             proposal = {
