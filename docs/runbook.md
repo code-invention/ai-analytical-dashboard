@@ -158,6 +158,17 @@ If Dev does not run the tip of `development` after a deploy (the deploy summary 
 
 To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.
 
+## Database downgrade below 0065 or 0064
+
+A downgrade of these two migrations deletes rows, because the code of before cannot read them.
+
+- The downgrade of 0065 deletes each widget on an AI query (the `app.widget` rows with `ai_sql`).
+- The downgrade of 0064 deletes each change-set proposal (the `app.widget_proposal` rows with `changes`). The decisions stay in the audit log.
+
+Before a downgrade below 0065, make a backup of the two tables, for example with `pg_dump --data-only -t app.widget -t app.widget_proposal`.
+
+The upgrade to 0064 closes each pending proposal of the kind before (one widget) as rejected. It writes one audit row for each: "proposal <id> closed by migration 0064". Nobody can decide such a proposal after the upgrade, so the user asks the AI again.
+
 ## Image scan (AIAD-278)
 
 The `scan` job runs between `build` and `deploy` in `deploy-dev` and `promote-staging`. It scans the `web` and `api` images that the run built. It scans by digest, not by tag. It runs Grype and checks the report with the gate step.

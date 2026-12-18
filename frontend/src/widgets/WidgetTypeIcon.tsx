@@ -1,10 +1,12 @@
-import { ChartBarDecreasing, ChartLine, Hash, Table2, type LucideIcon } from 'lucide-react';
+import { ChartArea, ChartBarDecreasing, ChartLine, ChartPie, Hash, Table2, type LucideIcon } from 'lucide-react';
 import type { WidgetSpec } from '@/generated/widget-spec';
 
 const ICONS: Record<WidgetSpec['type'], LucideIcon> = {
   kpi: Hash,
   bar: ChartBarDecreasing,
   line: ChartLine,
+  area: ChartArea,
+  donut: ChartPie,
   table: Table2,
 };
 

@@ -483,9 +483,15 @@ PRD feature 4.5. Priority: Must. Show live KPIs on HubSpot-style dashboards buil
 
 **Acceptance criteria**
 
-- Given a valid widget spec of type KPI tile, line chart, bar chart or table, when the dashboard or the chat renders it, then both show the same result.
+- Given a valid widget spec of type KPI tile, line chart, area chart, bar chart, donut chart or table, when the dashboard or the chat renders it, then both show the same result.
 - Given an invalid widget spec, when someone saves it, then AIAD rejects it with a validation error and saves nothing.
 - Given a widget on a dashboard, when new data arrives from a sync, then the widget shows the new values on the next load or refresh without a change to the widget.
+- Given a bar chart with two or more series, when its spec sets `options.stacked` or `options.horizontal` to true, then the bars are stacked, horizontal, or both. A value that is not true or false is a validation error.
+- Given an area chart with two or more series, when it renders, then the series show as one stack.
+- Given a donut chart, when it renders, then it shows at most 6 parts, the smallest parts show as one part "Other", and the total is in the centre.
+- Given a donut chart that the AI proposes or shows on a metric, when the metric is a ratio or the query does not have exactly one dimension, then the AI tool refuses it, because the values are not parts of one total.
+
+**Notes:** Area chart, donut chart and the two bar options (Tech Lead, 2026-12-18, PR #445). Only the AI chat builds an area chart or a donut chart. The custom widget form keeps the KPI tile, the line chart, the bar chart and the table. A donut chart has no drill-down.
 
 ### REQ-025: Sort, filter, group, page and export table widgets
 
@@ -720,13 +726,18 @@ PRD feature 4.7. Priority: Should. Let the AI propose new or changed widgets tha
 ### REQ-042: Preview AI-proposed widgets in the chat
 
 - **Tracker:** AIAD-54 · **Priority:** Should · **PRD:** 4.7 · **Labels:** ai, frontend
-- **Story:** As a Management user, I want the AI to propose a new or changed widget as a preview in the chat, so that I can see the result before it changes my dashboard.
+- **Story:** As a Management user, I want the AI to propose a new dashboard or changes to a dashboard as a preview, so that I can see the result before it changes my dashboard.
 
 **Acceptance criteria**
 
-- Given a request for a new widget, when the agent calls `propose_widget`, then the chat shows a preview rendered from a valid widget spec.
-- Given a request to change an existing widget, when the agent proposes the change, then the chat shows the current and the proposed widget.
-- Given a proposal, when it is shown, then AIAD has written nothing to the `app` schema.
+- Given a request to build or change a dashboard, when the agent calls `propose_changes`, then the chat shows a card with the steps of one change set: add, change, remove or move a widget, on one of my own dashboards or on a new dashboard. A change set has 1 to 12 steps.
+- Given a change set with one step that adds a widget, when the card is shown, then it shows the widget rendered from a valid widget spec.
+- Given a change set with one step that changes a widget, when the card is shown, then it shows the current and the proposed widget.
+- Given a change set with several steps, when I open its preview, then a page shows the dashboard as it will be after Apply, with live data and a mark on each new, changed and moved widget, and it lists the widgets that Apply removes. The page is read-only.
+- Given a proposal or its preview, when it is shown, then AIAD has changed no dashboard and no widget.
+- Given a figure that no approved metric gives, when the agent proposes a widget on its own read-only query, then the widget shows the mark "AI query, not an approved metric" and the query, on the card, in the preview and on the dashboard.
+
+**Notes:** Change sets, the preview page and widgets on an AI query (Tech Lead, 2026-12-18, PR #445). The Tech Lead decided: no chat panel on the dashboard page; a preview first, then Apply; a widget on an AI query is allowed when it shows the mark. The tool `propose_changes` replaces `propose_widget`.
 
 ### REQ-043: Apply AI widgets only after user approval
 
@@ -735,10 +746,15 @@ PRD feature 4.7. Priority: Should. Let the AI propose new or changed widgets tha
 
 **Acceptance criteria**
 
-- Given a preview, when I approve it, then `apply_widget` writes the widget to the `app` schema and it appears on the dashboard.
-- Given a preview, when I reject it, then nothing changes.
-- Given a call to `apply_widget` without a matching approval by the user, when the server receives it, then the server rejects it.
-- Given an approval or a rejection, when it happens, then the audit log records it.
+- Given a preview, when I apply it, then the server writes every step of the change set or nothing, and the dashboard shows the result.
+- Given a preview, when I discard it, then nothing changes.
+- Given an Apply without a matching approval by the user who got the proposal, when the server receives it, then the server rejects it.
+- Given a dashboard that changed after the preview, when I apply the preview, then the server refuses and writes nothing.
+- Given a widget on an AI query, when the agent proposes it, when I apply it and at each run, then its SQL passes the checks of `run_curated_sql` and runs read-only with the role and the tenant of the user who looks at the widget. The browser cannot set or change the SQL. A dashboard holds at most 6 such widgets.
+- Given a chart in a chat answer, when I select "Add to dashboard" and a dashboard, then this action is my approval: the server adds the chart from its own record of the answer to that dashboard, with no proposal. The request names the chart only, never a spec or SQL.
+- Given an approval, a rejection or an add of a chart, when it happens, then the audit log records it.
+
+**Notes:** Change sets, widgets on an AI query and "Add to dashboard" (Tech Lead, 2026-12-18, PR #445). The server-side apply replaces the name `apply_widget`; it was never a tool of the model (ADR-006).
 
 ## Epic: Extended sources: Claude and GitHub (AIAD-8)
 

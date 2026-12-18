@@ -137,6 +137,10 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
   );
 }
 
+// The forms that this form offers. An area chart and a donut need data of a fixed shape:
+// only the AI chat builds them, with a check of the data.
+const FORM_TYPES = ['kpi', 'line', 'bar', 'table'] as const;
+
 function CustomWidgetForm({ dashboardId, onClose, onSwitch }: ViewProps) {
   const add = useAddWidget(dashboardId);
   const [title, setTitle] = useState('');
@@ -193,9 +197,9 @@ function CustomWidgetForm({ dashboardId, onClose, onSwitch }: ViewProps) {
       <label className="block">
         {s.widgetTypeLabel}
         <select value={type} onChange={(e) => setType(e.target.value as WidgetSpec['type'])} className={field}>
-          {Object.entries(s.types).map(([value, label]) => (
+          {FORM_TYPES.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {s.types[value]}
             </option>
           ))}
         </select>

@@ -26,8 +26,8 @@ const BAR_WIDTHS = ['w-11/12', 'w-9/12', 'w-8/12', 'w-6/12', 'w-5/12', 'w-3/12']
 // The widths of the name lines of a table skeleton: uneven, like real names.
 const NAME_WIDTHS = ['w-40', 'w-28', 'w-36', 'w-24', 'w-32'];
 
-// A skeleton of the widget type: a figure, a ranked chart or a table.
-export function LoadingWidget({ type }: { type: 'kpi' | 'line' | 'bar' | 'table' }) {
+// A skeleton of the widget type: a figure, a ranked chart, a table or a plot area.
+export function LoadingWidget({ type }: { type: 'kpi' | 'line' | 'bar' | 'table' | 'area' | 'donut' }) {
   return (
     <div aria-busy="true" role="status">
       <span className="sr-only">{s.loading}</span>
