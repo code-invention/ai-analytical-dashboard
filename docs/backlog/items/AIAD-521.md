@@ -40,3 +40,5 @@ The Tech Lead built this directly with the main session on 2026-12-18, without t
 - 2026-12-18 (orchestrator): created
 - 2026-12-18 (orchestrator): backlog -> in_progress
 - 2026-12-18 (orchestrator): in_progress -> in_review
+- 2026-12-18 (orchestrator): Review round 1 on PR #445 (REQUEST_CHANGES on 66978888): findings 5 to 10 fixed, two browser tests fixed, documents updated; ADR amendments in PR #446 (Tech Lead merges). Waiting for the Tech Lead: the sbom exception for the orjson advisory, the rule for Add to dashboard, the branch name and the PR size.
+- 2026-12-18 (orchestrator): Review round 2 on PR #445 (REQUEST_CHANGES on 960926c7): the code findings of round 1 are closed. Minor finding fixed: the donut centre text and the name gap of the bar charts take their values from the theme module. Two blockers stay with the Tech Lead: the sbom check is red on the orjson advisory (no fixed version exists), and PR #446 with the ADR amendments must merge first.

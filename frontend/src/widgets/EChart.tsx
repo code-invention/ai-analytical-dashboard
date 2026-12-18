@@ -52,6 +52,8 @@ const DONUT_NARROW = 520;
 const DONUT_LEGEND_ROW = 24;
 // The width of the names of a horizontal bar chart with two or more series: as in a ranked list.
 const NAME_WIDTH = 176;
+// The space between a name and the start of its bar.
+const NAME_GAP = 16;
 // Dimensions that name a thing, not a point in time: their bars sort by value, largest first.
 const RANKED_DIMENSIONS = new Set(['team', 'person', 'project', 'client']);
 
@@ -176,7 +178,7 @@ function rankedOption(data: QueryResult, base: echarts.EChartsCoreOption, clicka
           ...text.rowLabel,
           align: 'left',
           margin: RANK_NAME_WIDTH,
-          width: RANK_NAME_WIDTH - 16,
+          width: RANK_NAME_WIDTH - NAME_GAP,
           overflow: 'truncate',
         },
       },
@@ -267,7 +269,7 @@ function plotOption(
           xAxis: values,
           // The first row of the result is the top bar. The tooltip shows the full name of a shortened one.
           // A name is body text, as in a ranked list, not an axis figure.
-          yAxis: { ...names, inverse: true, axisLabel: { ...text.rowLabel, width: NAME_WIDTH - 16, overflow: 'truncate' } },
+          yAxis: { ...names, inverse: true, axisLabel: { ...text.rowLabel, width: NAME_WIDTH - NAME_GAP, overflow: 'truncate' } },
         }
       : {
           xAxis: {
@@ -343,8 +345,8 @@ function donutOption(data: QueryResult, base: echarts.EChartsCoreOption): echart
     position: 'center',
     formatter: `{total|${(Math.abs(total) >= 10_000 ? compact : full).format(total)}}\n{name|Total}`,
     rich: {
-      total: { ...text.rowLabel, fontSize: 20, fontWeight: 600, lineHeight: 26 },
-      name: { ...text.xAxis.axisLabel, lineHeight: 16 },
+      total: text.centreValue,
+      name: text.centreLabel,
     },
   };
   return {
