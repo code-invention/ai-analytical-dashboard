@@ -32,6 +32,7 @@ class InvalidInputError(Exception):
 
 
 NO_AI_QUERY = "A widget on an AI query comes only from an approved AI proposal."
+AI_QUERY_TYPE = "A widget on an AI query keeps its type. Ask the AI for a new widget."
 
 
 @dataclass(frozen=True)
@@ -104,10 +105,23 @@ async def _find(session: AsyncSession, who: Caller, dashboard_id: UUID) -> Any:
     return row
 
 
-async def _owned(session: AsyncSession, who: Caller, dashboard_id: UUID) -> Any:
+async def _owned(
+    session: AsyncSession, who: Caller, dashboard_id: UUID, *, lock: bool = False
+) -> Any:
     row = await _find(session, who, dashboard_id)
     if not row.own:
         raise ReadOnlyError
+    if lock:
+        # Every write to the widgets of a dashboard holds its row first, until the
+        # transaction ends. A check and the write after it then see the same widgets:
+        # no other write lands between them (REQ-043). NO KEY: a new row that only points
+        # at the dashboard, such as a share or a proposal, does not wait.
+        held = await session.execute(
+            text("SELECT 1 FROM app.dashboard WHERE id = :id FOR NO KEY UPDATE"),
+            {"id": dashboard_id},
+        )
+        if held.one_or_none() is None:  # deleted after the read above
+            raise NotFoundError
     return row
 
 
@@ -132,6 +146,12 @@ async def own_widgets(
     row = await _owned(session, who, dashboard_id)
     widgets = (await session.execute(_WIDGETS, {"id": dashboard_id})).all()
     return row.title, list(widgets)
+
+
+async def hold(session: AsyncSession, who: Caller, dashboard_id: UUID) -> None:
+    """Hold an own dashboard until the transaction ends: no other request writes its
+    widgets before then. Call it before a check that a later write depends on."""
+    await _owned(session, who, dashboard_id, lock=True)
 
 
 async def create(session: AsyncSession, who: Caller, title: str) -> dict[str, Any]:
@@ -169,7 +189,7 @@ async def add_widget(
     created_by: str = "user",
     sql: str | None = None,
 ) -> dict[str, Any]:
-    await _owned(session, who, dashboard_id)
+    await _owned(session, who, dashboard_id, lock=True)
     if (sql is not None) != (spec.query.ai_query is True):
         raise InvalidInputError(NO_AI_QUERY)
     # A new widget goes below the existing ones in the 12-column grid.
@@ -193,14 +213,23 @@ async def add_widget(
 
 
 async def _owned_widget(session: AsyncSession, who: Caller, widget_id: UUID) -> Any:
+    """The widget (its SQL and its type) for a write, with its dashboard held."""
+    found = await session.execute(
+        text("SELECT dashboard_id FROM app.widget WHERE id = :id"), {"id": widget_id}
+    )
+    dashboard_id = found.scalar_one_or_none()
+    if dashboard_id is None:
+        raise NotFoundError
+    await _owned(session, who, dashboard_id, lock=True)
+    # Read the widget after the lock: a write that held the dashboard can have changed it.
     row = (
         await session.execute(
-            text("SELECT dashboard_id, ai_sql FROM app.widget WHERE id = :id"), {"id": widget_id}
+            text("SELECT ai_sql, spec->>'type' AS kind FROM app.widget WHERE id = :id"),
+            {"id": widget_id},
         )
     ).one_or_none()
     if row is None:
         raise NotFoundError
-    await _owned(session, who, row.dashboard_id)
     return row
 
 
@@ -219,6 +248,9 @@ async def replace_widget(
     kept = (sql or row.ai_sql) if marked else None
     if (sql is not None and not marked) or (marked and kept is None):
         raise InvalidInputError(NO_AI_QUERY)
+    if marked and sql is None and spec.type != row.kind:
+        # The kept SQL passed the shape check for its own type only.
+        raise InvalidInputError(AI_QUERY_TYPE)
     result = await session.execute(
         text(
             "UPDATE app.widget SET spec = CAST(:spec AS jsonb), updated_at = now(),"
@@ -247,7 +279,7 @@ async def save_layout(
     session: AsyncSession, who: Caller, dashboard_id: UUID, items: list[LayoutItem]
 ) -> None:
     """Move and resize widgets. Width and height live in the spec, so they stay valid."""
-    await _owned(session, who, dashboard_id)
+    await _owned(session, who, dashboard_id, lock=True)
     ids = [item.widget_id for item in items]
     if len(set(ids)) != len(ids):
         raise InvalidInputError("A widget appears twice in the layout.")

@@ -7,13 +7,14 @@ who looks at the widget. All data here is synthetic.
 from typing import Any
 
 import pytest
+import structlog
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 from aiad.dashboards import ai_query
 from aiad.dashboards.apply import BAD_SQL
-from aiad.dashboards.service import NO_AI_QUERY
+from aiad.dashboards.service import AI_QUERY_TYPE, NO_AI_QUERY
 from api.test_approvals import (
     _approve,
     _chat,
@@ -228,11 +229,14 @@ async def test_req043_the_browser_cannot_set_the_sql_of_a_widget(db: str) -> Non
             "/api/query", json={"items": [{"widgetId": "w", "query": {"ai_query": True}}]}
         )
         renamed = await http.put(f"/api/widgets/{ai['id']}", json={**AI_SPEC, "title": "Renamed"})
+        # The saved SQL passed the shape check for a bar only.
+        retyped = await http.put(f"/api/widgets/{ai['id']}", json={**AI_SPEC, "type": "kpi"})
         still = await http.get(_rows(ai["id"]))
 
     assert (added.status_code, added.json()["detail"]) == (422, NO_AI_QUERY)
     assert (with_sql.status_code, turned.status_code, batch.status_code) == (422, 422, 422)
     assert (renamed.status_code, renamed.json()["sql"]) == (200, SQL)
+    assert (retyped.status_code, retyped.json()["detail"]) == (422, AI_QUERY_TYPE)
     assert still.json()["rows"] == ROWS
     assert len(_query(db, "SELECT 1 FROM app.widget")) == 2
 
@@ -287,11 +291,16 @@ async def test_req043_a_change_step_gives_the_widget_new_sql(db: str) -> None:  
 
 @pytest.mark.req("REQ-037")
 @pytest.mark.parametrize(
-    ("sql", "status", "detail"),
+    ("sql", "status", "detail", "logged"),
     [
-        ("SELECT no_such_column FROM v_pipeline", 422, "The database rejected the query"),
-        ("SELECT stage, 1 AS salary FROM v_pipeline", 422, "is not allowed"),
-        ("SELECT count(*) FROM generate_series(1, 200000000) AS n", 504, "time limit"),
+        (
+            "SELECT no_such_column FROM v_pipeline",
+            422,
+            "The database rejected the query",
+            ["UndefinedColumn"],
+        ),
+        ("SELECT stage, 1 AS salary FROM v_pipeline", 422, "is not allowed", []),
+        ("SELECT count(*) FROM generate_series(1, 200000000) AS n", 504, "time limit", []),
     ],
     ids=["the view changed", "the rules changed", "too slow"],
 )
@@ -301,17 +310,24 @@ async def test_req037_a_saved_query_that_fails_gives_a_plain_error(
     sql: str,
     status: int,
     detail: str,
+    logged: list[str],
 ) -> None:
     board = await _applied(db)
     # Saved SQL that was good at Apply and is not good now.
     _execute(db, "UPDATE app.widget SET ai_sql = :saved", saved=sql)
     monkeypatch.setenv("AI_SQL_TIMEOUT_MS", "200")
     async with client_as(db, OWNER) as http:
-        response = await http.get(_rows(board["widgets"][0]["id"]))
+        # Inside the client: the start of the app sets up the logging again.
+        with structlog.testing.capture_logs() as logs:
+            response = await http.get(_rows(board["widgets"][0]["id"]))
 
     assert response.status_code == status
     assert detail in response.json()["detail"]
     assert "no_such_column" not in response.text  # the database text stays on the server
+    # An operator finds a database error by its class; the log has no SQL and no row.
+    failed = [entry for entry in logs if entry["event"] == "ai_query_failed"]
+    assert [entry["error_type"] for entry in failed] == logged
+    assert "no_such_column" not in str(logs)
 
 
 @pytest.mark.req("REQ-037")

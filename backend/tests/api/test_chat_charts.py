@@ -4,6 +4,7 @@ The AI shows a chart with show_chart. The Chat page names the chart by session a
 spec and the SQL stay on the server. All data here is synthetic.
 """
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -49,6 +50,11 @@ LINE: dict[str, Any] = {
 }
 ANSWER = AIMessage("Here it is.")
 AI_KPI = json.dumps({**AI_SPEC, "type": "kpi", "title": "Synthetic count"})
+# A saved widget on an AI query, written past the API.
+AI_WIDGET = (
+    "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, ai_sql)"
+    " VALUES (:t, :d, CAST(:spec AS jsonb), 0, 0, 'SELECT 1 AS n')"
+)
 
 
 def show(spec: dict[str, Any], sql: str | None = None) -> AIMessage:
@@ -256,14 +262,7 @@ async def test_req043_a_full_dashboard_takes_no_more_chart_on_an_ai_query(
     async with answered(db, show(AI_SPEC, SQL), show(LINE)) as (http, session_id, _):
         board = (await http.post("/api/dashboards", json={"title": "Synthetic board"})).json()
         for _n in range(MAX_AI_QUERIES):
-            _execute(
-                db,
-                "INSERT INTO app.widget (tenant_id, dashboard_id, spec, x, y, ai_sql)"
-                " VALUES (:t, :d, CAST(:spec AS jsonb), 0, 0, 'SELECT 1 AS n')",
-                t=T,
-                d=UUID(board["id"]),
-                spec=AI_KPI,
-            )
+            _execute(db, AI_WIDGET, t=T, d=UUID(board["id"]), spec=AI_KPI)
         target = {"dashboardId": board["id"]}
         full = await http.post(f"{_chart(session_id)}/add", json=target)
         metric = await http.post(f"{_chart(session_id, 'c1')}/add", json=target)
@@ -271,6 +270,36 @@ async def test_req043_a_full_dashboard_takes_no_more_chart_on_an_ai_query(
     assert (full.status_code, full.json()["detail"]) == (422, TOO_MANY_AI_QUERIES)
     assert metric.status_code == 201
     assert _query(db, "SELECT count(*) FROM app.widget") == [(MAX_AI_QUERIES + 1,)]
+
+
+@pytest.mark.req("REQ-043")
+async def test_req043_add_waits_for_an_open_write_and_counts_the_ai_queries_after_it(
+    db: str,  # noqa: F811
+    deals: None,  # noqa: F811
+) -> None:
+    """Without the hold on the dashboard, two adds at the same time both count one free
+    place and both write."""
+    engine = create_engine(db)
+    async with answered(db, show(AI_SPEC, SQL)) as (http, session_id, _):
+        board = (await http.post("/api/dashboards", json={"title": "Synthetic board"})).json()
+        widget = {"t": T, "d": UUID(board["id"]), "spec": AI_KPI}
+        for _n in range(MAX_AI_QUERIES - 1):
+            _execute(db, AI_WIDGET, **widget)
+        with engine.begin() as other:
+            # Another add holds the dashboard and writes the last widget that fits.
+            other.execute(text("SELECT 1 FROM app.dashboard FOR NO KEY UPDATE"))
+            adding = asyncio.create_task(
+                http.post(f"{_chart(session_id)}/add", json={"dashboardId": board["id"]})
+            )
+            await asyncio.sleep(0.5)
+            waited = not adding.done()
+            other.execute(text(AI_WIDGET), widget)
+        full = await adding
+    engine.dispose()
+
+    assert waited
+    assert (full.status_code, full.json()["detail"]) == (422, TOO_MANY_AI_QUERIES)
+    assert _query(db, "SELECT count(*) FROM app.widget") == [(MAX_AI_QUERIES,)]
 
 
 @pytest.mark.req("REQ-035")

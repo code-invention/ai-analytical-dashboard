@@ -147,7 +147,9 @@ describe('chart in a chat answer', () => {
     const status = await screen.findByText('Added to Sales board.');
     expect(within(status.closest('p')!).getByRole('link', { name: 'Open dashboard' })).toHaveAttribute('href', '/dashboards/d3');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to dashboard' })).toHaveFocus();
+    // One add for each chart here: the button is off, and the focus goes to the way on.
+    expect(screen.getByRole('button', { name: 'Add to dashboard' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Open dashboard' })).toHaveFocus();
     const [add] = posted(calls);
     expect(add!.path).toBe(`${ADD}/c1/add`);
     expect(JSON.parse(add!.body!)).toEqual({ dashboardId: 'd3' }); // no spec and no SQL

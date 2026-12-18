@@ -49,6 +49,9 @@ async def add_to_dashboard(
         if dashboard_id is None:
             dashboard_id = UUID((await service.create(session, who, title or ""))["id"])
         elif chart.sql is not None:
+            # Hold the dashboard before the count: no other add lands between the count
+            # and the write.
+            await service.hold(session, who, dashboard_id)
             _, rows = await service.own_widgets(session, who, dashboard_id)
             if sum(row.ai_sql is not None for row in rows) >= MAX_AI_QUERIES:
                 raise InvalidInputError(TOO_MANY_AI_QUERIES)

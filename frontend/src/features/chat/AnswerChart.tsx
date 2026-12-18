@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { LayoutDashboard } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '@/api/client';
 import { Alert } from '@/components/ui/alert';
@@ -160,6 +160,12 @@ function AddDialog({ chart, onClose, onAdded }: { chart: Chart; onClose: () => v
 function Shown({ chart }: { chart: Chart }) {
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<Added | null>(null);
+  const openLink = useRef<HTMLAnchorElement>(null);
+  // One add for each chart here: a second click would add the same widget again. The button
+  // is then off and cannot take the focus back from the dialog, so the link takes it.
+  useEffect(() => {
+    if (added) openLink.current?.focus();
+  }, [added]);
 
   return (
     // No frame of its own: the widget brings its card, and the button stays close to it.
@@ -175,7 +181,7 @@ function Shown({ chart }: { chart: Chart }) {
           <ChatWidget spec={chart.spec} />
         )}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          <Button type="button" variant="secondary" size="sm" disabled={added !== null} onClick={() => setOpen(true)}>
             <LayoutDashboard aria-hidden="true" className="size-4" strokeWidth={1.75} />
             {s.addToDashboard}
           </Button>
@@ -183,6 +189,7 @@ function Shown({ chart }: { chart: Chart }) {
             <p role="status" className="flex flex-wrap items-center gap-x-2 text-body text-text-secondary">
               {s.added(added.title)}
               <Link
+                ref={openLink}
                 to="/dashboards/$id"
                 params={{ id: added.id }}
                 className="inline-flex min-h-6 items-center rounded-xs text-label text-text-link hover:underline"

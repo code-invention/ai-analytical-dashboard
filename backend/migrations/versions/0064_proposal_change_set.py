@@ -4,6 +4,9 @@ A proposal now holds `changes` (the steps) and `base_hash` (the state of the das
 user saw in the preview). Rows from before keep `spec`. A proposal for a new dashboard has no
 dashboard until the approval creates it; the approval then writes `dashboard_id`.
 
+A proposal from before that is still pending can no longer be decided: the tool that waits for
+it is gone. The upgrade closes it as rejected, with an audit row, so it does not stay open.
+
 Revision ID: 0064
 Revises: 0063
 """
@@ -35,6 +38,17 @@ def upgrade() -> None:
     )
     op.execute(f"GRANT INSERT (changes, base_hash) ON {_T} TO aiad_app")
     op.execute(f"GRANT UPDATE (dashboard_id) ON {_T} TO aiad_app")
+    # The owner role writes here; the rows of every tenant are in scope.
+    old_pending = "status = 'pending' AND changes IS NULL"
+    op.execute(
+        "INSERT INTO app.audit_event (tenant_id, user_id, step_type, tool_name, input_summary,"  # noqa: S608
+        " status) SELECT tenant_id, user_id::text, 'approval', 'propose_widget',"
+        f" 'proposal ' || id || ' closed by migration 0064', 'ok' FROM {_T}"
+        f" WHERE {old_pending}"
+    )
+    op.execute(
+        f"UPDATE {_T} SET status = 'rejected', decided_at = now() WHERE {old_pending}"  # noqa: S608
+    )
 
 
 def downgrade() -> None:

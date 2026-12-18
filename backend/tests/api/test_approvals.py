@@ -509,6 +509,36 @@ async def test_req043_two_concurrent_approvals_apply_one_widget(db: str) -> None
 
 
 @pytest.mark.req("REQ-043")
+async def test_req043_apply_waits_for_an_open_write_and_refuses_the_changed_dashboard(
+    db: str,  # noqa: F811
+) -> None:
+    """Without the hold on the dashboard, Apply reads the widgets before the other write
+    commits, passes the check against the preview, and saves a dashboard that the user did
+    not see."""
+    saver = InMemorySaver()
+    _, widget = await _propose_change(db, saver)
+    engine = create_engine(db)
+    async with chat_as(db, OWNER, idle(db, saver)) as http:
+        item = await _pending(http)
+        with engine.begin() as other:
+            # Another write holds the dashboard, as each widget write of the API does.
+            other.execute(text("SELECT 1 FROM app.dashboard FOR NO KEY UPDATE"))
+            approval = asyncio.create_task(_approve(http, item))
+            await asyncio.sleep(0.5)
+            waited = not approval.done()
+            other.execute(
+                text("UPDATE app.widget SET x = 3 WHERE id = :id"), {"id": UUID(widget["id"])}
+            )
+        response = await approval
+    engine.dispose()
+
+    assert waited
+    assert (response.status_code, response.json()["detail"]) == (409, STALE)
+    assert _query(db, "SELECT x, spec->>'title' FROM app.widget") == [(3, "Synthetic hours")]
+    assert [r[0] for r in _query(db, "SELECT status FROM app.widget_proposal")] == ["pending"]
+
+
+@pytest.mark.req("REQ-043")
 async def test_req043_approving_a_change_replaces_the_widget_as_ai_approved(
     db: str,  # noqa: F811
 ) -> None:

@@ -210,6 +210,10 @@ def _pending_own(who: Caller, row: Any) -> None:
 
 async def _write(session: AsyncSession, who: Caller, row: Any, changes: ChangeSet) -> UUID:
     """Write every step of the change set; the caller's savepoint undoes all of it on a refusal."""
+    if changes.dashboard_id is not None:
+        # Hold the dashboard before the check against the preview: no other write lands
+        # between that check and the last step.
+        await service.hold(session, who, changes.dashboard_id)
     result = await _planned(session, who, changes, row.base_hash)
     for step in changes.steps:
         if (sql := getattr(step, "sql", None)) is not None:
