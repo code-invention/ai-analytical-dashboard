@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { AnswerSources } from './AnswerSources';
 import { ChatWidget } from './ChatWidget';
 import { Markdown } from './Markdown';
-import { asProposal, ProposalCard } from './ProposalCard';
+import { asProposal } from './proposal';
+import { ProposalCard } from './ProposalCard';
 import { chatStrings as s } from './strings';
 import type { ChatMessage } from './useChatStream';
 
@@ -37,7 +38,16 @@ function Steps({ steps }: { steps: string[] }) {
   );
 }
 
-export function MessageItem({ message, busy }: { message: ChatMessage; busy: boolean }) {
+// `superseded`: the user sent a later message, which ends a proposal that nobody decided (REQ-042).
+export function MessageItem({
+  message,
+  busy,
+  superseded = false,
+}: {
+  message: ChatMessage;
+  busy: boolean;
+  superseded?: boolean;
+}) {
   if (message.role === 'user') {
     return (
       <li className="flex justify-end">
@@ -69,7 +79,7 @@ export function MessageItem({ message, busy }: { message: ChatMessage; busy: boo
       ))}
       {(message.proposals ?? []).map((raw, i) => {
         const proposal = asProposal(raw);
-        return proposal && <ProposalCard key={proposal.id + i} proposal={proposal} />;
+        return proposal && <ProposalCard key={proposal.id + i} proposal={proposal} superseded={superseded} />;
       })}
       {message.sources !== undefined && <AnswerSources sources={message.sources} />}
       {message.text && !busy && (

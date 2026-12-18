@@ -103,3 +103,26 @@ export const drillStrings = {
   valuesLabel: 'Show the records of a value',
   openClient: (label: string) => `Open Client 360 for ${label}`,
 };
+
+// Preview of a proposal of the AI: the dashboard as it will be, before anything is saved (REQ-042).
+export const previewStrings = {
+  badge: 'Preview',
+  bannerLabel: 'Preview',
+  bannerTitle: 'This is a preview. Nothing is saved yet.',
+  bannerNew: 'Apply creates this dashboard.',
+  apply: 'Apply to dashboard',
+  create: 'Create dashboard',
+  discard: 'Discard',
+  back: 'Back to chat',
+  removedTitle: 'Apply removes these widgets',
+  marks: { new: 'New', changed: 'Changed', moved: 'Moved' },
+  applied: 'Applied. The dashboard has the changes.',
+  discarded: 'Discarded. Nothing changed.',
+  loading: 'Loading the preview',
+  unavailableTitle: 'This preview is not available',
+  unavailableText:
+    'The proposal is closed, or the dashboard changed after the proposal. Go back to the chat and ask the AI for a new preview.',
+  failed: 'The decision could not be saved. Try again.',
+  closed:
+    'This proposal can no longer be applied: the dashboard changed after the preview, or the proposal is closed. Go back to the chat and ask the AI for a new preview.',
+};

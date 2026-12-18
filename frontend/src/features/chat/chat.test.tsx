@@ -383,6 +383,11 @@ describe('chat route search', () => {
     expect(validateChatSearch({ dashboardId: 'nope' })).toEqual({});
     expect(validateChatSearch({})).toEqual({});
   });
+
+  it('[REQ-040] keeps a UUID sessionId, so a link opens the conversation again', () => {
+    expect(validateChatSearch({ sessionId: ID, dashboardId: ID })).toEqual({ dashboardId: ID, sessionId: ID });
+    expect(validateChatSearch({ sessionId: '1 OR 1=1' })).toEqual({});
+  });
 });
 
 describe('chat page look', () => {

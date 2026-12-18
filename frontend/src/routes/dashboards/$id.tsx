@@ -39,7 +39,7 @@ export function updatedAgo(list: SourceFreshness[] | undefined, now = Date.now()
 }
 
 // A metric with a time axis follows the date filter: its KPI names the period that it covers.
-const followsPeriod = (metric?: string | null) => WIDGET_METRICS.some((m) => m.key === metric && m.compare);
+export const followsPeriod = (metric?: string | null) => WIDGET_METRICS.some((m) => m.key === metric && m.compare);
 
 // `clientFilter`: false on a dashboard that shows no client data, so the client filter does not show.
 // `pageCrumbs`: false on a page that the top bar already names in full (the Management Overview).
