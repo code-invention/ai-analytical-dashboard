@@ -58,7 +58,13 @@ test('[REQ-035] streams the answer text and a widget into the conversation', asy
       { event: 'token', text: '120 hours.' },
       {
         event: 'widget',
-        widget: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
+        // The chart of the tool show_chart: its ID, its conversation and its spec; no SQL for a metric.
+        widget: {
+          id: 'c0',
+          sessionId: 's1',
+          spec: { spec_version: 1, type: 'table', title: 'Hours by team', query: { metric: 'billable_hours' } },
+          sql: null,
+        },
       },
       { event: 'done' },
     ),
