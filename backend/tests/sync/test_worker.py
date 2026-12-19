@@ -375,7 +375,11 @@ async def test_req001_main_shuts_down_scheduler_and_disposes_both_engines(
     assert calls == ["start", "run", "shutdown wait=False", "dispose app", "dispose"]
     assert registries[0].name == "dispose app"  # the aiad_app engine reaches the registry
     # AIAD-196: the upload cleanup is queued daily at 03:00 Europe/Berlin
-    cleanup, retention = jobs
+    cleanup, retention, report = jobs
+    # AIAD-517: the account report is due each 6 hours, with a jitter and no fixed time of day
+    assert (report["func"], report["id"]) == (worker_module.enqueue_reports, "jira.report_accounts")
+    assert report["trigger"].interval == timedelta(hours=6)
+    assert report["trigger"].jitter == 1800
     assert cleanup["id"] == "uploads.cleanup"
     assert cleanup["func"].__name__ == "enqueue_cleanup"
     trigger = str(cleanup["trigger"])
