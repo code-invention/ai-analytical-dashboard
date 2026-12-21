@@ -3,10 +3,11 @@ key: AIAD-522
 type: bug
 title: "CI stops at the SBOM scan: a CRITICAL CVE in orjson 3.13.0 with no fixed
   version"
-status: in_progress
+status: in_review
 labels:
   - devops
   - risk:high
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/447
 ---
 Environment: CI (workflow `ci`, job `sbom`), each pull request and `development`; first seen on PR #445 on 2026-12-18, still red on `development` at commit `5e29f4aa` (2026-12-21)
 
@@ -30,3 +31,4 @@ Severity: major
 - 2026-12-21 (main-session): created
 - 2026-12-21 (main-session): backlog -> in_progress
 - 2026-12-21 (main-session): Tech Lead decision 2026-12-21: accept CVE-2026-120506 for orjson 3.13.0 in the SBOM scan and in the api image until 2027-01-15 (ADR-018). AIAD-523 removes the exception.
+- 2026-12-21 (main-session): in_progress -> in_review
