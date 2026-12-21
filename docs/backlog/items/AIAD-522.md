@@ -3,7 +3,7 @@ key: AIAD-522
 type: bug
 title: "CI stops at the SBOM scan: a CRITICAL CVE in orjson 3.13.0 with no fixed
   version"
-status: in_review
+status: done
 labels:
   - devops
   - risk:high
@@ -32,3 +32,5 @@ Severity: major
 - 2026-12-21 (main-session): backlog -> in_progress
 - 2026-12-21 (main-session): Tech Lead decision 2026-12-21: accept CVE-2026-120506 for orjson 3.13.0 in the SBOM scan and in the api image until 2027-01-15 (ADR-018). AIAD-523 removes the exception.
 - 2026-12-21 (main-session): in_progress -> in_review
+- 2026-12-21 (main-session): Close (#447): Bot APPROVE on efbdf6e6. The sbom job of the PR is green: Grype ignored 1 match and still lists the three other orjson findings (2 high, 1 medium). The Tech Lead merges in person (ADR-018 is in project/decisions/). After the merge: confirm the green ci run on development and the scan and deploy jobs of deploy-dev; if the image scan reports another ID for the finding, change the id of the allow-list entry.
+- 2026-12-21 (main-session): in_review -> done
