@@ -3,7 +3,7 @@ key: AIAD-521
 type: task
 title: "AI chat builds dashboards: change sets, AI-query widgets, charts in
   answers, new chart types"
-status: in_review
+status: done
 parent: AIAD-55
 labels:
   - ai
@@ -42,3 +42,5 @@ The Tech Lead built this directly with the main session on 2026-12-18, without t
 - 2026-12-18 (orchestrator): in_progress -> in_review
 - 2026-12-18 (orchestrator): Review round 1 on PR #445 (REQUEST_CHANGES on 66978888): findings 5 to 10 fixed, two browser tests fixed, documents updated; ADR amendments in PR #446 (Tech Lead merges). Waiting for the Tech Lead: the sbom exception for the orjson advisory, the rule for Add to dashboard, the branch name and the PR size.
 - 2026-12-18 (orchestrator): Review round 2 on PR #445 (REQUEST_CHANGES on 960926c7): the code findings of round 1 are closed. Minor finding fixed: the donut centre text and the name gap of the bar charts take their values from the theme module. Two blockers stay with the Tech Lead: the sbom check is red on the orjson advisory (no fixed version exists), and PR #446 with the ADR amendments must merge first.
+- 2026-12-21 (main-session): Close (#445): Bot APPROVE on 5239c7cd, all CI jobs green on that head. PR #446 (ADR amendments) and PR #447 (orjson exception, ADR-018) are merged by the Tech Lead and are in the branch. The non-blocking findings of the review are on AIAD-524. After the merge: confirm the Dev deploy (migrations 0064 and 0065) and the first run of the evaluation set with the prompt rules 13 and 14; the Tech Lead builds one dashboard from the chat with the real model.
+- 2026-12-21 (main-session): in_review -> done
