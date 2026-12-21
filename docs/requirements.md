@@ -754,7 +754,7 @@ PRD feature 4.7. Priority: Should. Let the AI propose new or changed widgets tha
 - Given a chart in a chat answer, when I select "Add to dashboard" and a dashboard, then this action is my approval: the server adds the chart from its own record of the answer to that dashboard, with no proposal. The request names the chart only, never a spec or SQL.
 - Given an approval, a rejection or an add of a chart, when it happens, then the audit log records it.
 
-**Notes:** Change sets, widgets on an AI query and "Add to dashboard" (Tech Lead, 2026-12-18, PR #445). The server-side apply replaces the name `apply_widget`; it was never a tool of the model (ADR-006).
+**Notes:** Change sets and widgets on an AI query (Tech Lead, 2026-12-18, PR #445). The rule for "Add to dashboard" (no proposal; the action of the user is the approval) is a proposal of the main session of 2026-12-18. The Tech Lead's merge of PR #446 accepts it (ADR-006, Amendment 2026-12-18). The server-side apply replaces the name `apply_widget`; it was never a tool of the model (ADR-006).
 
 ## Epic: Extended sources: Claude and GitHub (AIAD-8)
 
@@ -914,6 +914,8 @@ PRD feature 4.10. Priority: Must. Microsoft Entra ID login, roles per tenant, da
 - Given an AI question, when the agent answers, then the audit log has one entry for the question and one per tool call and query, each with user, tenant, time, tokens, cost and duration.
 - Given a failed or stopped answer, when it ends, then the audit log records it too.
 - Given the app and AI database roles, when they try to change or delete audit entries, then the database rejects it.
+
+**Notes:** A run of the saved AI query of a widget is a read of a dashboard, not an AI question, and it writes no audit row. This is a proposal of the main session of 2026-12-21. The Tech Lead's merge of PR #446 accepts it (ADR-012, Amendment 2026-12-18). The audit log records the tool call that wrote the SQL, and the Apply or the add of the chart (REQ-043).
 
 ### REQ-056: Review the audit log as an Admin
 
