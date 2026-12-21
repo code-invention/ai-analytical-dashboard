@@ -409,6 +409,34 @@ jobs:
         run: >-
           jq -e '[.components[].purl // ""] | (any(startswith("pkg:npm/")) and any(startswith("pkg:pypi/")))'
           sbom.cdx.json
+      # Time-limited exception (Tech Lead decision 2026-12-21, ADR-018, AIAD-522): Grype rates
+      # CVE-2026-120506 in orjson 3.13.0 as critical, and no fixed version exists. It is the advisory
+      # PYSEC-2026-4406 of the pip-audit exception in the audit job (AIAD-480), with the same end date.
+      # The rule names this ID, this package and this version only, so an orjson upgrade ends it.
+      # The step fails on its own after the expiry date, so the exception cannot outlive its review.
+      # Grype loads .grype.yaml from the working directory. The step writes that file, so the rule and
+      # its end date are in one place.
+      - name: Accept the orjson finding until its expiry date
+        env:
+          ORJSON_EXCEPTION_EXPIRES: '2027-01-15'
+        run: |
+          # sbom-exception:begin
+          set -euo pipefail
+          today="${TODAY:-$(date -u +%F)}"
+          if [ "$today" \> "$ORJSON_EXCEPTION_EXPIRES" ]; then
+            echo "::error::The orjson exception of the sbom scan expired on $ORJSON_EXCEPTION_EXPIRES (ADR-018): upgrade orjson or renew the exception."
+            exit 1
+          fi
+          cat > .grype.yaml <<'EOF'
+          ignore:
+            - vulnerability: CVE-2026-120506
+              package:
+                name: orjson
+                version: 3.13.0
+                type: python
+          EOF
+          echo "::warning::CRITICAL CVE-2026-120506 in orjson 3.13.0 is accepted until $ORJSON_EXCEPTION_EXPIRES (ADR-018)."
+          # sbom-exception:end
       - name: Scan for vulnerabilities
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:

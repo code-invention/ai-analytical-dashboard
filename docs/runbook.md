@@ -195,6 +195,16 @@ The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE
 
 Accepted findings on 2026-12-17 (ADR-017): CVE-2026-151128 and CVE-2026-151129 in `perl-base` of the `api` image, up to and including 2026-12-31. Debian has no fixed package for trixie (Debian bug 1157740), and the pinned base image digest is the newest one. The `api`, `worker` and `migrate` containers (one image) run Python only and start no Perl process. From 2027-01-01 the two entries fail each deploy, also when Debian has a fix. Before that day, remove the entries, or the Tech Lead sets a new date (AIAD-516).
 
+Accepted finding on 2026-12-21 (ADR-018): CVE-2026-120506 in `orjson 3.13.0` of the `api` image, up to and including 2027-01-15. orjson has no fixed version, and the LangGraph packages bring it in. From 2027-01-16 the entry fails each deploy, also when orjson has a fix. Before that day, AIAD-523 removes the entry, or the Tech Lead sets a new date in ADR-018. If the `scan` job reports this finding under another ID (for example GHSA-x24x-6cph-g679), change the `id` of the entry: ADR-018 covers the vulnerability under each of its IDs.
+
+## SBOM scan in CI (ADR-018)
+
+The `sbom` job of the `ci` workflow makes an SBOM of the repository and runs Grype on it. The job fails on a CRITICAL finding. `deploy-dev` starts only after a green `ci` run on `development`, so a red `sbom` job also stops each Dev deploy.
+
+Accepted finding on 2026-12-21 (ADR-018): CVE-2026-120506 in `orjson 3.13.0`, up to and including 2027-01-15. The step "Accept the orjson finding until its expiry date" writes one Grype ignore rule for this ID, this package and this version, and shows the finding as a warning. A different orjson version ends the rule. From 2027-01-16 the step fails. The pip-audit step of the `audit` job accepts the four orjson advisories until the same day (AIAD-480).
+
+To end the exception (AIAD-523): put a fixed orjson version in `backend/uv.lock`. Then remove the step, the `--ignore-vuln` flags and the expiry check of the pip-audit step, and the orjson entry of `deploy/image-scan-allowlist.json`.
+
 ## Nightly reconciliation (AIAD-154)
 
 The `sync.reconcile` job runs at 02:00 (Europe/Berlin) for each enabled connector. It also runs when an Admin excludes a TeamOS page.
