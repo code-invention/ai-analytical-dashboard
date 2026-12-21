@@ -35,6 +35,8 @@ interface Props {
   children: ReactNode;
   // A small tile before the title that says what the widget measures.
   icon?: ReactNode;
+  // A short mark after the title, for example "New" in a preview.
+  badge?: ReactNode;
   // True when the user can drag the widget: the title row shows a grip.
   draggable?: boolean;
   // Undefined when the layout controls are off (view-only, or Arrange not pressed).
@@ -60,7 +62,7 @@ function useOverflow() {
   return [setBox, overflows] as const;
 }
 
-export function WidgetFrame({ title, children, icon, draggable = false, onAction, onRemove }: Props) {
+export function WidgetFrame({ title, children, icon, badge, draggable = false, onAction, onRemove }: Props) {
   // The widget puts its own controls (for example "Show as table") into the title row of the frame.
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [setBody, scrolls] = useOverflow();
@@ -73,6 +75,7 @@ export function WidgetFrame({ title, children, icon, draggable = false, onAction
       <div className="flex min-h-12 shrink-0 items-center gap-2.5 px-5 pt-4">
         {icon}
         <h2 className="min-w-0 flex-1 truncate text-subhead text-text-primary">{title}</h2>
+        {badge}
         <div ref={setActionsSlot} className="flex shrink-0 items-center gap-1.5" />
         {draggable && (
           <GripVertical

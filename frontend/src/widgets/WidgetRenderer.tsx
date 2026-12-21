@@ -59,7 +59,7 @@ export function WidgetRenderer({
   const valueDrill = drill && grouped && spec.type !== 'kpi' ? drill : undefined;
   // `undefined`: nothing to drill on (a row without a key); `null`: no dimension, so no `selected`.
   const kpiSelected = grouped ? rowKey(data, 0) : null;
-  const chartType = spec.type === 'line' || spec.type === 'bar' ? spec.type : null;
+  const chartType = spec.type === 'kpi' || spec.type === 'table' ? null : spec.type;
 
   const actions = (
     <>
@@ -154,6 +154,7 @@ export function WidgetRenderer({
               label={s.chartLabel(chartType, spec.title)}
               onSelect={chartType === 'bar' && valueDrill ? valueDrill.onSelect : undefined}
               fill={hideTitle}
+              options={{ stacked: spec.options?.stacked === true, horizontal: spec.options?.horizontal === true }}
             />
           </Suspense>
         ))}

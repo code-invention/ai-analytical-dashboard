@@ -50,6 +50,9 @@ export function chartTextStyle() {
     rowLabel: { color: token('--text-primary'), fontFamily, fontSize: 13 },
     // The figure of a row in a ranked bar chart: a mono figure in the text colour, stronger than an axis label.
     rowValue: { color: token('--text-primary'), fontFamily: mono, fontSize: 12, fontWeight: 500 },
+    // The total in the centre of a donut: the small KPI figure (text-metric-sm), with a caption line below it.
+    centreValue: { color: token('--text-primary'), fontFamily, fontSize: 22, fontWeight: 600, lineHeight: 28 },
+    centreLabel: { ...axis.axisLabel, lineHeight: 16 },
     tooltip: {
       backgroundColor: surface,
       borderColor: line,

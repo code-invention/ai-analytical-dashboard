@@ -24,3 +24,4 @@ Tests tagged [REQ-042], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-11-09 (product-analyst): created
+- 2026-12-18 (orchestrator): The acceptance criteria of this requirement changed in docs/requirements.md (Tech Lead, 2026-12-18, AIAD-521, PR #445). That file is the source; the criteria above are the text of 2026-11-09.

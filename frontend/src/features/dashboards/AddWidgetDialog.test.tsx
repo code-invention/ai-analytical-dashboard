@@ -131,6 +131,13 @@ it('[REQ-033] a custom chart can show one row per team, and Back returns to the 
   expect(screen.getByRole('button', { name: 'Custom widget' })).toHaveFocus();
 });
 
+it('[REQ-033] the custom widget form offers the four forms that fit every metric', async () => {
+  open();
+  await userEvent.click(screen.getByRole('button', { name: 'Custom widget' }));
+  const options = within(screen.getByLabelText('Widget type')).getAllByRole('option');
+  expect(options.map((o) => o.textContent)).toEqual(['KPI', 'Line chart', 'Bar chart', 'Table']);
+});
+
 it('[REQ-034] saves the comparison period and the target of a KPI widget', async () => {
   const { onClose, view } = await fill();
   await userEvent.selectOptions(screen.getByLabelText('Comparison period'), 'previous_period');

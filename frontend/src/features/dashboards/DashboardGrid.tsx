@@ -22,6 +22,8 @@ interface Props {
   // Called from the "Remove widget" button of the Arrange mode.
   onRemove?: (widget: DashboardWidget) => void;
   renderWidget: (widget: DashboardWidget) => ReactNode;
+  // A mark in the title row of a widget, for example "New" in a preview.
+  renderBadge?: (widget: DashboardWidget) => ReactNode;
 }
 
 function initialLayout(widgets: DashboardWidget[]): Layout {
@@ -36,7 +38,15 @@ function initialLayout(widgets: DashboardWidget[]): Layout {
   );
 }
 
-export function DashboardGrid({ dashboardId, widgets, editable, arrange = false, onRemove, renderWidget }: Props) {
+export function DashboardGrid({
+  dashboardId,
+  widgets,
+  editable,
+  arrange = false,
+  onRemove,
+  renderWidget,
+  renderBadge,
+}: Props) {
   const { width, containerRef } = useContainerWidth();
   const [layout, setLayout] = useState(() => initialLayout(widgets));
   const [announcement, setAnnouncement] = useState('');
@@ -90,7 +100,8 @@ export function DashboardGrid({ dashboardId, widgets, editable, arrange = false,
           <div key={widget.id} className={editable ? 'widget-drag-handle' : undefined}>
             <WidgetFrame
               title={widget.spec.title}
-              icon={<MetricMark metric={widget.spec.query.metric} />}
+              icon={<MetricMark metric={widget.spec.query.metric} aiQuery={widget.spec.query.ai_query === true} />}
+              badge={renderBadge?.(widget)}
               draggable={editable}
               onAction={editable && arrange ? onAction(widget.id) : undefined}
               onRemove={editable && arrange && onRemove ? () => onRemove(widget) : undefined}

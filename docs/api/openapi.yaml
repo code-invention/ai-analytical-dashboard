@@ -547,6 +547,33 @@ paths:
         "204": { description: Removed }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/widgets/{widgetId}/ai-query:
+    parameters: [{ name: widgetId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [dashboards]
+      summary: The rows of a widget on an AI query, read with the access of the caller (REQ-037)
+      description: >
+        The server runs the SQL that Apply saved with the widget: read-only, as the role of the AI,
+        with the SQL checks, a timeout and a row limit. No request sends SQL. The filters of the
+        dashboard do not apply.
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422":
+          description: The SQL checks or the database refuse the saved query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "504":
+          description: The query ran longer than the time limit.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/widgets/validate:
     post:
       tags: [dashboards]
@@ -726,6 +753,82 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/Problem" }
+  /api/chat/sessions/{sessionId}/charts/{chartId}/ai-query:
+    parameters:
+      - { $ref: "#/components/parameters/SessionId" }
+      - { $ref: "#/components/parameters/ChartId" }
+    get:
+      tags: [chat]
+      summary: The rows of a chart on an AI query in a chat answer, read with the access of the caller (REQ-035, REQ-037)
+      description: >
+        The SQL comes from the chat thread of the caller on the server, never from the request.
+        The run has the controls of `/api/widgets/{widgetId}/ai-query`. Nothing is saved.
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "404":
+          description: No such session or chart for the caller, or the chart has no AI query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/chat/sessions/{sessionId}/charts/{chartId}/add:
+    parameters:
+      - { $ref: "#/components/parameters/SessionId" }
+      - { $ref: "#/components/parameters/ChartId" }
+    post:
+      tags: [chat]
+      summary: Add the chart of a chat answer to an own dashboard, or to a new one (REQ-035, REQ-043)
+      description: >
+        The request names the chart and the target only. The spec and the SQL of the chart come from
+        the chat thread of the caller on the server. The click of the user is the approval, so no
+        proposal is necessary. The new widget goes below the widgets of the dashboard and has
+        `createdBy` `ai_approved`. The SQL of a chart on an AI query passes the SQL checks again.
+        The server writes one audit row.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: Exactly one of `dashboardId` and `title`.
+              properties:
+                dashboardId: { type: string, format: uuid, description: An own dashboard }
+                title: { type: string, minLength: 1, maxLength: 200, description: The title of a new dashboard }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dashboardId: { type: string, format: uuid }
+                  title: { type: string, description: The title of the dashboard }
+                  widget: { $ref: "#/components/schemas/Widget" }
+        "403":
+          description: The dashboard is shared with the caller view-only.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: No such session, chart or dashboard for the caller.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: >
+            The body is not valid, the SQL of the chart is no longer allowed, or the dashboard already
+            holds 6 widgets on an AI query. Nothing is written.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/chat/sessions/{sessionId}/messages:
     parameters: [{ $ref: "#/components/parameters/SessionId" }]
     post:
@@ -733,6 +836,7 @@ paths:
       summary: Ask a question; the answer streams as server-sent events (REQ-035, REQ-036, REQ-072)
       description: |
         Event types: `status`, `token`, `widget`, `proposal`, `sources`, `error`, `done`.
+        A `widget` event is a chart that the AI shows under the answer (tool `show_chart`, see AnswerChart).
         The `data` field of each event is one JSON object (see ChatEvent). Heartbeat comments every 10 s.
         The answer stops at `AI_ANSWER_TIMEOUT_SECONDS` (default 30 s) with an `error` event. HTTP 429 when the tenant reached its AI cap (REQ-060).
         Fair share (REQ-081): when `AI_PROVIDER_TPM_LIMIT` is set and the tenant is over its share of the provider budget,
@@ -755,9 +859,10 @@ paths:
                   type: string
                   format: uuid
                   description: |
-                    The dashboard the chat was opened from. When the user owns it, the turn has the
-                    `propose_widget` tool; when it is only shared, the turn runs without it. 404 when
-                    the dashboard does not exist or is not visible; 422 when it is not a UUID (REQ-042, REQ-043).
+                    The dashboard the chat was opened from. When the user owns it, it is a hint for the
+                    `propose_changes` tool; a shared dashboard gives no hint. Every turn has the tool.
+                    404 when the dashboard does not exist or is not visible; 422 when it is not a UUID
+                    (REQ-042, REQ-043).
               required: [text]
       responses:
         "200":
@@ -784,7 +889,7 @@ paths:
   /api/approvals:
     get:
       tags: [approvals]
-      summary: Pending widget proposals of the current user (REQ-040, REQ-042)
+      summary: Pending proposals of the current user (REQ-040, REQ-042)
       responses:
         "200":
           description: Proposals
@@ -793,11 +898,75 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/WidgetProposal" }
+  /api/approvals/{proposalId}/preview:
+    parameters: [{ $ref: "#/components/parameters/ProposalId" }]
+    get:
+      tags: [approvals]
+      summary: The dashboard as it will be after a pending proposal; nothing is saved (REQ-042)
+      parameters:
+        - name: sessionId
+          in: query
+          description: The chat session of the proposal. Without it the server looks in the latest sessions.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalPreview" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The proposal is decided, or the dashboard changed after the proposal.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /api/approvals/{proposalId}/steps/{index}/ai-query:
+    parameters:
+      - { $ref: "#/components/parameters/ProposalId" }
+      - { name: index, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 11 } }
+    get:
+      tags: [approvals]
+      summary: The rows of the AI query of one step of a pending proposal, for the preview (REQ-042)
+      description: >
+        The SQL comes from the pending proposal of the caller on the server, never from the request.
+        The run has the controls of `/api/widgets/{widgetId}/ai-query`. Nothing is saved.
+      parameters:
+        - name: sessionId
+          in: query
+          description: The chat session of the proposal. Without it the server looks in the latest sessions.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQueryRows" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The proposal is decided.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: The SQL checks or the database refuse the query.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "504":
+          description: The query ran longer than the time limit.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/approvals/{proposalId}/approve:
     parameters: [{ $ref: "#/components/parameters/ProposalId" }]
     post:
       tags: [approvals]
-      summary: Approve a proposal; the server applies the widget (REQ-043)
+      summary: Apply a proposal; the server writes every step or nothing (REQ-043)
+      description: |
+        Only for the proposing user and with the hash of the proposal. 409 when the proposal is decided,
+        when the hash does not match, or when the dashboard changed after the proposal.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
         required: true
@@ -805,16 +974,18 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                specHash: { type: string }
-                dashboardId: { type: string, format: uuid }
-              required: [specHash]
+                hash: { type: string }
+              required: [hash]
       responses:
         "200":
-          description: Applied
+          description: Applied; the dashboard after the change (a new dashboard for a proposal that creates one)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Widget" }
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /api/approvals/{proposalId}/reject:
     parameters: [{ $ref: "#/components/parameters/ProposalId" }]
@@ -2032,6 +2203,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ChartId:
+      name: chartId
+      in: path
+      required: true
+      description: The ID of a chart in a chat answer (AnswerChart `id`).
+      schema: { type: string, minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_.:-]+$" }
     ProposalId:
       name: proposalId
       in: path
@@ -2289,12 +2466,14 @@ components:
     WidgetQuery:
       type: object
       description: >
-        No SQL. Metric or dataset plus allowlisted dimensions and filters.
+        No SQL. Metric or dataset plus allowlisted dimensions and filters, or the marker `ai_query`
+        alone: the rows then come from the SQL that an approved AI proposal saved with the widget.
         Generated schema: docs/api/widget-spec.schema.json.
       additionalProperties: false
       properties:
         metric: { type: [string, "null"], pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
         dataset: { type: [string, "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", description: Dataset UUID }
+        ai_query: { type: [boolean, "null"], enum: [true, null], description: The rows come from the AI query saved with the widget }
         dimensions:
           type: array
           maxItems: 8
@@ -2315,6 +2494,8 @@ components:
           properties: { metric: { type: string } }
         - required: [dataset]
           properties: { dataset: { type: string } }
+        - required: [ai_query]
+          properties: { ai_query: { type: boolean, const: true } }
     WidgetScalar:
       type: [string, number, boolean, "null"]
     WidgetSpec:
@@ -2323,11 +2504,14 @@ components:
       additionalProperties: false
       properties:
         spec_version: { type: integer, const: 1 }
-        type: { type: string, enum: [kpi, line, bar, table] }
+        type: { type: string, enum: [kpi, line, bar, table, area, donut] }
         title: { type: string, minLength: 1, maxLength: 200 }
         query: { $ref: "#/components/schemas/WidgetQuery" }
         options:
           type: object
+          description: >
+            Free options of the widget. A bar chart with two or more series reads `stacked` and
+            `horizontal`; each must be true or false.
           propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
           additionalProperties: { $ref: "#/components/schemas/WidgetScalar" }
         layout:
@@ -2350,6 +2534,28 @@ components:
           items: { type: string }
           readOnly: true
           description: Data source names of the widget metric from the metric catalog; empty for a dataset widget.
+        sql:
+          type: [string, "null"]
+          readOnly: true
+          description: The SELECT of a widget on an AI query, to show it to the user. Null for every other widget.
+    AiQueryRows:
+      type: object
+      description: The result of the AI query of a widget. At most 500 rows.
+      required: [columns, rows, truncated]
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: [string, number, "null"] }
+        truncated: { type: boolean, description: True when the query has more rows than the limit. }
     DashboardSummary:
       type: object
       properties:
@@ -2419,8 +2625,15 @@ components:
       properties:
         role: { type: string, enum: [user, assistant] }
         text: { type: string }
-        widgets: { type: array, items: { $ref: "#/components/schemas/WidgetSpec" } }
+        widgets:
+          type: array
+          description: The charts that the AI showed under this answer (REQ-035). Absent when there is none.
+          items: { $ref: "#/components/schemas/AnswerChart" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
+        proposals:
+          type: array
+          description: The proposals of this answer, each with its state now (REQ-040, REQ-042).
+          items: { $ref: "#/components/schemas/WidgetProposal" }
         createdAt: { type: string, format: date-time }
     AnswerSources:
       type: object
@@ -2441,6 +2654,19 @@ components:
             properties:
               title: { type: string }
               url: { type: string }
+    AnswerChart:
+      type: object
+      description: >
+        A chart or table that the AI shows under an answer (tool `show_chart`). Nothing is saved for it.
+        The page names it by `sessionId` and `id` to read the rows of an AI query and to add it to a dashboard.
+      properties:
+        id: { type: string, description: The ID of the chart inside its chat session }
+        sessionId: { type: string, format: uuid }
+        spec: { $ref: "#/components/schemas/WidgetSpec" }
+        sql:
+          type: [string, "null"]
+          description: The SELECT of a chart on an AI query, to show it to the user. Null for every other chart.
+      required: [id, sessionId, spec]
     ChatEvent:
       type: object
       description: Payload of one SSE `data` line.
@@ -2449,21 +2675,106 @@ components:
         text: { type: string }
         code: { type: string, const: fair_share_exceeded, description: "On an `error` event: the fair-share limiter refused a provider call (REQ-081)." }
         retryAfter: { type: integer, minimum: 1, description: "On that `error` event: seconds to wait." }
-        widget: { $ref: "#/components/schemas/WidgetSpec" }
+        widget: { $ref: "#/components/schemas/AnswerChart" }
         proposal: { $ref: "#/components/schemas/WidgetProposal" }
         sources: { $ref: "#/components/schemas/AnswerSources" }
       required: [event]
     WidgetProposal:
       type: object
+      description: A change set that the AI proposes for one dashboard, or for a new dashboard (REQ-042).
+      required: [id, sessionId, status, hash, dashboardId, dashboardTitle, isNewDashboard, steps, current]
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
-        current: { oneOf: [{ $ref: "#/components/schemas/WidgetSpec" }, { type: "null" }] }
-        proposed: { $ref: "#/components/schemas/WidgetSpec" }
-        specHash: { type: string }
-        status: { type: string, enum: [pending, approved, rejected] }
-        dashboardId: { type: string, format: uuid }
-        targetWidgetId: { type: [string, "null"], format: uuid }
+        status:
+          type: string
+          enum: [pending, approved, rejected, ended]
+          description: "`ended`: a new message of the user, or a deleted dashboard, closed the proposal without a decision."
+        hash: { type: [string, "null"], description: Send it back to approve. Null when the proposal is not pending. }
+        dashboardId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for a new dashboard that is not created yet, and for a dashboard that is gone.
+        dashboardTitle: { type: string }
+        isNewDashboard: { type: boolean }
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ProposalStep" }
+        current:
+          type: object
+          description: The specs that the steps change, remove or move, by widget ID. Empty when not pending.
+          additionalProperties: { $ref: "#/components/schemas/WidgetSpec" }
+    ProposalStep:
+      oneOf:
+        - type: object
+          required: [op, spec]
+          properties:
+            op: { type: string, const: add }
+            spec: { $ref: "#/components/schemas/WidgetSpec" }
+            sql: { $ref: "#/components/schemas/StepSql" }
+        - type: object
+          required: [op, widget_id, spec]
+          properties:
+            op: { type: string, const: change }
+            widget_id: { type: string, format: uuid }
+            spec: { $ref: "#/components/schemas/WidgetSpec" }
+            sql: { $ref: "#/components/schemas/StepSql" }
+        - type: object
+          required: [op, widget_id]
+          properties:
+            op: { type: string, const: remove }
+            widget_id: { type: string, format: uuid }
+        - type: object
+          required: [op, widget_id, x, y, w, h]
+          properties:
+            op: { type: string, const: move }
+            widget_id: { type: string, format: uuid }
+            x: { type: integer, minimum: 0, maximum: 11 }
+            y: { type: integer, minimum: 0 }
+            w: { type: integer, minimum: 1, maximum: 12 }
+            h: { type: integer, minimum: 1, maximum: 24 }
+    StepSql:
+      type: [string, "null"]
+      maxLength: 10000
+      description: >
+        The SELECT of a widget on an AI query; set exactly when the query of the spec is
+        `{"ai_query": true}`. Apply saves it with the widget.
+    ProposalPreview:
+      allOf:
+        - $ref: "#/components/schemas/WidgetProposal"
+        - type: object
+          required: [widgets, removed]
+          properties:
+            widgets:
+              type: array
+              description: The widgets of the dashboard after the change set, in their positions.
+              items:
+                type: object
+                required: [id, spec, sources, x, y, mark]
+                properties:
+                  id: { type: [string, "null"], format: uuid, description: Null for a widget that the change set adds. }
+                  spec: { $ref: "#/components/schemas/WidgetSpec" }
+                  sources: { type: array, items: { type: string } }
+                  x: { type: integer }
+                  y: { type: integer }
+                  mark: { type: string, enum: [new, changed, moved, unchanged] }
+                  sql: { type: [string, "null"], description: The SELECT of a widget on an AI query. }
+                  step:
+                    type: [integer, "null"]
+                    description: >
+                      The index of the step that gives the widget its spec. With `sql`, read the rows
+                      from `/api/approvals/{proposalId}/steps/{index}/ai-query`. Null when the
+                      dashboard has the widget already: read its rows by the widget ID.
+            removed:
+              type: array
+              items:
+                type: object
+                required: [id, spec]
+                properties:
+                  id: { type: string, format: uuid }
+                  spec: { $ref: "#/components/schemas/WidgetSpec" }
     Upload:
       type: object
       properties:

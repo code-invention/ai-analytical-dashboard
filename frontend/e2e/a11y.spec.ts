@@ -9,6 +9,30 @@ const none = { status: 'no_linked_record' };
 const longText = 'The synthetic portal gives staff one place for requests and status. '.repeat(20).trim();
 const tenant = { id: 't1', name: 'Northwind Demo', roles: ['management'] };
 
+// The preview of a change set of the AI chat: one widget that stays, one new widget and one that Apply removes.
+const PROPOSAL = '33333333-3333-4333-8333-333333333333';
+const SESSION = '22222222-2222-4222-8222-222222222222';
+const kpi = (title: string) => ({ spec_version: 1, type: 'kpi', title, query: { metric: 'hours' }, layout: { w: 4, h: 2 } });
+const preview = {
+  id: PROPOSAL,
+  sessionId: SESSION,
+  status: 'pending',
+  hash: 'a'.repeat(64),
+  dashboardId: 'd1',
+  dashboardTitle: 'Team Hours',
+  isNewDashboard: false,
+  steps: [
+    { op: 'add', spec: kpi('Hours booked') },
+    { op: 'remove', widget_id: 'w4' },
+  ],
+  current: {},
+  widgets: [
+    { id: 'w1', spec: kpi('Hours this year'), sources: ['moco'], x: 0, y: 0, mark: 'unchanged' },
+    { id: null, spec: kpi('Hours booked'), sources: ['moco'], x: 4, y: 0, mark: 'new' },
+  ],
+  removed: [{ id: 'w4', spec: kpi('Old absences') }],
+};
+
 // One entry per route in src/routes: the pattern as declared, an example URL and the h1 of the loaded page.
 // The guard below fails when a route file has a pattern that is not listed here.
 const ROUTES = [
@@ -18,6 +42,7 @@ const ROUTES = [
   { pattern: '/dashboards', path: '/dashboards', h1: 'Dashboards' },
   { pattern: '/dashboards/overview', path: '/dashboards/overview', h1: 'Management Overview' },
   { pattern: '/dashboards/$id', path: '/dashboards/d1', h1: 'Team Hours' },
+  { pattern: '/dashboards/preview/$proposalId', path: `/dashboards/preview/${PROPOSAL}?sessionId=${SESSION}`, h1: 'Team Hours' },
   { pattern: '/clients', path: '/clients', h1: 'Clients' },
   { pattern: '/clients/$id', path: '/clients/c1', h1: 'Fabrikam Demo GmbH' },
   { pattern: '/settings/risk', path: '/settings/risk', h1: 'Risk thresholds' },
@@ -138,7 +163,22 @@ async function mockApi(page: Page) {
       route.fulfill({ json: { id, title, kind: 'shared', editable: false, widgets: [] } }),
     );
   }
-  await page.route('**/api/query', (route) => route.fulfill({ json: { results: [] } }));
+  await page.route(`**/api/approvals/${PROPOSAL}/preview**`, (route) => route.fulfill({ json: preview }));
+  // Only the preview page has widgets here: each one gets a number, so axe scans loaded widgets.
+  await page.route('**/api/query', (route) => {
+    const asked = (route.request().postDataJSON() as { items?: { widgetId: string }[] } | null)?.items ?? [];
+    const items = page.url().includes('/dashboards/preview/') ? asked : [];
+    return route.fulfill({
+      json: {
+        results: items.map((item) => ({
+          widgetId: item.widgetId,
+          columns: [{ name: 'hours', type: 'number' }],
+          rows: [[42]],
+          filterNotes: [],
+        })),
+      },
+    });
+  });
 }
 
 async function mockRegistry(page: Page) {

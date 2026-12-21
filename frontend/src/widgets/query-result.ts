@@ -11,7 +11,7 @@ export interface ApiQueryResult {
 }
 
 // The only place that turns an API result into widget data, so every caller handles the same shape.
-export function toQueryResult(r: ApiQueryResult): QueryResult {
+export function toQueryResult(r: Omit<ApiQueryResult, 'widgetId'>): QueryResult {
   return {
     columns: r.columns.map((c) => c.name),
     rows: r.rows,

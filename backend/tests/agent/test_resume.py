@@ -32,7 +32,7 @@ from aiad.agent.graph import build_graph, turn_config
 from aiad.agent.guard import CapReachedError
 from aiad.agent.thread_lock import ThreadBusyError, thread_lock
 from aiad.agent.tools.live_lookup import JIRA_TOOL, REMOVED
-from aiad.agent.tools.propose_widget import ONE_PER_TURN, make_propose_widget
+from aiad.agent.tools.propose_changes import ONE_PER_TURN, make_propose_changes
 from aiad.api.chat import Turn
 from aiad.audit.callback import AuditCallback
 from aiad.audit.writer import AuditWriter
@@ -105,7 +105,14 @@ def model(*script: AIMessage, **kw: Any) -> Scripted:
 
 def propose(*ids: str) -> AIMessage:
     calls = [
-        {"name": "propose_widget", "args": {"spec": {**SPEC, "title": f"Hours {i}"}}, "id": i}
+        {
+            "name": "propose_changes",
+            "args": {
+                "new_title": f"Board {i}",
+                "steps": [{"op": "add", "spec": {**SPEC, "title": f"Hours {i}"}}],
+            },
+            "id": i,
+        }
         for i in ids
     ]
     return AIMessage("", tool_calls=calls)
@@ -117,26 +124,36 @@ def lookup(issue_key: str) -> str:
     return f"issue {issue_key}: synthetic text"
 
 
-async def _none(_: str) -> None:
+async def _none(_: Any) -> None:
+    return None
+
+
+async def _undecided(_: Any) -> bool:
+    return False
+
+
+async def _no_problem(_sql: str, _kind: str) -> None:
     return None
 
 
 def turns(
     saver: Any, scripted: Scripted, *, cap: Callable[[], Any] | None = None, callbacks: Any = ()
 ) -> Any:
-    """Like the real factory: propose_widget is bound when a dashboard_id is given."""
+    """Like the real factory: propose_changes is always bound; the scripts add new dashboards."""
 
     @asynccontextmanager
     async def open_turn(
         context: TenantContext, *, dashboard_id: Any = None, cap_each_model_call: bool = False
     ) -> AsyncIterator[Turn]:
-        tools = [lookup]
-        if dashboard_id is not None:
-            tools.append(
-                make_propose_widget(
-                    user_id=context.user_id, dashboard_id=str(dashboard_id), load_current=_none
-                )
-            )
+        tools = [
+            lookup,
+            make_propose_changes(
+                user_id=context.user_id,
+                load_board=_none,
+                is_decided=_undecided,
+                sql_problem=_no_problem,
+            ),
+        ]
         before = cap if cap_each_model_call else None
         yield Turn(build_graph(scripted, tools, saver, before_model=before), tuple(callbacks))
 
@@ -173,7 +190,9 @@ def decided(proposal: dict[str, Any], status: str = "approved", **kw: Any) -> Si
         "session_id": uuid.UUID(SESSION),
         "user_id": uuid.UUID(USER),
         "dashboard_id": uuid.UUID(BOARD),
-        "spec_hash": proposal["spec_hash"],
+        "changes": proposal["changes"],
+        "base_hash": proposal["base"],
+        "spec_hash": proposal["hash"],
         "status": status,
     }
     return SimpleNamespace(**{**fields, **kw})
@@ -250,7 +269,7 @@ async def test_req042_req043_two_proposals_in_one_message_pause_once_and_resume_
     saver = InMemorySaver()
     await run_turn(saver, model(propose("pa", "pb")), "Add two")
     (first,) = await pending_proposals(saver)
-    assert first["spec"]["title"] == "Hours pa"
+    assert first["changes"]["steps"][0]["spec"]["title"] == "Hours pa"
     offline.row = decided(first, "rejected")
     after = model(AIMessage("Done."))
     await run(saver, after, first)
@@ -558,8 +577,8 @@ def store(owner: Engine, proposal: dict[str, Any], status: str = "approved") -> 
         conn.execute(
             text(
                 "INSERT INTO app.widget_proposal (id, tenant_id, user_id, session_id,"
-                " dashboard_id, spec, spec_hash) VALUES (:i, :t, :u, :s, :b, CAST(:spec AS jsonb),"
-                " :h)"
+                " dashboard_id, changes, base_hash, spec_hash) VALUES (:i, :t, :u, :s, :b,"
+                " CAST(:changes AS jsonb), :base, :h)"
             ),
             {
                 "i": proposal["id"],
@@ -567,8 +586,9 @@ def store(owner: Engine, proposal: dict[str, Any], status: str = "approved") -> 
                 "u": USER,
                 "s": SESSION,
                 "b": BOARD,
-                "spec": '{"spec_version": 1}',
-                "h": proposal["spec_hash"],
+                "changes": json.dumps(proposal["changes"]),
+                "base": proposal["base"],
+                "h": proposal["hash"],
             },
         )
         if status != "pending":
