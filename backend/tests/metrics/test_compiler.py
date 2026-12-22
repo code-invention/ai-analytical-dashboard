@@ -5,8 +5,14 @@ from datetime import date
 
 import pytest
 
-from aiad.dashboards.spec import WidgetQuery
-from aiad.metrics.compiler import Compiled, CompileError, GlobalFilters, compile_query
+from aiad.dashboards.spec import WidgetQuery, WidgetSpec
+from aiad.metrics.compiler import (
+    Compiled,
+    CompileError,
+    GlobalFilters,
+    check_spec,
+    compile_query,
+)
 
 T = "code-invention"
 CLIENT = str(uuid.UUID(int=7))
@@ -301,3 +307,53 @@ def test_req034_snapshot_metric_drops_compare_to_with_a_note_instead_of_an_error
     compiled = compile_query(query, T, with_compare=True)
     assert compiled.compare is None
     assert "compare_not_supported" in compiled.notes
+
+
+def _spec(kind: str, query: dict[str, object]) -> WidgetSpec:
+    return WidgetSpec.model_validate(
+        {"spec_version": 1, "type": kind, "title": "Synthetic", "query": query}
+    )
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.parametrize(
+    ("kind", "query"),
+    [
+        ("donut", {"metric": "hours", "dimensions": ["team"]}),
+        ("bar", {"metric": "billable_ratio", "dimensions": ["team"]}),
+        ("area", {"metric": "hours", "dimensions": ["client"]}),
+        # The dataset and the SQL of these two are checked where they are known.
+        ("donut", {"dataset": "123e4567-e89b-12d3-a456-426614174000"}),
+        ("donut", {"ai_query": True}),
+    ],
+)
+def test_req024_a_spec_whose_query_fits_its_type_passes(
+    kind: str, query: dict[str, object]
+) -> None:
+    check_spec(_spec(kind, query))
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.parametrize(
+    ("kind", "query", "problem"),
+    [
+        ("bar", {"metric": "happiness"}, "unknown metric happiness"),
+        ("donut", {"metric": "hours"}, "a donut needs one dimension"),
+        # A ratio of a team is no part of one total.
+        (
+            "donut",
+            {"metric": "billable_ratio", "dimensions": ["team"]},
+            "metric billable_ratio has no parts of one total",
+        ),
+        (
+            "donut",
+            {"metric": "delivery_health", "dimensions": ["project"]},
+            "metric delivery_health has no parts of one total",
+        ),
+    ],
+)
+def test_req024_a_spec_whose_query_does_not_fit_its_type_is_rejected(
+    kind: str, query: dict[str, object], problem: str
+) -> None:
+    with pytest.raises(CompileError, match=problem):
+        check_spec(_spec(kind, query))

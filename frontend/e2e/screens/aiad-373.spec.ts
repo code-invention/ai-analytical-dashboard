@@ -60,8 +60,8 @@ async function mockApi(page: Page, connect: () => Promise<unknown>) {
 }
 
 const never = () => new Promise<never>(() => {});
-const fillMoco = async (page: Page, address: string) => {
-  await page.getByLabel('MOCO address').fill(address);
+const fillMoco = async (page: Page, account: string) => {
+  await page.getByLabel('Account name').fill(account);
   await page.getByLabel('API key', { exact: true }).fill('synthetic-key');
 };
 
@@ -72,6 +72,8 @@ for (const [label, viewport, scale] of [
 ] as const) {
   const STATES = [
     ['step1', async () => ({}), async () => {}],
+    // REQ-100: with an account name, "Open MOCO" is a link.
+    ['step1-filled', async () => ({}), async (page: Page) => fillMoco(page, 'example')],
     [
       'step1-error',
       async () => ({}),
@@ -84,7 +86,7 @@ for (const [label, viewport, scale] of [
       'testing',
       never,
       async (page: Page) => {
-        await fillMoco(page, 'example.mocoapp.com');
+        await fillMoco(page, 'example');
         await page.getByRole('button', { name: 'Next' }).click();
       },
     ],
@@ -92,7 +94,7 @@ for (const [label, viewport, scale] of [
       'failed',
       async () => fail,
       async (page: Page) => {
-        await fillMoco(page, 'example.mocoapp.com');
+        await fillMoco(page, 'example');
         await page.getByRole('button', { name: 'Next' }).click();
         await expect(page.getByRole('button', { name: 'Test again' })).toBeVisible();
       },
@@ -101,7 +103,7 @@ for (const [label, viewport, scale] of [
       'passed',
       async () => pass,
       async (page: Page) => {
-        await fillMoco(page, 'example.mocoapp.com');
+        await fillMoco(page, 'example');
         await page.getByRole('button', { name: 'Next' }).click();
         await expect(page.getByText('The access works. AIAD stored it.')).toBeVisible();
       },
@@ -110,7 +112,7 @@ for (const [label, viewport, scale] of [
       'confirm',
       async () => ({}),
       async (page: Page) => {
-        await fillMoco(page, 'example.mocoapp.com');
+        await fillMoco(page, 'example');
         await page.keyboard.press('Escape');
         await expect(page.getByText('Close without saving?')).toBeVisible();
       },
@@ -190,7 +192,7 @@ test('[REQ-076] after a failed test, Back puts the focus on the step heading', a
   await mockApi(page, async () => fail);
   await page.goto('/admin/data-sources');
   await page.getByRole('button', { name: 'Connect MOCO' }).click();
-  await fillMoco(page, 'example.mocoapp.com');
+  await fillMoco(page, 'example');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
   // The step heading has the focus; Tab: dialog close button, then "Back".
@@ -207,7 +209,7 @@ test('[REQ-076] Escape then "Close and discard" gives the focus back to the Conn
   await mockApi(page, async () => pass);
   await page.goto('/admin/data-sources');
   await page.getByRole('button', { name: 'Connect MOCO' }).click();
-  await fillMoco(page, 'example.mocoapp.com');
+  await fillMoco(page, 'example');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Keep editing' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');

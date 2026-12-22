@@ -11,6 +11,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -18,6 +19,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.config import Settings
+from aiad.connectors.asana.connector import AsanaConnector
 from aiad.connectors.hubspot.connector import POST_ALLOWLIST as HUBSPOT_POSTS
 from aiad.connectors.hubspot.connector import HubSpotConnector
 from aiad.connectors.jira.connector import JiraConnector
@@ -30,8 +32,14 @@ from aiad.sync.budget import BudgetSnapshot, RequestBudget, budget_for, save_bud
 from aiad.sync.connector_config import parse_config
 from aiad.sync.contract import Connector
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, unseal
-from aiad.sync.http import SOURCE_HOSTS, SourceClient
-from aiad.sync.oauth_tokens import NotionOAuthClient, refresh_stored_token
+from aiad.sync.http import (
+    SOURCE_HOSTS,
+    InvalidBaseUrlError,
+    SourceClient,
+    jira_gateway_url,
+    validate_base_url,
+)
+from aiad.sync.oauth_tokens import BearerSource, OAuthAccess, OAuthClient
 from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.worker import run_job
 
@@ -59,7 +67,7 @@ class ConnectorSetup:
     for_sync: bool = True
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None
     # OAuth access: gives a new bearer token after a 401 (AIAD-384).
-    refresh_bearer: Callable[[], Awaitable[str]] | None = None
+    refresh_bearer: BearerSource | None = None
 
 
 # A connector module registers one factory per source; the context manager closes its client.
@@ -91,19 +99,57 @@ async def moco_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
 
 @asynccontextmanager
 async def jira_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
-    account = setup.credentials.get("account")
-    if not account:
-        raise CredentialError("stored credentials have no account")
     config = parse_config("jira", setup.config)
-    basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
+    gateway: str | None = None
+    if setup.refresh_bearer is not None:  # OAuth access: the client sets the Bearer header
+        if not config.cloudId:  # fail closed: no site chosen yet
+            raise ValueError("jira config needs the cloud ID for an OAuth access")
+        gateway = jira_gateway_url(config.cloudId)
+        headers = {"Authorization": f"Bearer {setup.refresh_bearer.held}"}
+    else:
+        account = setup.credentials.get("account")
+        if not account:
+            raise CredentialError("stored credentials have no account")
+        basic = base64.b64encode(f"{account}:{_secret(setup)}".encode()).decode("ascii")
+        headers = {"Authorization": f"Basic {basic}"}
     async with SourceClient(
         "jira",
         setup.base_url,
         setup.budget,
-        headers={"Authorization": f"Basic {basic}"},
+        headers=headers,
         on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
+        gateway=gateway,
     ) as client:
         yield JiraConnector(client, config.projects, sprint_field=config.sprintField)
+
+
+async def jira_sites(
+    budget: RequestBudget, *, token: str | None = None, bearer: BearerSource | None = None
+) -> list[tuple[str, str]]:
+    """The Jira sites an OAuth access covers: (cloud ID, site address), read live (REQ-097).
+
+    An entry with a bad ID or an address outside `*.atlassian.net` is dropped, so only a value
+    that can go into a path or the config leaves this function. Names and avatars are ignored."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    async with SourceClient(
+        "jira",
+        "",
+        budget,
+        headers=headers,
+        refresh_bearer=bearer,
+        gateway=jira_gateway_url(),
+    ) as client:
+        response = await client.get("/oauth/token/accessible-resources")
+    response.raise_for_status()
+    sites: list[tuple[str, str]] = []
+    for row in response.json():
+        try:
+            jira_gateway_url(row["id"])  # the form check of the whole ID
+            sites.append((row["id"], validate_base_url("jira", row["url"])))
+        except (InvalidBaseUrlError, KeyError, TypeError, AttributeError):
+            continue
+    return list(dict.fromkeys(sites))
 
 
 @asynccontextmanager
@@ -127,6 +173,8 @@ async def notion_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
             client,
             setup.load_excluded,
             projects_database_id=config.projectsDatabaseId or "0" * 32,
+            more_projects_database_ids=config.moreProjectsDatabaseIds,
+            client_key_database_id=config.clientKeyDatabaseId,
             check_projects_database=bool(config.projectsDatabaseId),
             clients_database_id=config.clientsDatabaseId,
             client_property=config.clientProperty,
@@ -144,8 +192,24 @@ async def hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
         post_allowlist=HUBSPOT_POSTS,
         headers=headers,
         on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
     ) as client:
-        yield HubSpotConnector(client)
+        yield HubSpotConnector(client, oauth=setup.refresh_bearer is not None)
+
+
+@asynccontextmanager
+async def asana_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
+    config = parse_config("asana", setup.config)
+    headers = {"Authorization": f"Bearer {_secret(setup)}"}
+    async with SourceClient(
+        "asana",
+        setup.base_url,
+        setup.budget,
+        headers=headers,
+        on_budget=setup.on_budget,
+        refresh_bearer=setup.refresh_bearer,
+    ) as client:
+        yield AsanaConnector(client, workspace_gid=config.workspaceGid, projects=config.projects)
 
 
 FACTORIES: Mapping[str, ConnectorFactory] = {
@@ -153,6 +217,7 @@ FACTORIES: Mapping[str, ConnectorFactory] = {
     "jira": jira_factory,
     "notion": notion_factory,
     "hubspot": hubspot_factory,
+    "asana": asana_factory,
 }
 
 
@@ -180,7 +245,7 @@ async def _open(
     setup: tuple[str, str, Mapping[str, str], Mapping[str, Any]],
     load_excluded: Callable[[], Awaitable[Collection[str]]],
     on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
-    refresh_bearer: Callable[[], Awaitable[str]] | None = None,
+    refresh_bearer: BearerSource | None = None,
 ) -> AsyncIterator[Connector]:
     """The build step after the credential read; the worker and the agent share it."""
     tenant_id, source, credentials, config = setup
@@ -233,12 +298,34 @@ class _BudgetSaver:
             logger.warning("budget_save_failed", error=type(exc).__name__)
 
 
+def oauth_access(
+    engine: AsyncEngine,
+    settings: Settings,
+    key: bytes,
+    tenant_id: str,
+    source: str,
+    credentials: Mapping[str, str],
+    *,
+    oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    context: TenantContext | None = None,
+) -> OAuthAccess | None:
+    """The one OAuth access of stored credentials with a refresh token; None for an API key.
+
+    Without `context` it refreshes as the worker; an API caller passes its own tenant context."""
+    if "refresh_token" not in credentials:
+        return None
+    client = oauth_client or OAuthClient(settings, source)
+    return OAuthAccess(engine, key, client, tenant_id, credentials, now, context=context)
+
+
 def make_open_connector(
     engine: AsyncEngine,
     settings: Settings,
     *,
     monotonic: Callable[[], float] = time.monotonic,
-    oauth_client: NotionOAuthClient | None = None,
+    oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> OpenConnector:
     # One budget per (tenant, source) for the life of the process, shared by all job kinds.
     budgets: dict[tuple[str, str], RequestBudget] = {}
@@ -262,15 +349,16 @@ def make_open_connector(
         if credentials is None:
             raise CredentialError("no credentials stored for this source")
         setup = (tenant_id, source, credentials, config)
-        refresh_bearer: Callable[[], Awaitable[str]] | None = None
-        if "refresh_token" in credentials:  # OAuth access (AIAD-384)
-            in_use = credentials["access_token"]
-            client = oauth_client or NotionOAuthClient(settings)
-
-            async def refresh() -> str:
-                return await refresh_stored_token(engine, key, client, tenant_id, in_use)
-
-            refresh_bearer = refresh
+        refresh_bearer = oauth_access(
+            engine,
+            settings,
+            key,
+            tenant_id,
+            source,
+            credentials,
+            oauth_client=oauth_client,
+            now=now,
+        )
         saver = _BudgetSaver(engine, tenant_id, source, monotonic)
         try:
             async with _open(
@@ -294,10 +382,16 @@ _AGENT_CREDENTIAL = text("SELECT app.agent_source_credential(:source)")
 
 
 def make_agent_open_connector(
-    engine: AsyncEngine, settings: Settings
+    engine: AsyncEngine,
+    settings: Settings,
+    *,
+    oauth_client: OAuthClient | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> Callable[[TenantContext], OpenConnector]:
     """Bind the connector opener to one chat session's context. The request budgets live as long
-    as the returned callable, so one process-wide instance keeps the per-source limits."""
+    as the returned callable, so one process-wide instance keeps the per-source limits.
+
+    An OAuth access refreshes under the shared lock with the session's own context (AIAD-468)."""
     budgets: dict[tuple[str, str], RequestBudget] = {}
 
     def bind(context: TenantContext) -> OpenConnector:
@@ -322,7 +416,20 @@ def make_agent_open_connector(
                 return excluded
 
             setup = (tenant_id, source, credentials, config or {})
-            async with _open(settings, budgets, setup, load_excluded) as connector:
+            refresh_bearer = oauth_access(
+                engine,
+                settings,
+                key,
+                tenant_id,
+                source,
+                credentials,
+                oauth_client=oauth_client,
+                now=now,
+                context=context,
+            )
+            async with _open(
+                settings, budgets, setup, load_excluded, refresh_bearer=refresh_bearer
+            ) as connector:
                 yield connector
 
         return open_connector

@@ -103,3 +103,40 @@ export const drillStrings = {
   valuesLabel: 'Show the records of a value',
   openClient: (label: string) => `Open Client 360 for ${label}`,
 };
+
+// Preview of a proposal of the AI: the dashboard as it will be, before anything is saved (REQ-042).
+export const previewStrings = {
+  badge: 'Preview',
+  bannerLabel: 'Preview',
+  bannerTitle: 'This is a preview. Nothing is saved yet.',
+  bannerNew: 'Apply creates this dashboard.',
+  apply: 'Apply to dashboard',
+  create: 'Create dashboard',
+  discard: 'Discard',
+  back: 'Back to chat',
+  removedTitle: 'Apply removes these widgets',
+  marks: { new: 'New', changed: 'Changed', moved: 'Moved' },
+  applied: 'Applied. The dashboard has the changes.',
+  discarded: 'Discarded. Nothing changed.',
+  loading: 'Loading the preview',
+  unavailableTitle: 'This preview is not available',
+  unavailableText:
+    'The proposal is closed, or the dashboard changed after the proposal. Go back to the chat and ask the AI for a new preview.',
+  failed: 'The decision could not be saved. Try again.',
+  closed:
+    'This proposal can no longer be applied: the dashboard changed after the preview, or the proposal is closed. Go back to the chat and ask the AI for a new preview.',
+};
+
+// A widget on a query that the AI wrote (not an approved metric). The mark shows on every such widget.
+export const aiQueryStrings = {
+  mark: 'AI query, not an approved metric',
+  short: 'AI query',
+  showQuery: 'Show query',
+  queryTitle: (title: string) => `Query of "${title}"`,
+  queryText:
+    'The AI wrote this query, and a user approved it. It is not an approved metric: check the figures before you use them. The query reads the data with your access. The filters of the dashboard do not change it.',
+  queryTextNew:
+    'The AI wrote this query. It is not an approved metric: check the figures before you use them. The query reads the data with your access. The filters of a dashboard do not change it.',
+  truncated: (limit: number) => `The widget shows the first ${limit} rows of the query.`,
+  close: 'Close',
+};

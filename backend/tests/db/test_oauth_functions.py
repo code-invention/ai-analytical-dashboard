@@ -77,7 +77,7 @@ def test_req066_the_store_function_refuses_a_caller_without_the_admin_or_managem
 @pytest.mark.req("REQ-066")
 def test_req066_the_store_function_refuses_a_source_off_the_allowlist(conn: Connection) -> None:
     _as(conn, "aiad_app", TENANT, "admin")
-    assert _sqlstate(conn, STORE, s="jira", old=b"a", new=b"b") == "22023"
+    assert _sqlstate(conn, STORE, s="moco", old=b"a", new=b"b") == "22023"
     assert _sqlstate(conn, STORE, s=None, old=b"a", new=b"b") == "22023"
 
 
@@ -120,3 +120,66 @@ def test_req096_purge_deletes_only_expired_states_and_the_app_role_cannot_call_i
     conn.execute(text("RESET ROLE"))
     left = conn.execute(text("SELECT state_hash FROM app.oauth_state")).scalars().all()
     assert [bytes(h) for h in left] == [fresh]
+
+
+# A stored ciphertext is longer than 28 bytes (the check of migration 0011).
+OLD, NEW = b"o" * 29, b"n" * 29
+
+
+def _seed_credential(conn: Connection, tenant: str, source: str, blob: bytes) -> None:
+    conn.execute(
+        text(
+            "INSERT INTO app.connector_credential (tenant_id, source, ciphertext, kind)"
+            " VALUES (:t, :s, :b, 'oauth') ON CONFLICT (tenant_id, source) DO UPDATE"
+            " SET ciphertext = excluded.ciphertext, kind = 'oauth'"
+        ),
+        {"t": tenant, "s": source, "b": blob},
+    )
+
+
+def _blob(conn: Connection, tenant: str, source: str) -> bytes:
+    conn.execute(text("RESET ROLE"))
+    return bytes(
+        conn.execute(
+            text(
+                "SELECT ciphertext FROM app.connector_credential"
+                " WHERE tenant_id = :t AND source = :s"
+            ),
+            {"t": tenant, "s": source},
+        ).scalar_one()
+    )
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.req("REQ-097")
+@pytest.mark.parametrize("source", ["notion", "asana", "jira", "hubspot"])
+def test_req097_the_store_function_takes_each_source_of_the_allowlist(
+    conn: Connection, source: str
+) -> None:
+    _seed_credential(conn, TENANT, source, OLD)
+    # SET ROLE does not change session_user, so the test takes the path of the API role.
+    _as(conn, "aiad_app", TENANT, "admin")
+    assert conn.execute(STORE, {"s": source, "old": OLD, "new": NEW}).scalar_one() is True
+    assert _blob(conn, TENANT, source) == NEW
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.parametrize("source", ["moco", "teamos", "Asana", "", "asana "])
+def test_req066_the_store_function_raises_22023_for_a_source_off_the_list(
+    conn: Connection, source: str
+) -> None:
+    _as(conn, "aiad_app", TENANT, "admin")
+    assert _sqlstate(conn, STORE, s=source, old=b"a", new=b"b") == "22023"
+
+
+@pytest.mark.req("REQ-066")
+@pytest.mark.parametrize("source", ["asana", "jira", "hubspot"])
+def test_req066_a_store_for_tenant_a_changes_no_row_of_tenant_b(
+    conn: Connection, source: str
+) -> None:
+    _seed_credential(conn, TENANT, source, OLD)
+    _seed_credential(conn, "ew-tec", source, OLD)
+    _as(conn, "aiad_app", TENANT, "admin")
+    assert conn.execute(STORE, {"s": source, "old": OLD, "new": NEW}).scalar_one() is True
+    assert _blob(conn, TENANT, source) == NEW
+    assert _blob(conn, "ew-tec", source) == OLD

@@ -50,9 +50,12 @@ class HubSpotConnector:
         client: SourceClient,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        oauth: bool = False,
     ) -> None:
         self._client = client
         self._clock = clock
+        # A sign-in asks for the three sync scopes only; the lookup needs more (decision D6).
+        self._oauth = oauth
 
     def describe(self) -> ConnectorDescription:
         return ConnectorDescription(SOURCE, mapping.ALLOWLISTS)
@@ -82,8 +85,11 @@ class HubSpotConnector:
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         """Fetch a contact, or the notes, emails or activity linked to it, on demand (REQ-039).
 
-        `ref` is a contact ID. GET only; nothing is stored or logged.
+        `ref` is a contact ID. GET only; nothing is stored or logged. An OAuth access does not
+        cover contacts, notes, emails, meetings and calls: it raises before any request.
         """
+        if self._oauth:
+            raise ValueError("lookup is not available with a sign-in access")
         if kind not in _LIVE_KINDS or not (ref.isascii() and ref.isdigit()):
             raise ValueError("unsupported lookup")
         if kind == "contact":

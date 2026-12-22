@@ -71,7 +71,7 @@ function setup(oauthAvailable: boolean, url = '/admin/data-sources', stored = fa
 // own hook budget, so the tests wait only for their own data.
 beforeAll(async () => {
   setup(true);
-  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }, { timeout: 50_000 }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect Notion' }, { timeout: 50_000 }));
   await axe(await screen.findByRole('dialog', {}, { timeout: 50_000 }));
   cleanup();
   vi.unstubAllGlobals();
@@ -79,7 +79,7 @@ beforeAll(async () => {
 
 it('[REQ-096] [REQ-089] with Notion sign-in on, "Connect with Notion" comes first and links to the API start', async () => {
   setup(true);
-  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect Notion' }));
   const dialog = await screen.findByRole('dialog');
   const connect = within(dialog).getByRole('link', { name: 'Connect with Notion' });
   expect(connect).toHaveAttribute('href', '/api/admin/connectors/teamos/oauth/start');
@@ -96,7 +96,7 @@ it('[REQ-096] [REQ-089] with Notion sign-in on, "Connect with Notion" comes firs
 
 it('[REQ-096] [REQ-076] with Notion sign-in off, the button is disabled with a visible reason and the key fields stay', async () => {
   setup(false);
-  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect Notion' }));
   const dialog = await screen.findByRole('dialog');
   const button = within(dialog).getByRole('button', { name: 'Connect with Notion' });
   expect(button).toBeDisabled();
@@ -109,7 +109,7 @@ it('[REQ-096] [REQ-076] with Notion sign-in off, the button is disabled with a v
 it.each([
   ['stopped', 'You stopped the Notion connection.'],
   ['failed', 'The Notion connection did not work.'],
-])('[REQ-096] [REQ-076] the return with oauth=%s says that AIAD saved nothing, clears the URL and focuses the heading', async (value, title) => {
+])('[REQ-096] [REQ-076] the return with oauth=%s says that AIAD saved nothing, clears the URL and focuses the message', async (value, title) => {
   const { history } = setup(true, `/admin/data-sources?connect=teamos&step=1&oauth=${value}`);
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(title)).toBeInTheDocument();
@@ -118,7 +118,8 @@ it.each([
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
   await waitFor(() => expect(history.location.search).toBe(''));
   expect(history.location.href).not.toMatch(/oauth|step/);
-  expect(dialog.querySelector('h2, h1, [role=heading]')).toHaveFocus();
+  // One rule for every source since AIAD-494: the focus goes to the return message (REQ-076).
+  expect(within(dialog).getByText(title).closest('[role="alert"]')).toHaveFocus();
   expect((await axe(dialog)).violations).toEqual([]);
 });
 
@@ -135,13 +136,13 @@ it('[REQ-096] [REQ-090] the return with step=2 runs the access test, shows the r
 
 it('[REQ-096] an unknown query value opens nothing', async () => {
   setup(true, '/admin/data-sources?connect=other&oauth=evil');
-  await screen.findByRole('button', { name: 'Connect TeamOS' });
+  await screen.findByRole('button', { name: 'Connect Notion' });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('[REQ-096] [REQ-076] the footer shows no stray text and "Next" only after "Use an API key instead"', async () => {
   setup(true);
-  await userEvent.click(await screen.findByRole('button', { name: 'Connect TeamOS' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect Notion' }));
   const dialog = await screen.findByRole('dialog');
   expect(dialog.textContent).not.toMatch(/keyShown|&&/);
   expect(within(dialog).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();

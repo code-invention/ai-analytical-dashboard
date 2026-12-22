@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { connectStrings as c } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
 import { Footer, useGuard, useSave, type StepProps } from './StepParts';
+import { AsanaChoice } from './AsanaChoice';
 import { JiraChoice } from './JiraChoice';
 import { TeamosChoice } from './TeamosChoice';
 import { syncStrings as t } from './sync-strings';
@@ -11,6 +12,7 @@ import { syncStrings as t } from './sync-strings';
 export function SyncStep(props: StepProps) {
   if (props.source === 'teamos') return <TeamosChoice {...props} />;
   if (props.source === 'jira') return <JiraChoice {...props} />;
+  if (props.source === 'asana') return <AsanaChoice {...props} />;
   return <NothingToChoose {...props} />;
 }
 

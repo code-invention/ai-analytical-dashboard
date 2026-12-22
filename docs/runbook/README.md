@@ -21,7 +21,7 @@ Readers: IT Operations and the delivery team.
 | `backup-restore.md` | Nightly backup, monthly restore test, RTO timing, bucket region check |
 | `alerts.md` | Each alert: trigger, receiver and response. Uptime report status |
 | `onboarding.md` | Tenant onboarding and the operator commands that run as `aiad_owner` |
-| `../runbook.md` | Dev deploy order, redeploy, image scan gate, reconcile, data status. `deploy-dev.yml` links to it |
+| `../runbook.md` | Dev deploy order, redeploy, image scan gate, reconcile, data status, and the sign-in connections (provider apps, the nine settings, an ended access). `deploy-dev.yml` links to it |
 
 `docs/runbook.md` and `docs/runbook/` are two separate paths. Keep both.
 
@@ -44,6 +44,7 @@ sudo -u deploy-dev env IMAGE_TAG=<deployed sha> docker compose <command>
 6. Restore into a live Production stack: no script and no tested procedure. `restore.sh` is a test only. See `backup-restore.md`.
 7. Secret rotation owners: name them at handover. See `deploy.md`.
 8. Alerts not in code: disk, container restart, monthly uptime report, AI usage and cap alerts. See `alerts.md`.
+9. Added 2026-12-17: the Tech Lead registered the sign-in apps at Asana (AIAD-502) and Atlassian (AIAD-506); the HubSpot app is not registered (AIAD-504). The Asana sign-in is open when its three settings are set. The sign-in for Jira and HubSpot is closed in code. See `../runbook.md`, "Sign-in connections".
 
 ## Names not checked against the example env file
 

@@ -20,13 +20,20 @@ Rules that keep the delete safe:
   ID of a stopped run deletes up to the `toDelete` count of that run, not more.
 - A job that carries `deselectedProjects` (AIAD-383: an Admin confirmed the removal of these Jira
   projects) does not count the issues, sprints and status changes of those projects. Every other
-  row stays guarded.
+  row stays guarded. For Asana (AIAD-498) it does not count the deselected projects and the tasks
+  that are in no other project. Asana tasks have no `core` row: only `raw` goes.
+- An Asana task that stays lists only the projects that stay (AIAD-514). A task in two projects
+  is one record: when one project leaves the listing, the record loses the ID and the section
+  name of that project. This is a change of the payload, not a delete, so the guard does not
+  count it. It does not run when the guard stops the run.
 """
 
+import json
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import structlog
 from sqlalchemy import text
@@ -38,7 +45,7 @@ from aiad.metrics.refresh import refresh_hours, refresh_issues
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.connector_config import source_paused
 from aiad.sync.queue import Job
-from aiad.sync.raw_writer import WriteCounts
+from aiad.sync.raw_writer import WriteCounts, payload_hash
 from aiad.sync.runs import record_run
 from aiad.sync.worker import Handler
 from aiad.tenancy.worker import run_job
@@ -62,6 +69,7 @@ CORE_TABLES: Mapping[tuple[str, str], str] = {
     ("jira", "issue"): "core.issue",
     ("jira", "sprint"): "core.sprint",
     ("jira", "issue_status_change"): "core.issue_status_change",
+    ("asana", "project"): "core.project",
     ("hubspot", "company"): "core.company",
     ("hubspot", "deal"): "core.deal",
 }
@@ -89,7 +97,7 @@ _CONFIRMED = text(
     " AND n.source = r.source AND n.job_type = 'reconcile' AND n.status = 'success'"
     " AND n.started_at > r.started_at)"
 )
-_JIRA_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
+_CONFIG = text("SELECT config FROM app.connector WHERE source = :s")
 # Rows of the deselected Jira projects, by source ID. A status change belongs to its issue.
 # Limit: a sprint counts under its main project only, so a shared sprint whose main project is
 # deselected is left out of the guard count.
@@ -111,6 +119,33 @@ _OF_PROJECTS = {
         " AND p.source = 'jira' AND p.source_id = ANY(CAST(:keys AS text[]))"
     ),
 }
+# Asana: a stored task belongs to the deselected projects when each ID in its list is deselected.
+_OF_ASANA_PROJECTS = {
+    "project": text(
+        "SELECT source_id FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
+        " AND source = 'asana' AND entity = 'project'"
+        " AND source_id = ANY(CAST(:keys AS text[]))"
+    ),
+    "task": text(
+        "SELECT source_id FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
+        " AND source = 'asana' AND entity = 'task' AND (payload -> 'project_gids') <> '[]'::jsonb"
+        " AND (payload -> 'project_gids') <@ to_jsonb(CAST(:keys AS text[]))"
+    ),
+}
+_DESELECTABLE = {"jira": _OF_PROJECTS, "asana": _OF_ASANA_PROJECTS}
+ASANA_SOURCE = "asana"
+# Asana: the settled tasks that list a project outside the kept ones (AIAD-514).
+_ASANA_TASKS_OUTSIDE = text(
+    "SELECT source_id, payload FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
+    " AND source = 'asana' AND entity = 'task' AND synced_at < :started"
+    " AND jsonb_typeof(payload -> 'project_gids') = 'array'"
+    " AND NOT (payload -> 'project_gids') <@ to_jsonb(CAST(:kept AS text[])) FOR UPDATE"
+)
+_SET_ASANA_TASK = text(
+    "UPDATE raw.record SET payload = CAST(:payload AS jsonb), payload_hash = :hash"
+    " WHERE tenant_id = current_setting('app.tenant_id') AND source = 'asana'"
+    " AND entity = 'task' AND source_id = :id"
+)
 _DELETE_RAW = text(
     "DELETE FROM raw.record WHERE tenant_id = current_setting('app.tenant_id')"
     " AND source = :s AND entity = :e AND source_id = ANY(CAST(:ids AS text[]))"
@@ -295,8 +330,49 @@ async def _delete(
     return purged
 
 
-async def _selected_projects(session: AsyncSession) -> frozenset[str]:
-    config = (await session.execute(_JIRA_CONFIG, {"s": "jira"})).scalar_one_or_none()
+def _only_kept_projects(payload: Mapping[str, Any], kept: frozenset[str]) -> dict[str, Any] | None:
+    """The task payload with the kept projects only; `project_gids` and `section_names` keep
+    their common order. None when nothing changes, or when no project stays: that task belongs
+    to the guarded delete, not to this change."""
+    gids = payload.get("project_gids")
+    if not isinstance(gids, list):
+        return None
+    keep = [i for i, gid in enumerate(gids) if gid in kept]
+    if not keep or len(keep) == len(gids):
+        return None
+    trimmed = {**payload, "project_gids": [gids[i] for i in keep]}
+    names = payload.get("section_names")
+    if isinstance(names, list):
+        trimmed["section_names"] = [names[i] if i < len(names) else "" for i in keep]
+    return trimmed
+
+
+async def _trim_asana_tasks(session: AsyncSession, kept: frozenset[str], started: datetime) -> int:
+    """Remove the projects that left the listing from the Asana tasks that stay (AIAD-514).
+
+    A deselected project, or one that Asana deleted, is not in `kept`. Its record goes with the
+    delete. A task that is also in a kept project stays, and its stored payload must not keep
+    the ID and the section name of the project that left (REQ-098, REQ-077). Only rows synced
+    before the listing started change, as for a delete. The hash follows the payload, so the
+    next sync of the same task writes nothing. Returns the number of changed rows.
+    """
+    if not kept:
+        return 0  # no project stays: each stored task goes through the guarded delete
+    rows = await session.execute(_ASANA_TASKS_OUTSIDE, {"kept": sorted(kept), "started": started})
+    changes = []
+    for row in rows:
+        trimmed = _only_kept_projects(row.payload, kept)
+        if trimmed is not None:
+            changes.append(
+                {"id": row.source_id, "payload": json.dumps(trimmed), "hash": payload_hash(trimmed)}
+            )
+    if changes:
+        await session.execute(_SET_ASANA_TASK, changes)
+    return len(changes)
+
+
+async def _selected_projects(session: AsyncSession, source: str) -> frozenset[str]:
+    config = (await session.execute(_CONFIG, {"s": source})).scalar_one_or_none()
     return frozenset(config.get("projects", [])) if config else frozenset()
 
 
@@ -321,10 +397,11 @@ async def _purge(
         stale[entity] = found
         # An Admin excluded these pages on purpose (REQ-057): they count in neither number.
         skip = excluded if entity in PAGE_ENTITIES else set()
-        if deselected and source == "jira" and entity in _OF_PROJECTS:
+        of_projects = _DESELECTABLE.get(source, {}).get(entity)
+        if deselected and of_projects is not None:
             # Read now: a project selected again since the job was queued counts in the guard.
-            keys = sorted(deselected - await _selected_projects(session))
-            skip = set((await session.execute(_OF_PROJECTS[entity], {"keys": keys})).scalars())
+            keys = sorted(deselected - await _selected_projects(session, source))
+            skip = set((await session.execute(of_projects, {"keys": keys})).scalars())
         stored, counted = len(stored_ids - skip), len(found - skip)
         shares[entity] = (stored, counted)
         if _trips(stored, counted, max_delete_percent) and not await _allowed(
@@ -339,7 +416,12 @@ async def _purge(
         stale = {
             e: (found & excluded if e in PAGE_ENTITIES else set()) for e, found in stale.items()
         }
-    return PurgeResult(await _delete(session, source, stale), shares, stopped)
+    purged = await _delete(session, source, stale)
+    if source == ASANA_SOURCE and not stopped and "project" in listed:
+        trimmed = await _trim_asana_tasks(session, listed["project"], started)
+        if trimmed:
+            log.info("asana_tasks_trimmed", count=trimmed)
+    return PurgeResult(purged, shares, stopped)
 
 
 async def purge_excluded_pages(engine: AsyncEngine, tenant_id: str) -> None:

@@ -1072,3 +1072,59 @@ The Tech Lead took these decisions in person, in the chat, on 2026-12-10. Each i
 - Moved to `ready` by hand (brief exists, no open dependency): AIAD-213 (Tech Lead decision above), AIAD-433 (brief text fixed first), AIAD-441, AIAD-442 and AIAD-443.
 - Planner fixes: the neutral `none` text in the AIAD-433 brief; REQ-066 and REQ-053 in the AIAD-437 brief; risk:high in the AIAD-382 brief; the AIAD-400 brief names every unstable injection case; REQ-095 says that "Pause sync" is one click and that "Confirm the cleanup" has a confirm step.
 - Shared files: AIAD-442 is in the Data sources page line; AIAD-440 is in the Table widget line (with AIAD-436 and AIAD-438); AIAD-444 changes `.github/workflows/ci.yml` and merges as a batch of one.
+
+## Asana and sign-in connections (main session, 2026-12-17)
+
+The Tech Lead asked on 2026-12-16 and 2026-12-17 for Asana as a data source and for the easiest connection of each source. The design document is `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md`. The Tech Lead approved it on 2026-12-17 ("start implementing the attached plan", main session, no orchestrator). This section is package 0 of that document (AIAD-511).
+
+### Decisions
+
+- The decisions D1 to D6 of the design document follow its recommendations (OQ-58). The Tech Lead's merge of the specification PR confirms this.
+- Open: the priority of REQ-097 to REQ-100. Proposed: Should (OQ-59).
+- The estimate rule splits each package of size L. The 12 build packages of the design document are 20 new items (AIAD-491 to AIAD-510) and two widened follow-ups of AIAD-384 (AIAD-468, AIAD-469).
+- The items have no sprint label and no rank. The Tech Lead decides when each one starts. The order below is the dependency order.
+- The provider values marked (C) in ADR-009 Amendment 2026-12-17 are confirmed by AIAD-503 (Asana), AIAD-505 (HubSpot) and AIAD-507 (Jira) with the registered apps, the revoke call and the replacement check included. AIAD-469 builds the revoke code for the provider table and needs no registered app of these three providers. A provider is not enabled before its task confirms its values. Exception: for Asana, the check follows the flag (ADR-009, note of 2026-12-17). The Tech Lead adds the confirmed values to the ADR.
+
+### Items in dependency order
+
+| Step | Key | Title (short) | Lane | Risk | Est. | Depends on | Package |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | [AIAD-511](tasks/AIAD-511.md) | Specification: requirements, ADR-009 amendment, design, tasks | docs | high | M | — | 0 |
+| 1 | [AIAD-509](tasks/AIAD-509.md) | MOCO guided key | frontend | low | S | AIAD-511 | 10 |
+| 1 | [AIAD-491](tasks/AIAD-491.md) | Shared OAuth module: provider table, token client, storage by source | backend | high | M | AIAD-511 | 1 |
+| 1 | [AIAD-495](tasks/AIAD-495.md) | Asana connector: contract, field allow-list, access test | backend | high | M | AIAD-511 | 4 |
+| 2 | [AIAD-492](tasks/AIAD-492.md) | Shared OAuth module: routes for each provider, PKCE | backend | high | M | AIAD-491 | 1 |
+| 2 | [AIAD-493](tasks/AIAD-493.md) | Refresh before expiry and more than one time in a run | backend | high | M | AIAD-491 | 2 |
+| 2 | [AIAD-496](tasks/AIAD-496.md) | Asana backfill and incremental sync | backend | high | M | AIAD-495 | 4 |
+| 3 | [AIAD-468](tasks/AIAD-468.md) | Refresh in the connection test, the dialog lists and the live lookup | backend | high | M | AIAD-493 | 2 |
+| 3 | [AIAD-494](tasks/AIAD-494.md) | "Connect with <provider>" in step 1 | frontend | high | S | AIAD-492 | 3 |
+| 3 | [AIAD-497](tasks/AIAD-497.md) | Asana in the Admin API | backend | high | M | AIAD-495, AIAD-496 | 4 |
+| 3 | [AIAD-498](tasks/AIAD-498.md) | Asana projects in `core.project`, link suggestions, reconciliation, synthetic data | backend | high | M | AIAD-496 | 5 |
+| 4 | [AIAD-499](tasks/AIAD-499.md) | Asana workspace and project choice (step 3) | frontend | medium | M | AIAD-497 | 6 |
+| 4 | [AIAD-469](tasks/AIAD-469.md) | Revocation for each provider | backend | high | M | AIAD-468, AIAD-491, AIAD-492 | 11 |
+| 5 | [AIAD-500](tasks/AIAD-500.md) | Asana card, connect with a token, Manage, mapping name | frontend | medium | M | AIAD-497, AIAD-499 | 6 |
+| 6 | [AIAD-503](tasks/AIAD-503.md) | Asana OAuth | backend, frontend | high | S | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-500, AIAD-502 | 7 |
+| 6 | [AIAD-505](tasks/AIAD-505.md) | HubSpot OAuth | backend, frontend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-494, AIAD-504 | 8 |
+| 6 | [AIAD-507](tasks/AIAD-507.md) | Jira OAuth: site, cloud ID, API gateway | backend | high | M | AIAD-492, AIAD-493, AIAD-468, AIAD-469, AIAD-506 | 9 |
+| 7 | [AIAD-508](tasks/AIAD-508.md) | Jira OAuth in the dialog: site choice and texts | frontend | high | S | AIAD-507, AIAD-494 | 9 |
+| 8 | [AIAD-510](tasks/AIAD-510.md) | Documents | docs | low | S | the build tasks | 12 |
+
+Two lines can run at the same time after step 0: the OAuth line (AIAD-491 → AIAD-492, AIAD-493 → AIAD-468, AIAD-494) and the Asana line (AIAD-495 → AIAD-496 → AIAD-497, AIAD-498 → AIAD-499 → AIAD-500). They share `backend/src/aiad/sync/http.py`, `backend/src/aiad/sync/factories.py` and `backend/src/aiad/admin/connectors.py`, so one backend task of each line is open at a time. The Asana line ends with a source that works with a pasted token. AIAD-503 then adds the sign-in.
+
+### External items (Tech Lead and IT Operations)
+
+| Key | Action | Needed before |
+| --- | --- | --- |
+| [AIAD-501](tasks/AIAD-501.md) | An Asana test workspace, connected on Dev | The check of the Asana line with the real API (after AIAD-500) |
+| [AIAD-502](tasks/AIAD-502.md) | Register the Asana app; three settings in each environment | AIAD-503 |
+| [AIAD-504](tasks/AIAD-504.md) | Register the HubSpot app (private distribution); three settings in each environment | AIAD-505 |
+| [AIAD-506](tasks/AIAD-506.md) | Register the Atlassian OAuth 2.0 (3LO) app; three settings in each environment | AIAD-507 |
+
+The Tech Lead also adds the dated PRD note for Asana and the sign-in connections (`docs/prd.md`, as for OQ-56), and can ask MOCO if OAuth for the REST API is planned (REQ-100 notes).
+
+### Risks
+
+- A provider value marked (C) can differ from the documentation. Each provider task checks its values with the registered app before the code relies on them.
+- The shared module replaces the Notion OAuth code. The Notion tests of AIAD-384 must pass without a change in their expectations (AIAD-491, AIAD-492).
+- Asana tasks must not change the Jira figures. AIAD-498 has a test that compares the figures before and after an Asana import.
+- Only Dev exists. The redirect URLs and the settings of Staging and Production follow when these environments exist.

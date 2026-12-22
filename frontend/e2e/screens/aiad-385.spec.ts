@@ -49,7 +49,7 @@ for (const [label, viewport] of sizes) {
     test(`[REQ-096] [REQ-076] Connect with Notion first, then the API key path, by keyboard at ${label}`, async ({ page, browserName }) => {
       await mock(page, true);
       await page.goto('/admin/data-sources');
-      await page.getByRole('button', { name: 'Connect TeamOS' }).click();
+      await page.getByRole('button', { name: 'Connect Notion' }).click();
       const dialog = page.getByRole('dialog');
       const link = dialog.getByRole('link', { name: 'Connect with Notion' });
       await expect(link).toHaveAttribute('href', '/api/admin/connectors/teamos/oauth/start');
@@ -69,7 +69,7 @@ for (const [label, viewport] of sizes) {
     test(`[REQ-096] [REQ-076] Notion sign-in off shows a disabled button with its reason at ${label}`, async ({ page, browserName }) => {
       await mock(page, false);
       await page.goto('/admin/data-sources');
-      await page.getByRole('button', { name: 'Connect TeamOS' }).click();
+      await page.getByRole('button', { name: 'Connect Notion' }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByRole('button', { name: 'Connect with Notion' })).toBeDisabled();
       await expect(dialog.getByText(/Notion sign-in is not set up/)).toBeVisible();
@@ -84,7 +84,7 @@ for (const [label, viewport] of sizes) {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('You stopped the Notion connection.')).toBeVisible();
       await expect(dialog.getByText(/AIAD saved nothing/)).toBeVisible();
-      await expect(dialog.getByRole('heading', { name: /Connect TeamOS/ })).toBeFocused();
+      await expect(dialog.getByRole('alert').filter({ hasText: 'You stopped the Notion connection.' })).toBeFocused();
       await expect.poll(() => new URL(page.url()).search).toBe('');
       if (browserName === 'chromium') await checkAxe(page);
       await shot(page, 'stopped', label);

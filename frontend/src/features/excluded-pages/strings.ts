@@ -1,8 +1,8 @@
-// The list has no page of its own: it opens from the TeamOS card of the Data sources page (Tech Lead 2026-12-16).
+// The list has no page of its own: it opens from the Notion card of the Data sources page (Tech Lead 2026-12-16).
 // No text shows a page ID or a page title: AIAD stores no title of an excluded page (REQ-077).
 export const excludedStrings = {
   cardAction: (n?: number) => (n ? `Pages to leave out (${n})` : 'Pages to leave out'),
-  title: 'Pages to leave out of TeamOS',
+  title: 'Notion pages to leave out',
   intro:
     'AIAD reads every Notion page that you share with the AIAD integration. A page on this list stays out, with every page under it.',
   addLabel: 'Notion page link',
@@ -13,7 +13,7 @@ export const excludedStrings = {
   added: 'Page added. AIAD removes the data that it stored for the page at the next reconciliation.',
   alreadyListed: 'This page is already on the list.',
   loading: 'Loading the list…',
-  tableCaption: 'Pages that stay out of TeamOS',
+  tableCaption: 'Notion pages that stay out of AIAD',
   columnPage: 'Page',
   columnAdded: 'Left out since',
   columnActions: 'Actions',

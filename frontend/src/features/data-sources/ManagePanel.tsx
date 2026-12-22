@@ -29,11 +29,13 @@ interface ManagePanelProps {
   connector: Connector;
   tenantId: string;
   onClose: () => void;
+  // After "Remove access": the warning of the server, when the provider can still list the AIAD connection.
+  onRemoved?: (warning?: string) => void;
   onReplace: () => void;
   onChangeSync: () => void;
 }
 
-export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeSync }: ManagePanelProps) {
+export function ManagePanel({ connector, tenantId, onClose, onRemoved, onReplace, onChangeSync }: ManagePanelProps) {
   const { source, status, paused, firstImport } = connector;
   const name = s.sourceName(source);
   const queryClient = useQueryClient();
@@ -91,8 +93,15 @@ export function ManagePanel({ connector, tenantId, onClose, onReplace, onChangeS
     setConfirm(step);
   };
   const remove = async () => {
-    if (await act(() => removeAccess(source), () => undefined, m.actionFailed)) onClose();
-    else {
+    let warning: string | undefined;
+    const keep = (data: { warning?: string }) => {
+      warning = data.warning;
+      return undefined;
+    };
+    if (await act(() => removeAccess(source), keep, m.actionFailed)) {
+      onRemoved?.(warning);
+      onClose();
+    } else {
       back.current = 'heading';
       setConfirm(null);
     }

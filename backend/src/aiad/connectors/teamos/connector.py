@@ -88,13 +88,21 @@ class TeamOsConnector:
         load_excluded: Callable[[], Awaitable[Collection[str]]],
         *,
         projects_database_id: str,
+        more_projects_database_ids: Collection[str] = (),
+        client_key_database_id: str | None = None,
         clients_database_id: str | None = None,
         client_property: str = "Client",
         check_projects_database: bool = True,
     ) -> None:
         self._client = client
         self._load_excluded = load_excluded
-        self._projects_db = normalize_page_id(projects_database_id)
+        first = normalize_page_id(projects_database_id)
+        # In order, each database once: the probes of the access test keep this order.
+        self._projects_dbs = tuple(
+            dict.fromkeys([first, *map(normalize_page_id, more_projects_database_ids)])
+        )
+        # One client name is one client in every projects database, so one ID builds all the keys.
+        self._client_key_db = normalize_page_id(client_key_database_id or first)
         self._clients_db = normalize_page_id(clients_database_id) if clients_database_id else None
         self._client_property = client_property
         # False when the Admin configured no projects ID: the ID is a placeholder then.
@@ -115,11 +123,12 @@ class TeamOsConnector:
             return await self._client.request("POST", SEARCH, json=body)
 
         probes: list[tuple[str, Probe]] = [("pages", search)]
-        configured = (
-            ("the projects database", self._projects_db if self._check_projects else None),
-            ("the clients database", self._clients_db),
-        )
-        probes += [(name, self._database_probe(db)) for name, db in configured if db is not None]
+        if self._check_projects:
+            for number, db in enumerate(self._projects_dbs, start=1):
+                name = "the projects database" if number == 1 else f"projects database {number}"
+                probes.append((name, self._database_probe(db)))
+        if self._clients_db is not None:
+            probes.append(("the clients database", self._database_probe(self._clients_db)))
         return await run_probes(probes)
 
     def _database_probe(self, database_id: str) -> Probe:
@@ -408,7 +417,7 @@ class TeamOsConnector:
         )
         kind = "page"
         records: list[RawRecord] = []
-        if database == self._projects_db:
+        if database in self._projects_dbs:
             kind = "project"
             # One block read per project page of a sync run; the page is not excluded (above).
             blocks: list[Mapping[str, Any]] = []
@@ -437,7 +446,7 @@ class TeamOsConnector:
         names = fields.pop("client_names")
         records: list[RawRecord] = []
         for name in names:
-            key = mapping.client_source_id(self._projects_db, name)
+            key = mapping.client_source_id(self._client_key_db, name)
             display = self._client_names.setdefault(key, name)
             fields["client_ids"].append(key)
             records.append(RawRecord("client", key, {"name": display}))

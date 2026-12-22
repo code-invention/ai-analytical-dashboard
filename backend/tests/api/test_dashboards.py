@@ -1,5 +1,6 @@
 """Dashboards, widgets, layout, shares and copy on a migrated database (REQ-033, REQ-026)."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -359,6 +360,35 @@ async def test_req024_the_owner_replaces_and_deletes_a_widget(db: str) -> None:
     assert deleted.status_code == 204
     assert missing.status_code == 404
     assert detail["widgets"] == []
+
+
+@pytest.mark.req("REQ-043")
+@pytest.mark.parametrize("write", ["add", "replace", "delete", "layout"])
+async def test_req043_each_widget_write_waits_for_an_open_write_to_the_dashboard(
+    db: str, write: str
+) -> None:
+    """Apply holds the dashboard from its check against the preview to its last step. A
+    widget write of the user that did not wait could land between the two."""
+    engine = create_engine(db)
+    async with client_as(db, OWNER) as http:
+        board = await _dashboard(http)
+        widget = (await http.get(f"/api/dashboards/{board['id']}")).json()["widgets"][0]
+        calls = {
+            "add": lambda: http.post(f"/api/dashboards/{board['id']}/widgets", json=SPEC),
+            "replace": lambda: http.put(f"/api/widgets/{widget['id']}", json=SPEC),
+            "delete": lambda: http.delete(f"/api/widgets/{widget['id']}"),
+            "layout": lambda: http.put(f"/api/dashboards/{board['id']}/layout", json=[]),
+        }
+        with engine.begin() as other:
+            other.execute(text("SELECT 1 FROM app.dashboard FOR NO KEY UPDATE"))
+            request = asyncio.create_task(calls[write]())
+            await asyncio.sleep(0.5)
+            waited = not request.done()
+        response = await request
+    engine.dispose()
+
+    assert waited
+    assert response.is_success
 
 
 @pytest.mark.req("REQ-024")

@@ -8,8 +8,9 @@ message from `access_messages`: an exception text could echo a request and with 
 import asyncio
 import re
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import structlog
@@ -20,10 +21,15 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from aiad.admin.access_messages import LINK_FAILURES, message_for
+from aiad.admin.access_messages import ACCESS_ENDED_MESSAGES, LINK_FAILURES, message_for
 from aiad.admin.audit import record_admin_change
 from aiad.admin.excluded_pages import normalize_page_id
-from aiad.admin.sync_overview import API_TO_INTERNAL, INTERNAL_TO_API, source_overview
+from aiad.admin.sync_overview import (
+    API_TO_INTERNAL,
+    INTERNAL_TO_API,
+    OFFERED_SOURCES,
+    source_overview,
+)
 from aiad.auth.guards import AdminContext
 from aiad.auth.session import problem
 from aiad.config import Settings
@@ -34,13 +40,19 @@ from aiad.sync.access_check import AccessCheck
 from aiad.sync.backfill import (
     BACKFILL,
     TIMEZONE,
+    first_import_done,
     parse_quiet_hours,
     preferred_start,
     queue_backfill,
     start_backfill_now,
 )
 from aiad.sync.budget import RequestBudget, budget_for
-from aiad.sync.connector_config import PAUSED_KEY, parse_config, source_paused
+from aiad.sync.connector_config import (
+    PAUSED_KEY,
+    jira_site_changes,
+    parse_config,
+    source_paused,
+)
 from aiad.sync.credentials import CredentialError, load_credentials, parse_key, save_credentials
 from aiad.sync.factories import (
     DEFAULT_LIMIT,
@@ -48,10 +60,31 @@ from aiad.sync.factories import (
     ConnectorFactory,
     ConnectorSetup,
     fixed_base_url,
+    jira_sites,
     load_excluded_pages,
+    oauth_access,
 )
-from aiad.sync.http import SOURCE_HOSTS, InvalidBaseUrlError, RateLimitedError, validate_base_url
-from aiad.sync.oauth_tokens import oauth_configured
+from aiad.sync.http import (
+    CLOUD_ID_RE,
+    SOURCE_HOSTS,
+    InvalidBaseUrlError,
+    RateLimitedError,
+    validate_base_url,
+)
+from aiad.sync.oauth_providers import PROVIDERS
+from aiad.sync.oauth_revoke import (
+    removal_warning,
+    replace_warning,
+    revoke_after_replace,
+    revoke_stored,
+)
+from aiad.sync.oauth_tokens import (
+    OAuthClient,
+    OAuthClientRejected,
+    SourceAccessEnded,
+    oauth_configured,
+    refresh_stored_access,
+)
 from aiad.sync.queue import Lane, enqueue
 from aiad.sync.scheduler import INCREMENTAL, RECONCILE
 from aiad.tenancy.context import tenant_session
@@ -67,7 +100,7 @@ router = APIRouter(prefix="/api/admin/connectors", tags=["admin-connectors"])
 
 
 # The API names TeamOS "teamos" (OpenAPI SourceName); the connector and the tables say "notion".
-API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in SOURCE_HOSTS)
+API_SOURCES = tuple(INTERNAL_TO_API.get(s, s) for s in OFFERED_SOURCES)
 
 
 def _known_source(source: str) -> str:
@@ -105,7 +138,7 @@ async def list_connectors(
             )
         ).all()
     )
-    oauth_available = oauth_configured(request.app.state.settings)
+    settings = request.app.state.settings
     overview = await source_overview(session, tenant)
     paused = {s: bool(by_source[s].config.get("paused")) for s in by_source}
     # Only fields that are safe to show; credentials and the stored config stay in the database.
@@ -115,12 +148,12 @@ async def list_connectors(
             "enabled": by_source[source].enabled if source in by_source else False,
             "hasCredentials": source in access_kind,
             "accessKind": access_kind.get(source),
-            "oauthAvailable": source == "notion" and oauth_available,
+            "oauthAvailable": source in PROVIDERS and oauth_configured(settings, source),
             "filters": _filters(source, by_source[source].config) if source in by_source else {},
             "paused": paused.get(source, False),
             **overview[source],
         }
-        for source in SOURCE_HOSTS
+        for source in OFFERED_SOURCES
     ]
 
 
@@ -182,6 +215,19 @@ async def _connector_setup(
         config or {},
         lambda: load_excluded_pages(engine, context.tenant_id),
         for_sync=False,
+        # A stored OAuth access refreshes under the shared lock; a pasted key never does.
+        refresh_bearer=None
+        if unsaved is not None
+        else oauth_access(
+            engine,
+            settings,
+            key,
+            context.tenant_id,
+            source,
+            credentials,
+            oauth_client=getattr(state, "oauth_clients", {}).get(source),
+            context=context,
+        ),
     )
     return factory, setup
 
@@ -190,7 +236,9 @@ async def _connector_setup(
 TEST_TIMEOUT_SECONDS = 20
 
 
-def _result(source: str, check: AccessCheck, error_type: str | None = None) -> JSONResponse:
+def _result(
+    source: str, check: AccessCheck, error_type: str | None = None, warning: str | None = None
+) -> JSONResponse:
     # One event per test: the source and the class, plus the exception class if one was raised.
     log.info(
         "connector_test", source=source, failure_class=check.failure_class, error_type=error_type
@@ -202,6 +250,8 @@ def _result(source: str, check: AccessCheck, error_type: str | None = None) -> J
             "entity": check.entity,
             "message": message_for(INTERNAL_TO_API.get(source, source), check),
             "readable": list(check.readable),
+            # Only after a replacement whose revoke of the old OAuth grant failed (AIAD-469).
+            **({"warning": warning} if warning else {}),
         }
     )
 
@@ -227,6 +277,10 @@ async def _run_check(
         return AccessCheck(False, "timeout", None, ()), None
     except InvalidBaseUrlError:  # the SSRF guard refused the address
         return AccessCheck(False, "address_not_found", None, ()), None
+    except SourceAccessEnded:  # the refresh failed: the Admin must connect again (REQ-090)
+        return AccessCheck(False, "access_ended", None, ()), None
+    except OAuthClientRejected:
+        return AccessCheck(False, "access_rejected", None, ()), None
     except Exception as exc:  # noqa: BLE001 - any failure is a failed test; only the class shows
         return AccessCheck(False, "unreachable", None, ()), type(exc).__name__
 
@@ -262,6 +316,11 @@ def _form_errors(source: str, body: ConnectBody) -> tuple[list[dict[str, str]], 
         except InvalidBaseUrlError:
             suffix = SOURCE_HOSTS[source][0][1:]
             errors.append({"field": "baseUrl", "message": f"Enter the address as <name>{suffix}."})
+    if source == "asana":
+        # Asana has one fixed host and a token that names its own account.
+        for field, label in (("baseUrl", "an address"), ("account", "an account")):
+            if getattr(body, field) is not None:
+                errors.append({"field": field, "message": f"Asana needs {label}: remove it."})
     if source == "jira" and not _EMAIL.fullmatch((body.account or "").strip()):
         errors.append({"field": "account", "message": "Enter the email of the service user."})
     return errors, base_url
@@ -320,6 +379,12 @@ async def connect_connector(
                 )
             )
         ).first()
+        old_access = None
+        if had_access and source in PROVIDERS:
+            try:
+                old_access = await load_credentials(session, key, context.tenant_id, source)
+            except CredentialError:
+                old_access = None
         await save_credentials(session, key, context.tenant_id, source, credentials)
         await record_admin_change(
             session,
@@ -327,7 +392,16 @@ async def connect_connector(
             "connector.access_replaced" if had_access else "connector.access_saved",
             INTERNAL_TO_API.get(source, source),
         )
-    return _result(source, check)
+    warning = None
+    if old_access:
+        # The new key is saved: end the old OAuth grant at the provider. A failed revoke keeps
+        # the key, and the answer tells the Admin to remove the old connection (ADR-009 item 8).
+        provider = PROVIDERS[source]
+        revoked = await revoke_after_replace(
+            provider, _oauth_client(state, source), old_access, None
+        )
+        warning = replace_warning(provider, revoked)
+    return _result(source, check, warning=warning)
 
 
 class SyncBody(BaseModel):
@@ -531,10 +605,15 @@ async def confirm_stopped_reconcile(
 # Config keys each source accepts besides `enabled`. MOCO has none: only the aiad_owner CLI
 # sets `areas` (REQ-086), and `baseUrl` belongs to the credentials endpoint.
 CONFIG_KEYS: dict[str, frozenset[str]] = {
-    "jira": frozenset({"projects", "sprintField"}),
-    "notion": frozenset({"projectsDatabaseId", "clientsDatabaseId", "clientProperty"}),
+    "jira": frozenset({"projects", "sprintField", "cloudId"}),
+    "notion": frozenset(
+        {"projectsDatabaseId", "moreProjectsDatabaseIds", "clientsDatabaseId", "clientProperty"}
+    ),
+    "asana": frozenset({"workspaceGid", "projects"}),
 }
+_NotionId = Annotated[str, Field(max_length=64)]
 _PROJECT_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,9}")
+_GID = re.compile(r"[0-9]{1,32}")
 
 
 class ConfigBody(BaseModel):
@@ -542,8 +621,12 @@ class ConfigBody(BaseModel):
 
     enabled: bool | None = None
     projects: list[str] | None = Field(None, max_length=500)
+    workspaceGid: str | None = Field(None, max_length=64)  # noqa: N815
     sprintField: str | None = Field(None, pattern=r"^customfield_[0-9]{1,10}$")  # noqa: N815
+    cloudId: str | None = Field(None, max_length=64)  # noqa: N815
     projectsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
+    # With projectsDatabaseId: at most 20 databases, because the access test reads each one.
+    moreProjectsDatabaseIds: list[_NotionId] | None = Field(None, max_length=19)  # noqa: N815
     clientsDatabaseId: str | None = Field(None, max_length=64)  # noqa: N815
     clientProperty: str | None = Field(None, min_length=1, max_length=100)  # noqa: N815
     # The Admin confirmed the removal warning of "Change what to sync" (AIAD-383).
@@ -559,7 +642,17 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
     if any(value is None for value in values.values()):
         return "A key cannot be null."
     projects = values.get("projects")
-    if projects is not None:
+    if "cloudId" in values and not CLOUD_ID_RE.fullmatch(values["cloudId"]):
+        return "The cloud ID is invalid."
+    if source == "asana":
+        # IDs only: a name never reaches the stored config.
+        if "workspaceGid" in values and not _GID.fullmatch(values["workspaceGid"]):
+            return "The workspace ID must be a string of digits."
+        if projects is not None:
+            if not projects or not all(_GID.fullmatch(gid) for gid in projects):
+                return "Select at least one project. A project ID must be a string of digits."
+            values["projects"] = list(dict.fromkeys(projects))
+    elif projects is not None:
         if any(is_excluded(key) for key in projects):
             return "The TAL project cannot be selected."
         if not all(_PROJECT_KEY.fullmatch(key) for key in projects):
@@ -572,16 +665,18 @@ def _new_config(source: str, body: ConfigBody) -> dict[str, Any] | str:
                 values[field] = normalize_page_id(values[field])
             except ValueError:
                 return f"{field} must be a Notion ID (32 hex characters)."
+    if "moreProjectsDatabaseIds" in values:
+        try:
+            more = [normalize_page_id(value) for value in values["moreProjectsDatabaseIds"]]
+        except ValueError:
+            return "moreProjectsDatabaseIds must be Notion IDs (32 hex characters)."
+        values["moreProjectsDatabaseIds"] = list(dict.fromkeys(more))
     return values
 
 
 @router.put("/{source}")
 async def put_config(
-    source: str,
-    body: ConfigBody,
-    request: Request,
-    context: AdminContext,
-    session: TenantSession,
+    source: str, body: ConfigBody, request: Request, context: AdminContext
 ) -> Response:
     """Save the enable flag and the filters; changed filters queue a reconcile (REQ-010)."""
     source = _known_source(source)
@@ -589,6 +684,36 @@ async def put_config(
     new = _new_config(source, body)
     if isinstance(new, str):
         return problem(422, "Invalid config", new, path)
+    if "cloudId" in new:
+        # The address comes from the live site list of the stored access, never from the request.
+        # No session dependency: this network call must hold no database connection (ADR-009
+        # item 4). The session opens after it.
+        listed = await _jira_site_list(request, context)
+        if isinstance(listed, Response):
+            return listed
+        address = dict(listed[0]).get(new["cloudId"])
+        if address is None:
+            return problem(422, "Invalid config", "The site is not one of this access.", path)
+        new = {**new, "baseUrl": address}
+    async with tenant_session(request.app.state.engine, context) as session:
+        return await _save_config(session, context, source, body, new, request)
+
+
+def _projects_databases(config: Mapping[str, Any]) -> set[str]:
+    first = config.get("projectsDatabaseId")
+    return {*([first] if first else []), *(config.get("moreProjectsDatabaseIds") or [])}
+
+
+async def _save_config(
+    session: AsyncSession,
+    context: AdminContext,
+    source: str,
+    body: ConfigBody,
+    new: dict[str, Any],
+    request: Request,
+) -> Response:
+    """Merge the checked keys into the stored config, in one transaction."""
+    path = request.url.path
     tenant = context.tenant_id
     row = (
         await session.execute(
@@ -599,6 +724,27 @@ async def put_config(
     ).scalar_one_or_none()
     # Merge into the stored config: `areas` and `baseUrl` stay as they are.
     stored: dict[str, Any] = dict(row.config) if row else {}
+    if (
+        source == "asana"
+        and stored.get("projects")
+        and "projects" not in new
+        and new.get("workspaceGid", stored.get("workspaceGid")) != stored.get("workspaceGid")
+    ):
+        # The stored projects belong to the old workspace: the sync must not go on reading them.
+        return problem(
+            422, "Invalid config", "Send the projects of the new workspace with it.", path
+        )
+    if "cloudId" in new and jira_site_changes(stored, new["baseUrl"]):
+        # Another Jira site: the stored projects and the sprint field belong to the old one.
+        if stored.get("projects") and "projects" not in new:
+            return problem(
+                422, "Invalid config", "Send the projects of the new site with it.", path
+            )
+        stored.pop("sprintField", None)
+    old_first = stored.get("projectsDatabaseId")
+    if source == "notion" and old_first and new.get("projectsDatabaseId", old_first) != old_first:
+        # The client keys keep their database, so that the reviewed client links stay (AIAD-519).
+        stored.setdefault("clientKeyDatabaseId", old_first)
     merged = {**stored, **new}
     if source in CONFIG_KEYS:
         try:
@@ -616,10 +762,10 @@ async def put_config(
             set_={"enabled": enabled, "config": merged, "updated_at": func.now()},
         )
     )
-    # Only a confirmed removal of Jira projects lets the reconcile skip the guard for them.
+    # Only a confirmed removal of projects lets the reconcile skip the guard for them.
     deselected = (
         sorted(set(stored.get("projects") or []) - set(new.get("projects") or []))
-        if source == "jira" and body.confirmRemoval and "projects" in new
+        if source in ("jira", "asana") and body.confirmRemoval and "projects" in new
         else []
     )
     if changed:
@@ -657,6 +803,15 @@ async def put_config(
             },
             dedupe_key=f"reconcile:{source}",
         )
+        # An incremental run stops at the last sync, so it never reads the older rows of a new
+        # database. Before the first import, step 4 of the dialog queues the run (REQ-092).
+        if (
+            source == "notion"
+            and _projects_databases(merged) - _projects_databases(stored)
+            and await first_import_done(session, tenant, source)
+        ):
+            window = parse_quiet_hours(request.app.state.settings.backfill_quiet_hours)
+            await queue_backfill(session, tenant, source, _now(), window)
     return JSONResponse({"reconcileQueued": queued})
 
 
@@ -750,11 +905,105 @@ async def resume_connector(
     return await _manage(request, context, session, source, "connector.resumed")
 
 
-@router.delete("/{source}/credentials", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_access(
-    source: str, request: Request, context: AdminContext, session: TenantSession
-) -> Response:
-    return await _manage(request, context, session, source, "connector.access_removed")
+def _oauth_client(state: Any, source: str) -> OAuthClient:
+    return getattr(state, "oauth_clients", {}).get(source) or OAuthClient(state.settings, source)
+
+
+async def _revoke_for_removal(request: Request, context: AdminContext, source: str) -> str | None:
+    """End a stored OAuth grant at the provider; the warning for the Admin, or None (AIAD-469).
+
+    It runs before the delete, because the 401 path refreshes the stored token under the lock.
+    A failure never stops the removal.
+    """
+    provider = PROVIDERS.get(source)
+    state = request.app.state
+    key = _key(state.settings)
+    if provider is None or key is None:
+        return None
+    async with tenant_session(state.engine, context) as session:
+        try:
+            stored = await load_credentials(session, key, context.tenant_id, source)
+        except CredentialError:
+            return None
+    if not stored or "refresh_token" not in stored:
+        return None
+    client = _oauth_client(state, source)
+    result = None
+    if provider.revoke_url:
+
+        async def refresh(refused: str) -> str:
+            fresh = await refresh_stored_access(
+                state.engine, key, client, context.tenant_id, refused, context=context
+            )
+            return fresh.access_token
+
+        result = await revoke_stored(provider, client, stored, refresh)
+    return removal_warning(provider, result)
+
+
+@router.delete(
+    "/{source}/credentials",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={200: {"description": "Access removed; the body holds a warning"}},
+)
+async def remove_access(source: str, request: Request, context: AdminContext) -> Response:
+    # No session dependency: the revoke calls the provider (up to three calls of 10 s), and a
+    # network call must hold no database connection (ADR-009 item 4). The session opens after it.
+    warning = await _revoke_for_removal(request, context, _known_source(source))
+    async with tenant_session(request.app.state.engine, context) as session:
+        response = await _manage(request, context, session, source, "connector.access_removed")
+    if warning and response.status_code == status.HTTP_204_NO_CONTENT:
+        return JSONResponse({"warning": warning})
+    return response
+
+
+def _access_ended(path: str, source: str = "jira") -> Response:
+    return problem(409, "Access ended", ACCESS_ENDED_MESSAGES[source], path)
+
+
+async def _jira_site_list(
+    request: Request, context: AdminContext
+) -> tuple[list[tuple[str, str]], Mapping[str, Any]] | Response:
+    """The sites of the stored OAuth access and the stored config, or the problem response."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "jira")
+    if isinstance(prepared, Response):
+        return prepared
+    setup = prepared[1]
+    if setup.refresh_bearer is None:
+        return problem(409, "No sign-in", "Jira is not connected with a sign-in.", path)
+    try:
+        return await jira_sites(setup.budget, bearer=setup.refresh_bearer), setup.config
+    except SourceAccessEnded:
+        return _access_ended(path)
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("jira_sites_failed", error_type=type(exc).__name__)
+        return problem(502, "Source error", "The site list could not be read.", path)
+
+
+@router.get("/jira/sites")
+async def list_jira_sites(request: Request, context: AdminContext) -> Response:
+    """The Jira sites of the stored sign-in: cloud ID and address, no name (REQ-097).
+
+    `selectionKept` is false for a site that is not the site of the stored project selection:
+    a `PUT` for that site must send the new `projects`, so the page tells the Admin first.
+    """
+    listed = await _jira_site_list(request, context)
+    if isinstance(listed, Response):
+        return listed
+    sites, config = listed
+    return JSONResponse(
+        [
+            {
+                "id": cloud_id,
+                "url": url,
+                "selectionKept": not (config.get("projects") and jira_site_changes(config, url)),
+            }
+            for cloud_id, url in sites
+        ]
+    )
 
 
 @router.get("/jira/projects")
@@ -772,6 +1021,8 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
     try:
         async with factory(setup) as connector:
             projects = await connector.list_projects()  # type: ignore[attr-defined]
+    except SourceAccessEnded:
+        return _access_ended(path)
     except RateLimitedError:
         return problem(503, "Rate limited", "The source limits requests. Try later.", path)
     except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
@@ -788,6 +1039,49 @@ async def list_jira_projects(request: Request, context: AdminContext) -> Respons
             for key, name in projects
         ]
     )
+
+
+async def _asana_list(
+    request: Request, context: AdminContext, call: str, what: str, *args: str
+) -> Response:
+    """Read a live list with the stored Asana access; the list is returned, never stored."""
+    path = request.url.path
+    prepared = await _connector_setup(request, context, "asana")
+    if isinstance(prepared, Response):
+        return prepared
+    factory, setup = prepared
+    try:
+        async with factory(setup) as connector:
+            rows = await getattr(connector, call)(*args)
+    except SourceAccessEnded:
+        return _access_ended(path, "asana")
+    except RateLimitedError:
+        return problem(503, "Rate limited", "The source limits requests. Try later.", path)
+    except Exception as exc:  # noqa: BLE001 - only the class shows, never a request detail
+        log.warning("asana_list_failed", what=what, error_type=type(exc).__name__)
+        return problem(502, "Source error", f"The {what} list could not be read.", path)
+    return JSONResponse([{"id": gid, "name": name} for gid, name in rows])
+
+
+@router.get("/asana/workspaces")
+async def list_asana_workspaces(request: Request, context: AdminContext) -> Response:
+    """The workspaces of the Asana account: ID and name (REQ-098)."""
+    return await _asana_list(request, context, "list_workspaces", "workspace")
+
+
+@router.get("/asana/projects")
+async def list_asana_projects(
+    request: Request, context: AdminContext, workspace: str = ""
+) -> Response:
+    """The projects of one workspace that are not archived: ID and name (REQ-098, REQ-091)."""
+    if not _GID.fullmatch(workspace):  # before any request leaves the process
+        return problem(
+            422,
+            "Invalid workspace",
+            "The workspace ID must be a string of digits.",
+            request.url.path,
+        )
+    return await _asana_list(request, context, "list_projects", "project", workspace)
 
 
 @router.get("/teamos/databases")

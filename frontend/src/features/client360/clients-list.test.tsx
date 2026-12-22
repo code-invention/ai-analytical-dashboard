@@ -177,13 +177,13 @@ it('[REQ-030] keeps the page in range when a refetch shrinks the list while the 
   expect(screen.getAllByRole('row')).toHaveLength(4);
 });
 
-it('[REQ-030] the empty state tells an Admin to create clients from a data source, with a link to Data sources and no TeamOS sync', async () => {
+it('[REQ-030] the empty state tells an Admin to create clients from a data source, with a link to Data sources and no Notion sync', async () => {
   stub(() => Response.json([]), ['admin']);
   renderAt('/clients');
   const body = await screen.findByText('No clients exist yet. You create clients from a data source.');
   expect(body).toBeInTheDocument();
   expect(body.closest('div')?.querySelector('a')).toHaveAttribute('href', '/admin/data-sources');
-  expect(screen.queryByText(/TeamOS|sync/i)).toBeNull();
+  expect(screen.queryByText(/Notion|sync/i)).toBeNull();
 });
 
 it('[REQ-030] the empty state tells a non-Admin that an Admin creates the clients, with no link', async () => {
@@ -191,5 +191,5 @@ it('[REQ-030] the empty state tells a non-Admin that an Admin creates the client
   renderAt('/clients');
   const body = await screen.findByText('No clients exist yet. An Admin creates the clients from the data sources.');
   expect(body.closest('div')?.querySelector('a')).toBeNull();
-  expect(screen.queryByText(/TeamOS|sync/i)).toBeNull();
+  expect(screen.queryByText(/Notion|sync/i)).toBeNull();
 });

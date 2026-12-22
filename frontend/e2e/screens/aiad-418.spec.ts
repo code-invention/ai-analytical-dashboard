@@ -56,16 +56,16 @@ for (const [label, viewport, scale] of [
   // A 1280 px window at 200% zoom has a 640 x 400 CSS pixel viewport (ADR-015).
   ['200pct', { width: 640, height: 400 }, 2],
 ] as const) {
-  test(`[REQ-076] connect dialog at the TeamOS list step at ${label}: the heading has the focus, Next is in view, the body scrolls`, async ({
+  test(`[REQ-076] connect dialog at the Notion list step at ${label}: the heading has the focus, Next is in view, the body scrolls`, async ({
     browser,
   }) => {
     const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
     const page = await context.newPage();
     await mockApi(page);
     await page.goto('/admin/data-sources');
-    await page.getByRole('button', { name: 'Continue setup of TeamOS' }).click();
+    await page.getByRole('button', { name: 'Continue setup of Notion' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(page.getByRole('radio').first()).toBeVisible();
+    await expect(page.getByRole('checkbox').first()).toBeVisible();
     const next = dialog.getByRole('button', { name: 'Next' });
     await expect(next).toBeInViewport({ ratio: 1 });
     const box = await dialog.boundingBox();
