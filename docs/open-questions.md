@@ -1,7 +1,7 @@
 # Open questions: AIAD Discovery
 
 - **Source:** `docs/prd.md`, `project/project.yaml`, `CLAUDE.md`, `docs/ai-usage-policy.md`
-- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44), and on 2026-11-30 with the Management decision on the MOCO scope (OQ-45 to OQ-49) and the Tech Lead's answers of the same day (OQ-45 to OQ-50), and on 2026-12-07 with the questions on the Data sources page (OQ-51 to OQ-57) and the Tech Lead's answers of the same day (all option (a)). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
+- **Author:** product-analyst, 2026-11-09, updated 2026-11-10 with the Tech Lead's decisions (three tenants, rollout order) and answers (OQ-01, OQ-03, OQ-04, OQ-22, OQ-43, OQ-44), and on 2026-11-30 with the Management decision on the MOCO scope (OQ-45 to OQ-49) and the Tech Lead's answers of the same day (OQ-45 to OQ-50), and on 2026-12-07 with the questions on the Data sources page (OQ-51 to OQ-57) and the Tech Lead's answers of the same day (all option (a)), and on 2026-12-17 with the decisions on Asana and the sign-in connections (OQ-58, OQ-59; main session). **Answers by:** Tech Lead (Orges Avdiu), through the Orchestrator.
 - **Requirements:** `docs/requirements.md` (REQ IDs below).
 
 Each question has: why it matters, a proposed default, and when it must be answered.
@@ -72,6 +72,8 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 | OQ-55 | Accessibility level: WCAG 2.1 AA (REQ-076) or WCAG 2.2 AA | **Answered 2026-12-07** (a: WCAG 2.1 AA plus 2.2 criteria 2.4.11, 2.5.8, 3.3.8 on the new page) | REQ-076, REQ-087 to REQ-097 |
 | OQ-56 | PRD update and priorities for the staged access methods | **Answered 2026-12-07** (a: dated PRD note; REQ-087 to REQ-095 Must, REQ-096 Should, REQ-097 Could) | REQ-096, REQ-097, PRD 4.11 and A.2 |
 | OQ-57 | Registration of the OAuth apps and their app secrets | **Answered 2026-12-07** (a: one Notion public integration, one redirect URI per environment) | REQ-096, REQ-097, ADR-009 |
+| OQ-58 | Asana and the sign-in connections: decisions D1 to D6 of the design document | **Answered 2026-12-17** (the recommendation of each decision applies; the merge of the specification PR confirms it) | REQ-097 to REQ-100, ADR-009 |
+| OQ-59 | Priority of REQ-097 to REQ-100 | Before the first build task of these requirements merges. Proposed: Should | REQ-097 to REQ-100, PRD 4.1 and A.2 |
 
 **Blocking Gate 1:** none. The Tech Lead answered OQ-01, OQ-03, OQ-04 and OQ-22 on 2026-11-10.
 
@@ -448,3 +450,24 @@ Other questions can wait for Gate 2 (Architecture), Gate 3 / Sprint 1, or a late
 - **Proposed default and recommendation:** (a): one registration to maintain. The solution-architect confirms it in the ADR-009 amendment for OAuth tokens.
 - **Answer:** Tech Lead 2026-12-07 via main session: (a). One Notion public integration of Code Invention, with one redirect URI per environment (Dev, Staging, Production). IT Operations puts the client ID and the client secret in the environment file of each environment once. The ADR-009 amendment confirms the names.
 - **When:** Answered.
+
+### OQ-58: Asana and the sign-in connections: decisions D1 to D6 of the design document
+- **Question:** The design document `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md` (section 11) asks the Tech Lead for six decisions. D1: how far Asana goes now. D2: the account for the sign-in. D3: the HubSpot distribution. D4: the deferral of REQ-097. D5: PKCE. D6: the HubSpot scopes.
+- **Why it matters:** The decisions set the scope of REQ-098, the help text of each sign-in, the HubSpot app that the Tech Lead registers, and the rules of the shared OAuth module (ADR-009 Amendment 2026-12-17).
+- **Options and recommendation:** see section 11 of the design document. Each decision has one recommendation.
+- **Answer:** Tech Lead 2026-12-17 (main session): "start implementing the attached plan". The Tech Lead named no change, so the main session reads this as the approval of the document with the recommendation of each decision. The Tech Lead's merge of the specification PR confirms this reading. A different answer to one decision changes the named requirement before its build task starts.
+  - **D1:** Asana connects, imports projects and tasks, keeps them current, and its projects link to clients. Tasks and people in the shared model, a metric and a dashboard figure wait until a tenant says how it works in Asana (REQ-098).
+  - **D2:** The account rule stays a help text: "Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company." (REQ-097, REQ-099). It replaces the text of OQ-52 a for the sign-in. The API key path keeps the service user recommendation.
+  - **D3:** The HubSpot app has private distribution. Code Invention adds the HubSpot account ID of each tenant to the allow-list of the app at onboarding (10 accounts). The Admin sees no warning.
+  - **D4:** REQ-097 is no longer deferred.
+  - **D5:** AIAD uses PKCE (S256) for each provider that documents it (ADR-009 Amendment 2026-12-17, item 5).
+  - **D6:** The HubSpot app asks for the three sync scopes only (owners, companies, deals). The agent lookup answers "The source is not available." for a tenant with an OAuth access. AIAD adds the lookup scopes only if a tenant needs the lookup.
+- **When:** Answered. The merge of the specification PR confirms the answer.
+
+### OQ-59: Priority of REQ-097 to REQ-100
+- **Question:** Which priority do REQ-097 (Jira and HubSpot OAuth), REQ-098 (Asana source), REQ-099 (Asana OAuth) and REQ-100 (MOCO guided key) have? REQ-097 was Could while it was deferred (OQ-56 a).
+- **Why it matters:** A Must requirement blocks Gate 4. A Should or Could requirement can be cut (priority rule). REQ-097 and REQ-099 also depend on an app registration at Atlassian, HubSpot and Asana, which is an action outside the team.
+- **Options:** (a) All four are Should, the same as REQ-096 (Notion OAuth). (b) REQ-098 is Must, because a tenant needs Asana; the other three are Should. (c) All four are Could.
+- **Proposed default and recommendation:** (a). The Tech Lead asked for all four, so Could is too low. Must makes the release depend on three app registrations and on a source that no tenant uses today. The requirements use Should, marked "proposed".
+- **Answer:** Open.
+- **When:** Before the first build task of these requirements merges. Until the answer, the proposed default applies.

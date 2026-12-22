@@ -13,13 +13,15 @@ interface DialogProps {
   footer?: ReactNode;
   // A tile before the heading, for example a logo (the dialog pattern of the design system).
   icon?: ReactNode;
-  // `lg` is for a dialog that shows a table.
-  size?: 'md' | 'lg';
+  // `lg` is for a dialog that shows a table; `xl` for a table with fields in its cells, so it fits without a sideways scroll.
+  size?: 'md' | 'lg' | 'xl';
   // Lets the caller move the focus to the heading, for example on a step change.
   headingRef?: Ref<HTMLHeadingElement>;
   // The control that gets the first focus. Default: the heading, not the close button the browser would pick.
   initialFocus?: RefObject<HTMLElement | null>;
 }
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // The heading gets its focus from a script. After a click the browser can still draw the focus ring there,
 // and the heading then looks like a field. The ring shows only when the last input was a key (AIAD-418).
@@ -67,6 +69,37 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
     [],
   );
 
+  // A body that scrolls and holds nothing to focus (text only, for example at 200% zoom) gets a tab stop,
+  // so the keyboard can scroll it (WCAG 2.1.1). Step content changes its own state with no render of the
+  // dialog, so the check follows the body itself: its size, its content and the window.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const check = () => {
+      const scrollOnly = body.scrollHeight > body.clientHeight && !body.querySelector(FOCUSABLE);
+      if (scrollOnly === body.hasAttribute('tabindex')) return;
+      if (scrollOnly) {
+        body.setAttribute('tabindex', '0');
+        body.setAttribute('role', 'group');
+        body.setAttribute('aria-labelledby', titleId);
+      } else for (const name of ['tabindex', 'role', 'aria-labelledby']) body.removeAttribute(name);
+    };
+    check();
+    // jsdom has no ResizeObserver; a browser always has one.
+    const size = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(check);
+    size?.observe(body);
+    // `disabled` changes what the keyboard can reach. The check changes no observed attribute.
+    const content = new MutationObserver(check);
+    content.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+    window.addEventListener('resize', check);
+    return () => {
+      size?.disconnect();
+      content.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, [open, titleId]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
@@ -91,7 +124,7 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
       }}
       className={cn(
         'm-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl open:flex border border-border-default bg-bg-surface p-0 text-text-primary shadow-lg',
-        size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
+        size === 'xl' ? 'w-[56rem]' : size === 'lg' ? 'w-[40rem]' : 'w-[32rem]',
       )}
     >
       <div className={cn('flex shrink-0 gap-3 p-5 pb-0', icon ? 'items-center' : 'items-start')}>
@@ -119,7 +152,9 @@ export function Dialog({ open, title, onRequestClose, children, footer, icon, si
           </svg>
         </button>
       </div>
-      <div className="min-h-0 overflow-y-auto p-5 text-body">{children}</div>
+      <div ref={bodyRef} className="min-h-0 overflow-y-auto p-5 text-body">
+        {children}
+      </div>
       {footer && (
         <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-bg-subtle px-5 py-3">{footer}</div>
       )}

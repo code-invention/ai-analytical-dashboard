@@ -23,8 +23,22 @@
     },
     "WidgetQuery": {
       "additionalProperties": false,
-      "description": "Metric or dataset plus allowlisted dimensions and filters. Never SQL.",
+      "description": "Metric, dataset or the AI query of the widget, plus allowlisted dimensions and filters.\nNever SQL.",
       "properties": {
+        "ai_query": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The rows come from the AI query saved with the widget",
+          "title": "Ai Query"
+        },
         "compare_to": {
           "anyOf": [
             {
@@ -202,7 +216,9 @@
         "kpi",
         "line",
         "bar",
-        "table"
+        "table",
+        "area",
+        "donut"
       ],
       "title": "Type",
       "type": "string"

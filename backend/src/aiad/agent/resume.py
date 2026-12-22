@@ -10,7 +10,7 @@ writes are the checkpoints and the audit rows of the turn. ADR-006 and ADR-003, 
 import asyncio
 from collections.abc import Sequence
 from typing import Any
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
 
 import structlog
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
@@ -24,10 +24,13 @@ from aiad.agent.compose import build_turn_factory
 from aiad.agent.graph import turn_config
 from aiad.agent.guard import CapGuard, CapReachedError
 from aiad.agent.thread_lock import thread_lock
+from aiad.agent.tools.propose_changes import TOOL_NAME
+from aiad.agent.tools.propose_changes import proposal_id as derive_id
 from aiad.api.chat import TurnFactory
 from aiad.auth.roles import INACTIVE_ROLES, Role
 from aiad.config import Settings
 from aiad.dashboards import apply
+from aiad.dashboards.changeset import ChangeSet
 from aiad.sync.queue import Job, Lane
 from aiad.sync.worker import Handler
 from aiad.tenancy.context import TenantContext, tenant_session
@@ -75,25 +78,26 @@ async def _proposal(engine: AsyncEngine, context: TenantContext, proposal_id: UU
         return await apply.find(session, proposal_id)
 
 
-def _proposal_call_ids(messages: Sequence[AnyMessage], proposal_id: UUID, digest: str) -> set[str]:
-    """IDs of the propose_widget calls whose proposal ID derives to this proposal."""
+def _proposal_call_ids(
+    messages: Sequence[AnyMessage], proposal_id: UUID, changes: ChangeSet
+) -> set[str]:
+    """IDs of the propose_changes calls whose proposal ID derives to this proposal."""
     return {
         str(c["id"])
         for m in messages
         if isinstance(m, AIMessage)
         for c in m.tool_calls
-        if c["name"] == "propose_widget"
-        and uuid5(NAMESPACE_URL, f"{c['id']}:{digest}") == proposal_id
+        if c["name"] == TOOL_NAME and derive_id(str(c["id"]), changes) == proposal_id
     }
 
 
-def _safe_to_continue(state: Any, proposal_id: UUID, digest: str) -> bool:
+def _safe_to_continue(state: Any, proposal_id: UUID, changes: ChangeSet) -> bool:
     """Retry after a failed model call: the result of this proposal is in the thread, nothing
     followed it, and no interrupt is pending (ADR-006, Amendment 2026-12-04)."""
     if state.interrupts or not state.next:
         return False
     messages: list[AnyMessage] = list(state.values.get("messages", []))
-    calls = _proposal_call_ids(messages, proposal_id, digest)
+    calls = _proposal_call_ids(messages, proposal_id, changes)
     at = next(
         (
             i
@@ -149,6 +153,9 @@ def make_resume_handler(
             return skip("user_mismatch")
         if row.status == "pending":
             return skip("undecided")
+        if row.changes is None:
+            return skip("old_kind")  # a one-widget proposal of before; its tool is gone
+        changes = ChangeSet.model_validate(row.changes)
         approved = row.status == "approved"
 
         thread = thread_id(job.tenant_id, user, str(row.session_id))
@@ -169,7 +176,7 @@ def make_resume_handler(
             command: Command[Any] | None
             if pending is not None:
                 command = Command(resume={pending.id: {"approved": approved}})
-            elif _safe_to_continue(state, payload.proposal_id, row.spec_hash):
+            elif _safe_to_continue(state, payload.proposal_id, changes):
                 command = None
             else:
                 return skip("nothing_to_resume")

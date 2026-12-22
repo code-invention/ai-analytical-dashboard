@@ -25,6 +25,13 @@ describe('theme', () => {
     expect(style.xAxis.axisLine.lineStyle.color).toBe('#e0e1e4');
   });
 
+  it('[REQ-024] gives the total in the centre of a donut the small KPI figure and a caption', () => {
+    const { centreValue, centreLabel, xAxis } = chartTextStyle();
+    expect(centreValue).toMatchObject({ fontSize: 22, fontWeight: 600, lineHeight: 28 });
+    expect(centreValue.fontFamily).toContain('Inter');
+    expect(centreLabel).toEqual({ ...xAxis.axisLabel, lineHeight: 16 });
+  });
+
   it('[REQ-076] throws when the font variable is empty', () => {
     root.style.setProperty('--font-sans', '');
     expect(() => chartTextStyle()).toThrow('--font-sans');

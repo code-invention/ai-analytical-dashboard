@@ -29,7 +29,7 @@ Your role decides which screens you see.
 | Role | What you can open |
 | --- | --- |
 | Management | Dashboards, Management Overview, Chat (Ask AI), Clients, file upload on the Data sources page, Metrics, records in drill-down |
-| Admin | Data sources (with the TeamOS pages to leave out), AI usage and audit, mapping screens, Data freshness, Metrics |
+| Admin | Data sources (with the Notion pages to leave out), AI usage and audit, mapping screens, Data freshness, Metrics |
 
 One user can have both roles.
 Your menu shows the items for your roles.
@@ -138,7 +138,7 @@ The **Delivery health per project** table shows the name of each project.
 
 If the prebuilt dashboard is not ready, the page says that an administrator must load it.
 Ask an Admin.
-An Admin can load the standard dashboard on the **Data sources** screen (see 8.4).
+An Admin can load the standard dashboard on the **Data sources** screen (see 8.5).
 
 ### 3.3 Filters
 
@@ -337,10 +337,10 @@ The Client 360 page shows the data of one client from the linked sources.
 
 The top card shows the client and its key figures:
 
-- **Linked sources**: one badge for each source that the tenant uses, **TeamOS**, **Jira** and **HubSpot**.
+- **Linked sources**: one badge for each source that the tenant uses, **Notion**, **Jira** and **HubSpot**.
   A badge shows **linked** when the client has a confirmed link to that source.
   A badge shows **no linked record** when there is no link.
-- **Projects**: the number of TeamOS projects of the client, and the number for each status.
+- **Projects**: the number of Notion projects of the client, and the number for each status.
 - **People**: the number of persons in the teams of these projects.
 - **Last update**: the date of the latest change of a project, and the name of that project.
 - **Open deals** and **Delivery health**: these figures show when the tenant uses HubSpot and Jira.
@@ -350,14 +350,14 @@ MOCO data for this release covers time entries only, and a time entry has no cli
 
 Below the top card, the page shows these parts:
 
-- **Projects**: one card for each TeamOS project that names this client.
-  A project shows here when the **Client** property of its row in the TeamOS projects database names this client.
+- **Projects**: one card for each Notion project that names this client.
+  A project shows here when the **Client** property of its row in the Notion projects database names this client.
   A card shows:
   - The project name, its status, its start date and the date of its last change.
-  - The button **Open in TeamOS**. It opens the project page in a new tab.
+  - The button **Open in Notion**. It opens the project page in a new tab.
   - One button for each link of the project, for example **PRD**, **Figma** or **Board**. Each button opens a new tab.
   - The panels **Overview**, **Success criteria** and **Business value**.
-    A line that starts with a dash in TeamOS shows as a list item.
+    A line that starts with a dash in Notion shows as a list item.
     A long text shows its first five lines. Select **Show more** to read all of it, and **Show less** to shorten it again.
   - The table **Team** with the columns **Role**, **Name** and **Responsibilities**.
 - **Open deals (HubSpot)**: the open deals with the columns **Deal**, **Stage**, **Amount** and **Close date**.
@@ -451,13 +451,14 @@ Select **Data sources** in the menu.
 The card **Uploaded files** is on this page.
 The upload has no page of its own.
 
-The card shows a table of your datasets.
+The card shows the number of your files, the number of datasets and rows, and the time of the last upload.
+Select **View files** to open the list of your datasets.
 Each row shows the name of the dataset, the number of rows, the number of columns and the upload time.
-If you have no dataset, the card shows **No uploaded files yet**.
+If you have no dataset, the card shows **No files** and tells you what an upload brings.
 
 Select **Upload a file** to start.
-The card then shows three steps: **Upload**, **Check columns** and **Done**.
-Select **Cancel** to go back to the table.
+A dialog then shows three steps: **Upload**, **Check columns** and **Done**.
+Select **Cancel** to close the dialog and go back to the card.
 
 A user with the Management role and without the Admin role sees only this card on the page.
 
@@ -502,7 +503,7 @@ Select one of these:
 
 - **Go to dashboards**
 - **Upload another file**
-- **Close**: the card shows the table again, with the new dataset.
+- **Close**: the dialog closes, and the card counts the new dataset.
 
 To use the dataset, add a widget to a dashboard.
 Choose **Uploaded dataset** as the data source (see 3.8).
@@ -524,9 +525,10 @@ The card **Uploaded files** on the same page is for Management users (see 7).
 
 ### 8.1 Source cards
 
-The page has one card for each source: **MOCO**, **TeamOS**, **Jira** and **HubSpot**.
-Each card shows the logo of the product and the kind of the product.
-**TeamOS** is a Notion workspace, so its card shows the Notion logo.
+The page has one card for each source: **MOCO**, **Notion**, **Jira**, **Asana** and **HubSpot**.
+The card **Uploaded files** is the last card of the same grid, and every card has the same height.
+Each source card shows the logo of the product and the kind of the product.
+The **Notion** card connects the Notion workspace of your company, for example TeamOS.
 
 A card shows one status:
 
@@ -547,7 +549,7 @@ Each card has one button:
 - **Manage**: the source is connected and imported.
 
 If a source has client records to review, the card shows **Review clients (<n>)**.
-The **TeamOS** card also shows **Pages to leave out** (see 9.5).
+The **Notion** card also shows **Pages to leave out** (see 9.5).
 
 The page also has the links **Map clients**, **Map projects** and **Map people**.
 
@@ -558,26 +560,69 @@ The dialog **Connect <source>** opens.
 It has four steps: **Access**, **Test**, **Choose what to sync** and **First import**.
 A line above a progress bar shows the step, for example **Step 1 of 4: Access**.
 
-**Step 1: Access.** Enter the fields for the source:
+**Step 1: Access.** You connect a source with a sign-in or with an API key.
 
-- **MOCO**: **MOCO address** and **API key**.
+*Sign-in.* If the sign-in for the source is set up for your environment, step 1 shows the button **Connect with <provider>** first.
+The providers are Notion, Jira, Asana and HubSpot. MOCO has no sign-in.
+
+1. Select **Connect with <provider>**. The page of the provider opens.
+2. Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company.
+3. Approve the access. AIAD asks for read access only.
+4. The provider sends you back to AIAD. AIAD stores the access. The dialog opens at step 2 and tests the access.
+
+You type no address, no email and no token.
+For Jira, the Atlassian approval page says that Atlassian did not review the app. This is normal for an app of one company.
+
+- If you stop on the page of the provider, AIAD shows **You stopped the <provider> connection.** AIAD saved nothing.
+- If the sign-in fails, AIAD shows **The <provider> connection did not work.** AIAD saved nothing.
+- In the two cases, select **Connect with <provider>** again, or use an API key.
+
+If step 1 does not show the button, the sign-in is not set up for your environment. Use an API key.
+For Notion, the button is always visible. When the sign-in is not set up, you cannot select it, and a note says so. The key fields show below it.
+The sign-in can be set up for Notion and Asana. The sign-in for Jira and HubSpot follows.
+
+*API key.* If step 1 shows the sign-in button, select **Use an API key instead** to see the fields.
+Enter the fields for the source:
+
+- **MOCO**: **Account name** and **API key**.
+  The account name is the first part of your MOCO address. For `example.mocoapp.com`, enter `example`.
+  The dialog shows three steps to get the key. **Open MOCO** opens your MOCO account in a new tab.
   Use an API key with read-only access.
 - **Jira**: **Jira site address**, **Service user email** and **API token**.
   Use the AIAD service user, not a personal account.
+- **Asana**: **Personal access token**.
+  Create the token in the developer console of Asana. Use the AIAD service user.
+  The token has all the rights of its user. The sign-in is the better way when it is available.
 - **HubSpot**: **Access token**.
   The app needs read scopes only.
-- **TeamOS**: select **Connect with Notion**, or select **Use an API key instead** and enter the **Integration secret**.
-  Notion sign-in is available only when your environment has it set up.
+- **Notion**: **Integration secret**.
+  Use the secret of an internal Notion integration with read access only.
 
-Select **Next**.
+With an API key, select **Next**.
 AIAD tests the access.
 If the test passes, the page shows **The access works. AIAD stored it.**
 If the test fails, the page shows **The test did not pass.**
 Select **Back** to change the values, or **Test again** to test again.
 
-AIAD keeps no value until the test passes.
+With an API key, AIAD keeps no value until the test passes.
 
 **Step 2: Test.** Select **Next** after the test passes.
+
+*Jira site.* After a Jira sign-in, AIAD must know the Jira site that it reads.
+If your Atlassian account has one site, AIAD uses it and shows **Jira site: <address>**.
+If the account has more than one site, step 2 shows the list first:
+
+1. Select the site that AIAD reads.
+2. Select **Use this site**. AIAD stores the site and tests the access.
+
+A site can show the note **AIAD starts the project selection again for this site.**
+The projects that you selected before belong to another site. If you select this site, select the projects again in step 3.
+If the account has no Jira site, AIAD says so. Select **Back** and sign in with an account that has a Jira site.
+If you close the dialog before you select a site, select **Continue setup** on the card. The list shows again.
+
+*Old connection.* If the new access replaced a sign-in, AIAD can show **The old connection can still be active.**
+The new access is stored. The provider can still list the old AIAD connection.
+If the old connection was for another account, remove it in the settings of the provider.
 
 **Step 3: Choose what to sync.**
 
@@ -585,8 +630,12 @@ AIAD keeps no value until the test passes.
   The step shows a list of what AIAD imports.
   For MOCO, this is users, absences and time entries.
   For HubSpot, this is companies, deals and owners.
-- **TeamOS**: select the projects database, or paste a Notion link to the database.
+- **Notion**: select one or more databases that hold your projects, 20 at most. Or paste a Notion link: AIAD adds its database to your selection.
 - **Jira**: select the Jira projects that AIAD imports.
+- **Asana**: if the account has more than one workspace, select the **Workspace** first.
+  Then select the projects under **Asana projects**. AIAD imports the tasks of these projects.
+  If the list has more than 10 projects, use the search field to find a project. **Select all** selects each project in the list.
+  AIAD imports no task name, no description and no comment.
 
 Select **Next**.
 
@@ -612,13 +661,20 @@ The panel has these buttons:
 
 - **Test again**: tests the stored access.
 - **Replace access**: enters a new access.
-- **Change what to sync**: changes the projects (Jira) or the database (TeamOS).
+- **Change what to sync**: changes the projects (Jira, Asana) or the databases (Notion).
+  If you remove a project, AIAD asks you to confirm. AIAD then removes the project and its records at the next reconciliation.
+  If you remove a Notion database with many projects, AIAD can stop the cleanup first. See "Confirm a cleanup" below.
+  If you add a Notion database after the first import, AIAD imports all its projects. In business hours, the import waits until they end.
+  If the sync is paused, resume it before you add a database.
   MOCO and HubSpot have nothing to choose, so their panels do not have this button.
 - **Pause sync** or **Resume sync**: stops or starts the sync.
 - **Remove access**: stops the sync and deletes the stored access.
   This button is at the bottom of the panel. A confirmation opens first.
   The data that AIAD saved stays.
   Connect the source again to sync it again.
+  After a sign-in access, the page can show **Remove the AIAD connection in the source too.**
+  AIAD deleted the stored access, but the provider can still list the AIAD connection.
+  The message says where to remove it in the settings of the provider.
 
 **Confirm a cleanup.** If the source returns far fewer records than AIAD stores, AIAD stops the cleanup.
 The panel shows **AIAD stopped a cleanup** and lists the records.
@@ -626,7 +682,19 @@ Resume the sync first if it is paused.
 Then select **Confirm the cleanup**, and select **Remove the records** or **Keep the records**.
 A removed record cannot be restored.
 
-### 8.4 Standard dashboard
+### 8.4 When an access ended
+
+A sign-in access can end. Possible causes:
+
+- A person removed the AIAD connection in the settings of the provider.
+- The account that signed in has no access any more.
+- Jira only: the sync was paused for more than 90 days.
+
+The card then shows **Sync failed**. The panel shows **The <provider> access ended. Connect <source> again.**
+Select **Manage**, then **Replace access**, and sign in again.
+AIAD keeps your choices of step 3. Exception: after a Jira sign-in for another site, select the projects again.
+
+### 8.5 Standard dashboard
 
 AIAD creates the standard dashboard **Management Overview** after the first import.
 Until then, the **Data sources** page shows a notice.
@@ -664,6 +732,7 @@ The page **Map clients** has three parts:
 The page **Map projects** works like **Map clients**.
 It has the parts **Link suggestions**, **AIAD projects** and **Unlinked source projects**.
 Select **Create project** or **Link to a project** for an unlinked source project.
+A project from Asana shows the source name **Asana**.
 
 ### 9.4 Map people
 
@@ -680,15 +749,15 @@ To link a person by hand:
 A save replaces the earlier manual links of the person.
 Enter every ID again, also for a source that is already linked.
 
-### 9.5 Pages to leave out of TeamOS
+### 9.5 Notion pages to leave out
 
 AIAD reads every Notion page that you share with the AIAD integration.
 In Notion, a share of a page also shares every page under it.
 The list **Pages to leave out** keeps a page, and every page under it, out of AIAD.
-The list has no page of its own: the **TeamOS** card on the page **Data sources** opens it.
+The list has no page of its own: the **Notion** card on the page **Data sources** opens it.
 The card shows the list with and without a connection, so that you can fill the list before the first import.
 
-1. On the **TeamOS** card, select **Pages to leave out**.
+1. On the **Notion** card, select **Pages to leave out**.
 2. In Notion, open the page and copy its link.
 3. Paste the link into **Notion page link**.
 4. Select **Leave out**.
@@ -773,6 +842,10 @@ An Admin who is not a Management user sees the message **You need the Management
 | **Only Admins can open this page.** | Ask an Admin for access, or use another page. |
 | **Only Management users can upload data.** | Ask a Management user to upload the file. |
 | **The source is not connected yet.** | Ask an Admin to connect the source. |
+| **The <provider> access ended. Connect <source> again.** | Admin: select **Manage**, then **Replace access**, and connect again (see 8.4). |
+| **You stopped the <provider> connection.** or **The <provider> connection did not work.** | AIAD saved nothing. Admin: connect again, or use an API key (see 8.2). |
+| **The old connection can still be active.** | Admin: if the old connection was for another account, remove it in the settings of the provider. |
+| **Remove the AIAD connection in the source too.** | Admin: remove the AIAD connection at the place that the message names. |
 | **The monthly AI limit is reached. Ask an administrator.** | Ask an Admin to check the AI caps. |
 | **Could not load ...** | Try again. Reload the page if the message stays. |
 

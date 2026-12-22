@@ -1,11 +1,12 @@
+import asana from '@/assets/sources/asana.svg';
 import hubspot from '@/assets/sources/hubspot.svg';
 import jira from '@/assets/sources/jira.svg';
 import moco from '@/assets/sources/moco.svg';
 import notion from '@/assets/sources/notion.svg';
 import type { SourceId } from './api';
 
-// TeamOS is a Notion workspace: it shows the Notion mark.
-const LOGO: Record<SourceId, string> = { moco, teamos: notion, jira, hubspot };
+// The connector `teamos` reads a Notion workspace: it shows the Notion mark.
+const LOGO: Record<SourceId, string> = { moco, teamos: notion, jira, asana, hubspot };
 
 const sizes = {
   sm: { tile: 'size-6 rounded-sm', mark: 'size-3.5' },

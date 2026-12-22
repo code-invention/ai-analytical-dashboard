@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from aiad.sync.budget import BudgetSnapshot, RequestBudget
-from aiad.sync.oauth_tokens import SourceAccessEnded
+from aiad.sync.oauth_tokens import BearerSource, SourceAccessEnded
 
 # Exact host, or "*.suffix" for any subdomain.
 SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
@@ -25,8 +25,16 @@ SOURCE_HOSTS: Mapping[str, tuple[str, ...]] = {
     "jira": ("*.atlassian.net",),
     "notion": ("api.notion.com",),
     "hubspot": ("api.hubapi.com",),
+    "asana": ("app.asana.com",),
 }
 _HOST_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
+# The Atlassian gateway is never an allowed site address. Only the factory passes it, as the
+# `gateway` of a client, and only in these two forms (REQ-097).
+JIRA_GATEWAY = "https://api.atlassian.com"
+# An Atlassian cloud ID has the UUID form, in lower case.
+_CLOUD_ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+CLOUD_ID_RE = re.compile(_CLOUD_ID)
+_GATEWAY_RE = re.compile(rf"https://api\.atlassian\.com(/ex/jira/{_CLOUD_ID})?")
 REMAINING_HEADERS = ("x-ratelimit-remaining", "ratelimit-remaining")
 MAX_RETRIES = 5
 DEFAULT_RETRY_AFTER = 30.0
@@ -74,6 +82,15 @@ def validate_base_url(source: str, url: str) -> str:
     return f"https://{host}"
 
 
+def jira_gateway_url(cloud_id: str | None = None) -> str:
+    """The gateway root, or the gateway with the prefix of one site; the whole ID must match."""
+    if cloud_id is None:
+        return JIRA_GATEWAY
+    if not CLOUD_ID_RE.fullmatch(cloud_id):
+        raise InvalidBaseUrlError("invalid cloud ID")
+    return f"{JIRA_GATEWAY}/ex/jira/{cloud_id}"
+
+
 def _host_matches(host: str, pattern: str) -> bool:
     if pattern.startswith("*."):
         suffix = pattern[1:]
@@ -103,16 +120,21 @@ class SourceClient:
         post_allowlist: Collection[str] = (),
         headers: Mapping[str, str] | None = None,
         on_budget: Callable[[BudgetSnapshot], Awaitable[None]] | None = None,
-        refresh_bearer: Callable[[], Awaitable[str]] | None = None,
+        refresh_bearer: BearerSource | None = None,
+        gateway: str | None = None,
     ) -> None:
+        if gateway is not None and (source != "jira" or not _GATEWAY_RE.fullmatch(gateway)):
+            raise InvalidBaseUrlError("gateway is not allowed for this source")
         self.source = source
         self._refresh_bearer = refresh_bearer
-        self._refreshed = False
+        self._token: str | None = None
+        # True while the token in use came from a refresh and no answer has accepted it yet.
+        self._fresh = False
         self._budget = budget
         self._post_allowlist = frozenset(post_allowlist)
         self._on_budget = on_budget
         self._http = httpx.AsyncClient(
-            base_url=validate_base_url(source, base_url),
+            base_url=gateway or validate_base_url(source, base_url),
             headers=dict(headers or {}),
             follow_redirects=False,
             timeout=30.0,
@@ -136,18 +158,22 @@ class SourceClient:
         attempts = 0
         # The refresh after a 401 is no retry: it does not use one of the 429 attempts.
         while attempts <= MAX_RETRIES:
+            if self._refresh_bearer is not None:
+                if self._token is None:
+                    self._use(self._refresh_bearer.held)
+                self._use(await self._refresh_bearer.token())
             await self._budget.acquire()
             response = await self._http.request(method, path, **kwargs)
             self._observe(response)
             if response.status_code == 401 and self._refresh_bearer is not None:
-                # OAuth access (AIAD-384): refresh once, send the call again once.
-                refresh, self._refresh_bearer = self._refresh_bearer, None
-                self._http.headers["Authorization"] = f"Bearer {await refresh()}"
-                self._refreshed = True
+                if self._fresh:
+                    raise SourceAccessEnded("the source refused the access after a refresh")
+                # OAuth access: refresh for the refused token, send the call again.
+                self._use(await self._refresh_bearer.refresh(self._token or ""))
+                self._fresh = True
                 continue
-            if response.status_code == 401 and self._refreshed:
-                raise SourceAccessEnded("the source refused the access after a refresh")
             if response.status_code != 429:
+                self._fresh = False
                 await self._report()
                 return response
             # A hostile or broken Retry-After must not stall the worker beyond one window.
@@ -158,6 +184,12 @@ class SourceClient:
             await self._report()
             attempts += 1
         raise RateLimitedError(f"{self.source} still answers 429 after {MAX_RETRIES} retries")
+
+    def _use(self, token: str) -> None:
+        if token != self._token:
+            self._fresh = self._token is not None
+            self._token = token
+            self._http.headers["Authorization"] = f"Bearer {token}"
 
     def _observe(self, response: httpx.Response) -> None:
         for name in REMAINING_HEADERS:

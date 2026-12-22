@@ -330,17 +330,20 @@ def _put(monkeypatch: pytest.MonkeyPatch, row: Any, credentials: Any, body: dict
     async def no_audit(*_args: Any, **_kwargs: Any) -> None:
         return None
 
+    @asynccontextmanager
+    async def fake_session(_engine: object, _context: object) -> AsyncIterator[_Session]:
+        yield _Session(row, credentials)
+
     monkeypatch.setattr("aiad.admin.connectors.enqueue", fake_enqueue)
     monkeypatch.setattr("aiad.admin.connectors.record_admin_change", no_audit)
-    request: Any = SimpleNamespace(url=SimpleNamespace(path="/api/admin/connectors/jira"))
-    context: Any = SimpleNamespace(tenant_id=A)
-    return put_config(
-        "jira",
-        ConfigBody(**body),
-        request,
-        context,
-        _Session(row, credentials),  # type: ignore[arg-type]
+    # The route opens its own session after the checks (no session dependency).
+    monkeypatch.setattr("aiad.admin.connectors.tenant_session", fake_session)
+    request: Any = SimpleNamespace(
+        url=SimpleNamespace(path="/api/admin/connectors/jira"),
+        app=SimpleNamespace(state=SimpleNamespace(engine=None)),
     )
+    context: Any = SimpleNamespace(tenant_id=A)
+    return put_config("jira", ConfigBody(**body), request, context)
 
 
 @pytest.mark.req("REQ-010")
@@ -430,6 +433,100 @@ def test_req010_new_config_rejects_a_database_id_that_is_not_a_notion_id(
     result = _new_config("notion", ConfigBody(**{field: bad}))
     assert isinstance(result, str)
     assert field in result
+
+
+@pytest.mark.req("REQ-091")
+def test_req091_more_projects_databases_are_normalized_and_stored_once() -> None:
+    dashed = "ABCDEF01-2345-6789-ABCD-EF0123456789"
+    body = ConfigBody(moreProjectsDatabaseIds=[dashed, "b" * 32, dashed.lower()])
+    assert _new_config("notion", body) == {
+        "moreProjectsDatabaseIds": ["abcdef0123456789abcdef0123456789", "b" * 32]
+    }
+    bad = _new_config("notion", ConfigBody(moreProjectsDatabaseIds=["b" * 32, "nope"]))
+    assert isinstance(bad, str) and "moreProjectsDatabaseIds" in bad
+    with pytest.raises(ValueError, match="at most 64 characters"):
+        ConfigBody(moreProjectsDatabaseIds=["b" * 65])
+    with pytest.raises(ValueError, match="at most 19"):
+        ConfigBody(moreProjectsDatabaseIds=["b" * 32] * 20)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+async def test_req091_a_new_first_database_keeps_the_client_keys_and_the_overview_hides_them(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    teamos = "/api/admin/connectors/teamos"
+    first, second, third = "a" * 32, "b" * 32, "c" * 32
+    async with _client(_app(app_engine, A)) as client:
+        for body in (
+            {"projectsDatabaseId": first, "moreProjectsDatabaseIds": [second]},
+            {"projectsDatabaseId": second, "moreProjectsDatabaseIds": []},
+            {"projectsDatabaseId": third},
+        ):
+            assert (await client.put(teamos, json=body)).status_code == 200
+        # The key is for the server only.
+        refused = await client.put(teamos, json={"clientKeyDatabaseId": second})
+        assert refused.status_code == 422
+        listed = (await client.get("/api/admin/connectors")).json()
+    assert _stored_config(migrated_url, A, "notion")[1] == {
+        "projectsDatabaseId": third,
+        "moreProjectsDatabaseIds": [],
+        "clientKeyDatabaseId": first,
+    }
+    (filters,) = [c["filters"] for c in listed if c["source"] == "teamos"]
+    assert filters == {"projectsDatabaseId": third, "moreProjectsDatabaseIds": []}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-091")
+@pytest.mark.req("REQ-007")
+@pytest.mark.parametrize(
+    ("imported", "body", "jobs"),
+    [
+        (True, {"moreProjectsDatabaseIds": ["b" * 32]}, [("backfill:notion",)]),
+        (True, {"projectsDatabaseId": "b" * 32}, [("backfill:notion",)]),
+        (True, {"clientProperty": "Kunde"}, []),
+        # Step 4 of the dialog queues the first import.
+        (False, {"moreProjectsDatabaseIds": ["b" * 32]}, []),
+    ],
+)
+async def test_req091_a_database_added_after_the_first_import_queues_a_full_import(
+    app_engine: AsyncEngine,
+    migrated_url: str,
+    imported: bool,
+    body: dict[str, Any],
+    jobs: list[tuple[str]],
+) -> None:
+    engine = create_engine(migrated_url)
+    runs = text("DELETE FROM app.sync_run WHERE tenant_id = :t AND source = 'notion'")
+    with engine.begin() as conn:
+        conn.execute(runs, {"t": A})
+        conn.execute(
+            text(
+                "INSERT INTO app.connector (tenant_id, source, enabled, config)"
+                " VALUES (:t, 'notion', true, CAST(:c AS jsonb))"
+            ),
+            {"t": A, "c": json.dumps({"projectsDatabaseId": "a" * 32})},
+        )
+        if imported:
+            conn.execute(
+                text(
+                    "INSERT INTO app.sync_run (tenant_id, source, job_type, status, ended_at)"
+                    " VALUES (:t, 'notion', 'backfill', 'success', now())"
+                ),
+                {"t": A},
+            )
+    try:
+        async with _client(_app(app_engine, A)) as client:
+            await seed_credentials(app_engine, A, "notion", {"secret": API_TOKEN}, None)
+            response = await client.put("/api/admin/connectors/teamos", json=body)
+        assert response.json() == {"reconcileQueued": True}
+        queued = "SELECT dedupe_key FROM app.job WHERE kind = 'sync.backfill'"
+        assert _stored(migrated_url, queued) == jobs
+    finally:
+        with engine.begin() as conn:
+            conn.execute(runs, {"t": A})
+        engine.dispose()
 
 
 @pytest.mark.req("REQ-010")

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
@@ -115,8 +115,8 @@ beforeAll(async () => {
 it('[REQ-089] step 1 shows only the fields of the source, each with help text and an example', async () => {
   setup([]);
   const expected: Record<string, string[]> = {
-    MOCO: ['MOCO address', 'API key'],
-    TeamOS: ['Integration secret'],
+    MOCO: ['Account name', 'API key'],
+    Notion: ['Integration secret'],
     Jira: ['Jira site address', 'Service user email', 'API token'],
     HubSpot: ['Access token'],
   };
@@ -135,7 +135,7 @@ it('[REQ-089] step 1 shows only the fields of the source, each with help text an
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   }
   const { dialog } = await open('MOCO');
-  expect(within(dialog).getByLabelText('MOCO address')).toHaveAccessibleDescription(/example\.mocoapp\.com/);
+  expect(within(dialog).getByLabelText('Account name')).toHaveAccessibleDescription(/Example: example/);
   expect(within(dialog).getByLabelText('API key')).toHaveAccessibleDescription(/read-only access/);
 });
 
@@ -156,16 +156,16 @@ it('[REQ-089] [REQ-076] a pasted secret is accepted and masked, and "Show" shows
   expect(show).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('[REQ-089] a MOCO address of the wrong form shows a message by the field and the dialog stays on step 1', async () => {
+it('[REQ-089] [REQ-100] a MOCO account name of the wrong form shows a message by the field and the dialog stays on step 1', async () => {
   const { posts } = setup([]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
   await userEvent.paste('example.com');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-  const address = within(dialog).getByLabelText('MOCO address');
-  expect(address).toHaveAccessibleDescription(/name\.mocoapp\.com/);
+  const address = within(dialog).getByLabelText('Account name');
+  expect(address).toHaveAccessibleDescription(/Enter the account name only\. Use letters, numbers and hyphens\./);
   expect(address).toHaveAttribute('aria-invalid', 'true');
   expect(address).toHaveFocus();
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
@@ -199,22 +199,22 @@ it('[REQ-089] a server 422 shows its message by the field and the dialog stays o
     },
   ]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('example');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText('This address is not allowed.')).toBeInTheDocument();
   expect(within(dialog).getByText('Step 1 of 4: Access')).toBeInTheDocument();
   expect(within(dialog).getByLabelText('API key')).toHaveValue('key');
-  await waitFor(() => expect(within(dialog).getByLabelText('MOCO address')).toHaveFocus());
+  await waitFor(() => expect(within(dialog).getByLabelText('Account name')).toHaveFocus());
 });
 
 it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test again" retries', async () => {
   const { posts } = setup([permission, permission, pass]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('example');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -224,7 +224,7 @@ it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('heading', { level: 2, name: 'Connect MOCO: Access' })).toHaveFocus();
-  expect(within(dialog).getByLabelText('MOCO address')).toHaveValue('example.mocoapp.com');
+  expect(within(dialog).getByLabelText('Account name')).toHaveValue('example');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByRole('button', { name: 'Test again' })).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Test again' }));
@@ -234,7 +234,7 @@ it('[REQ-090] a failed test shows the message, "Back" keeps the values and "Test
 
 it('[REQ-090] a network failure shows a plain message with "Back" and "Test again"', async () => {
   setup([{ status: 503, body: {} }]);
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByLabelText('Integration secret'));
   await userEvent.paste('secret');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -283,7 +283,7 @@ it('[REQ-076] Escape with unsaved values asks for a confirmation, and the focus 
 
 it('[REQ-076] Escape on an untouched step 1 closes without a question', async () => {
   setup([]);
-  await open('TeamOS');
+  await open('Notion');
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
@@ -294,8 +294,8 @@ it('[REQ-076] the dialog has no axe violation on step 1, with an error, and on s
   expect((await axe(dialog)).violations).toEqual([]);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect((await axe(dialog)).violations).toEqual([]);
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('example');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -312,7 +312,7 @@ it('[REQ-089] a 422 with no error for a field shows the plain failure message', 
       },
     },
   ]);
-  const { dialog } = await open('TeamOS');
+  const { dialog } = await open('Notion');
   await userEvent.click(within(dialog).getByLabelText('Integration secret'));
   await userEvent.paste('abc');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -327,16 +327,122 @@ it('[REQ-089] the inputs stop at the length the server takes', async () => {
   expect(within(dialog).getByLabelText('API token')).toHaveAttribute('maxlength', '4096');
 });
 
-it('[REQ-089] an address pasted from the browser bar, with https:// and a trailing slash, is accepted', async () => {
+it('[REQ-100] a pasted full address becomes the account name when the Admin leaves the field, and the request does not change', async () => {
   const { posts } = setup([pass]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('https://example.mocoapp.com/');
-  await userEvent.click(within(dialog).getByLabelText('API key'));
+  const account = within(dialog).getByLabelText('Account name');
+  for (const pasted of ['example.mocoapp.com', 'https://example.mocoapp.com/', ' HTTPS://example.mocoapp.com/activities ']) {
+    await userEvent.clear(account);
+    await userEvent.paste(pasted);
+    await userEvent.click(within(dialog).getByLabelText('API key'));
+    expect(account).toHaveValue('example');
+  }
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
   expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
-  expect(posts).toHaveLength(1);
+  expect(posts).toEqual([{ path: '/api/admin/connectors/moco/connect', body: { baseUrl: 'example.mocoapp.com', secret: 'key' } }]);
+});
+
+it('[REQ-100] Enter in the account field sends the address also when the field still holds a pasted full address', async () => {
+  const { posts } = setup([pass]);
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByLabelText('API key'));
+  await userEvent.paste('key');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('https://example.mocoapp.com/');
+  // Enter submits the form with no blur before it. The "Next" button is outside the form element (form attribute),
+  // and user-event does not submit through it, so the test sends the submit event of the Enter key.
+  fireEvent.submit(dialog.querySelector('form')!);
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  expect(posts[0].body).toEqual({ baseUrl: 'example.mocoapp.com', secret: 'key' });
+});
+
+it.each(['https://example.mocoapp.com:443/users?tab=1#top', 'example.mocoapp.com?tab=1', 'example.mocoapp.com#top', 'EXAMPLE.mocoapp.com:443'])(
+  '[REQ-100] a pasted address with a port, a query or a fragment (%s) becomes the account name',
+  async (pasted) => {
+    const { posts } = setup([pass]);
+    const { dialog } = await open('MOCO');
+    await userEvent.click(within(dialog).getByLabelText('API key'));
+    await userEvent.paste('key');
+    await userEvent.click(within(dialog).getByLabelText('Account name'));
+    await userEvent.paste(pasted);
+    fireEvent.submit(dialog.querySelector('form')!);
+    expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+    expect(posts[0].body.baseUrl.toLowerCase()).toBe('example.mocoapp.com');
+  },
+);
+
+it.each(['example-', `${'a'.repeat(64)}`])('[REQ-100] [REQ-089] an account name that is not a DNS label (%s) shows the form message and sends nothing', async (name) => {
+  const { posts } = setup([pass]);
+  const { dialog } = await open('MOCO');
+  await userEvent.click(within(dialog).getByLabelText('API key'));
+  await userEvent.paste('key');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste(name);
+  fireEvent.submit(dialog.querySelector('form')!);
+  expect(within(dialog).getByLabelText('Account name')).toHaveAttribute('aria-invalid', 'true');
+  expect(posts).toHaveLength(0);
+});
+
+it('[REQ-095] [REQ-076] a pass with a warning of the server shows the warning under the result', async () => {
+  const warning = 'AIAD saved the new access, but Notion did not confirm the end of the old one. Remove the old AIAD connection in Notion under Settings, then Connections.';
+  setup([{ ...pass, body: { ...(pass.body as object), warning } }]);
+  const { dialog } = await open('Notion');
+  await userEvent.click(within(dialog).getByLabelText('Integration secret'));
+  await userEvent.paste('key');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+  expect(await within(dialog).findByText('The access works. AIAD stored it.')).toBeInTheDocument();
+  const alert = within(dialog).getByText('The old connection can still be active.').closest('[role="alert"]') as HTMLElement;
+  expect(within(alert).getByText(warning)).toBeInTheDocument();
+  expect((await axe(dialog)).violations).toEqual([]);
+});
+
+it('[REQ-100] [REQ-076] step 1 for MOCO shows the suffix after the account name, three numbered steps and no address field', async () => {
+  setup([]);
+  const { dialog } = await open('MOCO');
+  const account = within(dialog).getByLabelText('Account name');
+  const suffix = within(dialog).getByText('.mocoapp.com');
+  // The suffix is a part of the description of the field: a screen reader says it with the field.
+  expect(account.getAttribute('aria-describedby')?.split(' ')).toContain(suffix.id);
+  expect(account).toHaveAccessibleDescription(/^\.mocoapp\.com /);
+  const steps = within(dialog).getByRole('list', { name: 'How to get the API key' });
+  expect(steps.tagName).toBe('OL');
+  expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'Open "Settings > Extensions > API & Webhooks" in MOCO.',
+    'Create an account API key with read-only access.',
+    'Paste the key in the field below.',
+  ]);
+  expect(within(dialog).queryByLabelText(/address/i)).not.toBeInTheDocument();
+  // The steps are for MOCO only.
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const jira = (await open('Jira')).dialog;
+  expect(within(jira).queryByRole('list', { name: 'How to get the API key' })).not.toBeInTheDocument();
+  expect(within(jira).queryByText('.mocoapp.com')).not.toBeInTheDocument();
+});
+
+it('[REQ-100] [REQ-076] "Open MOCO" is not available without a valid account name, and opens the account in a new tab with one', async () => {
+  setup([]);
+  const { dialog } = await open('MOCO');
+  const off = within(dialog).getByRole('button', { name: 'Open MOCO' });
+  expect(off).toBeDisabled();
+  expect(off).toHaveAccessibleDescription('Enter the account name first.');
+  // A disabled submit button stops Enter in a field: this button is not a submit button.
+  expect(off).toHaveAttribute('type', 'button');
+  const account = within(dialog).getByLabelText('Account name');
+  await userEvent.click(account);
+  await userEvent.paste('example.com');
+  expect(within(dialog).getByRole('button', { name: 'Open MOCO' })).toBeDisabled();
+  expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+  await userEvent.clear(account);
+  await userEvent.paste('example');
+  const link = within(dialog).getByRole('link', { name: 'Open MOCO (new tab)' });
+  expect(link).toHaveAttribute('href', 'https://example.mocoapp.com');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(within(dialog).getByText('MOCO opens in a new tab.')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Open MOCO' })).not.toBeInTheDocument();
+  expect((await axe(dialog)).violations).toEqual([]);
 });
 
 it('[REQ-076] Escape and Close do nothing while the test runs, and a pass after that still updates the card', async () => {
@@ -370,8 +476,8 @@ it('[REQ-076] Escape and Close do nothing while the test runs, and a pass after 
 it('[REQ-089] a 422 that names a field the form does not show gives the plain failure message', async () => {
   setup([{ status: 422, body: { errors: [{ field: 'account', message: 'Not allowed.' }] } }]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('example');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('abc');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -381,8 +487,8 @@ it('[REQ-089] a 422 that names a field the form does not show gives the plain fa
 it('[REQ-076] "Keep editing" on the failed step puts the focus on the step heading', async () => {
   setup([permission]);
   const { dialog } = await open('MOCO');
-  await userEvent.click(within(dialog).getByLabelText('MOCO address'));
-  await userEvent.paste('example.mocoapp.com');
+  await userEvent.click(within(dialog).getByLabelText('Account name'));
+  await userEvent.paste('example');
   await userEvent.click(within(dialog).getByLabelText('API key'));
   await userEvent.paste('key');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));

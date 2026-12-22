@@ -8,6 +8,7 @@ This page lists every schema, table, view and function of AIAD. It describes the
 - **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
 - Migration 0057 (AIAD-227) adds one table and one view. They are marked in the tables below. Migration 0061 removes the table and the function of migration 0056 (AIAD-211); see section 10.
+- Migrations 0062 and 0063 (sign-in connections, 2026-12-17) change one function and add one column. They add no table. Asana needs no migration: no table that the Asana connector writes has a list of allowed source names.
 
 ## 1. Schemas
 
@@ -32,7 +33,7 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | Table | Holds | Filled by (development) | Personal data |
 | --- | --- | --- | --- |
 | `core.client` | Clients. Registry rows have `source = 'aiad'`. | Registry API; MOCO clients (off by default); TeamOS | Yes (`name` may name a person, for example a sole trader) |
-| `core.project` | Projects, TeamOS text sections and team. | Registry API; MOCO projects (off); Jira; TeamOS | Yes (`overview`, `success_criteria`, `business_value`, `team`) |
+| `core.project` | Projects, TeamOS text sections and team. | Registry API; MOCO projects (off); Jira; TeamOS; Asana (selected projects) | Yes (`overview`, `success_criteria`, `business_value`, `team`) |
 | `core.task` | Tasks. Time entries store ID and name only. | MOCO projects (off); MOCO time entries | No (name reviewed) |
 | `core.person` | People. | MOCO users; people matching | Yes (`name`, `email`, `role`) |
 | `core.person_identity` | Source IDs and email of each person. | MOCO users; Jira; manual override | Yes (`email`) |
@@ -58,6 +59,8 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | `core.link_suggestion` | Suggested links with confidence and reason. | Link-suggestion job | Yes (`reason`) |
 
 **Note on HubSpot.** The HubSpot connector writes its records to `raw.record` only. No code on development writes `core.company` or `core.deal`. The reconcile job and the synthetic generator refer to these tables. The HubSpot core mapping is not built. See the connectors page.
+
+**Note on Asana.** The Asana connector writes the selected projects to `raw.record` and to `core.project` with `source = 'asana'`: name, status from the archived flag, start date and end date. It writes the tasks to `raw.record` only. No Asana task is in `core.issue` or `core.task`, so the Jira figures and `curated.v_project_risk` do not change. A task record holds the ID of the task, the IDs of its selected projects, the section name in each of them, the assignee ID, the subtype, the completed flag and the dates. It holds no task name, no description and no person name (REQ-077). The Data sources card counts both entities with `core.admin_source_counts()`.
 
 Functions that write `core` on behalf of an Admin are in section 7.
 
@@ -88,7 +91,7 @@ Functions that write `core` on behalf of an Admin are in section 7.
 | `app.eval_run` | Evaluation results (pass or fail, latency, tokens, cost). | 0034 | Yes (`answer_text`, not stored for the management set) |
 | `app.widget_proposal` | AI widget proposals with spec hash and status. | 0035 | Yes (`user_id`, linked to a user) |
 | `app.upload` | Upload record: file name, column mapping, storage name. | 0049 | Yes (`file_name`, `mapping`) |
-| `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes). | 0052 | Yes (hashed session ID; see section 9) |
+| `app.oauth_state` | Hashed single-use OAuth `state` values (10 minutes), one row for each sign-in of each source. The column `code_verifier` holds the sealed PKCE code verifier; it is NULL for a provider without PKCE. | 0052, 0063 | Yes (hashed session ID; see section 9) |
 | `app.alert_log` | Last alert per tenant and source (error class only). | 0055 | No |
 | `app.risk_threshold` | Overdue and sprint-completion thresholds per tenant. | 0057 (AIAD-227) | No |
 
@@ -146,7 +149,7 @@ Each function has a fixed `search_path`. The functions marked SECURITY DEFINER t
 | `app.worker_tenants()` | List the tenants for the scheduler. SECURITY DEFINER. | 0010 |
 | `app.worker_entra_users()` | Read Entra users for people matching. SECURITY DEFINER. | 0019 |
 | `app.agent_source_credential(text)` | Return one source ciphertext for a live lookup. Management only. SECURITY DEFINER. | 0033 |
-| `app.store_refreshed_token(text, bytea, bytea)` | Store a refreshed OAuth token. SECURITY DEFINER. | 0052 |
+| `app.store_refreshed_token(text, bytea, bytea)` | Store a refreshed OAuth token. SECURITY DEFINER. Allowed sources: `notion`, `asana`, `jira`, `hubspot`. | 0052, 0062 |
 | `app.purge_oauth_state()` | Delete old OAuth `state` rows. SECURITY DEFINER. | 0052 |
 | `app.purge_audit(integer)` | Delete audit rows older than the retention limit. SECURITY DEFINER. | 0054 |
 | `app.purge_chat_sessions(integer)` | Delete chat sessions older than the retention limit. SECURITY DEFINER. | 0054 |

@@ -40,6 +40,9 @@ TOOLS = {
     "live_lookup_teamos",
     "live_lookup_moco",
     "live_lookup_hubspot",
+    "show_chart",
+    "read_dashboards",
+    "propose_changes",
 }
 
 
@@ -218,20 +221,38 @@ def _wipe_boards(db: str) -> Any:  # noqa: F811
     owner.dispose()
 
 
+def propose_description(provider: FakeProvider) -> str:
+    tools = {t["function"]["name"]: t["function"] for t in provider.calls[0][1]}
+    return str(tools["propose_changes"]["description"])
+
+
+def propose_call(steps: list[dict[str, Any]], board: str | None = None) -> ToolCall:
+    target = {"dashboard_id": board} if board else {"new_title": "Team hours"}
+    return ToolCall("c1", "propose_changes", json.dumps({**target, "steps": steps}))
+
+
+ADD_STEP = {"op": "add", "spec": PROPOSE_SPEC}
+
+
 @pytest.mark.req("REQ-042")
-async def test_req042_an_owned_dashboard_turns_on_propose_widget(
+async def test_req042_the_dashboard_tools_are_always_on_and_an_owned_dashboard_is_the_hint(
     db: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    provider = two_chunks()
-    async with running(db, configured(), monkeypatch, provider) as http:
+    plain, hinted = two_chunks(), two_chunks()
+    async with running(db, configured(), monkeypatch, plain) as http:
         board = await _board(http)
         sid = await _create(http)
+        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
+    async with running(db, configured(), monkeypatch, hinted) as http:
         response = await http.post(
             f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
         )
     assert response.status_code == 200
-    assert tool_names(provider) == TOOLS | {"propose_widget"}
+    assert tool_names(plain) == TOOLS
+    assert tool_names(hinted) == tool_names(plain)
+    assert board not in propose_description(plain)
+    assert board in propose_description(hinted)
 
 
 @pytest.mark.req("REQ-042")
@@ -240,10 +261,11 @@ async def test_req042_req043_a_proposal_event_comes_before_done_and_no_widget_is
     db: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    call = ToolCall("c1", "propose_widget", json.dumps({"spec": PROPOSE_SPEC}))
+    async with client_as(db, OWNER) as mine:
+        board = await _board(mine)
+    call = propose_call([ADD_STEP], board)
     provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=Usage(5, 3, Decimal(0))))
     async with running(db, configured(), monkeypatch, provider) as http:
-        board = await _board(http)
         sid = await _create(http)
         response = await http.post(
             f"/api/chat/sessions/{sid}/messages", json={"text": "Add hours", "dashboardId": board}
@@ -256,17 +278,18 @@ async def test_req042_req043_a_proposal_event_comes_before_done_and_no_widget_is
     assert set(proposal) == {
         "id",
         "sessionId",
-        "current",
-        "proposed",
-        "specHash",
         "status",
+        "hash",
         "dashboardId",
-        "targetWidgetId",
+        "dashboardTitle",
+        "isNewDashboard",
+        "steps",
+        "current",
     }
     assert proposal["sessionId"] == sid
-    assert proposal["dashboardId"] == board
-    assert proposal["proposed"]["title"] == "Synthetic hours"
-    assert proposal["current"] is None
+    assert (proposal["dashboardId"], proposal["isNewDashboard"]) == (board, False)
+    assert proposal["steps"][0]["spec"]["title"] == "Synthetic hours"
+    assert proposal["current"] == {}
     assert proposal["status"] == "pending"
     assert "user_id" not in proposal
     owner = create_engine(db)
@@ -276,16 +299,25 @@ async def test_req042_req043_a_proposal_event_comes_before_done_and_no_widget_is
     assert count == 0
 
 
-@pytest.mark.req("REQ-035")
-async def test_req035_a_chat_without_dashboard_id_has_no_propose_widget(
+@pytest.mark.req("REQ-042")
+async def test_req042_a_chat_without_dashboard_id_proposes_a_new_dashboard(
     db: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    provider = two_chunks()
+    provider = FakeProvider(
+        ChatChunk(tool_calls=(propose_call([ADD_STEP]),)), ChatChunk(usage=Usage(5, 3, Decimal(0)))
+    )
     async with running(db, configured(), monkeypatch, provider) as http:
         sid = await _create(http)
-        await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Hi"})
-    assert "propose_widget" not in tool_names(provider)
+        response = await http.post(f"/api/chat/sessions/{sid}/messages", json={"text": "Build"})
+    proposal = dict(parse(response.text))["proposal"]["proposal"]
+    assert (proposal["dashboardId"], proposal["isNewDashboard"]) == (None, True)
+    assert proposal["dashboardTitle"] == "Team hours"
+    owner = create_engine(db)
+    with owner.begin() as conn:
+        count = conn.execute(text("SELECT count(*) FROM app.dashboard")).scalar_one()
+    owner.dispose()
+    assert count == 0
 
 
 @pytest.mark.req("REQ-043")
@@ -323,21 +355,24 @@ async def test_req043_another_users_private_dashboard_is_404(
 
 
 @pytest.mark.req("REQ-042")
-async def test_req042_a_read_only_shared_dashboard_runs_without_propose_widget(
+async def test_req042_a_read_only_shared_dashboard_gives_no_hint_and_takes_no_proposal(
     db: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async with client_as(db, OWNER) as theirs:
         board = await _board(theirs)
         await theirs.post(f"/api/dashboards/{board}/shares", json={"userIds": [VIEWER]})
-    provider = two_chunks()
+    provider = FakeProvider(
+        ChatChunk(tool_calls=(propose_call([ADD_STEP], board),)), ChatChunk(text="No.")
+    )
     async with running(db, configured(), monkeypatch, provider, VIEWER) as http:
         sid = await _create(http)
         response = await http.post(
             f"/api/chat/sessions/{sid}/messages", json={"text": "Hi", "dashboardId": board}
         )
     assert response.status_code == 200
-    assert "propose_widget" not in tool_names(provider)
+    assert board not in propose_description(provider)
+    assert "proposal" not in [name for name, _ in parse(response.text)]
 
 
 @pytest.mark.req("REQ-042")
@@ -368,8 +403,7 @@ async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_
         sid = await _create(http)
 
     async def propose(widget_id: str) -> list[tuple[str, dict[str, Any]]]:
-        args = json.dumps({"spec": PROPOSE_SPEC, "target_widget_id": widget_id})
-        call = ToolCall("c1", "propose_widget", args)
+        call = propose_call([{"op": "change", "widget_id": widget_id, "spec": PROPOSE_SPEC}], board)
         provider = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(text="No."))
         async with running(db, configured(), monkeypatch, provider) as http:
             response = await http.post(
@@ -378,8 +412,8 @@ async def test_req042_a_change_loads_the_current_widget_and_a_foreign_widget_is_
         return parse(response.text)
 
     changed = dict(await propose(mine["id"]))["proposal"]["proposal"]
-    assert changed["targetWidgetId"] == mine["id"]
-    assert changed["current"] == mine["spec"]
+    assert changed["steps"][0]["widget_id"] == mine["id"]
+    assert changed["current"] == {mine["id"]: mine["spec"]}
     for foreign in (theirs["id"], "not-a-uuid"):
         assert "proposal" not in [name for name, _ in await propose(foreign)]
 
@@ -406,10 +440,11 @@ async def test_req042_a_later_text_only_turn_does_not_repeat_the_proposal(
     db: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    call = ToolCall("c1", "propose_widget", json.dumps({"spec": PROPOSE_SPEC}))
+    async with client_as(db, OWNER) as mine:
+        board = await _board(mine)
+    call = propose_call([ADD_STEP], board)
     first = FakeProvider(ChatChunk(tool_calls=(call,)), ChatChunk(usage=Usage(5, 3, Decimal(0))))
     async with running(db, configured(), monkeypatch, first) as http:
-        board = await _board(http)
         sid = await _create(http)
         body = {"text": "Add hours", "dashboardId": board}
         one = await http.post(f"/api/chat/sessions/{sid}/messages", json=body)

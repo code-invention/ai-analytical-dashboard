@@ -337,3 +337,26 @@ async def test_req017_only_an_admin_reaches_the_link_routes(app_engine: AsyncEng
 
     assert (listed.status_code, confirmed.status_code) == (403, 403)
     assert (unknown.status_code, invalid.status_code) == (404, 422)
+
+
+@pytest.mark.req("REQ-017")
+@pytest.mark.req("REQ-098")
+async def test_req017_an_asana_project_is_suggested_and_the_api_names_the_source_asana(
+    worker: AsyncEngine, app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    _registry(migrated_url, "project", PROJECT, "Northwind Portal Relaunch")
+    _sql(
+        migrated_url,
+        "INSERT INTO core.project (tenant_id, source, source_id, name, status)"
+        " VALUES (:t, 'asana', '7001', 'Northwind Portal Relaunch Board', 'active')",
+        t=A,
+    )
+    assert await _suggest(worker, FakeModel()) == 1
+    async with _client(_app(app_engine)) as client:
+        (suggestion,) = (await client.get("/api/admin/link-suggestions")).json()
+    assert suggestion["entityType"] == "project"
+    assert suggestion["sourceRecord"] == {
+        "source": "asana",
+        "sourceId": "7001",
+        "name": "Northwind Portal Relaunch Board",
+    }

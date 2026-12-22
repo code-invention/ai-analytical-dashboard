@@ -260,7 +260,7 @@ it('[REQ-017] lists the unlinked records with source, name and a Create client a
   renderPage();
   const table = await screen.findByRole('table', { name: 'Source records that no AIAD client links' });
   expect(within(table).getByText('Adventure Demo Ltd')).toBeInTheDocument();
-  expect(within(table).getByText('TeamOS')).toBeInTheDocument();
+  expect(within(table).getByText('Notion')).toBeInTheDocument();
   expect(within(table).getByRole('button', { name: 'Create client from Tailspin Demo' })).toBeInTheDocument();
 });
 

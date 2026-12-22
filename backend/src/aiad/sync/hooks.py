@@ -1,8 +1,9 @@
 """Per-source steps around the generic run loop (AIAD-270, REQ-007, REQ-086).
 
-MOCO, TeamOS and Jira map into `core` today, so the loop stays source-free: it calls the hooks the
-source registered. A hook runs in the same transaction as the page raw write, so a mapping
-error rolls the page back and the run fails with its cursor unchanged.
+MOCO, TeamOS, Jira and Asana (projects only) map into `core` today, so the loop stays
+source-free: it calls the hooks the source registered. A hook runs in the same transaction as
+the page raw write, so a mapping error rolls the page back and the run fails with its cursor
+unchanged.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from sqlalchemy import TextClause
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiad.connectors.asana.core_mapping import map_asana
 from aiad.connectors.jira.core_mapping import map_deferred_jira_links, map_jira
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
@@ -25,7 +27,7 @@ MATCH_SOURCES = frozenset({"moco", "jira"})
 # Sources whose core rows feed the aggregates (AIAD-152).
 REFRESH_SOURCES = frozenset({"moco", "jira"})
 # Sources whose clients and projects feed the link suggestions (AIAD-157).
-LINK_SOURCES = frozenset({"moco", "jira", "notion", "hubspot"})
+LINK_SOURCES = frozenset({"moco", "jira", "notion", "hubspot", "asana"})
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,7 @@ HOOKS: Mapping[str, SourceHooks] = {
     "moco": SourceHooks(after_page=map_moco, after_run=map_deferred_time_entries),
     "notion": SourceHooks(after_page=map_teamos, after_run=map_deferred_links),
     "jira": SourceHooks(after_page=map_jira, after_run=map_deferred_jira_links),
+    "asana": SourceHooks(after_page=map_asana),
 }
 
 

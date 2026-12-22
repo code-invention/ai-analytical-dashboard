@@ -3,6 +3,7 @@
 Events: status (a tool starts), token (answer text), widget, proposal, sources, error, done.
 A tool may return a JSON object with the keys `metric` (key, version, draft), `freshness`,
 `widget` or `proposal`; the stream turns them into the matching events and into `sources`.
+`widget` is the chart of show_chart: its ID, its spec and the SQL of an AI query.
 `sources` always comes before `done` when the answer used a tool.
 """
 

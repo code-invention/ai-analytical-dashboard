@@ -76,7 +76,8 @@ export const widgetStrings = {
     previous_period: 'previous period',
     previous_year: 'same period last year',
   } as Record<string, string>,
-  chartLabel: (type: string, title: string) => `${type === 'line' ? 'Line' : 'Bar'} chart: ${title}`,
+  chartNames: { line: 'Line', bar: 'Bar', area: 'Area', donut: 'Donut' },
+  chartLabel: (type: 'line' | 'bar' | 'area' | 'donut', title: string) => `${widgetStrings.chartNames[type]} chart: ${title}`,
 };
 
 // Headings for the column names of the API. A name without an entry shows as it is, so the columns
@@ -207,5 +208,5 @@ export const dashboardStrings = {
   shareFailed: 'Could not share. Check that every ID belongs to another Management user of your tenant.',
   shareDone: 'Dashboard shared.',
   cancel: 'Cancel',
-  types: { kpi: 'KPI', line: 'Line chart', bar: 'Bar chart', table: 'Table' },
+  types: { kpi: 'KPI', line: 'Line chart', bar: 'Bar chart', table: 'Table', area: 'Area chart', donut: 'Donut chart' },
 };

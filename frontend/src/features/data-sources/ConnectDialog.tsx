@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, CircleCheck } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -10,6 +10,11 @@ import { connectorsKey, type SourceId } from './api';
 import {
   connectSource,
   MAX_LENGTH,
+  MOCO_SUFFIX,
+  mocoAccountName,
+  mocoAddress,
+  SIGN_IN_PROVIDER,
+  signInShown,
   SOURCE_FIELDS,
   validate,
   type AccessTestResult,
@@ -20,6 +25,7 @@ import {
 } from './connect';
 import { connectStrings as t } from './connect-strings';
 import { dataSourcesStrings as s } from './strings';
+import { JiraSiteStep } from './JiraSiteStep';
 import { FirstImportStep } from './FirstImportStep';
 import type { Guard, StepProps } from './StepParts';
 import { SourceLogo } from './SourceLogo';
@@ -27,10 +33,10 @@ import type { StartStep } from './sync';
 import { SyncStep } from './SyncStep';
 import { testAccess } from './manage';
 
-// How the browser came back from Notion; the page reads it from the URL and clears it (REQ-096).
+// How the browser came back from the provider; the page reads it from the URL and clears it (REQ-096, REQ-097).
 export type Returned = 'connected' | 'stopped' | 'failed' | undefined;
 
-type Phase = 'access' | 'testing' | 'passed' | 'failed' | StartStep;
+type Phase = 'access' | 'site' | 'testing' | 'passed' | 'failed' | StartStep;
 
 const EMPTY: FormValues = { baseUrl: '', account: '', secret: '' };
 
@@ -42,20 +48,29 @@ interface ConnectDialogProps {
   // "Continue setup" opens the dialog at the first open step, with the saved selection.
   startAt?: StartStep;
   returned?: Returned;
-  // True for TeamOS when the server has the Notion sign-in settings.
+  // The sign-in replaced an access, and the provider did not confirm the end of the old one (REQ-095).
+  oldGrantLeft?: boolean;
+  // True when the server has the sign-in settings of the provider of this source.
   oauthAvailable?: boolean;
+  // A Jira sign-in is stored and its site is not: the Admin left the dialog before the choice (REQ-097).
+  siteMissing?: boolean;
 }
 
 // The values, and so the secret, live in this component state only (REQ-089).
-export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oauthAvailable }: ConnectDialogProps) {
+export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oldGrantLeft, oauthAvailable, siteMissing }: ConnectDialogProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [phase, setPhase] = useState<Phase>(startAt ?? (returned === 'connected' ? 'testing' : 'access'));
+  // After a Jira sign-in the site of the access comes first, also when the Admin continues later (REQ-097).
+  const siteFirst = source === 'jira' && (returned === 'connected' || siteMissing === true);
+  const [phase, setPhase] = useState<Phase>(siteMissing ? 'site' : (startAt ?? (returned === 'connected' ? (siteFirst ? 'site' : 'testing') : 'access')));
+  const [siteUrl, setSiteUrl] = useState<string>();
   const [result, setResult] = useState<AccessTestResult | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The message of a stopped or failed return from the provider.
+  const returnRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const run = useRef(0);
@@ -63,9 +78,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   const finished = useRef(false);
   const [footerEl, setFooterEl] = useState<HTMLElement | null>(null);
   const mounted = useRef(true);
-  // With the Notion sign-in on, the key fields wait behind "Use an API key instead".
-  const notion = source === 'teamos';
-  const [keyShown, setKeyShown] = useState(!(notion && oauthAvailable));
+  // With the sign-in on, the key fields wait behind "Use an API key instead".
+  const provider = signInShown(source, oauthAvailable) ? SIGN_IN_PROVIDER[source] : undefined;
+  const [keyShown, setKeyShown] = useState(!(provider && oauthAvailable));
+  // The new access is stored in both cases. The server gives the text after a key; the page builds it after a sign-in.
+  const oldGrant = result?.warning ?? (oldGrantLeft && provider ? t.oldGrantLeft(provider) : undefined);
   const name = s.sourceName(source);
   const fields = SOURCE_FIELDS[source];
 
@@ -88,8 +105,10 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     if (first.current) {
       first.current = false;
       // The browser focuses the close button first; the Admin starts at the first field.
-      // After a return from Notion the heading gets the focus; the message is next in the reading order.
-      (returned ? headingRef.current : formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
+      // After a stopped or failed return the message gets the focus (REQ-076). After a passed return the
+      // heading gets it; the result is next in the reading order.
+      const target = returned === 'stopped' || returned === 'failed' ? (returnRef.current ?? headingRef.current) : returned ? headingRef.current : null;
+      (target ?? formRef.current?.querySelector<HTMLElement>('input') ?? headingRef.current)?.focus();
       return;
     }
     // A server 422 returns to step 1: the first field with an error gets the focus, not the heading.
@@ -124,8 +143,9 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
     else setConfirming(true);
   };
 
-  // After a Notion return the access is stored already: the test reads it, and no value is sent.
-  const stored = useRef(returned === 'connected');
+  // After a return from the provider the access is stored already: the test reads it, and no value is sent.
+  // The same holds for a stored sign-in that waits for its site.
+  const stored = useRef(returned === 'connected' || siteMissing === true);
   const test = async () => {
     const id = ++run.current;
     setPhase('testing');
@@ -157,8 +177,8 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   };
 
   useEffect(() => {
-    if (returned === 'connected') void Promise.resolve().then(test);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from Notion
+    if (returned === 'connected' && !siteFirst) void Promise.resolve().then(test);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the return from the provider
   }, []);
 
   const submit = (event: FormEvent) => {
@@ -184,6 +204,7 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   const back = () => {
     run.current++;
     stored.current = false;
+    setSiteUrl(undefined);
     setPhase('access');
   };
 
@@ -223,6 +244,12 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
         )}
       </>
     );
+  } else if (phase === 'site') {
+    footer = (
+      <Button key="back" variant="secondary" onClick={back}>
+        {t.back}
+      </Button>
+    );
   } else if (phase === 'failed') {
     footer = (
       <>
@@ -260,10 +287,13 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
           </Alert>
         ) : (
           <>
-            {phase === 'access' && notion && (
-              <NotionChoice
+            {phase === 'access' && provider && (
+              <SignInChoice
+                source={source}
+                provider={provider}
                 available={oauthAvailable === true}
                 returned={returned}
+                messageRef={returnRef}
                 keyShown={keyShown}
                 onUseKey={() => {
                   setKeyShown(true);
@@ -274,17 +304,30 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
             {phase === 'access' && keyShown && (
               <form id="connect-form" ref={formRef} noValidate onSubmit={submit} className="space-y-4">
                 {fields.map((field) => (
-                  <Field
-                    key={field}
-                    source={source}
-                    name={field}
-                    value={values[field]}
-                    error={errors[field]}
-                    onChange={(v) => setValues((all) => ({ ...all, [field]: v }))}
-                  />
+                  <Fragment key={field}>
+                    <Field
+                      source={source}
+                      name={field}
+                      value={values[field]}
+                      error={errors[field]}
+                      onChange={(v) => setValues((all) => ({ ...all, [field]: v }))}
+                    />
+                    {source === 'moco' && field === 'baseUrl' && <MocoGuide address={mocoAddress(values.baseUrl)} />}
+                  </Fragment>
                 ))}
               </form>
             )}
+            {phase === 'site' && (
+              <JiraSiteStep
+                tenantId={tenantId}
+                headingRef={headingRef}
+                onResolved={(url) => {
+                  setSiteUrl(url);
+                  void test();
+                }}
+              />
+            )}
+            {siteUrl && (phase === 'testing' || phase === 'passed' || phase === 'failed') && <p className="text-body text-text-primary">{t.siteShown(siteUrl)}</p>}
             {phase === 'testing' && (
               <p role="status" aria-busy="true" className="text-body text-text-secondary">
                 {t.testing}
@@ -293,6 +336,11 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
             {phase === 'passed' && result && (
               <Alert status="success" title={t.passed} icon={<CircleCheck className="size-4" />}>
                 {result.readable.length > 0 && t.canRead(result.readable)}
+              </Alert>
+            )}
+            {oldGrant && (phase === 'testing' || phase === 'passed' || phase === 'failed') && (
+              <Alert status="warning" title={t.oldGrantTitle} icon={<CircleAlert className="size-4" />}>
+                {oldGrant}
               </Alert>
             )}
             {inSteps && (
@@ -313,37 +361,91 @@ export function ConnectDialog({ source, tenantId, onClose, startAt, returned, oa
   );
 }
 
-// Step 1 for TeamOS: "Connect with Notion" first, a full-page navigation so that Notion sees the browser.
-// The link holds no code, state or token; the API makes them (REQ-096).
-function NotionChoice({ available, returned, keyShown, onUseKey }: { available: boolean; returned: Returned; keyShown: boolean; onUseKey: () => void }) {
+interface SignInChoiceProps {
+  source: SourceId;
+  provider: string;
+  available: boolean;
+  returned: Returned;
+  // The return message takes the focus from a script only: it is no tab stop.
+  messageRef: RefObject<HTMLDivElement | null>;
+  keyShown: boolean;
+  onUseKey: () => void;
+}
+
+// Step 1 for a source with a sign-in: "Connect with <provider>" first, a full-page navigation so that
+// the provider sees the browser. The link holds no code, state or token; the API makes them (REQ-096, REQ-097).
+function SignInChoice({ source, provider, available, returned, messageRef, keyShown, onUseKey }: SignInChoiceProps) {
   const reasonId = useId();
   const stopped = returned === 'stopped';
   return (
     <div className="space-y-3">
       {(stopped || returned === 'failed') && (
-        <Alert status={stopped ? 'warning' : 'error'} title={stopped ? t.notionStoppedTitle : t.notionFailedTitle} icon={<CircleAlert className="size-4" />}>
-          {t.notionNothingSaved}
+        <Alert
+          ref={messageRef}
+          tabIndex={-1}
+          status={stopped ? 'warning' : 'error'}
+          title={stopped ? t.signInStoppedTitle(provider) : t.signInFailedTitle(provider)}
+          icon={<CircleAlert className="size-4" />}
+        >
+          {t.signInNothingSaved(provider)}
         </Alert>
       )}
       <div className="space-y-1">
         {available ? (
           <Button asChild>
-            <a href="/api/admin/connectors/teamos/oauth/start">{t.notionConnect}</a>
+            <a href={`/api/admin/connectors/${source}/oauth/start`}>{t.signInConnect(provider)}</a>
           </Button>
         ) : (
           <Button disabled aria-describedby={reasonId}>
-            {t.notionConnect}
+            {t.signInConnect(provider)}
           </Button>
         )}
         <p id={available ? undefined : reasonId} className="text-caption text-text-secondary">
-          {available ? t.notionHelp : t.notionOff}
+          {available ? t.signInHelp(source) : t.signInOff(provider)}
         </p>
+        {available && t.signInNote(source) && <p className="text-caption text-text-secondary">{t.signInNote(source)}</p>}
       </div>
       {available && !keyShown && (
         <Button variant="secondary" onClick={onUseKey}>
           {t.useKey}
         </Button>
       )}
+    </div>
+  );
+}
+
+// Step 1 for MOCO: three numbered steps show where the key is, and a link opens the account (REQ-100).
+// The link goes to the start page of the account: no direct address of the API page is confirmed.
+function MocoGuide({ address }: { address: string | null }) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <p id={`${id}-title`} className="text-label text-text-primary">
+        {t.mocoStepsTitle}
+      </p>
+      <ol aria-labelledby={`${id}-title`} className="list-decimal space-y-1 pl-6 text-body text-text-primary">
+        {t.mocoSteps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {address ? (
+          <Button asChild variant="secondary" size="sm">
+            <a href={`https://${address}`} target="_blank" rel="noopener noreferrer" aria-label={t.openMocoLabel}>
+              {t.openMoco}
+              <ArrowUpRight aria-hidden="true" className="size-4" />
+            </a>
+          </Button>
+        ) : (
+          // type="button": a disabled submit button in the form stops Enter in a field.
+          <Button type="button" variant="secondary" size="sm" disabled aria-describedby={`${id}-reason`}>
+            {t.openMoco}
+          </Button>
+        )}
+        <p id={address ? undefined : `${id}-reason`} className="text-caption text-text-secondary">
+          {address ? t.openMocoHelp : t.openMocoOff}
+        </p>
+      </div>
     </div>
   );
 }
@@ -361,7 +463,9 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
   const [shown, setShown] = useState(false);
   const { label, help, example } = t.field(source, name);
   const secret = name === 'secret';
-  const describedBy = `${id}-help${error ? ` ${id}-error` : ''}`;
+  // MOCO: the field holds the account name, and the rest of the address shows after it (REQ-100).
+  const suffix = source === 'moco' && name === 'baseUrl' ? MOCO_SUFFIX : undefined;
+  const describedBy = `${suffix ? `${id}-suffix ` : ''}${id}-help${error ? ` ${id}-error` : ''}`;
   return (
     <div>
       <label htmlFor={id} className="text-label text-text-primary">
@@ -381,12 +485,18 @@ function Field({ source, name, value, error, onChange }: FieldProps) {
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={suffix ? () => onChange(mocoAccountName(value)) : undefined}
           className={cn(
             'block h-9 w-full rounded-md border bg-bg-surface px-3 text-body',
             error ? 'border-error' : 'border-border-control hover:border-border-strong',
             secret && 'font-mono',
           )}
         />
+        {suffix && (
+          <span id={`${id}-suffix`} className="shrink-0 text-body text-text-secondary">
+            {suffix}
+          </span>
+        )}
         {secret && (
           <Button
             type="button"

@@ -1,42 +1,39 @@
-"""Widget approvals: list pending proposals, approve or reject (AIAD-176, REQ-043, REQ-055).
+"""Approvals: list and preview pending proposals, approve or reject (REQ-042, REQ-043, REQ-055).
 
-Management only. The agent pauses on `propose_widget`; the pending proposal lives in the agent
-checkpoint of the proposing user. List reads it. Approve and reject store it in
-app.widget_proposal, check the decision against the proposing user and the spec hash, and commit
-the decision (claim, widget write as aiad_app, audit row, `agent.resume` job) in one transaction.
+Management only. The agent pauses on `propose_changes`; the pending proposal lives in the agent
+checkpoint of the proposing user. List and preview read it. Approve and reject store it in
+app.widget_proposal, check the decision against the proposing user and the hash, and commit the
+decision (claim, writes as aiad_app, audit row, `agent.resume` job) in one transaction.
 They do not run the graph; the worker resumes the paused turn from the job (AIAD-309, AIAD-312).
 """
 
-import re
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Path, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.agent.checkpointer import thread_id
-from aiad.agent.tools.propose_widget import spec_hash
+from aiad.api.ai_query import answer
 from aiad.api.chat import TurnFactory
 from aiad.auth.guards import ManagementContext
 from aiad.auth.session import problem
-from aiad.dashboards import apply, service
-from aiad.dashboards.spec import WidgetSpec
-from aiad.tenancy.context import TenantContext
+from aiad.dashboards import apply, proposal, service
+from aiad.dashboards.changeset import MAX_STEPS
+from aiad.tenancy.context import TenantContext, tenant_session
 from aiad.tenancy.deps import TenantSession
 
 router = APIRouter(tags=["approvals"])
 
 MAX_SESSIONS = 50
-_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 class ApproveBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    specHash: str = Field(min_length=1, max_length=128)  # noqa: N815
-    dashboardId: UUID | None = None  # noqa: N815
+    hash: str = Field(min_length=1, max_length=128)
 
 
 def _factory(request: Request) -> TurnFactory | None:
@@ -47,50 +44,25 @@ def _who(context: TenantContext) -> service.Caller:
     return service.Caller(context.tenant_id, context.user_id)
 
 
-def _uuid(value: Any) -> UUID | None:
-    try:
-        return UUID(str(value)) if value is not None else None
-    except ValueError:
-        return None
-
-
-def _parse(session_id: UUID, user_id: str, value: Any) -> apply.Pending | None:
-    """One interrupt value to a proposal; anything malformed or foreign is skipped."""
-    proposal = value.get("proposal") if isinstance(value, dict) else None
-    if not isinstance(proposal, dict) or proposal.get("user_id") != user_id:
-        return None
-    proposal_id, dashboard_id = _uuid(proposal.get("id")), _uuid(proposal.get("dashboard_id"))
-    if proposal_id is None or dashboard_id is None:
-        return None
-    try:
-        spec = WidgetSpec.model_validate(proposal.get("spec"))
-    except ValidationError:
-        return None
-    digest = proposal.get("spec_hash")
-    if not isinstance(digest, str) or not _HASH.fullmatch(digest) or digest != spec_hash(spec):
-        return None
-    return apply.Pending(
-        proposal_id,
-        session_id,
-        dashboard_id,
-        _uuid(proposal.get("target_widget_id")),
-        spec,
-        digest,
-    )
-
-
 async def _scan(
-    factory: TurnFactory, context: TenantContext, session: AsyncSession
-) -> list[apply.Pending]:
+    factory: TurnFactory,
+    context: TenantContext,
+    session: AsyncSession,
+    only: UUID | None = None,
+) -> list[proposal.Pending]:
     """Read the pending interrupts of the 50 most recently used chat sessions of the user.
 
-    Older sessions are not scanned: a proposal there is neither listed nor found by id.
+    Older sessions are not scanned: a proposal there is neither listed nor found by id, unless
+    the caller names its session with `only` (the user sees only own sessions).
     """
     rows = await session.execute(
-        text("SELECT id FROM app.chat_session ORDER BY updated_at DESC, id LIMIT :n"),
-        {"n": MAX_SESSIONS},
+        text(
+            "SELECT id FROM app.chat_session WHERE CAST(:only AS uuid) IS NULL OR id = :only"
+            " ORDER BY updated_at DESC, id LIMIT :n"
+        ),
+        {"n": MAX_SESSIONS, "only": only},
     )
-    found: list[apply.Pending] = []
+    found: list[proposal.Pending] = []
     async with factory(context) as turn:
         for session_id in rows.scalars():
             thread = thread_id(context.tenant_id, context.user_id, str(session_id))
@@ -98,7 +70,7 @@ async def _scan(
             state = await turn.graph.aget_state(config)
             for task in state.tasks:
                 for interrupt in task.interrupts:
-                    parsed = _parse(session_id, context.user_id, interrupt.value)
+                    parsed = proposal.parse(session_id, context.user_id, interrupt.value)
                     if parsed is not None:
                         found.append(parsed)
     return found
@@ -149,6 +121,70 @@ _REFUSALS = (
 )
 
 
+async def _pending(
+    request: Request,
+    context: TenantContext,
+    session: AsyncSession,
+    proposal_id: UUID,
+    session_id: UUID | None,
+) -> proposal.Pending | Response:
+    """The pending proposal of the caller from the checkpoint, or the answer that refuses it."""
+    path = request.url.path
+    factory = _factory(request)
+    found = [] if factory is None else await _scan(factory, context, session, session_id)
+    item = next((c for c in found if c.id == proposal_id), None)
+    row = await apply.find(session, proposal_id)
+    if row is not None and str(row.user_id) != context.user_id:
+        return _refused(path, apply.NotYourProposalError())
+    if row is not None and row.status != "pending":
+        return problem(409, "Conflict", "The proposal was already decided.", path)
+    if item is None:
+        return problem(404, "Not found", "The proposal does not exist.", path)
+    return item
+
+
+@router.get("/api/approvals/{proposal_id}/preview", response_model=None)
+async def preview(
+    proposal_id: UUID,
+    request: Request,
+    context: ManagementContext,
+    session: TenantSession,
+    sessionId: UUID | None = None,  # noqa: N803
+) -> Response:
+    """The dashboard as the pending proposal will make it. This changes no state (REQ-042)."""
+    item = await _pending(request, context, session, proposal_id, sessionId)
+    if isinstance(item, Response):
+        return item
+    try:
+        return JSONResponse(await apply.preview(session, _who(context), item))
+    except _REFUSALS as error:
+        return _refused(request.url.path, error)
+
+
+@router.get("/api/approvals/{proposal_id}/steps/{index}/ai-query", response_model=None)
+async def step_ai_query(
+    proposal_id: UUID,
+    index: Annotated[int, Path(ge=0, lt=MAX_STEPS)],
+    request: Request,
+    context: ManagementContext,
+    sessionId: UUID | None = None,  # noqa: N803
+) -> Response:
+    """The rows of the AI query of one step of a pending proposal, for the preview (REQ-042).
+
+    The SQL comes from the checkpoint of the caller, never from the request. The session that
+    finds the proposal ends before the query runs.
+    """
+    async with tenant_session(request.app.state.engine, context) as session:
+        item = await _pending(request, context, session, proposal_id, sessionId)
+    if isinstance(item, Response):
+        return item
+    steps = item.changes.steps
+    sql = getattr(steps[index], "sql", None) if index < len(steps) else None
+    if sql is None:
+        return problem(404, "Not found", "The step has no AI query.", request.url.path)
+    return await answer(request, context, sql)
+
+
 @router.post("/api/approvals/{proposal_id}/approve", response_model=None)
 async def approve(
     proposal_id: UUID,
@@ -162,12 +198,12 @@ async def approve(
     if row is None:
         return problem(404, "Not found", "The proposal does not exist.", path)
     try:
-        widget = await apply.approve(session, _who(context), row, body.specHash, body.dashboardId)
+        dashboard = await apply.approve(session, _who(context), row, body.hash)
     except ValidationError:
-        return problem(422, "Unprocessable content", "The stored spec is not valid.", path)
+        return problem(422, "Unprocessable content", "The stored proposal is not valid.", path)
     except _REFUSALS as error:
         return _refused(path, error)
-    return JSONResponse(widget)
+    return JSONResponse(dashboard)
 
 
 @router.post("/api/approvals/{proposal_id}/reject", response_model=None)

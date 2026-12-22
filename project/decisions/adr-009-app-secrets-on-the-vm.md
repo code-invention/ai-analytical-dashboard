@@ -9,7 +9,7 @@ date: 2026-11-10
 
 ## Decision
 - **App secrets** (database passwords, Entra client secret, session secret, OpenAI key, SMTP password, credential encryption key) live only in `/opt/stacks/aiad-<env>/.env`. IT Operations fills them from `deploy/.env.example` (names only). File owner: the environment's deploy user; mode `600`. Each environment has its own values.
-- **Source credentials** that Admins enter (MOCO, Jira, Notion, HubSpot) are stored encrypted (AES-256-GCM, `cryptography` AESGCM, random nonce per value) in `app.connector_credential`, tenant-scoped with RLS. The key `CREDENTIALS_ENCRYPTION_KEY` lives in `.env`. (Amended 2026-11-16, AIAD-112: the key is 32 random bytes in standard base64 with padding, 44 characters, one value per environment; IT Operations backs it up with the `.env` backup, because a lost key makes the stored credentials unreadable.) The API never returns a secret value. (OAuth tokens: see Amendment 2026-12-07.)
+- **Source credentials** that Admins enter (MOCO, Jira, Notion, HubSpot; Asana since the Amendment 2026-12-17) are stored encrypted (AES-256-GCM, `cryptography` AESGCM, random nonce per value) in `app.connector_credential`, tenant-scoped with RLS. The key `CREDENTIALS_ENCRYPTION_KEY` lives in `.env`. (Amended 2026-11-16, AIAD-112: the key is 32 random bytes in standard base64 with padding, 44 characters, one value per environment; IT Operations backs it up with the `.env` backup, because a lost key makes the stored credentials unreadable.) The API never returns a secret value. (OAuth tokens: see Amendment 2026-12-07 and Amendment 2026-12-17.)
 - **Deploy secrets** stay in GitHub as repository secrets (GitHub Free has no environment secrets for private repositories): `AIAD_DEPLOY_KEY_DEV`, `AIAD_DEPLOY_KEY_STAGING`, `AIAD_DEPLOY_KEY_PROD`, `AIAD_HOST`, `AIAD_KNOWN_HOSTS` (later `AIAD_PROD_HOST`, `AIAD_PROD_KNOWN_HOSTS`). The PRD names `AIAD_DEPLOY_KEY`; one key per environment needs the suffix.
 - No secret is in the Compose file, the images, the repository, logs or prompts. Logging redacts known secret names. CI runs a secret scan on every PR.
 - Rotation: at handover, after any suspected leak, and when a person with access leaves.
@@ -91,7 +91,7 @@ REQ-096 lets an Admin connect TeamOS with Notion OAuth instead of an API key. Th
    - Replace: when the new access is an API key or has a different `bot_id`, the API revokes the old OAuth token after it saves the new access. AIAD no longer stores the old tokens, so a 401 gives no refresh: the API revokes with the old refresh token if the build-time check allows it. Otherwise it logs the failure class, and the warning tells the Admin to remove the old connection in the Notion settings. With the same `bot_id`, it does not revoke.
    - A workspace owner can remove the connection in Notion at any time. Item 5 applies.
    - Suspected leak of the client secret: the Tech Lead makes a new secret in the Notion integration settings, and IT Operations updates the `.env` of each environment. Encryption key: rotation as in the Decision above.
-9. **REQ-097 (deferred).** Jira and HubSpot OAuth use the same pattern (`kind`, token module, state table, `access_ended`, revocation), with their own `<SOURCE>_OAUTH_*` names and read scopes only. Their amendment confirms the details.
+9. **REQ-097 (deferred).** Jira and HubSpot OAuth use the same pattern (`kind`, token module, state table, `access_ended`, revocation), with their own `<SOURCE>_OAUTH_*` names and read scopes only. Their amendment confirms the details. (That amendment is the Amendment 2026-12-17 below. It also ends the deferral and adds Asana.)
 
 ### Sequence diagram
 ```mermaid
@@ -145,3 +145,111 @@ sequenceDiagram
 - The `web` access log format changes for the callback path.
 - The client secret is the same in all environments (OQ-57 a). A leak on Dev needs a new secret in every environment.
 - Tests: state missing, wrong, used, expired, of another session or of another tenant; states deleted at logout and by the retention job; two parallel refreshes; `invalid_grant` gives `access_ended`; a crash after the Notion refresh response and before the COMMIT (the stored row does not change, the next 401 gives `access_ended`, no token goes into a log); a revoke that returns 401; no token in responses, browser storage or logs (REQ-068, REQ-070).
+
+## Amendment 2026-12-17 (AIAD-511): one shared OAuth module for Notion, Asana, Jira and HubSpot
+- **Status:** accepted. The Tech Lead approved the design document `docs/superpowers/specs/2026-12-17-asana-and-oauth-connections-design.md` on 2026-12-17 (main session). The Tech Lead's merge of this PR records the decision (Tech Lead merge path). The build of the shared module (AIAD-491) starts only after the merge.
+- **Requirements:** REQ-096, REQ-097, REQ-099, REQ-002, REQ-067, REQ-068, REQ-070, REQ-077. Open questions: OQ-58 (decisions D2, D3, D5 and D6), OQ-57 a. Design: `docs/architecture.md` §5.4.
+- **Relation to the Amendment 2026-12-07:** this is the amendment that its item 9 names. Its items 3 (storage), 5 (refresh failure), 6 (`state` store) and 7 (callback and data flow) stay as they are and now apply to each provider. Its items 1, 4, 8 and 9 change as written below.
+
+### Context
+The Tech Lead decided on 2026-12-17 that each source connects in the easiest way that its provider has, and that Asana is a source. Asana, Atlassian and HubSpot have OAuth for their data API. MOCO has API keys only. The OAuth code is for Notion only today: `sync/oauth_tokens.py` has the Notion host, the settings names, the lock key and the SQL with `'notion'`; `admin/notion_oauth.py` has fixed routes; `app.store_refreshed_token` accepts `'notion'` only (migration 0052). `sync/http.py` refreshes one time in the life of a client. This is correct for Notion, which documents no token expiry. It is wrong for a token that lives 30 or 60 minutes when a first import runs longer. Only the worker refreshes; the connection test, the lists in the dialog and the agent lookup do not (AIAD-468).
+
+Provider facts (developer documentation of each provider, read on 2026-12-17). **(C)** marks a value that the build task confirms with a test app before the code relies on it. The task writes the confirmed value into its PR, and the Tech Lead adds it to this table. Until then the code holds the value of this table, and the provider is not enabled (decision item 1), so a value that is not confirmed cannot reach a sign-in.
+
+| | Notion | Asana | Jira (Atlassian) | HubSpot |
+| --- | --- | --- | --- | --- |
+| Stored source name | `notion` | `asana` | `jira` | `hubspot` |
+| Name in the API path | `teamos` | `asana` | `jira` | `hubspot` |
+| Authorize URL | `https://api.notion.com/v1/oauth/authorize` | `https://app.asana.com/-/oauth_authorize` | `https://auth.atlassian.com/authorize` (C) | `https://app.hubspot.com/oauth/authorize` |
+| Token URL | `https://api.notion.com/v1/oauth/token` | `https://app.asana.com/-/oauth_token` | `https://auth.atlassian.com/oauth/token` | `https://api.hubapi.com/oauth/v3/token` (C) |
+| Client ID and secret | HTTP Basic, JSON body | In the body, form-encoded | In the body, JSON | In the body, form-encoded |
+| Scopes | None: capabilities are a setting of the integration | `workspaces:read projects:read tasks:read` | `read:jira-work read:jira-user read:board-scope:jira-software read:sprint:jira-software read:project:jira offline_access` (C) | `oauth crm.objects.owners.read crm.objects.companies.read crm.objects.deals.read` |
+| Extra authorize parameters | `owner=user` | None | `audience=api.atlassian.com`, `prompt=consent` (C) | None |
+| PKCE (S256) | Not documented: not used | Documented and recommended: used | Not used until confirmed (C) | Not used until confirmed (C) |
+| Access token life | Not documented | 1 hour | From `expires_in` (1 hour expected, C) | 30 minutes |
+| Refresh token | Rotates at each refresh | Long-lived; rotation not documented | Rotates; ends after 90 days without use | Long-lived; rotation not documented |
+| Revoke call | `POST https://api.notion.com/v1/oauth/revoke` | `POST https://app.asana.com/-/oauth_revoke` | None until confirmed (C); none known | None until confirmed (C) |
+| A replacement keeps the old grant when | The `bot_id` is the same | The refresh token value is the same (C) | The refresh token value is the same (C) | The refresh token value is the same (C) |
+| Identity of the approving user in a response | `owner` | `data` (ID, name, email) | None in the token response | None in the token response |
+
+### Decision
+1. **One module, one provider table.** One table in code (`sync/oauth_providers.py`) has one entry for each provider with the values of the table above. No other part of the OAuth code has a provider name, a provider host or a provider-specific branch. A new provider is one new entry and its three settings.
+   - Each entry has a flag `enabled`. It is true only when the sign-in path of that provider is complete in the code: Notion from the start, Asana with AIAD-503, HubSpot with AIAD-505, Jira with AIAD-507. A provider that is not enabled has no sign-in, also when IT Operations already entered its three settings: `oauthAvailable` is false, and `oauth/start` and `oauth/callback` return a 404 problem. So an early setting cannot open a path that is not complete (Jira: a stored token without a site; HubSpot: before the lookup rule of item 3).
+2. **Registration and app secrets (changes item 1 of 2026-12-07).** Code Invention registers one app at each provider. The Tech Lead does this (AIAD-502 Asana, AIAD-504 HubSpot, AIAD-506 Atlassian), as for Notion.
+   - Redirect URI: `https://<environment host>/api/admin/connectors/{asana|jira|hubspot}/oauth/callback`. Each environment registers one exact URI. No wildcard. If a provider allows only one redirect URL for an app, the Tech Lead registers one app for each environment, and the registration item records it.
+   - App secrets in `/opt/stacks/aiad-<env>/.env` (IT Operations, read by `api` and `worker`): `ASANA_OAUTH_CLIENT_ID`, `ASANA_OAUTH_CLIENT_SECRET` (secret), `ASANA_OAUTH_REDIRECT_URI`, and the same three names with `JIRA_` and with `HUBSPOT_`. `deploy/compose.yaml` passes them, empty by default. A person adds the names to `deploy/.env.example` (agents cannot read `.env` files).
+   - When a provider is not enabled (item 1) or one of its three values is empty, `oauthAvailable` of its source is false, the dialog offers the API key path only, and `oauth/start` and `oauth/callback` of that source return a 404 problem.
+   - The API sends the redirect URI of the setting as it is. It never builds the URI from the request.
+   - Asana: distribution "Any workspace". Atlassian: sharing on. HubSpot: private distribution with the HubSpot account ID of each tenant on the allow-list of the app (decision D3, OQ-58).
+3. **Scopes.** Read scopes only, and only the scopes that the calls of the connector need (REQ-002, REQ-067). The scope lists of the table are the full lists. A change of a scope list needs a new amendment, because each tenant must then approve again.
+   - Asana: no write scope and no scope for user details. The connector keeps the assignee as an Asana user ID only (REQ-098). The access test and the lists of the dialog call no user endpoint: `GET /users/me` needs a user scope. AIAD-503 confirms with the registered app that the three scopes cover each call of the connector, of the access test and of the dialog lists (C).
+   - Jira: the connector reads issues, projects and users from the Jira platform API, and boards and sprints from the Jira Software API. The Jira Software API has no classic scopes, so the app holds the classic scopes and three granular scopes. The build task confirms that one app can hold both kinds. If it cannot, the app uses granular read scopes for all calls. The data that the connector reads does not change.
+   - HubSpot: the three scopes of the sync, which are the scopes that the API key path asks for today (decision D6, OQ-58). The agent tool `live_lookup_hubspot` needs more scopes. For a tenant with an OAuth access it answers "The source is not available."
+4. **Routes.** `GET /api/admin/connectors/{source}/oauth/start` and `…/oauth/callback` replace the fixed TeamOS routes. The path for `teamos` does not change, so the redirect URI that is registered at Notion stays valid.
+   - `{source}` must be a source of the provider table. Any other value returns 404 before the API reads or writes a `state`.
+   - `start` redirects to the authorize URL of the table only. No part of the redirect target comes from the request.
+   - The `state` row has the stored source name (item 6 of 2026-12-07). The callback consumes a `state` only for the source of its own path, so a `state` of one provider does not work on the callback of another provider.
+   - The success redirect goes to `/admin/data-sources?connect=<name in the API path>&step=2`, the failure redirect to `…&step=1&oauth=stopped` or `…&step=1&oauth=failed`, as today.
+   - The path-only log rule of the `web` access log applies to the callback of each source (`frontend/nginx.conf`), so `code` and `state` never go into a log.
+5. **PKCE (decision D5, OQ-58).** AIAD uses PKCE with the S256 method for each provider whose documentation has it (Asana now; Jira and HubSpot after the check (C)). Notion documents no PKCE parameter, so the Notion request does not change.
+   - `start` makes a code verifier of 32 random bytes (`secrets.token_urlsafe(32)`). It sends the SHA-256 challenge to the provider and stores the verifier sealed (AES-256-GCM, `CREDENTIALS_ENCRYPTION_KEY`, AAD `tenant_id:oauth_state:<source>`) in a new nullable column `code_verifier bytea` of `app.oauth_state`.
+   - The callback gets the verifier from the same `DELETE … RETURNING` that consumes the `state`, and sends it with the code. The verifier lives for 10 minutes at most and is never logged.
+6. **Token client.** One client sends the code exchange and the refresh in the format of the provider: where the client ID and secret go, and JSON or form encoding. It talks to the fixed token host of the provider only, with a timeout of 10 s and without redirects. It does not use the read-only connector client, and no POST allow-list changes.
+   - Result classes do not change: `invalid_grant`, `invalid_client`, `unreachable`. No message, log or error holds a token, a code, a verifier or a client secret.
+7. **Storage (extends item 3 of 2026-12-07).** The tokens of each provider use `app.connector_credential`, row `(tenant_id, <stored source name>)`, `kind = 'oauth'`, with the same encryption. So a source has one access: an API key or OAuth tokens, never both.
+   - The encrypted JSON holds `access_token`, `refresh_token`, `obtained_at` and, when the provider sends `expires_in`, `expires_at`. Notion keeps `bot_id`. No other response field is stored.
+   - AIAD does not store and never logs the identity of the approving user (Notion `owner`, Asana `data`) or any name, avatar or email of a response (REQ-077, PII inventory §9).
+   - Refresh token rule: when a refresh response has a new refresh token, AIAD stores it. When it has none, AIAD keeps the stored one. This covers the providers that rotate and those that do not.
+   - A migration adds `asana`, `jira` and `hubspot` to the allow-list of `app.store_refreshed_token`. The other rules of the function do not change (item 4 of 2026-12-07).
+   - The advisory lock key and the SQL take the stored source name as a parameter: `hashtext('aiad.oauth.refresh:' || tenant || ':' || source)`.
+8. **Expiry and refresh (changes item 4 of 2026-12-07; new behaviour for Asana, Jira and HubSpot).**
+   - Before a request, the source client asks the module for the access token. When `expires_at` is known and less than 5 minutes away, the module refreshes first under the lock.
+   - A 401 leads to one refresh for the token that was refused. A 401 on a token that a refresh just returned ends the access (`access_ended`).
+   - A client can refresh more than one time in a run, so a first import that runs longer than the life of one token finishes.
+   - All callers get the token through the module and can refresh it: the worker connectors, the connection test, the lists in the dialog (TeamOS databases, Jira projects and sites, Asana workspaces and projects) and the agent live lookup (AIAD-468, now for each provider). The read path of each caller is the path of item 4 of 2026-12-07.
+   - The leftover risk of item 4 of 2026-12-07 (a provider rotates the refresh token, and AIAD fails before the COMMIT) applies to each provider that rotates: Notion and Atlassian.
+9. **Refresh failure (extends item 5 of 2026-12-07).** The classes and the rules are the same for each provider. The text names the source: "The Asana access ended. Connect Asana again.", "The Jira access ended. Connect Jira again.", "The HubSpot access ended. Connect HubSpot again." An Atlassian refresh token ends after 90 days without use, so a source that stays paused for more than 90 days needs a new sign-in.
+10. **Revocation (changes item 8 of 2026-12-07; AIAD-469, now for each provider).** For a provider with a revoke call, "Remove access" and a replacement call it with the rules of item 8 of 2026-12-07 (timeout 10 s; a failure does not stop the deletion; the log holds the failure class). For a provider without a revoke call, AIAD deletes the stored tokens, and the warning tells the Admin where to remove the AIAD connection in the settings of the provider. The build task confirms the revoke call of Atlassian and of HubSpot (C).
+    - **Replacement for Notion.** The `bot_id` rule of item 8 of 2026-12-07 does not change.
+    - **Replacement for Asana, Jira and HubSpot.** AIAD stores no account identifier for these providers: the Asana token response identifies a person (REQ-077), and the Atlassian and HubSpot token responses have no identifier. So AIAD cannot tell "the same account" from "another account", and it does not try. It compares grants. Each sign-in gives new tokens. After AIAD saves the new access, it revokes the old grant with the old refresh token when the value of the old refresh token differs from the value of the new one. Equal values mean that the provider returned the same grant, and AIAD does not revoke. A replacement with an API key always revokes the old grant. AIAD compares the two values in memory, in the request that saves the new access. It stores nothing new and logs neither value.
+    - This rule needs a revoke call that ends only the grant of the token that it gets (RFC 7009). The provider task confirms this with the registered app (C) before it enables the provider (AIAD-503 for Asana, AIAD-505 for HubSpot, AIAD-507 for Jira; AIAD-469 builds the code): after a second sign-in with the same account, the revoke of the first refresh token must leave the second access in use. If a provider ends both, AIAD does not revoke on a replacement for that provider, the warning tells the Admin where to remove an old connection in the settings of the provider, and the Tech Lead records this in the table.
+11. **Jira after the sign-in.** The Atlassian token does not name a site. The API reads `GET https://api.atlassian.com/oauth/token/accessible-resources` with the new access.
+    - One site: the API stores its `cloudId` and its address (`baseUrl`) in `app.connector.config`. More than one site: step 2 of the dialog asks the Admin to select one, and the API then stores that site. AIAD stores the site ID and the address only, not the site name or avatar.
+    - With an OAuth access, the Jira connector calls `https://api.atlassian.com/ex/jira/{cloudId}/…`. The host allow-list of `jira` gets `api.atlassian.com`, and the connector gets a path prefix, because the base URL check keeps the host only. The whole `cloudId` must match `^[0-9a-f-]{36}$` (`re.fullmatch`) before it goes into a path.
+    - The site address stays in the config, because Client 360 builds its Jira links from it.
+12. **Account for the sign-in (decision D2, OQ-58).** The rule is a help text, not a technical block: "Sign in with the AIAD service user if your company has one. If not, use an admin account that stays in the company." It replaces the "service user" text of OQ-52 a for the sign-in.
+13. **Not changed.** The `state` table and its rules, the encryption, `kind = 'oauth'`, the audit rows `connector.access_saved` and `connector.access_replaced`, the `access_ended` class, the log rules, the callback headers, and "one Admin connects a source once for the tenant". The existing Notion tests stay and must pass without a change in their expectations. They are the proof that Notion works as before.
+
+### Alternatives considered
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **One shared module with a provider table (chosen)** | One place to review for security; each later provider is small; Notion keeps its tests | The first visible result comes after the module |
+| Copy the Notion OAuth code for each provider | Fast for the first copy | Four copies of the state, storage, refresh and callback code to keep correct |
+| A connection broker of a third party (for example Nango) | Less OAuth code | Code Invention must still register each app; the tokens of each tenant then live in one more system, against the Decision above |
+| Each tenant registers its own OAuth app | No app of Code Invention | Harder for the Admin than a token; Atlassian says that such apps do not comply with its security requirements |
+| MCP servers of the providers as the import path | Sign-in without an app of Code Invention at some providers | Same OAuth behind it; no bulk and no "changes since" contract; the MOCO server is in beta and has no absences tool |
+| **PKCE verifier sealed in `app.oauth_state` (chosen)** | Uses the existing seal and the single-use DELETE | One more column |
+| PKCE verifier derived from the `state` with an HMAC | No column | A second use of a key, and a new construction to review |
+| No PKCE | Less code | Asana recommends it; a stolen code alone would be enough with a leaked client secret |
+
+### Consequences
+- Migrations: the allow-list of `app.store_refreshed_token` (AIAD-491) and the column `app.oauth_state.code_verifier` (AIAD-492). The grant test and the isolation suite cover them (REQ-066): SQLSTATE 22023 for a source off the allow-list, and a refresh of tenant A never writes a row of tenant B for each source.
+- `admin/notion_oauth.py` goes away; its routes come from the shared module. `sync/oauth_tokens.py` loses each Notion constant. `sync/http.py` loses the one-refresh rule.
+- The overview returns `oauthAvailable` for each source. The OpenAPI contract gets the `{source}` routes and, for Jira, the site list.
+- `frontend/nginx.conf` logs the callback path of each source without the query string (a Tech Lead check path).
+- The client secret of each provider is the same in all environments, as for Notion. A leak on Dev needs a new secret in every environment.
+- Tests: each Notion test of AIAD-384 unchanged; the code exchange and the refresh in each of the three body formats; a refresh response with and without a new refresh token; a refresh before `expires_at`; two refreshes in one run; a 401 after a refresh gives `access_ended`; a `state` of one source on the callback of another source; an unknown `{source}`; a missing, wrong or reused PKCE verifier; no token, code, verifier or approver identity in a response, a log or an audit row (REQ-068, REQ-070, REQ-077).
+
+### Note 2026-12-17 (AIAD-503): for Asana, the flag goes on before the check with the registered app
+- **Status:** accepted by the Tech Lead on 2026-12-17 (main session). The Tech Lead's merge of this PR records the decision (Tech Lead merge path).
+- **Why:** the amendment asks for the check with the registered app before `enabled` is true (the paragraph on the provider facts, and item 10). The check needs a real sign-in on Dev. The sign-in routes answer 404 while the flag is false, so this order is not possible.
+- **Decision:** for Asana only, AIAD-503 sets `enabled` to true first. The check on Dev follows at once, with synthetic projects only. Only Dev exists, and the scopes are read-only.
+- **If the check fails:** `enabled` goes back to false. If only the revoke rule of item 10 fails, `revoke_on_replace` of Asana goes to false.
+- **Before a release to `main`:** the check has passed, or the flag is false again.
+- HubSpot (AIAD-505) and Jira (AIAD-507) keep the order of the amendment until the Tech Lead decides.
+
+### Note 2026-12-17 (AIAD-520): "Remove access" for Asana revokes the refresh token
+- **Status:** proposed. The Tech Lead's merge of this PR accepts it (Tech Lead merge path).
+- **Why:** item 10 uses the rules of item 8 of 2026-12-07, which send the access token. The Asana documentation says that its revoke call takes the refresh token only and rejects an access token. So "Remove access" did not end the Asana access at Asana.
+- **Decision:** the provider table says which token the revoke call takes. Asana: the refresh token. Notion: the access token, as before. A refused refresh token gives the warning of item 10, with no refresh.
+- **Open check on Dev:** the revoke call accepts the refresh token of the registered app, and the revoke of a first grant leaves a second sign-in in use (AIAD-503).

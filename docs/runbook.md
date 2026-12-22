@@ -24,6 +24,8 @@ An Admin stores the access on the Data sources page (connect dialog). The dialog
 - **MOCO:** `secret` is the API key. The worker sends `Authorization: Token token=<secret>`.
 - **Jira:** `account` is the email. `secret` is the API token. The worker sends HTTP Basic auth.
 - **TeamOS (Notion):** `secret` is the integration token. The worker sends `Authorization: Bearer <secret>` and `Notion-Version`.
+- **Asana:** `secret` is a personal access token. The worker sends `Authorization: Bearer <secret>`. The token has all the rights of its user, so use the AIAD service user.
+- **Sign-in access (`kind = 'oauth'`):** the dialog does not call `connect`. The callback of the sign-in stores the access token, the refresh token and the expiry time, encrypted in the same table. See "Sign-in connections" below.
 
 ## Failed-sync alert mail (AIAD-209)
 
@@ -42,6 +44,89 @@ An Admin manages a source with three calls. Each writes one audit row without a 
 - While a source is paused, `POST .../sync` and `POST .../reconcile/confirm` answer 409, a filter save queues no reconcile (`reconcileQueued: false`), and the TeamOS page indexing job ends without a Notion request. That job is not retried and is not shown as failed. A paused TeamOS source still removes the chunks of deleted and excluded pages. Its reconcile still purges the excluded pages from local data. Neither step sends a source request (REQ-057, REQ-077).
 - `PUT /api/admin/connectors/{source}` rejects `paused` with 422.
 - To find paused sources, read `paused` in `GET /api/admin/connectors`.
+
+## Sign-in connections: provider apps and settings (AIAD-510)
+
+An Admin can connect a source with a sign-in ("Connect with <provider>"). Code Invention owns one app at each provider. Design: `docs/architecture.md`, section 5.4, and ADR-009 Amendment 2026-12-17. Code: `docs/technical/connectors.md`, section 7.
+
+### State on 2026-12-17
+
+| Provider | App of Code Invention | Sign-in in AIAD |
+| --- | --- | --- |
+| Notion (TeamOS) | Not confirmed as registered (AIAD-380 is open). On Dev, the page shows "Notion sign-in is not set up for this environment" | Open in the code; needs the app and the three settings |
+| Asana | Registered by the Tech Lead on 2026-12-17; check with a real sign-in on Dev is open (AIAD-502, AIAD-503) | Open when the three settings are set |
+| Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are in `.env` on Dev (AIAD-506) | Built, closed in code |
+| HubSpot | Not registered (AIAD-504) | Built, closed in code |
+
+"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
+
+### Register an app (Tech Lead)
+
+| Provider | Where | Values |
+| --- | --- | --- |
+| Asana | Asana developer console | App type "API app". Scopes `workspaces:read`, `projects:read`, `tasks:read`. Distribution "Any workspace". |
+| Atlassian | Atlassian developer console, OAuth 2.0 (3LO) | Access type "Resource-level". Classic scopes `read:jira-work`, `read:jira-user`. Granular scopes `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`. `offline_access` is not in the console: AIAD asks for it at the sign-in. Distribution "Not sharing" until the open question is answered (see "Jira: sharing the app"). |
+| HubSpot | HubSpot developer platform, OAuth | Scopes `oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`. Private distribution (decision D3, OQ-58). Since June 2026, HubSpot creates a new app only with its command-line tool and a project file. |
+
+- Register one redirect URL for each environment: `https://<environment host>/api/admin/connectors/<asana, jira or hubspot>/oauth/callback`.
+- If a provider allows only one redirect URL for an app, register one app for each environment. One Atlassian app takes up to 30 callback URLs.
+- The app belongs to the account that registered it. Use a company account that stays. Clients sign in with their own accounts.
+- HubSpot: the documentation says that the allow-list of a private app offers the accounts that the HubSpot user can access. Check decision D3 before the registration.
+- These values come from the documentation of each provider and, for Asana and Atlassian, from the consoles. No sign-in with a registered app confirmed them yet. The provider task confirms them and records the result in its PR.
+
+### The nine settings (IT Operations)
+
+Each provider has three settings in the stack `.env`:
+
+| Provider | Client ID | Client secret (S) | Redirect URI |
+| --- | --- | --- | --- |
+| Asana | `ASANA_OAUTH_CLIENT_ID` | `ASANA_OAUTH_CLIENT_SECRET` | `ASANA_OAUTH_REDIRECT_URI` |
+| Jira | `JIRA_OAUTH_CLIENT_ID` | `JIRA_OAUTH_CLIENT_SECRET` | `JIRA_OAUTH_REDIRECT_URI` |
+| HubSpot | `HUBSPOT_OAUTH_CLIENT_ID` | `HUBSPOT_OAUTH_CLIENT_SECRET` | `HUBSPOT_OAUTH_REDIRECT_URI` |
+
+- `deploy/compose.yaml` passes the nine settings to `api` and `worker`. The two services need them: the worker refreshes a token with the client secret.
+- The redirect URI must be the same as the URL that is registered at the provider.
+- The stack folder on the VM needs a `compose.yaml` that names these settings. A deploy does not copy this file (`runbook/deploy.md`, section 8).
+- A client secret lives in `.env` only (`runbook/deploy.md`, section 8). Do not write it in a ticket, a log or a prompt.
+- After a change, create `api` and `worker` again with the deployed SHA (`runbook/README.md`, "How to run a `docker compose` command on the VM").
+- A provider that does not have all three settings has no sign-in. Its routes answer 404.
+- Wrong client ID or client secret: at the sign-in, the log line `oauth_callback` has the result `invalid_client`. At a later refresh, the sync run stores the error class `SourceAccessRejected`, and the access test shows `access_rejected`. Check the three settings before you ask the Admin to connect again.
+- Check: `GET /api/admin/connectors` as an Admin shows `oauthAvailable: true` for the source. This needs the three settings and an enabled provider.
+- A person adds the nine names to `deploy/.env.example`. A permission rule keeps that file from the agents.
+
+### An access that ended
+
+A sign-in access ends when the provider refuses to refresh it. Possible causes: a person removed the AIAD connection at the provider, the account that signed in lost its access, or the refresh token expired.
+
+- The sync run fails with the error class `SourceAccessEnded`. IT Operations gets the failed-sync mail (`runbook/alerts.md`, section 2).
+- The card of the source shows "Sync failed" and the text "The <provider> access ended. Connect <source> again."
+- Response: the Admin selects "Manage", then "Replace access", and signs in again. No operator command is necessary. The stored records stay.
+
+### Jira: sharing the app (open question)
+
+The Atlassian app is not shared. Only its owner and its contributors can sign in. "Sharing with anyone" opens it for the clients.
+
+The console asks if the app stores personal data. With "Yes", the Tech Lead must confirm that the app uses the Personal Data Reporting API. AIAD does not use this API. Do not confirm it.
+
+- AIAD stores only the account ID from Jira: no name, no email and no avatar. The Atlassian guide does not say if an account ID alone is personal data. An answer in the developer community from 2021 says that it is not. Nobody confirmed this for 2026.
+- The report needs the scope `report:personal-data`. Atlassian ticket ECO-533 reports that a token with Jira scopes does not get this scope. The ticket is closed as "Not a bug", without a workaround.
+- Next step: the Tech Lead asks Atlassian developer support which answer is correct for AIAD. Do not share the app before the answer.
+
+### Jira: 90 days without use
+
+An Atlassian refresh token ends after 90 days without use (documentation of Atlassian; not confirmed with a registered app). AIAD uses the token at each sync, so a source that runs keeps its access. A Jira source that stays paused for more than 90 days loses its access. The Admin then connects again. Tell the Admin before a long pause.
+
+### Remove access and replace access
+
+- "Remove access" deletes the stored access. For a sign-in access, AIAD also calls the revoke URL of the provider when the provider table has one (Notion, Asana).
+- Asana can skip its approval page at the next sign-in, when the browser is signed in to Asana and the user approved AIAD before. To connect with another Asana account, sign out of Asana first.
+- Jira and HubSpot have no revoke call in the table yet. The Admin removes the AIAD connection in the settings of the provider. The page shows a text with the place.
+- The page shows the same kind of text when a revoke call fails, and when a new access replaced an old sign-in that AIAD could not end.
+- The log line `oauth_revoke` holds the source and the result (`revoked`, `ended`, `not_revoked` or, on a failure, the failure class, for example `unreachable`). After a replacement it also has `on=replace`. It never holds a token.
+
+### HubSpot: allow-list at onboarding
+
+The HubSpot app uses private distribution (decision D3). Code Invention adds the HubSpot account ID of each tenant to the allow-list of the app before the Admin signs in (`runbook/onboarding.md`). The limit is 10 accounts.
 
 ## Worker start-up settings (AIAD-276)
 
@@ -73,6 +158,17 @@ If Dev does not run the tip of `development` after a deploy (the deploy summary 
 
 To redeploy a commit whose deploy failed, use "Re-run all jobs" on the `deploy-dev` run. The gate job then checks again that the commit is still the tip of `development`. Do not use "Re-run failed jobs": it reuses the old gate result and can put an older SHA on Dev after a newer commit deployed. You can also start a manual run from `development`.
 
+## Database downgrade below 0065 or 0064
+
+A downgrade of these two migrations deletes rows, because the code of before cannot read them.
+
+- The downgrade of 0065 deletes each widget on an AI query (the `app.widget` rows with `ai_sql`).
+- The downgrade of 0064 deletes each change-set proposal (the `app.widget_proposal` rows with `changes`). The decisions stay in the audit log.
+
+Before a downgrade below 0065, make a backup of the two tables, for example with `pg_dump --data-only -t app.widget -t app.widget_proposal`.
+
+The upgrade to 0064 closes each pending proposal of the kind before (one widget) as rejected. It writes one audit row for each: "proposal <id> closed by migration 0064". Nobody can decide such a proposal after the upgrade, so the user asks the AI again.
+
 ## Image scan (AIAD-278)
 
 The `scan` job runs between `build` and `deploy` in `deploy-dev` and `promote-staging`. It scans the `web` and `api` images that the run built. It scans by digest, not by tag. It runs Grype and checks the report with the gate step.
@@ -95,7 +191,19 @@ An entry covers a finding only when `id`, `package` and `image` all match. `expi
 
 Each run reads the allowlist from the commit it deploys. Dev reads it at `development`. Staging reads it at `main`. A new or changed entry unblocks Staging only after a release PR brings it to `main`. The job shows each covered finding as a warning with its expiry date.
 
-The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". The allowlist is empty and no CVE is accepted.
+The `api` image runs on Debian trixie since AIAD-292, because bookworm marks CVE-2026-5450 (libc6, libc-bin) and CVE-2025-7458 (libsqlite3-0) "won't fix". AIAD-292 accepted no CVE.
+
+Accepted findings on 2026-12-17 (ADR-017): CVE-2026-151128 and CVE-2026-151129 in `perl-base` of the `api` image, up to and including 2027-01-29 (first 2026-12-31; new date on 2026-12-22, ADR-017 Amendment 2026-12-22). Debian has no fixed package for trixie (Debian bug 1157740), and the pinned base image digest is the newest one. The `api`, `worker` and `migrate` containers (one image) run Python only and start no Perl process. From 2027-01-30 the two entries fail each deploy, also when Debian has a fix. Before that day, remove the entries, or the Tech Lead sets a new date (AIAD-516).
+
+Accepted finding on 2026-12-21 (ADR-018): CVE-2026-120506 in `orjson 3.13.0` of the `api` image, up to and including 2027-01-29 (first 2027-01-15; new date on 2026-12-22, ADR-018 Amendment 2026-12-22). orjson has no fixed version, and the LangGraph packages bring it in. From 2027-01-30 the entry fails each deploy, also when orjson has a fix. Before that day, AIAD-523 removes the entry, or the Tech Lead sets a new date in ADR-018. If the `scan` job reports this finding under another ID (for example GHSA-x24x-6cph-g679), change the `id` of the entry: ADR-018 covers the vulnerability under each of its IDs.
+
+## SBOM scan in CI (ADR-018)
+
+The `sbom` job of the `ci` workflow makes an SBOM of the repository and runs Grype on it. The job fails on a CRITICAL finding. `deploy-dev` starts only after a green `ci` run on `development`, so a red `sbom` job also stops each Dev deploy.
+
+Accepted finding on 2026-12-21 (ADR-018): CVE-2026-120506 in `orjson 3.13.0`, up to and including 2027-01-29 (first 2027-01-15; new date on 2026-12-22). The step "Accept the orjson finding until its expiry date" writes one Grype ignore rule for this ID, this package and this version, and shows the finding as a warning. A different orjson version ends the rule. From 2027-01-30 the step fails. The pip-audit step of the `audit` job accepts the four orjson advisories until the same day (AIAD-480).
+
+To end the exception (AIAD-523): put a fixed orjson version in `backend/uv.lock`. Then remove the step, the `--ignore-vuln` flags and the expiry check of the pip-audit step, and the orjson entry of `deploy/image-scan-allowlist.json`.
 
 ## Nightly reconciliation (AIAD-154)
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
-from aiad.dashboards.spec import WidgetQuery
+from aiad.dashboards.spec import WidgetQuery, WidgetSpec
 
 # Metrics in scope after the MOCO scope decision of 2026-11-30 (REQ-019). The curated views of
 # utilization and budget burn stay in the database, but the compiler does not allow them.
@@ -49,11 +49,13 @@ class Metric:
     snapshot: bool = False
     # The one dimension a snapshot view can group by (its view has one row per such entity).
     snapshot_dimension: str | None = None
+    # The values of its rows add up to one total, so a donut can show them. A ratio does not.
+    parts: bool = False
 
 
 METRICS = {
     # All hours logged, billable or not (Tech Lead, 2026-12-15).
-    "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",)),
+    "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",), parts=True),
     "billable_ratio": Metric((("billable_ratio", _RATIO),), ("moco",)),
     # The views come from migration 0023. Deals are summed over all stages and currencies.
     "pipeline": Metric(
@@ -268,6 +270,9 @@ def compile_query(
 ) -> Compiled:
     """`dataset_columns` is the mapping of the dataset of a dataset query, read by the caller."""
     g = global_filters or GlobalFilters()
+    if query.ai_query:
+        # Its SQL is with the widget row; only the AI-query endpoints run it (as aiad_ai).
+        raise CompileError("an AI query does not compile; it has its own endpoint")
     if query.metric is None:
         return _compile_dataset(query, tenant_id, g, dataset_columns)
     if query.metric in DEFERRED:
@@ -353,3 +358,17 @@ def compile_query(
     return Compiled(
         query.metric, sql, params, columns, notes, compare, row_key=dimension is not None
     )
+
+
+def check_spec(spec: WidgetSpec) -> None:
+    """Raise CompileError when the metric query of `spec` does not compile or does not fit the
+    widget type. A dataset query and an AI query are checked where their data is known."""
+    query = spec.query
+    if query.metric is None:
+        return
+    compile_query(query, "")  # no query runs here, so no tenant is necessary
+    if spec.type == "donut":
+        if len(query.dimensions) != 1:
+            raise CompileError("a donut needs one dimension")
+        if not METRICS[query.metric].parts:
+            raise CompileError(f"metric {query.metric} has no parts of one total; use a bar")

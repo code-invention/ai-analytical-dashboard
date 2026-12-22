@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Menu, MenuItem } from '@/components/ui/menu';
 import { AddWidgetDialog } from '@/features/dashboards/AddWidgetDialog';
+import { AiQueryWidget } from '@/features/dashboards/AiQueryWidget';
 import { DashboardGrid } from '@/features/dashboards/DashboardGrid';
 import { DrilldownPanel, drillTrigger, type DrillTarget } from '@/features/dashboards/DrilldownPanel';
 import { FilterBar, rangeText } from '@/features/dashboards/FilterBar';
@@ -39,7 +40,7 @@ export function updatedAgo(list: SourceFreshness[] | undefined, now = Date.now()
 }
 
 // A metric with a time axis follows the date filter: its KPI names the period that it covers.
-const followsPeriod = (metric?: string | null) => WIDGET_METRICS.some((m) => m.key === metric && m.compare);
+export const followsPeriod = (metric?: string | null) => WIDGET_METRICS.some((m) => m.key === metric && m.compare);
 
 // `clientFilter`: false on a dashboard that shows no client data, so the client filter does not show.
 // `pageCrumbs`: false on a page that the top bar already names in full (the Management Overview).
@@ -167,6 +168,17 @@ export function DashboardView({
         arrange={arrange}
         onRemove={setRemoving}
         renderWidget={(widget) => {
+          if (widget.spec.query.ai_query) {
+            return (
+              <AiQueryWidget
+                spec={widget.spec}
+                source={{ widgetId: widget.id }}
+                sql={widget.sql}
+                hideTitle
+                filtered={Object.keys(toGlobalFilters(filters)).length > 0}
+              />
+            );
+          }
           const result = data.data?.[widget.id];
           // A missing result after a successful query is a failure, not an endless loading state.
           const status = data.isPending || (data.isFetching && !result) ? 'loading' : !result ? 'error' : 'ready';

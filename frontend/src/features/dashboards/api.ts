@@ -11,6 +11,8 @@ export interface DashboardWidget {
   y: number;
   // Data sources of the widget metric; a missing field counts as not gated.
   sources?: string[];
+  // The SELECT of a widget on an AI query (`spec.query.ai_query`), for "Show query".
+  sql?: string | null;
 }
 
 export function useSaveLayout(dashboardId: string) {

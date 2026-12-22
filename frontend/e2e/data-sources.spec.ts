@@ -116,7 +116,7 @@ async function tabTo(page: Page, name: string, role: 'button' | 'link' | 'checkb
   await expect(target).toBeFocused();
 }
 
-test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-094] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the TeamOS clients', async ({
+test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ-094] [REQ-100] [REQ-076] an Admin connects MOCO, starts the first import by keyboard and reviews the Notion clients', async ({
   page,
   browserName,
 }) => {
@@ -137,9 +137,15 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await tabTo(page, 'Connect MOCO');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByLabel('MOCO address')).toBeFocused();
+  await expect(page.getByLabel('Account name')).toBeFocused();
   await axe();
-  await page.keyboard.type('demo.mocoapp.com');
+  // REQ-100: the account name only; the link to the MOCO account is the next stop, then the key field.
+  await page.keyboard.type('demo');
+  await page.keyboard.press('Tab');
+  const openMoco = page.getByRole('link', { name: 'Open MOCO (new tab)' });
+  await expect(openMoco).toBeFocused();
+  await expect(openMoco).toHaveAttribute('href', 'https://demo.mocoapp.com');
+  await axe();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('API key', { exact: true })).toBeFocused();
   await page.keyboard.type(wrongKey);
@@ -212,9 +218,9 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   await expect(page.getByText(/standard dashboard/)).toHaveCount(0);
   await axe();
 
-  // REQ-093: review the TeamOS clients.
+  // REQ-093: review the Notion clients.
   // The link shows only after a finished import (AIAD-422).
-  await tabTo(page, 'Review clients (4) from TeamOS', 'link');
+  await tabTo(page, 'Review clients (4) from Notion', 'link');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Review clients' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Select Example Client GmbH' })).toBeChecked();
@@ -224,7 +230,7 @@ test('[REQ-087] [REQ-088] [REQ-089] [REQ-090] [REQ-091] [REQ-092] [REQ-093] [REQ
   ).toBeVisible();
   await expect(page.getByText('Looks like the client Demo KG')).toBeVisible();
   await axe();
-  await tabTo(page, 'Create clients from TeamOS');
+  await tabTo(page, 'Create clients from Notion');
   await page.keyboard.press('Enter');
   await expect(
     page.getByRole('group', { name: 'Notifications' }).filter({ hasText: 'AIAD created 2 clients. 1 record did not change.' }).first(),
@@ -243,12 +249,17 @@ test('[REQ-087] [REQ-046] an Admin with the Management role sees the source card
     }),
   );
   await page.goto('/admin/data-sources');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'TeamOS', 'Jira', 'HubSpot', 'Uploaded files']);
-  const table = page.getByRole('table', { name: 'Datasets from uploaded files' });
-  await expect(table.getByRole('row', { name: /budget 2027/ })).toContainText('86');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'Notion', 'Jira', 'HubSpot', 'Uploaded files']);
+  // The upload card is the last cell of the grid, with figures like a source card; its list opens in a dialog.
+  await expect(page.getByText('2 files', { exact: true })).toBeVisible();
+  await expect(page.getByText('Last upload: 11 Dec 2026, 16:30')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Upload data' })).toHaveCount(0);
   if (browserName !== 'firefox') await checkAxe(page);
   await page.screenshot({ path: 'test-results/screens/data-sources-with-uploads.png', fullPage: true });
+  await page.getByRole('button', { name: 'View files (2)' }).click();
+  const table = page.getByRole('table', { name: 'Datasets from uploaded files' });
+  await expect(table.getByRole('row', { name: /budget 2027/ })).toContainText('86');
+  if (browserName !== 'firefox') await checkAxe(page);
 });
 
 test('[REQ-087] [REQ-076] a user without the Admin and the Management role has no sidebar entry and sees the no-access page', async ({ page, browserName }) => {
@@ -269,7 +280,7 @@ test('[REQ-076] [REQ-088] the cards show the product logos; a dialog title shows
 }) => {
   await mockApi(page, ['admin']);
   await page.goto('/admin/data-sources');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'TeamOS', 'Jira', 'HubSpot']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['MOCO', 'Notion', 'Jira', 'HubSpot']);
   // Four logos, loaded from the application itself (no request to another server).
   const logos = page.getByRole('main').locator('img');
   await expect(logos).toHaveCount(4);
@@ -286,15 +297,15 @@ test('[REQ-076] [REQ-088] the cards show the product logos; a dialog title shows
   await expect(page.getByLabel('Jira site address')).toBeFocused();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
-  // TeamOS has stored access and a finished import: "Manage" opens with the focus on the title.
-  await page.getByRole('button', { name: 'Manage TeamOS' }).click();
+  // Notion has stored access and a finished import: "Manage" opens with the focus on the title.
+  await page.getByRole('button', { name: 'Manage Notion' }).click();
   await expect(title).toBeFocused();
   await expect(title).toHaveCSS('outline-style', 'none');
   await page.screenshot({ path: 'test-results/screens/data-sources-manage.png' });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   // The focus is back on "Manage". Leave it and come back with the Tab key, so the browser knows that the keyboard is in use.
-  await expect(page.getByRole('button', { name: 'Manage TeamOS' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Manage Notion' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');

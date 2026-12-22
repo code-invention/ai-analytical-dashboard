@@ -76,7 +76,12 @@ function Conversation({
       >
         <ol className="mx-auto flex w-full max-w-4xl flex-col gap-7">
           {messages.map((message, i) => (
-            <MessageItem key={i} message={message} busy={streaming && i === messages.length - 1} />
+            <MessageItem
+              key={i}
+              message={message}
+              busy={streaming && i === messages.length - 1}
+              superseded={i < messages.length - 1}
+            />
           ))}
         </ol>
       </div>
@@ -131,11 +136,23 @@ interface Open {
   started: boolean;
 }
 
-export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
+// `sessionId`: the conversation to open first. `onOpen`: tells the page which conversation is
+// open (null for a new one), so the page can keep it in the URL.
+export function ChatPanel({
+  dashboardId,
+  sessionId,
+  onOpen,
+}: {
+  dashboardId?: string;
+  sessionId?: string;
+  onOpen?: (sessionId: string | null) => void;
+}) {
   const sessions = useSessions();
   const { mutateAsync: createSession } = useCreateSession();
   const count = useRef(0);
-  const [open, setOpen] = useState<Open>({ key: 'new-0', sessionId: null, started: true });
+  const [open, setOpen] = useState<Open>(() =>
+    sessionId ? { key: sessionId, sessionId, started: false } : { key: 'new-0', sessionId: null, started: true },
+  );
   const history = useHistory(open.started ? null : open.sessionId);
   const all = sessions.data ?? [];
   const active = all.find((session) => session.id === open.sessionId);
@@ -155,9 +172,10 @@ export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
     async (text: string) => {
       const session = await createSession();
       setOpen((now) => ({ ...now, sessionId: session.id, firstText: text }));
+      onOpen?.(session.id);
       return session.id;
     },
-    [createSession],
+    [createSession, onOpen],
   );
 
   return (
@@ -173,10 +191,14 @@ export function ChatPanel({ dashboardId }: { dashboardId?: string }) {
         sessions={listed}
         activeId={open.sessionId}
         failed={sessions.isError}
-        onSelect={(id) => setOpen({ key: id, sessionId: id, started: false })}
+        onSelect={(id) => {
+          setOpen({ key: id, sessionId: id, started: false });
+          onOpen?.(id);
+        }}
         onNew={() => {
           count.current += 1;
           setOpen({ key: `new-${count.current}`, sessionId: null, started: true });
+          onOpen?.(null);
         }}
       />
       <div className="flex min-w-0 flex-1 flex-col">
