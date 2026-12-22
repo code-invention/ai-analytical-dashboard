@@ -357,11 +357,12 @@ jobs:
       - name: npm audit scripts (fails on high or critical)
         run: npm audit --audit-level=high --prefix scripts
       - name: pip-audit backend
-        # Time-limited exception (Tech Lead decision 2026-12-11, AIAD-480): orjson 3.13.0 has four
+        # Time-limited exception (Tech Lead decision 2026-12-11, AIAD-480; end date moved to 2027-01-29
+        # on 2026-12-22, ADR-018, AIAD-525): orjson 3.13.0 has four
         # advisories with no fixed version; it comes in through LangGraph and langsmith. The step
         # fails on its own after the expiry date, so the exception cannot outlive its review.
         env:
-          ORJSON_EXCEPTION_EXPIRES: '2027-01-15'
+          ORJSON_EXCEPTION_EXPIRES: '2027-01-29'
         run: |
           if [ "$(date -u +%F)" \> "$ORJSON_EXCEPTION_EXPIRES" ]; then
             echo "The orjson pip-audit exception expired on $ORJSON_EXCEPTION_EXPIRES (AIAD-480): upgrade orjson or renew the exception." >&2
@@ -409,7 +410,8 @@ jobs:
         run: >-
           jq -e '[.components[].purl // ""] | (any(startswith("pkg:npm/")) and any(startswith("pkg:pypi/")))'
           sbom.cdx.json
-      # Time-limited exception (Tech Lead decision 2026-12-21, ADR-018, AIAD-522): Grype rates
+      # Time-limited exception (Tech Lead decision 2026-12-21, ADR-018, AIAD-522; end date moved to
+      # 2027-01-29 on 2026-12-22, AIAD-525): Grype rates
       # CVE-2026-120506 in orjson 3.13.0 as critical, and no fixed version exists. It is the advisory
       # PYSEC-2026-4406 of the pip-audit exception in the audit job (AIAD-480), with the same end date.
       # The rule names this ID, this package and this version only, so an orjson upgrade ends it.
@@ -418,7 +420,7 @@ jobs:
       # its end date are in one place.
       - name: Accept the orjson finding until its expiry date
         env:
-          ORJSON_EXCEPTION_EXPIRES: '2027-01-15'
+          ORJSON_EXCEPTION_EXPIRES: '2027-01-29'
         run: |
           # sbom-exception:begin
           set -euo pipefail

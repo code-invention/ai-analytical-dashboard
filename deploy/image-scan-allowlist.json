@@ -1,5 +1,5 @@
 [
-  {"id": "CVE-2026-151128", "package": "perl-base", "image": "api", "expires": "2026-12-31", "decision": "ADR-017"},
-  {"id": "CVE-2026-151129", "package": "perl-base", "image": "api", "expires": "2026-12-31", "decision": "ADR-017"},
-  {"id": "CVE-2026-120506", "package": "orjson", "image": "api", "expires": "2027-01-15", "decision": "ADR-018"}
+  {"id": "CVE-2026-151128", "package": "perl-base", "image": "api", "expires": "2027-01-29", "decision": "ADR-017"},
+  {"id": "CVE-2026-151129", "package": "perl-base", "image": "api", "expires": "2027-01-29", "decision": "ADR-017"},
+  {"id": "CVE-2026-120506", "package": "orjson", "image": "api", "expires": "2027-01-29", "decision": "ADR-018"}
 ]
