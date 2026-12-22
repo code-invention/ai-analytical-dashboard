@@ -1,4 +1,5 @@
-"""Tests for the time-limited orjson exception of the sbom job in ci.yml (ADR-018, AIAD-522)."""
+"""Tests for the time-limited exceptions of the sbom job in ci.yml and the image scan allow-list
+(ADR-017, ADR-018, AIAD-522, AIAD-525)."""
 
 import json
 import os
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / ".github/workflows/ci.yml"
 ALLOWLIST = ROOT / "deploy/image-scan-allowlist.json"
 BASH = shutil.which("bash")
-EXPIRES = "2027-01-15"
+EXPIRES = "2027-01-29"
 RULE = """\
 ignore:
   - vulnerability: CVE-2026-120506
@@ -53,7 +54,7 @@ def test_step_writes_one_rule_for_the_accepted_finding(run_step):
     result, config = run_step("2026-12-21")
     assert result.returncode == 0, result.stderr
     assert config.read_text(encoding="utf-8") == RULE
-    assert "::warning::CRITICAL CVE-2026-120506 in orjson 3.13.0 is accepted until 2027-01-15" in result.stdout
+    assert "::warning::CRITICAL CVE-2026-120506 in orjson 3.13.0 is accepted until 2027-01-29" in result.stdout
 
 
 def test_step_is_valid_on_the_expiry_day(run_step):
@@ -63,7 +64,7 @@ def test_step_is_valid_on_the_expiry_day(run_step):
 
 
 def test_step_fails_after_the_expiry_day_and_writes_no_rule(run_step):
-    result, config = run_step("2027-01-16")
+    result, config = run_step("2027-01-30")
     assert result.returncode == 1
     assert "::error::" in result.stdout and "ADR-018" in result.stdout
     assert not config.exists()
@@ -91,4 +92,13 @@ def test_the_three_orjson_exceptions_end_on_the_same_day():
     assert dates == [EXPIRES, EXPIRES]
     assert [(e["id"], e["image"], e["expires"], e["decision"]) for e in entries] == [
         ("CVE-2026-120506", "api", EXPIRES, "ADR-018")
+    ]
+
+
+def test_the_perl_base_entries_end_on_the_renewed_day():
+    # ADR-017, Amendment 2026-12-22: the two perl-base findings, and nothing else of perl-base.
+    entries = [e for e in json.loads(ALLOWLIST.read_text(encoding="utf-8")) if e["package"] == "perl-base"]
+    assert [(e["id"], e["image"], e["expires"], e["decision"]) for e in entries] == [
+        ("CVE-2026-151128", "api", "2027-01-29", "ADR-017"),
+        ("CVE-2026-151129", "api", "2027-01-29", "ADR-017"),
     ]
