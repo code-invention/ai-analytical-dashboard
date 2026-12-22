@@ -193,7 +193,7 @@ def test_req097_oauth_is_configured_only_for_the_provider_with_all_three_setting
 
 
 @pytest.mark.req("REQ-097")
-@pytest.mark.parametrize("source", ["jira", "hubspot"])
+@pytest.mark.parametrize("source", ["jira"])
 def test_req097_a_provider_that_is_not_enabled_is_not_configured_with_all_settings(
     source: str,
 ) -> None:
@@ -247,3 +247,18 @@ def test_req097_the_module_has_no_provider_name_or_host_outside_the_table() -> N
     names = "|".join(["notion", "asana", "jira", "atlassian", "hubspot", "hubapi"])
     code = Path(oauth_tokens.__file__).read_text(encoding="utf-8")
     assert re.search(names, code, re.IGNORECASE) is None
+
+
+@pytest.mark.req("REQ-097")
+def test_req097_the_hubspot_sign_in_is_open_only_with_its_three_settings() -> None:
+    # ADR-009, note of 2026-12-22: the flag is on for the check with the registered app (AIAD-505).
+    assert PROVIDERS["hubspot"].enabled is True
+    assert oauth_configured(_settings("hubspot"), "hubspot") is True
+    assert oauth_configured(_settings("notion"), "hubspot") is False
+    for name, empty in (
+        ("client_id", ""),
+        ("client_secret", SecretStr("")),
+        ("redirect_uri", ""),
+    ):
+        partial = _settings("hubspot").model_copy(update={f"hubspot_oauth_{name}": empty})
+        assert oauth_configured(partial, "hubspot") is False

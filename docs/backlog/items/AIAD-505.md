@@ -47,3 +47,4 @@ Brief: [docs/tasks/AIAD-505.md](../../tasks/AIAD-505.md) · Requirements: REQ-09
 - 2026-12-17 (orchestrator): in_progress -> in_review
 - 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake HubSpot. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-504) and the frontend part. A replacement tells the Admin where to remove the old connection, because HubSpot has no confirmed revoke call (ADR-009 item 10).
 - 2026-12-17 (orchestrator): The frontend part is in the pull request of AIAD-508: tests for the HubSpot sign-in texts. The item stays in_review until the check with the registered HubSpot app (AIAD-504).
+- 2026-12-22 (main-session): Tech Lead decision 2026-12-22: open the HubSpot sign-in like Asana, before the check with the registered app (ADR-009, note of 2026-12-22). PR switches enabled to True; the check on Dev follows when the settings are on Dev. If it fails, the flag goes back to False.

@@ -246,10 +246,19 @@ Provider facts (developer documentation of each provider, read on 2026-12-17). *
 - **Decision:** for Asana only, AIAD-503 sets `enabled` to true first. The check on Dev follows at once, with synthetic projects only. Only Dev exists, and the scopes are read-only.
 - **If the check fails:** `enabled` goes back to false. If only the revoke rule of item 10 fails, `revoke_on_replace` of Asana goes to false.
 - **Before a release to `main`:** the check has passed, or the flag is false again.
-- HubSpot (AIAD-505) and Jira (AIAD-507) keep the order of the amendment until the Tech Lead decides.
+- HubSpot (AIAD-505) and Jira (AIAD-507) keep the order of the amendment until the Tech Lead decides. *(Changed on 2026-12-22: HubSpot follows the Asana order. See the note of 2026-12-22.)*
 
 ### Note 2026-12-17 (AIAD-520): "Remove access" for Asana revokes the refresh token
 - **Status:** proposed. The Tech Lead's merge of this PR accepts it (Tech Lead merge path).
 - **Why:** item 10 uses the rules of item 8 of 2026-12-07, which send the access token. The Asana documentation says that its revoke call takes the refresh token only and rejects an access token. So "Remove access" did not end the Asana access at Asana.
 - **Decision:** the provider table says which token the revoke call takes. Asana: the refresh token. Notion: the access token, as before. A refused refresh token gives the warning of item 10, with no refresh.
 - **Open check on Dev:** the revoke call accepts the refresh token of the registered app, and the revoke of a first grant leaves a second sign-in in use (AIAD-503).
+
+### Note 2026-12-22 (AIAD-505): for HubSpot, the flag goes on before the check with the registered app
+- **Status:** proposed. The Tech Lead's merge of this PR accepts it (Tech Lead merge path).
+- **Why:** the same reason as the note of 2026-12-17 for Asana. The check needs a real sign-in on Dev, and the sign-in routes answer 404 while the flag is false. On 2026-12-22 the Tech Lead asked to set up HubSpot "like we did asana".
+- **Decision:** for HubSpot, AIAD-505 sets `enabled` to true first. The check on Dev follows, with the HubSpot account that registered the app and synthetic records only. Only Dev exists, and the four scopes are read-only (`oauth`, `crm.objects.owners.read`, `crm.objects.companies.read`, `crm.objects.deals.read`).
+- **Registration:** the Tech Lead registered the app on 2026-12-22 with the HubSpot command-line tool (a project with private distribution and OAuth), in a HubSpot account that the Tech Lead created for it, as for Asana. A private app installs only in the accounts on its allow-list (at most 10), and the list offers only accounts that the owner's login can access. A client account needs its own decision before onboarding (decision D3).
+- **If the check fails:** `enabled` goes back to false.
+- **Before a release to `main`:** the check has passed, or the flag is false again.
+- Jira (AIAD-507) keeps the order of the amendment until the Tech Lead decides.

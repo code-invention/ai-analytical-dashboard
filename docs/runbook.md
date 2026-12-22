@@ -56,9 +56,9 @@ An Admin can connect a source with a sign-in ("Connect with <provider>"). Code I
 | Notion (TeamOS) | Not confirmed as registered (AIAD-380 is open). On Dev, the page shows "Notion sign-in is not set up for this environment" | Open in the code; needs the app and the three settings |
 | Asana | Registered by the Tech Lead on 2026-12-17; check with a real sign-in on Dev is open (AIAD-502, AIAD-503) | Open when the three settings are set |
 | Atlassian (Jira) | Registered by the Tech Lead on 2026-12-17; not shared yet (see "Jira: sharing the app"); the settings are in `.env` on Dev (AIAD-506) | Built, closed in code |
-| HubSpot | Not registered (AIAD-504) | Built, closed in code |
+| HubSpot | Registered by the Tech Lead on 2026-12-22 with the HubSpot command-line tool (private distribution); check with a real sign-in on Dev is open (AIAD-504, AIAD-505) | Open when the three settings are set |
 
-"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-505, AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR.
+"Closed in code" means that the provider entry in `backend/src/aiad/sync/oauth_providers.py` has `enabled = False`. The sign-in routes of the source answer 404, and the page shows the API key fields only. The settings alone do not open a sign-in. After the registration, a provider task (AIAD-507) checks the app with a real sign-in and sets `enabled = True` in a reviewed PR. Asana and HubSpot are open before their check (ADR-009, notes of 2026-12-17 and 2026-12-22).
 
 ### Register an app (Tech Lead)
 

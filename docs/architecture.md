@@ -452,7 +452,7 @@ Decided on 2026-12-17 (Tech Lead, main session). The decision record is ADR-009 
 | Notion (TeamOS) | Open (`enabled = True`), when the environment has the three Notion settings. | None. |
 | Asana | Open (`enabled = True`), when the environment has the three Asana settings. | AIAD-503 confirms the values marked (C) and the revoke call with the registered app on Dev. If the check fails, the flag goes back to `False`. |
 | Jira | Built, closed (`enabled = False`). No revoke call in the provider table. | The app is registered (2026-12-17) and not shared; its settings are not on Dev yet (AIAD-506). AIAD-507 then confirms the values marked (C), the scopes and a revoke call, and enables the provider. |
-| HubSpot | Built, closed (`enabled = False`). No revoke call in the provider table. | The Tech Lead registers the app (AIAD-504). AIAD-505 then confirms the values marked (C) and a revoke call, and enables the provider. |
+| HubSpot | Open (`enabled = True`), when the environment has the three HubSpot settings. No revoke call in the provider table. | The Tech Lead registered the app on 2026-12-22 (AIAD-504). AIAD-505 confirms the values marked (C) with the registered app on Dev. If the check fails, the flag goes back to `False`. |
 
 A closed provider has no sign-in route (404) and `oauthAvailable` false, also when its three settings have values. The page then shows the API key fields only. The tests of a closed provider run against a fake provider. To enable a provider, a task changes `enabled` in `sync/oauth_providers.py`; no setting does this.
 
@@ -473,7 +473,7 @@ After the sign-in, AIAD finds what it can (the Asana workspace, the Jira site) a
 - A migration adds `asana`, `jira` and `hubspot` to the allow-list of `app.store_refreshed_token`. A second migration adds the nullable column `code_verifier` to `app.oauth_state` (PKCE, sealed).
 - Expiry: the source client asks the module for the token before a request. The module refreshes when `expires_at` is less than 5 minutes away. A 401 leads to one refresh for that token; a 401 on a token that a refresh just returned ends the access (`access_ended`). A client can refresh more than one time in a run.
 - All callers refresh (AIAD-468): the worker, the connection test, the lists in the dialog and the agent lookup.
-- Revocation (AIAD-469): for each provider with a revoke call, on "Remove access" and on a replacement. On a replacement, Notion compares the `bot_id`. For Asana, Jira and HubSpot, AIAD saves the new access and then revokes the old grant when the old and the new refresh token differ (ADR-009 Amendment 2026-12-17, item 10). Each provider task confirms the revoke call and this rule with the registered app before it enables its provider (AIAD-505, AIAD-507). Exception: for Asana (AIAD-503), the check follows the flag (ADR-009, note of 2026-12-17).
+- Revocation (AIAD-469): for each provider with a revoke call, on "Remove access" and on a replacement. On a replacement, Notion compares the `bot_id`. For Asana, Jira and HubSpot, AIAD saves the new access and then revokes the old grant when the old and the new refresh token differ (ADR-009 Amendment 2026-12-17, item 10). Each provider task confirms the revoke call and this rule with the registered app before it enables its provider (AIAD-507). Exceptions: for Asana (AIAD-503) and HubSpot (AIAD-505), the check follows the flag (ADR-009, notes of 2026-12-17 and 2026-12-22).
 - Unchanged: the `state` table and its rules, the encrypted storage, `kind = 'oauth'`, the audit rows, the `access_ended` class, the log rules and the callback headers. The Notion tests of AIAD-384 stay and pass without a change in their expectations.
 
 **Jira with OAuth (REQ-097)**
@@ -1036,7 +1036,7 @@ The backup is encrypted with age before it leaves the VM (§8).
 | HubSpot API, `api.hubapi.com` | Unknown | Unknown |
 | Asana API and OAuth, `app.asana.com` (REQ-098, REQ-099) | Unknown | Unknown |
 | Atlassian OAuth and API gateway, `auth.atlassian.com` and `api.atlassian.com` (REQ-097; no request while the Jira sign-in is closed) | Unknown | Unknown |
-| HubSpot OAuth, `app.hubspot.com` and the token host `api.hubapi.com` (REQ-097; no sign-in request while the HubSpot sign-in is closed) | Unknown | Unknown |
+| HubSpot OAuth, `app.hubspot.com` and the token host `api.hubapi.com` (REQ-097; a sign-in request only when the environment has the three HubSpot settings) | Unknown | Unknown |
 
 **Result for REQ-079 (status on 2026-12-10)**
 

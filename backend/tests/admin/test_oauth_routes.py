@@ -1,7 +1,7 @@
 """OAuth start and callback for each provider, with PKCE (AIAD-492, REQ-097, REQ-099).
 
-The token endpoints are fakes (httpx mock transport). Jira and HubSpot are not enabled in the
-table, so a test replaces the entry. The test values are plainly fake.
+The token endpoints are fakes (httpx mock transport). Jira is not enabled in the table, so a
+test replaces the entry. The test values are plainly fake.
 """
 
 import dataclasses
@@ -136,6 +136,7 @@ def test_req099_the_s256_challenge_matches_the_rfc_7636_example() -> None:
         ("jira", _settings("jira")),  # all three settings, provider not enabled
         ("asana", _settings()),  # enabled, no settings
         ("asana", _settings("asana", asana_oauth_redirect_uri="")),
+        ("hubspot", _settings()),  # enabled, no settings
         ("teamos", _settings()),
     ],
 )
@@ -156,7 +157,7 @@ async def test_req097_a_source_that_is_not_available_is_a_404_before_any_state_a
 @pytest.mark.req("REQ-097")
 async def test_req097_the_404_text_names_the_provider_with_its_label() -> None:
     engine = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
-    async with _client(_app(engine, _settings("hubspot"))) as client:  # settings, not enabled
+    async with _client(_app(engine, _settings())) as client:  # enabled, no settings
         response = await client.get(_path("hubspot", "start"), follow_redirects=False)
     await engine.dispose()
     assert response.status_code == 404
@@ -238,9 +239,9 @@ async def test_req097_the_overview_shows_oauth_available_for_each_source(
         return {c["source"]: c["oauthAvailable"] for c in listed}
 
     on = await overview(_settings("notion", "jira", "hubspot"))
-    assert (on["teamos"], on["jira"], on["hubspot"], on["moco"]) == (True, True, False, False)
+    assert (on["teamos"], on["jira"], on["hubspot"], on["moco"]) == (True, True, True, False)
     off = await overview(_settings("notion", "hubspot"))  # jira and asana have no settings
-    assert (off["teamos"], off["jira"], off["asana"]) == (True, False, False)
+    assert (off["teamos"], off["jira"], off["asana"], off["hubspot"]) == (True, False, False, True)
     assert (await overview(_settings("asana")))["asana"] is True
 
 
