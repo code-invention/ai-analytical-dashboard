@@ -112,3 +112,20 @@ def test_req037_guard_rejects_oversized_and_deeply_nested_input() -> None:
 def test_req049_uploaded_rows_reach_the_model_only_through_query_dataset(sql: str) -> None:
     with pytest.raises(SqlRejectedError, match="query_dataset"):
         check_sql(sql)
+
+
+@pytest.mark.req("REQ-037")
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT person_name, day FROM curated.v_absence_day",
+        "SELECT * FROM v_absence_daily",
+        'SELECT count(*) FROM curated."V_Absence_Day" a',
+        "WITH x AS (SELECT * FROM curated.v_absence_daily) SELECT * FROM x",
+        "SELECT h.day FROM curated.v_hours_daily h JOIN curated.v_absence_day a ON a.day = h.day",
+    ],
+)
+def test_req077_the_model_does_not_read_the_absence_days(sql: str) -> None:
+    with pytest.raises(SqlRejectedError, match="absence days are not available in the chat"):
+        check_sql(sql)

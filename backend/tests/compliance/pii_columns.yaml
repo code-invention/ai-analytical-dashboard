@@ -47,6 +47,11 @@ personal:
   curated.v_deal.owner_name: "`curated.v_deal`"
   # The person name for the dimension person; also team, client and project names (0059).
   curated.v_hours_daily.dimension_name: "`core.person`"
+  # The person of an absence day, as a drill-down column and as the dimension person (0070).
+  curated.v_absence_day.person_name: "`curated.v_absence_day`"
+  curated.v_absence_daily.dimension_name: "`curated.v_absence_day`"
+  # The count of absence days of a person on a day (the dimension person), or of a team.
+  curated.v_absence_daily.absence_days: "`curated.v_absence_day`"
   curated.v_dataset_rows.data: "`core.dataset_row`"
   curated.v_dataset.name: "`core.dataset` (`mapping`"
   curated.v_dataset.mapping: "`core.dataset` (`mapping`"
@@ -89,5 +94,10 @@ reviewed_not_personal:
   - curated.v_drill_time_entry.project_name
   - curated.v_delivery_health.project_name
   - curated.v_work_item.project_name
+  # Team names, and the names of a project, its status and its client (0070).
+  - curated.v_absence_day.team_names
+  - curated.v_source_project.project_name
+  - curated.v_source_project.status_name
+  - curated.v_source_project.client_name
   - curated.v_client_360_link.link_name
   - curated.v_client_360_teamos.project_name

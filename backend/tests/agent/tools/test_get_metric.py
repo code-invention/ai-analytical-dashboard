@@ -229,3 +229,13 @@ async def test_req037_a_deal_metric_gives_the_stages_in_pipeline_order_without_t
     assert result["freshness"][0]["source"] == "hubspot"
     refused = await _run(app, metric="open_deals", period="2026-01")
     assert refused["error"].startswith("Query not allowed")
+
+
+@pytest.mark.req("REQ-037")
+@pytest.mark.req("REQ-077")
+async def test_req077_the_tool_refuses_the_absence_days(app: AsyncEngine) -> None:
+    refusal = {"error": "Query not allowed: absence_days is not available in the chat"}
+
+    assert await _run(app, metric="absence_days") == refusal
+    assert await _run(app, metric="absence_days", dimensions=["person"]) == refusal
+    assert await _run(app, metric="absence_days", period="2026-01") == refusal
