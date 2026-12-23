@@ -2,7 +2,7 @@
 key: AIAD-532
 type: task
 title: Map Asana tasks into core as work items
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - backend
@@ -33,3 +33,4 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
 - 2026-12-23 (main-session): The scope decision of 2026-12-23 is in OQ-58 D1 (docs/open-questions.md). The state rule (completed flag) and the counting rule (a task of two projects counts in each) are a proposal of the main session until the Tech Lead confirms them.
+- 2026-12-23 (main-session): in_review -> done

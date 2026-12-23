@@ -28,8 +28,10 @@ Management sees the Asana work in dashboard widgets. Before this task, the Asana
 ## Follow-ups from the review of PR #454 (AIAD-531), in this PR
 - `docs/api/openapi.yaml`: the description of `POST /api/query` names the rows "No stage" and "No person" with a null key, and the description of `rowKeys` covers each metric with a dimension.
 
-## Follow-up from the review of PR #455 (AIAD-532), in this PR
+## Follow-ups from the review of PR #455 (AIAD-532), in this PR
 - The synthetic data generator writes each Asana task as a work item with one link for each project, so the Asana widgets show data on a seeded tenant.
+- A test runs the backfill of migration 0068 as the owner for two tenants that share a task ID and a project ID. Each tenant keeps its own work item and link.
+- `tests/metrics/test_asana_isolation.py` counts and removes the rows of its tenant only.
 
 ## Out of scope
 - An Asana dashboard that the application creates after the first import (AIAD-535).
