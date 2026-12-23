@@ -36,7 +36,12 @@ INSERT INTO core.time_entry
   (tenant_id, source, source_id, person_id, project_id, entry_date, hours, billable) VALUES
   (:t, 'moco', 't1', '{PERSON}', '{P1}', '2026-01-05', 8, true),
   (:t, 'moco', 't2', '{PERSON}', '{P2}', '2026-01-06', 2, false),
-  (:o, 'moco', 't1', '{OPERSON}', '{OP}', '2026-01-05', 5, true)
+  (:o, 'moco', 't1', '{OPERSON}', '{OP}', '2026-01-05', 5, true);
+INSERT INTO core.deal (tenant_id, source, source_id, name, pipeline, stage, stage_label,
+  stage_position, status, amount) VALUES
+  (:t, 'hubspot', 'd1', 'Deal 1', 'sales', 's2', 'Alpha stage', 2, 'open', 100),
+  (:t, 'hubspot', 'd2', 'Deal 2', 'sales', 's1', 'Zulu stage', 1, 'open', 50),
+  (:o, 'hubspot', 'd1', 'Other Deal', 'sales', 's1', 'Zulu stage', 1, 'open', 7)
 """  # noqa: S608
 _CLEAN = (
     "DELETE FROM app.sync_run WHERE tenant_id = :t AND source = 'moco'",
@@ -44,6 +49,7 @@ _CLEAN = (
     "DELETE FROM curated.agg_hours_daily",
     "DELETE FROM curated.agg_capacity_daily",
     "DELETE FROM core.time_entry",
+    "DELETE FROM core.deal",
     "DELETE FROM core.project",
     "DELETE FROM core.person",
 )
@@ -205,3 +211,21 @@ async def test_req037_the_role_is_aiad_app_after_a_success_and_after_a_sql_failu
     assert after_success == "aiad_app"
     assert after_failure == "aiad_app"  # the savepoint rollback undid SET LOCAL ROLE
     assert "rows" in good
+
+
+@pytest.mark.req("REQ-037")
+async def test_req037_a_deal_metric_gives_the_stages_in_pipeline_order_without_the_position(
+    app: AsyncEngine,
+) -> None:
+    result = await _run(app, metric="open_deal_value", dimensions=["stage"])
+
+    # Name, value and ID: the position column gave the order and is not part of a row.
+    assert [c["name"] for c in result["columns"]] == ["stage", "open_deal_value", "stage_id"]
+    assert [(row[0], float(row[1])) for row in result["rows"]] == [
+        ("Zulu stage", 50.0),
+        ("Alpha stage", 100.0),
+    ]
+    assert all(len(row) == 3 for row in result["rows"])
+    assert result["freshness"][0]["source"] == "hubspot"
+    refused = await _run(app, metric="open_deals", period="2026-01")
+    assert refused["error"].startswith("Query not allowed")

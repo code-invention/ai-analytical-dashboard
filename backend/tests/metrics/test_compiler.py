@@ -391,7 +391,9 @@ def test_req024_a_deal_metric_groups_by_stage_or_owner_only_and_an_owner_has_no_
     assert by_owner.row_key and not by_owner.ranked
     assert "position" not in by_owner.sql
     assert "GROUP BY person_id ORDER BY 1, person_id" in by_owner.sql
-    assert "status = 'open'" in by_owner.sql and "WHERE tenant_id = :tenant_id GROUP" in by_owner.sql
+    assert (
+        "status = 'open'" in by_owner.sql and "WHERE tenant_id = :tenant_id GROUP" in by_owner.sql
+    )
     for metric in ("pipeline", "open_deals", "open_deal_value", "deals_by_status"):
         with pytest.raises(CompileError, match=f"metric {metric} takes stage or person only"):
             compile_query(WidgetQuery(metric=metric, dimensions=["client"]), T)
