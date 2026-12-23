@@ -2,7 +2,7 @@
 key: AIAD-526
 type: task
 title: Accept the GHSA alias of the orjson finding in the sbom and image scans
-status: in_review
+status: done
 labels:
   - devops
   - risk:high
@@ -29,3 +29,5 @@ The `ci` run on `development` passes again, so the Dev deploy runs. Since 2026-1
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): Tech Lead approved the fix on 2026-12-23. deploy/tests pass locally (97 passed, 27 skipped).
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Close (#450): Bot APPROVE on 3d46ed2d, all CI green. Low findings 1 and 2 (docs/runbook.md: the ADR-018 SBOM section and the 'Accepted finding' paragraph still name only the CVE ID and say to change the id instead of adding an entry) go to a follow-up docs change. After the merge: confirm ci on development and the scan and deploy jobs of deploy-dev.
+- 2026-12-23 (main-session): in_review -> done
