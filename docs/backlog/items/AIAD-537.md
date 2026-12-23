@@ -3,13 +3,13 @@ key: AIAD-537
 type: task
 title: Show one row for each AIAD project with the figures of its linked apps as
   a dashboard widget
-status: backlog
+status: in_progress
 parent: AIAD-42
 labels:
   - backend
   - frontend
   - data
-  - risk:medium
+  - risk:high
 estimate: M
 ---
 ## Goal
@@ -32,3 +32,4 @@ The apps join at the project. A dashboard widget shows one row for each AIAD pro
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
