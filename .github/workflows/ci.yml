@@ -414,7 +414,9 @@ jobs:
       # 2027-01-29 on 2026-12-22, AIAD-525): Grype rates
       # CVE-2026-120506 in orjson 3.13.0 as critical, and no fixed version exists. It is the advisory
       # PYSEC-2026-4406 of the pip-audit exception in the audit job (AIAD-480), with the same end date.
-      # The rule names this ID, this package and this version only, so an orjson upgrade ends it.
+      # Since 2026-12-23 Grype reports the same advisory under its GitHub ID GHSA-x24x-6cph-g679
+      # (AIAD-526), so the rule names both IDs.
+      # The rule names these IDs, this package and this version only, so an orjson upgrade ends it.
       # The step fails on its own after the expiry date, so the exception cannot outlive its review.
       # Grype loads .grype.yaml from the working directory. The step writes that file, so the rule and
       # its end date are in one place.
@@ -436,8 +438,13 @@ jobs:
                 name: orjson
                 version: 3.13.0
                 type: python
+            - vulnerability: GHSA-x24x-6cph-g679
+              package:
+                name: orjson
+                version: 3.13.0
+                type: python
           EOF
-          echo "::warning::CRITICAL CVE-2026-120506 in orjson 3.13.0 is accepted until $ORJSON_EXCEPTION_EXPIRES (ADR-018)."
+          echo "::warning::CRITICAL CVE-2026-120506 (GHSA-x24x-6cph-g679) in orjson 3.13.0 is accepted until $ORJSON_EXCEPTION_EXPIRES (ADR-018)."
           # sbom-exception:end
       - name: Scan for vulnerabilities
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3

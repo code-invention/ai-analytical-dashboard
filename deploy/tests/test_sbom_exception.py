@@ -1,5 +1,5 @@
 """Tests for the time-limited exceptions of the sbom job in ci.yml and the image scan allow-list
-(ADR-017, ADR-018, AIAD-522, AIAD-525)."""
+(ADR-017, ADR-018, AIAD-522, AIAD-525, AIAD-526)."""
 
 import json
 import os
@@ -18,6 +18,11 @@ EXPIRES = "2027-01-29"
 RULE = """\
 ignore:
   - vulnerability: CVE-2026-120506
+    package:
+      name: orjson
+      version: 3.13.0
+      type: python
+  - vulnerability: GHSA-x24x-6cph-g679
     package:
       name: orjson
       version: 3.13.0
@@ -50,11 +55,11 @@ def run_step(tmp_path):
     return run
 
 
-def test_step_writes_one_rule_for_the_accepted_finding(run_step):
+def test_step_writes_the_rule_for_both_ids_of_the_accepted_finding(run_step):
     result, config = run_step("2026-12-21")
     assert result.returncode == 0, result.stderr
     assert config.read_text(encoding="utf-8") == RULE
-    assert "::warning::CRITICAL CVE-2026-120506 in orjson 3.13.0 is accepted until 2027-01-29" in result.stdout
+    assert "::warning::CRITICAL CVE-2026-120506 (GHSA-x24x-6cph-g679) in orjson 3.13.0 is accepted until 2027-01-29" in result.stdout
 
 
 def test_step_is_valid_on_the_expiry_day(run_step):
@@ -91,7 +96,8 @@ def test_the_three_orjson_exceptions_end_on_the_same_day():
     entries = [e for e in json.loads(ALLOWLIST.read_text(encoding="utf-8")) if e["package"] == "orjson"]
     assert dates == [EXPIRES, EXPIRES]
     assert [(e["id"], e["image"], e["expires"], e["decision"]) for e in entries] == [
-        ("CVE-2026-120506", "api", EXPIRES, "ADR-018")
+        ("CVE-2026-120506", "api", EXPIRES, "ADR-018"),
+        ("GHSA-x24x-6cph-g679", "api", EXPIRES, "ADR-018"),
     ]
 
 
