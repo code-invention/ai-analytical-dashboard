@@ -209,6 +209,24 @@ def test_req019_a_task_due_today_in_berlin_is_not_overdue_and_one_due_yesterday_
     ]
 
 
+@pytest.mark.req("REQ-098")
+async def test_req098_a_work_item_of_another_source_is_not_an_asana_task(
+    task_db: str, client: httpx.AsyncClient
+) -> None:
+    engine = create_engine(task_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.work_item (tenant_id, source, source_id, completed)"
+                " VALUES (:t, 'other-tool', 'x1', false)"
+            ),
+            {"t": T},
+        )
+    engine.dispose()
+    assert (await _result(client, {"metric": "open_tasks"}))["rows"] == [[4]]
+    assert len(await _records(client, {"metric": "open_tasks"})) == 5
+
+
 def _visible(engine: Engine, role: str, tenant: str, roles: str) -> int:
     with engine.connect() as conn:
         _as_role(conn, role, tenant, roles)

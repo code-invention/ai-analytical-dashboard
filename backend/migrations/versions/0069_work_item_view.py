@@ -23,6 +23,7 @@ depends_on = None
 
 # View SQL is inline on purpose: a later code change must not alter what 0069 does.
 # Today is the day in Berlin, as in curated.v_drill_issue (migration 0050).
+# core.work_item can hold the tasks of a later source: the view and its metrics are Asana only.
 _VIEW = """
 CREATE VIEW curated.v_work_item AS
 SELECT w.tenant_id, w.id AS work_item_id, w.kind, w.completed, w.completed_at, w.created_at,
@@ -33,6 +34,7 @@ SELECT w.tenant_id, w.id AS work_item_id, w.kind, w.completed, w.completed_at, w
 FROM core.work_item w
 LEFT JOIN core.work_item_project l ON l.tenant_id = w.tenant_id AND l.work_item_id = w.id
 LEFT JOIN core.project p ON p.tenant_id = l.tenant_id AND p.id = l.project_id
+WHERE w.source = 'asana'
 """
 
 _COMMENT = (
