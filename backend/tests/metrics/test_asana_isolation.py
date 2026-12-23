@@ -69,9 +69,16 @@ async def test_req098_an_asana_import_leaves_the_jira_rows_and_figures_as_they_w
         await run_job(worker, T, job)
         await _refresh(worker)
         after = _figures(seeded)
+        with seeded.connect() as conn:
+            work_items = conn.execute(text("SELECT count(*) FROM core.work_item")).scalar_one()
     finally:
         with seeded.begin() as conn:
             conn.execute(text("DELETE FROM raw.record WHERE source = 'asana'"))
+            conn.execute(text("DELETE FROM core.work_item_project"))
+            conn.execute(text("DELETE FROM core.work_item"))
+
+    # The tasks are in core, in their own table, and the Jira figures did not move.
+    assert work_items == 5
 
     assert after["issues"] == before["issues"]
     assert after["aggregate"] == before["aggregate"]

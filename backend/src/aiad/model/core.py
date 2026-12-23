@@ -1,4 +1,4 @@
-"""SQLAlchemy models of the `core` tables (migrations 0003 and 0004)."""
+"""SQLAlchemy models of the `core` tables (migrations 0003, 0004 and 0068)."""
 
 import uuid
 from datetime import date, datetime
@@ -372,6 +372,33 @@ class Issue(Base, _SourceRow):
     story_points: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
     created_at: Mapped[datetime] = mapped_column(TZ)
     resolved_at: Mapped[datetime | None] = mapped_column(TZ)
+
+
+class WorkItem(Base, _SourceRow):
+    """A task of a work tool (Asana, migration 0068). No name, no text and no person: only
+    its kind, its completion and its dates (REQ-077, REQ-098)."""
+
+    __tablename__ = "work_item"
+    __table_args__ = (UniqueConstraint("tenant_id", "id"), _source_key(), SCHEMA)
+
+    id: Mapped[uuid.UUID] = _id()
+    tenant_id: Mapped[str] = _tenant()
+    kind: Mapped[str | None] = mapped_column(Text)
+    completed: Mapped[bool] = mapped_column(server_default=text("false"))
+    completed_at: Mapped[datetime | None] = mapped_column(TZ)
+    created_at: Mapped[datetime | None] = mapped_column(TZ)
+    due_date: Mapped[date | None]
+
+
+class WorkItemProject(Base):
+    """A work item can be in several projects."""
+
+    __tablename__ = "work_item_project"
+    __table_args__ = (_fk("work_item_id", "work_item"), _fk("project_id", "project"), SCHEMA)
+
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("app.tenant.tenant_id"), primary_key=True)
+    work_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
 
 
 class IssueStatusChange(Base, _SourceRow):

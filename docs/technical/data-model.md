@@ -8,7 +8,7 @@ This page lists every schema, table, view and function of AIAD. It describes the
 - **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
 - Migration 0057 (AIAD-227) adds one table and one view. They are marked in the tables below. Migration 0061 removes the table and the function of migration 0056 (AIAD-211); see section 10.
-- Migrations 0062 and 0063 (sign-in connections, 2026-12-17) change one function and add one column. They add no table. Asana needs no migration: no table that the Asana connector writes has a list of allowed source names.
+- Migrations 0062 and 0063 (sign-in connections, 2026-12-17) change one function and add one column. They add no table. Asana needed no migration for its projects: no table that the Asana connector writes has a list of allowed source names. Migration 0068 (AIAD-532) adds `core.work_item` and `core.work_item_project` for the Asana tasks, and fills them from the Asana tasks that are already in `raw.record`.
 
 ## 1. Schemas
 
@@ -50,6 +50,8 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | `core.deal` | Deals and owner link (HubSpot). | HubSpot deals (see note) | Yes (linked to a person via `owner_id`) |
 | `core.sprint` | Jira sprints. | Jira | No (name reviewed) |
 | `core.issue` | Jira issues. | Jira | Yes (linked to a person via `assignee_id`) |
+| `core.work_item` | Tasks of a work tool: subtype, completed flag and time, created time, due date. No name and no text. | Asana tasks | No (no person column) |
+| `core.work_item_project` | The projects of a work item, one row for each project. | Asana tasks | No |
 | `core.issue_status_change` | Status history of each issue. | Jira | No |
 | `core.document` | TeamOS page metadata. | TeamOS | Yes (`title`) |
 | `core.document_chunk` | Text chunks, embedding (`vector(1536)`), full-text `tsvector`. | Knowledge index | Yes (`content`, `embedding`, `tsv`) |
@@ -67,7 +69,7 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 - At the end of each run, `label_deal_stages` sets `stage_label` and `stage_position` of every deal from the stored `pipeline_stage` records (migration 0066, AIAD-530). The position is the display order of the pipeline times 1000, plus the display order of the stage, so the stages of one pipeline stay together. The sync stores a display order from 0 to 999 only; another value counts as 0. When the HubSpot account has more than one pipeline, the stage name starts with the pipeline name, for example "Sales: Proposal". A deal whose stage is not stored, or is stored without a name, has no stage name; a screen then shows the stage ID.
 - The reconcile job removes a deleted company and a deleted deal from `core`. It removes the identity of a deleted owner, and the person when no identity is left.
 
-**Note on Asana.** The Asana connector writes the selected projects to `raw.record` and to `core.project` with `source = 'asana'`: name, status from the archived flag, start date and end date. It writes the tasks to `raw.record` only. No Asana task is in `core.issue` or `core.task`, so the Jira figures and `curated.v_project_risk` do not change. A task record holds the ID of the task, the IDs of its selected projects, the section name in each of them, the assignee ID, the subtype, the completed flag and the dates. It holds no task name, no description and no person name (REQ-077). The Data sources card counts both entities with `core.admin_source_counts()`.
+**Note on Asana.** The Asana connector writes the selected projects to `raw.record` and to `core.project` with `source = 'asana'`: name, status from the archived flag, start date and end date. It writes the tasks to `raw.record` and to `core.work_item` (migration 0068, AIAD-532): the subtype, the completed flag and time, the created time and the due date. Each selected project of a task is one row in `core.work_item_project`. When a page holds a task again, the mapper writes the links of that task again, so a task that left a project loses that link. The reconcile deletes a work item, with its links, when its task record leaves `raw.record`, and it deletes the links to a project that leaves. No Asana task is in `core.issue` or `core.task`, so the Jira figures and `curated.v_project_risk` do not change. A work item holds no name and no person. A task record holds the ID of the task, the IDs of its selected projects, the section name in each of them, the assignee ID, the subtype, the completed flag and the dates. It holds no task name, no description and no person name (REQ-077). The Data sources card counts both entities with `core.admin_source_counts()`.
 
 Functions that write `core` on behalf of an Admin are in section 7.
 

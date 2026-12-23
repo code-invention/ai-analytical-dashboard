@@ -1,9 +1,11 @@
-"""Asana projects in core.project, on the tenant session (RLS); synthetic data only."""
+"""Asana projects and tasks in core, on the tenant session (RLS); synthetic data only."""
 
 # ruff: noqa: F811
 
+import importlib.util
 from collections.abc import Iterator, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -28,9 +30,9 @@ def _project(gid: str, name: str | None = "Synthetic Asana Project", **extra: An
     return RawRecord("project", gid, mapping.map_project({**raw, **extra}))
 
 
-def _task(gid: str, project: str) -> RawRecord:
-    raw = {"gid": gid, "projects": [{"gid": project}]}
-    return RawRecord("task", gid, mapping.map_task(raw, [project]))
+def _task(gid: str, *projects: str, **extra: Any) -> RawRecord:
+    raw = {"gid": gid, "projects": [{"gid": project} for project in projects], **extra}
+    return RawRecord("task", gid, mapping.map_task(raw, projects))
 
 
 @pytest.fixture(autouse=True)
@@ -38,8 +40,8 @@ def _clean(migrated_url: str) -> Iterator[None]:
     def wipe() -> None:
         engine = create_engine(migrated_url)
         with engine.begin() as conn:
-            conn.execute(text("DELETE FROM core.source_ref WHERE tenant_id = :t"), {"t": TENANT})
-            conn.execute(text("DELETE FROM core.project WHERE tenant_id = :t"), {"t": TENANT})
+            for table in ("source_ref", "work_item_project", "work_item", "project"):
+                conn.execute(text(f"DELETE FROM core.{table} WHERE tenant_id = :t"), {"t": TENANT})  # noqa: S608
             conn.execute(text("DELETE FROM core.client WHERE tenant_id = :t"), {"t": TENANT})
             conn.execute(
                 text("DELETE FROM raw.record WHERE tenant_id = :t AND source = 'asana'"),
@@ -72,6 +74,15 @@ PROJECTS = (
     "SELECT source_id, name, status, start_date, end_date, client_id FROM core.project"
     " WHERE tenant_id = :t AND source = 'asana' ORDER BY source_id"
 )
+WORK_ITEMS = (
+    "SELECT source_id, kind, completed, completed_at, created_at, due_date FROM core.work_item"
+    " WHERE tenant_id = :t AND source = 'asana' ORDER BY source_id"
+)
+LINKS = (
+    "SELECT w.source_id, p.source_id FROM core.work_item_project l"
+    " JOIN core.work_item w ON w.id = l.work_item_id JOIN core.project p ON p.id = l.project_id"
+    " WHERE l.tenant_id = :t ORDER BY 1, 2"
+)
 
 
 @pytest.mark.integration
@@ -88,7 +99,7 @@ async def test_req098_req016_an_imported_project_is_in_core_with_name_status_and
             _task("5001", "1001"),
         ],
     )
-    assert written == 2
+    assert written == 3
     rows = _rows(migrated_url, PROJECTS, t=TENANT)
     assert [r[:5] for r in rows] == [
         ("1001", "Synthetic Alpha", "active", date(2026, 3, 1), date(2026, 6, 30)),
@@ -98,16 +109,171 @@ async def test_req098_req016_an_imported_project_is_in_core_with_name_status_and
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-098")
-async def test_req098_a_task_never_reaches_core(
+@pytest.mark.req("REQ-016")
+async def test_req098_req016_a_task_is_a_work_item_with_its_projects_and_never_an_issue(
     worker_engine: AsyncEngine, migrated_url: str
 ) -> None:
-    await _page(worker_engine, [_project("1001"), _task("5001", "1001"), _task("5002", "1001")])
-    tables = ("core.issue", "core.task", "core.sprint", "core.person")
-    for table in tables:
+    done = {
+        "resource_subtype": "milestone",
+        "completed": True,
+        "completed_at": "2026-04-02T08:30:00.000Z",
+        "created_at": "2026-03-01T10:15:00.000Z",
+        "due_on": "2026-04-01",
+    }
+    await _page(
+        worker_engine,
+        [_project("1001"), _project("1002"), _task("5001", "1001", "1002", **done), _task("5002")],
+    )
+    assert _rows(migrated_url, WORK_ITEMS, t=TENANT) == [
+        (
+            "5001",
+            "milestone",
+            True,
+            datetime(2026, 4, 2, 8, 30, tzinfo=UTC),
+            datetime(2026, 3, 1, 10, 15, tzinfo=UTC),
+            date(2026, 4, 1),
+        ),
+        ("5002", None, False, None, None, None),
+    ]
+    assert _rows(migrated_url, LINKS, t=TENANT) == [("5001", "1001"), ("5001", "1002")]
+    # The Jira figures read core.issue without a source filter: no Asana task goes there.
+    for table in ("core.issue", "core.task", "core.sprint", "core.person"):
         sql = f"SELECT count(*) FROM {table} WHERE tenant_id = :t"  # noqa: S608
         assert _rows(migrated_url, sql, t=TENANT) == [(0,)]
-    raw = "SELECT entity, count(*) FROM raw.record WHERE source = 'asana' GROUP BY 1 ORDER BY 1"
-    assert _rows(migrated_url, raw) == [("project", 1), ("task", 2)]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-016")
+async def test_req016_the_same_page_twice_changes_no_row_count(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    page = [_project("1001"), _task("5001", "1001"), _task("5002", "1001")]
+    await _page(worker_engine, page)
+    await _page(worker_engine, page)
+    assert len(_rows(migrated_url, WORK_ITEMS, t=TENANT)) == 2
+    assert _rows(migrated_url, LINKS, t=TENANT) == [("5001", "1001"), ("5002", "1001")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+async def test_req098_a_changed_task_takes_its_new_state_and_loses_a_project_that_it_left(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _page(worker_engine, [_project("1001"), _project("1002"), _task("5001", "1001", "1002")])
+    await _page(worker_engine, [_task("5001", "1002", completed=True, due_on="2026-05-05")])
+    assert [r[:3] for r in _rows(migrated_url, WORK_ITEMS, t=TENANT)] == [("5001", None, True)]
+    assert _rows(migrated_url, LINKS, t=TENANT) == [("5001", "1002")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+async def test_req098_a_task_gets_the_link_to_a_project_when_the_run_reaches_that_project(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # A run reads project 1001 and its tasks first. Project 1002 is not in core yet.
+    await _page(worker_engine, [_project("1001"), _task("5001", "1001", "1002")])
+    assert _rows(migrated_url, LINKS, t=TENANT) == [("5001", "1001")]
+    await _page(worker_engine, [_project("1002"), _task("5001", "1001", "1002")])
+    assert _rows(migrated_url, LINKS, t=TENANT) == [("5001", "1001"), ("5001", "1002")]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+async def test_req098_a_bad_time_or_date_of_a_task_is_unknown(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    bad = {
+        "completed": "yes",
+        "completed_at": "x",
+        "created_at": "2026-03-01T10:15:00",
+        "due_on": 5,
+    }
+    await _page(worker_engine, [_project("1001"), _task("5001", "1001", **bad)])
+    assert _rows(migrated_url, WORK_ITEMS, t=TENANT) == [("5001", None, False, None, None, None)]
+
+
+def _backfill_of_0068() -> tuple[str, ...]:
+    path = Path(__file__).parents[3] / "migrations" / "versions" / "0068_work_item.py"
+    spec = importlib.util.spec_from_file_location("migration_0068", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    statements: tuple[str, ...] = module.BACKFILL
+    return statements
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-016")
+async def test_req098_migration_0068_fills_core_from_the_stored_tasks_as_the_mapper_does(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    done = {
+        "completed": True,
+        "completed_at": "2026-03-04T08:00:00.000Z",
+        "created_at": "2026-03-01T10:15:00+02:00",
+        "due_on": "2026-03-05",
+        "resource_subtype": "milestone",
+    }
+    bad = {
+        "completed": "yes",
+        "completed_at": "x",
+        "created_at": "2026-03-01T10:15:00",
+        "due_on": "2026-02-30",
+        "resource_subtype": 7,
+    }
+    # A project ID that is no text, and a project that is not in core, give no link.
+    odd = RawRecord("task", "5003", {"project_gids": [7, "9999", "1002"], "completed": False})
+    await _page(
+        worker_engine,
+        [
+            _project("1001"),
+            _project("1002"),
+            _task("5001", "1001", "1002", **done),
+            _task("5002", "1001", **bad),
+            odd,
+            _task("5004"),
+        ],
+    )
+    mapped = (_rows(migrated_url, WORK_ITEMS, t=TENANT), _rows(migrated_url, LINKS, t=TENANT))
+    assert [row[0] for row in mapped[0]] == ["5001", "5002", "5003", "5004"]
+    assert mapped[1] == [("5001", "1001"), ("5001", "1002"), ("5002", "1001"), ("5003", "1002")]
+    # The state before migration 0068: the tasks are in raw.record only.
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        for table in ("work_item_project", "work_item"):
+            conn.execute(text(f"DELETE FROM core.{table} WHERE tenant_id = :t"), {"t": TENANT})  # noqa: S608
+    owner.dispose()
+
+    async def backfill(session: AsyncSession) -> None:
+        for statement in _backfill_of_0068():
+            await session.execute(text(statement))
+
+    # The worker session limits the statements to the tenant of the test. A second run adds nothing.
+    for _ in range(2):
+        await run_job(worker_engine, TENANT, backfill)
+        filled = (_rows(migrated_url, WORK_ITEMS, t=TENANT), _rows(migrated_url, LINKS, t=TENANT))
+        assert filled == mapped
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-077")
+def test_req077_a_work_item_has_no_column_for_a_name_a_text_or_a_person(migrated_url: str) -> None:
+    sql = (
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'core'"
+        " AND table_name = 'work_item' ORDER BY 1"
+    )
+    assert [r[0] for r in _rows(migrated_url, sql)] == [
+        "completed",
+        "completed_at",
+        "created_at",
+        "due_date",
+        "id",
+        "kind",
+        "source",
+        "source_id",
+        "tenant_id",
+    ]
 
 
 @pytest.mark.integration

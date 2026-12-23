@@ -21,7 +21,8 @@ Rules that keep the delete safe:
 - A job that carries `deselectedProjects` (AIAD-383: an Admin confirmed the removal of these Jira
   projects) does not count the issues, sprints and status changes of those projects. Every other
   row stays guarded. For Asana (AIAD-498) it does not count the deselected projects and the tasks
-  that are in no other project. Asana tasks have no `core` row: only `raw` goes.
+  that are in no other project. An Asana task goes from `raw` and from `core.work_item`, with
+  its project links (AIAD-532).
 - An Asana task that stays lists only the projects that stay (AIAD-514). A task in two projects
   is one record: when one project leaves the listing, the record loses the ID and the section
   name of that project. This is a change of the payload, not a delete, so the guard does not
@@ -70,6 +71,7 @@ CORE_TABLES: Mapping[tuple[str, str], str] = {
     ("jira", "sprint"): "core.sprint",
     ("jira", "issue_status_change"): "core.issue_status_change",
     ("asana", "project"): "core.project",
+    ("asana", "task"): "core.work_item",
     ("hubspot", "company"): "core.company",
     ("hubspot", "deal"): "core.deal",
 }
